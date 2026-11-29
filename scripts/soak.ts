@@ -12,8 +12,12 @@ import { LogStore } from "../.games-service/apps/table-host/src/logs.ts";
 import { replay } from "../.games-service/apps/table-host/src/runtime.ts";
 import { runSimulation } from "../.games-service/apps/table-host/src/simulation.ts";
 import { allowedPlayerCounts } from "../.games-service/packages/protocol/src/index.ts";
+import { soakStyles } from "./soak-styles.ts";
 
 const perConfig = Number(process.argv[2] ?? 100);
+// How long a configuration (one game, player count and style mix) may take (E-059): SOAK_GAME_S per game, 10 s by
+// default; Chess's own engine needs about 4 s a game, everything else well under one.
+const perGameMs = Number(process.env.SOAK_GAME_S ?? 10) * 1000;
 const games = await loadGames(join(import.meta.dirname, "..", "games"));
 if (!games.size) {
   console.error("no game loaded");
@@ -32,9 +36,11 @@ for (const g of games.values()) {
         { styles: [option.min!, option.min! + 2 * (option.step ?? 100)], games: perConfig },
         { styles: [1200, 1600], games: Math.max(1, Math.ceil(perConfig / 50)) },
       ]
-    : [{ styles: option?.values ?? [undefined], games: perConfig }];
+    : [{ styles: soakStyles(g.manifest.id, option?.values ?? [undefined]), games: perConfig }];
   for (const [players, { styles, games: count }] of allowedPlayerCounts(g.manifest).flatMap((n) => runs.map((run) => [n, run] as const))) {
     const t0 = Date.now();
+    // Said before it starts (E-059): a run that stops or is cut off by the job's timeout names the game it was in.
+    console.log(`${g.manifest.id.padEnd(11)} ${players} players  ${String(count).padStart(3)} games  styles ${JSON.stringify(styles)}  started`);
     // Seats alternate through the styles, so every style plays against every other.
     const aiOptions = Array.from({ length: players }, (_, i) => (styles[i % styles.length] !== undefined ? { [option.key]: styles[i % styles.length] } : {}));
     const r = await runSimulation(g, { players, games: count, seed: players * 1000 + 7, aiOptions }, logs, "soak");
@@ -76,7 +82,12 @@ for (const g of games.values()) {
     });
     failures += bad;
     const steps = r.games.reduce((a, x) => a + x.steps, 0);
-    console.log(`${g.manifest.id.padEnd(11)} ${players} players  ${String(count).padStart(3)} games  ${String(steps).padStart(6)} steps  ${String(Date.now() - t0).padStart(5)} ms  ${bad ? `FAILED ${bad}` : "ok"}  wins ${JSON.stringify(wins)}`);
+    // A configuration that takes far longer than it should fails by name (E-059), instead of only the job's timeout.
+    const ms = Date.now() - t0;
+    const budgetMs = perGameMs * count;
+    const slow = ms > budgetMs;
+    if (slow) failures++;
+    console.log(`${g.manifest.id.padEnd(11)} ${players} players  ${String(count).padStart(3)} games  ${String(steps).padStart(6)} steps  ${String(ms).padStart(5)} ms  ${bad ? `FAILED ${bad}` : "ok"}${slow ? `  TOO SLOW (over ${budgetMs / 1000} s; seed ${players * 1000 + 7})` : ""}  wins ${JSON.stringify(wins)}`);
   }
 }
 await rm(tmp, { recursive: true, force: true });
