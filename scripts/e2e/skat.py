@@ -39,6 +39,7 @@ T = TableCheck(BASE, KEY, OUT, "skat", layout_check(cards=None))
 a, shot, check, phone, problems = T.a, T.shot, T.check, T.phone, T.problems
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
 HANDS = 3
+SEED = int(os.environ.get("SKAT_SEED", "271828"))
 
 # A point of a card that no other card covers (the hand overlaps).
 VISIBLE = """e => { const r = e.getBoundingClientRect();
@@ -87,10 +88,10 @@ def take_turn(d, board, bidder):
         if bidder:
             if btn('[data-a="hold"]').count():
                 held = int(btn('[data-a="hold"]').inner_text().split()[-1])
-                btn('[data-a="hold"]' if held <= 20 else '[data-a="pass"]').click()
+                btn('[data-a="hold"]' if held <= 33 else '[data-a="pass"]').click()
                 return True
             v = int(btn('[data-a="bid"]').get_attribute("data-v"))
-            if v <= 20:
+            if v <= 33:
                 btn('[data-a="bid"]').click()
                 seen["bid"] = True
                 return True
@@ -159,7 +160,8 @@ def main():
             pick_game(board, "skat")
             board.locator(".dialog [data-x=yes]").click()
             time.sleep(0.4)
-            a("POST", "/game/settings", {"settings": {"hands": "12", "turnSeconds": 0}})
+            # A fixed seed (E-056): the same deals every run, so the small phone wins a bid and announces whatever the timing.
+            a("POST", "/game/settings", {"settings": {"hands": "12", "turnSeconds": 0, "seed": SEED}})
             for d in decks:
                 d.click("#ready")
             time.sleep(0.4)
