@@ -916,3 +916,10 @@ Records are history: an older record is not edited when a newer one changes it. 
   cards grow from 120 × 180 to 160 × 240 and lie 125 from the middle (was 92); a player's won tricks are a stack of
   the same cards beside the plate (was 54 × 81), drawn into the board so they stay whole; the skat by the declarer
   moves to the other side of the plate so the two stacks don't meet. Check: `scripts/e2e/skat.py`.
+- **E-062 · 2026-11-29 · Klaus** — **Skat: sound effects.** "We also need sound effects." Made with Web Audio when they
+  play, like Last Card's (E-023): no files, no music, through the platform's sound setting and volume. The deal (a
+  riffle and three slides), a bid or "yes" (a knock) and a pass (a lower one), the announced game (a rising chime,
+  fuller for a Grand), a card thrown and landing in the trick, the trick swept to its winner, the hand won or lost
+  (a rising or falling phrase), a hand passed in (two soft notes), and the end of the list (a short fanfare).
+  *Implementation (Claude):* `games/skat/assets/sounds.js`, played from the board's events. Check:
+  `scripts/e2e/skat.py` asserts the board played them.

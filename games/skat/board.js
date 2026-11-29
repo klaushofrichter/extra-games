@@ -4,8 +4,9 @@
 // beside the plates, an Ouvert declarer's cards open by their plate. A panel in the board's top-left corner (facing
 // the board's front) says the hand, the bidding and the game. After each game a result with the skat, the points and
 // the list's entries, and Next hand (games-service D-136, E-054's way); at the end the whole list.
-import { esc, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
+import { esc, playSound, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
+import { SOUNDS } from "/games/skat/assets/sounds.js";
 import { BACKS, COLOURS, DESIGNS, cardBack, look, cardFace, gameLabel, matadorText } from "/games/skat/assets/cards.js";
 
 const CW = 160, CH = 240; // E-061: larger, for a table seen from its sides
@@ -277,12 +278,17 @@ export function mount(root, ctx) {
     renderPanel();
   }
 
+  // The table's sounds (E-062), through the platform's sound setting and volume.
+  const sound = (name) => playSound(info, `skat-${name}`, SOUNDS[name]);
+
   function played(e) {
     landing.add(e.card);
     queue(async () => {
+      sound("throw");
       await sling.fly(e.seat, { id: e.card, item: e.card, to: trickPose(e.seat, e.card) });
       landing.delete(e.card);
       renderTrick();
+      sound("land");
     });
   }
   function trickDone(e) {
@@ -297,6 +303,7 @@ export function mount(root, ctx) {
       const cards = holding ?? [];
       holding = null;
       renderTrick();
+      sound("gather");
       await Promise.all(cards.map((p, i) => wait(i * 60).then(() => sling.flight(cardFace(p.card, CW, CH, prefs()), trickPose(p.seat, p.card), { x: to.x, y: to.y, angle: rot, scale: SW / CW }))));
     });
   }
@@ -311,7 +318,12 @@ export function mount(root, ctx) {
       for (const e of events) {
         if (e.name === "played") played(e.data);
         else if (e.name === "trick") trickDone(e.data);
-        else if (e.name === "deal") holding = null;
+        else if (e.name === "deal") (holding = null, sound("deal"));
+        else if (e.name === "call") sound(e.data.said === "pass" ? "pass" : "bid");
+        else if (e.name === "declared") sound(e.data.contract?.game === "grand" ? "declaredGrand" : "declared");
+        else if (e.name === "passedIn") sound("passedIn");
+        else if (e.name === "result" && !e.data.passedIn) queue(async () => sound(e.data.won ? "handWon" : "handLost"));
+        else if (e.name === "won") queue(async () => (await wait(900), sound("gameOver")));
       }
       render();
     },
