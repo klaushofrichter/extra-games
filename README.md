@@ -48,7 +48,8 @@ Games here:
 - **Skat** (3 players, or 4 with the dealer sitting out; by tournament rules, ISkO): bidding, the skat or Hand, Suit,
   Grand and Null games with Ouvert, Schneider and Schwarz, scored on a Seeger-Fabian list of 12 to 36 hands; cards
   pushed off the phone onto the board with the sling; Berlin or English pattern cards, classic or tournament suit
-  colours, two backs; a seed for the deals; a heuristic AI player (E-056).
+  colours, two backs; a seed for the deals; AI players in two styles, a strong one (Monte Carlo with a double-dummy
+  solver, E-057) and a basic one (E-056).
 
 ## How a game gets onto a table
 
@@ -76,11 +77,11 @@ D-097 and D-098.
 | `games/<id>/` | One folder per game, exactly like games-service's `games/`: `manifest.json`, `rules.ts`, `board.js`, `deck.js`, optional `board.css`/`deck.css`, `how-to-play.md` (rules for players) and `assets/`. Only this folder goes to tables. |
 | `games-service.ref` | The games-service branch, tag or commit these games are tested against |
 | `scripts/games-service.sh` | Brings games-service into `.games-service/` (git-ignored) for the tests; `npm run setup` runs it |
-| `tests/` | Vitest: rules (`liars-dice.test.ts`, `chess.test.ts`, `backgammon.test.ts`, `mexican-train.test.ts` with the board's layout, `last-card.test.ts`, `skat.test.ts`, `skat-ai.test.ts`), seats changing hands at any moment in Liar's Dice, Chess and Backgammon (`seats.test.ts`), Chess awards (`chess-stats.test.ts`), a real Table Host with fake phones (`host.test.ts`, `chess-host.test.ts`, `backgammon-host.test.ts`), and the bundle path the console and tables take (`bundle.test.ts`) |
+| `tests/` | Vitest: rules (`liars-dice.test.ts`, `chess.test.ts`, `backgammon.test.ts`, `mexican-train.test.ts` with the board's layout, `last-card.test.ts`, `skat.test.ts`, `skat-ai.test.ts`, `skat-dds.test.ts`), seats changing hands at any moment in Liar's Dice, Chess and Backgammon (`seats.test.ts`), Chess awards (`chess-stats.test.ts`), a real Table Host with fake phones (`host.test.ts`, `chess-host.test.ts`, `backgammon-host.test.ts`), and the bundle path the console and tables take (`bundle.test.ts`) |
 | `scripts/soak.ts` | Many AI-only games per player count and style, through the host's simulation loop (Chess: its two weakest levels, plus a few games at club strength) |
 | `scripts/train-lengths.ts` | Mexican Train: how long trains get, by player count, from AI-only games; the board's layout is sized from it (E-020) |
 | `scripts/chess-ladder.ts` | Chess strength check: matches between Elo levels, or against Stockfish limited to an Elo (Stockfish installed separately) |
-| `scripts/skat-bench.ts` | Skat AI benchmark: AI-only hands with an agent per seat; win rates per game type, Seeger-Fabian points per agent, pass-ins, bids, time per decision (E-056) |
+| `scripts/skat-bench.ts` | Skat AI benchmark: AI-only hands with an agent per seat, rotated over the same deals, in parallel jobs; Seeger-Fabian points per agent, win rates per game type, pass-ins, bids, time per decision (E-056, E-057) |
 | `scripts/skat-cards.py` | Rebuilds Skat's English-pattern card faces from skaat-deck, with the tournament colours (E-056) |
 | `scripts/bg-ladder.ts` | Backgammon strength check: AI-only matches between two levels, half with each colour |
 | `scripts/e2e/` | Browser checks (Playwright): Liar's Dice with a board and three phones, Chess with a board and two phones (moves by tapping and dragging on the board, a bad drop sliding back, clocks, a draw offer, mate), Backgammon with a board and two phones (moves by tapping and dragging on the board and from a phone, Undo, a double from the cube withdrawn, a double and a take, a whole game, Next game) and with a remote player and an AI (which board may drag whose checkers and tap the cube), Mexican Train with a board, three phones and an AI player (two rounds by tapping, the scores between them), Last Card with a board, two phones and an AI player (cards slung off the phones, a wild card's colour, a whole game), Skat with a board, two phones and an AI player (bidding, the skat, announcing, cards slung, the board turned, the looks), each opening the rules; uses games-service's e2e helpers from `.games-service/` |

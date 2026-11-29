@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { soakStyles } from "../scripts/soak-styles.ts";
+import { soakRuns, soakStyles } from "../scripts/soak-styles.ts";
 
 describe("the soak's AI styles (E-059)", () => {
   it("leaves out styles that ask a service on the internet, unless asked to", () => {
@@ -13,5 +13,12 @@ describe("the soak's AI styles (E-059)", () => {
   it("the soak plays the first AI option, which for Chess is the engine", () => {
     const chess = JSON.parse(readFileSync(new URL("../games/chess/manifest.json", import.meta.url), "utf8"));
     expect(chess.ai.options[0].key).toBe("engine");
+  });
+  it("plays Skat's strong AI in a few games only, beside the basic one in every game", () => {
+    expect(soakRuns("skat", ["basic", "strong"], 200)).toEqual([
+      { styles: ["basic"], games: 200, slow: false },
+      { styles: ["basic", "strong"], games: 4, slow: true },
+    ]);
+    expect(soakRuns("liars-dice", ["cautious", "bold"], 200)).toEqual([{ styles: ["cautious", "bold"], games: 200, slow: false }]);
   });
 });

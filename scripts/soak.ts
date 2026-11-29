@@ -12,7 +12,7 @@ import { LogStore } from "../.games-service/apps/table-host/src/logs.ts";
 import { replay } from "../.games-service/apps/table-host/src/runtime.ts";
 import { runSimulation } from "../.games-service/apps/table-host/src/simulation.ts";
 import { allowedPlayerCounts } from "../.games-service/packages/protocol/src/index.ts";
-import { soakStyles } from "./soak-styles.ts";
+import { soakRuns } from "./soak-styles.ts";
 
 const perConfig = Number(process.argv[2] ?? 100);
 // How long a configuration (one game, player count and style mix) may take (E-059): SOAK_GAME_S per game, 10 s by
@@ -31,13 +31,13 @@ for (const g of games.values()) {
   if (!g.manifest.simulation.supported) continue;
   const option = g.manifest.ai.options[0];
   const numeric = option && option.values === undefined && typeof option.min === "number";
-  const runs: { styles: (string | number | undefined)[]; games: number }[] = numeric
+  const runs: { styles: (string | number | undefined)[]; games: number; slow?: boolean }[] = numeric
     ? [
         { styles: [option.min!, option.min! + 2 * (option.step ?? 100)], games: perConfig },
         { styles: [1200, 1600], games: Math.max(1, Math.ceil(perConfig / 50)) },
       ]
-    : [{ styles: soakStyles(g.manifest.id, option?.values ?? [undefined]), games: perConfig }];
-  for (const [players, { styles, games: count }] of allowedPlayerCounts(g.manifest).flatMap((n) => runs.map((run) => [n, run] as const))) {
+    : soakRuns(g.manifest.id, option?.values ?? [undefined], perConfig);
+  for (const [players, { styles, games: count, slow: slowRun }] of allowedPlayerCounts(g.manifest).flatMap((n) => runs.map((run) => [n, run] as const))) {
     const t0 = Date.now();
     // Said before it starts (E-059): a run that stops or is cut off by the job's timeout names the game it was in.
     console.log(`${g.manifest.id.padEnd(11)} ${players} players  ${String(count).padStart(3)} games  styles ${JSON.stringify(styles)}  started`);
@@ -84,7 +84,7 @@ for (const g of games.values()) {
     const steps = r.games.reduce((a, x) => a + x.steps, 0);
     // A configuration that takes far longer than it should fails by name (E-059), instead of only the job's timeout.
     const ms = Date.now() - t0;
-    const budgetMs = perGameMs * count;
+    const budgetMs = (slowRun ? 6 : 1) * perGameMs * count;
     const slow = ms > budgetMs;
     if (slow) failures++;
     console.log(`${g.manifest.id.padEnd(11)} ${players} players  ${String(count).padStart(3)} games  ${String(steps).padStart(6)} steps  ${String(ms).padStart(5)} ms  ${bad ? `FAILED ${bad}` : "ok"}${slow ? `  TOO SLOW (over ${budgetMs / 1000} s; seed ${players * 1000 + 7})` : ""}  wins ${JSON.stringify(wins)}`);

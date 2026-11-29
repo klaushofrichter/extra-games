@@ -60,6 +60,13 @@ The list shows every hand; after the last one the highest total wins. Tournament
 
 On the board's settings: **Card design** (Berlin pattern, with Bube, Dame and König marked B, D, K; or English pattern, J, Q, K), **Suit colours** (classic, or the tournament's four colours: spades green, diamonds orange) and **Card back**. They change only the look.
 
+## AI players
+
+Each AI player has a **Play style**, shown and changed in the board's settings beside its name:
+
+- **Strong** (the default): before each decision it plays the hand out on many possible deals of the cards it cannot see, with every card open, and picks what works best (Monte Carlo with a double-dummy solver). It knows only what you would know in its seat: its cards, the cards played, who could not follow suit and what was bid.
+- **Basic**: quick rules of thumb; easier to beat.
+
 ## Four players, awards and changing players
 
 With four, the dealer sits each hand out and still scores 30 when the declarer loses. At the end, **Awards and Results** shows awards such as *Soloist*, *Grand Master*, *Zero Hero* and *The Wall*. If someone has to go, the board can exchange them for another person or an AI player; the newcomer plays on with the same cards and points.
