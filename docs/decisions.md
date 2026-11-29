@@ -734,3 +734,10 @@ Records are history: an older record is not edited when a newer one changes it. 
     skip of a listed timer (`skipTimers: ["next"]`, games-service D-136) and replays need nothing new.
   *Implementation (Claude):* `HOLD_MS` and the reveal timer in `games/liars-dice/rules.ts`, `.ld-next` in
   `board.js`/`board.css`. Checks: `tests/liars-dice.test.ts`, `tests/host.test.ts`.
+- **E-055 · 2026-11-29 · Klaus** — **Mexican Train: the Mexican train's label fits its words and never hides a
+  number.** Klaus's photo of a game: "the words 'Mexican train' during gameplay don't fit into the frame it is
+  supposed to use", and the label lay over a neighbouring train's open end.
+  - The pill was a fixed 148 units wide for words whose width depends on the board's font (wider on Linux); it is
+    now measured on the page and fitted to them, with room at both ends.
+  - The label is drawn before the trains' open ends and markers, so a number lies on top of it, never under it.
+  *Implementation (Claude):* `fitLabels()` and the label loop in `games/mexican-train/board.js`.
