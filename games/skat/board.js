@@ -248,7 +248,21 @@ export function mount(root, ctx) {
       return ["Forehand", "Middlehand", "Rearhand"][i] ?? "";
     };
     const badge = (seat) => (v.phase === "over" && v.winners?.includes(seat) ? `<span class="sk-badge win">Winner</span>` : v.declarer === seat && v.phase !== "bidding" && v.phase !== "over" ? `<span class="sk-badge">Declarer</span>` : "");
-    seatPlates(box, info, (seat) => `${badge(seat)}${esc(role(seat))} · ${v.totals[seat] ?? 0}`, { active: v.turn });
+    seatPlates(box, info, (seat) => `${badge(seat)}${esc(role(seat))} · ${v.totals[seat] ?? 0}${thinkingBar(seat)}`, { active: v.turn });
+  }
+
+  /**
+   * An AI player that takes longer than a moment (the platform's `info.aiThinking`, after 0.8 s) shows it on its plate
+   * (E-058): "Thinking" with moving dots, and a thin bar that fills toward the time the table waits for it. Both run in
+   * CSS from the start time, so redrawing the plate does not restart them.
+   */
+  function thinkingBar(seat) {
+    const t = (info?.aiThinking ?? []).find((a) => a.seat === seat);
+    if (!t) return "";
+    const now = info.now ?? Date.now();
+    const total = Math.max(1000, (t.deadline ?? t.since + 20000) - t.since);
+    const gone = Math.max(0, Math.min(total, now - t.since));
+    return `<span class="sk-think" style="--total:${total}ms;--gone:-${gone}ms"><b>Thinking</b><i></i></span>`;
   }
 
   function render() {

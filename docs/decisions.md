@@ -884,6 +884,12 @@ Records are history: an older record is not edited when a newer one changes it. 
   endgame), `tests/skat-ai.test.ts` (the strong player's moves always accepted, beside basic, at three and four;
   view-only and deterministic; drawing the last trump before cashing; smearing the ten on the partner's ace; playing
   under in Null; bidding; a smoke run of the benchmark), `scripts/e2e/skat.py` (with a strong AI player).
+- **E-058 · 2026-11-29 · Klaus** — **Skat: an AI that thinks longer shows it.** Klaus, on the strong AI's thinking time:
+  "I think 15 sec are ok, but we would need a progress indicator or other activity signal." When the platform reports
+  an AI player thinking for more than a moment (`info.aiThinking`, after 0.8 s), its seat plate shows "Thinking" with
+  moving dots and a thin bar that fills toward the time the table waits for it (the manifest's 20 s, so a 15 s
+  decision ends before the pause). Both run in CSS from the start time, so redrawing the plate does not restart them.
+  *Implementation (Claude):* `thinkingBar()` in `games/skat/board.js`, `.sk-think` in `board.css`.
 - **E-059 · 2026-11-29 · Klaus** — **The soak leaves out the online chess engines, and every job has a timeout.** Skat's
   release (#128) waited on a `test` job whose soak (`npm run soak -- 200`) ran for an hour until it was cancelled;
   earlier soaks took 11, 26, 43 and 83 minutes. Not Skat: the soak plays every value of a game's first AI option, and
