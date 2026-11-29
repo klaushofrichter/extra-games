@@ -350,6 +350,17 @@ describe("four players", () => {
     expect(seen.size).toBe(4);
   });
 
+  it("plays a short game of 3 hands to the end (E-060)", () => {
+    for (const players of [3, 4]) {
+      const { rt, clock, state }: any = start(game, players, { hands: "3" }, 5);
+      expect(state().handsToPlay).toBe(3);
+      playOut(rt, clock, state);
+      expect(rt.over).toBeTruthy();
+      expect((state().list as State["list"]).length).toBe(3);
+      expect(replaysExactly(game, rt)).toBe(true);
+    }
+  });
+
   it("plays whole games to the end, with 30 for each other player on a lost game", () => {
     for (const seed of [1, 2, 3]) {
       const { rt, clock, state }: any = start(game, 4, { hands: "12" }, seed);

@@ -906,3 +906,8 @@ Records are history: an older record is not edited when a newer one changes it. 
   - **The soak and the strong AI (E-057, E-059):** two strong players take about 20 s a game, so 200 soak games each
     for 3 and 4 players would run for hours. The soak plays basic players in every game and the strong one in a few
     (`soakRuns()`: 1 in 50, at least one, as for Chess's club levels), with six times the time budget per game.
+- **E-060 · 2026-11-29 · Klaus** — **Skat: a short game of 3 hands.** Klaus, through Cluster: Skat "should allow a short
+  game of 3 hands", selectable when the game is chosen. *Hands to play* offers 3 beside 12, 18, 24 and 36; the
+  default stays 12. Nothing else changes: the list, the scoring and the board's "Hand 1 of 3" follow the setting.
+  With four players, three hands means one player doesn't deal. Check: `tests/skat.test.ts` (a 3-hand game with
+  three and four players ends after three hands and replays).
