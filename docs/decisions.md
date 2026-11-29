@@ -814,3 +814,16 @@ Records are history: an older record is not edited when a newer one changes it. 
   clear hands), `tests/host.test.ts` (the settings' ranges), `scripts/e2e/skat.py` (board, two phones and an AI:
   bidding, the skat, announcing from a 320 × 568 phone, slung cards, a bounce, Next hand, a trick from three edges,
   the board turned, the looks).
+- **E-059 · 2026-11-29 · Klaus** — **The soak leaves out the online chess engines, and every job has a timeout.** Skat's
+  release (#128) waited on a `test` job whose soak (`npm run soak -- 200`) ran for an hour until it was cancelled;
+  earlier soaks took 11, 26, 43 and 83 minutes. Not Skat: the soak plays every value of a game's first AI option, and
+  for Chess that is the engine, including *Stockfish (stockfish.online)* and *Lichess cloud*. Each of their moves asks
+  a free public service (and waits up to 10 s for it), so 200 games leaned on those services and took as long as
+  they did. Cluster asked for a fast, named failure, and Klaus "for timeouts on the tests".
+  - The soak plays only offline styles (`scripts/soak-styles.ts`); `SOAK_ONLINE=1` brings the online ones back for a
+    deliberate run. Without them a whole `soak 200` takes about 13 minutes, nearly all of it Chess's own engine.
+  - It says each configuration (game, player count, styles) as it starts, so a run cut off names where it was, and
+    fails a configuration by name, with its seed, that takes longer than `SOAK_GAME_S` (10 s) per game.
+  - `timeout-minutes` on every job and on the long steps of `checks.yml`: `test` 40 (soak step 25), `e2e` 40
+    (run-all 30), `codeql-scan` 20, `codeql` 10, from their normal 11–16, 7–18, 1 and 0 minutes.
+  Check: `tests/soak-styles.test.ts`.
