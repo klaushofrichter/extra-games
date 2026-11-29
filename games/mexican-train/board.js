@@ -127,7 +127,15 @@ export function mount(root, ctx = {}) {
         s += `<g class="mt-tile"${last ? ` data-end="${esc(t.id)}"` : ""} transform="translate(${q.x.toFixed(1)},${q.y.toFixed(1)}) rotate(${deg.toFixed(1)})">${tileSvg(tile[0], tile[1], h, { faces: p.faces, upright: (info.rotation ?? 0) - deg })}</g>`;
       });
     }
-    // Open ends, markers, the Mexican train's label.
+    // The Mexican train's label first, so that the open ends and markers drawn next lie on top of it (E-055): a label
+    // must never hide another train's number. Its pill is fitted to the text once it is on the page (fitLabels).
+    for (const t of view.trains) {
+      if (t.owner !== null) continue;
+      const L = lay.trains[t.id];
+      const lab = { x: Math.min(FIELD.x1 - 90, Math.max(FIELD.x0 + 90, L.tip.x + L.u.x * 52)), y: Math.min(FIELD.y1, Math.max(FIELD.y0, L.tip.y + L.u.y * 52 + (L.u.y ? 0 : 44))) };
+      s += `<g class="mt-mlabel" transform="translate(${lab.x.toFixed(1)},${lab.y.toFixed(1)}) rotate(${info.rotation ?? 0})"><rect x="-80" y="-17" width="160" height="34" rx="17" fill="${MEXICAN}"/><text y="7" text-anchor="middle" font-size="18" font-weight="800" fill="#1b1407">★ Mexican train</text></g>`;
+    }
+    // Open ends and markers.
     for (const t of view.trains) {
       const L = lay.trains[t.id];
       const col = colorOf(t);
@@ -136,10 +144,6 @@ export function mount(root, ctx = {}) {
       if (t.marker && t.owner !== null) {
         const m = { x: L.tip.x + L.v.x * 34, y: L.tip.y + L.v.y * 34 };
         s += `<g transform="translate(${m.x.toFixed(1)},${m.y.toFixed(1)})"><circle r="17" fill="${col}"/><path d="M-9,5 h18 v-6 h-5 v-5 h-7 v5 h-6z M-7,7 a2.5,2.5 0 1,0 0.1,0 M6,7 a2.5,2.5 0 1,0 0.1,0" fill="#1b1407"/></g>`;
-      }
-      if (t.owner === null) {
-        const lab = { x: Math.min(FIELD.x1 - 80, Math.max(FIELD.x0 + 80, L.tip.x + L.u.x * 52)), y: Math.min(FIELD.y1, Math.max(FIELD.y0, L.tip.y + L.u.y * 52 + (L.u.y ? 0 : 44))) };
-        s += `<g transform="translate(${lab.x.toFixed(1)},${lab.y.toFixed(1)}) rotate(${info.rotation ?? 0})"><rect x="-74" y="-17" width="148" height="34" rx="17" fill="${MEXICAN}"/><text y="7" text-anchor="middle" font-size="18" font-weight="800" fill="#1b1407">★ Mexican train</text></g>`;
       }
     }
     // The hub with the round's engine.
@@ -150,10 +154,23 @@ export function mount(root, ctx = {}) {
     if (s !== drawnSvg) {
       drawnSvg = s;
       svg.innerHTML = s;
+      fitLabels();
     }
     if (animate) slideIn(animate);
     hub();
     plates();
+  }
+
+  /** The Mexican train's pill as wide as its words in the board's font, with room at both ends (E-055). */
+  function fitLabels() {
+    for (const g of svg.querySelectorAll(".mt-mlabel")) {
+      const w = g.querySelector("text")?.getComputedTextLength?.() ?? 0;
+      if (!w) continue;
+      const width = Math.ceil(w + 32);
+      const rect = g.querySelector("rect");
+      rect.setAttribute("width", String(width));
+      rect.setAttribute("x", String(-width / 2));
+    }
   }
 
   /** A played tile slides in from its player's seat to where it lies now. */
