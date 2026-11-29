@@ -18,6 +18,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-020 | E-021, E-022 | Mexican Train: backgrounds each round, seat plate text |
 | E-023 | E-024, E-025 | Last Card: hands on the board, direction arrows |
 | E-024 | E-025 | Last Card: fan placement and counts |
+| E-056 | E-057 | Skat: a strong AI player beside the heuristic one, and the default play style |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -814,6 +815,75 @@ Records are history: an older record is not edited when a newer one changes it. 
   clear hands), `tests/host.test.ts` (the settings' ranges), `scripts/e2e/skat.py` (board, two phones and an AI:
   bidding, the skat, announcing from a 320 × 568 phone, slung cards, a bounce, Next hand, a trick from three edges,
   the board turned, the looks).
+
+## Skat: a strong AI player (29 Nov 2026)
+
+- **E-057 · 2026-11-29 · Klaus** — **A stronger Skat AI, by Perfect-Information Monte Carlo.** Klaus: "start on the
+  stronger Skat AI". It is E-056's planned second phase, the technique of the Skat research bots (Kermit: Buro, Long,
+  Furtak, Sturtevant, IJCAI 2009).
+  - **AI option** *Play style* (`ai.options` `style`): **Strong** (default) or **Basic** (E-056's heuristic player,
+    unchanged). The AI runs in a worker thread (`ai.worker`, `timeoutSeconds` 20) so a search never holds the table;
+    `aiFallback` (the board's *Play now*) and a phone's turn running out (*Seconds per turn*) play the basic player's
+    move, which is instant.
+  - **Double-dummy solver** (`games/skat/ai/dds.ts`): a TypeScript port of **skatdds** by Henning Sperr
+    (https://github.com/hsperr/skat-dds, MIT; its copyright and permission notice are in the file's header, and its
+    reference positions in `tests/data/skat-dds-reference.json`). Its design is kept: 32-bit card masks renumbered per
+    game, fail-soft alpha-beta with null-window (PVS) searches, threshold questions (≥ 61, ≥ 90, all tricks, Null's no
+    trick) instead of exact values, equal cards searched once, a transposition table with a normalized key, sure-point
+    and trump-run bounds, quasi-symmetry bounds, move ordering with a history heuristic, lean search of the last three
+    tricks. Changed: two 32-bit lanes for the 64-bit keys, an optional node limit, no threads. It gives skatdds'
+    answers on all 300 of its reference positions and matches plain minimax on random endgames.
+  - **Card play** (`games/skat/ai/pimc.ts`): for each card it deals the unseen cards many times, consistent with the
+    view — cards played, suits (or trumps) a player failed to follow, the skat when the seat put it away, an Ouvert
+    hand — and weights the deals by the bidding (a declarer's announced game should reach the bid with the matadors of
+    its twelve cards; a Suit declarer rarely has three trumps or fewer; a defender who bid had a hand worth about it),
+    keeping 1 in 3 by weight. Each deal is solved for every legal card; the card with the best total wins: 1 for
+    reaching the contract's target (61, 90 with Schneider announced, every trick with Schwarz or Ouvert, no trick in
+    Null) plus 0.15 each for ≥ 90 and ≥ 31 (Schneider either way); defenders the opposite. Ties go to the basic
+    player's card (it smears, ducks and cashes sensibly when every card scores the same).
+  - **Bidding, Hand or skat, game and discard**: a hand is valued by playing its best two trump games (with the skat
+    dealt, two cards put away by a quick rule), the best as Hand, and Null when its risk is low, double-dummy on 16
+    deals of the 22 unseen cards; the player bids up to the highest value whose game's expected Seeger-Fabian score
+    (won + value + 50, lost − 2 × value − 50, an overbid lost at the next multiple) is at least −70 (tuned with the
+    benchmark: −45 to −110 tried, −60 to −80 best; double-dummy values the declarer's chances low).
+    Hand when it is expected to score 8 more than taking the skat. After taking the skat: two discards for each of the
+    three best games on 3 deals, the best two on 10; Null and Null Ouvert (open only at ≥ 90 %); Schneider counts when
+    the deal reaches 90. Hand games: Schneider or Schwarz announced, or Ouvert, only when ≥ 90 % (Ouvert 97 %) of the
+    deals reach it.
+  - **Determinism and time**: no clock and no `Math.random`. Card play and announcing draw from the AI's
+    `ctx.random()`; a hand's bidding value draws from a stream seeded by the hand and its position (so every bid of
+    that hand sees the same value; it is cached), both functions of the view. Work is bounded by fixed counts, never
+    by time: deals per card decision by cards in hand (12 with ten cards, 14, 16, 22, 28, 32, then 40), node limits
+    per solve (250,000 in play, a deal over it left out; 60,000 when valuing, counting half), the table cleared at the
+    start of each decision.
+  - **Benchmark** (`scripts/skat-bench.ts`, now duplicate style: each list of 36 hands is played in all three rotations
+    of the agents over the same deals; parallel jobs; on the development machine, 4 cores, Xeon 2.1 GHz, 4 jobs at
+    once), seed 5, 2,160 hands each:
+
+    | Seating | Agent | SF per hand | Declares | Won | Avg bid |
+    |---|---|---:|---:|---:|---:|
+    | 1 strong, 2 basic | strong | **26.8** | 34.5 % | 84.0 % | 21.9 |
+    | | basic | 16.2 | 30.8 % | 74.0 % | 23.5 |
+    | 2 strong, 1 basic | strong | **25.6** | 33.8 % | 83.3 % | 22.5 |
+    | | basic | 10.7 | 30.4 % | 67.1 % | 24.0 |
+
+    Passed in 3.8 % and 2.1 % (three basic players: 5.3 %, E-056). Strong as declarer (1 strong): Suit 553 games
+    83.5 % won, Suit Hand 94 83.0 %, Grand 68 95.6 %, Null 25 64.0 %, a few Null Ouvert, Grand Hand, Null Hand all won;
+    basic beside it: Suit 72.0 %, Suit Hand 85.3 %, Grand 64.2 %. Time per strong decision (ms, mean / p95 / max):
+    bidding 82 / 433 / 1113, announcing 275 / 572 / 1056, card play 46 / 302 / 1727 (2 strong: 36 / 283 / 877,
+    249 / 491 / 755, 41 / 272 / 1258). The table PC (Ryzen 5 3501U) should be in the same range; the worker keeps the
+    board responsive either way.
+  - **Not done**: no comparison with ISS logs or SkatZero (no time; ISS logs would be for local evaluation only, never
+    committed). Known weaknesses: PIMC's strategy fusion (it assumes it will know the hidden cards later), the bidding
+    value ignores the other players' bids, plain Null is valued as if open (double-dummy) and loses more than it
+    should (64 % won), a Hand game's skat is not inferred from the defenders' bids.
+  *Implementation (Claude):* `games/skat/ai/dds.ts`, `games/skat/ai/pimc.ts` (`TUNING` holds the knobs), `AGENTS`
+  in `ai/agent.ts` (`basic`, `strong`), `ai`/`aiFallback` in `rules.ts`, the manifest's `ai` block,
+  `scripts/skat-bench.ts` (`SKAT_TUNING='{…}'` tries other knobs). Checks: `tests/skat-dds.test.ts` (minimax on 180
+  endgames of all six games, also mid-trick and the tricks objective; skatdds' reference answers; a hand-checked
+  endgame), `tests/skat-ai.test.ts` (the strong player's moves always accepted, beside basic, at three and four;
+  view-only and deterministic; drawing the last trump before cashing; smearing the ten on the partner's ace; playing
+  under in Null; bidding; a smoke run of the benchmark), `scripts/e2e/skat.py` (with a strong AI player).
 - **E-059 · 2026-11-29 · Klaus** — **The soak leaves out the online chess engines, and every job has a timeout.** Skat's
   release (#128) waited on a `test` job whose soak (`npm run soak -- 200`) ran for an hour until it was cancelled;
   earlier soaks took 11, 26, 43 and 83 minutes. Not Skat: the soak plays every value of a game's first AI option, and

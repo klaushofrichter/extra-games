@@ -1,100 +1,169 @@
-// Skat AI benchmark (E-056): AI-only hands on games-service's own runtime, one agent per seat, and what came of them:
-// the declarer's win rate per game type, Seeger-Fabian points per seat and per agent, how often a hand is passed in,
-// the average bid, and the time each decision takes. The harness to compare a new AI (planned: PIMC) with the
-// heuristic one: give the seats different agents and rotate them so every agent sits in every place.
+// Skat AI benchmark (E-056, E-057): AI-only hands on games-service's own runtime, one agent per seat, and what came of
+// them: Seeger-Fabian points per hand per agent, the declarer's win rate per game type and agent, how often a hand is
+// passed in, the bids, and the time each decision takes (mean, p95, max).
 //
-// Usage: node scripts/skat-bench.ts [--hands 2000] [--players 3|4] [--agents heuristic,heuristic,heuristic] [--seed 1]
-// Not part of CI; `npm test` keeps to short games.
+// Duplicate style: every list of hands (36 by default) is played once per rotation of the agents round the seats,
+// with the same deals (the deals' seed is a setting), so each agent holds every seat's cards. --jobs splits the lists
+// over that many processes.
+//
+// Usage: node scripts/skat-bench.ts [--hands 2000] [--agents strong,basic,basic] [--seed 1] [--jobs 4] [--per 36]
+//        SKAT_TUNING='{"bidMargin":-20}' node scripts/skat-bench.ts …   (other knobs of the strong player)
+// Not part of CI; `npm test` runs a few hands of it (tests/skat-ai.test.ts).
+import { spawn } from "node:child_process";
 import { join } from "node:path";
-import { loadGames } from "../.games-service/apps/table-host/src/games.ts";
+import { loadGames, settingsWithDefaults } from "../.games-service/apps/table-host/src/games.ts";
 import { GameRuntime, VirtualClock } from "../.games-service/apps/table-host/src/runtime.ts";
-import { settingsWithDefaults } from "../.games-service/apps/table-host/src/games.ts";
 import { createRng } from "../.games-service/packages/sdk/src/index.ts";
 import { seatEdges } from "../.games-service/packages/protocol/src/index.ts";
 import { AGENTS } from "../games/skat/ai/agent.ts";
+import { TUNING } from "../games/skat/ai/pimc.ts";
 import type { SeatView } from "../games/skat/skat.ts";
+
+// SKAT_TUNING='{"bidMargin":-20}' tries other knobs of the strong player (pimc.ts TUNING) without editing it.
+if (process.env.SKAT_TUNING) Object.assign(TUNING, JSON.parse(process.env.SKAT_TUNING));
 
 const arg = (name: string, d: string) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : d;
 };
-const hands = Number(arg("hands", "2000"));
-const players = Number(arg("players", "3"));
-const agents = arg("agents", Array(players).fill("heuristic").join(",")).split(",");
-const seed0 = Number(arg("seed", "1"));
-if (agents.length !== players || agents.some((a) => !AGENTS[a])) {
-  console.error(`--agents needs ${players} of: ${Object.keys(AGENTS).join(", ")}`);
-  process.exit(1);
+
+export interface BenchResult {
+  hands: number;
+  passedIn: number;
+  lists: number;
+  /** Per agent: points, hands, games declared, won, bid sum; per game kind: declared and won. */
+  agents: Record<string, { points: number; hands: number; declared: number; won: number; bids: number; kinds: Record<string, { n: number; won: number }> }>;
+  /** Per agent and phase: every decision's time in ms. */
+  times: Record<string, number[]>;
 }
 
-const game = (await loadGames(join(import.meta.dirname, "..", "games"))).get("skat")!;
-const perGame = 36;
-const kinds: Record<string, { won: number; lost: number }> = {};
-const byAgent: Record<string, { points: number; hands: number; declared: number; won: number }> = {};
-const bySeat: number[] = Array(players).fill(0);
-let played = 0, passedIn = 0, bidSum = 0, games = 0;
-const timing: Record<string, { n: number; ms: number; max: number }> = {};
-
-for (let g = 0; played < hands; g++) {
-  // Rotate the agents round the seats from game to game, so each plays every position.
-  const seatAgents = agents.map((_, i) => agents[(i + g) % players]);
-  const edges = seatEdges(4);
-  const seats = Array.from({ length: players }, (_, i) => ({ seat: i, playerId: `p${i}`, name: `${seatAgents[i]}-${i}`, kind: "ai" as const, edge: edges[i] }));
-  const clock = new VirtualClock();
-  const rt = new GameRuntime(game.manifest, game.def, seed0 * 100000 + g, settingsWithDefaults(game.manifest, { hands: String(perGame), seed: (seed0 * 1000 + g) % 1000000 }), seats, clock, { aiOptions: {} });
-  const rng = { random: createRng(seed0 * 7919 + g) };
-  for (let guard = 0; !rt.over && guard < 100000; guard++) {
-    const s = rt.state as { turn: number | null; phase: string };
-    if (s.turn === null) {
-      clock.advance();
-      continue;
+/** Plays `lists` lists (of `per` hands) for the given agents, rotating them round the seats; returns the tallies. */
+export async function bench(o: { agents: string[]; lists: number[]; per: number; seed: number; hands?: number }): Promise<BenchResult> {
+  const players = o.agents.length;
+  const game = (await loadGames(join(import.meta.dirname, "..", "games"))).get("skat")!;
+  const out: BenchResult = { hands: 0, passedIn: 0, lists: 0, agents: {}, times: {} };
+  for (const g of o.lists) {
+    const deals = Math.floor(g / players), rot = g % players;
+    const seatAgents = o.agents.map((_, i) => o.agents[(i + rot) % players]);
+    const edges = seatEdges(4);
+    const seats = Array.from({ length: players }, (_, i) => ({ seat: i, playerId: `p${i}`, name: `${seatAgents[i]}-${i}`, kind: "ai" as const, edge: edges[i] }));
+    const clock = new VirtualClock();
+    const settings = settingsWithDefaults(game.manifest, { hands: String(o.per), seed: (o.seed * 1000 + deals) % 1000000 });
+    const rt = new GameRuntime(game.manifest, game.def, o.seed * 100000 + deals, settings, seats, clock, { aiOptions: {} });
+    const rng = { random: createRng(o.seed * 7919 + g) };
+    let handsLeft = o.hands ?? Infinity;
+    for (let guard = 0; !rt.over && guard < 100000; guard++) {
+      const s = rt.state as { turn: number | null; phase: string; list: unknown[] };
+      if (s.list.length >= handsLeft) break;
+      if (s.turn === null) {
+        clock.advance();
+        continue;
+      }
+      const view = rt.view(s.turn) as unknown as SeatView;
+      const t0 = performance.now();
+      const m = AGENTS[seatAgents[s.turn]].choose(view, rng);
+      const ms = performance.now() - t0;
+      (out.times[`${seatAgents[s.turn]} ${s.phase}`] ??= []).push(ms);
+      const r = rt.submit(s.turn, m as never, "ai") as { ok?: boolean; reason?: string } | undefined;
+      if (r && r.ok === false) throw new Error(`refused: ${r.reason} for ${JSON.stringify(m)}`);
     }
-    const view = rt.view(s.turn) as unknown as SeatView;
-    const t0 = performance.now();
-    const m = AGENTS[seatAgents[s.turn]].choose(view, rng);
-    const ms = performance.now() - t0;
-    const k = `${seatAgents[s.turn]} ${s.phase}`;
-    const t = (timing[k] ??= { n: 0, ms: 0, max: 0 });
-    t.n++, (t.ms += ms), (t.max = Math.max(t.max, ms));
-    const r = rt.submit(s.turn, m as never, "ai") as { ok?: boolean; reason?: string } | undefined;
-    if (r && r.ok === false) throw new Error(`refused: ${r.reason} for ${JSON.stringify(m)}`);
+    out.lists++;
+    const st = rt.state as { list: { passedIn: boolean; declarer: number | null; won: boolean; bid: number; contract: { game: string; hand: boolean; ouvert: boolean } | null; scores: Record<number, number> }[] };
+    for (const e of st.list) {
+      out.hands++;
+      for (let i = 0; i < players; i++) {
+        const a = (out.agents[seatAgents[i]] ??= { points: 0, hands: 0, declared: 0, won: 0, bids: 0, kinds: {} });
+        a.points += e.scores[i];
+        a.hands++;
+      }
+      if (e.passedIn) {
+        out.passedIn++;
+        continue;
+      }
+      const c = e.contract!;
+      const kind = `${c.game.length === 1 ? "Suit" : c.game === "grand" ? "Grand" : "Null"}${c.ouvert ? " Ouvert" : ""}${c.hand ? " Hand" : ""}`;
+      const a = out.agents[seatAgents[e.declarer!]];
+      a.declared++;
+      a.bids += e.bid;
+      if (e.won) a.won++;
+      const k = (a.kinds[kind] ??= { n: 0, won: 0 });
+      k.n++;
+      if (e.won) k.won++;
+    }
   }
-  games++;
-  const st = rt.state as { list: { passedIn: boolean; declarer: number | null; won: boolean; bid: number; contract: { game: string; hand: boolean; ouvert: boolean } | null; scores: Record<number, number> }[] };
-  for (const e of st.list) {
-    if (played >= hands) break;
-    played++;
-    for (let i = 0; i < players; i++) {
-      bySeat[i] += e.scores[i];
-      const a = (byAgent[seatAgents[i]] ??= { points: 0, hands: 0, declared: 0, won: 0 });
-      a.points += e.scores[i];
-      a.hands++;
-    }
-    if (e.passedIn) {
-      passedIn++;
-      continue;
-    }
-    bidSum += e.bid;
-    const c = e.contract!;
-    const kind = `${c.game.length === 1 ? "Suit" : c.game === "grand" ? "Grand" : "Null"}${c.ouvert ? " Ouvert" : ""}${c.hand ? " Hand" : ""}`;
-    const kk = (kinds[kind] ??= { won: 0, lost: 0 });
-    e.won ? kk.won++ : kk.lost++;
-    const a = byAgent[seatAgents[e.declarer!]];
-    a.declared++;
-    if (e.won) a.won++;
-  }
+  return out;
 }
 
-const pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)}%` : "–");
-const games_ = played - passedIn;
-const won = Object.values(kinds).reduce((n, k) => n + k.won, 0);
-console.log(`Skat AI benchmark: ${played} hands (${games} lists of up to ${perGame}), ${players} players, agents ${agents.join(", ")}, seed ${seed0}`);
-console.log(`passed in ${passedIn} (${pct(passedIn, played)}); games ${games_}; declarer won ${won} (${pct(won, games_)}); average bid ${(bidSum / Math.max(1, games_)).toFixed(1)}`);
-console.log("by game:");
-for (const [k, v] of Object.entries(kinds).sort((a, b) => b[1].won + b[1].lost - (a[1].won + a[1].lost)))
-  console.log(`  ${k.padEnd(18)} ${String(v.won + v.lost).padStart(5)} games (${pct(v.won + v.lost, games_).padStart(6)}), won ${pct(v.won, v.won + v.lost)}`);
-console.log("Seeger-Fabian per hand, by seat: " + bySeat.map((p, i) => `seat ${i} ${(p / played).toFixed(1)}`).join(", "));
-console.log("by agent:");
-for (const [k, v] of Object.entries(byAgent)) console.log(`  ${k.padEnd(12)} ${(v.points / v.hands).toFixed(1)} points per hand, declared ${v.declared}, won ${pct(v.won, v.declared)}`);
-console.log("time per decision:");
-for (const [k, v] of Object.entries(timing)) console.log(`  ${k.padEnd(22)} ${String(v.n).padStart(7)} × ${(v.ms / v.n).toFixed(3)} ms (max ${v.max.toFixed(1)} ms)`);
+function merge(rs: BenchResult[]): BenchResult {
+  const out: BenchResult = { hands: 0, passedIn: 0, lists: 0, agents: {}, times: {} };
+  for (const r of rs) {
+    out.hands += r.hands;
+    out.passedIn += r.passedIn;
+    out.lists += r.lists;
+    for (const [k, v] of Object.entries(r.times)) (out.times[k] ??= []).push(...v);
+    for (const [k, v] of Object.entries(r.agents)) {
+      const a = (out.agents[k] ??= { points: 0, hands: 0, declared: 0, won: 0, bids: 0, kinds: {} });
+      a.points += v.points;
+      a.hands += v.hands;
+      a.declared += v.declared;
+      a.won += v.won;
+      a.bids += v.bids;
+      for (const [kk, kv] of Object.entries(v.kinds)) {
+        const x = (a.kinds[kk] ??= { n: 0, won: 0 });
+        x.n += kv.n;
+        x.won += kv.won;
+      }
+    }
+  }
+  return out;
+}
+
+export function report(r: BenchResult, title: string): string {
+  const pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)}%` : "–");
+  const lines = [title, `${r.hands} hands in ${r.lists} lists; passed in ${r.passedIn} (${pct(r.passedIn, r.hands)})`];
+  lines.push("agent      SF/hand  declared  won     avg bid");
+  for (const [k, a] of Object.entries(r.agents))
+    lines.push(`${k.padEnd(10)} ${(a.points / a.hands).toFixed(1).padStart(7)}  ${pct(a.declared, a.hands).padStart(7)}  ${pct(a.won, a.declared).padStart(6)}  ${(a.bids / Math.max(1, a.declared)).toFixed(1).padStart(6)}`);
+  lines.push("declarer's games by kind (games, won):");
+  for (const [k, a] of Object.entries(r.agents))
+    lines.push(`  ${k}: ` + Object.entries(a.kinds).sort((x, y) => y[1].n - x[1].n).map(([kk, v]) => `${kk} ${v.n} ${pct(v.won, v.n)}`).join(", "));
+  lines.push("time per decision (ms): n, mean, p95, max");
+  for (const [k, v] of Object.entries(r.times).sort()) {
+    const s = [...v].sort((a, b) => a - b);
+    lines.push(`  ${k.padEnd(18)} ${String(s.length).padStart(7)} ${(s.reduce((a, b) => a + b, 0) / s.length).toFixed(1).padStart(7)} ${s[Math.floor(s.length * 0.95)].toFixed(1).padStart(7)} ${s.at(-1)!.toFixed(1).padStart(7)}`);
+  }
+  return lines.join("\n");
+}
+
+if (import.meta.main) {
+  const agents = arg("agents", "strong,basic,basic").split(",");
+  const per = Number(arg("per", "36"));
+  const seed = Number(arg("seed", "1"));
+  const hands = Number(arg("hands", "2000"));
+  const jobs = Number(arg("jobs", "1"));
+  if (agents.length !== 3 || agents.some((a) => !AGENTS[a])) {
+    console.error(`--agents needs 3 of: ${Object.keys(AGENTS).join(", ")}`);
+    process.exit(1);
+  }
+  // Whole rotations: lists come in groups of three with the same deals.
+  const nLists = Math.ceil(hands / per / 3) * 3;
+  const part = arg("part", "");
+  if (part) {
+    const [i, n] = part.split("/").map(Number);
+    const lists = Array.from({ length: nLists }, (_, g) => g).filter((g) => Math.floor(g / 3) % n === i);
+    process.stdout.write(JSON.stringify(await bench({ agents, lists, per, seed })));
+  } else if (jobs > 1) {
+    const runs = Array.from({ length: jobs }, (_, i) =>
+      new Promise<BenchResult>((resolve, reject) => {
+        const p = spawn(process.execPath, [process.argv[1], ...process.argv.slice(2), "--part", `${i}/${jobs}`], { stdio: ["ignore", "pipe", "inherit"] });
+        let text = "";
+        p.stdout.on("data", (d) => (text += d));
+        p.on("exit", (code) => (code === 0 ? resolve(JSON.parse(text)) : reject(new Error(`part ${i} failed`))));
+      }),
+    );
+    console.log(report(merge(await Promise.all(runs)), `Skat AI benchmark: agents ${agents.join(", ")}, seed ${seed}, lists of ${per}, ${jobs} jobs`));
+  } else {
+    const lists = Array.from({ length: nLists }, (_, g) => g);
+    console.log(report(await bench({ agents, lists, per, seed }), `Skat AI benchmark: agents ${agents.join(", ")}, seed ${seed}, lists of ${per}`));
+  }
+}
