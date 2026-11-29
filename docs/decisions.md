@@ -903,3 +903,6 @@ Records are history: an older record is not edited when a newer one changes it. 
   - `timeout-minutes` on every job and on the long steps of `checks.yml`: `test` 40 (soak step 25), `e2e` 40
     (run-all 30), `codeql-scan` 20, `codeql` 10, from their normal 11–16, 7–18, 1 and 0 minutes.
   Check: `tests/soak-styles.test.ts`.
+  - **The soak and the strong AI (E-057, E-059):** two strong players take about 20 s a game, so 200 soak games each
+    for 3 and 4 players would run for hours. The soak plays basic players in every game and the strong one in a few
+    (`soakRuns()`: 1 in 50, at least one, as for Chess's club levels), with six times the time budget per game.
