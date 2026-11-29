@@ -911,3 +911,8 @@ Records are history: an older record is not edited when a newer one changes it. 
   default stays 12. Nothing else changes: the list, the scoring and the board's "Hand 1 of 3" follow the setting.
   With four players, three hands means one player doesn't deal. Check: `tests/skat.test.ts` (a 3-hand game with
   three and four players ends after three hands and replays).
+- **E-061 · 2026-11-29 · Klaus** — **Skat: larger cards on the board, and the trick stacks in the same size.** "The cards
+  on the board can be larger … and the stack of cards for the player should have the same size cards." The trick's
+  cards grow from 120 × 180 to 160 × 240 and lie 125 from the middle (was 92); a player's won tricks are a stack of
+  the same cards beside the plate (was 54 × 81), drawn into the board so they stay whole; the skat by the declarer
+  moves to the other side of the plate so the two stacks don't meet. Check: `scripts/e2e/skat.py`.
