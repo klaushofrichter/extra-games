@@ -48,6 +48,16 @@ describe("on a table host", () => {
     }
   });
 
+  it("refuses Skat's settings outside the manifest's ranges, the deals' seed among them (E-056)", async () => {
+    await t.joinDeck("Ann");
+    await t.ok("POST", "/ai", {});
+    await t.ok("POST", "/ai", {});
+    for (const settings of [{ seed: -1 }, { seed: 1000000 }, { hands: "13" }, { turnSeconds: 500 }]) {
+      expect((await t.api("POST", "/game/select", { gameId: "skat", settings })).status, JSON.stringify(settings)).toBe(400);
+    }
+    for (const settings of [{ seed: 0 }, { seed: 999999 }]) expect((await t.api("POST", "/game/select", { gameId: "skat", settings })).status, JSON.stringify(settings)).toBe(200);
+  });
+
   it("needs two players", async () => {
     await t.joinDeck("Ann");
     await t.ok("POST", "/game/select", { gameId: "liars-dice" });

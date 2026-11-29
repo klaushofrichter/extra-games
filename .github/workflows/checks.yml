@@ -22,6 +22,7 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 40 # usually 11–16 min; the soak about 13 min of it (E-059)
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,6 +43,7 @@ jobs:
       - run: npm run typecheck
       # Many AI-only games per player count and style, through the host's own simulation loop and import hook.
       - run: npm run soak -- 200
+        timeout-minutes: 25
       # Dependabot notices a vulnerable dependency; noticing is not blocking. `high`, so a moderate advisory whose
       # only fix is a major upgrade cannot wedge unrelated merges.
       # High-severity advisories stop the job, except the few games-service lets through for a while (its D-305).
@@ -49,6 +51,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 40 # usually 7–18 min
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -63,6 +66,7 @@ jobs:
       - run: pip install -r scripts/e2e/requirements.txt
       - run: python -m playwright install --with-deps chromium
       - run: scripts/e2e/run-all.sh e2e-out
+        timeout-minutes: 30
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -72,6 +76,7 @@ jobs:
 
   codeql-scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # usually about 1 min
     permissions:
       contents: read
       security-events: write
@@ -99,6 +104,7 @@ jobs:
     if: always()
     needs: codeql-scan
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - env:
           RESULT: ${{ needs.codeql-scan.result }}

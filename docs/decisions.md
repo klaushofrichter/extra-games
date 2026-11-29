@@ -741,3 +741,89 @@ Records are history: an older record is not edited when a newer one changes it. 
     now measured on the page and fitted to them, with room at both ends.
   - The label is drawn before the trains' open ends and markers, so a number lies on top of it, never under it.
   *Implementation (Claude):* `fitLabels()` and the label loop in `games/mexican-train/board.js`.
+
+## Skat: the German card game by tournament rules (29 Nov 2026)
+
+- **E-056 · 2026-11-29 · Klaus** — **A new game, Skat, by tournament rules.** Klaus: "I am considering a new game to
+  be added to the extra games: the german Skat … three player game … german card layout … card fling from the deck to
+  the board when appropriate … tournament rules", and later "we can start with that card set, and have Higgsfield draw
+  something that more closely resembles the Berlin pattern. We can have a game setting to switch between the card
+  designs … We like classic look, but since this is not a functional difference, it can be a setting." Further: "Make
+  sure that we have tests implemented. If needed we can also have internal testing of the AI engines", "We want to be
+  able to set the seed and generate new seeds in the settings, just like we do for other games", and "We also want to
+  take care of the orientation, as we do in other games, such as Last Card."
+  - **Rules: the ISkO** (International Skat Order). 32 cards; three players, or four with the **dealer sitting out**
+    each hand (tournament practice); dealt 3, skat, 4, 3; play and the deal go clockwise (south, west, north, east).
+    Bidding middlehand to forehand, then rearhand to the winner, on the bid values made from the game values (18 …
+    264, Null's 23, 35, 46, 59); nobody bids: forehand may play at 18, else the hand is **passed in** and counts as a
+    hand of the list (**no Ramsch**). The declarer takes the skat and puts two cards away, or plays Hand; Suit (12, 11,
+    10, 9), Grand (24), Null (23, Hand 35, Ouvert 46, Ouvert Hand 59). Schneider and Schwarz may be announced only in
+    Hand games; a Suit or Grand Ouvert is a Hand game with Schwarz announced. Level = 1 + matadors (with/without, the
+    skat counting) + Hand + Schneider + announced + Schwarz + announced + Ouvert; the skat's points are the
+    declarer's. **Overbid**: lost, at the smallest multiple of the base value that reaches the bid. A Null worth less
+    than the bid is refused when announced. Null ends at the declarer's first trick.
+  - **Scoring: Seeger-Fabian.** Won: +(value + 50); lost: −(2 × value + 50) and every other player at the table +40,
+    at four +30 (the dealer who sat out too: "the other players", as the ISkO's list has it). The match is a fixed
+    number of hands: setting *Hands to play* 12, 18, 24 or 36 (default 12; tournament lists are 36 with three, 48 with
+    four). The list (Spielliste) shows every hand; the end has the list, `isOver`'s table and 14 awards.
+  - **Not in this release: Kontra and Re** (a possible later setting). No Bock rounds.
+  - **Settings**: *Hands to play*; *Seconds per turn* (0 = no limit, default; out of time, the table moves as the AI
+    would); *Seed for the deals* (0–999999, `random: true`: a new seed for every game, typed in to play the same deals
+    again). The deals come from `createRng(seed)`, one shuffle per hand in order, so the same seed gives the same
+    cards hand after hand whatever is bid or played; `ctx.random` is left for everything else. The seed shows in the
+    board's settings during the game, under the final list and in the summary.
+  - **Looks are prefs** of the board's settings, read by the phones: *Card design* **Berlin pattern** (default) or
+    English pattern; *Suit colours* **Classic** (default) or Tournament (clubs black, spades green `#1E8C3C`, hearts
+    red `#F44336`, diamonds orange `#F58C00`, the same in both designs); *Card back* **Classic** (default, a blue
+    ornamental lattice) or an ornament round the S mark.
+  - **Card art.** English pattern: Dmitry Fomin's deck on Wikimedia Commons (**CC0**), as split into the 32 Skat cards
+    by skaat-deck (MIT, notice kept), made small and with the suit marks recoloured by `scripts/skat-cards.py`. Berlin
+    pattern: the English number cards and aces with twelve court cards (B, D, K) and both backs made for Game Table in
+    2026 with Higgsfield (GPT Image) from text descriptions, finished by Claude (mirroring, indices), under this
+    repository's licence; the S mark is Skylar Technology's trademark, used with permission and not under the
+    repository's licence. Sources and licences: `games/skat/assets/cards/README.md`. Never XSkat's or KDE's cards
+    (GPL), nor images from screenshots. A bundle allows six folder levels, so variants sit beside their design
+    (`english-tournament/`, `berlin-tournament/`), not inside it.
+  - **Board.** Seat plates with role and Seeger-Fabian total (a *Declarer* badge, *Winner* at the end); bidding bubbles
+    at the players; the skat face down in the middle; the trick in the middle; tricks won as small stacks by the
+    plates; the skat by the declarer during play; an Ouvert hand open by its plate; a corner panel (hand, dealer,
+    bidding, game, bid, trick); after each hand the result (game, matadors, level, card points, the list's points, the
+    skat face up, totals) with a bar and **Next hand** (`skipTimers: ["next"]`, E-054's way; 30 s otherwise); the whole
+    list at the end. **Orientation, as Last Card's E-053:** every card faces the player it belongs to (in the trick,
+    in flight, in a stack, an Ouvert hand), with the board's facing when its seat has no place; everything shared (the
+    skat, the corner panel, the result and the list) turns with the board (`info.rotation`).
+  - **Phone.** The hand sorted (jacks and suits while bidding, trumps first once the game is known, Null by suit);
+    Bid (− / + for a higher value), Yes, Pass, Play at 18; Take the skat / Play Hand; tap two cards to put away, a game
+    and its options, Announce; cards played with the sling (or let go above the line), cards that may not be played
+    bounce back with the reason ("Follow suit: play a trump").
+  - **AI, phase 1: a heuristic player** (`games/skat/ai/agent.ts`, reading only the seat's view): hand strength per
+    game (jacks, trump length, aces and guarded tens, voids), Null safety, bids up to the best game it expects to win
+    with its matadors, Hand when strong enough, after the skat the best game and two cards to put away from all 66
+    pairs (never a jack in Suit or Grand), and rules of thumb in play (draw trumps, cash sure winners, smear to the
+    partner, play under in Null). It sits behind an `Agent` interface (`AGENTS`), so a stronger player can be added
+    as another style: planned **PIMC** (Perfect-Information Monte Carlo) with a double-dummy solver ported from
+    hsperr/skat-dds (MIT). ISS game logs carry no licence: they may be used for testing only, never shipped.
+  - **Benchmark** (`scripts/skat-bench.ts`, an agent per seat, rotated; not in CI): 2,000 hands, three heuristic
+    players: 5.3 % passed in, the declarer won 80.9 % (Suit 79 %, Suit Hand 91 %, Grand 67 %; Null rare, 5 games),
+    average bid 22.8, about 20 list points per player and hand; under 0.5 ms per decision (announcing, the slowest).
+  *Implementation (Claude):* `games/skat/` (`skat.ts` the pure card logic, `rules.ts`, `ai/agent.ts`, `board.js`,
+  `deck.js`, `assets/cards.js`). Checks: `tests/skat.test.ts` (bid values, game values, overbid, Seeger-Fabian at
+  three and four, tricks in Suit, Grand and Null, following suit, passed in, the dealer sitting out, Null Ouvert,
+  refused moves leaving the state unchanged, private views, the seed, whole games replaying exactly),
+  `tests/skat-ai.test.ts` (only legal moves in every phase over many deals, view-only and deterministic, choices for
+  clear hands), `tests/host.test.ts` (the settings' ranges), `scripts/e2e/skat.py` (board, two phones and an AI:
+  bidding, the skat, announcing from a 320 × 568 phone, slung cards, a bounce, Next hand, a trick from three edges,
+  the board turned, the looks).
+- **E-059 · 2026-11-29 · Klaus** — **The soak leaves out the online chess engines, and every job has a timeout.** Skat's
+  release (#128) waited on a `test` job whose soak (`npm run soak -- 200`) ran for an hour until it was cancelled;
+  earlier soaks took 11, 26, 43 and 83 minutes. Not Skat: the soak plays every value of a game's first AI option, and
+  for Chess that is the engine, including *Stockfish (stockfish.online)* and *Lichess cloud*. Each of their moves asks
+  a free public service (and waits up to 10 s for it), so 200 games leaned on those services and took as long as
+  they did. Cluster asked for a fast, named failure, and Klaus "for timeouts on the tests".
+  - The soak plays only offline styles (`scripts/soak-styles.ts`); `SOAK_ONLINE=1` brings the online ones back for a
+    deliberate run. Without them a whole `soak 200` takes about 13 minutes, nearly all of it Chess's own engine.
+  - It says each configuration (game, player count, styles) as it starts, so a run cut off names where it was, and
+    fails a configuration by name, with its seed, that takes longer than `SOAK_GAME_S` (10 s) per game.
+  - `timeout-minutes` on every job and on the long steps of `checks.yml`: `test` 40 (soak step 25), `e2e` 40
+    (run-all 30), `codeql-scan` 20, `codeql` 10, from their normal 11–16, 7–18, 1 and 0 minutes.
+  Check: `tests/soak-styles.test.ts`.

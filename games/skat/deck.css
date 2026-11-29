@@ -1,0 +1,48 @@
+/* Skat phone (E-056): designed for 360 px wide and short screens, down to 320 x 568. The game's area clips at its
+   top edge: that is where a card leaves the phone (the sling, games-service D-189). */
+.skd { position: relative; display: flex; flex-direction: column; gap: 8px; height: calc(100dvh - 96px); min-height: 470px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.skd-status.go { box-shadow: 0 0 0 2px var(--brass, #d6a94a) inset; }
+.skd-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 2px; }
+.skd-big { font-size: 1.15em; line-height: 1.2; }
+.skd-sub { font-size: .9em; opacity: .8; margin-top: 3px; line-height: 1.3; }
+.skd-trick { flex: none; display: flex; gap: 3px; }
+.skd-open { margin-top: 3px; }
+.skd-chip { display: inline-block; padding: 0 5px; border-radius: 5px; background: #f7f3e8; font-weight: 800; font-size: .95em; line-height: 1.35; }
+.sk-card { border-radius: 5px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+.sk-card img, .sk-card svg { display: block; pointer-events: none; }
+.sk-back { background: transparent; box-shadow: none; }
+.sk-sym { font-family: Georgia, serif; text-shadow: 0 0 2px #fff, 0 0 3px #fff; }
+/* The release line under the status (games-service D-193): let go of a card above it to play it. */
+.skd-line { position: relative; flex: none; height: 22px; margin-top: -2px; border-top: 2px dashed rgba(255,255,255,.12); text-align: center; color: rgba(255,255,255,.5); font-size: .8em; }
+.skd-line .skd-hint { position: relative; top: 3px; opacity: 0; transition: opacity .3s; }
+.skd-line.on { border-top-color: rgba(214,169,74,.45); }
+.skd-line.on .skd-hint { opacity: 1; }
+.skd.sling-armed .skd-line { border-top-color: #f2b81c; color: #f2b81c; }
+.skd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 4px; }
+.skd-actions:empty { display: none; }
+.skd-actions > button { min-height: 46px; flex: 1 1 0; min-width: 0; }
+.skd-actions > .skd-step { flex: 0 0 46px; font-size: 1.3em; font-weight: 800; padding: 0; }
+.skd-actions.declare { display: grid; gap: 6px; }
+.skd-games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.skd-games button, .skd-opts button { min-height: 42px; padding: 0 2px; font-size: .86em; white-space: nowrap; overflow: hidden; }
+.skd-games button span { font-family: Georgia, serif; font-size: 1.15em; text-shadow: 0 0 2px #fff, 0 0 3px #fff; }
+.skd-games button.on, .skd-opts button.on { box-shadow: 0 0 0 3px var(--brass, #d6a94a) inset; background: rgba(214,169,74,.25); }
+.skd-opts { display: flex; gap: 6px; }
+.skd-opts button { flex: 1; }
+.skd-announce { min-height: 46px; }
+.skd-space { flex: 1; min-height: 0; }
+.skd-hand { position: relative; flex: none; }
+.skd-card { position: absolute; width: 64px; height: 96px; touch-action: none; transition: transform .15s, left .25s, bottom .25s; filter: drop-shadow(0 4px 7px rgba(0,0,0,.45)); }
+.skd-card.ok { transform: translateY(-12px); filter: drop-shadow(0 0 8px rgba(255,209,102,.9)); }
+.skd-card.no { filter: brightness(.5) saturate(.5) drop-shadow(0 4px 7px rgba(0,0,0,.45)); }
+.skd-card.sel { transform: translateY(-22px); filter: drop-shadow(0 0 9px rgba(229,72,77,.95)); }
+.skd-card.sling-drag { z-index: 60 !important; transition: none; filter: drop-shadow(0 14px 20px rgba(0,0,0,.55)); }
+.skd-card.sling-drag.sling-armed { filter: drop-shadow(0 0 14px rgba(242,184,28,.9)); }
+.skd-result { position: absolute; left: 0; right: 0; bottom: 0; z-index: 70; max-height: 62%; overflow: auto; }
+.skd-res-head { font-weight: 700; margin: 4px 0; line-height: 1.3; }
+.skd-skat { margin: 4px 0; }
+.skd-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.skd-table th { font-size: .7em; text-transform: uppercase; letter-spacing: .1em; opacity: .7; text-align: right; font-weight: 600; }
+.skd-table td { padding: 3px 2px; text-align: right; border-top: 1px solid rgba(255,255,255,.1); }
+.skd-table th:first-child, .skd-table td:first-child { text-align: left; }
+.skd-table tr.me td { font-weight: 700; }
