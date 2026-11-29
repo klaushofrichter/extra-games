@@ -1,0 +1,579 @@
+// Skat (E-056) by tournament rules (ISkO) for three players, or four with the dealer sitting out each hand. Bidding
+// (middlehand to forehand, then rearhand to the winner), the skat taken or a Hand game, two cards put away, a Suit,
+// Grand or Null game announced, ten tricks, and every game settled on a Seeger-Fabian list for a fixed number of hands.
+// Cards are played by pushing them off the phone onto the board (games-service's sling, D-189). The pure card logic
+// is in skat.ts, the AI players in ai/agent.ts.
+import { count, createRng, defineGame, leastAward, list, mostAward, type GameAward, type GameContext, type SeatInfo, type StepInfo } from "@game-table/sdk";
+import { shuffle } from "@game-table/sdk/cards";
+import { agentFor } from "./ai/agent.ts";
+import {
+  BID_VALUES,
+  GAME_TYPES,
+  cardName,
+  cardPoints,
+  contractName,
+  deck,
+  isCard,
+  legalCards,
+  nextBid,
+  nullValue,
+  seegerFabian,
+  settle,
+  trickWinner,
+  type Bidding,
+  type Card,
+  type Contract,
+  type GameType,
+  type ListEntry,
+  type Played,
+  type Role,
+  type SeatView,
+} from "./skat.ts";
+
+interface Player {
+  seat: number;
+  name: string;
+  total: number;
+  /** Games won and lost as declarer, and lost games of others (each counts for the defenders). */
+  won: number;
+  lost: number;
+  defended: number;
+  grands: number;
+  nulls: number;
+  handGames: number;
+  bestGame: number;
+  highestBid: number;
+  bestPoints: number;
+  tricks: number;
+  schneider: number;
+  schwarz: number;
+  /** Deals in which this player passed without saying a value. */
+  quiet: number;
+}
+
+interface Deal {
+  no: number;
+  dealer: number;
+  active: number[];
+  out: number | null;
+  hands: Record<number, Card[]>;
+  /** The hands as dealt: a declarer's matadors count these ten and the skat. */
+  dealt: Record<number, Card[]>;
+  skat: Card[];
+  bidding: Bidding;
+  declarer: number | null;
+  bid: number;
+  tookSkat: boolean | null;
+  /** The two cards put away (the skat itself in a Hand game). */
+  putAway: Card[];
+  contract: Contract | null;
+  trick: Played[];
+  leader: number | null;
+  played: Played[];
+  lastTrick: { cards: Played[]; winner: number } | null;
+  won: Record<number, Card[]>;
+  tricks: Record<number, number>;
+}
+
+export interface State {
+  handsToPlay: number;
+  /** The deals' seed (a setting): the same seed deals the same cards, hand after hand, whatever is played. */
+  seed: number;
+  turnMs: number;
+  order: number[];
+  players: Record<number, Player>;
+  phase: SeatView["phase"];
+  turn: number | null;
+  deal: Deal;
+  list: ListEntry[];
+  winners: number[];
+}
+
+/** The pause after a game before the next deal; the board's Next hand ends it at once (skipTimers, like E-054). */
+export const RESULT_MS = 30000;
+type Events = { name: string; data?: unknown }[];
+type Step = { state: State; events: Events } | { reject: string };
+
+const EDGE_ORDER = ["south", "west", "north", "east"] as const;
+/** Seats in playing order: clockwise round the table, as Skat is played (south, west, north, east). */
+export function tableOrder(seats: SeatInfo[]): number[] {
+  const rank = (s: SeatInfo) => (s.edge ? EDGE_ORDER.indexOf(s.edge) : 0);
+  return [...seats].sort((a, b) => rank(a) - rank(b) || a.seat - b.seat).map((s) => s.seat);
+}
+
+const after = (seats: number[], seat: number) => seats[(seats.indexOf(seat) + 1) % seats.length];
+
+/**
+ * The cards of hand `no` for a seed: one shuffle of the pack per hand, in order, from the seed's own random numbers,
+ * so the same seed gives the same deals however the bidding and the play went.
+ */
+export function dealCards(seed: number, no: number): Card[] {
+  const random = createRng(seed);
+  let cards = deck();
+  for (let i = 0; i < no; i++) cards = shuffle(deck(), random);
+  return cards;
+}
+
+/** A new deal: the dealer moves on clockwise each hand; at four the dealer sits out. 3 cards, skat, 4, then 3. */
+function newDeal(s: State, no: number): Deal {
+  const n = s.order.length;
+  // The first dealer sits before the first seat, so the first seat is forehand in the first hand.
+  const dealer = s.order[(no - 2 + n) % n];
+  const fh = after(s.order, dealer);
+  const mh = after(s.order, fh);
+  const rh = after(s.order, mh);
+  const active = [fh, mh, rh];
+  const cards = dealCards(s.seed, no);
+  const hands: Record<number, Card[]> = { [fh]: [], [mh]: [], [rh]: [] };
+  let i = 0;
+  const give = (k: number) => {
+    for (const seat of active) (hands[seat].push(...cards.slice(i, i + k)), (i += k));
+  };
+  give(3);
+  const skat = cards.slice(i, i + 2);
+  i += 2;
+  give(4);
+  give(3);
+  return {
+    no,
+    dealer,
+    active,
+    out: n === 4 ? dealer : null,
+    hands,
+    dealt: { [fh]: [...hands[fh]], [mh]: [...hands[mh]], [rh]: [...hands[rh]] },
+    skat,
+    bidding: { stage: 1, speaker: mh, listener: fh, awaiting: "say", bid: 0, calls: [], passed: [] },
+    declarer: null,
+    bid: 0,
+    tookSkat: null,
+    putAway: [],
+    contract: null,
+    trick: [],
+    leader: null,
+    played: [],
+    lastTrick: null,
+    won: { [fh]: [], [mh]: [], [rh]: [] },
+    tricks: { [fh]: 0, [mh]: 0, [rh]: 0 },
+  };
+}
+
+function armTurn(s: State, ctx: GameContext) {
+  ctx.clearTimer("turn");
+  if (s.turnMs > 0 && s.turn !== null) ctx.setTimer("turn", s.turnMs);
+}
+
+function startDeal(s0: State, no: number, ctx: GameContext): State {
+  const deal = newDeal(s0, no);
+  const s: State = { ...s0, deal, phase: "bidding", turn: deal.bidding.speaker };
+  armTurn(s, ctx);
+  return s;
+}
+
+const setPlayer = (s: State, seat: number, patch: Partial<Player>) => (s.players = { ...s.players, [seat]: { ...s.players[seat], ...patch } });
+
+// ---------- bidding ----------
+
+/** The end of a duel: the stage's winner meets rearhand, becomes declarer, or (nobody said a value) may open at 18. */
+function duelOver(s: State, winner: number, events: Events, ctx: GameContext): State {
+  const b = s.deal.bidding;
+  if (b.stage === 1) {
+    const bidding: Bidding = { ...b, stage: 2, speaker: s.deal.active[2], listener: winner, awaiting: "say" };
+    return { ...s, deal: { ...s.deal, bidding }, turn: bidding.speaker };
+  }
+  if (b.bid === 0) {
+    // Middlehand and rearhand passed without a value: forehand may still play at 18, or the hand is passed in.
+    const bidding: Bidding = { ...b, stage: 3, speaker: winner, listener: null, awaiting: "say" };
+    return { ...s, deal: { ...s.deal, bidding }, turn: winner };
+  }
+  return becomeDeclarer(s, winner, b.bid, events, ctx);
+}
+
+function becomeDeclarer(s: State, seat: number, bid: number, events: Events, ctx: GameContext): State {
+  events.push({ name: "declarer", data: { seat, bid } });
+  setPlayer(s, seat, { highestBid: Math.max(s.players[seat].highestBid, bid) });
+  return { ...s, phase: "skat", deal: { ...s.deal, declarer: seat, bid }, turn: seat };
+}
+
+function bidding(s0: State, seat: number, name: string, payload: { value?: unknown }, ctx: GameContext): Step {
+  const b = s0.deal.bidding;
+  if (s0.turn !== seat) return { reject: "Wait for your turn" };
+  const s: State = { ...s0, players: { ...s0.players } };
+  const events: Events = [];
+  const call = (said: number | "yes" | "pass") => {
+    events.push({ name: "call", data: { seat, said } });
+    return [...b.calls, { seat, said }];
+  };
+  if (name === "pass") {
+    const calls = call("pass");
+    const passed = [...b.passed, seat];
+    if (!b.calls.some((c) => c.seat === seat && c.said !== "pass")) setPlayer(s, seat, { quiet: s.players[seat].quiet + 1 });
+    if (b.stage === 3) return { state: passIn({ ...s, deal: { ...s.deal, bidding: { ...b, calls, passed } } }, events, ctx), events };
+    const winner = b.awaiting === "say" ? b.listener! : b.speaker;
+    const next = { ...s, deal: { ...s.deal, bidding: { ...b, calls, passed } } };
+    return { state: duelOver(next, winner, events, ctx), events };
+  }
+  if (name === "bid") {
+    if (b.awaiting !== "say") return { reject: "Answer the bid: hold it or pass" };
+    const value = Number(payload?.value);
+    if (!BID_VALUES.includes(value)) return { reject: "That is not a bid value" };
+    if (value <= b.bid) return { reject: `Bid more than ${b.bid}` };
+    const calls = call(value);
+    setPlayer(s, seat, { highestBid: Math.max(s.players[seat].highestBid, value) });
+    if (b.stage === 3) return { state: becomeDeclarer({ ...s, deal: { ...s.deal, bidding: { ...b, calls, bid: value } } }, seat, value, events, ctx), events };
+    const bidding: Bidding = { ...b, calls, bid: value, awaiting: "answer" };
+    return { state: { ...s, deal: { ...s.deal, bidding }, turn: b.listener }, events };
+  }
+  if (name === "hold") {
+    if (b.awaiting !== "answer") return { reject: b.stage === 3 ? "Play at 18, or pass" : "Wait for a bid to answer" };
+    const calls = call("yes");
+    setPlayer(s, seat, { highestBid: Math.max(s.players[seat].highestBid, b.bid) });
+    const bidding: Bidding = { ...b, calls, awaiting: "say" };
+    return { state: { ...s, deal: { ...s.deal, bidding }, turn: b.speaker }, events };
+  }
+  return { reject: `unknown move ${name}` };
+}
+
+// ---------- the declarer's choices ----------
+
+function declare(s0: State, seat: number, p: Record<string, unknown>, ctx: GameContext): Step {
+  const d = s0.deal;
+  const game = p.game as GameType;
+  if (!GAME_TYPES.includes(game)) return { reject: "Choose a game: a suit, Grand or Null" };
+  const hand = !d.tookSkat;
+  const ouvert = p.ouvert === true;
+  let schneider = p.schneider === true;
+  let schwarz = p.schwarz === true;
+  let cards = d.hands[seat];
+  let putAway = d.skat;
+  if (d.tookSkat) {
+    const discard = Array.isArray(p.discard) ? p.discard : [];
+    if (discard.length !== 2 || discard[0] === discard[1] || !discard.every((c) => isCard(c) && cards.includes(c))) return { reject: "Put two of your cards away first" };
+    cards = cards.filter((c) => !discard.includes(c));
+    putAway = discard as Card[];
+  } else if (Array.isArray(p.discard) && p.discard.length) return { reject: "In a Hand game the skat stays as it is" };
+  if (game === "null") {
+    if (schneider || schwarz) return { reject: "Null has no Schneider or Schwarz" };
+    const v = nullValue(hand, ouvert);
+    if (v < d.bid) return { reject: `${contractName({ game, hand, ouvert, schneider: false, schwarz: false })} is worth ${v}, less than the bid of ${d.bid}` };
+  } else {
+    if ((schneider || schwarz) && !hand) return { reject: "Schneider and Schwarz can be announced only in a Hand game" };
+    if (ouvert && !hand) return { reject: "Suit and Grand games are open only as Hand games" };
+    if (ouvert) schneider = schwarz = true;
+    if (schwarz) schneider = true;
+  }
+  const contract: Contract = { game, hand, ouvert, schneider, schwarz };
+  const s: State = { ...s0, players: { ...s0.players } };
+  if (game === "grand") setPlayer(s, seat, { grands: s.players[seat].grands + 1 });
+  if (hand) setPlayer(s, seat, { handGames: s.players[seat].handGames + 1 });
+  const fh = d.active[0];
+  const next: State = { ...s, phase: "playing", turn: fh, deal: { ...d, hands: { ...d.hands, [seat]: cards }, putAway, contract, leader: fh } };
+  const events: Events = [{ name: "declared", data: { seat, contract, name: contractName(contract) } }];
+  armTurn(next, ctx);
+  return { state: next, events };
+}
+
+// ---------- play ----------
+
+function play(s0: State, seat: number, card: unknown, ctx: GameContext, auto = false): Step {
+  const d = s0.deal;
+  if (s0.turn !== seat) return { reject: "Wait for your turn" };
+  if (!isCard(card) || !d.hands[seat].includes(card)) return { reject: "That card is not in your hand" };
+  const game = d.contract!.game;
+  const trickCards = d.trick.map((t) => t.card);
+  if (!legalCards(d.hands[seat], trickCards, game).includes(card)) {
+    const led = trickCards[0];
+    const what = game !== "null" && (led[1] === "J" || led[0] === game) ? "a trump" : { c: "clubs", s: "spades", h: "hearts", d: "diamonds" }[led[0]];
+    return { reject: `Follow suit: play ${what}` };
+  }
+  const hands = { ...d.hands, [seat]: d.hands[seat].filter((c) => c !== card) };
+  const trick = [...d.trick, { seat, card }];
+  const played = [...d.played, { seat, card }];
+  const events: Events = [{ name: "played", data: { seat, card, auto } }];
+  let deal: Deal = { ...d, hands, trick, played };
+  let s: State = { ...s0, deal };
+  if (trick.length < 3) {
+    s.turn = after(d.active, seat);
+    armTurn(s, ctx);
+    return { state: s, events };
+  }
+  const winner = trick[trickWinner(trick.map((t) => t.card), game)].seat;
+  const points = cardPoints(trick.map((t) => t.card));
+  deal = { ...deal, trick: [], leader: winner, lastTrick: { cards: trick, winner }, won: { ...d.won, [winner]: [...d.won[winner], ...trick.map((t) => t.card)] }, tricks: { ...d.tricks, [winner]: d.tricks[winner] + 1 } };
+  s = { ...s, deal, turn: winner, players: { ...s.players } };
+  setPlayer(s, winner, { tricks: s.players[winner].tricks + 1 });
+  events.push({ name: "trick", data: { winner, cards: trick, points } });
+  // Null ends as soon as the declarer takes a trick; every other game after ten tricks.
+  const done = played.length === 30 || (game === "null" && winner === d.declarer);
+  if (done) return { state: endGame(s, events, ctx), events };
+  armTurn(s, ctx);
+  return { state: s, events };
+}
+
+// ---------- the end of a game ----------
+
+function finish(s: State, entry: ListEntry, events: Events, ctx: GameContext): State {
+  ctx.clearTimer("turn");
+  const list = [...s.list, entry];
+  events.push({ name: "result", data: entry });
+  if (list.length >= s.handsToPlay) {
+    const best = Math.max(...s.order.map((x) => s.players[x].total));
+    const winners = s.order.filter((x) => s.players[x].total === best);
+    events.push({ name: "won", data: { winners } });
+    return { ...s, list, phase: "over", turn: null, winners };
+  }
+  ctx.setTimer("next", RESULT_MS);
+  return { ...s, list, phase: "result", turn: null };
+}
+
+function passIn(s: State, events: Events, ctx: GameContext): State {
+  const d = s.deal;
+  const totals = Object.fromEntries(s.order.map((x) => [x, s.players[x].total]));
+  const entry: ListEntry = {
+    no: d.no, dealer: d.dealer, declarer: null, passedIn: true, game: "Passed in", contract: null, bid: 0, won: false, value: 0, level: 0, matadors: null,
+    overbid: false, points: 0, tricks: 0, schneider: false, schwarz: false, scores: Object.fromEntries(s.order.map((x) => [x, 0])), totals, skat: d.skat,
+  };
+  events.push({ name: "passedIn", data: { no: d.no } });
+  return finish(s, entry, events, ctx);
+}
+
+function endGame(s0: State, events: Events, ctx: GameContext): State {
+  const d = s0.deal;
+  const seat = d.declarer!;
+  const c = d.contract!;
+  const points = cardPoints(d.won[seat]) + cardPoints(d.putAway);
+  const r = settle(c, [...d.dealt[seat], ...d.skat], d.bid, points, d.tricks[seat]);
+  const scores = seegerFabian(r.won, r.value, seat, s0.order);
+  const s: State = { ...s0, players: { ...s0.players } };
+  for (const x of s.order) setPlayer(s, x, { total: s.players[x].total + scores[x] });
+  const p = s.players[seat];
+  setPlayer(s, seat, {
+    won: p.won + (r.won ? 1 : 0),
+    lost: p.lost + (r.won ? 0 : 1),
+    nulls: p.nulls + (r.won && c.game === "null" ? 1 : 0),
+    bestGame: r.won ? Math.max(p.bestGame, r.value) : p.bestGame,
+    bestPoints: c.game === "null" ? p.bestPoints : Math.max(p.bestPoints, points),
+    schneider: p.schneider + (r.won && r.schneider && c.game !== "null" ? 1 : 0),
+    schwarz: p.schwarz + (r.won && r.schwarz && c.game !== "null" ? 1 : 0),
+  });
+  if (!r.won) for (const x of d.active) if (x !== seat) setPlayer(s, x, { defended: s.players[x].defended + 1 });
+  const entry: ListEntry = {
+    no: d.no, dealer: d.dealer, declarer: seat, passedIn: false, game: contractName(c), contract: c, bid: d.bid, won: r.won, value: r.value, level: r.level,
+    matadors: c.game === "null" ? null : r.matadors, overbid: r.overbid, points, tricks: r.tricks, schneider: r.schneider, schwarz: r.schwarz, scores,
+    totals: Object.fromEntries(s.order.map((x) => [x, s.players[x].total])), skat: d.putAway,
+  };
+  return finish(s, entry, events, ctx);
+}
+
+// ---------- views ----------
+
+function roleOf(d: Deal, seat: number): Role | null {
+  const i = d.active.indexOf(seat);
+  if (i >= 0) return (["forehand", "middlehand", "rearhand"] as const)[i];
+  return d.out === seat ? "out" : null;
+}
+
+function viewFor(s: State, seat: number | null): SeatView {
+  const d = s.deal;
+  const mine = seat !== null && d.hands[seat] ? d.hands[seat] : [];
+  const ended = s.phase === "result" || s.phase === "over";
+  const isDeclarer = seat !== null && seat === d.declarer;
+  const myTurn = seat !== null && s.turn === seat;
+  let skat: Card[] | null = null;
+  if (ended && d.declarer !== null) skat = d.putAway;
+  else if (ended) skat = d.skat;
+  else if (isDeclarer && d.contract && d.tookSkat) skat = d.putAway;
+  return {
+    seat,
+    phase: s.phase,
+    handNo: d.no,
+    hands: s.handsToPlay,
+    order: s.order,
+    active: d.active,
+    dealer: d.dealer,
+    out: d.out,
+    names: Object.fromEntries(s.order.map((x) => [x, s.players[x].name])),
+    totals: Object.fromEntries(s.order.map((x) => [x, s.players[x].total])),
+    turn: s.turn,
+    myTurn,
+    role: seat === null ? null : roleOf(d, seat),
+    hand: mine,
+    bidding: d.bidding,
+    nextBid: nextBid(d.bidding.bid),
+    declarer: d.declarer,
+    bid: d.bid,
+    tookSkat: d.tookSkat,
+    contract: d.contract,
+    skat,
+    open: d.contract?.ouvert && d.declarer !== null && !ended ? d.hands[d.declarer] : null,
+    trick: d.trick,
+    leader: d.leader,
+    played: d.played,
+    lastTrick: d.lastTrick,
+    tricks: d.tricks,
+    legal: myTurn && s.phase === "playing" ? legalCards(mine, d.trick.map((t) => t.card), d.contract!.game) : [],
+    last: s.list.at(-1) ?? null,
+    list: s.list,
+    winners: s.winners,
+    resultMs: RESULT_MS,
+    seed: s.seed,
+  };
+}
+
+// ---------- the game ----------
+
+function onIntent(s: State, seat: number, intent: { name: string; payload?: unknown }, ctx: GameContext): Step {
+  if (s.phase === "over") return { reject: "The game is over" };
+  const p = (intent.payload ?? {}) as Record<string, unknown>;
+  const d = s.deal;
+  if (!d.active.includes(seat)) return { reject: d.out === seat ? "You deal this hand and sit it out" : "You are not in this game" };
+  if (s.phase === "result") return { reject: "The next hand is coming" };
+  switch (intent.name) {
+    case "bid":
+    case "hold":
+    case "pass":
+      if (s.phase !== "bidding") return { reject: "The bidding is over" };
+      {
+        const r = bidding(s, seat, intent.name, p, ctx);
+        if ("state" in r && r.state.phase !== "result" && r.state.phase !== "over") armTurn(r.state, ctx);
+        return r;
+      }
+    case "pickup":
+    case "hand": {
+      if (s.phase !== "skat") return { reject: "There is no skat to decide on now" };
+      if (seat !== d.declarer) return { reject: "Only the declarer decides on the skat" };
+      const took = intent.name === "pickup";
+      const deal: Deal = { ...d, tookSkat: took, hands: took ? { ...d.hands, [seat]: [...d.hands[seat], ...d.skat] } : d.hands };
+      const next: State = { ...s, phase: "declare", deal };
+      armTurn(next, ctx);
+      return { state: next, events: [{ name: took ? "pickedUp" : "handGame", data: { seat } }] };
+    }
+    case "declare":
+      if (s.phase !== "declare") return { reject: s.phase === "skat" ? "Take the skat or play Hand first" : "The game is announced already" };
+      if (seat !== d.declarer) return { reject: "Only the declarer announces the game" };
+      return declare(s, seat, p, ctx);
+    case "play":
+      if (s.phase !== "playing") return { reject: "Wait until the game is announced" };
+      return play(s, seat, p.card, ctx);
+  }
+  return { reject: `unknown move ${intent.name}` };
+}
+
+export default defineGame<State>({
+  setup(ctx, settings) {
+    const order = tableOrder(ctx.seats).slice(0, 4);
+    const players: Record<number, Player> = {};
+    for (const x of ctx.seats)
+      players[x.seat] = { seat: x.seat, name: x.name, total: 0, won: 0, lost: 0, defended: 0, grands: 0, nulls: 0, handGames: 0, bestGame: 0, highestBid: 0, bestPoints: 0, tricks: 0, schneider: 0, schwarz: 0, quiet: 0 };
+    const base = {
+      handsToPlay: Math.max(1, Number(settings.hands ?? 12)),
+      seed: Math.max(0, Math.floor(Number(settings.seed ?? 0))) || 0,
+      turnMs: Math.max(0, Number(settings.turnSeconds ?? 0)) * 1000,
+      order,
+      players,
+      phase: "bidding",
+      turn: null,
+      list: [],
+      winners: [],
+    } as unknown as State;
+    return startDeal(base, 1, ctx);
+  },
+
+  onIntent,
+
+  onTimer(s, id, ctx) {
+    if (id === "next" && s.phase === "result") {
+      const next = startDeal(s, s.deal.no + 1, ctx);
+      return { state: next, events: [{ name: "deal", data: { no: next.deal.no, dealer: next.deal.dealer } }] };
+    }
+    if (id === "turn" && s.turn !== null && s.phase !== "result" && s.phase !== "over") {
+      // Out of time: the table moves for the player as an AI player would.
+      const seat = s.turn;
+      const m = agentFor().choose(viewFor(s, seat), ctx);
+      if (m) {
+        const r = m.name === "play" ? play(s, seat, (m.payload as { card: Card }).card, ctx, true) : onIntent(s, seat, m, ctx);
+        if ("state" in r) return { state: r.state, events: [...r.events, { name: "auto", data: { seat } }] };
+      }
+      return { state: s };
+    }
+    return { state: s };
+  },
+
+  // Another player took over the seat (games-service D-159): the cards and the list stay, the name changes.
+  onSeatChanged(s, seat) {
+    const p = s.players[seat.seat];
+    return p ? { state: { ...s, players: { ...s.players, [seat.seat]: { ...p, name: seat.name } } } } : { state: s };
+  },
+
+  view: (s, seat) => viewFor(s, seat),
+  boardView: (s) => {
+    const v = viewFor(s, null);
+    return { ...v, seat: null, hand: [], legal: [], myTurn: false, role: null };
+  },
+
+  isOver(s) {
+    if (s.phase !== "over") return null;
+    const ranking = [...s.order].sort((a, b) => s.players[b].total - s.players[a].total);
+    const names = s.winners.map((x) => s.players[x].name);
+    const best = s.players[ranking[0]].total;
+    const scores = (f: (p: Player) => number) => s.order.map((seat) => ({ seat, score: f(s.players[seat]) }));
+    const awards = [
+      mostAward({ id: "soloist", icon: "🎩", title: "Soloist", blurb: "Won the most games as declarer." }, scores((p) => p.won), (n) => count(n, "game")),
+      mostAward({ id: "bold-bidder", icon: "📣", title: "Bold Bidder", blurb: "Played the most games as declarer." }, scores((p) => p.won + p.lost), (n) => count(n, "game")),
+      mostAward({ id: "big-game", icon: "💎", title: "Big Game", blurb: "Won the game worth the most." }, scores((p) => p.bestGame), (n) => `worth ${n}`),
+      mostAward({ id: "high-bidder", icon: "📈", title: "High Bidder", blurb: "Bid or held the highest value." }, scores((p) => p.highestBid), (n) => `${n}`),
+      mostAward({ id: "grand-master", icon: "👑", title: "Grand Master", blurb: "Played the most Grands." }, scores((p) => p.grands), (n) => count(n, "Grand")),
+      mostAward({ id: "zero-hero", icon: "🕳️", title: "Zero Hero", blurb: "Won the most Null games." }, scores((p) => p.nulls), (n) => count(n, "Null game")),
+      mostAward({ id: "bare-hands", icon: "✋", title: "Bare Hands", blurb: "Played the most Hand games." }, scores((p) => p.handGames), (n) => count(n, "Hand game")),
+      mostAward({ id: "the-wall", icon: "🧱", title: "The Wall", blurb: "Defended against the most lost games." }, scores((p) => p.defended), (n) => count(n, "game")),
+      mostAward({ id: "point-collector", icon: "🧮", title: "Point Collector", blurb: "Took the most card points in one game as declarer." }, scores((p) => p.bestPoints), (n) => count(n, "point")),
+      mostAward({ id: "trick-taker", icon: "🃏", title: "Trick Taker", blurb: "Took the most tricks." }, scores((p) => p.tricks), (n) => count(n, "trick")),
+      mostAward({ id: "tailor", icon: "✂️", title: "Tailor", blurb: "Won the most games Schneider." }, scores((p) => p.schneider), (n) => count(n, "game")),
+      mostAward({ id: "black-out", icon: "🌑", title: "Black Out", blurb: "Won a game taking every trick." }, scores((p) => p.schwarz), (n) => count(n, "game")),
+      mostAward({ id: "wallflower", icon: "🌼", title: "Wallflower", blurb: "Passed without a word the most often." }, scores((p) => p.quiet), (n) => count(n, "hand")),
+      leastAward({ id: "steady-hand", icon: "🧘", title: "Steady Hand", blurb: "Lost the fewest games as declarer." }, scores((p) => p.lost), (n) => count(n, "game")),
+    ].filter((a): a is GameAward => a !== null);
+    return {
+      text: `${list(names)} ${names.length === 1 ? "wins" : "win"} with ${count(best, "point")} after ${count(s.list.length, "hand")} (seed ${s.seed}).`,
+      highlights: { winners: names, hands: s.list.length, seed: s.seed, totals: Object.fromEntries(s.order.map((x) => [s.players[x].name, s.players[x].total])) },
+      table: {
+        columns: ["Player", "Points", "Won", "Lost", "Defended"],
+        rows: ranking.map((x) => {
+          const p = s.players[x];
+          return [p.name, p.total, p.won, p.lost, p.defended];
+        }),
+      },
+      awards,
+    };
+  },
+
+  ai(view, _seat, ctx, options) {
+    return agentFor((options as { style?: string } | undefined)?.style).choose(view as unknown as SeatView, ctx);
+  },
+
+  describe(step: StepInfo<State>) {
+    const a = step.after;
+    const columns = { hand: a.deal.no, game: a.deal.contract ? contractName(a.deal.contract) : "" };
+    if (step.kind === "intent" && !step.accepted) return { text: `${step.intent?.name} refused: ${step.reason ?? "?"}`, columns };
+    if (step.kind === "intent") {
+      const p = (step.intent?.payload ?? {}) as Record<string, unknown>;
+      switch (step.intent?.name) {
+        case "bid":
+          return { text: `bids ${p.value}`, columns };
+        case "hold":
+          return { text: `holds ${step.before.deal.bidding.bid}`, columns };
+        case "pass":
+          return { text: "passes", columns };
+        case "pickup":
+          return { text: "takes the skat", columns };
+        case "hand":
+          return { text: "plays Hand", columns };
+        case "declare":
+          return { text: `announces ${columns.game}`, columns };
+        case "play":
+          return { text: `plays the ${cardName(String(p.card))}`, columns };
+      }
+    }
+    if (step.kind === "timer") return { text: step.timer === "next" ? `Hand ${a.deal.no} is dealt` : "Out of time: the table moves for them", columns };
+    return null;
+  },
+});

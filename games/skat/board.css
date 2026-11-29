@@ -1,0 +1,65 @@
+/* Skat board (E-056). */
+.sk-root { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(60% 65% at 50% 50%, #1f5a45 0%, #14402f 55%, #0b261c 100%); font-family: var(--text, system-ui, sans-serif); }
+.sk-root .kit-plates { position: absolute; inset: 0; z-index: 6; }
+.sk-layer { position: absolute; inset: 0; pointer-events: none; }
+.sk-stacks { z-index: 3; }
+.sk-open { z-index: 4; }
+.sk-mid { z-index: 4; }
+.sk-trick { z-index: 5; }
+.sk-calls { z-index: 7; }
+.sk-at { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.sk-at > div { position: absolute; left: 0; top: 0; }
+.sk-trick .sk-at > .sk-card, .sk-mid .sk-at > div { filter: drop-shadow(0 8px 14px rgba(0,0,0,.5)); }
+.sk-trick .sk-at { transform-origin: 60px 90px; }
+.sk-trick .sk-at > .sk-card { position: absolute; left: 0; top: 0; }
+/* A card: the art in a rounded frame. */
+.sk-card { border-radius: 7px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+.sk-card img, .sk-card svg { display: block; pointer-events: none; user-select: none; }
+.sk-back { background: transparent; box-shadow: none; }
+/* Tricks won, beside the plates. */
+.sk-stack > div { filter: drop-shadow(0 3px 5px rgba(0,0,0,.4)); }
+.sk-stack b { position: absolute; transform: translate(-50%, -50%); left: 0; top: 0; min-width: 34px; padding: 1px 8px; border-radius: 999px; background: #f3eee2; color: #14261e;
+  font: 800 22px/1.25 system-ui, sans-serif; text-align: center; box-shadow: 0 3px 8px rgba(0,0,0,.45); }
+.sk-stack i, .sk-mid-tag, .sk-open-tag { position: absolute; left: 0; font: italic 600 16px system-ui, sans-serif; color: rgba(243,238,226,.75); white-space: nowrap; }
+.sk-skat-by i { transform: translate(-50%, 46px); }
+.sk-mid-tag { font-size: 20px; }
+.sk-open-tag { font-size: 18px; color: #f2d27a; }
+/* What a player said while bidding. */
+.sk-call { position: absolute; transform: translate(-50%, -50%); padding: 6px 20px; border-radius: 18px; background: #f3eee2; color: #14261e;
+  font: 800 30px/1.2 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 6px 16px rgba(0,0,0,.45); }
+.sk-call.out { background: rgba(243,238,226,.35); color: #e8e2d4; }
+.sk-call.now { box-shadow: 0 0 0 4px #d6a94a, 0 6px 16px rgba(0,0,0,.45); }
+/* The corner panel, facing the board's front (top-left; the Lobby button is top-right, the platform's buttons along the bottom). */
+.sk-front { position: absolute; inset: 0; z-index: 8; pointer-events: none; transform-origin: 960px 540px; }
+.sk-info { position: absolute; left: 28px; top: 24px; max-width: 470px; padding: 14px 20px; border-radius: 16px; background: rgba(7, 22, 16, .78); border: 1px solid rgba(214,169,74,.45);
+  color: #f3eee2; font: 21px/1.35 system-ui, sans-serif; display: grid; gap: 3px; }
+.sk-info .sk-hand-no { font: 700 24px var(--display, Georgia, serif); color: #d6a94a; }
+.sk-info .sk-game { font-size: 24px; }
+.sk-dim { color: rgba(243,238,226,.65); }
+.sk-sym { font-family: Georgia, serif; text-shadow: 0 0 2px #fff, 0 0 4px #fff; }
+/* A badge on the plate (games-service's convention). */
+.sk-badge { position: absolute; top: -18px; right: 22px; padding: 3px 10px 2px; border-radius: 10px 10px 4px 4px; background: #d6a94a; color: #1b1407;
+  font: 700 13px system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.sk-badge.win { background: #ffd23f; }
+/* The result of a hand, and the list at the end. */
+.sk-panel { position: absolute; left: 960px; top: 540px; z-index: 35; min-width: 620px; max-width: 1100px; padding: 26px 34px; border-radius: 22px; background: rgba(9, 24, 18, .93);
+  border: 1px solid rgba(214,169,74,.4); box-shadow: 0 30px 80px rgba(0,0,0,.6); color: #f3eee2; font: 20px/1.35 system-ui, sans-serif; text-align: center; }
+.sk-panel h2 { margin: 0 0 10px; font: 700 30px var(--display, Georgia, serif); color: #d6a94a; }
+.sk-panel p { margin: 4px 0; }
+.sk-panel .sk-big { font-size: 26px; font-weight: 700; }
+.sk-skat-open { display: flex; gap: 10px; justify-content: center; align-items: center; margin: 12px 0; }
+.sk-skat-open span { color: rgba(243,238,226,.6); font-style: italic; margin-right: 6px; }
+.sk-panel table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sk-panel th { font-weight: 600; color: rgba(243,238,226,.55); font-size: 14px; text-transform: uppercase; letter-spacing: .08em; padding: 4px 10px; }
+.sk-panel td { padding: 5px 10px; border-top: 1px solid rgba(255,255,255,.1); }
+.sk-panel td:first-child { text-align: left; }
+.sk-panel tr.decl td { color: #f2d27a; font-weight: 700; }
+.sk-next { margin-top: 16px; display: grid; gap: 10px; justify-items: center; color: rgba(243,238,226,.75); }
+.sk-bar { width: 100%; height: 10px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+.sk-bar i { display: block; height: 100%; border-radius: 999px; background: #d6a94a; transition: width .25s linear; }
+.sk-go { font: 700 22px system-ui, sans-serif; padding: 12px 30px; border-radius: 999px; border: 0; background: #d6a94a; color: #1b1407; cursor: pointer; pointer-events: auto; min-height: 52px; }
+.sk-scroll { max-height: 700px; overflow: auto; }
+.sk-list td, .sk-list th { text-align: right; white-space: nowrap; font-size: 18px; }
+.sk-list td.l, .sk-list th.l { text-align: left; }
+.sk-list tr.sum td { font-weight: 800; border-top: 2px solid rgba(214,169,74,.6); }
+.sk-list td.best { color: #ffd23f; }

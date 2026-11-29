@@ -1,0 +1,65 @@
+# Skat
+
+Score the most points on the list: win the games you play alone against the other two, and beat them when they play. For three players, or four with the dealer sitting out each hand.
+
+## In short
+
+- Bid for the right to play alone (the declarer). The others play together against you.
+- Take the skat and put two cards away, or play Hand without it. Then announce a suit, Grand or Null.
+- Push a card up and off your phone onto the board. Follow suit if you can.
+- Win with 61 of the 120 card points (Null: take no trick), and don't bid more than your game is worth.
+
+![Three players, a trick in the middle and the bidding](assets/how-to-play.svg)
+
+## The cards
+
+32 cards: 7, 8, 9, 10, Jack, Queen, King, Ace in clubs, spades, hearts and diamonds. Everyone gets ten; two lie face down as the **skat**.
+
+| Card | Ace | 10 | King | Queen | Jack | 9, 8, 7 |
+|---|---|---|---|---|---|---|
+| Points | 11 | 10 | 4 | 3 | 2 | 0 |
+
+In a **Suit game** the four jacks are the highest trumps (clubs, spades, hearts, diamonds jack), then the trump suit: A, 10, K, Q, 9, 8, 7. In a **Grand** only the jacks are trumps. Other suits rank A, 10, K, Q, 9, 8, 7. In **Null** there are no trumps and the order is A, K, Q, J, 10, 9, 8, 7.
+
+## Bidding
+
+The player after the dealer is **forehand**, then **middlehand**, then **rearhand**. Middlehand bids to forehand: 18, 20, 22, 23, 24, 27, 30 … Forehand answers **Yes** (holds) or **Pass**. Then rearhand bids to whoever is left. The last one in plays at the highest value. If nobody bids at all, forehand may play at 18; otherwise the hand is **passed in** and the next one is dealt (no Ramsch).
+
+On your phone: **Bid** (− and + choose a higher value), **Yes** or **Pass**.
+
+## Announcing
+
+- **Take the skat**, tap two cards to put away (their points count for you), then announce. Or **Play Hand**: the skat stays, and the game is worth more.
+- Suit: clubs 12, spades 11, hearts 10, diamonds 9. Grand 24. Null 23, Null Hand 35, Null Ouvert 46, Null Ouvert Hand 59.
+- In a Hand game you may announce **Schneider** (you'll take 90 points) or **Schwarz** (every trick). **Ouvert**: your cards lie open on the board; a Suit or Grand Ouvert is a Hand game with Schwarz announced.
+
+## The game's value
+
+A Suit or Grand game is its base value times its **level**: 1, plus the **matadors** (with or without the top trumps in a row: with clubs jack, count how many top trumps you hold; without it, how many are missing), plus one each for Hand, Schneider, Schneider announced, Schwarz, Schwarz announced and Ouvert. Your cards and the skat count for the matadors.
+
+If the value is less than your bid you have **overbid**: the game is lost, at the smallest multiple of its base value that reaches the bid.
+
+## Playing
+
+Forehand leads. Follow the suit led if you can (in Suit and Grand the jacks belong to the trumps); otherwise play any card. The highest trump wins, else the highest card of the suit led. The winner leads the next trick. On your phone the cards you may play lift; push one off the top, or let go of it above the line under the status.
+
+## Scoring: the Seeger-Fabian list
+
+- Won: the declarer scores the game's value **+ 50**.
+- Lost: the declarer loses **2 × the value + 50**, and every other player at the table gets **40** (with four players **30**).
+
+The list shows every hand; after the last one the highest total wins. Tournament lists run 36 hands with three players and 48 with four. There is no Kontra or Re yet.
+
+## Settings
+
+| Setting | Default | What it does |
+|---|---|---|
+| Hands to play | 12 | How many hands the list has: 12, 18, 24 or 36. |
+| Seconds per turn (0 = no limit) | 0 | When time runs out, the table moves for you as an AI player would. |
+| Seed for the deals (the same seed deals the same cards) | new each game | Type in a seed from a list's end to play the same deals again. The board shows it in its settings and under the final list. |
+
+On the board's settings: **Card design** (Berlin pattern, with Bube, Dame and König marked B, D, K; or English pattern, J, Q, K), **Suit colours** (classic, or the tournament's four colours: spades green, diamonds orange) and **Card back**. They change only the look.
+
+## Four players, awards and changing players
+
+With four, the dealer sits each hand out and still scores 30 when the declarer loses. At the end, **Awards and Results** shows awards such as *Soloist*, *Grand Master*, *Zero Hero* and *The Wall*. If someone has to go, the board can exchange them for another person or an AI player; the newcomer plays on with the same cards and points.

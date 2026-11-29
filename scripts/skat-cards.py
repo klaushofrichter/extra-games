@@ -21,7 +21,7 @@ RANKS = ["7", "8", "9", "10", "jack", "queen", "king", "ace"]
 # Stand-in colours while optimising, one per suit, so the suit marks can be told from the figures' own black and red.
 MARK = {"club": "#000001", "spade": "#000002", "heart": "#f44301", "diamond": "#f44302"}
 CLASSIC = {"club": "#000", "spade": "#000", "heart": "#f44336", "diamond": "#f44336"}
-TOURNAMENT = {"club": "#000", "spade": "#2e7d32", "heart": "#f44336", "diamond": "#fb8c00"}
+TOURNAMENT = {"club": "#000", "spade": "#1e8c3c", "heart": "#f44336", "diamond": "#f58c00"}
 # On a court card the suit marks sit in fixed places (viewBox units, left/top of their boxes): the index letter and
 # the small pip in two corners, and the big pip inside the frame's corners.
 COURT_MARKS = [(5.2, 7.8), (84.5, 121.5), (84.5, 120.2), (3.8, 23.7), (83.2, 107.0), (15.7, 11.8), (15.8, 11.8), (63.4, 107.0)]

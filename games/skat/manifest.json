@@ -1,0 +1,83 @@
+{
+  "id": "skat",
+  "name": "Skat",
+  "version": "2026.11.29.1",
+  "sdk": "^0.1",
+  "description": "The German card game for three, by tournament rules: bid for the right to play alone, take the skat or play Hand, announce a suit, Grand or Null, and push your cards off your phone onto the board. {hands} hands on a Seeger-Fabian list; with four, the dealer sits out.",
+  "players": {
+    "min": 3,
+    "max": 4
+  },
+  "turnModel": "sequential",
+  "seatLayouts": [
+    4
+  ],
+  "edges": [
+    "north",
+    "south",
+    "east",
+    "west"
+  ],
+  "seatConstraints": null,
+  "dynamicPlayers": false,
+  "saveGame": false,
+  "settings": [
+    {
+      "key": "hands",
+      "type": "enum",
+      "values": [
+        "12",
+        "18",
+        "24",
+        "36"
+      ],
+      "default": "12",
+      "label": "Hands to play"
+    },
+    {
+      "key": "turnSeconds",
+      "type": "int",
+      "min": 0,
+      "max": 120,
+      "step": 5,
+      "default": 0,
+      "label": "Seconds per turn (0 = no limit)"
+    },
+    {
+      "key": "seed",
+      "type": "int",
+      "min": 0,
+      "max": 999999,
+      "default": 0,
+      "label": "Seed for the deals (the same seed deals the same cards)",
+      "random": true
+    }
+  ],
+  "ai": {
+    "supported": true,
+    "options": [],
+    "hostConfig": []
+  },
+  "simulation": {
+    "supported": true,
+    "headless": true
+  },
+  "remoteBoardControl": true,
+  "skipTimers": [
+    "next"
+  ],
+  "viewer": {
+    "columns": [
+      {
+        "key": "hand",
+        "label": "Hand"
+      },
+      {
+        "key": "game",
+        "label": "Game"
+      }
+    ]
+  },
+  "lobbyButton": "top-right",
+  "permissions": []
+}
