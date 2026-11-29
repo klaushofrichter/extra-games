@@ -1,8 +1,9 @@
-// Skat's AI players (E-056). Every player reads only its seat's view (SeatView), never the game's state, and moves
-// through the same intents as a phone. Phase 1 is one heuristic player: it values a hand for each game, bids up to
-// what it expects to win, takes the skat or plays Hand, puts away two cards, picks the game, and plays by rules of
-// thumb for declarer and defenders. A later phase adds a stronger player beside it (planned: Perfect-Information Monte
-// Carlo with a double-dummy solver) as another Agent in AGENTS, chosen by an AI option ("style") in the manifest.
+// Skat's AI players (E-056, E-057). Every player reads only its seat's view (SeatView), never the game's state, and
+// moves through the same intents as a phone. The basic player (this file) is a heuristic one: it values a hand for
+// each game, bids up to what it expects to win, takes the skat or plays Hand, puts away two cards, picks the game, and
+// plays by rules of thumb for declarer and defenders. The strong player (pimc.ts) plays Perfect-Information Monte
+// Carlo with a double-dummy solver (dds.ts). The AI option "style" (manifest) chooses between them.
+import { strong } from "./pimc.ts";
 import {
   BASE,
   cardPoints,
@@ -100,7 +101,7 @@ export function nullRisk(cards: Card[]): number {
 }
 
 /** The least Null risk after putting away two of `cards`, and those two. */
-function bestNullDiscard(cards: Card[]): { risk: number; discard: Card[] } {
+export function bestNullDiscard(cards: Card[]): { risk: number; discard: Card[] } {
   let best = { risk: Infinity, discard: cards.slice(0, 2) };
   for (let i = 0; i < cards.length; i++)
     for (let j = i + 1; j < cards.length; j++) {
@@ -392,6 +393,14 @@ const heuristic: Agent = {
   },
 };
 
-export const AGENTS: Record<string, Agent> = { heuristic };
+/** The players by id; "basic" is the AI option's name for the heuristic player. */
+export const AGENTS: Record<string, Agent> = {
+  heuristic,
+  basic: heuristic,
+  // a getter: pimc.ts imports this file, so `strong` may not be defined yet when this object is made
+  get strong() {
+    return strong;
+  },
+};
 /** The agent for an AI player's style; the heuristic player when none (or an unknown one) is given. */
 export const agentFor = (style?: string): Agent => AGENTS[style ?? ""] ?? heuristic;

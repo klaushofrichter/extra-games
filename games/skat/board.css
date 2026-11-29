@@ -63,3 +63,14 @@
 .sk-list td.l, .sk-list th.l { text-align: left; }
 .sk-list tr.sum td { font-weight: 800; border-top: 2px solid rgba(214,169,74,.6); }
 .sk-list td.best { color: #ffd23f; }
+
+/* An AI player thinking (E-058): moving dots and a bar that fills toward the table's time limit. */
+.sk-think { display: block; margin-top: 4px; font: 600 13px system-ui, sans-serif; color: #f2d58a; }
+.sk-think b { font-weight: 600; }
+.sk-think b::after { content: ""; display: inline-block; width: 1.4em; text-align: left; animation: sk-dots 1.2s steps(4) infinite; }
+@keyframes sk-dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+.sk-think i { display: block; height: 4px; margin-top: 3px; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; position: relative; }
+.sk-think i::before { content: ""; position: absolute; inset: 0; transform-origin: left; background: #d6a94a; transform: scaleX(0);
+  animation: sk-fill var(--total) linear var(--gone) forwards; }
+@keyframes sk-fill { to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .sk-think b::after { animation: none; content: "…"; } }

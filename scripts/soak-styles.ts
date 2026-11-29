@@ -10,3 +10,19 @@ export function soakStyles<T extends string | number | undefined>(gameId: string
   const kept = values.filter((v) => !skip.has(String(v)));
   return kept.length ? kept : values;
 }
+
+// AI styles that think long by design (Skat's strong player, E-057: about 20 s a game with two of them). The soak
+// plays them in a few games only, as it does Chess's club levels, with a larger time budget per game.
+const SLOW: Record<string, string[]> = { skat: ["strong"] };
+
+/** The soak's runs for a game's enum AI option: all fast styles for every game, the slow ones for a few. */
+export function soakRuns<T extends string | number | undefined>(gameId: string, values: T[], perConfig: number): { styles: T[]; games: number; slow: boolean }[] {
+  const styles = soakStyles(gameId, values);
+  const slow = new Set(SLOW[gameId] ?? []);
+  const fast = styles.filter((v) => !slow.has(String(v)));
+  if (fast.length === styles.length) return [{ styles, games: perConfig, slow: false }];
+  return [
+    ...(fast.length ? [{ styles: fast, games: perConfig, slow: false }] : []),
+    { styles, games: Math.max(1, Math.ceil(perConfig / 50)), slow: true },
+  ];
+}

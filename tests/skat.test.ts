@@ -20,6 +20,8 @@ beforeAll(async () => {
 });
 
 const rng = { random: () => 0.5 };
+/** These tests are about the rules: the quick basic AI plays (the strong one is tested in skat-ai.test.ts). */
+const BASIC = { style: "basic" } as any;
 const contract = (game: Contract["game"], o: Partial<Contract> = {}): Contract => ({ game, hand: false, ouvert: false, schneider: false, schwarz: false, ...o });
 
 /** Plays AI moves until the game ends, firing timers whenever nobody is to move (after a hand). */
@@ -30,7 +32,7 @@ function playOut(rt: any, clock: any, state: () => State, cap = 20000) {
       clock.advance();
       continue;
     }
-    const m = game.def.ai!(rt.view(s.turn), s.turn, rng as any, {} as any) as any;
+    const m = game.def.ai!(rt.view(s.turn), s.turn, rng as any, BASIC) as any;
     if (!m) throw new Error(`the AI found no move in ${s.phase}`);
     const r = rt.submit(s.turn, m, "ai");
     if (r && r.ok === false) throw new Error(`the AI's move was refused: ${r.reason} (${JSON.stringify(m)})`);
@@ -436,7 +438,7 @@ describe("the AI", () => {
   it("answers null when it is not its turn, and only reads its view", () => {
     const { rt, state }: any = start(game, 3, {}, 17);
     const others = state().order.filter((x: number) => x !== state().turn);
-    for (const s of others) expect(game.def.ai!(rt.view(s), s, rng as any, {} as any)).toBeNull();
+    for (const s of others) expect(game.def.ai!(rt.view(s), s, rng as any, BASIC)).toBeNull();
   });
 
   it("plays whole games with three players to the end; they replay exactly", () => {
@@ -460,7 +462,7 @@ describe("the AI", () => {
         clock.advance();
         continue;
       }
-      rt.submit(s.turn, game.def.ai!(rt.view(s.turn), s.turn, rng as any, {} as any) as any, "ai");
+      rt.submit(s.turn, game.def.ai!(rt.view(s.turn), s.turn, rng as any, BASIC) as any, "ai");
       const d: State["deal"] = state().deal;
       if (state().phase !== "playing") continue;
       const all = [...Object.values(d.hands).flat(), ...d.putAway, ...Object.values(d.won).flat(), ...d.trick.map((t) => t.card)];
@@ -513,7 +515,7 @@ describe("the deals' seed", () => {
         continue;
       }
       // The play differs from game to game (every other game, the first to bid passes at once).
-      const m = ctxSeed % 2 && s.phase === "bidding" && s.deal.bidding.calls.length === 0 ? { name: "pass" } : game.def.ai!(rt.view(s.turn), s.turn, rng as any, {} as any);
+      const m = ctxSeed % 2 && s.phase === "bidding" && s.deal.bidding.calls.length === 0 ? { name: "pass" } : game.def.ai!(rt.view(s.turn), s.turn, rng as any, BASIC);
       rt.submit(s.turn, m as any, "ai");
     }
     return out;
