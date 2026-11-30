@@ -14,15 +14,21 @@ export function soakStyles<T extends string | number | undefined>(gameId: string
 // AI styles that think long by design (Skat's strong player, E-057: about 20 s a game with two of them). The soak
 // plays them in a few games only, as it does Chess's club levels, with a larger time budget per game.
 const SLOW: Record<string, string[]> = { skat: ["strong"] };
+// Styles that think longer still (Skat's expert, E-064: about a minute a 12-hand game with one of them): one game per
+// player count, beside every other style, with a budget of `budget` times the normal one per game.
+const SLOWEST: Record<string, { styles: string[]; budget: number }> = { skat: { styles: ["expert"], budget: 15 } };
 
-/** The soak's runs for a game's enum AI option: all fast styles for every game, the slow ones for a few. */
-export function soakRuns<T extends string | number | undefined>(gameId: string, values: T[], perConfig: number): { styles: T[]; games: number; slow: boolean }[] {
+/** The soak's runs for a game's enum AI option: all fast styles for every game, the slow ones for a few, the slowest for one. */
+export function soakRuns<T extends string | number | undefined>(gameId: string, values: T[], perConfig: number): { styles: T[]; games: number; slow: boolean; budget?: number }[] {
   const styles = soakStyles(gameId, values);
-  const slow = new Set(SLOW[gameId] ?? []);
+  const slowest = new Set(SLOWEST[gameId]?.styles ?? []);
+  const slow = new Set([...(SLOW[gameId] ?? []), ...slowest]);
   const fast = styles.filter((v) => !slow.has(String(v)));
   if (fast.length === styles.length) return [{ styles, games: perConfig, slow: false }];
+  const middle = styles.filter((v) => !slowest.has(String(v)));
   return [
     ...(fast.length ? [{ styles: fast, games: perConfig, slow: false }] : []),
-    { styles, games: Math.max(1, Math.ceil(perConfig / 50)), slow: true },
+    ...(middle.length > fast.length ? [{ styles: middle, games: Math.max(1, Math.ceil(perConfig / 50)), slow: true }] : []),
+    ...(middle.length < styles.length ? [{ styles, games: 1, slow: true, budget: SLOWEST[gameId]!.budget }] : []),
   ];
 }

@@ -2,8 +2,9 @@
 // moves through the same intents as a phone. The basic player (this file) is a heuristic one: it values a hand for
 // each game, bids up to what it expects to win, takes the skat or plays Hand, puts away two cards, picks the game, and
 // plays by rules of thumb for declarer and defenders. The strong player (pimc.ts) plays Perfect-Information Monte
-// Carlo with a double-dummy solver (dds.ts). The AI option "style" (manifest) chooses between them.
-import { strong } from "./pimc.ts";
+// Carlo with a double-dummy solver (dds.ts); the expert player (E-064) is the same with more thinking. The AI option
+// "style" (manifest) chooses between them.
+import { expert, strong } from "./pimc.ts";
 import {
   BASE,
   cardPoints,
@@ -400,6 +401,9 @@ export const AGENTS: Record<string, Agent> = {
   // a getter: pimc.ts imports this file, so `strong` may not be defined yet when this object is made
   get strong() {
     return strong;
+  },
+  get expert() {
+    return expert;
   },
 };
 /** The agent for an AI player's style; the heuristic player when none (or an unknown one) is given. */

@@ -1,7 +1,7 @@
 {
   "id": "skat",
   "name": "Skat",
-  "version": "2026.11.29.4",
+  "version": "2026.11.29.5",
   "sdk": "^0.1",
   "description": "The German card game for three, by tournament rules: bid for the right to play alone, take the skat or play Hand, announce a suit, Grand or Null, and push your cards off your phone onto the board. {hands} hands on a Seeger-Fabian list; with four, the dealer sits out.",
   "players": {
@@ -76,21 +76,24 @@
         "type": "enum",
         "values": [
           "basic",
-          "strong"
+          "strong",
+          "expert"
         ],
         "default": "strong",
         "label": "Play style",
         "labels": {
           "basic": "Basic",
-          "strong": "Strong"
+          "strong": "Strong",
+          "expert": "Expert"
         },
         "hints": {
           "basic": "Rules of thumb: quick and easy to read.",
-          "strong": "Plays out many possible deals with every card open and picks what works best (Monte Carlo with a double-dummy solver)."
+          "strong": "Plays out many possible deals with every card open and picks what works best (Monte Carlo with a double-dummy solver).",
+          "expert": "The strong player thinking longer: about three times the deals, searched further. A move can take a few seconds."
         }
       }
     ],
-    "notice": "The strong play style solves deals with a TypeScript port of skatdds, the double-dummy Skat solver by Henning Sperr (https://github.com/hsperr/skat-dds), under its MIT licence.",
+    "notice": "The strong and expert play styles solve deals with a TypeScript port of skatdds, the double-dummy Skat solver by Henning Sperr (https://github.com/hsperr/skat-dds), under its MIT licence.",
     "hostConfig": [],
     "timeoutSeconds": 20,
     "worker": true

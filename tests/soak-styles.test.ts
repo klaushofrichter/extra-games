@@ -19,6 +19,16 @@ describe("the soak's AI styles (E-059)", () => {
       { styles: ["basic"], games: 200, slow: false },
       { styles: ["basic", "strong"], games: 4, slow: true },
     ]);
+    // the expert (E-064): one game per player count, beside the others, with a larger budget
+    expect(soakRuns("skat", ["basic", "strong", "expert"], 200)).toEqual([
+      { styles: ["basic"], games: 200, slow: false },
+      { styles: ["basic", "strong"], games: 4, slow: true },
+      { styles: ["basic", "strong", "expert"], games: 1, slow: true, budget: 15 },
+    ]);
+    expect(soakRuns("skat", ["basic", "expert"], 200)).toEqual([
+      { styles: ["basic"], games: 200, slow: false },
+      { styles: ["basic", "expert"], games: 1, slow: true, budget: 15 },
+    ]);
     expect(soakRuns("liars-dice", ["cautious", "bold"], 200)).toEqual([{ styles: ["cautious", "bold"], games: 200, slow: false }]);
   });
 });

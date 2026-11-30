@@ -66,6 +66,7 @@ On the board's settings: **Card design** (Berlin pattern, with Bube, Dame and KÃ
 Each AI player has a **Play style**, shown and changed in the board's settings beside its name:
 
 - **Strong** (the default): before each decision it plays the hand out on many possible deals of the cards it cannot see, with every card open, and picks what works best (Monte Carlo with a double-dummy solver). It knows only what you would know in its seat: its cards, the cards played, who could not follow suit and what was bid.
+- **Expert**: the strong player thinking longer. It plays out about three times as many deals, searches each one further, and tries more games and more ways to put away the skat. It knows no more than the strong player, but plays it better; a move can take a few seconds (its seat plate shows "Thinking").
 - **Basic**: quick rules of thumb; easier to beat.
 
 ## Four players, awards and changing players

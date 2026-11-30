@@ -3,7 +3,7 @@
 // Long comparisons between agents live in scripts/skat-bench.ts, not here.
 import { beforeAll, describe, expect, it } from "vitest";
 import { AGENTS, bidLimit, declareHand, declareWithSkat, nullRisk, plans, wantsHand } from "../games/skat/ai/agent.ts";
-import { cardScores, strong, strongLimit, TUNING, valueHand } from "../games/skat/ai/pimc.ts";
+import { cardScores, EXPERT, strong, strongLimit, TUNING, valueHand } from "../games/skat/ai/pimc.ts";
 import type { State } from "../games/skat/rules.ts";
 import { cardPoints, legalCards, rankOf, trickWinner, type Card, type Contract, type GameType, type Played, type SeatView } from "../games/skat/skat.ts";
 import { bench, report } from "../scripts/skat-bench.ts";
@@ -270,5 +270,108 @@ describe("the strong player", () => {
     } finally {
       Object.assign(TUNING, saved);
     }
+  });
+});
+
+// ---------- the expert player (E-064) ----------
+
+/** Runs `f` with the expert's counts cut down (the moves are as legal, the code paths the same). */
+async function quickExpert<T>(f: () => T | Promise<T>): Promise<T> {
+  const saved = { ...EXPERT };
+  const cut = (a: number[]) => a.map((n) => Math.ceil(n / 10));
+  Object.assign(EXPERT, { playSamples: cut(EXPERT.playSamples), bidSamples: 4, declareSamples: 7 });
+  try {
+    return await f();
+  } finally {
+    Object.assign(EXPERT, saved);
+  }
+}
+
+describe("the expert player", () => {
+  it("is the strong player with more thinking: more deals, larger node limits, more candidates, a node budget", () => {
+    for (let n = 1; n <= 10; n++) expect(EXPERT.playSamples[n]).toBeGreaterThanOrEqual(3 * TUNING.playSamples[n]);
+    expect(EXPERT.playNodes).toBeGreaterThan(TUNING.playNodes);
+    expect(EXPERT.bidSamples).toBeGreaterThan(TUNING.bidSamples);
+    expect(EXPERT.declareSamples).toBeGreaterThan(TUNING.declareSamples);
+    expect(EXPERT.bidNodes).toBeGreaterThan(TUNING.bidNodes);
+    expect(EXPERT.declareGames * EXPERT.declareAway).toBeGreaterThan(TUNING.declareGames * TUNING.declareAway);
+    // the worst case is bounded by nodes (deterministic), not by the clock; the strong player has no budget
+    expect(Number.isFinite(EXPERT.playBudget) && Number.isFinite(EXPERT.bidBudget)).toBe(true);
+    expect(TUNING.playBudget).toBe(Infinity);
+    expect(AGENTS.expert.id).toBe("expert");
+  });
+
+  it("sends only moves the rules accept in every phase, beside strong and basic, at three and four players", async () => {
+    await quickExpert(() => {
+      const saved = { ...TUNING };
+      Object.assign(TUNING, { playSamples: TUNING.playSamples.map((n) => Math.ceil(n / 4)), bidSamples: 4, declareSamples: 4 });
+      try {
+        const phases: Record<string, number> = {};
+        for (let seed = 1; seed <= 4; seed++) {
+          const n = seed % 3 === 0 ? 4 : 3;
+          const { rt, clock, state }: any = start(game, n, { hands: "12" }, 70 + seed);
+          const style = (x: number) => (x % 3 === seed % 3 ? AGENTS.basic : x % 2 ? AGENTS.strong : AGENTS.expert);
+          const ctx = seeded(seed);
+          for (let guard = 0; state().list.length < 2 && guard < 5000; guard++) {
+            const s: State = state();
+            if (s.turn === null) {
+              clock.advance();
+              continue;
+            }
+            for (const x of s.order) if (x !== s.turn) expect(AGENTS.expert.choose(rt.view(x), ctx)).toBeNull();
+            const view = rt.view(s.turn);
+            const before = JSON.stringify(view);
+            const m = style(s.turn).choose(view, ctx) as any;
+            expect(JSON.stringify(view)).toBe(before);
+            const r = rt.submit(s.turn, m, "ai");
+            expect(r, `${s.phase}: ${JSON.stringify(m)}`).not.toMatchObject({ ok: false });
+            if (style(s.turn) === AGENTS.expert) phases[`${s.phase}:${m.name}`] = (phases[`${s.phase}:${m.name}`] ?? 0) + 1;
+          }
+        }
+        for (const k of ["bidding:pass", "declare:declare", "playing:play"]) expect(phases[k], k).toBeGreaterThan(0);
+      } finally {
+        Object.assign(TUNING, saved);
+      }
+    });
+  });
+
+  it("decides the same way for the same view and random numbers, and plays the clear card", async () => {
+    // drawing the last trump before cashing the clubs (as the strong player does), at full counts
+    const rest = [["hA", "cA", "cT"], ["h7", "s7", "s8"], ["c7", "c8", "c9"]];
+    const hist = history([["cJ", "sJ", "hJ", "sA", "sT", "dT", "dK"], ["dJ", "hK", "hT", "sK", "sQ", "s9", "cQ"], ["hQ", "h9", "h8", "dA", "dQ", "d9", "cK"]], rest, "h", 0, 29, 38);
+    const v = playView({ seat: 0, hand: rest[0], declarer: 0, contract: contractOf("h"), bid: 18, played: hist, skat: ["d8", "d7"] });
+    const a = AGENTS.expert.choose(structuredClone(v), seeded(8));
+    expect(a).toEqual({ name: "play", payload: { card: "hA" } });
+    expect(AGENTS.expert.choose(structuredClone(v), seeded(8))).toEqual(a);
+    // a node budget used up after the first deal: still a decision, from that one deal
+    const { solved } = cardScores(v, seeded(8).random, { ...EXPERT, playBudget: 1 });
+    expect(solved).toBe(1);
+    await quickExpert(() => {
+      const { rt, clock, state }: any = start(game, 3, {}, 11);
+      for (let guard = 0; state().phase !== "playing" && guard < 100; guard++) {
+        const s: State = state();
+        if (s.turn === null) clock.advance();
+        else rt.submit(s.turn, AGENTS.basic.choose(rt.view(s.turn), rng) as any, "ai");
+      }
+      const view: SeatView = rt.view(state().turn);
+      expect(AGENTS.expert.choose(structuredClone(view), seeded(2))).toEqual(AGENTS.expert.choose(structuredClone(view), seeded(2)));
+      const hand = ["cJ", "sJ", "hA", "hT", "hK", "h9", "cA", "sA", "d7", "s8"];
+      expect(valueHand(hand, 1, EXPERT)).toEqual(valueHand([...hand].reverse(), 1, EXPERT));
+    });
+  });
+
+  it("runs the benchmark (a few hands, expert against strong)", async () => {
+    await quickExpert(async () => {
+      const saved = { ...TUNING };
+      Object.assign(TUNING, { playSamples: TUNING.playSamples.map((n) => Math.ceil(n / 4)), bidSamples: 4, declareSamples: 4 });
+      try {
+        const r = await bench({ agents: ["expert", "strong", "strong"], lists: [0, 1, 2], per: 12, seed: 3, hands: 1 });
+        expect(r.hands).toBe(3);
+        expect(Object.keys(r.agents).sort()).toEqual(["expert", "strong"]);
+        expect(report(r, "smoke")).toContain("expert");
+      } finally {
+        Object.assign(TUNING, saved);
+      }
+    });
   });
 });

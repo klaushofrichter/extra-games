@@ -20,6 +20,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-024 | E-025 | Last Card: fan placement and counts |
 | E-056 | E-057 | Skat: a strong AI player beside the heuristic one, and the default play style |
 | E-056, E-060, E-061 | E-063 | Skat: the default number of hands (3), the board faced from any edge, the card sizes, the pause after a hand |
+| E-059 | E-064 | The soak plays the slowest styles (Skat's expert) in one game per player count |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -1022,3 +1023,57 @@ Records are history: an older record is not edited when a newer one changes it. 
   or the panel; a made-up mid-hand board with an east, west, north and south declarer in every facing, a badge on every
   plate and piles of 1, 3 and 10 tricks on both backs; Pause, Resume and Next hand; the back changed while a card is
   held at the edge; every played card drawn within 2.5 px of where its flight ended).
+
+## Skat: an expert AI player (30 Nov 2026)
+
+- **E-064 · 2026-11-30 · Klaus** — **Skat: an expert play style, the strong player thinking longer.** Klaus, on the
+  strong AI's thinking time: "15 sec are ok, but we would need a progress indicator" (done, E-058), and then: "yes,
+  build the expert style." *Play style* (`ai.options` `style`) offers **Expert** beside Strong and Basic; the default
+  stays **Strong** (see below).
+  - **What it is**: E-057's player with other knobs (`EXPERT` beside `TUNING` in `games/skat/ai/pimc.ts`;
+    `pimcAgent(id, tuning)` makes both). Deals per card decision 36 with ten cards in hand, then 42, 48, 66, 84, 96
+    and 120 (strong: 12 … 40), 4 drawn per deal kept before weighting by the bidding (3); 600,000 nodes per solve in
+    play (250,000); 40 deals to value a hand (16) with its best three trump games (two), 28 to announce (10), 120,000
+    nodes per solve there (60,000); after taking the skat three discards for each of the four best games on 6 deals,
+    the best three on all (strong: two for three on 3, the best two). Same bidding threshold (−70) and Hand margin.
+  - **Time, bounded by counts**: a node budget per decision keeps the worst case in reach: no further deal past
+    12 million nodes in a card decision, and past 15 million when valuing a hand or announcing a solve not yet started
+    counts half (strong: no budget, unchanged). Deterministic as before: no clock, the same view and random numbers
+    give the same move; it runs in the worker thread.
+  - **Calibration**: the solver does about 3 million nodes a second on both machines. Strong's slowest decision here
+    (Xeon 2.1 GHz, one job) was 994 ms for 2.9 million nodes, on the game PC (Ryzen 5 3501U) 974 ms: the two are about
+    as fast. The expert's slowest decision searched 13.9 million nodes: 4.7–5.2 s here with four benchmark jobs at
+    once, so about **5 s on the game PC** (the table waits 20 s, E-058; Klaus accepts 15 s). Expert, mean / p95 / max
+    in ms (1 expert, 2 strong, 4 jobs): bidding 301 / 1719 / 3957, announcing 1423 / 3085 / 4418, card play
+    153 / 919 / 4715 (strong in the same run: 37 / 288 / 1089, 261 / 535 / 856, 43 / 271 / 1594). About 3 s of
+    thinking per hand for one expert, so some 35 s more for a 12-hand game.
+  - **Benchmark** (`scripts/skat-bench.ts`, duplicate style, lists of 36 in all three rotations, 4 jobs; it now also
+    reports search nodes per decision):
+
+    | Seating | Seed, hands | Agent | SF per hand | Declares | Won | Avg bid |
+    |---|---|---|---:|---:|---:|---:|
+    | 1 expert, 2 strong | 7, 1,080 | expert | **25.7** | 33.2 % | 82.5 % | 23.2 |
+    | | | strong | 20.1 | 32.6 % | 77.1 % | 23.3 |
+    | 2 expert, 1 strong | 7, 1,080 | expert | **23.8** | 33.1 % | 79.6 % | 23.3 |
+    | | | strong | 20.1 | 32.4 % | 76.9 % | 23.4 |
+    | 1 expert, 2 strong | 5, 432 | expert | **29.6** | 33.1 % | 88.8 % | 22.6 |
+    | | | strong | 19.0 | 33.1 % | 77.6 % | 23.1 |
+
+    Passed in 1.6 %, 1.4 % and 0.7 %. As declarer (1 expert, seed 7): expert Suit 235 games 78.7 % won, Suit Hand 53
+    83.0 %, Grand 63 95.2 %; strong beside it Suit 76.0 %, Suit Hand 70.2 %, Grand 95.6 %. The expert wins more of
+    the same games (it bids the same: the threshold is unchanged), so the gain is in the play and the choice of game
+    and discard.
+  - **Tried and left out**: a second stage that plays the two best cards out on as many fresh deals again when they
+    are within a quarter of the deals of each other, and weighting deals down where a defender who passed at once
+    would have had a hand worth bidding. On seed 5's 432 hands, expert − strong was +10.6 SF per hand without them,
+    +6.6 with the second stage, +6.2 with both: no gain for the time, so neither is in.
+  - **The default**: the expert is ahead in every run (+3.7 to +10.6 SF per hand) and its worst case (about 5 s on the
+    game PC) is within the 10 s aimed at; making it the default is Klaus's call. Strong stays the default for now.
+  - **The soak** (E-059): the expert plays one game per player count, beside basic and strong, with 15 times the
+    time budget per game (`SLOWEST` in `scripts/soak-styles.ts`, the run's `budget` in `scripts/soak.ts`).
+  *Implementation (Claude):* `EXPERT`, `pimcAgent`, `playBudget`/`bidBudget` and the other knobs in
+  `games/skat/ai/pimc.ts`, `expert` in `AGENTS` (`ai/agent.ts`), the manifest's `ai` block, how-to-play's AI
+  players, `SKAT_EXPERT='{…}'` and search nodes in `scripts/skat-bench.ts`. Checks: `tests/skat-ai.test.ts` (the
+  expert's knobs are the strong ones or more; its moves always accepted in every phase beside strong and basic, at
+  three and four; the same move for the same view and numbers; drawing the last trump; a used-up node budget; a smoke
+  run of the benchmark), `tests/soak-styles.test.ts`.
