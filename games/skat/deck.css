@@ -47,3 +47,33 @@
 .skd-table td { padding: 3px 2px; text-align: right; border-top: 1px solid rgba(255,255,255,.1); }
 .skd-table th:first-child, .skd-table td:first-child { text-align: left; }
 .skd-table tr.me td { font-weight: 700; }
+/* The bid hint (E-068), below the hand: the page (.skd-page, as high as the hand's screen) scrolls to it only while it
+   is open, so the hand keeps E-063's sizes; the hand itself never scrolls (touch-action: none), the hint does (pan-y).
+   No scrollbar takes width from the hand. */
+.skd-page { height: calc(100dvh - 96px); min-height: 470px; overflow: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.skd-page::-webkit-scrollbar { display: none; }
+.skd-page.helping { overflow-y: auto; }
+.skd-status { position: relative; }
+.skd-status.hinting .skd-top { padding-right: 68px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line: the status keeps its height */
+.skd-hintbtn { position: absolute; top: 2px; right: 4px; min-height: 40px; min-width: 64px; padding: 0 4px; border: 0; background: transparent; box-shadow: none; display: flex; align-items: flex-start; justify-content: flex-end; }
+.skd-hintbtn span { display: inline-block; padding: 3px 12px; border-radius: 13px; background: rgba(214,169,74,.22); border: 1px solid rgba(214,169,74,.7); color: #f2d27a; font-weight: 700; font-size: .85em; line-height: 1.3; }
+.skd-hintbtn.on span { background: #d6a94a; color: #1b1407; }
+.skd-help { margin: 10px 0 12px; touch-action: pan-y; user-select: text; -webkit-user-select: text; font-size: .92em; line-height: 1.4; }
+.skd-help-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.skd-help-close { min-height: 40px; padding: 0 12px; flex: none; }
+.skd-help-sub { margin: 10px 0 2px; font-size: .75em; text-transform: uppercase; letter-spacing: .1em; color: #d6a94a; font-weight: 700; }
+.skd-help-big { font-size: 1.15em; font-weight: 700; line-height: 1.25; }
+.skd-help-now { margin: 3px 0 4px; }
+.skd-help-list { margin: 4px 0; padding-left: 1.3em; }
+.skd-help-list li { margin: 4px 0; overflow-wrap: anywhere; }
+.skd-help .skd-chip { padding: 0 3px; font-size: .9em; line-height: 1.25; }
+.skd-help-note { margin: 6px 0; font-size: .85em; opacity: .75; }
+.skd-strong-go { width: 100%; min-height: 46px; }
+.skd-strong-run { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; }
+.skd-strong-bar { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+.skd-strong-bar i { display: block; height: 100%; background: #d6a94a; transition: width .2s; }
+.skd-strong-run button { min-height: 40px; padding: 0 14px; }
+.skd-help-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin: 6px 0; font-size: .92em; }
+.skd-help-table th { font-size: .72em; text-transform: uppercase; letter-spacing: .06em; opacity: .7; font-weight: 600; text-align: right; padding: 2px 3px; }
+.skd-help-table td { padding: 4px 3px; text-align: right; border-top: 1px solid rgba(255,255,255,.1); }
+.skd-help-table th:first-child, .skd-help-table td:first-child { text-align: left; }
