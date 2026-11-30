@@ -1,28 +1,17 @@
 // Chess on a real games-service Table Host: the lobby, moves from the board and the phones, an AI player in its worker
 // thread, a player exchanged during the game (for someone at the table or an AI), simulations, and logs that replay
 // exactly.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Deck, testHost, until } from "../.games-service/tests/helpers.ts";
-import { LogStore } from "../.games-service/apps/table-host/src/logs.ts";
-import { replay } from "../.games-service/apps/table-host/src/runtime.ts";
-import { GAMES_DIR, loadGame } from "./harness.ts";
+import { describe, expect, it } from "vitest";
+import { Deck, until } from "../.games-service/tests/helpers.ts";
+import { begin as beginGame, expectLogReplays, useHost, type Host } from "./host-kit.ts";
 
-let t: Awaited<ReturnType<typeof testHost>>;
-beforeEach(async () => {
-  t = await testHost({ gamesDir: GAMES_DIR, aiDelayMs: 1 });
-});
-afterEach(async () => {
-  await t.close();
-});
+let t: Host;
+useHost((h) => (t = h));
 
 const state = () => t.host.table.runtime!.state as any;
 const player = (name: string) => t.host.table.state().players.find((p) => p.name.startsWith(name))!;
 
-async function begin(decks: Deck[], settings: Record<string, unknown> = { timeControl: "no clock", whiteSeat: "south" }) {
-  await t.ok("POST", "/game/select", { gameId: "chess", settings });
-  for (const d of decks) await d.request("lobby", "ready", { ready: true });
-  await t.ok("POST", "/game/start");
-}
+const begin = (decks: Deck[], settings: Record<string, unknown> = { timeControl: "no clock", whiteSeat: "south" }) => beginGame(t, "chess", decks, settings);
 
 describe("chess on a table host", () => {
   it("is listed with its manifest's facts and serves only the board's and phones' files", async () => {
@@ -63,10 +52,7 @@ describe("chess on a table host", () => {
     expect((await b.request("game", "intent", { name: "resign" })).type).toBe("ack");
     await until(() => t.host.table.phase === "finished");
     expect(t.host.table.state().summary!.text).toBe("Ben resigns: Ann wins with white after one move.");
-    const game = await loadGame("chess");
-    const log = await until(async () => ((await t.ok("GET", "/logs")) as { id: string }[]).find((l) => l.id.includes("chess")), 10000);
-    const { games } = await LogStore.unzip((await t.api("GET", `/logs/${log.id}.zip`)).body as Buffer);
-    expect(replay(game.manifest, game.def, games[0])).toBe((games[0].at(-1) as any).stateHash);
+    await expectLogReplays(t, "chess");
   });
 
   it("an AI player answers from its worker thread at the strength it is set to", async () => {
@@ -153,11 +139,9 @@ describe("chess on a table host", () => {
   });
 
   it("runs AI-only simulations at different strengths, every game finishing and replaying exactly", async () => {
-    const game = await loadGame("chess");
     const r = await t.ok("POST", "/simulation", { gameId: "chess", players: 2, games: 3, seed: 5, settings: { timeControl: "no clock" }, aiOptions: [{ elo: 400 }, { elo: 600 }] });
     expect(r.games).toHaveLength(3);
     for (const g of r.games) expect(g.reason).toBe("finished");
-    const { games } = await LogStore.unzip((await t.api("GET", `/logs/${r.logId}.zip`)).body as Buffer);
-    for (const log of games) expect(replay(game.manifest, game.def, log)).toBe((log.at(-1) as any).stateHash);
+    await expectLogReplays(t, "chess", r.logId);
   }, 120000);
 });

@@ -12,10 +12,9 @@
 // Not part of CI; `npm test` runs a few hands of it (tests/skat-ai.test.ts).
 import { spawn } from "node:child_process";
 import { join } from "node:path";
-import { loadGames, settingsWithDefaults } from "../.games-service/apps/table-host/src/games.ts";
-import { GameRuntime, VirtualClock } from "../.games-service/apps/table-host/src/runtime.ts";
+import { loadGames } from "../.games-service/apps/table-host/src/games.ts";
 import { createRng } from "../.games-service/packages/sdk/src/index.ts";
-import { seatEdges } from "../.games-service/packages/protocol/src/index.ts";
+import { seats as seatsFor, start } from "../tests/harness.ts";
 import { AGENTS } from "../games/skat/ai/agent.ts";
 import { EXPERT, searchNodes, TUNING } from "../games/skat/ai/pimc.ts";
 import type { SeatView } from "../games/skat/skat.ts";
@@ -49,11 +48,9 @@ export async function bench(o: { agents: string[]; lists: number[]; per: number;
   for (const g of o.lists) {
     const deals = Math.floor(g / players), rot = g % players;
     const seatAgents = o.agents.map((_, i) => o.agents[(i + rot) % players]);
-    const edges = seatEdges(4);
-    const seats = Array.from({ length: players }, (_, i) => ({ seat: i, playerId: `p${i}`, name: `${seatAgents[i]}-${i}`, kind: "ai" as const, edge: edges[i] }));
-    const clock = new VirtualClock();
-    const settings = settingsWithDefaults(game.manifest, { hands: String(o.per), seed: (o.seed * 1000 + deals) % 1000000 });
-    const rt = new GameRuntime(game.manifest, game.def, o.seed * 100000 + deals, settings, seats, clock, { aiOptions: {} });
+    // The seats of a table for four (three play with one place empty), named after their agents.
+    const seats = seatsFor(players, "ai", 4).map((x, i) => ({ ...x, name: `${seatAgents[i]}-${i}` }));
+    const { rt, clock } = start(game, players, { hands: String(o.per), seed: (o.seed * 1000 + deals) % 1000000 }, o.seed * 100000 + deals, { seats });
     const rng = { random: createRng(o.seed * 7919 + g) };
     let handsLeft = o.hands ?? Infinity;
     for (let guard = 0; !rt.over && guard < 100000; guard++) {

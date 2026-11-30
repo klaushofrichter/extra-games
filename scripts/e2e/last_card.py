@@ -21,8 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 from playwright.sync_api import sync_playwright  # noqa: E402
-from common import errors, pick_game, start_table, watch, wait  # noqa: E402
-from game_check import TableCheck, layout_check  # noqa: E402
+from common import errors, start_table, watch, wait  # noqa: E402
+from game_check import TableCheck, grab, layout_check  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -32,19 +32,6 @@ KEY = "e2ekey"
 T = TableCheck(BASE, KEY, OUT, "last-card", layout_check(cards=None))
 a, shot, check, phone, problems = T.a, T.shot, T.check, T.phone, T.problems
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
-
-# A point of a card that no other card covers (the hand overlaps): a finger there touches this card, not its neighbour.
-VISIBLE = """e => { const r = e.getBoundingClientRect();
-  for (const fy of [0.5, 0.3, 0.7, 0.15, 0.85]) for (const fx of [0.5, 0.3, 0.15, 0.7, 0.85]) {
-    const x = r.left + r.width * fx, y = r.top + r.height * fy, t = document.elementFromPoint(x, y);
-    if (t && e.contains(t)) return [x, y]; }
-  return null; }"""
-
-
-def grab(el):
-    """Where a finger touches this card, or None when other cards cover all of it."""
-    return el.evaluate(VISIBLE)
-
 
 def sling(d, el, board=None, peek=None):
     """Push a card up and off the top of the phone; with `board`, look at the board while it is a third out."""
@@ -206,14 +193,7 @@ def main():
             board.wait_for_selector("button.tile")
             decks = [phone(browser, "Klaus", 390, 844), phone(browser, "Jo", 320, 568)]
             a("POST", "/ai", {})
-            pick_game(board, "last-card")
-            board.locator(".dialog [data-x=yes]").click()
-            time.sleep(0.4)
-            a("POST", "/game/settings", {"settings": {"target": 150, "turnSeconds": 60, "roundSeconds": 4, "tapToPlay": True}})
-            for d in decks:
-                d.click("#ready")
-            time.sleep(0.4)
-            a("POST", "/game/start")
+            T.start_game(board, "last-card", decks, {"target": 150, "turnSeconds": 60, "roundSeconds": 4, "tapToPlay": True})
             for d in decks:
                 d.wait_for_selector(".lcd-card")
             board.wait_for_selector(".lc-root .kit-plate")
@@ -230,21 +210,7 @@ def main():
             assert board.locator(".lc-fan b").all_inner_texts() == ["7", "7", "7"], board.locator(".lc-fan b").all_inner_texts()
             assert board.locator(".lc-fan i").count() == 21, "seven backs in each fan"
 
-            small = decks[1]
-            if small.locator("#tab-table").count():
-                small.locator("#tab-table").click()
-            small.locator("[data-rules]").click()
-            small.locator(".rules-modal .md h3").first.wait_for()
-            assert "Last Card" in small.inner_text(".rules-modal .rules-head h2")
-            assert small.locator(".rules-settings tr").count() == 4, "the four settings at this table"
-            img = small.locator(".rules-modal .md img")
-            img.scroll_into_view_if_needed()
-            wait(lambda: img.evaluate("i => i.complete && i.naturalWidth > 0"), 10, "the rules illustration")
-            shot(small, "rules-illustration")
-            small.locator(".rules-modal .rules-close").click()
-            small.wait_for_selector(".rules-modal", state="detached")
-            if small.locator("#tab-game").count():
-                small.locator("#tab-game").click()
+            T.rules_sheet(decks[1], "Last Card", 4)
 
             for d in decks:
                 assert d.locator(".lcd-card").count() == 7, f"{d.label} shows {d.locator('.lcd-card').count()} cards"
@@ -273,6 +239,10 @@ def main():
                     seen["panel"] = True
                     time.sleep(0.5)
                     shot(board, "board-round-over")
+                    # Between rounds the panel counts down to the next one (its bar and words move, the button stays).
+                    nxt = board.locator(".lc-panel .lc-next")
+                    if nxt.count():
+                        assert "Next round in" in nxt.inner_text(), nxt.inner_text()
                 acted = False
                 for d in decks:
                     if d.locator(".lcd-status.go").count() and d.label not in checked:

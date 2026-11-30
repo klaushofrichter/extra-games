@@ -1,26 +1,14 @@
 // The games on a real games-service Table Host: lobby, phones over WebSocket, the board control API, simulations,
 // logs and the files the host serves. This is how a table runs them once the console has given them to it.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { testHost, until, type Deck } from "../.games-service/tests/helpers.ts";
-import { LogStore } from "../.games-service/apps/table-host/src/logs.ts";
-import { replay } from "../.games-service/apps/table-host/src/runtime.ts";
-import { GAMES_DIR, loadGame } from "./harness.ts";
+import { describe, expect, it } from "vitest";
+import { until, type Deck } from "../.games-service/tests/helpers.ts";
+import { begin as beginGame, expectLogReplays, useHost, type Host } from "./host-kit.ts";
 
-let t: Awaited<ReturnType<typeof testHost>>;
-beforeEach(async () => {
-  t = await testHost({ gamesDir: GAMES_DIR, aiDelayMs: 1 });
-});
-afterEach(async () => {
-  await t.close();
-});
+let t: Host;
+useHost((h) => (t = h));
 
 /** Seat players, choose the game with quick timers, everyone ready, start. */
-async function begin(decks: Deck[], ai = 0, settings: Record<string, unknown> = { turnSeconds: 0, revealSeconds: 2 }) {
-  for (let k = 0; k < ai; k++) await t.ok("POST", "/ai", {});
-  await t.ok("POST", "/game/select", { gameId: "liars-dice", settings });
-  for (const d of decks) await d.request("lobby", "ready", { ready: true });
-  await t.ok("POST", "/game/start");
-}
+const begin = (decks: Deck[], ai = 0, settings: Record<string, unknown> = { turnSeconds: 0, revealSeconds: 2 }) => beginGame(t, "liars-dice", decks, settings, ai);
 
 describe("on a table host", () => {
   it("is listed with its manifest's facts and can be chosen", async () => {
@@ -113,12 +101,8 @@ describe("on a table host", () => {
     await until(() => t.host.table.phase === "finished", 30000);
     const summary = t.host.table.state().summary!;
     expect(summary.text).toMatch(/wins with (one die|two dice) left after/);
-    const game = await loadGame("liars-dice");
-    const log = await until(async () => ((await t.ok("GET", "/logs")) as { id: string }[]).find((l) => l.id.includes("liars-dice")), 10000);
-    const { meta, games } = await LogStore.unzip((await t.api("GET", `/logs/${log.id}.zip`)).body as Buffer);
+    const { game, meta } = await expectLogReplays(t, "liars-dice");
     expect(meta).toMatchObject({ gameId: "liars-dice", gameVersion: game.manifest.version, simulation: false });
-    const end = games[0].at(-1) as any;
-    expect(replay(game.manifest, game.def, games[0])).toBe(end.stateHash);
   }, 60000);
 
   it("a running game keeps its players (games-service D-159): exchanged for an AI, the seat plays on under the AI's name", async () => {
@@ -134,13 +118,11 @@ describe("on a table host", () => {
   });
 
   it("runs AI-only simulations for every player count and style, all replaying exactly", async () => {
-    const game = await loadGame("liars-dice");
     for (const players of [2, 3, 4, 5, 6]) {
       const r = await t.ok("POST", "/simulation", { gameId: "liars-dice", players, games: 5, seed: players, aiOptions: Array.from({ length: players }, (_, i) => ({ style: i % 2 ? "bold" : "cautious" })) });
       expect(r.games).toHaveLength(5);
       for (const g of r.games) expect(g.reason).toBe("finished");
-      const { games } = await LogStore.unzip((await t.api("GET", `/logs/${r.logId}.zip`)).body as Buffer);
-      for (const log of games) expect(replay(game.manifest, game.def, log)).toBe((log.at(-1) as any).stateHash);
+      await expectLogReplays(t, "liars-dice", r.logId);
     }
   }, 60000);
 
