@@ -162,11 +162,12 @@ export function mount(root, ctx) {
       }).join("");
       html += `<div class="sk-at sk-stack" data-seat="${seat}" data-n="${n}" style="transform:translate(${p.x}px,${p.y}px) rotate(${a.rot}deg)">${cards}<b style="transform:translate(-50%,${-SH * 0.27 - 20}px)">${n}</b></div>`;
     }
-    // The skat lies by the declarer while the game is played (put away, or untouched in a Hand game).
+    // The skat lies by the declarer while the game is played (put away, or untouched in a Hand game); its label sits
+    // between the middle and the top of the pile like a stack's count and faces the declarer (E-065).
     if (v.phase === "playing" && v.declarer !== null && at(v.declarer)) {
       const a = at(v.declarer);
       const p = skatByAt(a);
-      html += `<div class="sk-at sk-stack sk-skat-by" style="transform:translate(${p.x}px,${p.y}px) rotate(${a.rot}deg)"><div style="transform-origin:${SW / 2}px ${SH / 2}px;transform:translate(${-SW / 2 - 6}px,${-SH / 2}px) rotate(-6deg)">${cardBack(SW, SH, prefs())}</div><div style="transform-origin:${SW / 2}px ${SH / 2}px;transform:translate(${-SW / 2 + 6}px,${-SH / 2}px) rotate(5deg)">${cardBack(SW, SH, prefs())}</div><i style="transform:translate(-50%,-50%) ${upright(a.rot)}">Skat</i></div>`;
+      html += `<div class="sk-at sk-stack sk-skat-by" style="transform:translate(${p.x}px,${p.y}px) rotate(${a.rot}deg)"><div style="transform-origin:${SW / 2}px ${SH / 2}px;transform:translate(${-SW / 2 - 6}px,${-SH / 2}px) rotate(-6deg)">${cardBack(SW, SH, prefs())}</div><div style="transform-origin:${SW / 2}px ${SH / 2}px;transform:translate(${-SW / 2 + 6}px,${-SH / 2}px) rotate(5deg)">${cardBack(SW, SH, prefs())}</div><i style="transform:translate(-50%,${-SH * 0.27 - 14}px)">Skat</i></div>`;
     }
     $(".sk-stacks").innerHTML = html;
   }
@@ -292,7 +293,7 @@ export function mount(root, ctx) {
     const tick = () => {
       const left = p.querySelector(".sk-left"), bar = p.querySelector(".sk-bar i");
       if (!left) return;
-      if (!timed) return void (left.textContent = "The next hand waits for Next hand");
+      if (!timed) return void (left.textContent = "Tap Next hand to go on");
       const ms = v.paused ?? remainingMs(info, "next");
       if (bar) bar.style.width = `${(Math.max(0, Math.min(1, (ms ?? 0) / v.resultMs)) * 100).toFixed(1)}%`;
       const secs = ms === null ? null : Math.ceil(ms / 1000);

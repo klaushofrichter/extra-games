@@ -440,7 +440,7 @@ function viewFor(s: State, seat: number | null): SeatView {
  */
 function countdown(s: State, name: "pause" | "resume", ctx: GameContext): Step {
   if (s.phase !== "result") return { reject: "There is no countdown to the next hand now" };
-  if (s.resultMs <= 0) return { reject: "The next hand waits for Next hand" };
+  if (s.resultMs <= 0) return { reject: "No countdown to pause: tap Next hand to go on" };
   if (name === "pause") {
     if (s.paused !== null) return { reject: "The countdown is paused already" };
     const left = Math.max(0, Math.min(s.resultMs, (s.nextAt ?? ctx.now()) - ctx.now()));

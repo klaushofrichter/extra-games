@@ -21,6 +21,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-056 | E-057 | Skat: a strong AI player beside the heuristic one, and the default play style |
 | E-056, E-060, E-061 | E-063 | Skat: the default number of hands (3), the board faced from any edge, the card sizes, the pause after a hand |
 | E-059 | E-064 | The soak plays the slowest styles (Skat's expert) in one game per player count |
+| E-063 | E-065 | Skat: the skat's label faces the declarer, between the middle and the top of the pile |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -1079,3 +1080,14 @@ Records are history: an older record is not edited when a newer one changes it. 
   expert's knobs are the strong ones or more; its moves always accepted in every phase beside strong and basic, at
   three and four; the same move for the same view and numbers; drawing the last trump; a used-up node budget; a smoke
   run of the benchmark), `tests/soak-styles.test.ts`.
+
+## Skat: the skat's label, the words without a countdown (30 Nov 2026)
+
+- **E-065 · 2026-11-30 · Klaus** — **Skat: the "Skat" label on the declarer's skat sits between the middle and the top
+  of the two cards and faces the declarer; with no countdown the result says "Tap Next hand to go on".** Klaus: "the
+  SKAT banner on the board should move to between the top and the middle of the card stack. It does not need to
+  orient, and can always be pointing to the players side", and "The text "The next hand waits for the next hand"
+  should be "Tap Next Hand to advance" or similar". The label, like a stack's count (E-063), no longer turns to the
+  board's facing and leaves the back's medallion clear; a refused Pause without a countdown reads "No countdown to
+  pause: tap Next hand to go on". *Implementation (Claude):* `games/skat/board.js`, `games/skat/rules.ts`;
+  `tests/skat.test.ts`.
