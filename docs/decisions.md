@@ -1174,3 +1174,62 @@ Records are history: an older record is not edited when a newer one changes it. 
   `tests/skat.test.ts` (a 3-hand game: each result, the last one without the list, its button to the end, a refused
   move, replay; a 1-hand game with a countdown), `scripts/e2e/skat.py` (a 1-hand game to its end: the result, the
   button's words, no list before it, then the list).
+## Skat: learning aids, the card points and a bid hint (30 Nov 2026)
+
+- **E-068 · 2026-11-30 · Klaus** — **Skat: two learning aids, each behind a setting that is off by default: the card
+  points on the board, and a bid hint on the phone with the strong AI's win chance.** Klaus, on the proposal (the card
+  points in the board's panel; a Hint button on the phone with the basic reckoning and the strong AI's view): "yes, do
+  both, with the strong AI's win chance, behind two separate settings, with default "off"." Then: "But I would like to
+  see the explanation of the bid as well", "I am OK to have the bid help in the lower part of the deck on the phone,
+  scrolling to see it is OK", and "Do not reduce the card size on the phone, this is quite good right now."
+  - **Settings** (manifest, how-to-play's Settings table and *Learning aids*, the Rules sheet): *Show the card points*
+    and *Bid hint on the phone*, both `bool`, default off, with hints. Off, nothing changes (ISkO: nobody looks into
+    the tricks taken).
+  - **The card points**: the rules' view carries `points` (`pointsOf()`: the declarer's and the defenders' card points
+    from the tricks won), only with the setting on and once a Suit or Grand game is played; none in Null (points don't
+    decide it) or before the game is announced. **While the hand is played the two cards put away are not counted**:
+    the count is public, and counting them would tell the defenders what the declarer put away. Once the hand is over
+    the declarer's include them, as the ISkO counts and the list shows (`skat`: their points), so the two add up to
+    120. The board's corner panel shows *Declarer* and *Defenders* side by side under the bid and the trick (which
+    share a line then), turning with the panel's text (E-063); at the end "The skat's 13 counted for the declarer".
+  - **The bid hint** reads only the player's own view (cards, position, bidding) and runs on that phone: nothing is sent
+    to the table, logged or shown to anyone else. A **Hint** button sits in the status's top corner while the player
+    bids (until they pass) and when the declarer decides Hand or skat; it opens the hint **below the hand**: the page
+    scrolls to it (and back up with *↑ Hand*, or when the turn comes), the hand keeps E-063's grid and sizes, and only
+    the hint scrolls under a finger (the hand still slings).
+    - **Basic** (instant), the basic player's reckoning (`plans()`, `bidLimit()`, `wantsHand()` in `ai/agent.ts`),
+      step by step: the game, the trumps (jacks and trump suit), the matadors ("with 2 (♣J ♠J; ♥J missing)"), the
+      value ("Hearts 10 × (1 + 2 matadors) = 10 × 3 = 30"), the strength against what the game needs in plain words
+      (just enough, solid, strong enough for Hand) and how it adds up card by card (`strengthParts()`, held equal to
+      the player's own count by a test), what to do now (bid, say yes, pass, play at 18, Hand or skat), and why the
+      other games are out (too weak, or worth less; Null risky with the cards that could take a trick).
+    - **Strong AI's view** (its own button): the strong player's valuation (`valueHand()` in `ai/pimc.ts`, 16 deals of
+      the unseen cards seeded from the hand and position, so always the same numbers, and exactly the strong AI's own
+      bidding limit), per candidate game in words: "Hearts, taking the skat: won on 15 of 16 sample deals (97 %); worth
+      40–70; expected score at 18: +85; it would bid up to 40; at 44 the expected score (−133) falls below its safety
+      margin of −70", Hand and Null when valued, Hand against the skat once the bidding is won, a small table (wins, the
+      expected score at the bid in question, how far), and how the strong AI works. It runs in a Web Worker
+      (`assets/hint-worker.js`) with a progress bar and *Stop*; it stops when the hand or the player's bidding is over;
+      a result is re-explained at each new bid without running again.
+    - **How the phone runs it**: `scripts/build-skat-hint.ts` bundles `ai/hint.ts` with `agent.ts`, `pimc.ts`,
+      `dds.ts` and `skat.ts` (rolldown, now a pinned devDependency; the SDK's `createRng` from a copy a test holds
+      equal) into one ES module, `games/skat/assets/hint.js` (87 KB), which the phone imports for the Basic hint and
+      the worker for the strong view. `tests/skat-hint.test.ts` fails while the committed bundle is stale. The
+      platform offers no way to run game TypeScript in a browser, so this stays inside the game.
+    - **Time on a phone-class CPU** (Chromium, `Emulation.setCPUThrottlingRate` 4, measured by the browser check on the
+      page's thread, as the throttling slows the page's thread; three runs): 36 valuations (12 deals, each position)
+      mean 554–581 ms, median 480–532, p90 1.0–1.15 s, max 1.4–1.6 s; the five slowest of 1,200 valuations in Node
+      (there mean 123 ms, p99 420, max 539) took 1.8–3.4 s. So the strong AI's own counts stay (16 deals, 60,000 nodes
+      a solve, no node budget): under 5 s on such a phone, and the numbers are the strong AI's. The bound in theory
+      (five games × 16 deals × 60,000 nodes) would be some 6 s there; no hand came near it.
+  *Implementation (Claude):* `games/skat/` (`rules.ts` `pointsOf()` and the settings, `skat.ts` `CardPoints`,
+  `board.js`/`board.css` the panel, `ai/hint.ts`, `ai/pimc.ts` `valueHand()`'s `progress`, `assets/hint.js`,
+  `assets/hint-worker.js`, `deck.js`/`deck.css`, `manifest.json`, `how-to-play.md`), `scripts/build-skat-hint.ts`,
+  `scripts/skat-hint-sdk.ts`. Checks: `tests/skat.test.ts` (the settings off by default; no points with it off; the
+  running count from the tricks without the skat, at the end with it, 120 and the list's points; none in Null; the same
+  list with and without the settings; replay), `tests/skat-hint.test.ts` (the basic hint's numbers and words for fixed
+  hands; what to do now; the strength parts against the player's count over 400 hands; the strong view deterministic,
+  the strong AI's limit, in words at any bid; the bundle current), `scripts/e2e/skat.py` (both settings on: the panel's
+  points, 120 at the end; the Hint on both phones in the bidding, basic and strong, with the CPU slowed four times;
+  the hand's cards in the same places and sizes with the hint off, on and open, at 375 × 812, 375 × 635, 320 × 568
+  and 430 × 932, 10 and 12 cards; screenshots of the hint at 375 × 812 and 320 × 568).

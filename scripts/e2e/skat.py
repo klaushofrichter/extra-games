@@ -22,6 +22,14 @@ Checks on the way:
     platform's buttons, the plates or the corner panel), and a made-up mid-hand board with a declarer on every edge in
     every facing; Pause, Resume and Next hand on the result; the card back changed while a card is held at the edge;
     every played card drawn where its flight ended.
+  - E-068, the learning aids, both settings on: the board's panel counts the declarer's and the defenders' card points
+    (120 with the skat at the end); the Hint button on the phones in the bidding opens the bid hint below the hand with
+    a suggestion and its explanation (at 375 x 812 and 320 x 568), and the strong AI's view finishes in its worker with
+    the phone's CPU slowed down four times (Emulation.setCPUThrottlingRate 4; timed, and the same valuation timed on the
+    main thread); the hand's cards are exactly as large and where they were with the settings off and on, the hint open
+    or closed, at every phone size (a made-up phone).
+
+  SKAT_PORT sets the Table Host's port (default 8099).
 
   SKAT_GALLERY_ONLY=1 checks only the made-up boards (quick, for working on the layout).
 
@@ -39,7 +47,7 @@ from game_check import TableCheck, grab as grab_at, layout_check, sling as sling
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
-PORT = 8099
+PORT = int(os.environ.get("SKAT_PORT", "8099"))
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "e2ekey"
 T = TableCheck(BASE, KEY, OUT, "skat", layout_check(cards=None))
@@ -48,7 +56,7 @@ CHROMIUM = os.environ.get("CHROMIUM_PATH")
 HANDS = 3
 SEED = int(os.environ.get("SKAT_SEED", "271828"))
 
-seen = {"edgeBack": False, "hands": [], "twelve": False, "paused": False, "three": False, "turned": False, "bid": False, "declared": False, "bounce": False, "landed": False, "result": False, "next": False, "checked": set()}
+seen = {"points": False, "pointsEnd": False, "hint": [], "deckSame": 0, "edgeBack": False, "hands": [], "twelve": False, "paused": False, "three": False, "turned": False, "bid": False, "declared": False, "bounce": False, "landed": False, "result": False, "next": False, "checked": set()}
 
 
 # Where a finger takes a card: its left part first (the hand overlaps from the right).
@@ -287,6 +295,224 @@ def four_ways(board):
     seen["turned"] = True
 
 
+# ---------- the learning aids (E-068) ----------
+
+# The hand's cards on a made-up phone: deck.js mounted over the page with a view in the bidding (10 cards, buttons) or
+# announcing (12 cards, the game buttons), the bid hint setting off or on, the hint closed or open. Every card's place
+# and width.
+DECK_CARDS = """async ([hint, open, twelve, keep, given]) => {
+  const mod = await import('/games/skat/deck.js');
+  document.querySelector('#sk-deckcmp')?.remove();
+  const host = document.createElement('div');
+  host.id = 'sk-deckcmp';
+  const top = document.querySelector('.skd-page')?.getBoundingClientRect().top ?? 96;
+  host.style.cssText = `position:fixed;left:0;top:${top}px;right:0;bottom:0;z-index:100000;background:${getComputedStyle(document.body).backgroundColor};overflow:hidden`;
+  document.body.appendChild(host);
+  const ten = given ?? ['cJ', 'sJ', 'hA', 'hK', 'h9', 'h8', 's9', 's8', 'd8', 'c8'];
+  const hand = twelve ? [...ten, 'dA', 'd7'] : ten;
+  const view = {
+    seat: 1, phase: twelve ? 'declare' : 'bidding', handNo: 1, hands: 3, order: [0, 1, 2], active: [0, 1, 2], dealer: 2, out: null,
+    names: { 0: 'Ann', 1: 'Ben', 2: 'Cleo' }, totals: { 0: 0, 1: 0, 2: 0 }, turn: 1, myTurn: true, role: 'middlehand', hand,
+    bidding: { stage: 1, speaker: 1, listener: 0, awaiting: 'say', bid: 0, calls: [], passed: [] }, nextBid: 18,
+    declarer: twelve ? 1 : null, bid: twelve ? 18 : 0, tookSkat: twelve ? true : null, contract: null, skat: null, open: null, trick: [], leader: null,
+    played: [], lastTrick: null, tricks: {}, legal: [], last: null, list: [], winners: [], resultMs: 30000, paused: null, seed: 1,
+    points: null, bidHint: hint,
+  };
+  const info = { seat: 1, players: [], prefs: {}, settings: {}, timers: {}, now: Date.now(), receivedAt: Date.now() };
+  const d = mod.mount(host, { gameId: 'skat', seat: 1, send: async () => ({ ok: true }), gesture() {}, toast() {}, vibrate() {}, assetUrl: (p) => '/games/skat/assets/' + p });
+  d.update(view, [], info);
+  await new Promise((r) => setTimeout(r, 300));
+  if (open) {
+    const b = host.querySelector('.skd-hintbtn');
+    if (!b || b.hidden) return 'no Hint button';
+    b.click();
+    for (let i = 0; i < 50 && !host.querySelector('.skd-help-big'); i++) await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 500));
+    host.querySelector('.skd-page').scrollTop = 0;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if (keep) return [];
+  const out = [...host.querySelectorAll('.skd-card')].map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.card, Math.round(r.left * 10) / 10, Math.round(r.top * 10) / 10, Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]; });
+  d.destroy();
+  host.remove();
+  return out;
+}"""
+
+
+def deck_same(d):
+    """The hand's cards with the bid hint off, on, and on with the hint open: the same places and sizes (E-063's grid),
+    at every phone size, with 10 cards while bidding and 12 while announcing."""
+    own = d.viewport_size
+    for w, h in SIZES:
+        d.set_viewport_size({"width": w, "height": h})
+        time.sleep(0.4)
+        for twelve in (False, True):
+            off = d.evaluate(DECK_CARDS, [False, False, twelve, False, None])
+            on = d.evaluate(DECK_CARDS, [True, False, twelve, False, None])
+            assert len(off) == (12 if twelve else 10), off
+            if off != on:
+                problems.append(f"the hand at {w}x{h} ({len(off)} cards) differs with the bid hint on: {off[:2]} / {on[:2]}")
+            if not twelve:
+                opened = d.evaluate(DECK_CARDS, [True, True, twelve, False, None])
+                if opened != off:
+                    problems.append(f"the hand at {w}x{h} differs with the hint open: {off[:2]} / {opened[:2] if isinstance(opened, list) else opened}")
+            seen["deckSame"] += 1
+    d.set_viewport_size(own)
+    time.sleep(0.3)
+
+
+# The strong AI's valuation of this phone's hand on the page's own thread, timed (the worker's time is in data-ms).
+STRONG_MAIN = """async () => {
+  const m = await import('/games/skat/assets/hint.js');
+  const v = window.__skHintView;
+  const t = performance.now();
+  m.strongOptions(v);
+  return Math.round(performance.now() - t);
+}"""
+
+
+# The strong valuation of many hands (dealt from a fixed seed, each from all three positions) on the page's thread,
+# timed: the phone-class numbers for E-068 (run with the CPU slowed down four times). Then the five slowest of 1,200
+# valuations (400 such deals) in Node, the worst cases known.
+SLOWEST = [[2, "s9,sT,cQ,dJ,hJ,c8,h9,c7,cA,sQ"], [0, "sJ,dQ,d7,dT,s7,sK,dJ,s8,sT,cQ"], [1, "sJ,dQ,d7,dT,s7,sK,dJ,s8,sT,cQ"],
+           [0, "d9,hJ,cK,sJ,h8,dA,dK,hT,hQ,dT"], [1, "hA,cT,sJ,d8,cK,dJ,cQ,sK,sA,c8"]]
+STRONG_BENCH = """async ([n, slowest]) => {
+  const m = await import('/games/skat/assets/hint.js');
+  let x = 68;
+  const rnd = () => ((x = (Math.imul(x, 1103515245) + 12345) >>> 0) / 4294967296);
+  const deck = [];
+  for (const s of 'cshd') for (const r of '789TJQKA') deck.push(s + r);
+  const times = [];
+  for (let i = 0; i < n; i++) {
+    const d = [...deck];
+    for (let k = d.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [d[k], d[j]] = [d[j], d[k]]; }
+    for (let seat = 0; seat < 3; seat++) {
+      const t = performance.now();
+      const o = m.strongOptions({ seat, active: [0, 1, 2], hand: d.slice(0, 10) });
+      times.push([Math.round(performance.now() - t), o.length]);
+    }
+  }
+  const worst = [];
+  for (const [seat, hand] of slowest) {
+    const t = performance.now();
+    m.strongOptions({ seat, active: [0, 1, 2], hand: hand.split(',') });
+    worst.push(Math.round(performance.now() - t));
+  }
+  return { times, worst };
+}"""
+
+
+def scroll_help(d, sel, scope=""):
+    d.evaluate(f"""() => {{ const p = document.querySelector('{scope} .skd-page'), e = document.querySelector('{scope} {sel}');
+      p.scrollTop = e.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop - 6; }}""")
+    time.sleep(0.3)
+
+
+def hint_check(d):
+    """The bid hint on this phone during the bidding (E-068): Hint opens it below the hand at once with a suggestion and
+    its explanation; the strong AI's view finishes in its worker with the CPU slowed down four times; screenshots at
+    375 x 812 and 320 x 568; closed again. The hand stays as it was."""
+    label = d.label
+    btn = d.locator(".skd-hintbtn")
+    wait(lambda: btn.is_visible(), 10, f"{label}: the Hint button in the bidding")
+    before = d.evaluate(HAND)
+    btn.click()
+    d.locator(".skd-help .skd-help-big").first.wait_for(timeout=10000)
+    text = d.inner_text(".skd-help-basic")
+    assert ("Bid up to" in text or "Pass: no game" in text) and "Now:" in text, text
+    assert "Value:" in text or "No game is strong enough" in text, text
+    assert d.locator(".skd-help-basic .skd-chip").count() > 0, "the hint's cards drawn as cards"
+    assert d.evaluate(HAND)["w"] == before["w"], "the hand's cards changed size with the hint open"
+    own = d.viewport_size
+    for w, h in [(375, 812), (320, 568)]:
+        d.set_viewport_size({"width": w, "height": h})
+        time.sleep(0.5)
+        scroll_help(d, ".skd-help")
+        check(d, f"{label} hint at {w}x{h}")
+        shot(d, f"hint-basic-{w}x{h}-{label}")
+        scroll_help(d, ".skd-help-basic ul")
+        shot(d, f"hint-basic-more-{w}x{h}-{label}")
+    d.set_viewport_size(own)
+    time.sleep(0.3)
+    # The strong AI's view, on a phone-class CPU (four times slower).
+    d.evaluate("() => { window.__skHintView = null; }")
+    cdp = d.context.new_cdp_session(d)
+    cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+    scroll_help(d, ".skd-help-strong")
+    t0 = time.time()
+    d.locator(".skd-strong-go").click()
+    wait(lambda: d.locator(".skd-strong-run, .skd-strong-done").count() > 0, 5, "the strong view starts")
+    if d.locator(".skd-strong-run").count():
+        time.sleep(0.6)
+        shot(d, f"hint-strong-progress-{label}")
+    wait(lambda: d.locator(".skd-strong-done").count() > 0, 60, f"{label}: the strong AI's view finishes")
+    wall = time.time() - t0
+    worker_ms = int(d.locator(".skd-strong-done").get_attribute("data-ms"))
+    # The same valuation on the page's thread, slowed down as well (a fresh module copy: no cache from the worker).
+    d.evaluate("""() => { const s = [...document.querySelectorAll('.skd-card')].map((e) => e.dataset.card); window.__skHintView = { seat: 1, active: [0, 1, 2], hand: s }; }""")
+    main_ms = d.evaluate(STRONG_MAIN)
+    if not seen.get("bench"):
+        r = d.evaluate(STRONG_BENCH, [int(os.environ.get("SKAT_HINT_BENCH", "12")), SLOWEST])
+        ms = sorted(t for t, _ in r["times"])
+        seen["bench"] = f"{len(ms)} valuations on the page's thread, CPU x4: mean {sum(ms) / len(ms):.0f} ms, median {ms[len(ms) // 2]} ms, p90 {ms[int(len(ms) * 0.9)]} ms, max {ms[-1]} ms; the five slowest known: {r['worst']} ms"
+        ms = sorted(ms + r["worst"])
+        if ms[-1] > 5000:
+            problems.append(f"the strong AI's view took {ms[-1]} ms on a phone-class CPU (over 5 s): {seen['bench']}")
+    cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
+    strong = d.inner_text(".skd-strong-done")
+    assert ("won on" in strong and "sample deals" in strong and "expected score" in strong) or "No game was worth playing out" in strong, strong
+    assert "Strong AI:" in strong, strong
+    for w, h in [(375, 812), (320, 568)]:
+        d.set_viewport_size({"width": w, "height": h})
+        time.sleep(0.5)
+        scroll_help(d, ".skd-help-strong")
+        check(d, f"{label} strong view at {w}x{h}")
+        shot(d, f"hint-strong-{w}x{h}-{label}")
+        scroll_help(d, ".skd-strong-done .skd-help-list")
+        shot(d, f"hint-strong-more-{w}x{h}-{label}")
+    d.set_viewport_size(own)
+    time.sleep(0.3)
+    seen["hint"].append(f"{label}: strong view {worker_ms} ms in the worker ({wall:.1f} s on screen), {main_ms} ms on the page's thread, CPU x4")
+    d.locator(".skd-help-close").click()
+    wait(lambda: d.locator(".skd-help").is_hidden(), 5, "the hint closes")
+    assert d.evaluate("() => document.querySelector('.skd-page').scrollTop") < 2 or (time.sleep(0.8) or d.evaluate("() => document.querySelector('.skd-page').scrollTop") < 2), "back up to the hand"
+    after = d.evaluate(HAND)
+    assert after["w"] == before["w"] and after["rows"] == before["rows"], f"the hand changed: {before} / {after}"
+
+
+def hint_showcase(d):
+    """The bid hint for a hand with several games to weigh (a made-up phone over the page, middlehand to bid 18): the
+    basic reckoning and the strong AI's view, screenshots at 375 x 812 and 320 x 568."""
+    own = d.viewport_size
+    hand = ["cJ", "sJ", "hJ", "hA", "hT", "h9", "h8", "sA", "s7", "d8"]
+    d.evaluate(DECK_CARDS, [True, True, False, True, hand])
+    S = "#sk-deckcmp"
+    d.locator(f"{S} .skd-strong-go").click()
+    wait(lambda: d.locator(f"{S} .skd-strong-done").count() > 0, 60, "the showcase's strong view finishes")
+    text = d.inner_text(f"{S} .skd-help")
+    for want in ["Bid up to", "Matadors: with 3", "Value:", "How the strength adds up", "won on", "it would bid up to"]:
+        assert want in text, f"{want!r} not in the hint: {text}"
+    for w, h in [(375, 812), (320, 568)]:
+        d.set_viewport_size({"width": w, "height": h})
+        time.sleep(0.5)
+        d.evaluate(f"() => document.querySelector('{S} .skd-page').scrollTop = 0")
+        time.sleep(0.3)
+        shot(d, f"hint-showcase-hand-{w}x{h}")
+        for i, sel in enumerate([".skd-help", ".skd-help-basic ul", ".skd-help-strong", ".skd-strong-done .skd-help-list"]):
+            scroll_help(d, sel, S)
+            check(d, f"hint showcase at {w}x{h}")
+            shot(d, f"hint-showcase-{i + 1}-{w}x{h}")
+    d.evaluate(f"() => document.querySelector('{S}').remove()")
+    d.set_viewport_size(own)
+    time.sleep(0.3)
+
+
+# The board's corner panel with the card points (E-068).
+POINTS = """() => { const p = document.querySelector('.sk-info .sk-pts'); if (!p) return null;
+  const n = [...p.querySelectorAll('b')].map((b) => Number(b.textContent));
+  return { declarer: n[0], defenders: n[1], end: !!document.querySelector('.sk-info .sk-pts-note'), text: document.querySelector('.sk-info').innerText }; }"""
+
+
 def take_turn(d, board, bidder):
     """One action on this phone's turn. True if it acted."""
     if not d.locator(".skd-status.go").count():
@@ -378,7 +604,7 @@ def main():
             decks = [phone(browser, "Klaus", 375, 812), phone(browser, "Jo", 320, 568)]
             a("POST", "/ai", {})
             # A fixed seed (E-056): the same deals every run, so the small phone wins a bid and announces whatever the timing.
-            T.start_game(board, "skat", decks, {"hands": "12", "turnSeconds": 0, "nextSeconds": 30, "seed": SEED})
+            T.start_game(board, "skat", decks, {"hands": "12", "turnSeconds": 0, "nextSeconds": 30, "seed": SEED, "showPoints": True, "bidHint": True})
             for d in decks:
                 d.wait_for_selector(".skd-card")
             board.wait_for_selector(".sk-root .kit-plate")
@@ -390,7 +616,13 @@ def main():
             assert board.locator(".sk-info").inner_text().startswith("Hand 1 of 12"), board.locator(".sk-info").inner_text()
             assert board.locator(".sk-trick img").count() == 0, "a card on the board before anyone played"
 
-            T.rules_sheet(decks[1], "Skat", 4, shot="rules")
+            T.rules_sheet(decks[1], "Skat", 6, shot="rules")
+            # The learning aids (E-068): the bid hint on each phone in the first bidding, and the hand's size unchanged.
+            deck_same(decks[0])
+            hint_showcase(decks[0])
+            for d in decks:
+                if d.locator(".skd-card").count():
+                    hint_check(d)
 
             for d in decks:
                 assert d.locator(".skd-card").count() in (0, 10), f"{d.label} shows {d.locator('.skd-card').count()} cards"
@@ -408,6 +640,16 @@ def main():
                 heard |= set(board.evaluate("window.gameTableSounds || []"))
                 if board.locator(".sk-calls .sk-call").count() and not os.path.exists(os.path.join(OUT, "skat-board-bidding.png")):
                     shot(board, "board-bidding")
+                pts = board.evaluate(POINTS)
+                if pts and not pts["end"] and not seen["points"] and pts["declarer"] + pts["defenders"] > 0:
+                    assert "declarer" in pts["text"].lower() and "defenders" in pts["text"].lower(), pts
+                    shot(board, "board-points")
+                    board.locator(".sk-info").screenshot(path=os.path.join(OUT, "skat-board-points-panel.png"))
+                    seen["points"] = True
+                if pts and pts["end"] and not seen["pointsEnd"]:
+                    assert pts["declarer"] + pts["defenders"] == 120, pts
+                    board.locator(".sk-info").screenshot(path=os.path.join(OUT, "skat-board-points-end-panel.png"))
+                    seen["pointsEnd"] = True
                 if board.locator(".sk-panel:not([hidden]) .sk-go").count():
                     results += 1
                     seen["result"] = True
@@ -467,6 +709,9 @@ def main():
             assert seen["bounce"], "never tried a card that may not be played"
             assert seen["declared"], "the small phone never announced a game"
             assert seen["twelve"], "never checked a hand of twelve cards"
+            assert seen["points"], "never saw the card points on the board (E-068)"
+            assert seen["hint"], "never opened the bid hint (E-068)"
+            assert seen["deckSame"] >= 8, "never compared the hand with the bid hint off and on"
             # A played card lies where its flight ended (E-063): within 2 px, the flight's last frame against the trick.
             landings = board.evaluate("window.skLandings")
             assert len(landings) >= 5, f"only {len(landings)} landings seen"
@@ -542,6 +787,7 @@ def main():
         print("BROWSER ERRORS:\n" + "\n".join(errors) if errors else "", "\nLAYOUT PROBLEMS:\n" + "\n".join(problems) if problems else "")
         sys.exit(1)
     print("hands: " + "; ".join(seen["hands"]))
+    print("bid hint: " + "; ".join(seen["hint"]) + f"; {seen.get('bench')}")
     print(f"ok: Skat, {HANDS} hands played with slung cards; seen {dict((k, v) for k, v in seen.items() if k not in ('checked', 'hands'))}; screenshots in {OUT}")
 
 
