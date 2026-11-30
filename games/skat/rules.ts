@@ -22,6 +22,7 @@ import {
   trickWinner,
   type Bidding,
   type Card,
+  type CardPoints,
   type Contract,
   type GameType,
   type ListEntry,
@@ -86,6 +87,9 @@ export interface State {
   nextAt: number | null;
   /** The countdown stopped by the board's Pause (E-063): the time it had left. */
   paused: number | null;
+  /** Learning aids (E-068), settings: the card points on the board; the bid hint on the phone. */
+  showPoints: boolean;
+  bidHint: boolean;
   order: number[];
   players: Record<number, Player>;
   phase: SeatView["phase"];
@@ -372,6 +376,23 @@ function endGame(s0: State, events: Events, ctx: GameContext): State {
 
 // ---------- views ----------
 
+/**
+ * The card points so far (E-068, setting *Show the card points*): the declarer's and the defenders', from the tricks
+ * won. While the hand is played the skat is left out (the defenders must not learn what was put away); once it is over
+ * the declarer's include the skat, as the ISkO counts them, so the two add up to 120 (unless Null ended early, where
+ * no points are shown at all). Null when the setting is off, before the game is announced, and in Null.
+ */
+export function pointsOf(s: State): CardPoints | null {
+  const d = s.deal;
+  if (!s.showPoints || d.declarer === null || !d.contract || d.contract.game === "null") return null;
+  const ended = s.phase === "result" || s.phase === "over";
+  if (s.phase !== "playing" && !ended) return null;
+  const skat = ended ? cardPoints(d.putAway) : 0;
+  const declarer = cardPoints(d.won[d.declarer]) + skat;
+  const defenders = d.active.filter((x) => x !== d.declarer).reduce((n, x) => n + cardPoints(d.won[x]), 0);
+  return { declarer, defenders, skat: ended ? skat : null };
+}
+
 function roleOf(d: Deal, seat: number): Role | null {
   const i = d.active.indexOf(seat);
   if (i >= 0) return (["forehand", "middlehand", "rearhand"] as const)[i];
@@ -423,6 +444,8 @@ function viewFor(s: State, seat: number | null): SeatView {
     resultMs: s.resultMs,
     paused: s.paused,
     seed: s.seed,
+    points: pointsOf(s),
+    bidHint: s.bidHint,
   };
 }
 
@@ -510,6 +533,8 @@ export default defineGame<State>({
       resultMs: Math.max(0, Number(settings.nextSeconds ?? RESULT_MS / 1000)) * 1000,
       nextAt: null,
       paused: null,
+      showPoints: settings.showPoints === true || settings.showPoints === "true",
+      bidHint: settings.bidHint === true || settings.bidHint === "true",
       order,
       players,
       phase: "bidding",

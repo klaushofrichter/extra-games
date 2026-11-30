@@ -250,8 +250,17 @@ export function mount(root, ctx) {
     } else if (v.declarer !== null) {
       const g = v.contract ? gameLabel(v.contract, prefs()) : v.phase === "skat" ? "takes the skat or plays Hand…" : v.tookSkat ? "took the skat, puts two away…" : "plays Hand…";
       lines.push(`<div class="sk-game"><b>${name(v.declarer)}</b> ${g}</div>`);
-      lines.push(`<div class="sk-dim">Bid ${v.bid}</div>`);
-      if (v.phase === "playing") lines.push(`<div class="sk-dim">Trick ${Math.min(10, Math.floor(v.played.length / 3) + 1)} of 10</div>`);
+      const trick = v.phase === "playing" ? `Trick ${Math.min(10, Math.floor(v.played.length / 3) + 1)} of 10` : "";
+      // The card points (E-068, setting *Show the card points*): the bid and the trick share a line to make room.
+      const p = v.points;
+      if (p) {
+        lines.push(`<div class="sk-dim">Bid ${v.bid}${trick ? ` · ${trick}` : ""}</div>`);
+        lines.push(`<div class="sk-pts"><span>Declarer<b>${p.declarer}</b></span><span>Defenders<b>${p.defenders}</b></span></div>`);
+        if (p.skat !== null) lines.push(`<div class="sk-dim sk-pts-note">The skat's ${p.skat} counted for the declarer</div>`);
+      } else {
+        lines.push(`<div class="sk-dim">Bid ${v.bid}</div>`);
+        if (trick) lines.push(`<div class="sk-dim">${trick}</div>`);
+      }
     }
     put($(".sk-info-in"), lines.join(""));
     $(".sk-info-in").style.transform = `rotate(${rot}deg)`;

@@ -58,8 +58,17 @@ The list shows every hand; after the last one the highest total wins. Tournament
 | Seconds per turn (0 = no limit) | 0 | When time runs out, the table moves for you as an AI player would. |
 | Seconds before the next hand (0 = until Next hand) | 30 | How long the board shows a hand's result. **Pause** on the board stops the countdown and **Resume** goes on from the time left; **Next hand** deals at once. |
 | Seed for the deals (the same seed deals the same cards) | new each game | Type in a seed from a list's end to play the same deals again. The board shows it in its settings and under the final list. |
+| Show the card points | off | A learning aid: the board's panel counts the declarer's and the defenders' card points as tricks are taken. |
+| Bid hint on the phone | off | A learning aid: a **Hint** button on your phone suggests a bid for your cards and explains it. |
 
 On the board's settings: **Card design** (Berlin pattern, with Bube, Dame and König marked B, D, K; or English pattern, J, Q, K), **Suit colours** (classic, or the tournament's four colours: spades green, diamonds orange) and **Card back** (classic, or Skylar Technology). They change only the look. The board can face any of its four edges with the arrows in its corners: the cards keep facing their players, and the words on the board turn to the edge it faces.
+
+## Learning aids
+
+Two settings help while you learn; both are off by default, as tournament rules have it.
+
+- **Show the card points**: the board's panel shows *Declarer* and *Defenders* points as the tricks are taken. The two cards put away are counted for the declarer only once the hand is over (as the list counts them), so the running count never tells the defenders what was put away. At the end the two add up to 120. Not in Null.
+- **Bid hint on the phone**: while you bid (and when you decide between Hand and the skat) your phone shows **Hint** at the top. It opens below your cards (the page scrolls; your cards stay as large as before) with a suggested bid and how it comes together: the game, your trumps, the matadors (with or without), the value (for example Hearts 10 × 3 = 30), your hand's strength against what the game needs, and why the other games are out. **Strong AI's view** plays your hand out on 16 possible deals, as the strong AI does, and shows each game's win chance, its expected list score at the bid and how far the strong AI would bid. It takes a few seconds. The hint uses only your own cards and position; nobody else sees it and nothing about it is sent to the table.
 
 ## AI players
 

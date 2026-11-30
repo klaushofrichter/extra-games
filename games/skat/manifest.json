@@ -1,7 +1,7 @@
 {
   "id": "skat",
   "name": "Skat",
-  "version": "2026.11.30.4",
+  "version": "2026.11.30.5",
   "sdk": "^0.1",
   "description": "The German card game for three, by tournament rules: bid for the right to play alone, take the skat or play Hand, announce a suit, Grand or Null, and push your cards off your phone onto the board. {hands} hands on a Seeger-Fabian list; with four, the dealer sits out.",
   "players": {
@@ -77,6 +77,26 @@
       "default": 0,
       "label": "Seed for the deals (the same seed deals the same cards)",
       "random": true
+    },
+    {
+      "key": "showPoints",
+      "type": "bool",
+      "default": false,
+      "label": "Show the card points",
+      "hints": {
+        "false": "By tournament rules: nobody looks into the tricks taken.",
+        "true": "A learning aid: the board's panel counts the declarer's and the defenders' card points as tricks are taken."
+      }
+    },
+    {
+      "key": "bidHint",
+      "type": "bool",
+      "default": false,
+      "label": "Bid hint on the phone",
+      "hints": {
+        "false": "Everyone bids on their own.",
+        "true": "A learning aid: a Hint button on each phone suggests a bid for that player's cards and explains it, with the strong AI's view. Only that player sees it."
+      }
     }
   ],
   "ai": {
