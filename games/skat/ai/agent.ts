@@ -41,8 +41,8 @@ export interface Agent {
 // ---------- valuing a hand ----------
 
 type Trumpish = Exclude<GameType, "null">;
-const JACK_VALUE: Record<string, number> = { cJ: 2.0, sJ: 1.75, hJ: 1.5, dJ: 1.25 };
-const GRAND_JACK: Record<string, number> = { cJ: 2.5, sJ: 2.25, hJ: 2.0, dJ: 1.75 };
+export const JACK_VALUE: Record<string, number> = { cJ: 2.0, sJ: 1.75, hJ: 1.5, dJ: 1.25 };
+export const GRAND_JACK: Record<string, number> = { cJ: 2.5, sJ: 2.25, hJ: 2.0, dJ: 1.75 };
 const has = (cards: Card[], c: Card) => cards.includes(c);
 
 /** How strong ten cards are for a Suit game in `trump`: about 9 is a fair game with the skat, 11 a Hand game. */
@@ -113,7 +113,7 @@ export function bestNullDiscard(cards: Card[]): { risk: number; discard: Card[] 
   return best;
 }
 
-const THRESHOLD = { suit: 7.0, grand: 8.5, hand: 2.2 };
+export const THRESHOLD = { suit: 7.0, grand: 8.5, hand: 2.2 };
 export const strengthOf = (cards: Card[], g: Trumpish) => (g === "grand" ? grandStrength(cards) : suitStrength(cards, g));
 /** The strength a hand needs to play `g` (the strong player's discard weighs hands against it too). */
 export const thresholdOf = (g: Trumpish) => (g === "grand" ? THRESHOLD.grand : THRESHOLD.suit);

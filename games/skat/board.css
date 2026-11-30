@@ -84,3 +84,8 @@
   animation: sk-fill var(--total) linear var(--gone) forwards; }
 @keyframes sk-fill { to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .sk-think b::after { animation: none; content: "…"; } }
+/* The card points in the corner panel (E-068): declarer and defenders side by side, the number under its word. */
+.sk-info .sk-pts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.sk-info .sk-pts span { display: grid; font-size: 20px; line-height: 1.2; color: rgba(243,238,226,.7); text-transform: uppercase; letter-spacing: .06em; }
+.sk-info .sk-pts b { font: 700 40px/1.1 var(--display, Georgia, serif); color: #f2d27a; letter-spacing: 0; }
+.sk-info .sk-pts-note { font-size: 20px; line-height: 1.25; }

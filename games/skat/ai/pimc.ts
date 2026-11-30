@@ -461,9 +461,9 @@ const cache = new Map<string, Option[]>();
  * The games ten cards could be played as, from position `me` (0 forehand … 2 rearhand), each played out
  * double-dummy on the same deals: the best trump games with the skat taken (the skat dealt, two cards put away), the
  * best one as a Hand game, and Null. The deals come from a stream seeded by the hand and position, so the answer is
- * the same at every bid and is cached.
+ * the same at every bid and is cached. `progress` (the phone's bid hint, E-068) hears of every deal solved.
  */
-export function valueHand(hand: Card[], me: number, t: Tuning = TUNING): Option[] {
+export function valueHand(hand: Card[], me: number, t: Tuning = TUNING, progress?: (done: number, total: number) => void): Option[] {
   const key = `${[...hand].sort().join("")}:${me}`;
   const slot = `${t.bidSamples}/${t.bidNodes}/${t.bidGames}:${key}`;
   const hit = cache.get(slot);
@@ -472,6 +472,11 @@ export function valueHand(hand: Card[], me: number, t: Tuning = TUNING): Option[
   const deals = biddingDeals(hand, t.bidSamples, random);
   const ranked = TRUMP_GAMES.map((g) => ({ g, m: marginOf(hand, g) })).sort((a, b) => b.m - a.m);
   const options: Option[] = [];
+  const risk = nullRisk(hand);
+  const games = ranked.slice(0, t.bidGames).filter((x) => x.m >= -3).length + (ranked[0].m >= 0.5 ? 1 : 0) + (risk <= 6 ? 1 : 0) + (risk <= 2 ? 1 : 0);
+  let done = 0;
+  const total = games * deals.length;
+  const solved = (w: number) => (progress?.(++done, total), w);
   solver.reset();
   startBudget(t);
   for (const { g, m } of ranked.slice(0, t.bidGames)) {
@@ -482,7 +487,7 @@ export function valueHand(hand: Card[], me: number, t: Tuning = TUNING): Option[
       const away = discardFor(twelve, g)[0];
       const kept = twelve.filter((c) => !away.includes(c));
       const pos: Position = { hands: handPositions(me, kept, d.others), leader: 0, declarer: me, game: gameIndex(g), base: cardPoints(away) };
-      pickup.wins.push(solveWin(pos, 61, t.bidNodes));
+      pickup.wins.push(solved(solveWin(pos, 61, t.bidNodes)));
       pickup.values.push(BASE[g] * (1 + matadors(twelve, g).n));
     }
     options.push(pickup);
@@ -493,26 +498,25 @@ export function valueHand(hand: Card[], me: number, t: Tuning = TUNING): Option[
     const o: Option = { game: g, hand: true, ouvert: false, schneider: false, schwarz: false, wins: [], values: [] };
     for (const d of deals) {
       const pos: Position = { hands: handPositions(me, hand, d.others), leader: 0, declarer: me, game: gameIndex(g), base: cardPoints(d.skat) };
-      o.wins.push(solveWin(pos, 61, t.bidNodes));
+      o.wins.push(solved(solveWin(pos, 61, t.bidNodes)));
       o.values.push(BASE[g] * (2 + matadors([...hand, ...d.skat], g).n));
     }
     options.push(o);
   }
-  const risk = nullRisk(hand);
   if (risk <= 6) {
     const pickup: Option = { game: "null", hand: false, ouvert: false, schneider: false, schwarz: false, wins: [], values: [] };
     for (const d of deals) {
       const twelve = [...hand, ...d.skat];
       const away = discardFor(twelve, "null")[0];
       const kept = twelve.filter((c) => !away.includes(c));
-      pickup.wins.push(solveWin({ hands: handPositions(me, kept, d.others), leader: 0, declarer: me, game: gameIndex("null") }, 1, t.bidNodes));
+      pickup.wins.push(solved(solveWin({ hands: handPositions(me, kept, d.others), leader: 0, declarer: me, game: gameIndex("null") }, 1, t.bidNodes)));
       pickup.values.push(nullValue(false, false));
     }
     options.push(pickup);
     if (risk <= 2) {
       const o: Option = { game: "null", hand: true, ouvert: false, schneider: false, schwarz: false, wins: [], values: [] };
       for (const d of deals) {
-        o.wins.push(solveWin({ hands: handPositions(me, hand, d.others), leader: 0, declarer: me, game: gameIndex("null") }, 1, t.bidNodes));
+        o.wins.push(solved(solveWin({ hands: handPositions(me, hand, d.others), leader: 0, declarer: me, game: gameIndex("null") }, 1, t.bidNodes)));
         o.values.push(nullValue(true, false));
       }
       options.push(o);

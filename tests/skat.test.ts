@@ -662,3 +662,98 @@ describe("the deals' seed", () => {
     expect(s).toMatchObject({ type: "int", min: 0, max: 999999, random: true });
   });
 });
+
+describe("learning aids: the card points (E-068)", () => {
+  const setting = (key: string) => (game.manifest.settings as any[]).find((x) => x.key === key);
+  const bv = (s: State): any => game.def.boardView(s);
+  const HANDS: Card[][] = [
+    ["cJ", "sJ", "hA", "hT", "hK", "h9", "cA", "sA", "d7", "s8"],
+    ["hJ", "dA", "dT", "dK", "c7", "c8", "s7", "sK", "h7", "cK"],
+    ["dJ", "cT", "cQ", "c9", "sT", "sQ", "s9", "dQ", "d9", "d8"],
+  ];
+  /** Forehand wins at 18, takes the skat, puts away the ♠8 and ♦7 (no points) or the given cards, announces `g`. */
+  function toPlay(settings: Record<string, unknown>, g: Contract["game"] = "h", away: Card[] = ["s8", "d7"], skat: Card[] = ["h8", "hQ"]): any {
+    const { rt, clock, state }: any = start(game, 3, settings, 3);
+    rt.state = dealt(state(), HANDS, skat);
+    act(rt, state, "bid", { value: 18 });
+    act(rt, state, "hold");
+    act(rt, state, "pass");
+    act(rt, state, "pass");
+    act(rt, state, "pickup");
+    act(rt, state, "declare", { game: g, discard: away });
+    return { rt, clock, state };
+  }
+  const playToEnd = (rt: any, state: () => State, check?: () => void) => {
+    for (let guard = 0; state().phase === "playing" && guard < 40; guard++) {
+      const s = state().turn!;
+      rt.submit(s, agentFor().choose(rt.view(s), rng) as any, "ai");
+      check?.();
+    }
+  };
+
+  it("are two settings, off by default, labelled as the rules sheet shows them", () => {
+    expect(setting("showPoints")).toMatchObject({ type: "bool", default: false, label: "Show the card points" });
+    expect(setting("bidHint")).toMatchObject({ type: "bool", default: false, label: "Bid hint on the phone" });
+    expect(start(game, 3).state()).toMatchObject({ showPoints: false, bidHint: false });
+    expect(start(game, 3, { showPoints: true, bidHint: true }).state()).toMatchObject({ showPoints: true, bidHint: true });
+  });
+
+  it("are not in any view with the setting off (ISkO: nobody looks into the tricks)", () => {
+    const { rt, state } = toPlay({});
+    playToEnd(rt, state, () => {
+      for (const x of state().deal.active) expect(rt.view(x).points).toBeNull();
+      expect(bv(state()).points).toBeNull();
+    });
+    expect(bv(state()).points).toBeNull();
+    expect(rt.view(0).bidHint).toBe(false);
+  });
+
+  it("count the tricks as they are taken, without the skat while the hand is played, and with it at the end: 120 in all", () => {
+    // The two cards put away (the ♠A and ♥10) hold 21 points, so leaving them out while playing shows.
+    const { rt, state } = toPlay({ showPoints: true }, "h", ["sA", "hT"]);
+    const decl = state().deal.declarer!;
+    expect(bv(state()).points).toEqual({ declarer: 0, defenders: 0, skat: null });
+    let tricks = 0;
+    playToEnd(rt, state, () => {
+      const s = state();
+      if (s.phase !== "playing") return;
+      const v = bv(s);
+      const defenders = s.deal.active.filter((x: number) => x !== decl).reduce((n: number, x: number) => n + cardPoints(s.deal.won[x]), 0);
+      expect(v.points).toEqual({ declarer: cardPoints(s.deal.won[decl]), defenders, skat: null });
+      // Everyone sees the same count (it is public with the setting on): the phones too.
+      for (const x of s.deal.active) expect(rt.view(x).points).toEqual(v.points);
+      expect(v.points.declarer + v.points.defenders).toBe(cardPoints(s.deal.played.slice(0, s.deal.played.length - s.deal.trick.length).map((p: { card: Card }) => p.card)));
+      tricks = Math.max(tricks, s.deal.played.length);
+    });
+    expect(tricks).toBeGreaterThan(20);
+    const end = state();
+    expect(["result", "over"]).toContain(end.phase);
+    const p = bv(end).points;
+    expect(p.skat).toBe(21);
+    expect(p.declarer + p.defenders).toBe(120);
+    expect(p.declarer).toBe(end.list.at(-1)!.points); // the list's card points: the skat counted (ISkO)
+  });
+
+  it("show nothing in Null, and nothing before the game is announced", () => {
+    const { rt, state }: any = start(game, 3, { showPoints: true }, 3);
+    expect(bv(state()).points).toBeNull();
+    const n = toPlay({ showPoints: true }, "null", ["cA", "sA"]);
+    expect(bv(n.state()).points).toBeNull();
+    void rt;
+  });
+
+  it("change nothing else: the same game with and without the settings ends in the same list", () => {
+    const off = toPlay({});
+    const on = toPlay({ showPoints: true, bidHint: true });
+    playToEnd(off.rt, off.state);
+    playToEnd(on.rt, on.state);
+    expect(on.state().list).toEqual(off.state().list);
+  });
+
+  it("replay exactly with both settings on", () => {
+    const { rt, clock } = start(game, 3, { showPoints: true, bidHint: true, hands: "1" }, 9);
+    playOut(rt, clock);
+    expect(rt.over).toBe(true);
+    expect(replaysExactly(game, rt)).toBe(true);
+  });
+});

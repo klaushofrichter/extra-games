@@ -273,4 +273,16 @@ export interface SeatView {
   paused?: number | null;
   /** The deals' seed: the same seed deals the same cards. */
   seed: number;
+  /** The card points so far, with the setting *Show the card points* on (E-068); else null. */
+  points?: CardPoints | null;
+  /** The setting *Bid hint on the phone* (E-068): the phone offers a hint while bidding. */
+  bidHint?: boolean;
+}
+
+/** The card points of a hand so far (E-068): the skat counts for the declarer once the hand is over (`skat` then). */
+export interface CardPoints {
+  declarer: number;
+  defenders: number;
+  /** The skat's points, included in the declarer's at the end; null while the hand is played (not counted yet). */
+  skat: number | null;
 }
