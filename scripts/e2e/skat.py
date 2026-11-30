@@ -201,8 +201,10 @@ def main():
                     shot(d, f"deck-start-{d.label}")
 
             results = 0
+            heard = set()  # the board's sounds (E-062); the board keeps only its last 50 names
             end = time.time() + 600
             while time.time() < end and results < HANDS:
+                heard |= set(board.evaluate("window.gameTableSounds || []"))
                 if board.locator(".sk-calls .sk-call").count() and not os.path.exists(os.path.join(OUT, "skat-board-bidding.png")):
                     shot(board, "board-bidding")
                 if board.locator(".sk-panel:not([hidden]) .sk-go").count():
@@ -245,6 +247,11 @@ def main():
             assert seen["landed"], "never saw a slung card land on the board"
             assert seen["bounce"], "never tried a card that may not be played"
             assert seen["declared"], "the small phone never announced a game"
+            heard |= set(board.evaluate("window.gameTableSounds || []"))
+            for name in ["skat-deal", "skat-bid", "skat-throw", "skat-land", "skat-gather"]:
+                assert name in heard, f"the board never played {name}: {sorted(heard)}"
+            assert heard & {"skat-declared", "skat-declaredGrand"}, f"no sound for an announced game: {sorted(heard)}"
+            assert heard & {"skat-handWon", "skat-handLost", "skat-passedIn"}, f"no sound for a hand's end: {sorted(heard)}"
 
             # The default look: the classic back.
             assert seen["three"], "never saw a full trick on the turned board"

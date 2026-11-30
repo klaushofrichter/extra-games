@@ -54,7 +54,7 @@ The list shows every hand; after the last one the highest total wins. Tournament
 
 | Setting | Default | What it does |
 |---|---|---|
-| Hands to play | 12 | How many hands the list has: 12, 18, 24 or 36. |
+| Hands to play | 12 | How many hands the list has: 3 (a short game), 12, 18, 24 or 36. |
 | Seconds per turn (0 = no limit) | 0 | When time runs out, the table moves for you as an AI player would. |
 | Seed for the deals (the same seed deals the same cards) | new each game | Type in a seed from a list's end to play the same deals again. The board shows it in its settings and under the final list. |
 
