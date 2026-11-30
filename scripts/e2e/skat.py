@@ -33,7 +33,7 @@ import os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
-from playwright.sync_api import sync_playwright  # noqa: E402
+from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright  # noqa: E402
 from common import errors, start_table, watch, wait  # noqa: E402
 from game_check import TableCheck, grab as grab_at, layout_check, sling as sling_off  # noqa: E402
 
@@ -509,7 +509,20 @@ def main():
             T.start_game(board, "skat", decks, {"hands": "1", "turnSeconds": 0, "nextSeconds": 0, "seed": SEED})
             end = time.time() + 300
             while time.time() < end and not board.locator(".sk-panel:not([hidden]) .sk-go").count():
-                if not any(take_turn(d, board, bidder=False) for d in decks):
+                # The phones redraw as the new game deals (a button can move or be replaced under the click): a click
+                # that doesn't land in 3 s is tried again on the next round, with the phone's state as it is then.
+                acted = False
+                for d in decks:
+                    d.set_default_timeout(3000)
+                    try:
+                        acted = take_turn(d, board, bidder=False)
+                    except PlaywrightTimeout:
+                        acted = False
+                    finally:
+                        d.set_default_timeout(30000)
+                    if acted:
+                        break
+                if not acted:
                     time.sleep(0.2)
             assert board.locator(".sk-panel h2").inner_text().startswith("Hand 1"), board.locator(".sk-panel h2").inner_text()
             label = board.locator(".sk-go").inner_text()
