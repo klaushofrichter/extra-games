@@ -1,17 +1,29 @@
 // Skat's board (E-056). The players' seat plates with their Seeger-Fabian totals and roles; during the bidding a
 // bubble at each player with what they said; the skat face down in the middle; once the game is announced, the trick
-// in the middle with each card lying toward the player who played it (E-053's way), the tricks won as small stacks
-// beside the plates, an Ouvert declarer's cards open by their plate. A panel in the board's top-left corner (facing
-// the board's front) says the hand, the bidding and the game. After each game a result with the skat, the points and
-// the list's entries, and Next hand (games-service D-136, E-054's way); at the end the whole list.
-import { esc, playSound, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
+// in the middle with each card lying toward the player who played it (E-053's way), the tricks won as stacks beside
+// the plates, an Ouvert declarer's cards open by their plate. A square panel in the board's top-left corner says the
+// hand, the bidding and the game. After each game a result with the skat, the points and the list's entries, Pause or
+// Resume and Next hand (games-service D-136, E-054's way, E-063); at the end the whole list.
+//
+// Facing (E-063): the game is played from all four edges (manifest `facing: "any"`, the platform's corner arrows,
+// games-service D-227). Cards keep facing their players; every text turns to the board's facing (info.frontEdge): the
+// corner panel turns in its place about its own centre, the result in the middle, the bidding bubbles, the labels and
+// the counts on the stacks each about their own point.
+import { ROT, esc, playSound, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { SOUNDS } from "/games/skat/assets/sounds.js";
 import { BACKS, COLOURS, DESIGNS, cardBack, look, cardFace, gameLabel, matadorText } from "/games/skat/assets/cards.js";
 
-const CW = 160, CH = 240; // E-061: larger, for a table seen from its sides
+// The cards as large as fit (E-063): a trick from the north and one from the south lie between their plates, the
+// stacks beside the plates and the skat by the declarer clear of the trick, the plates, the corner panel and the
+// platform's corner arrows and buttons (2:3, the cards' own shape).
+const CW = 232, CH = 348;
 const C = { x: 960, y: 540 };
+const TRICK = 165; // a trick's card lies about this far from the middle toward its player (and up to 15 more or less)
 const SW = CW, SH = CH; // a stack of tricks: the same cards as in the trick (E-061)
+const STACK = { along: 315, into: 100 }; // a stack beside its plate: along the edge (to the player's right) and into the board
+const SKAT_BY = { along: 330, into: 100 }; // the skat by a north or south declarer: the other side of the plate
+const SKAT_SIDE = 276; // the skat by an east or west declarer: between the plate and the trick (E-063)
 const OW = 60, OH = 90; // an Ouvert hand's cards
 
 /** A point `lx` along and `ly` into the board (negative: toward the middle) from a seat's plate, on the board. */
@@ -19,8 +31,26 @@ function fromSeat(at, lx, ly) {
   const r = (at.rot * Math.PI) / 180;
   return { x: at.x + lx * Math.cos(r) - ly * Math.sin(r), y: at.y + lx * Math.sin(r) + ly * Math.cos(r) };
 }
-/** A small fixed tilt per card, so a trick looks laid down by hand (the same every time it is drawn). */
-const tilt = (card) => ((card.charCodeAt(0) * 7 + card.charCodeAt(1) * 13) % 13) - 6;
+/**
+ * Where the i-th trick lies on a player's pile (E-063): a few pixels off and a few degrees askew, fixed by the seat and
+ * the trick's number, so the pile shows how many tricks it holds and looks the same every time it is drawn.
+ */
+function askew(seat, i) {
+  if (i === 0) return { x: 0, y: 0, angle: 0 };
+  const k = (a, b, m) => ((i * a + seat * b) % m) - (m - 1) / 2;
+  return { x: k(37, 11, 9) * 3, y: k(23, 7, 7) * 2 - i * 3, angle: k(53, 17, 11) * 1.2 };
+}
+/**
+ * Where a played card comes to rest (E-063): toward its player, a little off to either side, nearer or farther, and a
+ * few degrees askew, the same for that card in that hand on every board and every redraw (a hash of the card and the
+ * hand's number), so the three cards of a trick overlap like cards thrown on a table.
+ */
+function scatter(card, hand) {
+  let h = 2166136261;
+  for (const ch of `${card}:${hand}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const u = (shift) => (((h >>> shift) & 255) / 255) * 2 - 1; // −1 … 1
+  return { along: u(0) * 22, toward: u(8) * 15, angle: u(16) * 9 };
+}
 
 export function mount(root, ctx) {
   useStyles("/games/skat/board.css");
@@ -30,18 +60,32 @@ export function mount(root, ctx) {
     <div class="sk-layer sk-mid"></div>
     <div class="sk-layer sk-trick"></div>
     <div class="sk-layer sk-calls"></div>
-    <div class="sk-front"><div class="sk-info"></div></div>
+    <div class="sk-info"><div class="sk-info-in"></div></div>
     <div class="sk-panel" hidden></div></div>`;
   const box = root.querySelector(".sk-root");
   const $ = (s) => root.querySelector(s);
-  let view = null, info = null, gone = false, panelTimer = 0, panelKey = "";
+  let view = null, info = null, gone = false, panelTimer = 0, panelKey = "", rot = 0;
   // Animations run one after another: a card's flight, a finished trick shown and then swept to its winner.
   let chain = Promise.resolve(), pending = 0;
   const landing = new Set();
   let holding = null; // a finished trick still shown in the middle: [{ seat, card }]
   const prefs = () => info?.prefs;
+  /**
+   * A card the sling shows (at a player's edge, or in flight), marked with what it is: the sling keeps what it drew
+   * while the card stays the same, so a new look (the board's settings, mid-game) redraws these marked cards (E-063).
+   */
+  const slingCard = (c, back) => `<div class="sk-sling" data-card="${back ? "" : esc(c)}">${back ? cardBack(CW, CH, prefs()) : cardFace(c, CW, CH, prefs())}</div>`;
+  let lookShown = "";
+  function relook() {
+    const key = JSON.stringify(look(prefs()));
+    if (key === lookShown) return;
+    const first = !lookShown;
+    lookShown = key;
+    if (first) return;
+    for (const el of box.querySelectorAll(".sk-sling")) el.outerHTML = slingCard(el.dataset.card, !el.dataset.card);
+  }
   const sling = slingBoard(box, {
-    render: (c, { back }) => (back ? cardBack(CW, CH, prefs()) : cardFace(c, CW, CH, prefs())),
+    render: (c, { back }) => slingCard(c, back),
     size: { w: CW, h: CH },
   });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -59,22 +103,44 @@ export function mount(root, ctx) {
    * Which way a seat's things face (E-053's way): toward that player; the board's facing when the seat has no place
    * (a player who left) or a thing has no owner.
    */
-  const facing = (seat) => (seat == null ? undefined : at(seat)?.rot) ?? info?.rotation ?? 0;
-  /** Where a card of a trick lies: toward the player who played it, facing them. */
+  const facing = (seat) => (seat == null ? undefined : at(seat)?.rot) ?? rot;
+  /** Text inside something turned toward a player (`turned` degrees) that should face the board's front instead. */
+  const upright = (turned) => `rotate(${rot - turned}deg)`;
+  /**
+   * Where a card of a trick lies: toward the player who played it, facing them, scattered a little (E-063). The flight
+   * of a played card ends exactly here and the trick is drawn here, so a card never moves once it has landed.
+   */
   function trickPose(seat, card) {
+    const q = scatter(card, view?.handNo ?? 0);
     const a = at(seat);
-    if (!a) return { x: C.x, y: C.y, angle: facing(null) + tilt(card) };
-    const r = (a.rot * Math.PI) / 180;
-    return { x: C.x - 125 * Math.sin(r), y: C.y + 125 * Math.cos(r), angle: a.rot + tilt(card) };
+    if (!a) return { x: C.x + q.along, y: C.y + q.toward, angle: facing(null) + q.angle };
+    const r = (a.rot * Math.PI) / 180, d = TRICK + q.toward;
+    return { x: C.x - d * Math.sin(r) + q.along * Math.cos(r), y: C.y + d * Math.cos(r) + q.along * Math.sin(r), angle: a.rot + q.angle };
   }
-  const stackAt = (seat) => (at(seat) ? fromSeat(at(seat), 235, -(CH / 2 - 40)) : C);
+  /** Where the top card of a player's pile of n tricks lies on the board, the pile's own scatter included (askew). */
+  function pileTop(seat, n) {
+    const a = at(seat), p = stackAt(seat);
+    if (!a) return { x: p.x, y: p.y, angle: facing(seat) };
+    const q = askew(seat, Math.max(0, Math.min(n, 10) - 1));
+    const r = (a.rot * Math.PI) / 180;
+    return { x: p.x + q.x * Math.cos(r) - q.y * Math.sin(r), y: p.y + q.x * Math.sin(r) + q.y * Math.cos(r), angle: a.rot + q.angle };
+  }
+  /** Tricks on their way to a pile: the pile shows them once they have landed (E-063). */
+  const sweeping = {};
+  const stackAt = (seat) => (at(seat) ? fromSeat(at(seat), STACK.along, -STACK.into) : C);
+  const sideways = (a) => a.edge === "east" || a.edge === "west" || Math.abs(a.rot) === 90;
+  /**
+   * The skat by the declarer while the game is played: beside a north or south plate, on the other side from the
+   * tricks; for an east or west declarer between the plate and the trick, clear of the corner panel (E-063).
+   */
+  const skatByAt = (a) => (sideways(a) ? fromSeat(a, 0, -SKAT_SIDE) : fromSeat(a, -SKAT_BY.along, -SKAT_BY.into));
 
   function renderTrick() {
     const shown = [...(holding ?? []), ...(view?.trick ?? [])].filter((p) => !landing.has(p.card));
     $(".sk-trick").innerHTML = shown
       .map((p) => {
         const q = trickPose(p.seat, p.card);
-        return `<div class="sk-at" style="transform:translate(${q.x - CW / 2}px,${q.y - CH / 2}px) rotate(${q.angle}deg)">${cardFace(p.card, CW, CH, prefs())}</div>`;
+        return `<div class="sk-at" style="transform-origin:${CW / 2}px ${CH / 2}px;transform:translate(${q.x - CW / 2}px,${q.y - CH / 2}px) rotate(${q.angle}deg)">${cardFace(p.card, CW, CH, prefs())}</div>`;
       })
       .join("");
   }
@@ -83,18 +149,24 @@ export function mount(root, ctx) {
     const v = view;
     let html = "";
     for (const seat of v.active) {
-      const n = v.tricks?.[seat] ?? 0;
+      const n = (v.tricks?.[seat] ?? 0) - (sweeping[seat] ?? 0);
       const a = at(seat);
       if (!a || !n) continue;
       const p = stackAt(seat);
-      const layers = Math.min(n, 5);
-      html += `<div class="sk-at sk-stack" style="transform:translate(${p.x}px,${p.y}px) rotate(${a.rot}deg)">${Array.from({ length: layers }, (_, i) => `<div style="transform:translate(${-SW / 2 + i * 2}px,${-SH / 2 - i * 2}px)">${cardBack(SW, SH, prefs())}</div>`).join("")}<b>${n}</b></div>`;
+      // One card per trick, each a little askew (E-063), so the pile shows its size; the count between the middle and
+      // the top of the pile, clear of the back's medallion, facing the player like the pile.
+      const layers = Math.min(n, 10);
+      const cards = Array.from({ length: layers }, (_, i) => {
+        const q = askew(seat, i);
+        return `<div style="transform-origin:${SW / 2}px ${SH / 2}px;transform:translate(${-SW / 2 + q.x}px,${-SH / 2 + q.y}px) rotate(${q.angle}deg)">${cardBack(SW, SH, prefs())}</div>`;
+      }).join("");
+      html += `<div class="sk-at sk-stack" data-seat="${seat}" data-n="${n}" style="transform:translate(${p.x}px,${p.y}px) rotate(${a.rot}deg)">${cards}<b style="transform:translate(-50%,${-SH * 0.27 - 20}px)">${n}</b></div>`;
     }
     // The skat lies by the declarer while the game is played (put away, or untouched in a Hand game).
     if (v.phase === "playing" && v.declarer !== null && at(v.declarer)) {
       const a = at(v.declarer);
-      const p = fromSeat(a, -235, -(CH / 2 - 40)); // the other side of the plate from the tricks
-      html += `<div class="sk-at sk-stack sk-skat-by" style="transform:translate(${p.x}px,${p.y}px) rotate(${a.rot}deg)"><div style="transform:translate(${-SW / 2 - 8}px,${-SH / 2}px) rotate(-8deg)">${cardBack(SW, SH, prefs())}</div><div style="transform:translate(${-SW / 2 + 8}px,${-SH / 2}px) rotate(7deg)">${cardBack(SW, SH, prefs())}</div><i>Skat</i></div>`;
+      const p = skatByAt(a);
+      html += `<div class="sk-at sk-stack sk-skat-by" style="transform:translate(${p.x}px,${p.y}px) rotate(${a.rot}deg)"><div style="transform-origin:${SW / 2}px ${SH / 2}px;transform:translate(${-SW / 2 - 6}px,${-SH / 2}px) rotate(-6deg)">${cardBack(SW, SH, prefs())}</div><div style="transform-origin:${SW / 2}px ${SH / 2}px;transform:translate(${-SW / 2 + 6}px,${-SH / 2}px) rotate(5deg)">${cardBack(SW, SH, prefs())}</div><i style="transform:translate(-50%,-50%) ${upright(a.rot)}">Skat</i></div>`;
     }
     $(".sk-stacks").innerHTML = html;
   }
@@ -108,7 +180,7 @@ export function mount(root, ctx) {
     const p = fromSeat(a, 0, -250);
     $(".sk-open").innerHTML = `<div class="sk-at" style="transform:translate(${p.x}px,${p.y}px) rotate(${a.rot}deg)">${cards
       .map((c, i) => `<div style="transform:translate(${-w / 2 + i * step}px,${-OH / 2}px)">${cardFace(c, OW, OH, prefs())}</div>`)
-      .join("")}<i class="sk-open-tag" style="transform:translate(-50%,${-OH / 2 - 30}px)">Ouvert</i></div>`;
+      .join("")}<i class="sk-open-tag" style="transform:translate(-50%,${-OH / 2 - 30}px) ${upright(a.rot)}">Ouvert</i></div>`;
   }
 
   function renderMid() {
@@ -116,9 +188,9 @@ export function mount(root, ctx) {
     // The skat face down in the middle until the declarer decides; it faces the board's front.
     const show = v.phase === "bidding" || v.phase === "skat";
     $(".sk-mid").innerHTML = show
-      ? `<div class="sk-at" style="transform:translate(${C.x}px,${C.y}px) rotate(${info?.rotation ?? 0}deg)">
-          <div style="transform:translate(${-CW / 2 - 34}px,${-CH / 2}px) rotate(-7deg)">${cardBack(CW, CH, prefs())}</div>
-          <div style="transform:translate(${-CW / 2 + 34}px,${-CH / 2}px) rotate(6deg)">${cardBack(CW, CH, prefs())}</div>
+      ? `<div class="sk-at" style="transform:translate(${C.x}px,${C.y}px) rotate(${rot}deg)">
+          <div style="transform-origin:${CW / 2}px ${CH / 2}px;transform:translate(${-CW / 2 - 30}px,${-CH / 2}px) rotate(-5deg)">${cardBack(CW, CH, prefs())}</div>
+          <div style="transform-origin:${CW / 2}px ${CH / 2}px;transform:translate(${-CW / 2 + 30}px,${-CH / 2}px) rotate(4deg)">${cardBack(CW, CH, prefs())}</div>
           <i class="sk-mid-tag" style="transform:translate(-50%,${CH / 2 + 18}px)">Skat</i></div>`
       : "";
   }
@@ -141,7 +213,7 @@ export function mount(root, ctx) {
         if (v.phase === "skat" && seat === v.declarer) text = `Plays at ${v.bid}`;
         if (!text && !thinking) return "";
         const p = fromSeat(a, 0, -150);
-        return `<div class="sk-at" style="transform:translate(${p.x}px,${p.y}px) rotate(${a.rot}deg)"><span class="sk-call ${passed ? "out" : ""} ${thinking ? "now" : ""}">${text || "…"}</span></div>`;
+        return `<div class="sk-at" style="transform:translate(${p.x}px,${p.y}px) rotate(${rot}deg)"><span class="sk-call ${passed ? "out" : ""} ${thinking ? "now" : ""}">${text || "…"}</span></div>`;
       })
       .join("");
   }
@@ -155,7 +227,7 @@ export function mount(root, ctx) {
     return held;
   }
 
-  /** The panel in the top-left corner as the board faces: the hand, the bidding, the game. */
+  /** The square panel in the board's top-left corner (E-063): the hand, the bidding, the game; its text faces the board's front. */
   function renderInfo() {
     const v = view;
     const lines = [`<div class="sk-hand-no">Hand ${v.handNo} of ${v.hands}</div>`];
@@ -172,9 +244,12 @@ export function mount(root, ctx) {
       lines.push(`<div class="sk-dim">Bid ${v.bid}</div>`);
       if (v.phase === "playing") lines.push(`<div class="sk-dim">Trick ${Math.min(10, Math.floor(v.played.length / 3) + 1)} of 10</div>`);
     }
-    $(".sk-info").innerHTML = lines.join("");
-    $(".sk-front").style.transform = `rotate(${info?.rotation ?? 0}deg)`;
+    $(".sk-info-in").innerHTML = lines.join("");
+    $(".sk-info-in").style.transform = `rotate(${rot}deg)`;
   }
+
+  /** The seat this board may act for (a person at the table), for Pause and Resume (board intents, E-063). */
+  const actor = () => info?.controlSeats?.find((x) => view?.order?.includes(x)) ?? null;
 
   function renderPanel() {
     const v = view, p = $(".sk-panel");
@@ -185,8 +260,8 @@ export function mount(root, ctx) {
       if (panelKey) p.innerHTML = "";
       return void (panelKey = "");
     }
-    p.style.transform = `translate(-50%, -50%) rotate(${info?.rotation ?? 0}deg)`;
-    const key = `${v.phase}:${v.list.length}:${info?.boardControl}:${JSON.stringify(info?.prefs ?? {})}:${JSON.stringify(v.names)}`;
+    p.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+    const key = `${v.phase}:${v.list.length}:${info?.boardControl}:${actor()}:${v.paused != null}:${JSON.stringify(info?.prefs ?? {})}:${JSON.stringify(v.names)}`;
     if (v.phase === "over") {
       if (key !== panelKey) {
         panelKey = key;
@@ -198,27 +273,33 @@ export function mount(root, ctx) {
     }
     const e = v.last;
     const order = v.order;
+    const timed = v.resultMs > 0;
+    // Pause stops the countdown, Resume continues it (rules, E-063); Next hand deals at once (skipTimers).
+    const pause = timed && actor() !== null ? `<button type="button" class="sk-pause" data-a="${v.paused == null ? "pause" : "resume"}">${v.paused == null ? "Pause" : "Resume"}</button>` : "";
+    const go = info?.boardControl ? `<button type="button" class="sk-go">Next hand</button>` : "";
     const body = `<h2>Hand ${e.no}: ${e.passedIn ? "passed in" : `${name(e.declarer)} ${e.won ? "wins" : "loses"}`}</h2>
       ${e.passedIn ? `<p>Nobody bid, so nobody plays this hand.</p>` : resultLines(e)}
       <div class="sk-skat-open"><span>Skat</span>${(v.skat ?? e.skat ?? []).map((c) => cardFace(c, 72, 108, prefs())).join("")}</div>
       <table><tr><th></th><th>This hand</th><th>Total</th></tr>${order
         .map((s) => `<tr class="${s === e.declarer ? "decl" : ""}"><td>${name(s)}</td><td>${e.scores[s] > 0 ? `+${e.scores[s]}` : e.scores[s] < 0 ? `−${-e.scores[s]}` : "–"}</td><td>${e.totals[s]}</td></tr>`)
         .join("")}</table>
-      <div class="sk-next"></div>`;
+      <div class="sk-next ${v.paused != null ? "paused" : ""}">${timed ? `<div class="sk-bar" aria-hidden="true"><i></i></div>` : ""}<span class="sk-left"></span>${pause || go ? `<div class="sk-buttons">${pause}${go}</div>` : ""}</div>`;
+    // The buttons are drawn once per state (redrawing them every tick could swallow a tap); only the bar and the words move.
     if (key !== panelKey) {
       panelKey = key;
       p.innerHTML = body;
     }
     const tick = () => {
-      const ms = remainingMs(info, "next");
-      const left = ms === null ? 0 : Math.max(0, Math.min(1, ms / (v.resultMs || 30000)));
-      const n = p.querySelector(".sk-next");
-      if (!n) return;
-      n.innerHTML = `<div class="sk-bar" aria-hidden="true"><i style="width:${(left * 100).toFixed(1)}%"></i></div>
-        <span>Next hand in ${ms === null ? "a moment" : `${Math.ceil(ms / 1000)} s`}</span>${info?.boardControl ? `<button type="button" class="sk-go">Next hand</button>` : ""}`;
+      const left = p.querySelector(".sk-left"), bar = p.querySelector(".sk-bar i");
+      if (!left) return;
+      if (!timed) return void (left.textContent = "The next hand waits for Next hand");
+      const ms = v.paused ?? remainingMs(info, "next");
+      if (bar) bar.style.width = `${(Math.max(0, Math.min(1, (ms ?? 0) / v.resultMs)) * 100).toFixed(1)}%`;
+      const secs = ms === null ? null : Math.ceil(ms / 1000);
+      left.textContent = v.paused != null ? `Paused, ${secs} s left` : `Next hand in ${secs === null ? "a moment" : `${secs} s`}`;
     };
     tick();
-    panelTimer = setInterval(tick, 250);
+    if (timed && v.paused == null) panelTimer = setInterval(tick, 250);
   }
 
   function resultLines(e) {
@@ -293,32 +374,44 @@ export function mount(root, ctx) {
   }
   function trickDone(e) {
     // The finished trick stays in the middle a moment (its last card may still be on its way), then goes to its winner.
+    // Each card flies from exactly where it lies to exactly where the trick lies on the winner's pile, and the pile
+    // counts the trick once it is there (E-063): nothing jumps at either end.
     holding = e.cards;
+    sweeping[e.winner] = (sweeping[e.winner] ?? 0) + 1;
+    const n = view?.tricks?.[e.winner] ?? 1;
     queue(async () => {
       renderTrick();
       await wait(1100);
       if (gone) return;
-      const to = stackAt(e.winner);
-      const rot = facing(e.winner);
+      const to = pileTop(e.winner, n);
       const cards = holding ?? [];
       holding = null;
       renderTrick();
       sound("gather");
-      await Promise.all(cards.map((p, i) => wait(i * 60).then(() => sling.flight(cardFace(p.card, CW, CH, prefs()), trickPose(p.seat, p.card), { x: to.x, y: to.y, angle: rot, scale: SW / CW }))));
+      await Promise.all(cards.map((p, i) => wait(i * 60).then(() => sling.flight(slingCard(p.card, false), trickPose(p.seat, p.card), { ...to, scale: SW / CW }))));
+      sweeping[e.winner] = Math.max(0, (sweeping[e.winner] ?? 1) - 1);
+      renderStacks();
     });
   }
 
-  box.addEventListener("click", (ev) => ev.target.closest(".sk-go") && ctx.skipTimer?.("next"));
+  box.addEventListener("click", (ev) => {
+    if (ev.target.closest(".sk-go")) return void ctx.skipTimer?.("next");
+    const b = ev.target.closest(".sk-pause");
+    const seat = actor();
+    if (b && seat !== null) ctx.act?.(seat, b.dataset.a);
+  });
 
   return {
     update(v, events, i) {
       view = v;
       info = i;
+      rot = ROT[i.frontEdge] ?? i.rotation ?? 0;
       sling.info(i);
+      relook();
       for (const e of events) {
         if (e.name === "played") played(e.data);
         else if (e.name === "trick") trickDone(e.data);
-        else if (e.name === "deal") (holding = null, sound("deal"));
+        else if (e.name === "deal") (holding = null, Object.keys(sweeping).forEach((k) => delete sweeping[k]), sound("deal"));
         else if (e.name === "call") sound(e.data.said === "pass" ? "pass" : "bid");
         else if (e.name === "declared") sound(e.data.contract?.game === "grand" ? "declaredGrand" : "declared");
         else if (e.name === "passedIn") sound("passedIn");

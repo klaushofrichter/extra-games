@@ -52,10 +52,11 @@ describe("on a table host", () => {
     await t.joinDeck("Ann");
     await t.ok("POST", "/ai", {});
     await t.ok("POST", "/ai", {});
-    for (const settings of [{ seed: -1 }, { seed: 1000000 }, { hands: "13" }, { turnSeconds: 500 }]) {
+    for (const settings of [{ seed: -1 }, { seed: 1000000 }, { hands: "13" }, { hands: "2" }, { turnSeconds: 500 }, { nextSeconds: -5 }, { nextSeconds: 125 }]) {
       expect((await t.api("POST", "/game/select", { gameId: "skat", settings })).status, JSON.stringify(settings)).toBe(400);
     }
-    for (const settings of [{ seed: 0 }, { seed: 999999 }]) expect((await t.api("POST", "/game/select", { gameId: "skat", settings })).status, JSON.stringify(settings)).toBe(200);
+    for (const settings of [{ seed: 0 }, { seed: 999999 }, { hands: "1" }, { hands: "36" }, { nextSeconds: 0 }, { nextSeconds: 120 }])
+      expect((await t.api("POST", "/game/select", { gameId: "skat", settings })).status, JSON.stringify(settings)).toBe(200);
   });
 
   it("needs two players", async () => {

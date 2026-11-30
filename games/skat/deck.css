@@ -30,12 +30,13 @@
 .skd-opts { display: flex; gap: 6px; }
 .skd-opts button { flex: 1; }
 .skd-announce { min-height: 46px; }
-.skd-space { flex: 1; min-height: 0; }
-.skd-hand { position: relative; flex: none; }
-.skd-card { position: absolute; width: 64px; height: 96px; touch-action: none; transition: transform .15s, left .25s, bottom .25s; filter: drop-shadow(0 4px 7px rgba(0,0,0,.45)); }
-.skd-card.ok { transform: translateY(-12px); filter: drop-shadow(0 0 8px rgba(255,209,102,.9)); }
-.skd-card.no { filter: brightness(.5) saturate(.5) drop-shadow(0 4px 7px rgba(0,0,0,.45)); }
-.skd-card.sel { transform: translateY(-22px); filter: drop-shadow(0 0 9px rgba(229,72,77,.95)); }
+/* The hand takes the rest of the screen; deck.js lays the cards out in it (E-063). */
+.skd-hand { position: relative; flex: 1 1 0; min-height: 0; }
+.skd-card { position: absolute; touch-action: none; transition: transform .15s, left .25s, top .25s; filter: drop-shadow(0 3px 6px rgba(0,0,0,.45)); }
+.skd-card .sk-card { border-radius: 7px; }
+.skd-card.ok { transform: translateY(-10px); filter: drop-shadow(0 0 8px rgba(255,209,102,.9)); }
+.skd-card.no { filter: brightness(.5) saturate(.5) drop-shadow(0 3px 6px rgba(0,0,0,.45)); }
+.skd-card.sel { transform: translateY(-10px); filter: drop-shadow(0 0 4px rgba(229,72,77,1)) drop-shadow(0 0 10px rgba(229,72,77,.95)); }
 .skd-card.sling-drag { z-index: 60 !important; transition: none; filter: drop-shadow(0 14px 20px rgba(0,0,0,.55)); }
 .skd-card.sling-drag.sling-armed { filter: drop-shadow(0 0 14px rgba(242,184,28,.9)); }
 .skd-result { position: absolute; left: 0; right: 0; bottom: 0; z-index: 70; max-height: 62%; overflow: auto; }

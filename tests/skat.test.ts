@@ -4,7 +4,7 @@
 // replay exactly. Everything runs on games-service's own runtime (tests/harness.ts).
 import { beforeAll, describe, expect, it } from "vitest";
 import { agentFor, bidLimit, nullRisk, plans } from "../games/skat/ai/agent.ts";
-import { dealCards, type State } from "../games/skat/rules.ts";
+import { HOLD_MS, RESUME_MIN_MS, dealCards, type State } from "../games/skat/rules.ts";
 import { BID_VALUES, cardPoints, deck, legalCards, matadors, seegerFabian, settle, trickWinner, type Card, type Contract } from "../games/skat/skat.ts";
 // @ts-ignore: a plain browser module of the game, with no types
 import { BID_VALUES as PHONE_BIDS, cardBack, cardFace, faceUrl, isCard, sortHand } from "../games/skat/assets/cards.js";
@@ -406,6 +406,8 @@ describe("refused moves", () => {
       [mh, "pickup", null],
       [mh, "declare", { game: "grand" }],
       [mh, "dance", null],
+      [fh, "pause", null],
+      [mh, "resume", null],
     ];
     for (const [seat, name, payload] of bad) {
       const before = JSON.stringify(rt.state);
@@ -432,6 +434,87 @@ describe("timers and seats", () => {
     const r = game.def.onSeatChanged!(state(), { seat: 1, playerId: "x", name: "Zoe", kind: "human" } as any, {} as any) as any;
     expect(r.state.players[1].name).toBe("Zoe");
     expect(r.state.deal.hands[1]).toEqual(hand);
+  });
+});
+
+describe("the settings and the countdown to the next hand (E-063)", () => {
+  /** Everybody passes: the hand is passed in and the result shows (seed 5 deals such hands). */
+  const passIn = (rt: any, state: () => State) => {
+    for (let i = 0; i < 3; i++) act(rt, state, "pass");
+    expect(state().phase).toBe("result");
+  };
+  const setting = (key: string) => (game.manifest.settings as any[]).find((x) => x.key === key);
+
+  it("offers 1, 3, 6, 12, 18, 24 or 36 hands, 3 by default, and 0 to 120 s before the next hand, 30 by default", () => {
+    expect(setting("hands")).toMatchObject({ values: ["1", "3", "6", "12", "18", "24", "36"], default: "3" });
+    expect(setting("nextSeconds")).toMatchObject({ type: "int", min: 0, max: 120, default: 30 });
+    expect(game.manifest).toMatchObject({ facing: "any", boardIntents: ["pause", "resume"], skipTimers: ["next"] });
+    const { state }: any = start(game, 3);
+    expect(state()).toMatchObject({ handsToPlay: 3, resultMs: 30000, paused: null });
+    expect(start(game, 3, { nextSeconds: 0 }).state()).toMatchObject({ resultMs: 0 });
+  });
+
+  it("plays a game of one hand to the end", () => {
+    for (const players of [3, 4]) {
+      const { rt, clock, state }: any = start(game, players, { hands: "1" }, 7);
+      playOut(rt, clock, state);
+      expect(rt.over).toBeTruthy();
+      expect(state().list).toHaveLength(1);
+      expect(replaysExactly(game, rt)).toBe(true);
+    }
+  });
+
+  it("pauses the countdown, resumes it from the time left, and Next hand still deals at once; the game replays", () => {
+    const { rt, clock, state }: any = start(game, 3, { hands: "3", nextSeconds: 20 }, 5);
+    passIn(rt, state);
+    expect(state().nextAt).toBe(clock.now() + 20000);
+    expect(rt.timerDeadlines().next).toBe(clock.now() + 20000);
+    clock.t += 8000; // eight seconds pass on the result
+    expect(rt.submit(1, { name: "pause" }, "board")).toEqual({ ok: true });
+    expect(state()).toMatchObject({ phase: "result", paused: 12000, nextAt: null });
+    expect(rt.timerDeadlines().next).toBe(clock.now() + HOLD_MS);
+    expect(rt.view(0).paused).toBe(12000);
+    // Refused: pausing twice, and moves while the result shows; the state stays as it was.
+    for (const name of ["pause", "bid"]) {
+      const before = JSON.stringify(rt.state);
+      expect(rt.submit(0, { name, payload: { value: 18 } }, "board")).toMatchObject({ ok: false });
+      expect(JSON.stringify(rt.state)).toBe(before);
+    }
+    clock.t += 60000; // a long pause: nothing happens
+    expect(state().phase).toBe("result");
+    expect(rt.submit(2, { name: "resume" }, "board")).toEqual({ ok: true });
+    expect(state()).toMatchObject({ paused: null, nextAt: clock.now() + 12000 });
+    expect(rt.timerDeadlines().next).toBe(clock.now() + 12000);
+    const before = JSON.stringify(rt.state);
+    expect(rt.submit(2, { name: "resume" }, "board")).toMatchObject({ ok: false, reason: "The countdown is running" });
+    expect(JSON.stringify(rt.state)).toBe(before);
+    clock.advance();
+    expect(state()).toMatchObject({ phase: "bidding", paused: null, nextAt: null });
+    expect(state().deal.no).toBe(2);
+    // Hand 2: paused, then Next hand on the board deals at once; the time left is never under RESUME_MIN_MS on resume.
+    passIn(rt, state);
+    clock.t += 19500;
+    rt.submit(0, { name: "pause" }, "board");
+    expect(state().paused).toBe(500);
+    rt.submit(0, { name: "resume" }, "board");
+    expect(rt.timerDeadlines().next).toBe(clock.now() + RESUME_MIN_MS);
+    rt.submit(0, { name: "pause" }, "board");
+    expect(rt.skipTimer("next")).toBe(true);
+    expect(state()).toMatchObject({ phase: "bidding", paused: null });
+    expect(state().deal.no).toBe(3);
+    playOut(rt, clock, state);
+    expect(rt.over).toBeTruthy();
+    expect(replaysExactly(game, rt)).toBe(true);
+  });
+
+  it("with 0 the next hand waits for Next hand, and there is no countdown to pause", () => {
+    const { rt, state }: any = start(game, 3, { nextSeconds: 0 }, 5);
+    passIn(rt, state);
+    expect(state().nextAt).toBeNull();
+    expect(rt.timerDeadlines().next - rt.clock.now()).toBe(HOLD_MS);
+    expect(rt.submit(0, { name: "pause" }, "board")).toMatchObject({ ok: false, reason: "The next hand waits for Next hand" });
+    expect(rt.skipTimer("next")).toBe(true);
+    expect(state().deal.no).toBe(2);
   });
 });
 
