@@ -4,7 +4,7 @@
 // replay exactly. Everything runs on games-service's own runtime (tests/harness.ts).
 import { beforeAll, describe, expect, it } from "vitest";
 import { agentFor, bidLimit, nullRisk, plans } from "../games/skat/ai/agent.ts";
-import { HOLD_MS, RESUME_MIN_MS, dealCards, type State } from "../games/skat/rules.ts";
+import { HOLD_MS, RESUME_MIN_MS, dealCards, handsFor, type State } from "../games/skat/rules.ts";
 import { BID_VALUES, cardPoints, deck, legalCards, matadors, seegerFabian, settle, trickWinner, type Card, type Contract } from "../games/skat/skat.ts";
 // @ts-ignore: a plain browser module of the game, with no types
 import { BID_VALUES as PHONE_BIDS, cardBack, cardFace, faceUrl, isCard, sortHand } from "../games/skat/assets/cards.js";
@@ -350,15 +350,22 @@ describe("four players", () => {
     expect(seen.size).toBe(4);
   });
 
-  it("plays a short game of 3 hands to the end (E-060)", () => {
+  it("plays a short game of 3 hands to the end, 4 with four players (E-060, E-066)", () => {
     for (const players of [3, 4]) {
       const { rt, clock, state }: any = start(game, players, { hands: "3" }, 5);
-      expect(state().handsToPlay).toBe(3);
+      expect(state().handsToPlay).toBe(players === 4 ? 4 : 3);
       playOut(rt, clock, state);
       expect(rt.over).toBeTruthy();
-      expect((state().list as State["list"]).length).toBe(3);
+      expect((state().list as State["list"]).length).toBe(players === 4 ? 4 : 3);
       expect(replaysExactly(game, rt)).toBe(true);
     }
+  });
+
+  it("rounds the hands up to a multiple of 4 with four players; one hand stays one (E-066)", () => {
+    const four = ["1", "3", "6", "12", "18", "24", "36"].map((h) => handsFor(Number(h), 4));
+    expect(four).toEqual([1, 4, 8, 12, 20, 24, 36]);
+    expect(["1", "3", "6", "12", "18", "24", "36"].map((h) => handsFor(Number(h), 3))).toEqual([1, 3, 6, 12, 18, 24, 36]);
+    expect(start(game, 4, { hands: "6" }, 3).state().handsToPlay).toBe(8);
   });
 
   it("plays whole games to the end, with 30 for each other player on a lost game", () => {
