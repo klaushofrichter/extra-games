@@ -8,7 +8,7 @@ import { HOLD_MS, RESUME_MIN_MS, dealCards, handsFor, type State } from "../game
 import { BID_VALUES, cardPoints, deck, legalCards, matadors, seegerFabian, settle, trickWinner, type Card, type Contract } from "../games/skat/skat.ts";
 // @ts-ignore: a plain browser module of the game, with no types
 import { BID_VALUES as PHONE_BIDS, cardBack, cardFace, faceUrl, isCard, sortHand } from "../games/skat/assets/cards.js";
-import { GAMES_DIR, loadGame, replaysExactly, start as startGame, type Game } from "./harness.ts";
+import { GAMES_DIR, loadGame, playOut as playAll, replaysExactly, start as startGame, type Game } from "./harness.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -24,20 +24,8 @@ const rng = { random: () => 0.5 };
 const BASIC = { style: "basic" } as any;
 const contract = (game: Contract["game"], o: Partial<Contract> = {}): Contract => ({ game, hand: false, ouvert: false, schneider: false, schwarz: false, ...o });
 
-/** Plays AI moves until the game ends, firing timers whenever nobody is to move (after a hand). */
-function playOut(rt: any, clock: any, state: () => State, cap = 20000) {
-  for (let guard = 0; !rt.over && guard < cap; guard++) {
-    const s = state();
-    if (s.turn === null) {
-      clock.advance();
-      continue;
-    }
-    const m = game.def.ai!(rt.view(s.turn), s.turn, rng as any, BASIC) as any;
-    if (!m) throw new Error(`the AI found no move in ${s.phase}`);
-    const r = rt.submit(s.turn, m, "ai");
-    if (r && r.ok === false) throw new Error(`the AI's move was refused: ${r.reason} (${JSON.stringify(m)})`);
-  }
-}
+/** Plays the basic AI's moves until the game ends, firing timers whenever nobody is to move (after a hand). */
+const playOut = (rt: any, clock: any) => playAll(rt, clock, (v, seat) => game.def.ai!(v, seat, rng as any, BASIC), 20000, (s: State) => s.turn === null);
 
 /** Submits a move for whoever's turn it is and checks it was taken. */
 function act(rt: any, state: () => State, name: string, payload?: unknown) {
@@ -354,7 +342,7 @@ describe("four players", () => {
     for (const players of [3, 4]) {
       const { rt, clock, state }: any = start(game, players, { hands: "3" }, 5);
       expect(state().handsToPlay).toBe(players === 4 ? 4 : 3);
-      playOut(rt, clock, state);
+      playOut(rt, clock);
       expect(rt.over).toBeTruthy();
       expect((state().list as State["list"]).length).toBe(players === 4 ? 4 : 3);
       expect(replaysExactly(game, rt)).toBe(true);
@@ -371,7 +359,7 @@ describe("four players", () => {
   it("plays whole games to the end, with 30 for each other player on a lost game", () => {
     for (const seed of [1, 2, 3]) {
       const { rt, clock, state }: any = start(game, 4, { hands: "12" }, seed);
-      playOut(rt, clock, state);
+      playOut(rt, clock);
       expect(rt.over).toBeTruthy();
       expect(replaysExactly(game, rt)).toBe(true);
       for (const e of state().list as State["list"]) {
@@ -464,7 +452,7 @@ describe("the settings and the countdown to the next hand (E-063)", () => {
   it("plays a game of one hand to the end", () => {
     for (const players of [3, 4]) {
       const { rt, clock, state }: any = start(game, players, { hands: "1" }, 7);
-      playOut(rt, clock, state);
+      playOut(rt, clock);
       expect(rt.over).toBeTruthy();
       expect(state().list).toHaveLength(1);
       expect(replaysExactly(game, rt)).toBe(true);
@@ -509,7 +497,7 @@ describe("the settings and the countdown to the next hand (E-063)", () => {
     expect(rt.skipTimer("next")).toBe(true);
     expect(state()).toMatchObject({ phase: "bidding", paused: null });
     expect(state().deal.no).toBe(3);
-    playOut(rt, clock, state);
+    playOut(rt, clock);
     expect(rt.over).toBeTruthy();
     expect(replaysExactly(game, rt)).toBe(true);
   });
@@ -545,7 +533,7 @@ describe("the AI", () => {
   it("plays whole games with three players to the end; they replay exactly", () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const { rt, clock, state }: any = start(game, 3, { hands: "12" }, seed * 7);
-      playOut(rt, clock, state);
+      playOut(rt, clock);
       expect(rt.over, `seed ${seed}`).toBeTruthy();
       expect(replaysExactly(game, rt), `seed ${seed}`).toBe(true);
       const st: State = state();
@@ -580,7 +568,7 @@ describe("the end", () => {
     const seen = new Set<string>();
     for (const seed of [2, 4, 8]) {
       const { rt, clock, state }: any = start(game, 3, { hands: "18" }, seed);
-      playOut(rt, clock, state);
+      playOut(rt, clock);
       const sum = game.def.isOver(rt.state) as any;
       expect(sum.text).toMatch(/wins? with -?\d+ points? after 18 hands \(seed \d+\)\./);
       expect(sum.table.columns[0]).toBe("Player");
@@ -635,7 +623,7 @@ describe("the deals' seed", () => {
   it("is shown in the views and the summary", () => {
     const { rt, clock, state }: any = startGame(game, 3, { seed: 777, hands: "12" }, 3);
     expect(rt.boardView().seed).toBe(777);
-    playOut(rt, clock, state);
+    playOut(rt, clock);
     expect((game.def.isOver(rt.state) as any).text).toContain("(seed 777)");
     expect((game.def.isOver(rt.state) as any).highlights.seed).toBe(777);
   });

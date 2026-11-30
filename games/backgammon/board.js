@@ -6,8 +6,8 @@
 //
 // Static and moving parts are separate layers (the points are drawn once; checkers have their own layer), and a move
 // plays as one animation per checker, so the board stays smooth on a 4K table (games-service's developer guide, section 9).
-import { W, H, esc, html, playerColor, playSound, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
-import { COLOR_NAME, ROLL_MS, badSound, checkerSound, cubeSound, diceState, dieHtml, hitSound, offSound, rollSound, setFace, winSound } from "/games/backgammon/assets/bg-ui.js";
+import { W, H, esc, html, localFrame, playerColor, playSound, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
+import { COLOR_NAME, ROLL_MS, badSound, checkerSound, cubeSound, diceState, dieHtml, hitSound, makeTumble, offSound, rollSound, winSound } from "/games/backgammon/assets/bg-ui.js";
 
 // ----- geometry (1920 × 1080 surface, White south) -----
 const FX = 440; // frame
@@ -67,8 +67,15 @@ export function mount(root, ctx) {
   const queue = [];
   let playing = null; // the promise of the queue being played
   // A new roll tumbles until then, its numbers hidden: the dice, the panel and the moves show it only once it lands.
-  let rollingUntil = 0, tumbleTimer = null;
-  const rolling = () => Date.now() < rollingUntil;
+  const tumbler = makeTumble(
+    () => diceBox.querySelectorAll(".bg-die"),
+    () => {
+      if (gone) return;
+      diceBox.classList.remove("rolling");
+      if (view) draw();
+    },
+  );
+  const rolling = tumbler.rolling;
   // Rolls that arrived but wait in the queue behind moves still being shown (E-033): blank dice until their turn.
   let rollsQueued = 0;
   const pending = () => rollsQueued > 0 && !rolling();
@@ -522,20 +529,9 @@ export function mount(root, ctx) {
 
   /** A roll arrived: the dice tumble for ROLL_MS with changing faces, then the real ones are drawn. */
   function tumble() {
-    rollingUntil = Date.now() + ROLL_MS;
+    tumbler.start();
     // Drawn now: the class and the tumbling dice change together (the blank dice of a queued roll never tumble).
     if (view) (drawDice(), drawPanels());
-    clearInterval(tumbleTimer);
-    tumbleTimer = setInterval(() => {
-      if (gone) return clearInterval(tumbleTimer);
-      if (rolling()) {
-        for (const d of diceBox.querySelectorAll(".bg-die")) setFace(d, 1 + Math.floor(Math.random() * 6));
-        return;
-      }
-      clearInterval(tumbleTimer);
-      diceBox.classList.remove("rolling");
-      if (view) draw();
-    }, 90);
   }
 
   // ----- touch -----
@@ -621,18 +617,18 @@ export function mount(root, ctx) {
 
   // ----- drag and drop (E-034): a checker that may move follows the finger; dropped on a lit target it moves, anywhere
   // else it slides back with a "not a good move" sound. A tap without moving stays a tap (pick up, then tap a target).
-  let drag = null; // { id, from, el, origin, start, startClient, moved }
+  let drag = null; // { id, from, el, origin, frame, start, startClient, moved }
   let dropAt = null; // where a dropped checker lies, so its move starts there instead of flying from its point again
   let pickK = null; // which of the mover's bar checkers is picked up (E-045); null: the top one
-  /** A pointer's position in the board's own 1920 × 1080 coordinates, whatever the platform's turning and scaling. */
+  /**
+   * A pointer's position in the board's own 1920 × 1080 coordinates, whatever the platform's turning and scaling: its
+   * distance from the board's middle, taken into the board's frame by the board kit's `localFrame` (measured once per
+   * drag, since a drag moves only the piece).
+   */
   function toSurface(e) {
     const r = box.getBoundingClientRect();
-    const deg = ((info?.rotation ?? 0) % 360 + 360) % 360;
-    const a = (deg * Math.PI) / 180;
-    const dx = e.clientX - (r.left + r.width / 2);
-    const dy = e.clientY - (r.top + r.height / 2);
-    const scale = r.width / (deg % 180 === 0 ? W : H);
-    return { x: W / 2 + (dx * Math.cos(a) + dy * Math.sin(a)) / scale, y: H / 2 + (-dx * Math.sin(a) + dy * Math.cos(a)) / scale };
+    const d = (drag?.frame ?? localFrame(box))(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+    return { x: W / 2 + d.x, y: H / 2 + d.y };
   }
   /** The checker a drag from `spot` carries: on the bar the picked one (E-045), elsewhere the top one. */
   function topChecker(spot, c) {
@@ -662,7 +658,8 @@ export function mount(root, ctx) {
     const st = stackOf(shown, from, c);
     const k = from === "bar" && pickK !== null ? pickK : st.n - 1;
     e.preventDefault(); // no text selection or native drag, which would cancel this one
-    drag = { id: e.pointerId, from, k, el, origin: slot(from, c, k, st.n), start: toSurface(e), startClient: { x: e.clientX, y: e.clientY }, moved: false };
+    drag = { id: e.pointerId, from, k, el, origin: slot(from, c, k, st.n), frame: localFrame(box), start: null, startClient: { x: e.clientX, y: e.clientY }, moved: false };
+    drag.start = toSurface(e);
     try {
       box.setPointerCapture(e.pointerId);
     } catch {
@@ -766,7 +763,7 @@ export function mount(root, ctx) {
     destroy() {
       gone = true;
       clearTimeout(confirmTimer);
-      clearInterval(tumbleTimer);
+      tumbler.stop();
     },
   };
 }

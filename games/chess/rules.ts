@@ -214,12 +214,18 @@ function setLeft(left: [number, number], color: Color, v: number): [number, numb
   return color === WHITE ? [v, left[1]] : [left[0], v];
 }
 
+/** One engine for the searches that must start from nothing (the stand-in, the AI's fallback): reset, it searches as a
+ *  new one would, without allocating its tables again. A search runs to its end before the next can start. */
+const sharedEngine = new Engine();
+function freshEngine(): Engine {
+  sharedEngine.reset();
+  return sharedEngine;
+}
+
 /** The stand-in's (deterministic) move for the side to move. */
-const rulesEngine = new Engine();
 function standInMove(s: State, ctx: GameContext): number {
-  rulesEngine.reset();
   const p = positionOf(s.fen, s.keys);
-  return pickMove(p, { elo: s.standInElo, random: ctx.random, maxNodes: STAND_IN_NODES, engine: rulesEngine }).move;
+  return pickMove(p, { elo: s.standInElo, random: ctx.random, maxNodes: STAND_IN_NODES, engine: freshEngine() }).move;
 }
 
 const REASON_TEXT: Record<Reason, string> = {
@@ -524,7 +530,7 @@ export default defineGame<State>({
   aiFallback(view, _seat, ctx, options) {
     const v = view as View;
     if (v.result || !v.myTurn) return null;
-    const r = pickMove(positionOf(v.fen, v.keys), { elo: Math.min(aiElo(options), 1200), random: ctx.random, maxNodes: 20_000 });
+    const r = pickMove(positionOf(v.fen, v.keys), { elo: Math.min(aiElo(options), 1200), random: ctx.random, maxNodes: 20_000, engine: freshEngine() });
     return r.move ? { name: "move", payload: { uci: uci(r.move) } } : null;
   },
 

@@ -168,7 +168,7 @@ export function evaluate(p: Position): number {
   // Pawn structure: doubled and isolated pawns cost, passed pawns gain (more in the endgame).
   let pawns = 0, passed = 0;
   for (let f = 0; f < 8; f++) {
-    for (const side of [0, 8]) {
+    for (let side = 0; side <= 8; side += 8) {
       const n = fileCount[side + f];
       if (!n) continue;
       const s = side ? -1 : 1;
@@ -191,7 +191,7 @@ export function evaluate(p: Position): number {
     let free = true;
     const step = white ? 16 : -16;
     for (let s = sq + step; !(s & 0x88) && free; s += step)
-      for (const df of [-1, 0, 1]) {
+      for (let df = -1; df <= 1; df++) {
         const x = s + df;
         if (f + df < 0 || f + df > 7) continue;
         if (b[x] === enemy) free = false;
@@ -350,7 +350,7 @@ export class Engine {
     this.ttMove[i] = move;
   }
 
-  /** Order moves: hash move, winning captures (MVV-LVA), promotions, killers, history. */
+  /** Order `moves` in place: hash move, winning captures (MVV-LVA), promotions, killers, history. */
   private order(p: Position, moves: number[], hashMove: number, ply: number): number[] {
     const b = p.board;
     const scores = new Int32Array(moves.length);
@@ -367,8 +367,20 @@ export class Engine {
       else s = this.history[b[moveFrom(m)] * 128 + moveTo(m)];
       scores[i] = s;
     }
-    const idx = moves.map((_, i) => i).sort((a, c) => scores[c] - scores[a]);
-    return idx.map((i) => moves[i]);
+    // Best first, in place; stable (equal scores keep the generator's order), as Array.prototype.sort was.
+    for (let i = 1; i < moves.length; i++) {
+      const m = moves[i];
+      const sc = scores[i];
+      let j = i - 1;
+      while (j >= 0 && scores[j] < sc) {
+        moves[j + 1] = moves[j];
+        scores[j + 1] = scores[j];
+        j--;
+      }
+      moves[j + 1] = m;
+      scores[j + 1] = sc;
+    }
+    return moves;
   }
 
   private nonPawnMaterial(p: Position): boolean {

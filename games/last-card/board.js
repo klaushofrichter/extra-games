@@ -28,7 +28,7 @@ export function mount(root, ctx) {
     <div class="lc-panel" hidden></div></div>`;
   const box = root.querySelector(".lc-root");
   const $ = (s) => root.querySelector(s);
-  let view = null, info = null, flights = 0, gone = false, panelTimer = 0;
+  let view = null, info = null, flights = 0, gone = false, panelTimer = 0, panelMarkup = "";
   const landing = new Set();
   const speed = () => SPEEDS[info?.prefs?.anim] ?? 1;
   const sound = (name) => playSound(info, name, SOUNDS[name]);
@@ -64,23 +64,27 @@ export function mount(root, ctx) {
     clearInterval(panelTimer);
     if (!show) return;
     const rows = [...v.order].sort((a, b) => v.totals[b] - v.totals[a]);
-    const draw = () => {
-      const ms = remainingMs(info, "next");
-      // The next round comes by itself: a bar runs down to it, and the table can start it now (E-025).
-      const left = ms === null ? 0 : Math.max(0, Math.min(1, ms / (v.roundMs ?? 12000)));
-      const next = v.phase === "roundOver"
-        ? `<div class="lc-next"><div class="lc-bar" aria-hidden="true"><i style="width:${(left * 100).toFixed(1)}%"></i></div>
-            <span>Next round in ${ms === null ? "a moment" : `${Math.ceil(ms / 1000)} s`}</span>
-            ${info?.boardControl ? `<button type="button" class="lc-go">Next round now</button>` : ""}</div>`
-        : "";
-      p.innerHTML = `<h2>Round ${v.last.round}: ${esc(v.names[v.last.out])} played the last card</h2>
-        <table><tr><th></th><th>This round</th><th>Total</th></tr>${rows
-          .map((s) => `<tr class="${s === v.last.out ? "won" : ""}"><td>${esc(v.names[s])}</td><td>${v.last.scores[s] ? `+${v.last.scores[s]}` : "–"}</td><td>${v.totals[s]}</td></tr>`)
-          .join("")}</table><p>${v.phase === "over" ? "Game over" : `First to ${v.target} points wins`}</p>${next}`;
-    };
-    draw();
-    if (v.phase === "roundOver") panelTimer = setInterval(draw, 250);
+    // The next round comes by itself: a bar runs down to it, and the table can start it now (E-025).
+    const next = v.phase === "roundOver"
+      ? `<div class="lc-next"><div class="lc-bar" aria-hidden="true"><i></i></div><span class="lc-wait"></span>
+          ${info?.boardControl ? `<button type="button" class="lc-go">Next round now</button>` : ""}</div>`
+      : "";
+    // Drawn when it changes (redrawing the button every tick could swallow a tap); each tick moves the bar and the words.
+    const markup = `<h2>Round ${v.last.round}: ${esc(v.names[v.last.out])} played the last card</h2>
+      <table><tr><th></th><th>This round</th><th>Total</th></tr>${rows
+        .map((s) => `<tr class="${s === v.last.out ? "won" : ""}"><td>${esc(v.names[s])}</td><td>${v.last.scores[s] ? `+${v.last.scores[s]}` : "–"}</td><td>${v.totals[s]}</td></tr>`)
+        .join("")}</table><p>${v.phase === "over" ? "Game over" : `First to ${v.target} points wins`}</p>${next}`;
+    if (markup !== panelMarkup) p.innerHTML = panelMarkup = markup;
     p.style.transform = `translate(-50%, -50%) rotate(${info?.rotation ?? 0}deg)`;
+    if (v.phase !== "roundOver") return;
+    const bar = p.querySelector(".lc-bar i"), words = p.querySelector(".lc-wait");
+    const tick = () => {
+      const ms = remainingMs(info, "next");
+      bar.style.width = `${((ms === null ? 0 : Math.max(0, Math.min(1, ms / (v.roundMs ?? 12000)))) * 100).toFixed(1)}%`;
+      words.textContent = `Next round in ${ms === null ? "a moment" : `${Math.ceil(ms / 1000)} s`}`;
+    };
+    tick();
+    panelTimer = setInterval(tick, 250);
   }
 
   // Each player's hand as a fan of backs between their plate and the middle, with the number on it: as at a real

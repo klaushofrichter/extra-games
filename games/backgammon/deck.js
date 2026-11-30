@@ -2,7 +2,7 @@
 // or Pass when doubled. Moves are made on the board; the phone also lists the moves the dice allow, as buttons, for a
 // player who would rather move from here. Doubling and passing ask for confirmation first.
 import { esc, playerColor, remainingMs } from "/shared/board-kit.js";
-import { COLOR_NAME, ROLL_MS, diceState, dieHtml, moveText, ownNumber, setFace } from "/games/backgammon/assets/bg-ui.js";
+import { COLOR_NAME, diceState, dieHtml, makeTumble, moveText, ownNumber } from "/games/backgammon/assets/bg-ui.js";
 
 export function mount(root, ctx) {
   root.innerHTML = `<style>
@@ -60,8 +60,11 @@ export function mount(root, ctx) {
   let confirming = null; // "double" or "pass", waiting for the player's confirmation
   let gone = false;
   // A new roll tumbles until then (as on the board): its numbers and the moves it allows show once it lands.
-  let rollingUntil = 0, tumbleTimer = null;
-  const rolling = () => Date.now() < rollingUntil;
+  const tumbler = makeTumble(
+    () => root.querySelectorAll(".bg-dice .bg-die"),
+    () => !gone && view && draw(),
+  );
+  const rolling = tumbler.rolling;
   const $ = (s) => root.querySelector(s);
   const nameOf = (color) => view.names[view.seats[color]] ?? COLOR_NAME[color];
 
@@ -130,19 +133,7 @@ export function mount(root, ctx) {
     box.innerHTML = diceState(v.dice, v.remaining, v.phase).map((d) => dieHtml(d.n, { size: v.dice[0] === v.dice[1] ? 44 : 52, used: d.used })).join("");
   }
 
-  function tumble() {
-    rollingUntil = Date.now() + ROLL_MS;
-    clearInterval(tumbleTimer);
-    tumbleTimer = setInterval(() => {
-      if (gone) return clearInterval(tumbleTimer);
-      if (rolling()) {
-        for (const d of root.querySelectorAll(".bg-dice .bg-die")) setFace(d, 1 + Math.floor(Math.random() * 6));
-        return;
-      }
-      clearInterval(tumbleTimer);
-      if (view) draw();
-    }, 90);
-  }
+  const tumble = () => tumbler.start();
 
   function drawOptions() {
     const v = view;
@@ -307,7 +298,7 @@ export function mount(root, ctx) {
     destroy() {
       gone = true;
       clearInterval(tick);
-      clearInterval(tumbleTimer);
+      tumbler.stop();
       document.removeEventListener("keydown", onKey);
     },
   };

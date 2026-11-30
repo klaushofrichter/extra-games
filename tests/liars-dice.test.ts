@@ -1,7 +1,10 @@
 // Liar's Dice rules: table order, bidding, calls, wild ones, the reveal, timers, leaving players (old logs), privacy,
 // the AI, summaries and exact replay. Everything runs on games-service's own runtime (tests/harness.ts).
 import { beforeAll, describe, expect, it } from "vitest";
+// @ts-ignore: a plain browser module of the game, with no types
+import { bidText as uiBidText } from "../games/liars-dice/assets/dice.js";
 import {
+  bidText,
   biddableFaces,
   chooseMove,
   isRaise,
@@ -74,6 +77,11 @@ describe("helpers", () => {
     expect(minimumFor(prev, 5)).toBe(3);
     expect(minimumFor(prev, 4)).toBe(4);
     expect(minimumFor(prev, 2)).toBe(4);
+  });
+  it("writes a bid as the board and phones do (rules.ts and assets/dice.js keep twin copies)", () => {
+    // The rules can't import the browser module, so the two copies are held equal here (E-067).
+    for (let quantity = 1; quantity <= 30; quantity++) for (let face = 1; face <= 6; face++) expect(bidText({ quantity, face: face as Face })).toBe(uiBidText({ quantity, face }));
+    expect(bidText({ quantity: 4, face: 5 })).toBe("four fives");
   });
 });
 

@@ -41,20 +41,26 @@ export function start(game: Game, n: number, settings: Record<string, unknown> =
 }
 
 /**
- * Play AI moves with `choose` (from the seat's view) until the game ends, firing timers whenever the phase is not
- * `playing` (between rounds).
+ * Play AI moves with `choose` (from the seat's view) until the game ends, firing timers whenever `waiting(state)`
+ * says nobody is to move (by default: the phase is not `playing`, as between rounds).
  */
-export function playOut(rt: GameRuntime, clock: VirtualClock, choose: (view: any) => unknown, cap = 40000) {
+export function playOut(
+  rt: GameRuntime,
+  clock: VirtualClock,
+  choose: (view: any, seat: number) => unknown,
+  cap = 40000,
+  waiting: (state: any) => boolean = (s) => s.phase !== "playing",
+) {
   for (let guard = 0; !rt.over && guard < cap; guard++) {
     const st = rt.state as { phase: string; turn: number };
-    if (st.phase !== "playing") {
+    if (waiting(st)) {
       clock.advance();
       continue;
     }
-    const m = choose(rt.view(st.turn));
-    if (!m) throw new Error("the AI found no move");
+    const m = choose(rt.view(st.turn), st.turn);
+    if (!m) throw new Error(`the AI found no move in ${st.phase}`);
     const r = rt.submit(st.turn, m as any, "ai");
-    if (r && r.ok === false) throw new Error(`the AI's move was refused: ${r.reason}`);
+    if (r && r.ok === false) throw new Error(`the AI's move was refused: ${r.reason} (${JSON.stringify(m)})`);
   }
 }
 

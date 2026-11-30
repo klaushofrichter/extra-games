@@ -114,8 +114,9 @@ export function bestNullDiscard(cards: Card[]): { risk: number; discard: Card[] 
 }
 
 const THRESHOLD = { suit: 7.0, grand: 8.5, hand: 2.2 };
-const strengthOf = (cards: Card[], g: Trumpish) => (g === "grand" ? grandStrength(cards) : suitStrength(cards, g));
-const thresholdOf = (g: Trumpish) => (g === "grand" ? THRESHOLD.grand : THRESHOLD.suit);
+export const strengthOf = (cards: Card[], g: Trumpish) => (g === "grand" ? grandStrength(cards) : suitStrength(cards, g));
+/** The strength a hand needs to play `g` (the strong player's discard weighs hands against it too). */
+export const thresholdOf = (g: Trumpish) => (g === "grand" ? THRESHOLD.grand : THRESHOLD.suit);
 
 export interface Plan {
   game: GameType;

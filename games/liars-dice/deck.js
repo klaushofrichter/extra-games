@@ -1,7 +1,7 @@
 // Liar's Dice phone: your own cup (nobody else's), the bid to beat, and on your turn a bid builder (how many,
 // which face) plus "Liar!". The builder starts at the cheapest raise on the face you hold most.
 import { esc, remainingMs } from "/shared/board-kit.js";
-import { bidText, counts, die } from "/games/liars-dice/assets/dice.js";
+import { bidText, clockBar, counts, die } from "/games/liars-dice/assets/dice.js";
 
 const counted = (cup, face, wild) => cup.filter((d) => counts(d, face, wild)).length;
 const faces = (wild) => (wild ? [2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6]);
@@ -90,13 +90,8 @@ export function mount(root, ctx) {
   });
 
   const clock = () => {
-    const el = $(".ld-clock");
     const ms = view?.phase === "bidding" && view.turnMs ? remainingMs(info, "turn") : null;
-    if (ms === null) return void (el.innerHTML = "");
-    const s = Math.ceil(ms / 1000);
-    const color = s <= 5 ? "var(--ruby, #e8735f)" : "var(--brass)";
-    el.innerHTML = `<div class="muted" style="display:flex;justify-content:space-between;font-size:.8em;margin-top:4px"><span>${view.myTurn ? (view.bid ? "Then the table calls for you" : "Then the table bids for you") : ""}</span><span style="color:${color};font-family:var(--mono)">${s} s</span></div>
-      <div class="ld-bar"><div style="width:${(100 * Math.max(0, Math.min(1, ms / view.turnMs))).toFixed(1)}%;background:${color}"></div></div>`;
+    clockBar($(".ld-clock"), ms, view?.turnMs, view?.myTurn ? (view.bid ? "Then the table calls for you" : "Then the table bids for you") : "");
   };
   const tick = setInterval(clock, 250);
 

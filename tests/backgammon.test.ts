@@ -6,6 +6,8 @@ import {
   absolute,
   apply as applySub,
   diceOf,
+  flip,
+  key,
   legalNow,
   path,
   persp,
@@ -131,6 +133,47 @@ describe("positions and moves", () => {
     const closed = persp(board({ 13: 14 }, { 19: 2, 20: 2, 21: 2, 22: 2, 23: 2, 24: 2, 1: 3 }, { bar: [1, 0] }), 0);
     expect(turnRule(closed, [6, 5]).max).toBe(0);
     expect(plays(closed, [6, 5])).toEqual([{ moves: [], pos: closed }]);
+  });
+
+  it("plays() gives the plays a turn built from legalNow's steps would, in the same order, for every roll", () => {
+    // The reference: each step one of the moves legalNow allows (as the board and phones offer them), first move list
+    // for each position kept. plays() walks the single moves once instead (E-067); the AI's choice depends on the order.
+    const reference = (p: ReturnType<typeof persp>, dice: number[]) => {
+      const rule = turnRule(p, dice);
+      if (rule.max === 0) return [{ moves: [] as Sub[], pos: p }];
+      const out = new Map<string, { moves: Sub[]; pos: typeof p }>();
+      const walk = (q: typeof p, rem: number[], moves: Sub[]) => {
+        if (moves.length === rule.max) {
+          if (!out.has(key(q))) out.set(key(q), { moves, pos: q });
+          return;
+        }
+        for (const s of legalNow(q, rem, rule, moves.length)) {
+          const i = rem.indexOf(s.die);
+          walk(applySub(q, s), [...rem.slice(0, i), ...rem.slice(i + 1)], [...moves, s]);
+        }
+      };
+      walk(p, dice, []);
+      return [...out.values()];
+    };
+    // Positions from random games (a fixed seed), from the opening to bearing off.
+    let r = 1;
+    const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    const positions: ReturnType<typeof persp>[] = [];
+    for (let game = 0; game < 4; game++) {
+      let p = persp(startBoard(), 0);
+      for (let i = 0; i < 120; i++) {
+        const ps = plays(p, diceOf(1 + Math.floor(rnd() * 6), 1 + Math.floor(rnd() * 6)));
+        const q = ps[Math.floor(rnd() * ps.length)].pos;
+        if (q.m[0] === 15) break;
+        p = flip(q);
+        positions.push(p);
+      }
+    }
+    expect(positions.length).toBeGreaterThan(150);
+    for (const p of positions)
+      for (let a = 1; a <= 6; a++)
+        for (let b = a; b <= 6; b++)
+          for (const dice of a === b ? [diceOf(a, b)] : [[a, b], [b, a]]) expect(plays(p, dice)).toEqual(reference(p, dice));
   });
 
   it("bears off exactly, or with a larger die from the highest point only, and not with a checker outside", () => {
