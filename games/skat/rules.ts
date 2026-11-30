@@ -440,7 +440,7 @@ function viewFor(s: State, seat: number | null): SeatView {
  */
 function countdown(s: State, name: "pause" | "resume", ctx: GameContext): Step {
   if (s.phase !== "result") return { reject: "There is no countdown to the next hand now" };
-  if (s.resultMs <= 0) return { reject: "The next hand waits for Next hand" };
+  if (s.resultMs <= 0) return { reject: "No countdown to pause: tap Next hand to go on" };
   if (name === "pause") {
     if (s.paused !== null) return { reject: "The countdown is paused already" };
     const left = Math.max(0, Math.min(s.resultMs, (s.nextAt ?? ctx.now()) - ctx.now()));
@@ -493,6 +493,15 @@ function onIntent(s: State, seat: number, intent: { name: string; payload?: unkn
   return { reject: `unknown move ${intent.name}` };
 }
 
+/**
+ * The hands to play at this table (E-066): the setting as chosen at a table of three (multiples of 3); at a table of
+ * four rounded up to a multiple of 4 (3 → 4, 6 → 8, 18 → 20), so that everyone deals as often. One hand stays one.
+ */
+export function handsFor(chosen: number, players: number): number {
+  const n = Math.max(1, Math.floor(chosen) || 1);
+  return players >= 4 && n > 1 ? Math.ceil(n / 4) * 4 : n;
+}
+
 export default defineGame<State>({
   setup(ctx, settings) {
     const order = tableOrder(ctx.seats).slice(0, 4);
@@ -500,7 +509,7 @@ export default defineGame<State>({
     for (const x of ctx.seats)
       players[x.seat] = { seat: x.seat, name: x.name, total: 0, won: 0, lost: 0, defended: 0, grands: 0, nulls: 0, handGames: 0, bestGame: 0, highestBid: 0, bestPoints: 0, tricks: 0, schneider: 0, schwarz: 0, quiet: 0 };
     const base = {
-      handsToPlay: Math.max(1, Number(settings.hands ?? 3)),
+      handsToPlay: handsFor(Number(settings.hands ?? 3), order.length),
       seed: Math.max(0, Math.floor(Number(settings.seed ?? 0))) || 0,
       turnMs: Math.max(0, Number(settings.turnSeconds ?? 0)) * 1000,
       resultMs: Math.max(0, Number(settings.nextSeconds ?? RESULT_MS / 1000)) * 1000,

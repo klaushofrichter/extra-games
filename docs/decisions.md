@@ -21,6 +21,8 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-056 | E-057 | Skat: a strong AI player beside the heuristic one, and the default play style |
 | E-056, E-060, E-061 | E-063 | Skat: the default number of hands (3), the board faced from any edge, the card sizes, the pause after a hand |
 | E-059 | E-064 | The soak plays the slowest styles (Skat's expert) in one game per player count |
+| E-063 | E-065 | Skat: the skat's label faces the declarer, between the middle and the top of the pile |
+| E-060, E-063 | E-066 | Skat: the hands to play at a table of four, a multiple of 4 |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -1079,3 +1081,24 @@ Records are history: an older record is not edited when a newer one changes it. 
   expert's knobs are the strong ones or more; its moves always accepted in every phase beside strong and basic, at
   three and four; the same move for the same view and numbers; drawing the last trump; a used-up node budget; a smoke
   run of the benchmark), `tests/soak-styles.test.ts`.
+
+## Skat: the skat's label, the words without a countdown (30 Nov 2026)
+
+- **E-065 · 2026-11-30 · Klaus** — **Skat: the "Skat" label on the declarer's skat sits between the middle and the top
+  of the two cards and faces the declarer; with no countdown the result says "Tap Next hand to go on".** Klaus: "the
+  SKAT banner on the board should move to between the top and the middle of the card stack. It does not need to
+  orient, and can always be pointing to the players side", and "The text "The next hand waits for the next hand"
+  should be "Tap Next Hand to advance" or similar". The label, like a stack's count (E-063), no longer turns to the
+  board's facing and leaves the back's medallion clear; a refused Pause without a countdown reads "No countdown to
+  pause: tap Next hand to go on". *Implementation (Claude):* `games/skat/board.js`, `games/skat/rules.ts`;
+  `tests/skat.test.ts`.
+## Skat: hands to play at a table of four (30 Nov 2026)
+
+- **E-066 · 2026-11-30 · Klaus** — **Skat: with four players the hands to play are a multiple of 4.** Klaus: "when there
+  are four players, the number of hands to play should adjust to 1, 4, 8, 12 and keep the larger numbers, so that there
+  are multiples of 4." The setting stays one list (1, 3, 6, 12, 18, 24, 36: multiples of 3, so that at a table of three
+  everyone deals equally often); a setting's values can't depend on the number of players, so the rules round the
+  choice up to a multiple of 4 when four play (`handsFor`): 1, 4, 8, 12, 20, 24, 36. One hand stays one (for trying
+  things out); 18 becomes 20, the next multiple of 4. The lobby's labels say so ("3 (4 with four players)", and for 6
+  and 18), with a hint under each choice. *Implementation (Claude):* `games/skat/rules.ts` (`handsFor`),
+  `manifest.json` (labels, hints), `how-to-play.md`; `tests/skat.test.ts`.
