@@ -23,6 +23,8 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-059 | E-064 | The soak plays the slowest styles (Skat's expert) in one game per player count |
 | E-063 | E-065 | Skat: the skat's label faces the declarer, between the middle and the top of the pile |
 | E-060, E-063 | E-066 | Skat: the hands to play at a table of four, a multiple of 4 |
+| E-035 | E-067 | Chess and Backgammon take a drag's pointer into the board with the board kit's `localFrame` |
+| E-059 | E-067 | The soak plays Chess by its Elo option; on a PR to main the soak and browser checks cover the changed games |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -1102,3 +1104,53 @@ Records are history: an older record is not edited when a newer one changes it. 
   things out); 18 becomes 20, the next multiple of 4. The lobby's labels say so ("3 (4 with four players)", and for 6
   and 18), with a hint under each choice. *Implementation (Claude):* `games/skat/rules.ts` (`handsFor`),
   `manifest.json` (labels, hints), `how-to-play.md`; `tests/skat.test.ts`.
+
+## A simplify pass over the whole repository (30 Nov 2026)
+
+- **E-067 · 2026-11-30 · Claude** — **Reuse, simplification and speed without a change in the rules or their State
+  (old logs replay), after a review; one fix to the soak and one change of wording.**
+  - **The soak played Chess at one level only.** It read the first AI option as the one to vary, and since E-040
+    that is the engine, not the Elo: all 200 games ran at the default Elo 1200 (about 3.4 s a game, 11.5 of the soak's
+    13.5 minutes), and none at the weak levels its header names. It now reads the `elo` option by its key: 200 games
+    between Elo 400 and 600, and four between 1200 and 1600, as intended. A whole `soak 200` here went from 809 s to
+    166 s (Chess 688 s → 58 s).
+  - **On a pull request into main, the soak and the browser checks cover the games whose folder it changes**, or
+    every game when it changes anything else besides documentation (`docs/`, Markdown at the top):
+    `.github/scripts/changed-games.sh`, `SOAK_GAMES` for `scripts/soak.ts`, `E2E_GAMES` for `scripts/e2e/run-all.sh`.
+    Pull requests into production, pushes, the weekly run and manual runs check every game, so nothing reaches a
+    table unchecked. The e2e job keeps Playwright's browser in the Actions cache.
+  - **Chess:** the engine's evaluation allocates nothing per position and its move ordering sorts in place (a stable
+    insertion sort, the order `Array.prototype.sort` gave): the same moves, scores and node counts on fixed positions
+    at a fixed node budget, about 30 % more nodes a second. The AI's fallback reuses the stand-in's engine (reset, as a
+    new one) instead of allocating its tables on every call. The awards use the SDK's `mostAward` and `count`:
+    **values now read "two queen moves", "eight pawns left"** (numbers to ten in words, as in every other game here)
+    instead of "2 queen moves". `clockText` stays in both `rules.ts` and `assets/pieces.js` (the rules can't import a
+    browser module: no types, and no module type on a table's data folder); a test holds the two equal, as one does
+    Liar's Dice's `bidText` in `rules.ts` and `assets/dice.js`.
+  - **Backgammon:** `plays()` walks the single moves once instead of checking every step with `legalNow` (each a
+    search of its own): the same plays in the same order (a new test against the old way, over 4 random games' positions
+    × all 21 rolls, both orders of the dice), about 25 % quicker. The awards use the SDK's `mostAward`. The dice tumble
+    is one `makeTumble` in `assets/bg-ui.js` for the board and the phone.
+  - **Drags (E-035):** Chess and Backgammon take a drag's pointer into the board's 1920 × 1080 with the board kit's
+    `localFrame` (measured once per drag) instead of their own copy of the turning and scaling. E-035 kept the copy
+    because a new board-kit export would need a newer games-service on the tables; `localFrame` came with
+    `touchScroll` (games-service D-306), which Skat already imports, so tables that run these games have it.
+  - **Boards:** Skat writes each layer only when its markup changes (as Chess and Backgammon do), and its thinking bar
+    runs to the platform's `aiThinking.deadline` (always given since games-service D-112) instead of an assumed 20 s.
+    Last Card's round panel and Liar's Dice's turn clock (board and phone, one `clockBar` in `assets/dice.js`) are drawn
+    once; each tick moves only the bar and the words (Liar's Dice drew its clock four times a second even with no
+    countdown). Mexican Train drops its own cache of the seat plates: `seatPlates` writes them only when they change.
+  - **Skat's AI:** the seeded streams use the SDK's `createRng` (the same mulberry32, the same numbers); the strong
+    player's hand margins use the basic player's `strengthOf` and `thresholdOf` (exported from `ai/agent.ts`) instead
+    of copies of 8.5 and 7. Unused `cardsOf`, `cardOf` (`ai/dds.ts`) and `maxValue` (`skat.ts`) are gone.
+  - **Tests and scripts:** `tests/host-kit.ts` (`useHost`, `begin`, `expectLogReplays`) for the three host tests;
+    `playOut` in `tests/harness.ts` takes when nobody is to move (`waiting`), which Skat's tests use;
+    `scripts/skat-bench.ts` starts its games with the harness's `start`. The browser checks share `start_game`,
+    `rules_sheet`, `tap`, `grab` and `sling` (`scripts/e2e/game_check.py`), and every check has a port of its own
+    (Backgammon and Mexican Train both used 8097; Backgammon's seats check shared 8098 and 8099 with Last Card and
+    Skat).
+  *How it was checked:* seeded AI-only simulations of every game and player count (Chess 400/600, Backgammon
+  beginner/strong, Skat basic/strong) give the same final state hashes before and after (this caught a margin the
+  first draft of the Skat change had lost); the unit tests, the typecheck, `soak 200` and every browser check pass.
+  Left as they were: anything that would change a State, Backgammon's plans kept over a turn, the stand-in code.
+
