@@ -106,7 +106,7 @@ export function mount(root, ctx) {
     else if (v.phase === "result") {
       const e = v.last;
       big = e.passedIn ? "Passed in" : e.declarer === v.seat ? (e.won ? "You win the game" : "You lose the game") : e.won ? `${name(e.declarer)} wins` : `${name(e.declarer)} loses`;
-      sub = e.passedIn ? "Nobody bid. The next hand is dealt soon." : `${gameLabel(e.contract, prefs())}: ${e.contract.game === "null" ? "" : `${e.points} points, `}${e.won ? "+" : "−"}${e.value}`;
+      sub = e.passedIn ? (v.list.length >= v.hands ? "Nobody bid. The final result comes next." : "Nobody bid. The next hand is dealt soon.") : `${gameLabel(e.contract, prefs())}: ${e.contract.game === "null" ? "" : `${e.points} points, `}${e.won ? "+" : "−"}${e.value}`;
     } else if (v.role === "out") {
       big = "You sit this hand out";
       sub = v.contract ? `${name(v.declarer)} plays ${gameLabel(v.contract, prefs())}` : "";

@@ -285,7 +285,10 @@ export function mount(root, ctx) {
     const timed = v.resultMs > 0;
     // Pause stops the countdown, Resume continues it (rules, E-063); Next hand deals at once (skipTimers).
     const pause = timed && actor() !== null ? `<button type="button" class="sk-pause" data-a="${v.paused == null ? "pause" : "resume"}">${v.paused == null ? "Pause" : "Resume"}</button>` : "";
-    const go = info?.boardControl ? `<button type="button" class="sk-go">Next hand</button>` : "";
+    // After the last hand the same panel leads to the final list (E-070).
+    const final = v.list.length >= v.hands;
+    const goLabel = final ? `Final result after ${v.hands} ${v.hands === 1 ? "hand" : "hands"}` : "Next hand";
+    const go = info?.boardControl ? `<button type="button" class="sk-go">${goLabel}</button>` : "";
     const body = `<h2>Hand ${e.no}: ${e.passedIn ? "passed in" : `${name(e.declarer)} ${e.won ? "wins" : "loses"}`}</h2>
       ${e.passedIn ? `<p>Nobody bid, so nobody plays this hand.</p>` : resultLines(e)}
       <div class="sk-skat-open"><span>Skat</span>${(v.skat ?? e.skat ?? []).map((c) => cardFace(c, 72, 108, prefs())).join("")}</div>
@@ -301,11 +304,11 @@ export function mount(root, ctx) {
     const tick = () => {
       const left = p.querySelector(".sk-left"), bar = p.querySelector(".sk-bar i");
       if (!left) return;
-      if (!timed) return void (left.textContent = "Tap Next hand to go on");
+      if (!timed) return void (left.textContent = final ? "Tap the button for the final result" : "Tap Next hand to go on");
       const ms = v.paused ?? remainingMs(info, "next");
       if (bar) bar.style.width = `${(Math.max(0, Math.min(1, (ms ?? 0) / v.resultMs)) * 100).toFixed(1)}%`;
       const secs = ms === null ? null : Math.ceil(ms / 1000);
-      left.textContent = v.paused != null ? `Paused, ${secs} s left` : `Next hand in ${secs === null ? "a moment" : `${secs} s`}`;
+      left.textContent = v.paused != null ? `Paused, ${secs} s left` : `${final ? "Final result" : "Next hand"} in ${secs === null ? "a moment" : `${secs} s`}`;
     };
     tick();
     if (timed && v.paused == null) panelTimer = setInterval(tick, 250);

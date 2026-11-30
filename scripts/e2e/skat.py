@@ -499,6 +499,29 @@ def main():
                 wait(lambda: all("/cards/berlin" not in s for s in d.evaluate("() => [...document.querySelectorAll('.skd-card img')].map(i => i.getAttribute('src'))")), 10, f"{d.label}: English faces")
             shot(board, "board-looks")
             shot(decks[0], "deck-looks-Klaus")
+
+            # A game of one hand, to its end (E-070): the last hand's result shows like every other, its button reads
+            # "Final result after 1 hand", and only that leads to the final list.
+            a("POST", "/game/end", {})
+            wait(lambda: a("GET", "/state")["phase"] != "active", 10, "the game to end")
+            if a("GET", "/state")["phase"] != "idle":
+                a("POST", "/game/close", {})
+            T.start_game(board, "skat", decks, {"hands": "1", "turnSeconds": 0, "nextSeconds": 0, "seed": SEED})
+            end = time.time() + 300
+            while time.time() < end and not board.locator(".sk-panel:not([hidden]) .sk-go").count():
+                if not any(take_turn(d, board, bidder=False) for d in decks):
+                    time.sleep(0.2)
+            assert board.locator(".sk-panel h2").inner_text().startswith("Hand 1"), board.locator(".sk-panel h2").inner_text()
+            label = board.locator(".sk-go").inner_text()
+            assert label == "Final result after 1 hand", label
+            assert board.locator(".sk-left").inner_text() == "Tap the button for the final result", board.locator(".sk-left").inner_text()
+            time.sleep(0.5)
+            assert "The list after" not in board.locator(".sk-panel").inner_text(), "the final list came before its button"
+            shot(board, "board-result-last")
+            board.locator(".sk-go").click()
+            wait(lambda: "The list after 1 hands" in board.locator(".sk-panel").inner_text() or "The list after 1 hand" in board.locator(".sk-panel").inner_text(), 5, "the final list after the last result")
+            shot(board, "board-final-list")
+            seen["final"] = True
             browser.close()
     finally:
         proc.terminate()
