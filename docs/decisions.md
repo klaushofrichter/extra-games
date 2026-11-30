@@ -19,6 +19,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-023 | E-024, E-025 | Last Card: hands on the board, direction arrows |
 | E-024 | E-025 | Last Card: fan placement and counts |
 | E-056 | E-057 | Skat: a strong AI player beside the heuristic one, and the default play style |
+| E-056, E-060, E-061 | E-063 | Skat: the default number of hands (3), the board faced from any edge, the card sizes, the pause after a hand |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -923,3 +924,101 @@ Records are history: an older record is not edited when a newer one changes it. 
   (a rising or falling phrase), a hand passed in (two soft notes), and the end of the list (a short fanfare).
   *Implementation (Claude):* `games/skat/assets/sounds.js`, played from the board's events. Check:
   `scripts/e2e/skat.py` asserts the board played them.
+
+## Skat: the phone's hand, the board from four sides, the pause after a hand (30 Nov 2026)
+
+- **E-063 · 2026-11-30 · Klaus** — **Skat: larger cards on phone and board, the board played from all four edges, 1 to
+  36 hands, and a pause after each hand that can be stopped.** Klaus's requests, through the coordinating session:
+  1. *Phone:* "the cards on the deck (phone) are too small. Come up with another arrangement … on a comparatively small
+     phone, an iPhone X. I think we can place at least three rows, perhaps even four, and make the cards larger. You can
+     calculate the maximum number of cards that can be in someone's hand."
+  2. *Board cards:* "I think the cards on the Board can be even larger than they are right now".
+  3. *Corner panel:* "The announcer area on the board can also be larger, with larger font. It is OK to overlap with the
+     Skat."
+  4. *Facing:* "we should offer all four directions, similar to the traders game. We do not need to rotate or orient the
+     cards that are on the board, they should be readable regardless. But all text should rotate. We can … keep the
+     announcer/status area in one spot and just rotate the text orientation. The Lobby button can also stay where it is
+     and just rotate. Make sure that there is no overlap with the direction buttons".
+  5. *Hands to play:* 1 ("more for testing"), 3, 6, 12, 18, 24, 36; default 3.
+  6. *Next hand:* a setting for the delay before the next hand, 0 = wait for Next hand, default as before (30 s), and on
+     the board's result **Pause**, then **Resume**, with **Next hand** working right away.
+  7. *The skat by the declarer:* "the Skat could be placed for East and West between the player card and the stack in
+     the middle to avoid overlap with the announcer area. The Skat can be placed for South and North as it is."
+  8. *Card back:* the option "Ornament with S" reads **Skylar Technology**.
+  9. *Stacks:* "The number showing how many cards are in a stack should not be in the middle of the card's back, as the
+     Skylar logo is not visible. Show it larger and between the middle and the top. You should also spread the cards
+     like a fan or a random stack so that there is a visual clue about the number of cards — there is enough room. But
+     make sure it is still a stack."
+  10. *A back changed mid-game:* "when I am flinging a card, and the card back is partially visible, make sure to use
+      the selected back. I changed the back in the middle of the game, the stacks are correct, but the partially visible
+      card uses the previous back."
+  11. *Continuity:* "When a card is played, it slides from the player to the middle. But then it snaps to a predefined
+      position. … I suggest to have an area where the card can land, with variety and not always the same, and with
+      overlap of the three cards once all are played. But the cards should not snap to a place. When the cards go to the
+      stack we also want continuity."
+
+  What changed:
+  - **The phone's hand is a grid** of up to four rows under the buttons, in the hand's order (as sorted before), filling
+    the space down to the bottom. *The arithmetic:* a hand holds at most **12** cards (the declarer with the skat, before
+    putting two away), else 10, fewer as the tricks go; the dealer who sits out holds none. An iPhone X is 375 × 812 CSS
+    pixels, about 375 × 635 with Safari's bars; the game gets that height less the platform's tab bar (100dvh − 96 px,
+    about 540), and the status card, the release line and the buttons take 130 px (playing) to 290 px (announcing:
+    six games, the options, Announce), leaving about 410 to 250 px for the hand, 359 px wide. A card is 2 : 3 (h =
+    1.5 w); its index (rank over suit) sits in the top-left corner, about a fifth of the width and a quarter of the
+    height. In a row of k cards each shows at least 74 % of its width beside the next (a slight overlap that never
+    reaches the index): w ≤ W / (1 + 0.74 (k − 1)), so 4 in a row are 109 px wide at 375, 3 are 141, while 5 would be
+    88 and today's single row of 10 is 64 × 96. Rows stand apart when they fit and overlap only when they must, each
+    then showing at least 36 % of its height (the index and more): w ≤ H / (1.5 (1 + 0.36 (r − 1))) for r rows. The
+    phone takes whichever of 1 to 4 rows gives the widest card (at most 132 px wide on large phones), the first rows
+    taking the extra cards (10 → 4, 3, 3). Measured in the browser check: 375 × 635, ten cards in three rows 107 px
+    wide while bidding (123 px without buttons), twelve while announcing 91 px; 375 × 812, 132 px (the cap); 320 × 568,
+    ten 90–102 px, twelve while announcing 65 px (three rows of four under the game buttons). The sling and tapping two
+    cards to put away work as before; a card that may be played lifts 10 px, a card marked to put away lifts and glows
+    red.
+  - **The board's cards are 232 × 348** (were 160 × 240): the largest at which a trick card from the north and one from
+    the south lie between the north and south plates (with a badge on each), the stacks of tricks (the same size,
+    E-061) beside the plates, and the skat by the declarer clear of the trick, the plates, the corner panel and the
+    platform's corner arrows and buttons, in every facing.
+  - **The corner panel** is a square, 360 × 360, in the board's top-left corner (108 px from the left, clear of the
+    corner arrow; 14 px from the top), text 28 px (was 21), the hand's number 38 px. It stays in its place; its text
+    turns about the square's centre to the board's facing.
+  - **Facing any edge** (manifest `facing: "any"`, games-service D-227): the platform's corner arrows stay during the
+    game and turn it; there is no turn button, and the Lobby button sits beside its corner (the platform's). Cards keep
+    facing their players (E-056); the text turns to the board's facing (`info.frontEdge`): the corner panel, the result
+    and the list in the middle (now at most 760 × 770, so turned sideways they still cover no plate), the bidding
+    bubbles and the "Skat" and "Ouvert" labels. The seat plates are the platform's and face their players. The count on
+    a stack faces its player like the stack (request 9 places it on the pile).
+  - **The skat by the declarer:** beside a north or south plate as before (the other side from the tricks); by an east
+    or west plate between the plate and the trick, clear of the corner panel.
+  - **Stacks** hold one card per trick (up to ten), each a few pixels off and a few degrees askew, fixed by the seat and
+    the trick's number, so the pile shows its size and looks the same on every redraw; the count, larger (40 px), sits
+    between the middle and the top of the pile, clear of the back's medallion.
+  - **Continuity:** a played card lands on a spot of its own: toward its player, up to 22 px to either side, 15 px nearer
+    or farther and 9° askew, from a hash of the card and the hand's number (the same on every board and redraw), so a
+    trick's three cards overlap like cards thrown on a table. The flight ends exactly there and the trick is drawn
+    there. The snap Klaus saw came from the trick's turning point, still that of the 120 × 180 cards of E-056 after
+    E-061 made them larger; it is now the card's centre, as in the flight. A finished trick's cards fly from where they
+    lie to where the trick lies on the winner's pile, and the pile counts the trick once it has arrived. (The cards fly
+    face up and the pile shows backs, as before.)
+  - **The back mid-game:** the sling keeps what it drew while the card stays the same, so the board marks the cards it
+    hands the sling and draws them again when the look changes: a card held at a player's edge, or in flight, takes the
+    new back or design at once, without stopping its motion.
+  - **Settings:** *Hands to play* 1, 3, 6, 12, 18, 24 or 36, default **3** (E-060's default was 12); *Seconds before the
+    next hand* 0–120 in steps of 5, default 30 (today's), 0 = until Next hand (E-054's way: the timer `next` holds
+    `HOLD_MS`).
+  - **Pause and Resume** are board intents (`boardIntents: ["pause", "resume"]`), sent with `ctx.act` for a player at
+    the table (`info.controlSeats`; any seat of the game, the dealer sitting out too). Pause keeps the time left in the
+    state (from `ctx.now()`) and re-arms `next` with `HOLD_MS`, so the board's Next hand (`skipTimers`) still deals at
+    once; **Resume continues from the time left** (at least 5 s, so it never deals the instant it is tapped). Everything
+    goes through the rules and ctx timers, so replays are exact; refused (no countdown, paused already, running) they
+    leave the state as it was. With 0 there is no countdown and no Pause. A board without a person at the table (only
+    remote and AI players) has no seat to act for, so it shows no Pause; Next hand works as before (`boardControl`).
+  *Implementation (Claude):* `games/skat/` (`rules.ts` the setting, `countdown()`, `HOLD_MS`; `board.js`, `board.css`,
+  `deck.js`, `deck.css`, `manifest.json`, `how-to-play.md`, `assets/cards.js`). Checks: `tests/skat.test.ts` (the
+  settings and defaults, a 1-hand game ends and replays, pause/resume/next with the time left and replay, 0 = until
+  Next hand, refused pause and resume), `tests/host.test.ts` (the settings' ranges), `scripts/e2e/skat.py` (the hand
+  at 375 × 812, 375 × 635, 320 × 568 and 430 × 932 with 10 and 12 cards: every card inside the screen with its index
+  uncovered, no sideways scrolling; the board in all four facings with nothing over the platform's buttons, the plates
+  or the panel; a made-up mid-hand board with an east, west, north and south declarer in every facing, a badge on every
+  plate and piles of 1, 3 and 10 tricks on both backs; Pause, Resume and Next hand; the back changed while a card is
+  held at the edge; every played card drawn within 2.5 px of where its flight ended).

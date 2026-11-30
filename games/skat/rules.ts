@@ -80,6 +80,12 @@ export interface State {
   /** The deals' seed (a setting): the same seed deals the same cards, hand after hand, whatever is played. */
   seed: number;
   turnMs: number;
+  /** The pause after a hand before the next deal (a setting, E-063); 0: until the board's Next hand. */
+  resultMs: number;
+  /** When the next hand is dealt (game time, ctx.now()) while the countdown runs; null without a countdown. */
+  nextAt: number | null;
+  /** The countdown stopped by the board's Pause (E-063): the time it had left. */
+  paused: number | null;
   order: number[];
   players: Record<number, Player>;
   phase: SeatView["phase"];
@@ -89,8 +95,12 @@ export interface State {
   winners: number[];
 }
 
-/** The pause after a game before the next deal; the board's Next hand ends it at once (skipTimers, like E-054). */
+/** The pause after a game before the next deal by default; the board's Next hand ends it at once (skipTimers, like E-054). */
 export const RESULT_MS = 30000;
+/** The longest wait a timer can hold (about 24 days): no countdown, or one paused, waits for Next hand (E-054, E-063). */
+export const HOLD_MS = 2 ** 31 - 1;
+/** A resumed countdown runs at least this long, so Resume never deals the next hand at once (E-063). */
+export const RESUME_MIN_MS = 5000;
 type Events = { name: string; data?: unknown }[];
 type Step = { state: State; events: Events } | { reject: string };
 
@@ -164,7 +174,7 @@ function armTurn(s: State, ctx: GameContext) {
 
 function startDeal(s0: State, no: number, ctx: GameContext): State {
   const deal = newDeal(s0, no);
-  const s: State = { ...s0, deal, phase: "bidding", turn: deal.bidding.speaker };
+  const s: State = { ...s0, deal, phase: "bidding", turn: deal.bidding.speaker, nextAt: null, paused: null };
   armTurn(s, ctx);
   return s;
 }
@@ -321,8 +331,9 @@ function finish(s: State, entry: ListEntry, events: Events, ctx: GameContext): S
     events.push({ name: "won", data: { winners } });
     return { ...s, list, phase: "over", turn: null, winners };
   }
-  ctx.setTimer("next", RESULT_MS);
-  return { ...s, list, phase: "result", turn: null };
+  // The countdown to the next hand; with none (0) the timer holds until the board's Next hand (E-054's way, E-063).
+  ctx.setTimer("next", s.resultMs > 0 ? s.resultMs : HOLD_MS);
+  return { ...s, list, phase: "result", turn: null, nextAt: s.resultMs > 0 ? ctx.now() + s.resultMs : null, paused: null };
 }
 
 function passIn(s: State, events: Events, ctx: GameContext): State {
@@ -414,9 +425,32 @@ function viewFor(s: State, seat: number | null): SeatView {
     last: s.list.at(-1) ?? null,
     list: s.list,
     winners: s.winners,
-    resultMs: RESULT_MS,
+    resultMs: s.resultMs,
+    paused: s.paused,
     seed: s.seed,
   };
+}
+
+// ---------- the countdown after a hand (E-063) ----------
+
+/**
+ * Pause and Resume on the board's result (board intents, sent for a player at the table; the dealer who sits out may
+ * too). A paused countdown keeps the timer "next" armed with the longest hold, so the board's Next hand (skipTimer)
+ * still deals at once; Resume continues from the time that was left, at least RESUME_MIN_MS.
+ */
+function countdown(s: State, name: "pause" | "resume", ctx: GameContext): Step {
+  if (s.phase !== "result") return { reject: "There is no countdown to the next hand now" };
+  if (s.resultMs <= 0) return { reject: "The next hand waits for Next hand" };
+  if (name === "pause") {
+    if (s.paused !== null) return { reject: "The countdown is paused already" };
+    const left = Math.max(0, Math.min(s.resultMs, (s.nextAt ?? ctx.now()) - ctx.now()));
+    ctx.setTimer("next", HOLD_MS);
+    return { state: { ...s, paused: left, nextAt: null }, events: [{ name: "paused", data: { left } }] };
+  }
+  if (s.paused === null) return { reject: "The countdown is running" };
+  const ms = Math.max(RESUME_MIN_MS, s.paused);
+  ctx.setTimer("next", ms);
+  return { state: { ...s, paused: null, nextAt: ctx.now() + ms }, events: [{ name: "resumed", data: { ms } }] };
 }
 
 // ---------- the game ----------
@@ -425,6 +459,7 @@ function onIntent(s: State, seat: number, intent: { name: string; payload?: unkn
   if (s.phase === "over") return { reject: "The game is over" };
   const p = (intent.payload ?? {}) as Record<string, unknown>;
   const d = s.deal;
+  if (intent.name === "pause" || intent.name === "resume") return countdown(s, intent.name, ctx);
   if (!d.active.includes(seat)) return { reject: d.out === seat ? "You deal this hand and sit it out" : "You are not in this game" };
   if (s.phase === "result") return { reject: "The next hand is coming" };
   switch (intent.name) {
@@ -465,9 +500,12 @@ export default defineGame<State>({
     for (const x of ctx.seats)
       players[x.seat] = { seat: x.seat, name: x.name, total: 0, won: 0, lost: 0, defended: 0, grands: 0, nulls: 0, handGames: 0, bestGame: 0, highestBid: 0, bestPoints: 0, tricks: 0, schneider: 0, schwarz: 0, quiet: 0 };
     const base = {
-      handsToPlay: Math.max(1, Number(settings.hands ?? 12)),
+      handsToPlay: Math.max(1, Number(settings.hands ?? 3)),
       seed: Math.max(0, Math.floor(Number(settings.seed ?? 0))) || 0,
       turnMs: Math.max(0, Number(settings.turnSeconds ?? 0)) * 1000,
+      resultMs: Math.max(0, Number(settings.nextSeconds ?? RESULT_MS / 1000)) * 1000,
+      nextAt: null,
+      paused: null,
       order,
       players,
       phase: "bidding",
@@ -577,6 +615,10 @@ export default defineGame<State>({
           return { text: `announces ${columns.game}`, columns };
         case "play":
           return { text: `plays the ${cardName(String(p.card))}`, columns };
+        case "pause":
+          return { text: "pauses the countdown to the next hand", columns };
+        case "resume":
+          return { text: "resumes the countdown to the next hand", columns };
       }
     }
     if (step.kind === "timer") return { text: step.timer === "next" ? `Hand ${a.deal.no} is dealt` : "Out of time: the table moves for them", columns };
