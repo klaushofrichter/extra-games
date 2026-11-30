@@ -512,7 +512,7 @@ describe("the settings and the countdown to the next hand (E-063)", () => {
     passIn(rt, state);
     expect(state().nextAt).toBeNull();
     expect(rt.timerDeadlines().next - rt.clock.now()).toBe(HOLD_MS);
-    expect(rt.submit(0, { name: "pause" }, "board")).toMatchObject({ ok: false, reason: "The next hand waits for Next hand" });
+    expect(rt.submit(0, { name: "pause" }, "board")).toMatchObject({ ok: false, reason: "No countdown to pause: tap Next hand to go on" });
     expect(rt.skipTimer("next")).toBe(true);
     expect(state().deal.no).toBe(2);
   });
