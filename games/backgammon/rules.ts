@@ -11,7 +11,7 @@
 // by itself once the dice are played. Roll for me is each player's own: their dice are rolled as their turn begins, or
 // after a short pause in which they can still double, when they could (E-031, E-032). Both are lobby settings and
 // change during the match.
-import { count, defineGame, type GameContext, type StepInfo } from "@game-table/sdk";
+import { count, defineGame, mostAward, type GameAward, type GameContext, type StepInfo } from "@game-table/sdk";
 import {
   absolute,
   apply,
@@ -516,21 +516,10 @@ function resultText(s: State): string {
   return `${seatName(s, w)} wins the match ${a}–${b} after ${count(s.games.length, "game")}.`;
 }
 
-// ---------- awards (games-service D-140; kept here so the game runs on tables before it) ----------
-interface Award {
-  id: string;
-  icon: string;
-  title: string;
-  blurb: string;
-  seats: number[];
-  value?: string;
-}
-function most(id: string, icon: string, title: string, blurb: string, s: State, score: (st: SideStats, c: Color) => number, value: (n: number) => string): Award | null {
-  const v = s.stats.map((st, c) => score(st, c as Color));
-  const best = Math.max(...v);
-  if (best <= 0 || v[0] === v[1]) return null;
-  const c = v.indexOf(best);
-  return { id, icon, title, blurb, seats: [s.seats[c]], value: value(best) };
+// ---------- awards (games-service D-140) ----------
+/** The SDK's mostAward over the two sides: the seat with the higher score, none on a tie or with nothing scored. */
+function most(id: string, icon: string, title: string, blurb: string, s: State, score: (st: SideStats, c: Color) => number, value: (n: number) => string): GameAward | null {
+  return mostAward({ id, icon, title, blurb }, s.stats.map((st, c) => ({ seat: s.seats[c], score: score(st, c as Color) })), value);
 }
 
 function aiLevel(options: Record<string, unknown>): Level | WildbgLevel {
@@ -772,7 +761,7 @@ export default defineGame<State>({
       most("dancer", "💃", "Dancing on the Bar", "Rolled the most times without a move.", s, (x) => x.danced ?? 0, (n) => count(n, "roll")),
       most("boxcars", "🚂", "Boxcars", "Rolled double six the most.", s, (x) => x.boxcars ?? 0, (n) => count(n, "time")),
       most("big-game", "💰", "Big Win", "Won the most points in one game.", s, (_, c) => Math.max(0, ...s.games.filter((g) => g.winner === c).map((g) => g.points)), (n) => count(n, "point")),
-    ].filter((a): a is Award => a !== null);
+    ].filter((a): a is GameAward => a !== null);
     return {
       text: resultText(s),
       highlights: { winner: s.seats[w], score: s.match.score, games: s.games.length, length: s.match.length, kinds: s.games.map((g) => g.kind) },

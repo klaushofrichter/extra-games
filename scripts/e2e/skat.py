@@ -34,8 +34,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 from playwright.sync_api import sync_playwright  # noqa: E402
-from common import errors, pick_game, start_table, watch, wait  # noqa: E402
-from game_check import TableCheck, layout_check  # noqa: E402
+from common import errors, start_table, watch, wait  # noqa: E402
+from game_check import TableCheck, grab as grab_at, layout_check, sling as sling_off  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -48,31 +48,20 @@ CHROMIUM = os.environ.get("CHROMIUM_PATH")
 HANDS = 3
 SEED = int(os.environ.get("SKAT_SEED", "271828"))
 
-# A point of a card that no other card covers (the hand overlaps).
-VISIBLE = """e => { const r = e.getBoundingClientRect();
-  for (const fy of [0.5, 0.3, 0.7, 0.15]) for (const fx of [0.3, 0.15, 0.5, 0.7, 0.85]) {
-    const x = r.left + r.width * fx, y = r.top + r.height * fy, t = document.elementFromPoint(x, y);
-    if (t && e.contains(t)) return [x, y]; }
-  return null; }"""
-
 seen = {"edgeBack": False, "hands": [], "twelve": False, "paused": False, "three": False, "turned": False, "bid": False, "declared": False, "bounce": False, "landed": False, "result": False, "next": False, "checked": set()}
 
 
+# Where a finger takes a card: its left part first (the hand overlaps from the right).
+XS = (0.3, 0.15, 0.5, 0.7, 0.85)
+
+
 def grab(el):
-    return el.evaluate(VISIBLE)
+    return grab_at(el, XS)
 
 
 def sling(d, el):
     """Push a card up and off the top of the phone."""
-    b = el.bounding_box()
-    x, y = grab(el) or (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
-    top = d.evaluate("document.querySelector('.skd').getBoundingClientRect().top")
-    d.mouse.move(x, y)
-    d.mouse.down()
-    for i in range(1, 21):
-        d.mouse.move(x + 10 * i / 20, y + (top - b["height"] * 0.8 - y) * i / 20)
-        time.sleep(0.012)
-    d.mouse.up()
+    sling_off(d, el, ".skd", XS)
 
 
 EDGE_BACK = "() => [...document.querySelectorAll('.sling-layer .sling-item img')].filter((i) => i.closest('.sling-item').style.visibility !== 'hidden').map((i) => i.getAttribute('src'))"
@@ -388,15 +377,8 @@ def main():
             board.wait_for_selector("button.tile")
             decks = [phone(browser, "Klaus", 375, 812), phone(browser, "Jo", 320, 568)]
             a("POST", "/ai", {})
-            pick_game(board, "skat")
-            board.locator(".dialog [data-x=yes]").click()
-            time.sleep(0.4)
             # A fixed seed (E-056): the same deals every run, so the small phone wins a bid and announces whatever the timing.
-            a("POST", "/game/settings", {"settings": {"hands": "12", "turnSeconds": 0, "nextSeconds": 30, "seed": SEED}})
-            for d in decks:
-                d.click("#ready")
-            time.sleep(0.4)
-            a("POST", "/game/start")
+            T.start_game(board, "skat", decks, {"hands": "12", "turnSeconds": 0, "nextSeconds": 30, "seed": SEED})
             for d in decks:
                 d.wait_for_selector(".skd-card")
             board.wait_for_selector(".sk-root .kit-plate")
@@ -408,21 +390,7 @@ def main():
             assert board.locator(".sk-info").inner_text().startswith("Hand 1 of 12"), board.locator(".sk-info").inner_text()
             assert board.locator(".sk-trick img").count() == 0, "a card on the board before anyone played"
 
-            small = decks[1]
-            if small.locator("#tab-table").count():
-                small.locator("#tab-table").click()
-            small.locator("[data-rules]").click()
-            small.locator(".rules-modal .md h2, .rules-modal .md h3").first.wait_for()
-            assert "Skat" in small.inner_text(".rules-modal .rules-head h2")
-            assert small.locator(".rules-settings tr").count() == 4, "the four settings at this table"
-            img = small.locator(".rules-modal .md img")
-            img.scroll_into_view_if_needed()
-            wait(lambda: img.evaluate("i => i.complete && i.naturalWidth > 0"), 10, "the rules illustration")
-            shot(small, "rules")
-            small.locator(".rules-modal .rules-close").click()
-            small.wait_for_selector(".rules-modal", state="detached")
-            if small.locator("#tab-game").count():
-                small.locator("#tab-game").click()
+            T.rules_sheet(decks[1], "Skat", 4, shot="rules")
 
             for d in decks:
                 assert d.locator(".skd-card").count() in (0, 10), f"{d.label} shows {d.locator('.skd-card').count()} cards"

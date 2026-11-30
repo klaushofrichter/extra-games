@@ -25,7 +25,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 sys.path.insert(0, HERE)
 from playwright.sync_api import sync_playwright  # noqa: E402
-from common import errors, pick_game, start_table, watch, wait  # noqa: E402
+from common import errors, start_table, watch, wait  # noqa: E402
 from game_check import CHECK, PATH_WATCH, SLOW_INTENTS, TableCheck, settles_smoothly  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
@@ -34,17 +34,7 @@ PORT = 8097
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "e2ekey"
 T = TableCheck(BASE, KEY, OUT, "backgammon", CHECK)
-a, shot, check, phone, problems = T.a, T.shot, T.check, T.phone, T.problems
-
-
-def tap(board, selector):
-    """A tap where a finger would land: the middle of the element, through whatever lies on top."""
-    el = board.locator(selector).first
-    box = el.bounding_box()
-    if not box:
-        shot(board, "failed-tap")
-        raise AssertionError(f"nothing to tap at {selector}")
-    board.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+a, shot, check, phone, problems, tap = T.a, T.shot, T.check, T.phone, T.problems, T.tap
 
 
 def pick(board, spot):
@@ -168,14 +158,7 @@ def main():
             board.wait_for_selector("button.tile")  # the lobby pages its games: pick_game below pages to this one
             ann = phone(browser, "Ann", 390, 844)
             ben = phone(browser, "Ben", 320, 568)
-            pick_game(board, "backgammon")
-            board.locator(".dialog [data-x=yes]").click()
-            time.sleep(0.4)
-            a("POST", "/game/settings", {"settings": {"matchLength": 3, "cube": True, "turnSeconds": 0}})
-            for d in (ann, ben):
-                d.click("#ready")
-            time.sleep(0.4)
-            a("POST", "/game/start")
+            T.start_game(board, "backgammon", (ann, ben), {"matchLength": 3, "cube": True, "turnSeconds": 0})
             board.wait_for_selector(".bg-ck")
             for d in (ann, ben):
                 d.wait_for_selector(".bg-plays")
@@ -314,21 +297,7 @@ def main():
             assert board.inner_text(".bg-cube").strip() == "2", "the cube does not show 2"
 
             # The rules on the smallest phone (games-service D-099): title, this table's settings, the illustration.
-            small = ben
-            if small.locator("#tab-table").count():
-                small.locator("#tab-table").click()
-            small.locator("[data-rules]").click()
-            small.locator(".rules-modal .md h3").first.wait_for()
-            assert "Backgammon" in small.inner_text(".rules-modal .rules-head h2")
-            assert small.locator(".rules-settings tr").count() == 5, "the five settings at this table"
-            img = small.locator(".rules-modal .md img")
-            img.scroll_into_view_if_needed()
-            wait(lambda: img.evaluate("i => i.complete && i.naturalWidth > 0"), 10, "the rules illustration")
-            shot(small, "rules-illustration")
-            small.locator(".rules-modal .rules-close").click()
-            small.wait_for_selector(".rules-modal", state="detached")
-            if small.locator("#tab-game").count():
-                small.locator("#tab-game").click()
+            T.rules_sheet(ben, "Backgammon", 5)
 
             # Undo off for both players in the board's settings (E-032, E-033): the turns end by themselves.
             assert ann.locator('.bg-optcard [data-opt=undo]').count() == 0, "Undo is a board setting, not on the phone"

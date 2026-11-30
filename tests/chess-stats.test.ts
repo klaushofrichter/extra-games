@@ -12,9 +12,9 @@ describe("chess statistics", () => {
     expect(sides[0]).toMatchObject({ captures: 1, material: 1, pawnMoves: 1, checks: 1 });
     expect(sides[1]).toMatchObject({ captures: 0, pawnMoves: 1, checks: 0 });
     const a = Object.fromEntries(chessAwards(ucis, sans, SEATS).awards.map((x) => [x.id, x]));
-    expect(a.killer).toMatchObject({ seats: [0], value: "1 piece" });
-    expect(a.marathon).toMatchObject({ seats: [0], value: "White's queen from d1: 6 squares" });
-    expect(a.frequenter).toMatchObject({ seats: [0], value: "White's queen from d1: 2 moves" });
+    expect(a.killer).toMatchObject({ seats: [0], value: "one piece" });
+    expect(a.marathon).toMatchObject({ seats: [0], value: "White's queen from d1: six squares" });
+    expect(a.frequenter).toMatchObject({ seats: [0], value: "White's queen from d1: two moves" });
     expect(a["pawn-rush"]).toBeUndefined(); // one pawn move each: nobody stands out
     expect(a["stay-home"]).toBeUndefined(); // neither king moved
   });
@@ -30,9 +30,9 @@ describe("chess statistics", () => {
     expect([sides[0].pawnsLeft, sides[1].pawnsLeft]).toEqual([8, 7]);
     const a = Object.fromEntries(chessAwards(ucis, sans, SEATS).awards.map((x) => [x.id, x]));
     expect(a["castle-keeper"]).toMatchObject({ seats: [0], value: "castled first" });
-    expect(a["fork-master"]).toMatchObject({ seats: [0], value: "1 knight check" });
-    expect(a["last-pawn"]).toMatchObject({ seats: [0], value: "8 pawns left" });
-    expect(a["queens-gambit"]).toMatchObject({ seats: [1], value: "2 queen moves" });
+    expect(a["fork-master"]).toMatchObject({ seats: [0], value: "one knight check" });
+    expect(a["last-pawn"]).toMatchObject({ seats: [0], value: "eight pawns left" });
+    expect(a["queens-gambit"]).toMatchObject({ seats: [1], value: "two queen moves" });
     // nobody castled: no Castle Keeper; a promoted queen's moves count from its promotion
     const none = chessAwards(["e2e4", "e7e5"], ["e4", "e5"], SEATS).awards.map((x) => x.id);
     expect(none).not.toContain("castle-keeper");

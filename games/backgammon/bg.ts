@@ -206,7 +206,11 @@ export interface Play {
   pos: Persp;
 }
 
-/** Every distinct position a whole turn can lead to (one move list each), following the dice rules. */
+/**
+ * Every distinct position a whole turn can lead to (one move list each), following the dice rules. One walk over the
+ * single moves: only lines that use `rule.max` dice end in a play, so a move that would leave too few playable is
+ * simply a branch that ends in none (the same plays, in the same order, as checking each step with `legalNow`).
+ */
 export function plays(p: Persp, dice: number[]): Play[] {
   const rule = turnRule(p, dice);
   if (rule.max === 0) return [{ moves: [], pos: p }];
@@ -221,7 +225,10 @@ export function plays(p: Persp, dice: number[]): Play[] {
     const k = `${moves.length}|${rem.join("")}|${key(q)}`;
     if (seen.has(k)) return;
     seen.add(k);
-    for (const s of legalNow(q, rem, rule, moves.length)) walk(apply(q, s), without(rem, s.die), [...moves, s]);
+    for (const d of distinct(rem)) {
+      if (moves.length === 0 && rule.larger !== null && d !== rule.larger) continue;
+      for (const s of singles(q, d)) walk(apply(q, s), without(rem, d), [...moves, s]);
+    }
   };
   walk(p, dice, []);
   return [...out.values()];

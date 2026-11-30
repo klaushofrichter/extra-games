@@ -77,7 +77,7 @@ D-097 and D-098.
 | `games/<id>/` | One folder per game, exactly like games-service's `games/`: `manifest.json`, `rules.ts`, `board.js`, `deck.js`, optional `board.css`/`deck.css`, `how-to-play.md` (rules for players) and `assets/`. Only this folder goes to tables. |
 | `games-service.ref` | The games-service branch, tag or commit these games are tested against |
 | `scripts/games-service.sh` | Brings games-service into `.games-service/` (git-ignored) for the tests; `npm run setup` runs it |
-| `tests/` | Vitest: rules (`liars-dice.test.ts`, `chess.test.ts`, `backgammon.test.ts`, `mexican-train.test.ts` with the board's layout, `last-card.test.ts`, `skat.test.ts`, `skat-ai.test.ts`, `skat-dds.test.ts`), seats changing hands at any moment in Liar's Dice, Chess and Backgammon (`seats.test.ts`), Chess awards (`chess-stats.test.ts`), a real Table Host with fake phones (`host.test.ts`, `chess-host.test.ts`, `backgammon-host.test.ts`), and the bundle path the console and tables take (`bundle.test.ts`) |
+| `tests/` | Vitest: rules (`liars-dice.test.ts`, `chess.test.ts`, `backgammon.test.ts`, `mexican-train.test.ts` with the board's layout, `last-card.test.ts`, `skat.test.ts`, `skat-ai.test.ts`, `skat-dds.test.ts`), seats changing hands at any moment in Liar's Dice, Chess and Backgammon (`seats.test.ts`), Chess awards (`chess-stats.test.ts`), a real Table Host with fake phones (`host.test.ts`, `chess-host.test.ts`, `backgammon-host.test.ts`, sharing `host-kit.ts`), and the bundle path the console and tables take (`bundle.test.ts`) |
 | `scripts/soak.ts` | Many AI-only games per player count and style, through the host's simulation loop (Chess: its two weakest levels, plus a few games at club strength) |
 | `scripts/train-lengths.ts` | Mexican Train: how long trains get, by player count, from AI-only games; the board's layout is sized from it (E-020) |
 | `scripts/chess-ladder.ts` | Chess strength check: matches between Elo levels, or against Stockfish limited to an Elo (Stockfish installed separately) |
@@ -139,7 +139,9 @@ feature branch → PR → main → (PR) → production → tables, at the consol
 
 `checks.yml` runs `test` (on pull requests the game-version check, then tests, typecheck, a 200-game soak, `npm audit --audit-level=high`), `e2e` and `codeql` on
 every PR to `main` or `production` and every push to `production`, and weekly (Mondays) against games-service `main`
-instead of the pinned ref, so a platform change that breaks these games shows up here first. `production` is the
+instead of the pinned ref, so a platform change that breaks these games shows up here first. On a PR to `main` the
+soak and the browser checks cover only the games whose folder it changes, unless it changes anything else besides
+documentation (E-067); everything else checks every game. `production` is the
 branch to protect with those three contexts, since that is what tables run.
 
 ## Licence

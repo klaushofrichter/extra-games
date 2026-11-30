@@ -1,28 +1,17 @@
 // Backgammon on a real games-service Table Host: the lobby, rolling and moving from the board and the phones, the cube
 // on the phones only, Next game from the board, an AI player in its worker thread, a player exchanged during the match,
 // simulations, and logs that replay exactly.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Deck, testHost, until } from "../.games-service/tests/helpers.ts";
-import { LogStore } from "../.games-service/apps/table-host/src/logs.ts";
-import { replay } from "../.games-service/apps/table-host/src/runtime.ts";
-import { GAMES_DIR, loadGame } from "./harness.ts";
+import { describe, expect, it } from "vitest";
+import { Deck, until } from "../.games-service/tests/helpers.ts";
+import { begin as beginGame, expectLogReplays, useHost, type Host } from "./host-kit.ts";
 
-let t: Awaited<ReturnType<typeof testHost>>;
-beforeEach(async () => {
-  t = await testHost({ gamesDir: GAMES_DIR, aiDelayMs: 1 });
-});
-afterEach(async () => {
-  await t.close();
-});
+let t: Host;
+useHost((h) => (t = h));
 
 const state = () => t.host.table.runtime!.state as any;
 const player = (name: string) => t.host.table.state().players.find((p) => p.name.startsWith(name))!;
 
-async function begin(decks: Deck[], settings: Record<string, unknown> = { matchLength: 1 }) {
-  await t.ok("POST", "/game/select", { gameId: "backgammon", settings });
-  for (const d of decks) await d.request("lobby", "ready", { ready: true });
-  await t.ok("POST", "/game/start");
-}
+const begin = (decks: Deck[], settings: Record<string, unknown> = { matchLength: 1 }) => beginGame(t, "backgammon", decks, settings);
 
 /** The mover's first legal move in the view. */
 const firstMove = (v: any) => ({ from: v.legal[0].from, to: v.legal[0].to, die: v.legal[0].die });
@@ -77,10 +66,7 @@ describe("backgammon on a table host", () => {
     // The table ends the match from the lobby.
     await t.ok("POST", "/game/end");
     await until(() => t.host.table.phase === "finished");
-    const game = await loadGame("backgammon");
-    const log = await until(async () => ((await t.ok("GET", "/logs")) as { id: string }[]).find((l) => l.id.includes("backgammon")), 10000);
-    const { games } = await LogStore.unzip((await t.api("GET", `/logs/${log.id}.zip`)).body as Buffer);
-    expect(replay(game.manifest, game.def, games[0])).toBe((games[0].at(-1) as any).stateHash);
+    const { games } = await expectLogReplays(t, "backgammon");
     const intents = games[0].filter((r: any) => r.t === "intent");
     expect(intents.filter((r: any) => r.by === "board").map((r: any) => r.intent.name)).toContain("undo");
   }, 30000);
@@ -126,12 +112,10 @@ describe("backgammon on a table host", () => {
   }, 30000);
 
   it("runs AI-only simulations at each strength, every match finishing and replaying exactly", async () => {
-    const game = await loadGame("backgammon");
     const r = await t.ok("POST", "/simulation", { gameId: "backgammon", players: 2, games: 3, seed: 5, settings: { matchLength: 3 }, aiOptions: [{ level: "beginner" }, { level: "average" }] });
     expect(r.games).toHaveLength(3);
     for (const g of r.games) expect(g.reason).toBe("finished");
-    const { games } = await LogStore.unzip((await t.api("GET", `/logs/${r.logId}.zip`)).body as Buffer);
-    for (const log of games) expect(replay(game.manifest, game.def, log)).toBe((log.at(-1) as any).stateHash);
+    await expectLogReplays(t, "backgammon", r.logId);
     const s = await t.ok("POST", "/simulation", { gameId: "backgammon", players: 2, games: 1, seed: 9, settings: { matchLength: 1 }, aiOptions: [{ level: "strong" }, { level: "average" }] });
     expect(s.games[0].reason).toBe("finished");
   }, 120000);

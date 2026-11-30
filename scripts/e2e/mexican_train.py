@@ -22,12 +22,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 from playwright.sync_api import sync_playwright  # noqa: E402
-from common import errors, pick_game, start_table, watch, wait  # noqa: E402
+from common import errors, start_table, watch, wait  # noqa: E402
 from game_check import TableCheck, layout_check  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
-PORT = 8097
+PORT = 8100  # each check its own port, so two can run side by side
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "e2ekey"
 T = TableCheck(BASE, KEY, OUT, "mexican-train", layout_check(".mtd .card", skip_svg_parts=True))
@@ -67,14 +67,7 @@ def main():
             board.wait_for_selector("button.tile")  # the lobby pages its games: pick_game below pages to this one
             decks = [phone(browser, "Klaus", 390, 844), phone(browser, "Mira", 360, 640), phone(browser, "Jo", 320, 568)]
             a("POST", "/ai", {})
-            pick_game(board, "mexican-train")
-            board.locator(".dialog [data-x=yes]").click()
-            time.sleep(0.4)
-            a("POST", "/game/settings", {"settings": {"rounds": 2, "turnSeconds": 60, "roundSeconds": 30}})
-            for d in decks:
-                d.click("#ready")
-            time.sleep(0.4)
-            a("POST", "/game/start")
+            T.start_game(board, "mexican-train", decks, {"rounds": 2, "turnSeconds": 60, "roundSeconds": 30})
             for d in decks:
                 d.wait_for_selector(".mtd-tile")
             board.wait_for_selector(".mt-root .kit-plate")
@@ -90,21 +83,7 @@ def main():
             assert "15 tiles" in plates and "pts" not in plates, plates
 
             # The rules on the smallest phone: title, the five settings of this table, the illustration.
-            small = decks[2]
-            if small.locator("#tab-table").count():
-                small.locator("#tab-table").click()
-            small.locator("[data-rules]").click()
-            small.locator(".rules-modal .md h3").first.wait_for()
-            assert "Mexican Train" in small.inner_text(".rules-modal .rules-head h2")
-            assert small.locator(".rules-settings tr").count() == 5, "the five settings at this table"
-            img = small.locator(".rules-modal .md img")
-            img.scroll_into_view_if_needed()
-            wait(lambda: img.evaluate("i => i.complete && i.naturalWidth > 0"), 10, "the rules illustration")
-            shot(small, "rules-illustration")
-            small.locator(".rules-modal .rules-close").click()
-            small.wait_for_selector(".rules-modal", state="detached")
-            if small.locator("#tab-game").count():
-                small.locator("#tab-game").click()
+            T.rules_sheet(decks[2], "Mexican Train", 5)
 
             # Each phone shows its own tiles only: as many as its plate on the board says.
             for d in decks:

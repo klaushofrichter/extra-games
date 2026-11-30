@@ -22,7 +22,7 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 40 # usually 11–16 min; the soak about 13 min of it (E-059)
+    timeout-minutes: 40 # the soak took about 13 min of it (E-059) until it played Chess at the weak levels it means to (E-067)
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,6 +34,19 @@ jobs:
       - run: npm ci
       # games-service (public): the runtime, host and SDK the games are tested against.
       - run: scripts/games-service.sh
+      # On a pull request into main, the soak and the browser checks cover the games it changes, or all of them when it
+      # changes anything else but documentation (E-067). Pull requests into production, pushes, the weekly run and
+      # manual runs check every game.
+      - name: Games to check
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          games=all
+          if [ "$EVENT" = pull_request ] && [ "$BASE" = main ]; then games="$(.github/scripts/changed-games.sh main)"; fi
+          echo "games: ${games:-none (documentation only)}"
+          echo "games=$games" >> "$GITHUB_OUTPUT"
       # A game's version changes exactly when its folder does (games-service D-127, E-008).
       - name: Game versions
         if: github.event_name == 'pull_request'
@@ -43,6 +56,9 @@ jobs:
       - run: npm run typecheck
       # Many AI-only games per player count and style, through the host's own simulation loop and import hook.
       - run: npm run soak -- 200
+        if: steps.scope.outputs.games != ''
+        env:
+          SOAK_GAMES: ${{ steps.scope.outputs.games }}
         timeout-minutes: 25
       # Dependabot notices a vulnerable dependency; noticing is not blocking. `high`, so a moderate advisory whose
       # only fix is a major upgrade cannot wedge unrelated merges.
@@ -54,6 +70,8 @@ jobs:
     timeout-minutes: 40 # usually 7–18 min
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # which games a pull request changes, against the branch it goes into
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -64,8 +82,29 @@ jobs:
       - run: npm ci
       - run: scripts/games-service.sh
       - run: pip install -r scripts/e2e/requirements.txt
+      # On a pull request into main, the soak and the browser checks cover the games it changes, or all of them when it
+      # changes anything else but documentation (E-067). Pull requests into production, pushes, the weekly run and
+      # manual runs check every game.
+      - name: Games to check
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          games=all
+          if [ "$EVENT" = pull_request ] && [ "$BASE" = main ]; then games="$(.github/scripts/changed-games.sh main)"; fi
+          echo "games: ${games:-none (documentation only)}"
+          echo "games=$games" >> "$GITHUB_OUTPUT"
+      # The browser itself is kept between runs (keyed by the Playwright version); the system packages it needs are not.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ hashFiles('scripts/e2e/requirements.txt') }}
       - run: python -m playwright install --with-deps chromium
       - run: scripts/e2e/run-all.sh e2e-out
+        if: steps.scope.outputs.games != ''
+        env:
+          E2E_GAMES: ${{ steps.scope.outputs.games }}
         timeout-minutes: 30
       - if: always()
         uses: actions/upload-artifact@v7

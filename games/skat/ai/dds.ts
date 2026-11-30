@@ -48,17 +48,9 @@ export const OBJ_TRICKS = 1;
 
 const SUIT_INDEX: Record<string, number> = { d: 0, h: 1, s: 2, c: 3 };
 const RANK_INDEX: Record<string, number> = { "7": 0, "8": 1, "9": 2, T: 3, J: 4, Q: 5, K: 6, A: 7 };
-const SUIT_LETTER = "dhsc";
-const RANK_LETTER = "789TJQKA";
 /** The solver's number of a card ("cJ" → 28). */
 export const cardIndex = (c: Card) => SUIT_INDEX[c[0]] * 8 + RANK_INDEX[c[1]];
-export const cardOf = (i: number): Card => SUIT_LETTER[i >> 3] + RANK_LETTER[i & 7];
 export const maskOf = (cards: Card[]) => cards.reduce((m, c) => m | (1 << cardIndex(c)), 0);
-export const cardsOf = (m: number): Card[] => {
-  const out: Card[] = [];
-  for (let x = m; x; x &= x - 1) out.push(cardOf(lsb(x)));
-  return out;
-};
 /** The solver's number of a game. */
 export const gameIndex = (g: GameType) => (g === "grand" ? GRAND : g === "null" ? NULLG : SUIT_INDEX[g]);
 

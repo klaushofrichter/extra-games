@@ -35,16 +35,7 @@ PORT = 8096
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "e2ekey"
 T = TableCheck(BASE, KEY, OUT, "chess", CHECK)
-a, shot, check, phone, problems = T.a, T.shot, T.check, T.phone, T.problems
-
-
-def tap(board, selector):
-    """A tap where a finger would land: the middle of the element, through whatever lies on top."""
-    box = board.locator(selector).first.bounding_box()
-    if not box:
-        shot(board, "failed-tap")
-    assert box, f"{selector} is not on the board"
-    board.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+a, shot, check, phone, problems, tap = T.a, T.shot, T.check, T.phone, T.problems, T.tap
 
 
 def drag(board, frm, to, legal=False):
@@ -209,20 +200,7 @@ def main():
             shot(board, "board-middle")
 
             # The rules on the smallest phone: title, this table's settings, the illustration.
-            if ben.locator("#tab-table").count():
-                ben.locator("#tab-table").click()
-            ben.locator("[data-rules]").click()
-            ben.locator(".rules-modal .md h3").first.wait_for()
-            assert "Chess" in ben.inner_text(".rules-modal .rules-head h2")
-            assert ben.locator(".rules-settings tr").count() == 3, "the three settings at this table"
-            img = ben.locator(".rules-modal .md img")
-            img.scroll_into_view_if_needed()
-            wait(lambda: img.evaluate("i => i.complete && i.naturalWidth > 0"), 10, "the rules illustration")
-            shot(ben, "rules")
-            ben.locator(".rules-modal .rules-close").click()
-            ben.wait_for_selector(".rules-modal", state="detached")
-            if ben.locator("#tab-game").count():
-                ben.locator("#tab-game").click()
+            T.rules_sheet(ben, "Chess", 3, shot="rules")
 
             # The turn-around button turns every piece toward the north edge, and back.
             board.locator("#flip-button").click()
