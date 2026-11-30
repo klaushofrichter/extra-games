@@ -60,7 +60,7 @@ export function mount(root, ctx = {}) {
   const banner = box.querySelector(".mt-banner");
   const result = box.querySelector(".mt-result");
   let info = null, view = null;
-  let heldScale = null, round = 0, lastTurn = null, platesKey = "";
+  let heldScale = null, round = 0, lastTurn = null;
   let bg = { key: "", stop: () => {} };
   let music = null;
   let busyUntil = 0;
@@ -198,7 +198,7 @@ export function mount(root, ctx = {}) {
     }
   }
 
-  /** The platform's seat plates, redrawn only when what they show changes (so their animations keep running). */
+  /** The platform's seat plates; seatPlates rewrites them only when their markup changes, so their animations keep running. */
   function plates() {
     const active = view.phase === "playing" ? view.turn : undefined;
     const extra = (seat) => {
@@ -210,9 +210,6 @@ export function mount(root, ctx = {}) {
       // The board is shared: "Their turn" read wrong to the player whose turn it is (E-046), so the plate says "Now playing".
       return `${seat === active ? `<b class="mt-turn">Now playing</b> · ` : ""}${pl.tiles} ${pl.tiles === 1 ? "tile" : "tiles"}${score}`;
     };
-    const key = JSON.stringify([active, view.phase, !!view.last, view.players.map((x) => [x.seat, x.tiles, x.total]), info.players.map((x) => [x.seat, x.name, x.connected, x.color])]);
-    if (key === platesKey) return;
-    platesKey = key;
     seatPlates(box, info, (seat) => extra(seat), { active });
   }
 

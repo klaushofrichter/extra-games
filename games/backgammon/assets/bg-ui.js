@@ -1,4 +1,5 @@
-// Shared by Backgammon's board and phone: dice faces, notation in a player's own numbering, and the sounds.
+// Shared by Backgammon's board and phone: dice faces and their tumble, notation in a player's own numbering, and the
+// sounds.
 
 /** Pip positions on a 3 × 3 grid (0–8, row by row) for each face. */
 export const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -70,6 +71,30 @@ function tone(c, out, t, { from, to = from, dur, gain = 0.25, type = "sine" }) {
 }
 
 export const ROLL_MS = 1300;
+/**
+ * A roll's tumble, for the board and the phones: for ROLL_MS after `start()`, `rolling()` is true and every 90 ms the
+ * dice `dice()` finds show random faces (a look only: the roll itself comes from the rules), then `landed()` runs.
+ */
+export function makeTumble(dice, landed) {
+  let until = 0, timer = null;
+  const rolling = () => Date.now() < until;
+  return {
+    rolling,
+    start() {
+      until = Date.now() + ROLL_MS;
+      clearInterval(timer);
+      timer = setInterval(() => {
+        if (rolling()) {
+          for (const d of dice()) setFace(d, 1 + Math.floor(Math.random() * 6));
+          return;
+        }
+        clearInterval(timer);
+        landed();
+      }, 90);
+    },
+    stop: () => clearInterval(timer),
+  };
+}
 /** Two dice shaken in a cup and thrown on the board: rattles, then two landings. */
 export function rollSound(c, t, out) {
   [0, 0.04, 0.08, 0.13, 0.18, 0.24, 0.3].forEach((at, k) => noise(c, out, t + at, { freq: 1600 + ((k * 431) % 900), gain: 0.4, decay: 0.04 }));

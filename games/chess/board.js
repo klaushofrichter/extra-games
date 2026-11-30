@@ -3,7 +3,7 @@
 // captured, the last moves and what is going on (check, a draw offer). Moves are made here: tap a piece of
 // yours, then its square, or drag it there; a promotion asks which piece. The phones only show clocks and moves and offer a draw or
 // resignation.
-import { W, H, ROT, esc, html, ping, playerColor, playSound, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
+import { W, H, ROT, esc, html, localFrame, ping, playerColor, playSound, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
 import { badSound, clockLeft, clockText, materialEdge, movePairs, moveSound, pieceSvg, sourceTag } from "/games/chess/assets/pieces.js";
 
 const S = 92; // square size
@@ -282,22 +282,23 @@ export function mount(root, ctx) {
 
   // ----- drag and drop (E-035): a piece that may move follows the finger; dropped on a lit square it moves, anywhere
   // else it slides back with a "not a good move" sound. A tap without moving stays a tap (pick up, then tap a square).
-  let drag = null; // { id, from, el, start, startClient, moved }
+  let drag = null; // { id, from, el, frame, start, startClient, moved }
   let dropAt = null; // where a dropped piece lies, so its move starts there instead of sliding from its square again
-  /** A pointer's position in the board's own 1920 × 1080 coordinates, whatever the platform's turning and scaling. */
+  /**
+   * A pointer's position in the board's own 1920 × 1080 coordinates, whatever the platform's turning and scaling: its
+   * distance from the board's middle, taken into the board's frame by the board kit's `localFrame` (measured once per
+   * drag, since a drag moves only the piece).
+   */
   function toSurface(e) {
     const r = box.getBoundingClientRect();
-    const deg = ((info?.rotation ?? 0) % 360 + 360) % 360;
-    const a = (deg * Math.PI) / 180;
-    const dx = e.clientX - (r.left + r.width / 2);
-    const dy = e.clientY - (r.top + r.height / 2);
-    const scale = r.width / (deg % 180 === 0 ? W : H);
-    return { x: W / 2 + (dx * Math.cos(a) + dy * Math.sin(a)) / scale, y: H / 2 + (-dx * Math.sin(a) + dy * Math.cos(a)) / scale };
+    const d = (drag?.frame ?? localFrame(box))(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+    return { x: W / 2 + d.x, y: H / 2 + d.y };
   }
   const pieceAt = (sq) => pieces.querySelector(`.ch-pc[data-sq="${sq}"]`);
   function startDrag(e, from) {
     e.preventDefault(); // no text selection or native drag, which would cancel this one
-    drag = { id: e.pointerId, from, el: pieceAt(from), start: toSurface(e), startClient: { x: e.clientX, y: e.clientY }, moved: false };
+    drag = { id: e.pointerId, from, el: pieceAt(from), frame: localFrame(box), start: null, startClient: { x: e.clientX, y: e.clientY }, moved: false };
+    drag.start = toSurface(e);
     try {
       box.setPointerCapture(e.pointerId);
     } catch {

@@ -64,6 +64,14 @@ export function mount(root, ctx) {
     <div class="sk-panel" hidden></div></div>`;
   const box = root.querySelector(".sk-root");
   const $ = (s) => root.querySelector(s);
+  // Layers are rewritten only when their markup changes (as Chess's and Backgammon's boards do): an update that leaves a
+  // layer as it was doesn't rebuild its cards.
+  const drawn = new Map();
+  const put = (el, markup) => {
+    if (drawn.get(el) === markup) return;
+    drawn.set(el, markup);
+    el.innerHTML = markup;
+  };
   let view = null, info = null, gone = false, panelTimer = 0, panelKey = "", rot = 0;
   // Animations run one after another: a card's flight, a finished trick shown and then swept to its winner.
   let chain = Promise.resolve(), pending = 0;
@@ -137,12 +145,12 @@ export function mount(root, ctx) {
 
   function renderTrick() {
     const shown = [...(holding ?? []), ...(view?.trick ?? [])].filter((p) => !landing.has(p.card));
-    $(".sk-trick").innerHTML = shown
+    put($(".sk-trick"), shown
       .map((p) => {
         const q = trickPose(p.seat, p.card);
         return `<div class="sk-at" style="transform-origin:${CW / 2}px ${CH / 2}px;transform:translate(${q.x - CW / 2}px,${q.y - CH / 2}px) rotate(${q.angle}deg)">${cardFace(p.card, CW, CH, prefs())}</div>`;
       })
-      .join("");
+      .join(""));
   }
 
   function renderStacks() {
@@ -169,41 +177,41 @@ export function mount(root, ctx) {
       const p = skatByAt(a);
       html += `<div class="sk-at sk-stack sk-skat-by" style="transform:translate(${p.x}px,${p.y}px) rotate(${a.rot}deg)"><div style="transform-origin:${SW / 2}px ${SH / 2}px;transform:translate(${-SW / 2 - 6}px,${-SH / 2}px) rotate(-6deg)">${cardBack(SW, SH, prefs())}</div><div style="transform-origin:${SW / 2}px ${SH / 2}px;transform:translate(${-SW / 2 + 6}px,${-SH / 2}px) rotate(5deg)">${cardBack(SW, SH, prefs())}</div><i style="transform:translate(-50%,${-SH * 0.27 - 14}px)">Skat</i></div>`;
     }
-    $(".sk-stacks").innerHTML = html;
+    put($(".sk-stacks"), html);
   }
 
   function renderOpen() {
     const v = view;
     const cards = v.open;
-    if (!cards?.length || v.declarer === null || !at(v.declarer)) return void ($(".sk-open").innerHTML = "");
+    if (!cards?.length || v.declarer === null || !at(v.declarer)) return void put($(".sk-open"), "");
     const a = at(v.declarer);
     const step = 36, w = OW + step * (cards.length - 1);
     const p = fromSeat(a, 0, -250);
-    $(".sk-open").innerHTML = `<div class="sk-at" style="transform:translate(${p.x}px,${p.y}px) rotate(${a.rot}deg)">${cards
+    put($(".sk-open"), `<div class="sk-at" style="transform:translate(${p.x}px,${p.y}px) rotate(${a.rot}deg)">${cards
       .map((c, i) => `<div style="transform:translate(${-w / 2 + i * step}px,${-OH / 2}px)">${cardFace(c, OW, OH, prefs())}</div>`)
-      .join("")}<i class="sk-open-tag" style="transform:translate(-50%,${-OH / 2 - 30}px) ${upright(a.rot)}">Ouvert</i></div>`;
+      .join("")}<i class="sk-open-tag" style="transform:translate(-50%,${-OH / 2 - 30}px) ${upright(a.rot)}">Ouvert</i></div>`);
   }
 
   function renderMid() {
     const v = view;
     // The skat face down in the middle until the declarer decides; it faces the board's front.
     const show = v.phase === "bidding" || v.phase === "skat";
-    $(".sk-mid").innerHTML = show
+    put($(".sk-mid"), show
       ? `<div class="sk-at" style="transform:translate(${C.x}px,${C.y}px) rotate(${rot}deg)">
           <div style="transform-origin:${CW / 2}px ${CH / 2}px;transform:translate(${-CW / 2 - 30}px,${-CH / 2}px) rotate(-5deg)">${cardBack(CW, CH, prefs())}</div>
           <div style="transform-origin:${CW / 2}px ${CH / 2}px;transform:translate(${-CW / 2 + 30}px,${-CH / 2}px) rotate(4deg)">${cardBack(CW, CH, prefs())}</div>
           <i class="sk-mid-tag" style="transform:translate(-50%,${CH / 2 + 18}px)">Skat</i></div>`
-      : "";
+      : "");
   }
 
   /** What each player said in the bidding, in a bubble toward the middle from their plate. */
   function renderCalls() {
     const v = view;
-    if (v.phase !== "bidding" && v.phase !== "skat") return void ($(".sk-calls").innerHTML = "");
+    if (v.phase !== "bidding" && v.phase !== "skat") return void put($(".sk-calls"), "");
     const b = v.bidding;
     const last = {};
     for (const c of b?.calls ?? []) last[c.seat] = c.said;
-    $(".sk-calls").innerHTML = v.active
+    put($(".sk-calls"), v.active
       .map((seat) => {
         const a = at(seat);
         if (!a) return "";
@@ -216,7 +224,7 @@ export function mount(root, ctx) {
         const p = fromSeat(a, 0, -150);
         return `<div class="sk-at" style="transform:translate(${p.x}px,${p.y}px) rotate(${rot}deg)"><span class="sk-call ${passed ? "out" : ""} ${thinking ? "now" : ""}">${text || "…"}</span></div>`;
       })
-      .join("");
+      .join(""));
   }
   /** The value a "yes" held: the last number said before it. */
   function heldAt(b, seat) {
@@ -245,7 +253,7 @@ export function mount(root, ctx) {
       lines.push(`<div class="sk-dim">Bid ${v.bid}</div>`);
       if (v.phase === "playing") lines.push(`<div class="sk-dim">Trick ${Math.min(10, Math.floor(v.played.length / 3) + 1)} of 10</div>`);
     }
-    $(".sk-info-in").innerHTML = lines.join("");
+    put($(".sk-info-in"), lines.join(""));
     $(".sk-info-in").style.transform = `rotate(${rot}deg)`;
   }
 
@@ -343,7 +351,7 @@ export function mount(root, ctx) {
     const t = (info?.aiThinking ?? []).find((a) => a.seat === seat);
     if (!t) return "";
     const now = info.now ?? Date.now();
-    const total = Math.max(1000, (t.deadline ?? t.since + 20000) - t.since);
+    const total = Math.max(1000, t.deadline - t.since); // the platform always gives the deadline (games-service D-112)
     const gone = Math.max(0, Math.min(total, now - t.since));
     return `<span class="sk-think" style="--total:${total}ms;--gone:-${gone}ms"><b>Thinking</b><i></i></span>`;
   }

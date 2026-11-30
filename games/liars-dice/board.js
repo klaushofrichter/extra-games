@@ -2,7 +2,7 @@
 // every cup laid open with the dice that count lit up. Seat plates show how many dice each player has left.
 // The cups themselves never appear here while bidding: the board only gets the public view.
 import { esc, html, ping, playerColor, playSound, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
-import { bidText, counts, die, revealSound, shakeSound } from "/games/liars-dice/assets/dice.js";
+import { bidText, clockBar, counts, die, revealSound, shakeSound } from "/games/liars-dice/assets/dice.js";
 
 export function mount(root, ctx) {
   useStyles("/games/liars-dice/board.css");
@@ -23,15 +23,7 @@ export function mount(root, ctx) {
 
   const name = (seat) => view?.players.find((p) => p.seat === seat)?.name ?? "?";
 
-  const clock = () => {
-    const el = center.querySelector(".ld-clock");
-    const ms = view?.phase === "bidding" && view.turnMs ? remainingMs(info, "turn") : null;
-    if (ms === null) return void (el.innerHTML = "");
-    const s = Math.ceil(ms / 1000);
-    const frac = Math.max(0, Math.min(1, ms / view.turnMs));
-    const color = s <= 5 ? "var(--ruby, #e8735f)" : "var(--brass)";
-    el.innerHTML = `<div class="ld-bar"><div style="width:${(frac * 100).toFixed(1)}%;background:${color}"></div></div><span style="color:${color}">${s} s</span>`;
-  };
+  const clock = () => clockBar(center.querySelector(".ld-clock"), view?.phase === "bidding" && view.turnMs ? remainingMs(info, "turn") : null, view?.turnMs);
   // After a call (E-054): Next round on the board, and a bar running down to it when the wait has a limit.
   const next = () => {
     const el = center.querySelector(".ld-next");

@@ -184,13 +184,6 @@ export function contractName(c: Pick<Contract, "game" | "hand" | "ouvert" | "sch
   return parts.join(" ");
 }
 
-/** The highest value a declarer may still reach with a game, for a quick check before declaring (Suit, Grand). */
-export function maxValue(game: Exclude<GameType, "null">, cards: Card[], hand: boolean, schneider: boolean, schwarz: boolean, ouvert: boolean): number {
-  const m = matadors(cards, game).n;
-  const level = 1 + m + (hand ? 1 : 0) + 1 + (schneider || schwarz || ouvert ? 1 : 0) + 1 + (schwarz || ouvert ? 1 : 0) + (ouvert ? 1 : 0);
-  return BASE[game] * level;
-}
-
 // ---------- what a seat sees (the AI reads this, never the state) ----------
 
 export type Phase = "bidding" | "skat" | "declare" | "playing" | "result" | "over";

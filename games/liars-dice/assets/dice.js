@@ -33,6 +33,38 @@ export function bidText(b) {
   return `${b.quantity < 7 ? NAMES[b.quantity] ?? b.quantity : b.quantity} ${b.quantity === 1 ? NAMES[b.face] : PLURAL[b.face]}`;
 }
 
+/**
+ * The turn's countdown in `el`, on the board and the phones: a bar running down and the seconds left, red in the last
+ * five. `ms` is what is left (null: no countdown, and `el` is emptied), `total` the turn's length. On a phone `label`
+ * says what happens at zero, in a line above the bar beside the seconds; the board has none. The markup is drawn once
+ * (and again only when the label changes); each tick moves only the bar, the colour and the seconds.
+ */
+export function clockBar(el, ms, total, label) {
+  if (ms === null) {
+    if (el.dataset.clock !== undefined) {
+      el.innerHTML = "";
+      delete el.dataset.clock;
+    }
+    return;
+  }
+  const shape = label ?? "";
+  if (el.dataset.clock !== shape || !el.firstChild) {
+    el.dataset.clock = shape;
+    el.innerHTML =
+      label === undefined
+        ? `<div class="ld-bar"><div></div></div><span class="ld-secs"></span>`
+        : `<div class="muted" style="display:flex;justify-content:space-between;font-size:.8em;margin-top:4px"><span>${label}</span><span class="ld-secs" style="font-family:var(--mono)"></span></div>
+      <div class="ld-bar"><div></div></div>`;
+  }
+  const s = Math.ceil(ms / 1000);
+  const color = s <= 5 ? "var(--ruby, #e8735f)" : "var(--brass)";
+  const bar = el.querySelector(".ld-bar > div"), secs = el.querySelector(".ld-secs");
+  bar.style.width = `${(100 * Math.max(0, Math.min(1, ms / total))).toFixed(1)}%`;
+  bar.style.background = color;
+  secs.style.color = color;
+  secs.textContent = `${s} s`;
+}
+
 // Sound effects (games-service D-092), synthesised with the board kit's ping(): no audio files.
 /** Dice rattling in cups. */
 export function shakeSound(ctx, t, out, ping) {

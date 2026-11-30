@@ -1,6 +1,7 @@
 // Skat's AI players (E-056, E-057): over many seeded deals they only ever send moves the rules accept, in every phase; they
 // get nothing but the seat's view; the same view gives the same move; and their choices make sense for clear hands.
 // Long comparisons between agents live in scripts/skat-bench.ts, not here.
+import { createRng } from "@game-table/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { AGENTS, bidLimit, declareHand, declareWithSkat, nullRisk, plans, wantsHand } from "../games/skat/ai/agent.ts";
 import { cardScores, EXPERT, strong, strongLimit, TUNING, valueHand } from "../games/skat/ai/pimc.ts";
@@ -107,16 +108,7 @@ describe("the AI's choices", () => {
 
 /** A seeded random stream for an agent. */
 function seeded(seed: number) {
-  let a = seed >>> 0;
-  return {
-    random() {
-      a = (a + 0x6d2b79f5) >>> 0;
-      let t = a;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    },
-  };
+  return { random: createRng(seed) };
 }
 
 /** A legal play history of `played` (three hands' cards, forehand leading) that ends with the declarer to lead. */

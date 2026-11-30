@@ -12,6 +12,7 @@
 // draws its deals from the AI's ctx.random(); valuing a hand in the bidding draws them from a stream seeded by the hand
 // and its position (a function of the view), so the value is the same at every bid of that hand and is kept in a
 // small cache. Work is bounded by fixed sample counts and node limits, never by the clock.
+import { createRng } from "@game-table/sdk";
 import {
   BASE,
   BID_VALUES,
@@ -30,7 +31,7 @@ import {
   type GameType,
   type SeatView,
 } from "../skat.ts";
-import { AGENTS, bestNullDiscard, bidLimit, grandStrength, nullRisk, suitStrength, type Agent, type AgentContext, type Intent } from "./agent.ts";
+import { AGENTS, bestNullDiscard, bidLimit, nullRisk, strengthOf, thresholdOf, type Agent, type AgentContext, type Intent } from "./agent.ts";
 import { cardIndex, gameIndex, maskOf, NodeLimit, OBJ_POINTS, OBJ_TRICKS, Solver, type Position } from "./dds.ts";
 
 type Trumpish = Exclude<GameType, "null">;
@@ -113,17 +114,6 @@ export const EXPERT: Tuning = {
 
 // ---------- random numbers ----------
 
-/** mulberry32, for the streams seeded from a hand. */
-function rngFrom(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 function hashOf(text: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
@@ -407,7 +397,8 @@ export function expected(o: Option, bid: number): number {
   return sum / Math.max(1, o.wins.length);
 }
 
-const strengthOf = (cards: Card[], g: Trumpish) => (g === "grand" ? grandStrength(cards) - 8.5 : suitStrength(cards, g) - 7);
+/** How far a hand's strength for `g` is above what the basic player needs to play it (agent.ts's thresholds). */
+const marginOf = (cards: Card[], g: Trumpish) => strengthOf(cards, g) - thresholdOf(g);
 
 /** The two cards to put away for a game (no jacks; points put away count, trumps put away are lost). */
 export function discardFor(twelve: Card[], g: GameType, limit = 1): Card[][] {
@@ -418,7 +409,7 @@ export function discardFor(twelve: Card[], g: GameType, limit = 1): Card[][] {
       const away = [twelve[i], twelve[j]];
       if (away.some((c) => rankOf(c) === "J")) continue;
       const rest = twelve.filter((_, x) => x !== i && x !== j);
-      found.push({ away, score: strengthOf(rest, g) + cardPoints(away) * 0.04 - away.filter((c) => isTrump(c, g)).length * 0.5 });
+      found.push({ away, score: marginOf(rest, g) + cardPoints(away) * 0.04 - away.filter((c) => isTrump(c, g)).length * 0.5 });
     }
   found.sort((a, b) => b.score - a.score);
   return found.slice(0, limit).map((f) => f.away);
@@ -477,9 +468,9 @@ export function valueHand(hand: Card[], me: number, t: Tuning = TUNING): Option[
   const slot = `${t.bidSamples}/${t.bidNodes}/${t.bidGames}:${key}`;
   const hit = cache.get(slot);
   if (hit) return hit;
-  const random = rngFrom(hashOf(key));
+  const random = createRng(hashOf(key)); // the SDK's mulberry32, for the streams seeded from a hand
   const deals = biddingDeals(hand, t.bidSamples, random);
-  const ranked = TRUMP_GAMES.map((g) => ({ g, m: strengthOf(hand, g) })).sort((a, b) => b.m - a.m);
+  const ranked = TRUMP_GAMES.map((g) => ({ g, m: marginOf(hand, g) })).sort((a, b) => b.m - a.m);
   const options: Option[] = [];
   solver.reset();
   startBudget(t);
@@ -584,7 +575,7 @@ export function strongDeclareWithSkat(v: SeatView, random: () => number, t: Tuni
   const deals = declarerDeals(v, t.declareSamples, random);
   const candidates: Option[] = [];
   const ranked = TRUMP_GAMES.map((g) => ({ g, away: discardFor(twelve, g, Math.max(3, t.declareAway)) }))
-    .map((x) => ({ ...x, m: strengthOf(twelve.filter((c) => !x.away[0].includes(c)), x.g) }))
+    .map((x) => ({ ...x, m: marginOf(twelve.filter((c) => !x.away[0].includes(c)), x.g) }))
     .sort((a, b) => b.m - a.m);
   solver.reset();
   startBudget(t);
@@ -641,7 +632,7 @@ export function strongDeclareHand(v: SeatView, random: () => number, t: Tuning =
   const me = v.active.indexOf(v.seat!);
   const bid = v.bid;
   const deals = declarerDeals(v, t.declareSamples, random);
-  const ranked = TRUMP_GAMES.map((g) => ({ g, m: strengthOf(hand, g) })).sort((a, b) => b.m - a.m);
+  const ranked = TRUMP_GAMES.map((g) => ({ g, m: marginOf(hand, g) })).sort((a, b) => b.m - a.m);
   const candidates: Option[] = [];
   const nodes = t.bidNodes;
   solver.reset();
