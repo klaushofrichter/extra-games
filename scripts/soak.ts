@@ -1,9 +1,10 @@
 // Soak: many AI-only games per game, player count and play style, through games-service's own simulation loop and
 // with `@game-table/sdk` resolved by the host's import hook, exactly as on a table. Checks that every game finishes,
 // replays to the same state, (Liar's Dice) loses exactly one die per round, and (Backgammon) is won at the match
-// length. A number option (Chess's Elo) plays its two weakest levels against each other, which are quick, and a few
-// games between club levels.
-// Usage: node scripts/soak.ts [gamesPerConfig]
+// length. Chess plays by its Elo option (read by key: its first option is the engine): most games between its two
+// weakest levels, which are quick, and a few between club levels.
+// Usage: node scripts/soak.ts [gamesPerConfig]; SOAK_GAMES="chess skat" soaks only those games (CI on a pull request
+// into main: the games it changes, E-067).
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,6 +19,8 @@ const perConfig = Number(process.argv[2] ?? 100);
 // How long a configuration (one game, player count and style mix) may take (E-059): SOAK_GAME_S per game, 10 s by
 // default; Chess's own engine needs about 4 s a game, everything else well under one.
 const perGameMs = Number(process.env.SOAK_GAME_S ?? 10) * 1000;
+const only = (process.env.SOAK_GAMES ?? "all").trim();
+const wanted = only === "all" || only === "" ? null : new Set(only.split(/[\s,]+/));
 const games = await loadGames(join(import.meta.dirname, "..", "games"));
 if (!games.size) {
   console.error("no game loaded");
@@ -28,12 +31,13 @@ const logs = new LogStore(tmp);
 let failures = 0;
 
 for (const g of games.values()) {
-  if (!g.manifest.simulation.supported) continue;
-  const option = g.manifest.ai.options[0];
-  const numeric = option && option.values === undefined && typeof option.min === "number";
-  const runs: { styles: (string | number | undefined)[]; games: number; slow?: boolean; budget?: number }[] = numeric
+  if (!g.manifest.simulation.supported || (wanted && !wanted.has(g.manifest.id))) continue;
+  // The option the soak varies: Chess's Elo (a number, by key), otherwise the game's first option (a play style).
+  const elo = g.manifest.ai.options.find((o) => o.key === "elo" && o.values === undefined && typeof o.min === "number");
+  const option = elo ?? g.manifest.ai.options[0];
+  const runs: { styles: (string | number | undefined)[]; games: number; slow?: boolean; budget?: number }[] = elo
     ? [
-        { styles: [option.min!, option.min! + 2 * (option.step ?? 100)], games: perConfig },
+        { styles: [elo.min!, elo.min! + 2 * (elo.step ?? 100)], games: perConfig },
         { styles: [1200, 1600], games: Math.max(1, Math.ceil(perConfig / 50)) },
       ]
     : soakRuns(g.manifest.id, option?.values ?? [undefined], perConfig);
