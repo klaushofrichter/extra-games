@@ -1154,3 +1154,11 @@ Records are history: an older record is not edited when a newer one changes it. 
   first draft of the Skat change had lost); the unit tests, the typecheck, `soak 200` and every browser check pass.
   Left as they were: anything that would change a State, Backgammon's plans kept over a turn, the stand-in code.
 
+
+- **E-069 · 2026-11-30 · Claude** — **Last Card's browser check drags a card by its middle.** The check failed now and
+  then at "the line does not light up with a card above it" (#144's e2e; Cluster asked for the cause, not a re-run). The
+  phone lights the release line when the dragged card's middle is above it (the kit's sling); the check moved the point
+  where it held the card to just above the line, and when a neighbour covered the card's middle it held the card higher
+  up, so the middle stayed below the line. The drag now moves the card by the distance its middle needs and asserts the
+  middle is above the line; the check holds the card in its upper part where it can, so this case runs every time.
+  *Implementation (Claude):* `scripts/e2e/last_card.py` (`release_above_line`). No game change.
