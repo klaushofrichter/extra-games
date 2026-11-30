@@ -4,13 +4,14 @@
 // beside the plates, an Ouvert declarer's cards open by their plate. A panel in the board's top-left corner (facing
 // the board's front) says the hand, the bidding and the game. After each game a result with the skat, the points and
 // the list's entries, and Next hand (games-service D-136, E-054's way); at the end the whole list.
-import { esc, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
+import { esc, playSound, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
+import { SOUNDS } from "/games/skat/assets/sounds.js";
 import { BACKS, COLOURS, DESIGNS, cardBack, look, cardFace, gameLabel, matadorText } from "/games/skat/assets/cards.js";
 
-const CW = 120, CH = 180;
+const CW = 160, CH = 240; // E-061: larger, for a table seen from its sides
 const C = { x: 960, y: 540 };
-const SW = 54, SH = 81; // a stack of tricks
+const SW = CW, SH = CH; // a stack of tricks: the same cards as in the trick (E-061)
 const OW = 60, OH = 90; // an Ouvert hand's cards
 
 /** A point `lx` along and `ly` into the board (negative: toward the middle) from a seat's plate, on the board. */
@@ -64,9 +65,9 @@ export function mount(root, ctx) {
     const a = at(seat);
     if (!a) return { x: C.x, y: C.y, angle: facing(null) + tilt(card) };
     const r = (a.rot * Math.PI) / 180;
-    return { x: C.x - 92 * Math.sin(r), y: C.y + 92 * Math.cos(r), angle: a.rot + tilt(card) };
+    return { x: C.x - 125 * Math.sin(r), y: C.y + 125 * Math.cos(r), angle: a.rot + tilt(card) };
   }
-  const stackAt = (seat) => (at(seat) ? fromSeat(at(seat), 218, -6) : C);
+  const stackAt = (seat) => (at(seat) ? fromSeat(at(seat), 235, -(CH / 2 - 40)) : C);
 
   function renderTrick() {
     const shown = [...(holding ?? []), ...(view?.trick ?? [])].filter((p) => !landing.has(p.card));
@@ -92,7 +93,7 @@ export function mount(root, ctx) {
     // The skat lies by the declarer while the game is played (put away, or untouched in a Hand game).
     if (v.phase === "playing" && v.declarer !== null && at(v.declarer)) {
       const a = at(v.declarer);
-      const p = fromSeat(a, 300, -6);
+      const p = fromSeat(a, -235, -(CH / 2 - 40)); // the other side of the plate from the tricks
       html += `<div class="sk-at sk-stack sk-skat-by" style="transform:translate(${p.x}px,${p.y}px) rotate(${a.rot}deg)"><div style="transform:translate(${-SW / 2 - 8}px,${-SH / 2}px) rotate(-8deg)">${cardBack(SW, SH, prefs())}</div><div style="transform:translate(${-SW / 2 + 8}px,${-SH / 2}px) rotate(7deg)">${cardBack(SW, SH, prefs())}</div><i>Skat</i></div>`;
     }
     $(".sk-stacks").innerHTML = html;
@@ -277,12 +278,17 @@ export function mount(root, ctx) {
     renderPanel();
   }
 
+  // The table's sounds (E-062), through the platform's sound setting and volume.
+  const sound = (name) => playSound(info, `skat-${name}`, SOUNDS[name]);
+
   function played(e) {
     landing.add(e.card);
     queue(async () => {
+      sound("throw");
       await sling.fly(e.seat, { id: e.card, item: e.card, to: trickPose(e.seat, e.card) });
       landing.delete(e.card);
       renderTrick();
+      sound("land");
     });
   }
   function trickDone(e) {
@@ -297,6 +303,7 @@ export function mount(root, ctx) {
       const cards = holding ?? [];
       holding = null;
       renderTrick();
+      sound("gather");
       await Promise.all(cards.map((p, i) => wait(i * 60).then(() => sling.flight(cardFace(p.card, CW, CH, prefs()), trickPose(p.seat, p.card), { x: to.x, y: to.y, angle: rot, scale: SW / CW }))));
     });
   }
@@ -311,7 +318,12 @@ export function mount(root, ctx) {
       for (const e of events) {
         if (e.name === "played") played(e.data);
         else if (e.name === "trick") trickDone(e.data);
-        else if (e.name === "deal") holding = null;
+        else if (e.name === "deal") (holding = null, sound("deal"));
+        else if (e.name === "call") sound(e.data.said === "pass" ? "pass" : "bid");
+        else if (e.name === "declared") sound(e.data.contract?.game === "grand" ? "declaredGrand" : "declared");
+        else if (e.name === "passedIn") sound("passedIn");
+        else if (e.name === "result" && !e.data.passedIn) queue(async () => sound(e.data.won ? "handWon" : "handLost"));
+        else if (e.name === "won") queue(async () => (await wait(900), sound("gameOver")));
       }
       render();
     },

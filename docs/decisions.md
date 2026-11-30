@@ -906,3 +906,20 @@ Records are history: an older record is not edited when a newer one changes it. 
   - **The soak and the strong AI (E-057, E-059):** two strong players take about 20 s a game, so 200 soak games each
     for 3 and 4 players would run for hours. The soak plays basic players in every game and the strong one in a few
     (`soakRuns()`: 1 in 50, at least one, as for Chess's club levels), with six times the time budget per game.
+- **E-060 · 2026-11-29 · Klaus** — **Skat: a short game of 3 hands.** Klaus, through Cluster: Skat "should allow a short
+  game of 3 hands", selectable when the game is chosen. *Hands to play* offers 3 beside 12, 18, 24 and 36; the
+  default stays 12. Nothing else changes: the list, the scoring and the board's "Hand 1 of 3" follow the setting.
+  With four players, three hands means one player doesn't deal. Check: `tests/skat.test.ts` (a 3-hand game with
+  three and four players ends after three hands and replays).
+- **E-061 · 2026-11-29 · Klaus** — **Skat: larger cards on the board, and the trick stacks in the same size.** "The cards
+  on the board can be larger … and the stack of cards for the player should have the same size cards." The trick's
+  cards grow from 120 × 180 to 160 × 240 and lie 125 from the middle (was 92); a player's won tricks are a stack of
+  the same cards beside the plate (was 54 × 81), drawn into the board so they stay whole; the skat by the declarer
+  moves to the other side of the plate so the two stacks don't meet. Check: `scripts/e2e/skat.py`.
+- **E-062 · 2026-11-29 · Klaus** — **Skat: sound effects.** "We also need sound effects." Made with Web Audio when they
+  play, like Last Card's (E-023): no files, no music, through the platform's sound setting and volume. The deal (a
+  riffle and three slides), a bid or "yes" (a knock) and a pass (a lower one), the announced game (a rising chime,
+  fuller for a Grand), a card thrown and landing in the trick, the trick swept to its winner, the hand won or lost
+  (a rising or falling phrase), a hand passed in (two soft notes), and the end of the list (a short fanfare).
+  *Implementation (Claude):* `games/skat/assets/sounds.js`, played from the board's events. Check:
+  `scripts/e2e/skat.py` asserts the board played them.
