@@ -988,7 +988,8 @@ Records are history: an older record is not edited when a newer one changes it. 
     facing their players (E-056); the text turns to the board's facing (`info.frontEdge`): the corner panel, the result
     and the list in the middle (now at most 760 × 770, so turned sideways they still cover no plate), the bidding
     bubbles and the "Skat" and "Ouvert" labels. The seat plates are the platform's and face their players. The count on
-    a stack faces its player like the stack (request 9 places it on the pile).
+    a stack faces its player like the stack (request 9 places it on the pile); Klaus, 30 Nov: "The stack size number
+    can face the player regardless of orientation".
   - **The skat by the declarer:** beside a north or south plate as before (the other side from the tricks); by an east
     or west plate between the plate and the trick, clear of the corner panel.
   - **Stacks** hold one card per trick (up to ten), each a few pixels off and a few degrees askew, fixed by the seat and
@@ -1068,7 +1069,8 @@ Records are history: an older record is not edited when a newer one changes it. 
     would have had a hand worth bidding. On seed 5's 432 hands, expert − strong was +10.6 SF per hand without them,
     +6.6 with the second stage, +6.2 with both: no gain for the time, so neither is in.
   - **The default**: the expert is ahead in every run (+3.7 to +10.6 SF per hand) and its worst case (about 5 s on the
-    game PC) is within the 10 s aimed at; making it the default is Klaus's call. Strong stays the default for now.
+    game PC) is within the 10 s aimed at; Klaus, 30 Nov: "Strong is ok for
+    default." Strong stays the default.
   - **The soak** (E-059): the expert plays one game per player count, beside basic and strong, with 15 times the
     time budget per game (`SLOWEST` in `scripts/soak-styles.ts`, the run's `budget` in `scripts/soak.ts`).
   *Implementation (Claude):* `EXPERT`, `pimcAgent`, `playBudget`/`bidBudget` and the other knobs in
