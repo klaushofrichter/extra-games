@@ -1154,3 +1154,23 @@ Records are history: an older record is not edited when a newer one changes it. 
   first draft of the Skat change had lost); the unit tests, the typecheck, `soak 200` and every browser check pass.
   Left as they were: anything that would change a State, Backgammon's plans kept over a turn, the stand-in code.
 
+
+- **E-069 · 2026-11-30 · Claude** — **Last Card's browser check drags a card by its middle.** The check failed now and
+  then at "the line does not light up with a card above it" (#144's e2e; Cluster asked for the cause, not a re-run). The
+  phone lights the release line when the dragged card's middle is above it (the kit's sling); the check moved the point
+  where it held the card to just above the line, and when a neighbour covered the card's middle it held the card higher
+  up, so the middle stayed below the line. The drag now moves the card by the distance its middle needs and asserts the
+  middle is above the line; the check holds the card in its upper part where it can, so this case runs every time.
+  *Implementation (Claude):* `scripts/e2e/last_card.py` (`release_above_line`). No game change.
+- **E-070 · 2026-11-30 · Klaus** — **Skat: the last hand's result shows like every other, then the final list.** Klaus
+  (through Cluster): "after the last hand, we see 'The list after X hands', but we do not see the summary of the last
+  hand. We should show the summary of the last hand just like at the end of the other hands, but the 'next hand' is
+  then 'Final result after X hands' instead of 'last hand'." After the last hand the rules stay in the result (phase
+  `result`, timer `next` as after any hand: the countdown of *Seconds before the next hand*, or with 0 until the button;
+  Pause and Resume as before); when it fires, the game ends with the final list (`won`). On the board the panel's
+  button reads **Final result after N hands** and the countdown "Final result in N s" (with 0: "Tap the button for the
+  final result"); a move then is refused with "The final result is coming". *Implementation (Claude):*
+  `games/skat/rules.ts` (`finish`, `onTimer`), `board.js`, `deck.js` (a passed-in last hand). Checks:
+  `tests/skat.test.ts` (a 3-hand game: each result, the last one without the list, its button to the end, a refused
+  move, replay; a 1-hand game with a countdown), `scripts/e2e/skat.py` (a 1-hand game to its end: the result, the
+  button's words, no list before it, then the list).

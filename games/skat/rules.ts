@@ -325,13 +325,8 @@ function finish(s: State, entry: ListEntry, events: Events, ctx: GameContext): S
   ctx.clearTimer("turn");
   const list = [...s.list, entry];
   events.push({ name: "result", data: entry });
-  if (list.length >= s.handsToPlay) {
-    const best = Math.max(...s.order.map((x) => s.players[x].total));
-    const winners = s.order.filter((x) => s.players[x].total === best);
-    events.push({ name: "won", data: { winners } });
-    return { ...s, list, phase: "over", turn: null, winners };
-  }
   // The countdown to the next hand; with none (0) the timer holds until the board's Next hand (E-054's way, E-063).
+  // After the last hand too: its result shows like every other, and the countdown leads to the final list (E-070).
   ctx.setTimer("next", s.resultMs > 0 ? s.resultMs : HOLD_MS);
   return { ...s, list, phase: "result", turn: null, nextAt: s.resultMs > 0 ? ctx.now() + s.resultMs : null, paused: null };
 }
@@ -461,7 +456,7 @@ function onIntent(s: State, seat: number, intent: { name: string; payload?: unkn
   const d = s.deal;
   if (intent.name === "pause" || intent.name === "resume") return countdown(s, intent.name, ctx);
   if (!d.active.includes(seat)) return { reject: d.out === seat ? "You deal this hand and sit it out" : "You are not in this game" };
-  if (s.phase === "result") return { reject: "The next hand is coming" };
+  if (s.phase === "result") return { reject: s.list.length >= s.handsToPlay ? "The final result is coming" : "The next hand is coming" };
   switch (intent.name) {
     case "bid":
     case "hold":
@@ -528,6 +523,12 @@ export default defineGame<State>({
   onIntent,
 
   onTimer(s, id, ctx) {
+    if (id === "next" && s.phase === "result" && s.list.length >= s.handsToPlay) {
+      // The last hand's result has been shown: the final list (E-070).
+      const best = Math.max(...s.order.map((x) => s.players[x].total));
+      const winners = s.order.filter((x) => s.players[x].total === best);
+      return { state: { ...s, phase: "over", turn: null, nextAt: null, paused: null, winners }, events: [{ name: "won", data: { winners } }] };
+    }
     if (id === "next" && s.phase === "result") {
       const next = startDeal(s, s.deal.no + 1, ctx);
       return { state: next, events: [{ name: "deal", data: { no: next.deal.no, dealer: next.deal.dealer } }] };

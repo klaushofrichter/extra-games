@@ -121,16 +121,24 @@ def draw(d):
 
 
 def release_above_line(d, el):
-    """Drag a card until its middle is just above the release line under the status, and let go there (D-193)."""
+    """Drag a card until its middle is just above the release line under the status, and let go there (D-193).
+
+    The deck lights the line from the card's middle (the kit's sling), not from where the finger holds it. The finger
+    holds the card where no neighbour covers it, here deliberately in its upper part when it can (E-069): the drag
+    moves the card by the distance its middle needs, so a card held above its middle still ends with it above the
+    line. (Moving the finger's point to the line left the middle below it, and the check failed now and then.)"""
     b = el.bounding_box()
-    x, y = grab(el) or (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    x, y = grab(el, ys=(0.3, 0.15, 0.5, 0.7, 0.85)) or (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
     line = d.locator(".lcd-line").bounding_box()["y"]
+    dy = (line - 25) - (b["y"] + b["height"] / 2)  # the card's middle to 25 px above the line
     d.mouse.move(x, y)
     d.mouse.down()
     for i in range(1, 16):
-        d.mouse.move(x, y + (line - 25 - y) * i / 15)
+        d.mouse.move(x, y + dy * i / 15)
         time.sleep(0.02)
-    # The line lights up on the deck's next frame, not within the last move event (it failed in CI now and then).
+    middle = el.evaluate("e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; }")
+    assert middle < line, f"the dragged card's middle ({middle:.0f}) is not above the line ({line:.0f})"
+    # The line lights up on the deck's next frame, not within the last move event.
     wait(lambda: d.locator(".lcd.sling-armed").count() == 1, 2, "the line does not light up with a card above it")
     shot(d, f"deck-line-{d.label}")
     time.sleep(0.15)

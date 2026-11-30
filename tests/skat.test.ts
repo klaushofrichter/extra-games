@@ -511,6 +511,35 @@ describe("the settings and the countdown to the next hand (E-063)", () => {
     expect(rt.skipTimer("next")).toBe(true);
     expect(state().deal.no).toBe(2);
   });
+
+  it("shows the last hand's result like every other before the final list (E-070)", () => {
+    // Waiting for the board (0 s): the last result stays until its button, which leads to the list.
+    const { rt, state }: any = start(game, 3, { hands: "3", nextSeconds: 0 }, 5);
+    for (let hand = 1; hand <= 3; hand++) {
+      passIn(rt, state);
+      expect(state()).toMatchObject({ phase: "result", list: { length: hand } });
+      expect(rt.over).toBeFalsy();
+      if (hand < 3) expect(rt.skipTimer("next")).toBe(true);
+    }
+    const before = JSON.stringify(rt.state);
+    expect(rt.submit(0, { name: "bid", payload: { value: 18 } })).toMatchObject({ ok: false, reason: "The final result is coming" });
+    expect(JSON.stringify(rt.state)).toBe(before);
+    expect(rt.skipTimer("next")).toBe(true);
+    expect(state().phase).toBe("over");
+    expect(rt.over).toBeTruthy();
+    expect(replaysExactly(game, rt)).toBe(true);
+    // With a countdown: the last result shows for its seconds (Pause and Resume work as after any hand), then the list.
+    const t: any = start(game, 3, { hands: "1", nextSeconds: 20 }, 7);
+    passIn(t.rt, t.state);
+    expect(t.state()).toMatchObject({ phase: "result", list: { length: 1 } });
+    expect(t.rt.timerDeadlines().next - t.clock.now()).toBe(20000);
+    expect(t.rt.submit(0, { name: "pause" }, "board")).toEqual({ ok: true });
+    expect(t.rt.submit(0, { name: "resume" }, "board")).toEqual({ ok: true });
+    expect(t.state().phase).toBe("result");
+    t.clock.advance();
+    expect(t.state().phase).toBe("over");
+    expect(t.rt.over).toBeTruthy();
+  });
 });
 
 describe("the AI", () => {
