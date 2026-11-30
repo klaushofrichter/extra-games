@@ -1,12 +1,19 @@
 // Skat phone (E-056): your ten cards, sorted (trumps first once the game is known), and what you do now: bid or pass,
 // hold or pass, take the skat or play Hand, put two cards away and announce the game, and play a card by pushing it
 // up and off the top of the phone onto the board (games-service's sling, D-189), or letting go above the line under
-// the status (D-193). Cards you may play now lift; others bounce back with the reason.
+// the status (D-193). Cards you may play now lift; others bounce back with the reason. The hand fills the screen
+// under the buttons in up to four rows of large cards (E-063).
 import { esc, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
 import { BID_VALUES, SUIT_INK, SYMBOL, cardFace, gameLabel, isCard, look, matadorText, sortHand } from "/games/skat/assets/cards.js";
 
-const CW = 64, CH = 96;
+// The hand's grid (E-063): rows of cards in the hand's order, as large as the space under the buttons allows. Within a
+// row each card shows at least SHOW of its width beside the next; rows overlap only when they must, and then each shows
+// at least ROW_SHOW of its height above the next: the index in the top-left corner (rank and suit, about a quarter of
+// the height and a fifth of the width) always shows.
+const SHOW = 0.74, ROW_SHOW = 0.36, GAP = 6;
+const LIFT = 16; // room above the first row for a card that lifts
+const MAX_W = 132; // larger phones: no larger than this
 const GAMES = [
   { game: "c", label: "Clubs" },
   { game: "s", label: "Spades" },
@@ -25,7 +32,6 @@ export function mount(root, ctx) {
     <div class="skd-line"><span class="skd-hint">↑ Let go of a card above this line to play it</span></div>
     <div class="skd-actions"></div>
     <div class="skd-hand"></div>
-    <div class="skd-space"></div>
     <div class="card skd-result" hidden></div></div>`;
   const $ = (s) => root.querySelector(s);
   let view = null, info = null, pending = null, wasMyTurn = false, gone = false;
@@ -126,23 +132,34 @@ export function mount(root, ctx) {
   }
 
   // ---------- drawing ----------
-  /** Rows of overlapping cards, at least 30 px of each showing, right under the buttons (Last Card's E-050). */
+  /**
+   * The grid for n cards (E-063): 1 to 4 rows, whichever gives the widest card. A row of k cards in a width W needs
+   * w + (k − 1)·SHOW·w ≤ W; r rows in a height H need h + (r − 1)·(h + GAP) ≤ H, or, overlapping,
+   * h + (r − 1)·ROW_SHOW·h ≤ H, with h = 1.5·w. The first rows take the extra cards (10 in 3 rows: 4, 3, 3).
+   */
   function layout(n) {
-    const w = $(".skd-hand").clientWidth - 16;
-    const perMax = Math.max(1, Math.floor((w - CW) / 30) + 1);
-    const rows = Math.max(1, Math.ceil(n / perMax));
-    const per = Math.ceil(n / rows);
-    const gap = rows > 1 ? 46 : 0;
-    return {
-      rows,
-      gap,
-      at: Array.from({ length: n }, (_, i) => {
-        const r = Math.floor(i / per), j = i % per, k = Math.min(per, n - r * per);
-        const step = k > 1 ? Math.min(CW + 4, (w - CW) / (k - 1)) : 0;
-        const start = 8 + Math.max(0, (w - CW - step * (k - 1)) / 2);
-        return { left: start + j * step, bottom: 14 + (rows - 1 - r) * gap, z: i + 1 };
-      }),
-    };
+    const box = $(".skd-hand");
+    const W = Math.max(60, box.clientWidth - 8), H = Math.max(90, box.clientHeight - LIFT - 4);
+    let best = null;
+    for (let rows = 1; rows <= Math.min(4, Math.max(1, n)); rows++) {
+      const per = Math.ceil(n / rows);
+      const byW = W / (1 + (per - 1) * SHOW);
+      const byH = H / (1 + (rows - 1) * ROW_SHOW) / 1.5;
+      const w = Math.floor(Math.min(byW, byH, MAX_W));
+      if (!best || w > best.w) best = { rows, w };
+    }
+    const { rows, w } = best;
+    const h = Math.round(w * 1.5);
+    const rowStep = rows > 1 ? Math.min(h + GAP, (H - h) / (rows - 1)) : 0;
+    const base = Math.floor(n / rows), extra = n % rows;
+    const at = [];
+    for (let r = 0, i = 0; r < rows; r++) {
+      const k = base + (r < extra ? 1 : 0);
+      const step = k > 1 ? Math.min(w + GAP, (W - w) / (k - 1)) : 0;
+      const start = 4 + (W - w - step * (k - 1)) / 2;
+      for (let j = 0; j < k; j++, i++) at.push({ left: start + j * step, top: LIFT + r * rowStep, z: i + 1 });
+    }
+    return { w, h, at };
   }
 
   function render() {
@@ -169,11 +186,10 @@ export function mount(root, ctx) {
 
     const game = v.contract?.game ?? (v.phase === "declare" ? choice.game : null);
     const hand = sortHand(v.hand, game);
-    const { at: pos, rows, gap } = layout(hand.length);
-    $(".skd-hand").style.height = `${CH + 30 + (rows - 1) * gap}px`;
+    const { at: pos, w: cw, h: ch } = layout(hand.length);
     const box = $(".skd-hand");
     const have = new Map([...box.querySelectorAll(".skd-card")].map((el) => [el.dataset.card, el]));
-    const face = JSON.stringify(look(prefs()));
+    const face = `${JSON.stringify(look(prefs()))}:${cw}`;
     hand.forEach((c, i) => {
       let el = have.get(c);
       if (el) have.delete(c);
@@ -182,14 +198,14 @@ export function mount(root, ctx) {
         el.dataset.card = c;
         box.appendChild(el);
       }
-      if (el.dataset.face !== face) ((el.dataset.face = face), (el.innerHTML = cardFace(c, CW, CH, prefs())));
+      if (el.dataset.face !== face) ((el.dataset.face = face), (el.innerHTML = cardFace(c, cw, ch, prefs())));
       // Only cards that may be slung carry data-sling; while putting away, a tap marks a card instead.
       if (v.phase === "playing") el.dataset.sling = c;
       else delete el.dataset.sling;
       const ok = playing && v.legal.includes(c);
       const sel = v.phase === "declare" && away.includes(c);
       el.className = `skd-card ${ok ? "ok" : playing ? "no" : ""} ${sel ? "sel" : ""}`;
-      el.style.cssText = `left:${pos[i].left}px;bottom:${pos[i].bottom}px;z-index:${pos[i].z}`;
+      el.style.cssText = `left:${pos[i].left}px;top:${pos[i].top}px;width:${cw}px;height:${ch}px;z-index:${pos[i].z}`;
     });
     for (const el of have.values()) el.remove();
 
@@ -216,11 +232,11 @@ export function mount(root, ctx) {
     render();
   }
 
-  let lastW = 0;
+  let lastSize = "";
   const resized = new ResizeObserver(() => {
-    const w = $(".skd").clientWidth;
-    if (w === lastW || !view || sling.busy()) return;
-    lastW = w;
+    const size = `${$(".skd").clientWidth}x${$(".skd").clientHeight}`;
+    if (size === lastSize || !view || sling.busy()) return;
+    lastSize = size;
     render();
   });
   resized.observe($(".skd"));

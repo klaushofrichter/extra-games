@@ -54,17 +54,19 @@ The list shows every hand; after the last one the highest total wins. Tournament
 
 | Setting | Default | What it does |
 |---|---|---|
-| Hands to play | 12 | How many hands the list has: 3 (a short game), 12, 18, 24 or 36. |
+| Hands to play | 3 | How many hands the list has: 1 (to try things out), 3 (a short game), 6, 12, 18, 24 or 36. |
 | Seconds per turn (0 = no limit) | 0 | When time runs out, the table moves for you as an AI player would. |
+| Seconds before the next hand (0 = until Next hand) | 30 | How long the board shows a hand's result. **Pause** on the board stops the countdown and **Resume** goes on from the time left; **Next hand** deals at once. |
 | Seed for the deals (the same seed deals the same cards) | new each game | Type in a seed from a list's end to play the same deals again. The board shows it in its settings and under the final list. |
 
-On the board's settings: **Card design** (Berlin pattern, with Bube, Dame and König marked B, D, K; or English pattern, J, Q, K), **Suit colours** (classic, or the tournament's four colours: spades green, diamonds orange) and **Card back**. They change only the look.
+On the board's settings: **Card design** (Berlin pattern, with Bube, Dame and König marked B, D, K; or English pattern, J, Q, K), **Suit colours** (classic, or the tournament's four colours: spades green, diamonds orange) and **Card back** (classic, or Skylar Technology). They change only the look. The board can face any of its four edges with the arrows in its corners: the cards keep facing their players, and the words on the board turn to the edge it faces.
 
 ## AI players
 
 Each AI player has a **Play style**, shown and changed in the board's settings beside its name:
 
 - **Strong** (the default): before each decision it plays the hand out on many possible deals of the cards it cannot see, with every card open, and picks what works best (Monte Carlo with a double-dummy solver). It knows only what you would know in its seat: its cards, the cards played, who could not follow suit and what was bid.
+- **Expert**: the strong player thinking longer. It plays out about three times as many deals, searches each one further, and tries more games and more ways to put away the skat. It knows no more than the strong player, but plays it better; a move can take a few seconds (its seat plate shows "Thinking").
 - **Basic**: quick rules of thumb; easier to beat.
 
 ## Four players, awards and changing players

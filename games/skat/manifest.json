@@ -1,7 +1,7 @@
 {
   "id": "skat",
   "name": "Skat",
-  "version": "2026.11.29.3",
+  "version": "2026.11.29.5",
   "sdk": "^0.1",
   "description": "The German card game for three, by tournament rules: bid for the right to play alone, take the skat or play Hand, announce a suit, Grand or Null, and push your cards off your phone onto the board. {hands} hands on a Seeger-Fabian list; with four, the dealer sits out.",
   "players": {
@@ -26,14 +26,19 @@
       "key": "hands",
       "type": "enum",
       "values": [
+        "1",
         "3",
+        "6",
         "12",
         "18",
         "24",
         "36"
       ],
-      "default": "12",
-      "label": "Hands to play"
+      "default": "3",
+      "label": "Hands to play",
+      "hints": {
+        "1": "One hand, mostly for trying things out."
+      }
     },
     {
       "key": "turnSeconds",
@@ -43,6 +48,15 @@
       "step": 5,
       "default": 0,
       "label": "Seconds per turn (0 = no limit)"
+    },
+    {
+      "key": "nextSeconds",
+      "type": "int",
+      "min": 0,
+      "max": 120,
+      "step": 5,
+      "default": 30,
+      "label": "Seconds before the next hand (0 = until Next hand)"
     },
     {
       "key": "seed",
@@ -62,21 +76,24 @@
         "type": "enum",
         "values": [
           "basic",
-          "strong"
+          "strong",
+          "expert"
         ],
         "default": "strong",
         "label": "Play style",
         "labels": {
           "basic": "Basic",
-          "strong": "Strong"
+          "strong": "Strong",
+          "expert": "Expert"
         },
         "hints": {
           "basic": "Rules of thumb: quick and easy to read.",
-          "strong": "Plays out many possible deals with every card open and picks what works best (Monte Carlo with a double-dummy solver)."
+          "strong": "Plays out many possible deals with every card open and picks what works best (Monte Carlo with a double-dummy solver).",
+          "expert": "The strong player thinking longer: about three times the deals, searched further. A move can take a few seconds."
         }
       }
     ],
-    "notice": "The strong play style solves deals with a TypeScript port of skatdds, the double-dummy Skat solver by Henning Sperr (https://github.com/hsperr/skat-dds), under its MIT licence.",
+    "notice": "The strong and expert play styles solve deals with a TypeScript port of skatdds, the double-dummy Skat solver by Henning Sperr (https://github.com/hsperr/skat-dds), under its MIT licence.",
     "hostConfig": [],
     "timeoutSeconds": 20,
     "worker": true
@@ -89,6 +106,11 @@
   "skipTimers": [
     "next"
   ],
+  "boardIntents": [
+    "pause",
+    "resume"
+  ],
+  "facing": "any",
   "viewer": {
     "columns": [
       {

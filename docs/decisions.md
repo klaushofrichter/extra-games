@@ -19,6 +19,8 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-023 | E-024, E-025 | Last Card: hands on the board, direction arrows |
 | E-024 | E-025 | Last Card: fan placement and counts |
 | E-056 | E-057 | Skat: a strong AI player beside the heuristic one, and the default play style |
+| E-056, E-060, E-061 | E-063 | Skat: the default number of hands (3), the board faced from any edge, the card sizes, the pause after a hand |
+| E-059 | E-064 | The soak plays the slowest styles (Skat's expert) in one game per player count |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -923,3 +925,155 @@ Records are history: an older record is not edited when a newer one changes it. 
   (a rising or falling phrase), a hand passed in (two soft notes), and the end of the list (a short fanfare).
   *Implementation (Claude):* `games/skat/assets/sounds.js`, played from the board's events. Check:
   `scripts/e2e/skat.py` asserts the board played them.
+
+## Skat: the phone's hand, the board from four sides, the pause after a hand (30 Nov 2026)
+
+- **E-063 · 2026-11-30 · Klaus** — **Skat: larger cards on phone and board, the board played from all four edges, 1 to
+  36 hands, and a pause after each hand that can be stopped.** Klaus's requests, through the coordinating session:
+  1. *Phone:* "the cards on the deck (phone) are too small. Come up with another arrangement … on a comparatively small
+     phone, an iPhone X. I think we can place at least three rows, perhaps even four, and make the cards larger. You can
+     calculate the maximum number of cards that can be in someone's hand."
+  2. *Board cards:* "I think the cards on the Board can be even larger than they are right now".
+  3. *Corner panel:* "The announcer area on the board can also be larger, with larger font. It is OK to overlap with the
+     Skat."
+  4. *Facing:* "we should offer all four directions, similar to the traders game. We do not need to rotate or orient the
+     cards that are on the board, they should be readable regardless. But all text should rotate. We can … keep the
+     announcer/status area in one spot and just rotate the text orientation. The Lobby button can also stay where it is
+     and just rotate. Make sure that there is no overlap with the direction buttons".
+  5. *Hands to play:* 1 ("more for testing"), 3, 6, 12, 18, 24, 36; default 3.
+  6. *Next hand:* a setting for the delay before the next hand, 0 = wait for Next hand, default as before (30 s), and on
+     the board's result **Pause**, then **Resume**, with **Next hand** working right away.
+  7. *The skat by the declarer:* "the Skat could be placed for East and West between the player card and the stack in
+     the middle to avoid overlap with the announcer area. The Skat can be placed for South and North as it is."
+  8. *Card back:* the option "Ornament with S" reads **Skylar Technology**.
+  9. *Stacks:* "The number showing how many cards are in a stack should not be in the middle of the card's back, as the
+     Skylar logo is not visible. Show it larger and between the middle and the top. You should also spread the cards
+     like a fan or a random stack so that there is a visual clue about the number of cards — there is enough room. But
+     make sure it is still a stack."
+  10. *A back changed mid-game:* "when I am flinging a card, and the card back is partially visible, make sure to use
+      the selected back. I changed the back in the middle of the game, the stacks are correct, but the partially visible
+      card uses the previous back."
+  11. *Continuity:* "When a card is played, it slides from the player to the middle. But then it snaps to a predefined
+      position. … I suggest to have an area where the card can land, with variety and not always the same, and with
+      overlap of the three cards once all are played. But the cards should not snap to a place. When the cards go to the
+      stack we also want continuity."
+
+  What changed:
+  - **The phone's hand is a grid** of up to four rows under the buttons, in the hand's order (as sorted before), filling
+    the space down to the bottom. *The arithmetic:* a hand holds at most **12** cards (the declarer with the skat, before
+    putting two away), else 10, fewer as the tricks go; the dealer who sits out holds none. An iPhone X is 375 × 812 CSS
+    pixels, about 375 × 635 with Safari's bars; the game gets that height less the platform's tab bar (100dvh − 96 px,
+    about 540), and the status card, the release line and the buttons take 130 px (playing) to 290 px (announcing:
+    six games, the options, Announce), leaving about 410 to 250 px for the hand, 359 px wide. A card is 2 : 3 (h =
+    1.5 w); its index (rank over suit) sits in the top-left corner, about a fifth of the width and a quarter of the
+    height. In a row of k cards each shows at least 74 % of its width beside the next (a slight overlap that never
+    reaches the index): w ≤ W / (1 + 0.74 (k − 1)), so 4 in a row are 109 px wide at 375, 3 are 141, while 5 would be
+    88 and today's single row of 10 is 64 × 96. Rows stand apart when they fit and overlap only when they must, each
+    then showing at least 36 % of its height (the index and more): w ≤ H / (1.5 (1 + 0.36 (r − 1))) for r rows. The
+    phone takes whichever of 1 to 4 rows gives the widest card (at most 132 px wide on large phones), the first rows
+    taking the extra cards (10 → 4, 3, 3). Measured in the browser check: 375 × 635, ten cards in three rows 107 px
+    wide while bidding (123 px without buttons), twelve while announcing 91 px; 375 × 812, 132 px (the cap); 320 × 568,
+    ten 90–102 px, twelve while announcing 65 px (three rows of four under the game buttons). The sling and tapping two
+    cards to put away work as before; a card that may be played lifts 10 px, a card marked to put away lifts and glows
+    red.
+  - **The board's cards are 232 × 348** (were 160 × 240): the largest at which a trick card from the north and one from
+    the south lie between the north and south plates (with a badge on each), the stacks of tricks (the same size,
+    E-061) beside the plates, and the skat by the declarer clear of the trick, the plates, the corner panel and the
+    platform's corner arrows and buttons, in every facing.
+  - **The corner panel** is a square, 360 × 360, in the board's top-left corner (108 px from the left, clear of the
+    corner arrow; 14 px from the top), text 28 px (was 21), the hand's number 38 px. It stays in its place; its text
+    turns about the square's centre to the board's facing.
+  - **Facing any edge** (manifest `facing: "any"`, games-service D-227): the platform's corner arrows stay during the
+    game and turn it; there is no turn button, and the Lobby button sits beside its corner (the platform's). Cards keep
+    facing their players (E-056); the text turns to the board's facing (`info.frontEdge`): the corner panel, the result
+    and the list in the middle (now at most 760 × 770, so turned sideways they still cover no plate), the bidding
+    bubbles and the "Skat" and "Ouvert" labels. The seat plates are the platform's and face their players. The count on
+    a stack faces its player like the stack (request 9 places it on the pile).
+  - **The skat by the declarer:** beside a north or south plate as before (the other side from the tricks); by an east
+    or west plate between the plate and the trick, clear of the corner panel.
+  - **Stacks** hold one card per trick (up to ten), each a few pixels off and a few degrees askew, fixed by the seat and
+    the trick's number, so the pile shows its size and looks the same on every redraw; the count, larger (40 px), sits
+    between the middle and the top of the pile, clear of the back's medallion.
+  - **Continuity:** a played card lands on a spot of its own: toward its player, up to 22 px to either side, 15 px nearer
+    or farther and 9° askew, from a hash of the card and the hand's number (the same on every board and redraw), so a
+    trick's three cards overlap like cards thrown on a table. The flight ends exactly there and the trick is drawn
+    there. The snap Klaus saw came from the trick's turning point, still that of the 120 × 180 cards of E-056 after
+    E-061 made them larger; it is now the card's centre, as in the flight. A finished trick's cards fly from where they
+    lie to where the trick lies on the winner's pile, and the pile counts the trick once it has arrived. (The cards fly
+    face up and the pile shows backs, as before.)
+  - **The back mid-game:** the sling keeps what it drew while the card stays the same, so the board marks the cards it
+    hands the sling and draws them again when the look changes: a card held at a player's edge, or in flight, takes the
+    new back or design at once, without stopping its motion.
+  - **Settings:** *Hands to play* 1, 3, 6, 12, 18, 24 or 36, default **3** (E-060's default was 12); *Seconds before the
+    next hand* 0–120 in steps of 5, default 30 (today's), 0 = until Next hand (E-054's way: the timer `next` holds
+    `HOLD_MS`).
+  - **Pause and Resume** are board intents (`boardIntents: ["pause", "resume"]`), sent with `ctx.act` for a player at
+    the table (`info.controlSeats`; any seat of the game, the dealer sitting out too). Pause keeps the time left in the
+    state (from `ctx.now()`) and re-arms `next` with `HOLD_MS`, so the board's Next hand (`skipTimers`) still deals at
+    once; **Resume continues from the time left** (at least 5 s, so it never deals the instant it is tapped). Everything
+    goes through the rules and ctx timers, so replays are exact; refused (no countdown, paused already, running) they
+    leave the state as it was. With 0 there is no countdown and no Pause. A board without a person at the table (only
+    remote and AI players) has no seat to act for, so it shows no Pause; Next hand works as before (`boardControl`).
+  *Implementation (Claude):* `games/skat/` (`rules.ts` the setting, `countdown()`, `HOLD_MS`; `board.js`, `board.css`,
+  `deck.js`, `deck.css`, `manifest.json`, `how-to-play.md`, `assets/cards.js`). Checks: `tests/skat.test.ts` (the
+  settings and defaults, a 1-hand game ends and replays, pause/resume/next with the time left and replay, 0 = until
+  Next hand, refused pause and resume), `tests/host.test.ts` (the settings' ranges), `scripts/e2e/skat.py` (the hand
+  at 375 × 812, 375 × 635, 320 × 568 and 430 × 932 with 10 and 12 cards: every card inside the screen with its index
+  uncovered, no sideways scrolling; the board in all four facings with nothing over the platform's buttons, the plates
+  or the panel; a made-up mid-hand board with an east, west, north and south declarer in every facing, a badge on every
+  plate and piles of 1, 3 and 10 tricks on both backs; Pause, Resume and Next hand; the back changed while a card is
+  held at the edge; every played card drawn within 2.5 px of where its flight ended).
+
+## Skat: an expert AI player (30 Nov 2026)
+
+- **E-064 · 2026-11-30 · Klaus** — **Skat: an expert play style, the strong player thinking longer.** Klaus, on the
+  strong AI's thinking time: "15 sec are ok, but we would need a progress indicator" (done, E-058), and then: "yes,
+  build the expert style." *Play style* (`ai.options` `style`) offers **Expert** beside Strong and Basic; the default
+  stays **Strong** (see below).
+  - **What it is**: E-057's player with other knobs (`EXPERT` beside `TUNING` in `games/skat/ai/pimc.ts`;
+    `pimcAgent(id, tuning)` makes both). Deals per card decision 36 with ten cards in hand, then 42, 48, 66, 84, 96
+    and 120 (strong: 12 … 40), 4 drawn per deal kept before weighting by the bidding (3); 600,000 nodes per solve in
+    play (250,000); 40 deals to value a hand (16) with its best three trump games (two), 28 to announce (10), 120,000
+    nodes per solve there (60,000); after taking the skat three discards for each of the four best games on 6 deals,
+    the best three on all (strong: two for three on 3, the best two). Same bidding threshold (−70) and Hand margin.
+  - **Time, bounded by counts**: a node budget per decision keeps the worst case in reach: no further deal past
+    12 million nodes in a card decision, and past 15 million when valuing a hand or announcing a solve not yet started
+    counts half (strong: no budget, unchanged). Deterministic as before: no clock, the same view and random numbers
+    give the same move; it runs in the worker thread.
+  - **Calibration**: the solver does about 3 million nodes a second on both machines. Strong's slowest decision here
+    (Xeon 2.1 GHz, one job) was 994 ms for 2.9 million nodes, on the game PC (Ryzen 5 3501U) 974 ms: the two are about
+    as fast. The expert's slowest decision searched 13.9 million nodes: 4.7–5.2 s here with four benchmark jobs at
+    once, so about **5 s on the game PC** (the table waits 20 s, E-058; Klaus accepts 15 s). Expert, mean / p95 / max
+    in ms (1 expert, 2 strong, 4 jobs): bidding 301 / 1719 / 3957, announcing 1423 / 3085 / 4418, card play
+    153 / 919 / 4715 (strong in the same run: 37 / 288 / 1089, 261 / 535 / 856, 43 / 271 / 1594). About 3 s of
+    thinking per hand for one expert, so some 35 s more for a 12-hand game.
+  - **Benchmark** (`scripts/skat-bench.ts`, duplicate style, lists of 36 in all three rotations, 4 jobs; it now also
+    reports search nodes per decision):
+
+    | Seating | Seed, hands | Agent | SF per hand | Declares | Won | Avg bid |
+    |---|---|---|---:|---:|---:|---:|
+    | 1 expert, 2 strong | 7, 1,080 | expert | **25.7** | 33.2 % | 82.5 % | 23.2 |
+    | | | strong | 20.1 | 32.6 % | 77.1 % | 23.3 |
+    | 2 expert, 1 strong | 7, 1,080 | expert | **23.8** | 33.1 % | 79.6 % | 23.3 |
+    | | | strong | 20.1 | 32.4 % | 76.9 % | 23.4 |
+    | 1 expert, 2 strong | 5, 432 | expert | **29.6** | 33.1 % | 88.8 % | 22.6 |
+    | | | strong | 19.0 | 33.1 % | 77.6 % | 23.1 |
+
+    Passed in 1.6 %, 1.4 % and 0.7 %. As declarer (1 expert, seed 7): expert Suit 235 games 78.7 % won, Suit Hand 53
+    83.0 %, Grand 63 95.2 %; strong beside it Suit 76.0 %, Suit Hand 70.2 %, Grand 95.6 %. The expert wins more of
+    the same games (it bids the same: the threshold is unchanged), so the gain is in the play and the choice of game
+    and discard.
+  - **Tried and left out**: a second stage that plays the two best cards out on as many fresh deals again when they
+    are within a quarter of the deals of each other, and weighting deals down where a defender who passed at once
+    would have had a hand worth bidding. On seed 5's 432 hands, expert − strong was +10.6 SF per hand without them,
+    +6.6 with the second stage, +6.2 with both: no gain for the time, so neither is in.
+  - **The default**: the expert is ahead in every run (+3.7 to +10.6 SF per hand) and its worst case (about 5 s on the
+    game PC) is within the 10 s aimed at; making it the default is Klaus's call. Strong stays the default for now.
+  - **The soak** (E-059): the expert plays one game per player count, beside basic and strong, with 15 times the
+    time budget per game (`SLOWEST` in `scripts/soak-styles.ts`, the run's `budget` in `scripts/soak.ts`).
+  *Implementation (Claude):* `EXPERT`, `pimcAgent`, `playBudget`/`bidBudget` and the other knobs in
+  `games/skat/ai/pimc.ts`, `expert` in `AGENTS` (`ai/agent.ts`), the manifest's `ai` block, how-to-play's AI
+  players, `SKAT_EXPERT='{…}'` and search nodes in `scripts/skat-bench.ts`. Checks: `tests/skat-ai.test.ts` (the
+  expert's knobs are the strong ones or more; its moves always accepted in every phase beside strong and basic, at
+  three and four; the same move for the same view and numbers; drawing the last trump; a used-up node budget; a smoke
+  run of the benchmark), `tests/soak-styles.test.ts`.

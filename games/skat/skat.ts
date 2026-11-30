@@ -276,6 +276,8 @@ export interface SeatView {
   winners: number[];
   /** The pause after a game, for the board's countdown bar (0: until Next hand). */
   resultMs: number;
+  /** The countdown to the next hand stopped on the board (E-063): the time it had left, or null while it runs. */
+  paused?: number | null;
   /** The deals' seed: the same seed deals the same cards. */
   seed: number;
 }

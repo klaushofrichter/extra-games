@@ -19,7 +19,7 @@ export const COLOURS = {
 /** Card backs (images in cards/backs/). */
 export const BACKS = {
   classic: { label: "Classic", hint: "A blue ornamental lattice." },
-  skylar: { label: "Ornament with S", hint: "An ornament round the S mark." },
+  skylar: { label: "Skylar Technology", hint: "An ornament round the Skylar Technology S mark." },
 };
 /** Suit colours for symbols drawn outside the card art (game names, buttons); the same as on the cards. */
 export const SUIT_INK = {
