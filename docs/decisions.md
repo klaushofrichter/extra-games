@@ -1335,3 +1335,9 @@ Records are history: an older record is not edited when a newer one changes it. 
   `games/skat/assets/hint.js` (rebuilt), `scripts/soak.ts`; `tests/screens.test.ts`, `tests/skat.test.ts`,
   `tests/skat-ai.test.ts`, `scripts/e2e/`. **Versions:** Backgammon, Chess, Liar's Dice and Mexican Train 2026.11.30.3, Skat
   2026.11.30.8 (Last Card unchanged).
+- **E-074 · 2026-12-01 · Klaus** — **Skat: the Hint button sits evenly in the corner of the status box.** Klaus, with an
+  iPhone screenshot of the bidding: "The "hint" button is not well aligned in the box. It should have the same top
+  margin than right margin." The button stood 2 px from the top and 8 px from the right (4 px plus its 4 px padding);
+  now 8 px from both, with no padding, so the pill keeps the same space above it as to its right. The button stays at
+  least 40 × 64 px to tap. `scripts/e2e/skat.py` checks that the pill's top and right margins in the box differ by at
+  most 1 px.
