@@ -432,6 +432,11 @@ def hint_check(d):
     label = d.label
     btn = d.locator(".skd-hintbtn")
     wait(lambda: btn.is_visible(), 10, f"{label}: the Hint button in the bidding")
+    # The Hint pill stands as far from the status box's top as from its right edge (E-074).
+    gap = d.evaluate("""() => { const c = document.querySelector('.skd-status'), p = c.querySelector('.skd-hintbtn span');
+      const a = c.getBoundingClientRect(), b = p.getBoundingClientRect();
+      return [b.top - a.top - c.clientTop, a.right - c.clientLeft - b.right].map(Math.round); }""")
+    assert abs(gap[0] - gap[1]) <= 1, f"{label}: the Hint pill's top and right margins differ: {gap}"
     before = d.evaluate(HAND)
     btn.click()
     d.locator(".skd-help .skd-help-big").first.wait_for(timeout=10000)
