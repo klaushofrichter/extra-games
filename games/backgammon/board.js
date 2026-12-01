@@ -271,7 +271,7 @@ export function mount(root, ctx) {
     if (v.phase === "roll" || v.phase === "double") {
       // With auto-roll on, the dice roll by themselves (after the chance to double, E-032): the button says so, and a
       // tap still rolls at once.
-      const auto = !!v.options?.[v.turn]?.autoRoll;
+      const auto = v.options[v.turn].autoRoll;
       inner = rollHere
         ? `<button type="button" class="bg-roll" data-roll aria-label="${auto ? "Auto-roll: the dice roll by themselves, or tap to roll now" : "Roll the dice"}"><span class="bg-roll-dice">${dieHtml(0, { size: 56, cls: "blank" })}${dieHtml(0, { size: 56, cls: "blank" })}</span><span class="bg-roll-text">${auto ? "Auto-Roll" : "Tap to roll"}</span></button>`
         : `<div class="bg-wait">${v.phase === "double" ? "" : `${esc(nameOf(v.turn))} to roll`}</div>`;
@@ -323,22 +323,20 @@ export function mount(root, ctx) {
   function panelHtml(color) {
     const v = view;
     const seat = v.seats[color];
-    const away = v.standIn.includes(seat);
     const ai = (info.players ?? []).find((p) => p.seat === seat)?.kind === "ai";
     const control = !!ctx?.act && (info.controlSeats ?? []).includes(seat) && !v.result && !info.over;
     const mine = v.turn === color;
-    const showButtons = control && mine && (v.phase === "roll" || v.phase === "move") && !away;
+    const showButtons = control && mine && (v.phase === "roll" || v.phase === "move");
     // A double is answered here too (the board is open: whoever taps, it counts for this player).
-    const answerHere = control && !mine && v.phase === "double" && !away && !ai;
+    const answerHere = control && !mine && v.phase === "double" && !ai;
     let status = "";
     if (v.result) status = `<b>${esc(v.result.text)}</b>`;
     else if (info.over) status = "<b>The match has ended</b>";
     else if (v.phase === "gameOver") status = esc(gameLine(v.lastGame));
     else if (v.phase === "double") status = mine ? `You double to ${v.cube.value * 2}: waiting for ${esc(nameOf(color ^ 1))}` : `<b class="bg-alert">${esc(nameOf(color ^ 1))} doubles to ${v.cube.value * 2}</b>${answerHere ? "" : ": take or pass on your phone"}`;
-    else if (!mine) status = `<span class="muted">${esc(nameOf(color ^ 1))} ${v.phase === "roll" ? "to roll" : "is moving"}${v.standIn.includes(v.seats[color ^ 1]) ? " (stand-in)" : ""}</span>`;
-    else if (away) status = "The stand-in is playing…";
+    else if (!mine) status = `<span class="muted">${esc(nameOf(color ^ 1))} ${v.phase === "roll" ? "to roll" : "is moving"}</span>`;
     else if (ai) status = v.phase === "roll" ? "Rolling…" : "Thinking…";
-    else if (v.phase === "roll" && v.canDouble && v.options?.[color]?.autoRoll && remainingMs(info, "autoroll") !== null) status = "Rolling for you in a moment, or double";
+    else if (v.phase === "roll" && v.canDouble && v.options[color].autoRoll && remainingMs(info, "autoroll") !== null) status = "Rolling for you in a moment, or double";
     else if (v.phase === "roll") status = v.canDouble ? `Your roll: tap the dice, or double${showButtons ? "" : " on your phone"}` : "Your roll: tap the dice";
     else if (rolling() || pending()) status = "Rolling…";
     else if (v.blocked) status = "No move possible: the turn passes";
@@ -353,8 +351,8 @@ export function mount(root, ctx) {
       ? `<div class="bg-btns">
           ${v.phase === "roll" && v.canDouble ? `<button type="button" class="${doubling ? "bg-sure" : ""}" data-act="double" ${sending ? "disabled" : ""}>${doubling ? `Double to ${v.cube.value * 2}?` : "Double"}</button>` : ""}
           ${v.phase === "roll" ? `<button type="button" class="primary" data-act="roll" ${sending ? "disabled" : ""}>Roll</button>` : ""}
-          ${v.phase === "move" && v.options?.[color]?.undo !== "none" ? `<button type="button" data-act="undo" ${v.canUndo && !sending && !rolling() ? "" : "disabled"}>Undo</button>` : ""}
-          ${v.phase === "move" ? `<button type="button" class="primary ${v.options?.[color]?.undo === "none" ? "wide" : ""}" data-act="done" ${v.canDone && !sending && !rolling() ? "" : "disabled"}>Done</button>` : ""}
+          ${v.phase === "move" && v.undoMode !== "none" ? `<button type="button" data-act="undo" ${v.canUndo && !sending && !rolling() ? "" : "disabled"}>Undo</button>` : ""}
+          ${v.phase === "move" ? `<button type="button" class="primary ${v.undoMode === "none" ? "wide" : ""}" data-act="done" ${v.canDone && !sending && !rolling() ? "" : "disabled"}>Done</button>` : ""}
         </div>`
       : "";
     const turnLine = mine && v.phase === "move" && v.turnMoves && v.turnMoves !== "(no move)" ? `<div class="bg-now">${esc(v.turnMoves)}</div>` : "";
@@ -362,7 +360,6 @@ export function mount(root, ctx) {
     const len = v.match.length;
     return `<div class="bg-who"><span class="bg-dot" style="background:${playerColor(info, seat)}"></span>
         <span class="bg-name">${esc(nameOf(color))}</span><span class="bg-color ${color ? "b" : "w"}">${COLOR_NAME[color]}</span></div>
-      ${away ? `<div class="bg-standin">The stand-in plays for ${esc(nameOf(color))}</div>` : ""}
       <div class="bg-score"><span><b>${v.match.score[color]}</b> <small>of ${len} point${len === 1 ? "" : "s"}</small></span><span><b>${v.pips[color]}</b> <small>pips</small></span>${v.cube.enabled && v.cube.owner === color ? `<span class="bg-mycube">cube ${v.cube.value}</span>` : ""}</div>
       <div class="bg-status">${status}</div>${turnLine}${buttons}
       <div class="bg-recent">${recent || `<span class="muted">Game ${v.match.game}${v.match.crawford ? " (Crawford: no cube)" : ""}</span>`}</div>`;
@@ -751,7 +748,7 @@ export function mount(root, ctx) {
           type: "choice",
           setting: "undo",
           label: "Undo (both players)",
-          value: v.undoMode === "none" ? "none" : "all",
+          value: v.undoMode,
           options: [{ value: "all", label: "All moves" }, { value: "none", label: "Off: the turn ends by itself" }],
           onChange: async (undo) => {
             const r = await ctx.act?.(seat, "undoMode", { undo });

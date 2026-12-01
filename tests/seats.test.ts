@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { buildMoves } from "../.games-service/apps/table-host/src/moves.ts";
 import type { State as BgState } from "../games/backgammon/rules.ts";
 import type { State as ChessState } from "../games/chess/rules.ts";
-import type { State as LdState } from "../games/liars-dice/rules.ts";
+import { bidOf, isOut, type State as LdState } from "../games/liars-dice/rules.ts";
 import { loadGame, replaysExactly, seats, start, type Game, type GameRuntime, type SeatInfo, type VirtualClock } from "./harness.ts";
 
 let ld: Game;
@@ -84,8 +84,8 @@ describe("Liar's Dice: seats exchanged at any moment", () => {
       const { seat, myDice, out, myTurn, ...pub } = rt.view(s.seat) as Record<string, unknown>;
       expect(seat).toBe(s.seat);
       expect(pub).toEqual(board);
-      expect(myDice).toEqual(st.players[s.seat].out ? [] : st.players[s.seat].dice);
-      expect(out).toBe(st.players[s.seat].out);
+      expect(myDice).toEqual(isOut(st.players[s.seat]) ? [] : st.players[s.seat].dice);
+      expect(out).toBe(isOut(st.players[s.seat]));
       expect(myTurn).toBe(st.phase === "bidding" && st.turn === s.seat);
     }
   }
@@ -126,7 +126,7 @@ describe("Liar's Dice: seats exchanged at any moment", () => {
     const dice = [...(rt.state as LdState).players[next].dice];
     exchange(rt, next, "Mia (AI)", "ai");
     const st = rt.state as LdState;
-    expect(st.bid).toEqual({ seat: first, quantity: 2, face: 3 });
+    expect(bidOf(st)).toEqual({ seat: first, quantity: 2, face: 3 });
     expect(st.players[next]).toMatchObject({ name: "Mia (AI)", dice });
     expect((rt.boardView() as { players: { seat: number; name: string }[] }).players.find((p) => p.seat === next)!.name).toBe("Mia (AI)");
     const intent = rt.aiIntent(next, rng(1));
@@ -158,10 +158,11 @@ describe("Liar's Dice: seats exchanged at any moment", () => {
     playOn(rt, clock, random, 5000, () => {
       const st = rt.state as LdState;
       // One die each: whatever happens next ends the game. Both seats change hands now, the one on turn twice.
-      if (st.phase === "bidding" && st.bid && Object.values(st.players).every((p) => p.dice.length === 1) && !swapped) {
+      const bid = bidOf(st);
+      if (st.phase === "bidding" && bid && Object.values(st.players).every((p) => p.dice.length === 1) && !swapped) {
         exchange(rt, st.turn, "Lastminute", "human");
         exchange(rt, st.turn, LONG_AI, "ai");
-        exchange(rt, st.bid.seat, LONG, "human");
+        exchange(rt, bid.seat, LONG, "human");
         swapped++;
       }
     });

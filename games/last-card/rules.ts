@@ -24,17 +24,15 @@ export interface Discard extends Card {
   seat: number | null;
 }
 
-interface Player {
+export interface Player {
   seat: number;
   name: string;
   hand: Card[];
-  total: number;
   played: number;
   actions: number;
   wilds: number;
   drawn: number;
   forced: number;
-  out: number;
   lastCalls: number;
   /** Times this player changed the colour to play (another colour by number or symbol, or a wild calling a new one). */
   changes: number;
@@ -70,6 +68,12 @@ export interface State {
   /** The most cards each seat has held in this round (for Comeback). */
   roundMax: Record<number, number>;
 }
+
+/** A seat's points so far, from the rounds' results. */
+export const totalOf = (s: Pick<State, "results">, seat: number) => s.results.reduce((n, r) => n + r.scores[seat], 0);
+/** Rounds a seat won by playing its last card first. */
+export const outsOf = (s: Pick<State, "results">, seat: number) => s.results.filter((r) => r.out === seat).length;
+const totals = (s: State) => Object.fromEntries(s.order.map((x) => [x, totalOf(s, x)]));
 
 const HAND = 7;
 const PILE_SHOWN = 8;
@@ -181,13 +185,13 @@ function endRound(s: State, out: number, ctx: GameContext, events: Events): Stat
   const p = s.players[out];
   const players = {
     ...s.players,
-    [out]: { ...p, total: p.total + won, out: p.out + 1, bestRound: Math.max(p.bestRound, won), comeback: Math.max(p.comeback, s.roundMax[out] ?? 0) },
+    [out]: { ...p, bestRound: Math.max(p.bestRound, won), comeback: Math.max(p.comeback, s.roundMax[out] ?? 0) },
   };
   const results = [...s.results, { round: s.round, out, scores }];
   const next: State = { ...s, players, results, drewId: null };
-  const best = Math.max(...s.order.map((seat) => players[seat].total));
+  const best = Math.max(...s.order.map((seat) => totalOf(next, seat)));
   if (best >= s.target) {
-    const winners = s.order.filter((seat) => players[seat].total === best);
+    const winners = s.order.filter((seat) => totalOf(next, seat) === best);
     events.push({ name: "roundOver", data: { round: s.round, out, scores } }, { name: "won", data: { winners } });
     return { ...next, phase: "over", winners };
   }
@@ -330,7 +334,7 @@ function viewFor(s: State, seat: number): SeatView & Record<string, unknown> {
     dir: s.dir,
     turn: s.turn,
     counts: Object.fromEntries(s.order.map((x) => [x, s.players[x].hand.length])),
-    totals: Object.fromEntries(s.order.map((x) => [x, s.players[x].total])),
+    totals: totals(s),
     names: Object.fromEntries(s.order.map((x) => [x, s.players[x].name])),
     order: s.order,
     round: s.round,
@@ -351,7 +355,7 @@ function publicView(s: State) {
     pile: s.discard.slice(-PILE_SHOWN),
     drawPile: s.drawPile.length,
     counts: Object.fromEntries(s.order.map((x) => [x, s.players[x].hand.length])),
-    totals: Object.fromEntries(s.order.map((x) => [x, s.players[x].total])),
+    totals: totals(s),
     names: Object.fromEntries(s.order.map((x) => [x, s.players[x].name])),
     round: s.round,
     target: s.target,
@@ -368,7 +372,7 @@ export default defineGame<State>({
   setup(ctx, settings) {
     const order = tableOrder(ctx.seats);
     const players: Record<number, Player> = {};
-    for (const x of ctx.seats) players[x.seat] = { seat: x.seat, name: x.name, hand: [], total: 0, played: 0, actions: 0, wilds: 0, drawn: 0, forced: 0, out: 0, lastCalls: 0, changes: 0, bestRound: 0, comeback: 0, maxHand: 0 };
+    for (const x of ctx.seats) players[x.seat] = { seat: x.seat, name: x.name, hand: [], played: 0, actions: 0, wilds: 0, drawn: 0, forced: 0, lastCalls: 0, changes: 0, bestRound: 0, comeback: 0, maxHand: 0 };
     const base: State = {
       target: Number(settings.target ?? 200),
       turnMs: Number(settings.turnSeconds ?? 30) * 1000,
@@ -440,12 +444,13 @@ export default defineGame<State>({
 
   isOver(s) {
     if (s.phase !== "over") return null;
-    const ranking = [...s.order].sort((a, b) => s.players[b].total - s.players[a].total);
+    const total = (seat: number) => totalOf(s, seat);
+    const ranking = [...s.order].sort((a, b) => total(b) - total(a));
     const names = s.winners.map((x) => s.players[x].name);
-    const best = s.players[ranking[0]].total;
-    const scores = (f: (p: Player) => number) => s.order.map((seat) => ({ seat, score: f(s.players[seat]) }));
+    const best = total(ranking[0]);
+    const scores = (f: (p: Player, seat: number) => number) => s.order.map((seat) => ({ seat, score: f(s.players[seat], seat) }));
     const awards = [
-      mostAward({ id: "out-first", icon: "🏁", title: "Out First", blurb: "Played their last card first the most rounds." }, scores((p) => p.out), (n) => count(n, "round")),
+      mostAward({ id: "out-first", icon: "🏁", title: "Out First", blurb: "Played their last card first the most rounds." }, scores((_, seat) => outsOf(s, seat)), (n) => count(n, "round")),
       mostAward({ id: "troublemaker", icon: "😈", title: "Troublemaker", blurb: "Played the most Skips, Reverses and Draw cards." }, scores((p) => p.actions), (n) => count(n, "action card")),
       mostAward({ id: "wild-one", icon: "🌈", title: "Wild One", blurb: "Played the most wild cards." }, scores((p) => p.wilds), (n) => count(n, "wild card")),
       mostAward({ id: "piled-on", icon: "📚", title: "Piled On", blurb: "Was made to draw the most cards by others." }, scores((p) => p.forced), (n) => count(n, "card")),
@@ -458,12 +463,12 @@ export default defineGame<State>({
     ].filter((a): a is GameAward => a !== null);
     return {
       text: `${list(names)} ${names.length === 1 ? "wins" : "win"} with ${count(best, "point")} after ${count(s.results.length, "round")}.`,
-      highlights: { winners: names, rounds: s.results.length, totals: Object.fromEntries(s.order.map((x) => [s.players[x].name, s.players[x].total])) },
+      highlights: { winners: names, rounds: s.results.length, totals: Object.fromEntries(s.order.map((x) => [s.players[x].name, total(x)])) },
       table: {
         columns: ["Player", "Points", "Rounds won", "Cards played", "Action cards", "Cards drawn"],
         rows: ranking.map((x) => {
           const p = s.players[x];
-          return [p.name, p.total, p.out, p.played, p.actions, p.drawn];
+          return [p.name, total(x), outsOf(s, x), p.played, p.actions, p.drawn];
         }),
       },
       awards,

@@ -158,8 +158,8 @@ describe("the note of the engine that made an AI player's move (E-041)", () => {
     expect(state().notes).toEqual({});
     expect((rt.view(0) as { showEval: boolean }).showEval).toBe(true);
     // E-043: every move keeps its engine, a person's none; the view's list is as long as the moves.
-    expect(state().engines).toEqual([null, "own", null, "lichess", null, "tablebase", null, null]);
-    expect((rt.view(0) as { engines: unknown[] }).engines).toHaveLength(8);
+    expect(state().moves.map((m: { engine: unknown }) => m.engine)).toEqual([null, "own", null, "lichess", null, "tablebase", null, null]);
+    expect((rt.view(0) as { engines: unknown[] }).engines).toEqual([null, "own", null, "lichess", null, "tablebase", null, null]);
     rt.submit(0, { name: "resign" } as never, "human");
     expect(replaysExactly(game, rt)).toBe(true);
     const off = start(game, 2, { timeControl: "no clock" }, 3, { seats: seats as never });

@@ -25,6 +25,9 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-060, E-063 | E-066 | Skat: the hands to play at a table of four, a multiple of 4 |
 | E-035 | E-067 | Chess and Backgammon take a drag's pointer into the board with the board kit's `localFrame` |
 | E-059 | E-067 | The soak plays Chess by its Elo option; on a PR to main the soak and browser checks cover the changed games |
+| E-010, E-016, E-019 | E-071 | The stand-in, `onSeatLeft` and `onSeatJoined`, kept for logs from before games-service D-159 (Chess, Backgammon, Liar's Dice), are gone |
+| E-031, E-032 | E-071 | Backgammon's `options` intent takes only Roll for me; Undo is the match's (`undoMode`), never "mixed" |
+| E-043, E-048, E-049, E-067 | E-071 | States hold no fields kept only for old logs or saves, and no derivable ones (Chess's moves as one list, Backgammon's statistics and undo records always whole) |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -1233,3 +1236,46 @@ Records are history: an older record is not edited when a newer one changes it. 
   points, 120 at the end; the Hint on both phones in the bidding, basic and strong, with the CPU slowed four times;
   the hand's cards in the same places and sizes with the hint off, on and open, at 375 × 812, 375 × 635, 320 × 568
   and 430 × 932, 10 and 12 cards; screenshots of the hint at 375 × 812 and 320 × 568).
+
+## The log cut-over: no compatibility with old logs (30 Nov 2026)
+
+- **E-071 · 2026-11-30 · Klaus** — **The games keep no code or state for logs and saves from before games-service
+  D-355, and no state that can be derived; homogeneously in every game, released together with D-355.** Klaus: "I am
+  OK to have breaking changes in the games logs, as long as these are homogeneous across all games", and "you can
+  cut-over regarding the logs any time today". games-service D-355 records a log format number and refuses, the same
+  way for every game, to replay or resume a log or save from before the cut-over; so a game no longer needs to replay
+  them, and its State may change shape. This changes E-016 and E-019 (the stand-in and `onSeatLeft` kept for old
+  logs), and the "options" kept for E-031's logs (E-032), the optional fields of E-043, E-048 and E-049, and E-067's
+  "anything that would change a State … the stand-in code" left as they were. *Implementation (Claude):*
+  - **Removed, kept only for old logs:** Chess's and Backgammon's stand-in (`standIn`, Chess's `standInElo` and its
+    `standin` timer, the stand-in's moves and steps, the `standIn` flag in Chess's `moved` event) with `onSeatLeft` and
+    `onSeatJoined`, their texts on the boards and phones ("stand-in", "The stand-in is playing…") and in the Game
+    Viewer; Liar's Dice's `onSeatLeft` (the round restarted, `restarted`) and `Player.left`; optional fields read with
+    `?.`/`??` for old logs or saves: Chess's `notes?`, `engines?`, `showEval?`, Backgammon's `options?` (stored only
+    when not the defaults, to keep old replay hashes), `SideStats.takes?/danced?/boxcars?`, the undo records'
+    `hits?/entered?`; Backgammon's `options` intent no longer takes a player's own Undo (only `autoRoll`; Undo is
+    `undoMode`, so the view's `undoMode` is never "mixed"). `onSeatChanged` stays everywhere.
+  - **Derived instead of kept** (small helpers; the views send the same fields, so boards and phones read what they
+    read before): Mexican Train `Player.total`, `roundScores`, `out` (`totalOf`, `roundScoresOf`, `outsOf` from
+    `results`) and `State.engine` (`engineOf(round)`); Last Card `Player.total`, `out` (`totalOf`, `outsOf` from
+    `results`); Skat `Player.total` (`totalOf`: the sum of `list[].scores`), `Deal.tricks` (`tricksOf`: three cards
+    a trick in `won`) and `Deal.bid` (`bidOf`: `bidding.bid` once there is a declarer, else 0); Liar's Dice
+    `State.bid` (`bidOf`: the round's last of `bids`) and `Player.out` (`isOut`: `outInRound !== null`); Backgammon
+    `played` (`playedOf`: `turnMoves.length`, also gone from the undo records) and per-colour options (stored as
+    `undoMode` and `autoRoll: [white, black]`; the view's `options` is built from them); Chess's parallel `sans`,
+    `ucis`, `times` and `engines` as one `moves: { san, uci, time, engine }[]` (the view still sends `sans`, `times`,
+    `engines`). Only the stand-in's view fields (`standIn`, `standInElo`) are gone.
+  - **Versions:** every game, Backgammon, Chess, Last Card, Liar's Dice and Mexican Train 2026.11.30.2, Skat
+    2026.11.30.6. Skat's hint bundle does not change (its sources are not touched; rebuilt, identical).
+  *How it was checked:* gameplay, scoring, the AI's decisions and the random numbers are the same. Seeded AI-only
+  simulations through games-service's `runSimulation` of every game, player count and AI style mix (as the soak:
+  Chess at Elo 400/600 and 800/1000, Backgammon all six levels, Skat basic and basic/strong, the others both styles),
+  each with the default settings and with other settings (Chess 3+2 with the evaluation shown and a random White,
+  Backgammon to 5 without cube or Undo, with Roll for me and a turn timer, Liar's Dice three dice without wild ones,
+  Mexican Train four rounds without the opening run and with the double blank at 50, Last Card to 100 tapping, Skat 6
+  hands with both learning aids and a seed): 52 configurations, 1,396 games, 430,956 log records, before (main) and
+  after. Compared, identical: every intent in order (seat, name, payload, accepted or refused and why), every timer
+  fired, the end summary (text, highlights, table, awards), the Game Viewer's lines (`buildMoves` with the game's
+  `describe`), and a hash of the board's view and every seat's view after every input (the stand-in's two view fields
+  left out on both sides). State hashes differ, as the shape changed. Tests were changed only where they read the
+  old shape or tested the old-log paths (removed); `npm test`, the typecheck, `soak 200` and every browser check pass.

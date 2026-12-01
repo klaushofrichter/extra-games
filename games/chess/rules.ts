@@ -1,8 +1,7 @@
 // Chess for two players on Game Table. The board draws the game and takes the moves (a tap on a piece, a tap on its
 // square); the phones show the clocks, the moves so far, and offer a draw or resignation. AI players play at an
 // approximate Elo rating. Who plays a seat may change during the game (the board exchanges players, games-service
-// D-159): the side stays with the seat, only the name changes. The "stand-in" (the engine playing for a player who left)
-// is kept only so that logs from before D-159 still replay: the platform no longer takes a player away.
+// D-159): the side stays with the seat, only the name changes.
 //
 // Clocks use the game time (`ctx.now()`, games-service D-126): each move charges the mover the time since their turn
 // began, then adds the increment; a timer per turn makes the flag fall. A pause on the table stops both.
@@ -11,11 +10,6 @@ import { BLACK, F_CAPTURE, F_CASTLE, Position, WHITE, moveFlags, moveFrom, moveP
 import { ELO_MAX, ELO_MIN, Engine, MATE, level, pickMove } from "./engine.ts";
 import { ONLINE_MS, askOnline, serviceOf, type Eval, type Source } from "./online.ts";
 import { chessAwards } from "./stats.ts";
-
-/** How long the stand-in waits before moving, so a move on the board can be followed. */
-const STAND_IN_MS = 900;
-/** The stand-in plays inside the rules, so it must be quick and deterministic: a node budget, no clock. */
-const STAND_IN_NODES = 60_000;
 
 export type Color = 0 | 1;
 export type Reason = "checkmate" | "resignation" | "time" | "stalemate" | "repetition" | "fifty" | "material" | "agreement" | "timeVsMaterial";
@@ -29,6 +23,15 @@ export interface ClockState {
   since: number;
 }
 
+/** A move of the game: in algebraic notation and UCI, the mover's clock after it (ms; null without a clock), and the
+ *  engine that made it when an AI player did, else null (E-043). */
+export interface MoveRecord {
+  san: string;
+  uci: string;
+  time: number | null;
+  engine: EngineNote["engine"] | null;
+}
+
 export interface State {
   fen: string;
   /** Position keys since the last pawn move or capture, the current one last (threefold repetition). */
@@ -36,27 +39,18 @@ export interface State {
   /** Seat by colour: [white, black]. */
   seats: [number, number];
   names: Record<number, string>;
-  sans: string[];
-  ucis: string[];
-  /** Clock left by the mover after each move (ms), for the move list; null without a clock. */
-  times: (number | null)[];
+  moves: MoveRecord[];
   clock: ClockState | null;
   /** A clock was asked for but this table's software has no game time (games-service before D-126). */
   clockMissing: boolean;
   timeControl: string;
   /** The seat that offered a draw, until it is answered or the other side moves. */
   drawOffer: number | null;
-  /** Seats the engine plays because their player left (only in logs from before games-service D-159). */
-  standIn: number[];
-  /** The stand-in's strength: the setting old logs have, else 1200. */
-  standInElo: number;
   result: null | { winner: Color | null; reason: Reason; by?: number };
-  /** Per AI seat, the engine of its last move (E-041); absent in logs from before it. */
-  notes?: Record<number, EngineNote>;
-  /** Per move (as `sans`), the engine that made it when an AI player did, else null (E-043); absent before. */
-  engines?: (EngineNote["engine"] | null)[];
+  /** Per AI seat, the engine of its last move (E-041). */
+  notes: Record<number, EngineNote>;
   /** The "AI's evaluation" setting: the panels show the evaluation with the engine. */
-  showEval?: boolean;
+  showEval: boolean;
 }
 
 /** Which engine made an AI player's move, with the search depth and the evaluation (from White's side) when the engine
@@ -70,8 +64,7 @@ export interface EngineNote {
 const SOURCES: readonly string[] = ["stockfish", "lichess", "tablebase"];
 const int = (x: unknown, max: number) => (typeof x === "number" && Number.isInteger(x) && Math.abs(x) <= max ? x : undefined);
 
-/** `engines` as long as the moves, null where a move has no engine (a person's, or one from before E-043). */
-const enginesOf = (s: State) => Array.from({ length: s.sans.length }, (_, i) => s.engines?.[i] ?? null);
+const sansOf = (s: State) => s.moves.map((m) => m.san);
 
 /** The engine note in an AI's move payload, checked: the payload is the AI's, but the rules trust only its shape. */
 function noteOf(payload: unknown): EngineNote | null {
@@ -121,12 +114,6 @@ function startFlag(s: State, ctx: GameContext) {
   ctx.setTimer("flag", Math.max(0, s.clock.left[turnOf(s.fen)]));
 }
 
-/** If the side to move is played by the stand-in, let it move shortly. */
-function scheduleStandIn(s: State, ctx: GameContext) {
-  if (s.result) return;
-  if (s.standIn.includes(s.seats[turnOf(s.fen)])) ctx.setTimer("standin", STAND_IN_MS);
-}
-
 /** The game time now, or 0 on a table without it (then there is no clock either). */
 const now = (ctx: GameContext) => (typeof ctx.now === "function" ? ctx.now() : 0);
 
@@ -136,8 +123,8 @@ function flagFalls(s: State, color: Color): State["result"] {
   return p.hasMatingMaterial((color ^ 1) as Color) ? { winner: (color ^ 1) as Color, reason: "time" } : { winner: null, reason: "timeVsMaterial" };
 }
 
-/** Apply a legal move for the side to move: board, clock, history, draw rules. */
-function play(s: State, m: number, ctx: GameContext, by: "player" | "standin"): { state: State; events: { name: string; data?: unknown }[] } {
+/** Apply a legal move for the side to move: board, clock, history, draw rules; `engine` made it for an AI player. */
+function play(s: State, m: number, ctx: GameContext, engine: MoveRecord["engine"]): { state: State; events: { name: string; data?: unknown }[] } {
   const color = turnOf(s.fen);
   const seat = s.seats[color];
   const events: { name: string; data?: unknown }[] = [];
@@ -177,9 +164,7 @@ function play(s: State, m: number, ctx: GameContext, by: "player" | "standin"): 
     ...s,
     fen,
     keys,
-    sans: [...s.sans, san],
-    ucis: [...s.ucis, uci(m)],
-    times: [...s.times, time],
+    moves: [...s.moves, { san, uci: uci(m), time, engine }],
     clock,
     drawOffer: declined ? null : s.drawOffer,
     result,
@@ -198,15 +183,11 @@ function play(s: State, m: number, ctx: GameContext, by: "player" | "standin"): 
       promotion: movePromo(m) ? " pnbrqk"[movePromo(m)] : null,
       check: san.endsWith("+"),
       mate: san.endsWith("#"),
-      standIn: by === "standin",
     },
   });
   if (declined) events.push({ name: "drawDeclined", data: { by: seat } });
   if (result) events.push({ name: "over", data: result });
-  else {
-    startFlag(next, ctx);
-    scheduleStandIn(next, ctx);
-  }
+  else startFlag(next, ctx);
   return { state: next, events };
 }
 
@@ -214,18 +195,12 @@ function setLeft(left: [number, number], color: Color, v: number): [number, numb
   return color === WHITE ? [v, left[1]] : [left[0], v];
 }
 
-/** One engine for the searches that must start from nothing (the stand-in, the AI's fallback): reset, it searches as a
- *  new one would, without allocating its tables again. A search runs to its end before the next can start. */
+/** One engine for the AI's fallback, which must start from nothing: reset, it searches as a new one would, without
+ *  allocating its tables again. A search runs to its end before the next can start. */
 const sharedEngine = new Engine();
 function freshEngine(): Engine {
   sharedEngine.reset();
   return sharedEngine;
-}
-
-/** The stand-in's (deterministic) move for the side to move. */
-function standInMove(s: State, ctx: GameContext): number {
-  const p = positionOf(s.fen, s.keys);
-  return pickMove(p, { elo: s.standInElo, random: ctx.random, maxNodes: STAND_IN_NODES, engine: freshEngine() }).move;
 }
 
 const REASON_TEXT: Record<Reason, string> = {
@@ -256,7 +231,7 @@ function publicView(s: State) {
   const turn = turnOf(s.fen);
   const legal = s.result ? [] : p.legal();
   const check = !s.result || s.result.reason === "checkmate" ? (p.inCheck() ? sqName(p.kings[turn]) : null) : null;
-  const last = s.ucis.at(-1);
+  const last = s.moves.at(-1)?.uci;
   return {
     fen: s.fen,
     keys: s.keys,
@@ -268,26 +243,24 @@ function publicView(s: State) {
     legal: legal.map(uci),
     last: last ? { from: last.slice(0, 2), to: last.slice(2, 4) } : null,
     check,
-    sans: s.sans,
-    times: s.times,
-    moveCount: s.sans.length,
+    sans: sansOf(s),
+    times: s.moves.map((m) => m.time),
+    moveCount: s.moves.length,
     clock: s.clock ? { base: s.clock.base, inc: s.clock.inc, left: s.clock.left, running: s.result ? null : turn } : null,
     clockMissing: s.clockMissing,
     timeControl: s.timeControl,
     drawOffer: s.drawOffer,
-    standIn: s.standIn,
-    standInElo: s.standInElo,
     captured: captured(p),
-    notes: s.notes ?? {},
-    engines: enginesOf(s),
-    showEval: !!s.showEval,
+    notes: s.notes,
+    engines: s.moves.map((m) => m.engine),
+    showEval: s.showEval,
     result: s.result ? { ...s.result, text: resultText(s) } : null,
   };
 }
 
 function resultText(s: State): string {
   const r = s.result!;
-  const moves = count(Math.ceil(s.sans.length / 2), "move");
+  const moves = count(Math.ceil(s.moves.length / 2), "move");
   if (r.winner === null) return `Draw ${REASON_TEXT[r.reason]} after ${moves}.`;
   const w = seatName(s, s.seats[r.winner]);
   if (r.reason === "resignation") return `${seatName(s, s.seats[r.winner ^ 1])} resigns: ${w} wins with ${COLOR_NAME[r.winner].toLowerCase()} after ${moves}.`;
@@ -353,18 +326,13 @@ export default defineGame<State>({
       keys: [p.key()],
       seats: [white.seat, black.seat],
       names: Object.fromEntries(seats.map((x) => [x.seat, x.name])),
-      sans: [],
-      ucis: [],
-      times: [],
+      moves: [],
       clock: tc && hasTime ? { ...tc, left: [tc.base, tc.base], since: now(ctx) } : null,
       clockMissing: !!tc && !hasTime,
       timeControl: String(settings.timeControl ?? "no clock"),
       drawOffer: null,
-      standIn: [],
-      standInElo: Math.max(ELO_MIN, Math.min(ELO_MAX, Number(settings.standInElo) || 1200)),
       result: null,
       notes: {},
-      engines: [],
       showEval: settings.aiEval === "on",
     };
     startFlag(s, ctx);
@@ -382,15 +350,14 @@ export default defineGame<State>({
         const p = Position.fromFen(s.fen);
         const m = moveFromPayload(p, intent.payload);
         if (m === null) return { reject: "That move isn't legal" };
-        const r = play(s, m, ctx, "player");
         // An AI player's move says which engine made it (E-041), kept per move too (E-043); a person's move clears an
         // old note for the seat.
         const note = ctx.seats.find((x) => x.seat === seat)?.kind === "ai" ? noteOf(intent.payload) : null;
+        const r = play(s, m, ctx, note?.engine ?? null);
         const notes = { ...s.notes };
         if (note) notes[seat] = note;
         else delete notes[seat];
-        const engines = r.state.sans.length > s.sans.length ? [...enginesOf(s), note?.engine ?? null] : enginesOf(s);
-        return { ...r, state: { ...r.state, notes, engines } };
+        return { ...r, state: { ...r.state, notes } };
       }
       case "resign": {
         const result = { winner: (color ^ 1) as Color, reason: "resignation" as const, by: seat };
@@ -399,7 +366,7 @@ export default defineGame<State>({
       case "offerDraw": {
         if (s.drawOffer === other) return agree(s); // both want it
         if (s.drawOffer === seat) return { reject: "You already offered a draw" };
-        if (s.sans.length < 2) return { reject: "A draw can be offered once both sides have moved" };
+        if (s.moves.length < 2) return { reject: "A draw can be offered once both sides have moved" };
         return { state: { ...s, drawOffer: seat }, events: [{ name: "drawOffered", data: { by: seat } }] };
       }
       case "acceptDraw":
@@ -427,11 +394,6 @@ export default defineGame<State>({
       const clock = { ...s.clock, left: setLeft(s.clock.left, color, 0), since: now(ctx) };
       return { state: { ...s, clock, result }, events: [{ name: "flag", data: { seat: s.seats[color] } }, { name: "over", data: result }] };
     }
-    if (id === "standin" && s.standIn.includes(s.seats[color])) {
-      const m = standInMove(s, ctx);
-      if (!m) return { state: s };
-      return play(s, m, ctx, "standin");
-    }
     return { state: s };
   },
 
@@ -442,23 +404,6 @@ export default defineGame<State>({
     const withdrawn = s.drawOffer === seat.seat && !s.result;
     const next: State = { ...s, names: { ...s.names, [seat.seat]: seat.name }, drawOffer: withdrawn ? null : s.drawOffer };
     return { state: next, events: withdrawn ? [{ name: "drawWithdrawn", data: { by: seat.seat } }] : [] };
-  },
-
-  // onSeatLeft and onSeatJoined: only replays of logs from before games-service D-159 reach these (E-016, E-019).
-  // There the stand-in took the seat of a player who left, also against an AI player (E-010), and someone who sat down
-  // in the empty seat took the side back.
-  onSeatLeft(s, seat, ctx) {
-    if (s.result || colorOf(s, seat) === null) return { state: s };
-    const next: State = { ...s, standIn: [...s.standIn.filter((x) => x !== seat), seat], drawOffer: s.drawOffer === seat ? null : s.drawOffer };
-    scheduleStandIn(next, ctx);
-    return { state: next, events: [{ name: "standIn", data: { seat } }] };
-  },
-
-  onSeatJoined(s, seat, ctx) {
-    if (!s.standIn.includes(seat.seat) || s.result) return { state: s };
-    const next: State = { ...s, standIn: s.standIn.filter((x) => x !== seat.seat), names: { ...s.names, [seat.seat]: seat.name } };
-    if (s.seats[turnOf(s.fen)] === seat.seat) ctx.clearTimer("standin");
-    return { state: next, events: [{ name: "takenOver", data: { seat: seat.seat, name: seat.name } }] };
   },
 
   view(s, seat) {
@@ -474,9 +419,10 @@ export default defineGame<State>({
   isOver(s) {
     if (!s.result) return null;
     const r = s.result;
-    const moves = Math.ceil(s.sans.length / 2);
+    const moves = Math.ceil(s.moves.length / 2);
     // The statistics window (games-service D-140): awards and counts read from the moves.
-    const { awards, sides } = chessAwards(s.ucis, s.sans, s.seats);
+    const sans = sansOf(s);
+    const { awards, sides } = chessAwards(s.moves.map((m) => m.uci), sans, s.seats);
     const rows = s.seats.map((seat, c) => [
       seatName(s, seat),
       COLOR_NAME[c],
@@ -489,7 +435,7 @@ export default defineGame<State>({
     ]);
     return {
       text: resultText(s),
-      highlights: { winner: r.winner === null ? null : s.seats[r.winner], reason: r.reason, moves, pgnMoves: s.sans.join(" ") },
+      highlights: { winner: r.winner === null ? null : s.seats[r.winner], reason: r.reason, moves, pgnMoves: sans.join(" ") },
       table: { columns: ["Player", "Colour", "Score", "Clock", "Captures", "Material", "Pawn moves", "Checks"], rows },
       awards,
     };
@@ -537,28 +483,23 @@ export default defineGame<State>({
   describe(step: StepInfo<State>) {
     const before = step.before;
     const after = step.after;
-    const label = moveLabel(before.sans.length);
-    const san = after.sans.length > before.sans.length ? after.sans.at(-1)! : null;
-    const time = san ? after.times.at(-1) : null;
-    const columns = { san: san ? `${label} ${san}` : null, clock: time === null || time === undefined ? null : clockText(time) };
+    const label = moveLabel(before.moves.length);
+    const made = after.moves.length > before.moves.length ? after.moves.at(-1)! : null;
+    const san = made?.san ?? null;
+    const time = made?.time ?? null;
+    const columns = { san: san ? `${label} ${san}` : null, clock: time === null ? null : clockText(time) };
     const ending = !before.result && after.result ? ` ${resultText(after)}` : "";
     if (step.kind === "intent") {
       const name = step.intent?.name;
       if (!step.accepted) return { text: `${name} refused: ${step.reason ?? "?"}`, columns };
-      if (name === "move") return { text: `${label} ${san ?? "(no move: the flag had fallen)"}${ending}`, columns, details: { fen: after.fen, uci: after.ucis.at(-1), ...(after.engines?.at(-1) ? { engine: after.engines.at(-1) } : {}) } };
+      if (name === "move") return { text: `${label} ${san ?? "(no move: the flag had fallen)"}${ending}`, columns, details: { fen: after.fen, uci: after.moves.at(-1)?.uci, ...(made?.engine ? { engine: made.engine } : {}) } };
       if (name === "resign") return { text: `Resigns.${ending}`, columns };
       if (name === "offerDraw") return { text: after.result ? `Offers a draw too.${ending}` : "Offers a draw.", columns };
       if (name === "acceptDraw") return { text: `Accepts the draw.${ending}`, columns };
       if (name === "declineDraw") return { text: "Declines the draw.", columns };
     }
-    if (step.kind === "timer" && step.timer === "standin" && san) {
-      const seat = before.seats[turnOf(before.fen)];
-      return { text: `Stand-in plays ${label} ${san}${ending}`, columns, steps: [{ seat, text: `${label} ${san}`, auto: true }], details: { fen: after.fen } };
-    }
     if (step.kind === "timer" && step.timer === "flag" && after.result) return { text: `The flag falls.${ending}`, columns };
     if (step.kind === "seatChanged" && before.drawOffer !== null && after.drawOffer === null) return { text: "Takes over the seat; the draw offer is withdrawn.", columns };
-    if (step.kind === "seatLeft" && after.standIn.length > before.standIn.length) return { text: `Left: the stand-in (Elo ${after.standInElo}) plays on.`, columns };
-    if (step.kind === "seatJoined" && after.standIn.length < before.standIn.length) return { text: "Takes over from the stand-in.", columns };
     return null;
   },
 });

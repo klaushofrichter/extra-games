@@ -61,9 +61,8 @@ export function mount(root, ctx) {
   /** A player's line: colour dot, name, White/Black, and their clock (your own on a line of its own, large). */
   function playerRow(color, big) {
     const seat = view.seats[color];
-    const standIn = view.standIn.includes(seat);
     const line = `<div class="ch-row"><span class="ch-dot" style="background:${playerColor(info, seat)}"></span>
-      <span class="nm">${esc(nameOf(seat))}${seat === view.seat ? " (you)" : ""}${standIn ? ` <span class="muted">· stand-in</span>` : ""}</span>
+      <span class="nm">${esc(nameOf(seat))}${seat === view.seat ? " (you)" : ""}</span>
       <span class="ch-badge ${color ? "b" : "w"}">${color ? "Black" : "White"}</span>${big ? "" : clockHtml(color, false)}</div>`;
     return big && view.clock ? `${line}<div style="text-align:center;margin-top:8px">${clockHtml(color, true)}</div>` : line;
   }
@@ -111,7 +110,7 @@ export function mount(root, ctx) {
       } else if (info.over) s.textContent = "The game has ended";
       else if (v.myTurn) s.innerHTML = `<span style="color:var(--brass)">${v.check ? "Check! " : ""}Your move</span>`;
       else {
-        const ai = (info.players ?? []).find((p) => p.seat === v.turnSeat)?.kind === "ai" || v.standIn.includes(v.turnSeat);
+        const ai = (info.players ?? []).find((p) => p.seat === v.turnSeat)?.kind === "ai";
         s.textContent = ai ? `${nameOf(v.turnSeat)} is thinking…` : `${nameOf(v.turnSeat)} to move`;
       }
     }

@@ -12,19 +12,15 @@ export interface Bid {
   face: Face;
 }
 
-interface Player {
+export interface Player {
   seat: number;
   name: string;
   dice: Face[];
-  /** Out of dice (or, in logs from before games-service D-159, left the table). */
-  out: boolean;
   roundsLost: number;
   callsWon: number;
   bids: number;
-  /** Round in which the player went out; null while playing. */
+  /** Round in which the player went out of dice; null while playing. */
   outInRound: number | null;
-  /** Left the table (as opposed to losing all their dice); only in logs from before games-service D-159. */
-  left: boolean;
 }
 
 export interface Reveal {
@@ -53,8 +49,7 @@ export interface State {
   round: number;
   phase: "bidding" | "reveal" | "over";
   turn: number;
-  bid: Bid | null;
-  /** Bids of the current round, oldest first. */
+  /** Bids of the current round, oldest first; the last one stands (`bidOf`). */
   bids: Bid[];
   reveal: Reveal | null;
   winner: number | null;
@@ -71,7 +66,11 @@ export function tableOrder(seats: SeatInfo[]): number[] {
   return [...seats].sort((a, b) => rank(a) - rank(b) || a.seat - b.seat).map((s) => s.seat);
 }
 
-export const active = (s: State) => s.order.filter((seat) => !s.players[seat].out);
+/** Out of dice. */
+export const isOut = (p: Player) => p.outInRound !== null;
+/** The bid that stands: the round's last. */
+export const bidOf = (s: State): Bid | null => s.bids.at(-1) ?? null;
+export const active = (s: State) => s.order.filter((seat) => !isOut(s.players[seat]));
 export const totalDice = (s: State) => active(s).reduce((n, seat) => n + s.players[seat].dice.length, 0);
 
 /** The next seat still in the game after `seat` (seat itself if it is the only one left). */
@@ -79,7 +78,7 @@ export function nextActive(s: State, seat: number): number {
   const i = s.order.indexOf(seat);
   for (let k = 1; k <= s.order.length; k++) {
     const cand = s.order[(i + k) % s.order.length];
-    if (!s.players[cand].out) return cand;
+    if (!isOut(s.players[cand])) return cand;
   }
   return seat;
 }
@@ -117,7 +116,7 @@ function armTurn(s: State, ctx: GameContext) {
 function newRound(s: State, starter: number, ctx: GameContext): State {
   const players = { ...s.players };
   for (const seat of active(s)) players[seat] = { ...players[seat], dice: roll(ctx, players[seat].dice.length) };
-  const next: State = { ...s, players, round: s.round + 1, phase: "bidding", turn: starter, bid: null, bids: [], reveal: null };
+  const next: State = { ...s, players, round: s.round + 1, phase: "bidding", turn: starter, bids: [], reveal: null };
   armTurn(next, ctx);
   return next;
 }
@@ -125,13 +124,13 @@ function newRound(s: State, starter: number, ctx: GameContext): State {
 function placeBid(s: State, seat: number, quantity: number, face: Face, ctx: GameContext, auto = false) {
   const bid: Bid = { seat, quantity, face };
   const players = { ...s.players, [seat]: { ...s.players[seat], bids: s.players[seat].bids + 1 } };
-  const next: State = { ...s, players, bid, bids: [...s.bids, bid], turn: nextActive(s, seat) };
+  const next: State = { ...s, players, bids: [...s.bids, bid], turn: nextActive(s, seat) };
   armTurn(next, ctx);
   return { state: next, events: [{ name: "bid", data: { ...bid, auto } }] };
 }
 
 function call(s: State, caller: number, ctx: GameContext, auto = false) {
-  const bid = s.bid!;
+  const bid = bidOf(s)!;
   ctx.clearTimer("turn");
   const cups: Record<number, Face[]> = {};
   let matched = 0;
@@ -146,7 +145,7 @@ function call(s: State, caller: number, ctx: GameContext, auto = false) {
   const remaining = lp.dice.length - 1;
   const players = {
     ...s.players,
-    [loser]: { ...lp, dice: lp.dice.slice(0, remaining), roundsLost: lp.roundsLost + 1, out: remaining === 0, outInRound: remaining === 0 ? s.round : null },
+    [loser]: { ...lp, dice: lp.dice.slice(0, remaining), roundsLost: lp.roundsLost + 1, outInRound: remaining === 0 ? s.round : null },
   };
   // The caller "wins" a call when the bid was a lie; a bidder whose bid holds wins it too.
   players[winnerOfCall] = { ...players[winnerOfCall], callsWon: players[winnerOfCall].callsWon + 1 };
@@ -170,7 +169,7 @@ export const HOLD_MS = 2 ** 31 - 1;
  *  their most common face (always true, so nobody is punished for being slow on the opening bid). */
 function autoAct(s: State, ctx: GameContext) {
   const seat = s.turn;
-  if (s.bid) return call(s, seat, ctx, true);
+  if (s.bids.length) return call(s, seat, ctx, true);
   const faces = biddableFaces(s.onesWild);
   const mine = s.players[seat].dice;
   const face = faces.reduce((best, f) => (matches(mine, f, s.onesWild) > matches(mine, best, s.onesWild) ? f : best), faces[faces.length - 1]);
@@ -182,7 +181,7 @@ export default defineGame<State>({
     const startDice = Number(settings.startDice ?? 5);
     const order = tableOrder(ctx.seats);
     const players: Record<number, Player> = {};
-    for (const s of ctx.seats) players[s.seat] = { seat: s.seat, name: s.name, dice: [], out: false, roundsLost: 0, callsWon: 0, bids: 0, outInRound: null, left: false };
+    for (const s of ctx.seats) players[s.seat] = { seat: s.seat, name: s.name, dice: [], roundsLost: 0, callsWon: 0, bids: 0, outInRound: null };
     for (const seat of order) players[seat].dice = roll(ctx, startDice);
     const state: State = {
       startDice,
@@ -195,7 +194,6 @@ export default defineGame<State>({
       phase: "bidding",
       // A random player opens the first round; later rounds are opened by the last loser.
       turn: order[ctx.randomInt(0, order.length - 1)],
-      bid: null,
       bids: [],
       reveal: null,
       winner: null,
@@ -207,7 +205,7 @@ export default defineGame<State>({
   onIntent(s, seat, intent, ctx) {
     if (s.phase === "over") return { reject: "the game is over" };
     const me = s.players[seat];
-    if (!me || me.out) return { reject: "you are out of dice" };
+    if (!me || isOut(me)) return { reject: "you are out of dice" };
     if (s.phase !== "bidding") return { reject: "wait for the next round" };
     if (s.turn !== seat) return { reject: `it is ${s.players[s.turn].name}'s turn` };
     if (intent.name === "bid") {
@@ -218,11 +216,12 @@ export default defineGame<State>({
       if (!biddableFaces(s.onesWild).includes(face as Face)) return { reject: s.onesWild && face === 1 ? "ones are wild; bid on 2 to 6" : "the face must be 1 to 6" };
       if (quantity < 1) return { reject: "bid at least one die" };
       if (quantity > totalDice(s)) return { reject: `there are only ${count(totalDice(s), "die", "dice")} on the table` };
-      if (!isRaise(s.bid, quantity, face)) return { reject: `raise the bid: more dice, or as many of a higher face than ${s.bid!.quantity} × ${s.bid!.face}` };
+      const bid = bidOf(s);
+      if (!isRaise(bid, quantity, face)) return { reject: `raise the bid: more dice, or as many of a higher face than ${bid!.quantity} × ${bid!.face}` };
       return placeBid(s, seat, quantity, face as Face, ctx);
     }
     if (intent.name === "liar") {
-      if (!s.bid) return { reject: "there is no bid to call yet" };
+      if (!s.bids.length) return { reject: "there is no bid to call yet" };
       return call(s, seat, ctx);
     }
     return { reject: `unknown intent ${intent.name}` };
@@ -233,7 +232,7 @@ export default defineGame<State>({
     if (id === "next" && s.phase === "reveal") {
       const r = s.reveal!;
       // The loser opens the next round; if they just went out, the player after them does.
-      const starter = s.players[r.loser].out ? nextActive(s, r.loser) : r.loser;
+      const starter = isOut(s.players[r.loser]) ? nextActive(s, r.loser) : r.loser;
       return { state: newRound(s, starter, ctx), events: [{ name: "round", data: { round: s.round + 1, starter } }] };
     }
     return { state: s };
@@ -245,35 +244,13 @@ export default defineGame<State>({
     return p ? { state: { ...s, players: { ...s.players, [seat.seat]: { ...p, name: seat.name } } } } : { state: s };
   },
 
-  // Only replays of logs from before games-service D-159 reach this (E-016, E-019): a running game keeps its players.
-  onSeatLeft(s, seat, ctx) {
-    const p = s.players[seat];
-    if (!p || p.out || s.phase === "over") return { state: s };
-    const players = { ...s.players, [seat]: { ...p, out: true, dice: [], outInRound: s.round, left: true } };
-    let next: State = { ...s, players };
-    const left = active(next);
-    if (left.length === 0) return "end";
-    if (left.length === 1) {
-      ctx.clearTimer("turn");
-      ctx.clearTimer("next");
-      return { state: { ...next, phase: "over", winner: left[0], turn: -1 }, events: [{ name: "won", data: { seat: left[0] } }] };
-    }
-    // Mid-round, the round starts over with fresh cups: the bids so far counted the leaver's dice.
-    if (s.phase === "bidding") {
-      next = { ...next, round: s.round - 1 };
-      const starter = s.turn === seat ? nextActive(s, seat) : s.turn;
-      return { state: newRound(next, starter, ctx), events: [{ name: "restarted", data: { left: seat } }] };
-    }
-    return { state: next };
-  },
-
   view(s, seat) {
     const me = s.players[seat];
     return {
       ...publicView(s),
       seat,
-      myDice: me && !me.out ? me.dice : [],
-      out: !me || me.out,
+      myDice: me && !isOut(me) ? me.dice : [],
+      out: !me || isOut(me),
       myTurn: s.phase === "bidding" && s.turn === seat,
     };
   },
@@ -290,8 +267,7 @@ export default defineGame<State>({
       const pb = s.players[b];
       return pb.dice.length - pa.dice.length || (pb.outInRound ?? Infinity) - (pa.outInRound ?? Infinity);
     });
-    // Players who left the table mid-game are out too, but they didn't lose their dice: name only the others.
-    const beaten = ranking.filter((x) => x !== s.winner && s.players[x].out && !s.players[x].left).map((x) => s.players[x].name);
+    const beaten = ranking.filter((x) => x !== s.winner && isOut(s.players[x])).map((x) => s.players[x].name);
     return {
       text: `${w.name} wins with ${count(w.dice.length, "die", "dice")} left after ${count(s.round, "round")}.${beaten.length ? ` ${list(beaten)} ran out of dice.` : ""}`,
       highlights: {
@@ -320,15 +296,16 @@ export default defineGame<State>({
   describe(step: StepInfo<State>) {
     const { before: b, after: a } = step;
     const name = (seat: number) => step.names[seat] ?? a.players[seat]?.name ?? "?";
-    const columns = { round: a.round, bid: a.bid ? bidText(a.bid) : null };
+    const bid = bidOf(a);
+    const columns = { round: a.round, bid: bid ? bidText(bid) : null };
     if (step.kind === "intent" && !step.accepted) return { text: `${step.intent?.name} refused: ${step.reason ?? "?"}`, columns };
     if (a.bids.length > b.bids.length && a.round === b.round) {
-      const text = `bids ${bidText(a.bid!)}`;
+      const text = `bids ${bidText(bid!)}`;
       return step.kind === "timer" ? { text: `Out of time: the table ${text}`, columns, steps: [{ seat: b.turn, text, auto: true }] } : { text, columns };
     }
     if (a.reveal && !b.reveal) {
       const r = a.reveal;
-      const text = `calls Liar! on ${bidText(r.bid)}: ${count(r.matched, "die counts", "dice count")}, ${r.bidHeld ? "the bid holds" : "a lie"}; ${name(r.loser)} loses a die${a.players[r.loser].out ? " and is out" : ""}.${a.phase === "over" ? ` ${name(a.winner!)} wins.` : ""}`;
+      const text = `calls Liar! on ${bidText(r.bid)}: ${count(r.matched, "die counts", "dice count")}, ${r.bidHeld ? "the bid holds" : "a lie"}; ${name(r.loser)} loses a die${isOut(a.players[r.loser]) ? " and is out" : ""}.${a.phase === "over" ? ` ${name(a.winner!)} wins.` : ""}`;
       return step.kind === "timer" ? { text: `Out of time: the table ${text}`, columns, steps: [{ seat: r.caller, text: "calls Liar!", auto: true }] } : { text, columns };
     }
     if (step.kind === "timer" && a.round > b.round) return { text: `Round ${a.round}: everyone rolls; ${name(a.turn)} opens.`, columns };
@@ -353,12 +330,12 @@ function publicView(s: State) {
     turnMs: s.turnMs,
     revealMs: s.revealMs,
     turn: s.turn,
-    bid: s.bid,
+    bid: bidOf(s),
     bids: s.bids,
     totalDice: totalDice(s),
     players: s.order.map((seat) => {
       const p = s.players[seat];
-      return { seat, name: p.name, dice: p.dice.length, out: p.out, roundsLost: p.roundsLost };
+      return { seat, name: p.name, dice: p.dice.length, out: isOut(p), roundsLost: p.roundsLost };
     }),
     reveal: s.reveal,
     winner: s.winner,

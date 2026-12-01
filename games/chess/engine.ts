@@ -1,8 +1,7 @@
 // The chess engine: alpha-beta with iterative deepening, a transposition table, quiescence, null-move pruning and late
 // move reductions, over a tapered material-and-squares evaluation. Its strength is set as an approximate Elo rating
 // (see `level`): weaker levels search shallower and fewer nodes, add noise to their move scores and now and then play
-// a move they did not choose. With only a node budget (no time limit) a search is deterministic, which the rules rely
-// on when the engine stands in for a player who left (replay must reach the same move).
+// a move they did not choose. With only a node budget (no time limit) a search is deterministic.
 import { BISHOP, F_CAPTURE, KING, KNIGHT, PAWN, Position, QUEEN, ROOK, WHITE, moveFlags, moveFrom, movePromo, moveTo } from "./chess.ts";
 
 // ---------- evaluation ----------
@@ -556,7 +555,7 @@ export interface PickOptions {
   /** Wall-clock limit; leave out for a deterministic choice (node budget only). */
   until?: number;
   signal?: AbortSignal;
-  /** At most this many nodes, whatever the level says (the stand-in keeps the table responsive). */
+  /** At most this many nodes, whatever the level says (the AI's fallback keeps the table responsive). */
   maxNodes?: number;
   engine?: Engine;
 }
