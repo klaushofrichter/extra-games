@@ -82,7 +82,6 @@
 .bg-color { font: 600 15px var(--text); padding: 3px 10px; border-radius: 99px; }
 .bg-color.w { background: #f3ead8; color: #241a10; }
 .bg-color.b { background: #2a2420; color: #e2d3b2; border: 1px solid #e2d3b2; }
-.bg-standin { margin-top: 6px; font-size: 18px; color: var(--brass); }
 .bg-score { display: flex; gap: 18px; align-items: baseline; margin: 10px 0 6px; font: 600 32px var(--mono); }
 .bg-score small { font: 16px var(--text); color: var(--ink-soft); }
 .bg-mycube { margin-left: auto; font: 600 15px var(--text); padding: 3px 10px; border-radius: 8px; background: #efe5cc; color: #241a10; }

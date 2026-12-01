@@ -106,7 +106,6 @@ describe("backgammon on a table host", () => {
     const r = await t.ok("POST", "/exchange", { seat: ben.seat, kind: "local" });
     const c = await Deck.connect(t.base, { joinToken: r.url.split("/").pop(), name: "Cleo" });
     const cv = (await c.waitView((x) => x.view.color === 1)).view;
-    expect(cv.standIn).toEqual([]);
     expect(cv.names[ben.seat!]).toBe("Cleo");
     c.close();
   }, 30000);

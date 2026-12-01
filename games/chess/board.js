@@ -139,7 +139,6 @@ export function mount(root, ctx) {
     const v = view;
     const seat = v.seats[color];
     const name = v.names[seat] ?? (color ? "Black" : "White");
-    const away = v.standIn.includes(seat);
     const ai = (info.players ?? []).find((p) => p.seat === seat)?.kind === "ai";
     const thinking = ai || (info.aiThinking ?? []).some((a) => a.seat === seat);
     const left = clockLeft(v, info, color, remainingMs);
@@ -150,10 +149,10 @@ export function mount(root, ctx) {
     let status = "";
     if (v.result) status = `<b>${esc(v.result.text)}</b>`;
     else if (info.over) status = "<b>The game has ended</b>"; // ended by the table (End game), without a result of its own
-    else if (v.turn === color) status = v.check ? `<b class="ch-alert">Check!</b> ${away ? "The stand-in" : "You"} to move` : away ? "The stand-in is moving…" : thinking ? "Thinking…" : "Your move";
+    else if (v.turn === color) status = v.check ? `<b class="ch-alert">Check!</b> You to move` : thinking ? "Thinking…" : "Your move";
     else {
       const mover = v.seats[color ^ 1];
-      status = `<span class="muted">${v.standIn.includes(mover) ? `The stand-in for ${esc(v.names[mover] ?? "")}` : esc(v.names[mover] ?? "")} to move</span>`;
+      status = `<span class="muted">${esc(v.names[mover] ?? "")} to move</span>`;
     }
     const offer = v.drawOffer === null || v.result ? "" : v.drawOffer === seat ? `<div class="ch-offer">You offered a draw</div>` : `<div class="ch-offer">${esc(v.names[v.drawOffer] ?? "")} offers a draw: answer on your phone</div>`;
     const pairs = movePairs(v.sans, v.engines).slice(-4);
@@ -162,9 +161,8 @@ export function mount(root, ctx) {
       : `<span class="muted" style="grid-column:1/-1">No moves yet</span>`;
     return `<div class="ch-who"><span class="ch-dot" style="background:${playerColor(info, seat)}"></span>
         <span class="ch-name">${esc(name)}</span><span class="ch-color ${color ? "b" : "w"}">${color ? "Black" : "White"}</span></div>
-      ${away ? `<div class="ch-standin">Stand-in (Elo ${esc(v.standInElo ?? "")}) plays for ${esc(name)}</div>` : ""}
       <div class="ch-clock ${running ? "running" : ""} ${low ? "low" : ""}">${left === null ? (v.clockMissing ? "<small>no clock on this table</small>" : "<small>no clock</small>") : clockText(left)}</div>
-      <div class="ch-status">${status}</div>${ai ? engineLine(v.notes?.[seat]) : ""}${offer}
+      <div class="ch-status">${status}</div>${ai ? engineLine(v.notes[seat]) : ""}${offer}
       <div class="ch-took">${took}${edge > 0 ? `<span class="ch-edge">+${edge}</span>` : ""}</div>
       <div class="ch-moves">${moves}</div>`;
   }

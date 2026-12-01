@@ -70,10 +70,9 @@ export function mount(root, ctx) {
 
   function playerRow(color) {
     const seat = view.seats[color];
-    const standIn = view.standIn.includes(seat);
     const cube = view.cube.enabled && view.cube.owner === color ? ` <span class="bg-badge w">cube ${view.cube.value}</span>` : "";
     return `<div class="bg-row"><span class="bg-dot" style="background:${playerColor(info, seat)}"></span>
-      <span class="nm">${esc(nameOf(color))}${seat === view.seat ? " (you)" : ""}${standIn ? ` <span class="muted">· stand-in</span>` : ""}</span>
+      <span class="nm">${esc(nameOf(color))}${seat === view.seat ? " (you)" : ""}</span>
       <span class="bg-badge ${color ? "b" : "w"}">${COLOR_NAME[color]}</span>${cube}
       <span class="bg-sc">${view.match.score[color]} <small>pts · ${view.pips[color]} pips</small></span></div>`;
   }
@@ -90,10 +89,10 @@ export function mount(root, ctx) {
     if (me === null) return `${esc(nameOf(v.turn))} ${v.phase === "roll" ? "to roll" : "to move"}`;
     if (v.phase === "double") return v.turn === me ? `You doubled: waiting for ${esc(nameOf(me ^ 1))}` : `<span style="color:var(--brass)">${esc(nameOf(me ^ 1))} doubles to ${v.cube.value * 2}</span>`;
     if (v.turn !== me) {
-      const ai = (info.players ?? []).find((p) => p.seat === v.seats[me ^ 1])?.kind === "ai" || v.standIn.includes(v.seats[me ^ 1]);
+      const ai = (info.players ?? []).find((p) => p.seat === v.seats[me ^ 1])?.kind === "ai";
       return `${esc(nameOf(me ^ 1))} ${ai ? "is thinking…" : v.phase === "roll" ? "to roll" : "is moving"}`;
     }
-    if (v.phase === "roll" && v.canDouble && v.options?.[me]?.autoRoll && remainingMs(info, "autoroll") !== null) return `<span style="color:var(--brass)">Rolling for you in a moment</span>`;
+    if (v.phase === "roll" && v.canDouble && v.options[me].autoRoll && remainingMs(info, "autoroll") !== null) return `<span style="color:var(--brass)">Rolling for you in a moment</span>`;
     if (v.phase === "roll") return `<span style="color:var(--brass)">Your roll</span>`;
     if (rolling()) return `<span style="color:var(--brass)">Rolling…</span>`;
     if (v.blocked) return "No move possible";
@@ -140,7 +139,7 @@ export function mount(root, ctx) {
     const card = $(".bg-optcard");
     card.hidden = v.color === null || !!v.result || !!info.over;
     if (card.hidden) return;
-    const o = { autoRoll: !!v.options?.[v.color]?.autoRoll };
+    const o = { autoRoll: v.options[v.color].autoRoll };
     for (const b of card.querySelectorAll("[data-opt]")) {
       b.classList.toggle("on", String(o[b.dataset.opt]) === b.dataset.val);
       b.disabled = busy;
@@ -164,7 +163,7 @@ export function mount(root, ctx) {
     const me = v.color;
     const answering = v.phase === "double" && v.turn !== me;
     const doubled = v.phase === "double" && v.turn === me;
-    const mine = (v.phase === "roll" || v.phase === "move") && v.turn === me && !v.standIn.includes(v.seat);
+    const mine = (v.phase === "roll" || v.phase === "move") && v.turn === me;
     const show = !v.result && !info.over && me !== null && (answering || mine || doubled);
     card.hidden = !show;
     $(".bg-movecard").hidden = !(show && v.phase === "move" && v.legal.length && !rolling());
@@ -182,7 +181,7 @@ export function mount(root, ctx) {
       box.innerHTML = `<button type="button" class="primary ${v.canDouble ? "" : "wide"}" data-act="roll" ${dis}>Roll</button>${v.canDouble ? `<button type="button" data-ask="double" ${dis}>Double to ${v.cube.value * 2}</button>` : ""}${why ? `<div class="muted wide" style="font-size:.85em">${esc(why)}</div>` : ""}`;
     } else {
       const wait = busy || rolling();
-      const undo = v.options?.[me]?.undo !== "none";
+      const undo = v.undoMode !== "none";
       box.innerHTML = `${undo ? `<button type="button" data-act="undo" ${wait || !v.canUndo ? "disabled" : ""}>Undo</button>` : ""}<button type="button" class="primary ${undo ? "" : "wide"}" data-act="done" ${wait || !v.canDone ? "disabled" : ""}>Done</button>`;
     }
     // The moves the dice allow now, in the player's own numbering (one die each).

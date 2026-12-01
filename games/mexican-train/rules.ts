@@ -28,20 +28,16 @@ export interface Train {
   marker: boolean;
 }
 
-interface Player {
+export interface Player {
   seat: number;
   name: string;
   hand: Tile[];
-  total: number;
-  roundScores: number[];
   played: number;
   /** Tiles played on other players' trains and the Mexican train. */
   elsewhere: number;
   doubles: number;
   draws: number;
   passes: number;
-  /** Rounds this player ended by playing their last tile. */
-  out: number;
   /** The most tiles their own train held at the end of a round. */
   longest: number;
 }
@@ -71,8 +67,8 @@ export interface State {
   /** Seats in the order turns pass around the table. */
   order: number[];
   players: Record<number, Player>;
+  /** The round being played; its engine is `engineOf(round)`. */
   round: number;
-  engine: number;
   phase: "playing" | "roundOver" | "over";
   turn: number;
   /** The player on turn has drawn this turn. */
@@ -104,6 +100,13 @@ export const handSize = (players: number) => (players <= 4 ? 15 : players <= 6 ?
 /** The engine of a round: double twelve first, then one lower each round. */
 export const engineOf = (round: number) => HIGH + 1 - round;
 
+/** A seat's points per round so far, from the results. */
+export const roundScoresOf = (s: Pick<State, "results">, seat: number) => s.results.map((r) => r.scores[seat]);
+/** A seat's points so far. */
+export const totalOf = (s: Pick<State, "results">, seat: number) => s.results.reduce((n, r) => n + r.scores[seat], 0);
+/** Rounds a seat ended by playing its last tile. */
+export const outsOf = (s: Pick<State, "results">, seat: number) => s.results.filter((r) => r.out === seat).length;
+
 export const pips = (hand: readonly Tile[], blank50 = false) => hand.reduce((n, [a, b]) => n + (blank50 && a === 0 && b === 0 ? 50 : a + b), 0);
 export const isDouble = (t: readonly number[]) => t[0] === t[1];
 export const sameTile = (a: readonly number[], b: readonly number[]) => (a[0] === b[0] && a[1] === b[1]) || (a[0] === b[1] && a[1] === b[0]);
@@ -128,10 +131,11 @@ export function playable(s: Pick<State, "trains" | "pending"> & Partial<State>, 
 }
 
 /** Every legal play for `seat`: each tile in its hand that matches the end of a train it may play on. */
-export function legalMoves(s: Pick<State, "trains" | "pending" | "engine"> & Partial<State>, seat: number, hand: readonly Tile[]): Move[] {
+export function legalMoves(s: Pick<State, "trains" | "pending" | "round"> & Partial<State>, seat: number, hand: readonly Tile[]): Move[] {
   const moves: Move[] = [];
+  const engine = engineOf(s.round);
   for (const id of playable(s, seat)) {
-    const end = openEnd(s.trains[id], s.engine);
+    const end = openEnd(s.trains[id], engine);
     for (const t of hand) if (t[0] === end || t[1] === end) moves.push({ tile: [t[0], t[1]], train: id });
   }
   return moves;
@@ -148,8 +152,7 @@ const sortHand = (hand: Tile[]) => [...hand].sort((a, b) => a[1] - b[1] || a[0] 
 
 /** Deal a round: fresh trains, the hands, and the rest as the boneyard. Turns start one seat further each round. */
 function deal(s: State, round: number, ctx: GameContext): State {
-  const engine = engineOf(round);
-  const set = shuffledSet(engine, ctx.random);
+  const set = shuffledSet(engineOf(round), ctx.random);
   const size = handSize(s.order.length);
   const players = { ...s.players };
   s.order.forEach((seat, i) => {
@@ -161,7 +164,6 @@ function deal(s: State, round: number, ctx: GameContext): State {
     ...s,
     players,
     round,
-    engine,
     phase: "playing",
     turn: s.order[(round - 1) % s.order.length],
     drew: false,
@@ -220,24 +222,17 @@ function endRound(s: State, out: number | null, ctx: GameContext, events: Events
   const scores: Record<number, number> = {};
   for (const seat of s.order) {
     const p = players[seat];
-    const score = pips(p.hand, s.blank50);
-    scores[seat] = score;
-    players[seat] = {
-      ...p,
-      total: p.total + score,
-      roundScores: [...p.roundScores, score],
-      out: p.out + (seat === out ? 1 : 0),
-      longest: Math.max(p.longest, s.trains[String(seat)].tiles.length),
-    };
+    scores[seat] = pips(p.hand, s.blank50);
+    players[seat] = { ...p, longest: Math.max(p.longest, s.trains[String(seat)].tiles.length) };
   }
   const lengths = Object.fromEntries(Object.entries(s.trains).map(([id, t]) => [id, t.tiles.length]));
-  const result: RoundResult = { round: s.round, engine: s.engine, out, scores, lengths };
+  const result: RoundResult = { round: s.round, engine: engineOf(s.round), out, scores, lengths };
   const last = s.round >= s.rounds;
   const next: State = { ...s, players, phase: last ? "over" : "roundOver", turn: -1, drew: false, pending: null, results: [...s.results, result] };
   events.push({ name: "roundOver", data: { round: s.round, out, scores } });
   if (last) {
-    const best = Math.min(...s.order.map((seat) => players[seat].total));
-    const winners = s.order.filter((seat) => players[seat].total === best);
+    const best = Math.min(...s.order.map((seat) => totalOf(next, seat)));
+    const winners = s.order.filter((seat) => totalOf(next, seat) === best);
     events.push({ name: "won", data: { seats: winners } });
     return { ...next, winners };
   }
@@ -249,7 +244,7 @@ function endRound(s: State, out: number | null, ctx: GameContext, events: Events
 function play(s: State, seat: number, tile: Tile, train: string, ctx: GameContext, auto = false) {
   const p = s.players[seat];
   const t = s.trains[train];
-  const end = openEnd(t, s.engine);
+  const end = openEnd(t, engineOf(s.round));
   const placed: Placed = tile[0] === end ? [tile[0], tile[1]] : [tile[1], tile[0]];
   const hand = p.hand.filter((h) => !sameTile(h, tile));
   const double = isDouble(tile);
@@ -302,7 +297,7 @@ export default defineGame<State>({
     const order = tableOrder(ctx.seats);
     const players: Record<number, Player> = {};
     for (const s of ctx.seats) {
-      players[s.seat] = { seat: s.seat, name: s.name, hand: [], total: 0, roundScores: [], played: 0, elsewhere: 0, doubles: 0, draws: 0, passes: 0, out: 0, longest: 0 };
+      players[s.seat] = { seat: s.seat, name: s.name, hand: [], played: 0, elsewhere: 0, doubles: 0, draws: 0, passes: 0, longest: 0 };
     }
     const base: State = {
       rounds: Math.min(HIGH + 1, Math.max(1, Number(settings.rounds ?? HIGH + 1))),
@@ -315,7 +310,6 @@ export default defineGame<State>({
       order,
       players,
       round: 0,
-      engine: HIGH,
       phase: "playing",
       turn: order[0],
       drew: false,
@@ -346,7 +340,7 @@ export default defineGame<State>({
       if (!p.hand.some((h) => sameTile(h, tile))) return { reject: "That tile isn't in your hand." };
       if (s.pending && train !== s.pending) return { reject: "Cover the double first." };
       if (!playable(s, seat).includes(train)) return { reject: "That train isn't open to you." };
-      const end = openEnd(s.trains[train], s.engine);
+      const end = openEnd(s.trains[train], engineOf(s.round));
       if (tile[0] !== end && tile[1] !== end) return { reject: `That tile doesn't match the ${end} at the end of the train.` };
       return play(s, seat, [Math.min(tile[0], tile[1]), Math.max(tile[0], tile[1])], train, ctx);
     }
@@ -384,7 +378,7 @@ export default defineGame<State>({
     if (id === "next" && s.phase === "roundOver") {
       const next = deal(s, s.round + 1, ctx);
       armTurn(next, ctx);
-      return { state: next, events: [{ name: "round", data: { round: next.round, engine: next.engine, starter: next.turn } }] };
+      return { state: next, events: [{ name: "round", data: { round: next.round, engine: engineOf(next.round), starter: next.turn } }] };
     }
     return { state: s };
   },
@@ -405,14 +399,15 @@ export default defineGame<State>({
 
   isOver(s) {
     if (s.phase !== "over") return null;
-    const ranking = [...s.order].sort((a, b) => s.players[a].total - s.players[b].total);
-    const best = s.players[ranking[0]].total;
+    const total = (seat: number) => totalOf(s, seat);
+    const ranking = [...s.order].sort((a, b) => total(a) - total(b));
+    const best = total(ranking[0]);
     const names = s.winners.map((seat) => s.players[seat].name);
     const rounds = count(s.results.length, "round");
-    const scores = (f: (p: Player) => number) => s.order.map((seat) => ({ seat, score: f(s.players[seat]) }));
+    const scores = (f: (p: Player, seat: number) => number) => s.order.map((seat) => ({ seat, score: f(s.players[seat], seat) }));
     const awards = [
       mostAward({ id: "longest-train", icon: "🚂", title: "Longest Train", blurb: "Built the longest train of their own in a round." }, scores((p) => p.longest), (n) => count(n, "tile")),
-      mostAward({ id: "domino", icon: "🏁", title: "Domino!", blurb: "Played their last tile first the most rounds." }, scores((p) => p.out), (n) => count(n, "round")),
+      mostAward({ id: "domino", icon: "🏁", title: "Domino!", blurb: "Played their last tile first the most rounds." }, scores((_, seat) => outsOf(s, seat)), (n) => count(n, "round")),
       mostAward({ id: "double-trouble", icon: "🎲", title: "Double Trouble", blurb: "Played the most doubles." }, scores((p) => p.doubles), (n) => count(n, "double")),
       mostAward({ id: "helper", icon: "🤝", title: "Good Neighbour", blurb: "Played the most tiles on other trains." }, scores((p) => p.elsewhere), (n) => count(n, "tile")),
       mostAward({ id: "digger", icon: "⛏️", title: "Boneyard Digger", blurb: "Drew the most tiles." }, scores((p) => p.draws), (n) => count(n, "tile")),
@@ -422,7 +417,7 @@ export default defineGame<State>({
       highlights: {
         winners: names,
         rounds: s.results.length,
-        totals: Object.fromEntries(s.order.map((seat) => [s.players[seat].name, s.players[seat].total])),
+        totals: Object.fromEntries(s.order.map((seat) => [s.players[seat].name, total(seat)])),
         // Tiles on each train at the end of every round (seat trains and "m"), for measuring the board's layout.
         trainLengths: s.results.map((r) => r.lengths),
       },
@@ -430,7 +425,7 @@ export default defineGame<State>({
         columns: ["Player", "Points", "Rounds out", "Tiles played", "Longest train", "Draws"],
         rows: ranking.map((seat) => {
           const p = s.players[seat];
-          return [p.name, p.total, p.out, p.played, p.longest, p.draws];
+          return [p.name, total(seat), outsOf(s, seat), p.played, p.longest, p.draws];
         }),
       },
       awards,
@@ -445,7 +440,8 @@ export default defineGame<State>({
     const { before: b, after: a } = step;
     const name = (seat: number) => step.names[seat] ?? a.players[seat]?.name ?? "?";
     const trainName = (id: string, seat: number) => (id === MEXICAN ? "the Mexican train" : Number(id) === seat ? "their own train" : `${name(Number(id))}'s train`);
-    const columns = { round: a.round, engine: `${a.engine}|${a.engine}` };
+    const engine = engineOf(a.round);
+    const columns = { round: a.round, engine: `${engine}|${engine}` };
     if (step.kind === "intent" && !step.accepted) return { text: `${step.intent?.name} refused: ${step.reason ?? "?"}`, columns };
     const lines: string[] = [];
     for (const e of step.events ?? []) {
@@ -471,16 +467,16 @@ function publicView(s: State) {
     rounds: s.rounds,
     openingRun: s.openingRun,
     blank50: s.blank50,
-    engine: s.engine,
+    engine: engineOf(s.round),
     turn: s.turn,
     pending: s.pending,
     turnMs: s.turnMs,
     roundMs: s.roundMs,
     boneyard: s.boneyard.length,
-    trains: Object.entries(s.trains).map(([id, t]) => ({ id, owner: t.owner, tiles: t.tiles, marker: t.marker, end: openEnd(t, s.engine) })),
+    trains: Object.entries(s.trains).map(([id, t]) => ({ id, owner: t.owner, tiles: t.tiles, marker: t.marker, end: openEnd(t, engineOf(s.round)) })),
     players: s.order.map((seat) => {
       const p = s.players[seat];
-      return { seat, name: p.name, tiles: p.hand.length, total: p.total, roundScores: p.roundScores };
+      return { seat, name: p.name, tiles: p.hand.length, total: totalOf(s, seat), roundScores: roundScoresOf(s, seat) };
     }),
     last: s.results.at(-1) ?? null,
     winners: s.winners,

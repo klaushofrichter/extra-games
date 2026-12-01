@@ -1,5 +1,5 @@
 // Chess: the move generator against known perft counts, notation, every way a game ends, the clocks on game time,
-// draw offers, the stand-in of logs from before games-service D-159, the AI's strength levels, and exact replays.
+// draw offers, the Game Viewer's lines, the AI's strength levels, and exact replays.
 import { describe, expect, it } from "vitest";
 import { Position, START_FEN, perft, uci } from "../games/chess/chess.ts";
 import { Engine, level, pickMove } from "../games/chess/engine.ts";
@@ -125,10 +125,10 @@ describe("a game", () => {
   it("promotion to any piece, castling both ways, en passant", () => {
     const g = begin();
     g.line("e2e4 a7a6 e4e5 d7d5 e5d6 a6a5 d6c7 a5a4 c7b8n");
-    expect(g.s().sans.slice(-5)).toEqual(["exd6", "a5", "dxc7", "a4", "cxb8=N"]);
+    expect(g.s().moves.slice(-5).map((m) => m.san)).toEqual(["exd6", "a5", "dxc7", "a4", "cxb8=N"]);
     expect((g.rt.boardView() as any).pieces.b8).toBe("N");
     g.line("a8a7 g1f3 a7a6 f1e2 a6a7 e1g1");
-    expect(g.s().sans.at(-1)).toBe("O-O");
+    expect(g.s().moves.at(-1)!.san).toBe("O-O");
     expect((g.rt.boardView() as any).pieces).toMatchObject({ g1: "K", f1: "R" });
   });
 
@@ -207,7 +207,7 @@ describe("clocks", () => {
     g.clock.t = 601_000;
     g.line("e7e5");
     expect(g.s().clock!.left).toEqual([177_000, 174_000]); // 7 s + 1 s thinking, +2 s
-    expect(g.s().times).toEqual([177_000, 174_000]);
+    expect(g.s().moves.map((m) => m.time)).toEqual([177_000, 174_000]);
     expect(endHash(game, g.rt)).toBe(true);
   });
 
@@ -254,7 +254,7 @@ describe("clocks", () => {
     expect(g.rt.over).toBe(false);
     g.clock.t = 61_000;
     expect(g.mv("e2e4").ok).toBe(true); // the step runs, and finds White out of time
-    expect(g.s().sans).toEqual([]);
+    expect(g.s().moves).toEqual([]);
     expect(g.rt.summary!.highlights).toMatchObject({ reason: "time", winner: 1 });
   });
 
@@ -267,49 +267,13 @@ describe("clocks", () => {
   });
 });
 
-describe("a player who leaves (logs from before games-service D-159, E-016)", () => {
-  it("is replaced by the stand-in, which plays the same moves in a replay", () => {
-    const g = begin({ standInElo: 800 }, { seed: 7 });
-    g.line("e2e4");
-    g.rt.seatLeft(g.black());
-    expect(g.s().standIn).toEqual([1]);
-    expect(g.rt.timerDeadlines()).toHaveProperty("standin");
-    g.rt.fireTimer("standin");
-    expect(g.s().sans).toHaveLength(2);
-    g.line("d2d4");
-    g.rt.fireTimer("standin");
-    expect(g.s().sans).toHaveLength(4);
-    expect(endHash(game, g.rt)).toBe(true);
-  });
-
-  it("someone who sits down takes over from the stand-in", () => {
-    const g = begin();
-    g.rt.seatLeft(g.white());
-    expect(g.rt.timerDeadlines()).toHaveProperty("standin");
-    g.rt.seatJoined({ seat: 0, playerId: "z", name: "Zoe", kind: "human", edge: "south" });
-    expect(g.s().standIn).toEqual([]);
-    expect(g.rt.timerDeadlines()).not.toHaveProperty("standin");
-    expect(g.s().names[0]).toBe("Zoe");
-    expect(g.mv("d2d4").ok).toBe(true);
-  });
-
-  it("against an AI player too, the stand-in takes the seat and the game plays on (E-010)", () => {
-    const g = begin({}, { seats: [{ seat: 0, playerId: "a", name: "Ann", kind: "human", edge: "south" }, { seat: 1, playerId: "b", name: "Mia (AI)", kind: "ai", edge: "north" }] });
-    g.line("e2e4 e7e5");
-    g.rt.seatLeft(0);
-    expect(g.rt.over).toBe(false);
-    expect(g.s().standIn).toEqual([0]);
-    g.rt.fireTimer("standin");
-    expect(g.s().sans).toHaveLength(3);
-    expect(endHash(game, g.rt)).toBe(true);
-  });
-
-  it("the Game Viewer describes moves, the stand-in's moves and the end", () => {
+describe("the Game Viewer", () => {
+  it("describes moves with the clock after them", () => {
     const g = begin({ timeControl: "5+3" });
     g.clock.t = 2000;
     g.line("e2e4");
-    g.rt.seatLeft(1);
-    g.rt.fireTimer("standin");
+    g.clock.t = 5000;
+    g.line("e7e5");
     const log = g.rt.log;
     const step = (i: number) => {
       const r = log[i] as any;
@@ -322,17 +286,13 @@ describe("a player who leaves (logs from before games-service D-159, E-016)", ()
         rt.setReplayTime((r as any).gt);
         if (r.t === "intent") rt.submit(r.seat, r.intent, r.by);
         else if (r.t === "timer") rt.fireTimer(r.id);
-        else if (r.t === "seatLeft") rt.seatLeft(r.seat);
       }
       return rt.state as State;
     };
     const d1 = game.def.describe!({ ...step(1), before: at(1), after: at(2) } as any)!;
-    expect(d1).toMatchObject({ text: "1. e4", columns: { san: "1. e4", clock: "5:01" } });
-    const d2 = game.def.describe!({ ...step(2), kind: "seatLeft", before: at(2), after: at(3) } as any)!;
-    expect(d2.text).toMatch(/stand-in \(Elo 1200\) plays on/);
-    const d3 = game.def.describe!({ ...step(3), before: at(3), after: at(4) } as any)!;
-    expect(d3.text).toMatch(/^Stand-in plays 1… \S+/);
-    expect(d3.steps).toEqual([{ seat: 1, text: expect.stringMatching(/^1… /), auto: true }]);
+    expect(d1).toMatchObject({ text: "1. e4", columns: { san: "1. e4", clock: "5:01" }, details: { uci: "e2e4" } });
+    const d2 = game.def.describe!({ ...step(2), before: at(2), after: at(3) } as any)!;
+    expect(d2).toMatchObject({ text: "1… e5", columns: { san: "1… e5", clock: "5:00" }, details: { uci: "e7e5" } });
   });
 });
 

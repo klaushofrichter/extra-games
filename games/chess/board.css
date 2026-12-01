@@ -36,7 +36,6 @@
 .ch-color { font: 600 15px var(--text); padding: 3px 10px; border-radius: 99px; }
 .ch-color.w { background: #f3ead8; color: #241a10; }
 .ch-color.b { background: #2a2420; color: #e2d3b2; border: 1px solid #e2d3b2; }
-.ch-standin { margin-top: 6px; font-size: 18px; color: var(--brass); }
 .ch-clock { margin: 10px 0 6px; padding: 6px 0; text-align: center; border-radius: 12px; background: rgba(0, 0, 0, .35);
   font: 600 76px var(--mono); letter-spacing: 1px; color: var(--ink-soft); }
 .ch-clock small { font: 22px var(--text); }
