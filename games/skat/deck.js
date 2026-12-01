@@ -7,7 +7,7 @@
 // player's reckoning at once, and the strong AI's view on request, worked out in a Web Worker. Only this phone sees it.
 import { esc, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
-import { BID_VALUES, SUIT_INK, SYMBOL, cardFace, gameLabel, isCard, look, matadorText, sortHand } from "/games/skat/assets/cards.js";
+import { BID_VALUES, SUIT_INK, SYMBOL, cardFace, gameLabel, look, matadorText, sortHand } from "/games/skat/assets/cards.js";
 
 // The hand's grid (E-063): rows of cards in the hand's order, as large as the space under the buttons allows. Within a
 // row each card shows at least SHOW of its width beside the next; rows overlap only when they must, and then each shows
@@ -124,7 +124,8 @@ export function mount(root, ctx) {
       sub = v.myTurn ? "Take the skat, or play Hand without it" : "Takes the skat or plays Hand…";
     } else if (v.phase === "declare") {
       big = v.myTurn ? (v.tookSkat ? "Tap two cards to put away" : "Announce your Hand game") : `${name(v.declarer)} chooses the game`;
-      sub = `Bid ${v.bid}${v.myTurn && v.tookSkat ? ` · skat: ${(v.skatTaken ?? []).map(chip).join(" ")}` : ""}`;
+      // The rules show the declarer the skat they picked up until the game is announced (also after a reload).
+      sub = `Bid ${v.bid}${v.myTurn && v.tookSkat && v.skat?.length ? ` · skat: ${v.skat.map(chip).join(" ")}` : ""}`;
     } else if (v.phase === "playing") {
       const g = gameLabel(v.contract, prefs());
       big = v.myTurn ? "Your turn" : `${name(v.turn)} to play`;
@@ -140,7 +141,28 @@ export function mount(root, ctx) {
   let hintMod = null, hintLoading = null, helping = false, helpShown = "";
   let strong = { key: "", state: "idle", progress: 0, options: null, ms: 0, error: "" };
   let worker = null;
-  const loadHint = () => (hintLoading ??= import(ctx.assetUrl("hint.js")).then((m) => ((hintMod = m), view && render(), m)));
+  let hintFailed = "", hintTries = 0;
+  // Loaded once; a failed import shows in the hint with Retry, which loads it afresh (a new URL, as a browser may keep
+  // the failure for the old one). Nothing draws after destroy().
+  const hintUrl = () => {
+    const u = ctx.assetUrl("hint.js");
+    return hintTries++ ? `${u}${u.includes("?") ? "&" : "?"}retry=${hintTries}` : u;
+  };
+  const loadHint = () =>
+    (hintLoading ??= import(hintUrl()).then(
+      (m) => {
+        hintMod = m;
+        hintFailed = "";
+        if (!gone && view) render();
+        return m;
+      },
+      (e) => {
+        hintLoading = null;
+        hintFailed = String(e?.message ?? e) || "it could not be loaded";
+        if (!gone && view) renderHelp();
+        return null;
+      },
+    ));
   /** The hint is offered to a player in the bidding who hasn't passed, and to the declarer deciding Hand or skat. */
   const canHint = (v) =>
     !!v?.bidHint && v.hand?.length === 10 && v.active?.includes(v.seat) &&
@@ -166,8 +188,9 @@ export function mount(root, ctx) {
     worker.onmessage = (e) => {
       const m = e.data;
       if (m.id !== strong.key || strong.state !== "running") return;
-      if (m.progress !== undefined) strong = { ...strong, progress: m.progress };
-      else if (m.options) ((strong = { ...strong, state: "done", options: m.options, ms: m.ms, progress: 1 }), worker?.terminate(), (worker = null));
+      // Progress moves only the bar and its words: the block with Stop stays as it is, so a tap on Stop isn't lost.
+      if (m.progress !== undefined) return ((strong = { ...strong, progress: m.progress }), showProgress());
+      if (m.options) ((strong = { ...strong, state: "done", options: m.options, ms: m.ms, progress: 1 }), worker?.terminate(), (worker = null));
       else if (m.error) ((strong = { ...strong, state: "error", error: m.error }), stopStrong());
       renderHelp();
     };
@@ -198,10 +221,9 @@ export function mount(root, ctx) {
   function strongPart(v) {
     if (strong.key !== hintKey(v) || strong.state === "idle")
       return `<button type="button" class="skd-strong-go" data-h="strong">Strong AI's view</button><p class="skd-help-note">Plays your hand out on 16 possible deals; takes a few seconds.</p>`;
-    if (strong.state === "running") {
-      const pct = Math.round(strong.progress * 100);
-      return `<div class="skd-strong-run" data-progress="${pct}"><div class="skd-strong-bar"><i style="width:${pct}%"></i></div><span>The strong AI is thinking… ${pct} %</span><button type="button" data-h="cancel">Stop</button></div>`;
-    }
+    // Drawn once per run; showProgress() fills in the bar and the percentage.
+    if (strong.state === "running")
+      return `<div class="skd-strong-run" data-progress="0"><div class="skd-strong-bar"><i></i></div><span class="skd-strong-pct"></span><button type="button" data-h="cancel">Stop</button></div>`;
     if (strong.state === "error") return `<p class="skd-help-note">The strong AI's view could not run on this phone (${esc(strong.error)}).</p><button type="button" class="skd-strong-go" data-h="strong">Try again</button>`;
     const x = hintMod.explainStrong(v, strong.options);
     const bidCol = `at ${x.bid}`;
@@ -215,12 +237,21 @@ export function mount(root, ctx) {
       <ul class="skd-help-list">${x.games.map((g) => `<li>${words(g.text)}</li>`).join("")}${x.skat ? `<li>${words(x.skat)}</li>` : ""}</ul>
       <p class="skd-help-note">${esc(x.method)} Worked out in ${(strong.ms / 1000).toFixed(1)} s.</p></div>`;
   }
+  function showProgress() {
+    const run = $(".skd-strong-run");
+    if (!run || strong.state !== "running") return;
+    const pct = Math.round(strong.progress * 100);
+    run.dataset.progress = String(pct);
+    run.querySelector(".skd-strong-bar i").style.width = `${pct}%`;
+    run.querySelector(".skd-strong-pct").textContent = `The strong AI is thinking… ${pct} %`;
+  }
   function renderHelp() {
     const v = view;
     const box = $(".skd-help");
     if (!helping || !v) return;
     let html;
-    if (!hintMod) html = `<p class="skd-help-note">Loading the hint…</p>`;
+    if (!hintMod && hintFailed) html = `<p class="skd-help-note skd-help-failed">The hint could not be loaded (${esc(hintFailed)}).</p><button type="button" class="skd-strong-go" data-h="retry">Retry</button>`;
+    else if (!hintMod) html = `<p class="skd-help-note">Loading the hint…</p>`;
     else {
       const h = hintMod.basicHint(v);
       html = `<div class="skd-help-head"><span class="eyebrow">Bid hint · only you see it</span><button type="button" data-h="close" class="skd-help-close">↑ Hand</button></div>
@@ -233,10 +264,11 @@ export function mount(root, ctx) {
         <div class="skd-help-strong"><div class="skd-help-sub">Strong AI's view</div>${strongPart(v)}</div>`;
     }
     if (html !== helpShown) ((helpShown = html), (box.innerHTML = html));
+    showProgress();
   }
   function renderHint(v) {
     const can = canHint(v);
-    if (v.bidHint) loadHint();
+    if (v.bidHint && !hintFailed) loadHint(); // after a failure, only Retry loads it again
     $(".skd-hintbtn").hidden = !can;
     $(".skd-status").classList.toggle("hinting", can);
     $(".skd-hintbtn").classList.toggle("on", helping);
@@ -388,6 +420,7 @@ export function mount(root, ctx) {
       if (b.dataset.h === "close") return setHelping(false);
       if (b.dataset.h === "strong") return startStrong();
       if (b.dataset.h === "cancel") return (stopStrong(), renderHelp());
+      if (b.dataset.h === "retry") return ((hintFailed = ""), loadHint(), renderHelp());
     }
     if (b.dataset.g) {
       choice = { game: b.dataset.g, ouvert: false, schneider: false, schwarz: false };
@@ -426,11 +459,7 @@ export function mount(root, ctx) {
   return {
     update(v, events, i) {
       info = i;
-      // The skat's two cards, for the declarer who just took them (kept until the game is announced).
-      const before = new Set((pending ?? view)?.hand ?? []);
-      const took = events.some((e) => e.name === "pickedUp" && e.data.seat === v.seat);
-      const next = { ...v, skatTaken: took ? v.hand.filter((c) => !before.has(c) && isCard(c)) : v.phase === "declare" ? (pending ?? view)?.skatTaken : null };
-      pending = next;
+      pending = v;
       if (v.myTurn && !wasMyTurn) {
         ctx.vibrate?.(60);
         // The turn came while reading the hint below the hand: back up to the buttons.

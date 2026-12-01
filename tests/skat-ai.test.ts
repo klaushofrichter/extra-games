@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { AGENTS, bidLimit, declareHand, declareWithSkat, nullRisk, plans, wantsHand } from "../games/skat/ai/agent.ts";
 import { cardScores, EXPERT, strong, strongLimit, TUNING, valueHand } from "../games/skat/ai/pimc.ts";
 import type { State } from "../games/skat/rules.ts";
-import { cardPoints, legalCards, rankOf, trickWinner, type Card, type Contract, type GameType, type Played, type SeatView } from "../games/skat/skat.ts";
+import { BID_VALUES, cardPoints, deck, legalCards, nullValue, rankOf, trickWinner, type Card, type Contract, type GameType, type Played, type SeatView } from "../games/skat/skat.ts";
 import { bench, report } from "../scripts/skat-bench.ts";
 import { loadGame, start as startGame, type Game } from "./harness.ts";
 
@@ -101,6 +101,36 @@ describe("the AI's choices", () => {
     expect(d.discard!.every((c) => twelve.includes(c) && rankOf(c) !== "J")).toBe(true);
     // A game worth at least the bid when one exists: hearts with 3 is 40.
     expect(declareWithSkat(twelve, 40).game).toBe("h");
+  });
+
+  it("never announces a Null worth less than the bid (the rules refuse it, E-073)", () => {
+    // A code review's hand: a Null with one risky card, at a bid of 50 that no Suit or Grand game reaches either.
+    const twelve: Card[] = ["c7", "dK", "h7", "d7", "h8", "dJ", "sJ", "s9", "c9", "s8", "sQ", "h9"];
+    for (const bid of [24, 35, 46, 50, 59, 72]) {
+      const d = declareWithSkat(twelve, bid);
+      if (d.game === "null") expect(nullValue(false, !!d.ouvert)).toBeGreaterThanOrEqual(bid);
+    }
+    expect(declareWithSkat(twelve, 50).game).not.toBe("null");
+    // Many random twelve-card hands at every bid: a Null is always worth the bid.
+    const r = createRng(73);
+    for (let i = 0; i < 3000; i++) {
+      const cards = deck().sort(() => r() - 0.5).slice(0, 12);
+      const bid = BID_VALUES[Math.floor(r() * BID_VALUES.length)];
+      const d = declareWithSkat(cards, bid);
+      if (d.game === "null") expect(nullValue(false, !!d.ouvert), `${cards} at ${bid}`).toBeGreaterThanOrEqual(bid);
+    }
+  });
+
+  it("moves for a player out of time with a declaration the rules take, at any bid (E-073)", async () => {
+    const game = await loadGame("skat");
+    const { rt, state, clock }: any = start(game, 3, { turnSeconds: 30 }, 4);
+    const [fh, mh, rh] = state().deal.active;
+    // Forehand wins the bidding at 50 and takes the skat; then the clock runs out.
+    const twelve: Card[] = ["c7", "dK", "h7", "d7", "h8", "dJ", "sJ", "s9", "c9", "s8", "sQ", "h9"];
+    rt.state = { ...state(), phase: "declare", turn: fh, deal: { ...state().deal, declarer: fh, tookSkat: true, hands: { ...state().deal.hands, [fh]: twelve }, bidding: { ...state().deal.bidding, bid: 50, passed: [mh, rh] } } };
+    clock.advance();
+    expect(state().phase).toBe("playing");
+    expect(state().deal.contract.game).not.toBe("null");
   });
 });
 

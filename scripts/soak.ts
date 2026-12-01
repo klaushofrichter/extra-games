@@ -67,11 +67,15 @@ for (const g of games.values()) {
         wins[style] = (wins[style] ?? 0) + 1;
       }
       if (g.manifest.id === "backgammon") {
-        // The winner reached the match length, the score adds up from the games, and every game counts 1–3 × the cube.
+        // The winner reached the match length, the score adds up from the games (each game's points to its winner,
+        // capped at the match length, from the log's gameWon events), and every game counts 1–3 × the cube.
         const h = end.summary?.highlights ?? {};
-        const rows = end.summary?.table?.rows as [string, number, number, number][];
         const len = (log[0] as any).settings.matchLength as number;
-        if (Math.max(...h.score) !== len || rows[0][1] + rows[1][1] !== h.score[0] + h.score[1]) bad++;
+        const won = log.flatMap((x: any) => x.events ?? []).filter((e: any) => e.name === "gameWon").map((e: any) => e.data);
+        const score = [0, 0];
+        for (const w of won) score[w.winner] = Math.min(len, score[w.winner] + w.points);
+        const counts = won.every((w: any) => [1, 2, 3].some((k) => w.points === k * w.cube));
+        if (Math.max(...h.score) !== len || score[0] !== h.score[0] || score[1] !== h.score[1] || won.length !== h.games || !counts) bad++;
         const seat = (log[0] as any).seats.find((x: any) => x.seat === h.winner)?.seat;
         const style = aiOptions[seat]?.[option.key] ?? "default";
         wins[style] = (wins[style] ?? 0) + 1;

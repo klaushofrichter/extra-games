@@ -209,6 +209,10 @@ describe("a hand at the table", () => {
     expect(rt.view(fh).hand).toHaveLength(12);
     expect(rt.view(fh).hand).toContain("hQ");
     expect(JSON.stringify(rt.view(mh))).not.toContain('"hQ"');
+    // The declarer's view says which two cards the skat brought (a reloaded phone can't tell); nobody else's does.
+    expect(rt.view(fh).skat).toEqual(["h8", "hQ"]);
+    for (const s of [mh, rh]) expect(rt.view(s).skat).toBeNull();
+    expect(rt.boardView().skat).toBeNull();
     // Put away two of your own cards, no Schneider without Hand, no Null below the bid … all refused, nothing changes.
     for (const p of [{ game: "h", discard: ["h8"] }, { game: "h", discard: ["h8", "dA"] }, { game: "h", discard: ["s8", "s8"] }, { game: "h", discard: ["s8", "d7"], schneider: true }, { game: "x", discard: ["s8", "d7"] }]) {
       const before = JSON.stringify(rt.state);

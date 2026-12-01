@@ -254,7 +254,8 @@ export interface SeatView {
   bid: number;
   tookSkat: boolean | null;
   contract: Contract | null;
-  /** The two cards of the skat: the declarer's after taking it (what they put away), everyone's after the game. */
+  /** The two cards of the skat: the declarer's after taking it (the two picked up until the game is announced, then
+   * what they put away), everyone's after the game. */
   skat: Card[] | null;
   /** The declarer's cards, open in an Ouvert game. */
   open: Card[] | null;

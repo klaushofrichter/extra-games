@@ -252,7 +252,9 @@ export function mount(root, ctx) {
   function onKey(e) {
     if (e.key === "Escape" && confirming) closeDialog();
   }
-  document.addEventListener("keydown", onKey);
+  // The root outlives this game (the next screen mounts into it), so destroy() takes these listeners off.
+  const off = new AbortController();
+  document.addEventListener("keydown", onKey, { signal: off.signal });
 
   root.addEventListener("click", (e) => {
     if (e.target === dialog) return closeDialog();
@@ -272,7 +274,7 @@ export function mount(root, ctx) {
       const spot = (x) => (x === "bar" || x === "off" ? x : Number(x));
       send("move", { from: spot(b.dataset.from), to: spot(b.dataset.to), die: Number(b.dataset.die) });
     }
-  });
+  }, { signal: off.signal });
 
   // A turn time limit counts down in the hint line.
   const tick = setInterval(() => {
@@ -298,7 +300,7 @@ export function mount(root, ctx) {
       gone = true;
       clearInterval(tick);
       tumbler.stop();
-      document.removeEventListener("keydown", onKey);
+      off.abort();
     },
   };
 }

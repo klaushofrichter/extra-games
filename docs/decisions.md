@@ -1287,3 +1287,51 @@ Records are history: an older record is not edited when a newer one changes it. 
   the final result", and "… The final result comes next."; how-to-play's *Seconds before the next hand* row describes
   the last hand's result and its **Final result after N hands** button. *Implementation (Claude):*
   `games/skat/rules.ts`, `deck.js`, `how-to-play.md`; `tests/skat.test.ts`.
+
+## Code-review fixes to the boards and phones (1 Dec 2026)
+
+- **E-073 · 2026-12-01 · Claude** — **Fixes from a code review of the boards and phones: nothing a screen draws can
+  swallow a tap, nothing a phone listens to outlives its game, and three of Skat's words.** No rule or State changes;
+  one view field more for Skat's declarer, and two fixes from a review of the rules and the AI.
+  - **Listeners off in `destroy()`** (as Skat's and Last Card's phones did): the phone page mounts the next game into
+    the same root, so the click listeners Backgammon's, Chess's, Mexican Train's and Liar's Dice's phones put on the
+    root stayed and ran again in a later game (Backgammon could move a checker twice). Each now carries an
+    `AbortController`'s signal, as do Backgammon's and Chess's Escape key on the document, and `destroy()` aborts it.
+    The other listeners and timers of every board and phone were checked: they sit on elements the game draws, or are
+    cleared in `destroy()`, or check `gone`. `tests/screens.test.ts` holds every board and phone to it (a root,
+    document or window listener without a signal, or an interval never cleared, fails).
+  - **Drawn once, then only the numbers move** (as E-067 did for Last Card and Liar's Dice): Mexican Train's round
+    result with its Next round button was drawn afresh every 500 ms; now once per state, and the tick changes only the
+    seconds. Skat's strong bid hint redrew its whole block, Stop included, on every progress message; the running block
+    is drawn once a run, and progress sets only the bar's width and the percentage.
+  - **Skat's bid hint loads safely:** nothing is drawn after the phone's `destroy()`, and a failed load of
+    `assets/hint.js` shows in the hint with **Retry** (which loads it afresh) instead of "Loading the hint…" for ever.
+  - **Skat's declarer sees the skat they picked up after a reload:** the phone took the two cards from the `pickedUp`
+    event, so after a reload while putting away the status read "skat:" with nothing. The rules' view now carries them
+    (`skat`) for the declarer only, from taking the skat until the game is announced (then, as before, the two put
+    away); the other players and the board still see nothing (`tests/skat.test.ts`).
+  - **Skat's words:** with no countdown after a hand, a board that has no Next hand button (no board control) says
+    "Waiting for the table" instead of "Tap …"; the final list says "The list after 1 hand" (not "1 hands").
+  - **Skat's basic player never announces a Null below the bid.** After taking the skat it still weighed a Null (23,
+    or Null Ouvert 46) when no Suit or Grand game reached the bid, and could choose it; the rules refuse a Null worth
+    less than the bid, so the move for a player out of time (or the platform's fallback AI) was refused and the turn
+    stalled (567 of 400,000 random hands at bids from 50). `declareWithSkat` now weighs a Null only when it is worth the
+    bid, as the strong player does; a Suit or Grand game below the bid stays possible (it is lost as overbid). And if
+    the move for a player out of time is ever refused, the rules declare Grand with two non-jacks put away (always
+    accepted), or else start the clock again, so the turn never stalls. The hint bundle is rebuilt (`agent.ts` is in it).
+    `tests/skat-ai.test.ts`: the review's hand (c7 dK h7 d7 h8 dJ sJ s9 c9 s8 sQ h9) at 50, other bids and 3,000
+    random hands; the same hand at 50 when the clock runs out ends in a declared game.
+  - **The soak's Backgammon check checks something:** "the score adds up from the games" compared two numbers that
+    both came from the match score, so it could never fail. It now adds up each game's points (the log's `gameWon`
+    events) for its winner, capped at the match length, and compares that with the final score, the number of games,
+    and each game's points with 1–3 × the cube (a deliberately wrong sum fails it).
+  - **Browser checks:** Skat's checks the status's skat after a reload, the Stop button staying the same element while
+    the progress moves (and stopping the run), and the final list's heading word for word; Mexican Train's that the
+    result's Next round button stays the same element while its seconds count down. The single-port checks take
+    `PORT` (Backgammon's seats check `SEATS_PORT`), so they can run beside others.
+  *Implementation (Claude):* `games/backgammon/deck.js`, `games/chess/deck.js`, `games/liars-dice/deck.js`,
+  `games/mexican-train/deck.js`, `games/mexican-train/board.js`, `games/skat/deck.js`, `games/skat/board.js`,
+  `games/skat/rules.ts`, `games/skat/ai/agent.ts`, `games/skat/skat.ts` (the view's comment),
+  `games/skat/assets/hint.js` (rebuilt), `scripts/soak.ts`; `tests/screens.test.ts`, `tests/skat.test.ts`,
+  `tests/skat-ai.test.ts`, `scripts/e2e/`. **Versions:** Backgammon, Chess, Liar's Dice and Mexican Train 2026.11.30.3, Skat
+  2026.11.30.8 (Last Card unchanged).

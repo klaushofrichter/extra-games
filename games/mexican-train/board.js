@@ -213,21 +213,34 @@ export function mount(root, ctx = {}) {
     seatPlates(box, info, (seat) => extra(seat), { active });
   }
 
-  /** After a round: everyone's points for it and in all, until the next round is dealt. */
+  let resultHtml = "";
+  /**
+   * After a round: everyone's points for it and in all, until the next round is dealt. Drawn once per state (redrawing
+   * the Next round button every tick could swallow a tap); the tick changes only the seconds (`nextIn`).
+   */
   function roundResult() {
     const r = view.last;
     const show = (view.phase === "roundOver" || view.phase === "over") && r;
     result.hidden = !show;
-    if (!show) return;
+    if (!show) return void (resultHtml = "");
     result.style.transform = `translate(-50%,-50%) rotate(${info.rotation ?? 0}deg)`;
     const rows = [...view.players].sort((a, b) => a.total - b.total);
     const head = r.out !== null ? `${esc(name(r.out))} played their last tile` : "Nobody can play";
-    const next = view.phase === "roundOver" ? remainingMs(info, "next") : null;
-    result.innerHTML = `<div class="mt-r-head">Round ${r.round} · ${head}</div>
+    const html = `<div class="mt-r-head">Round ${r.round} · ${head}</div>
       <table><tr><th></th><th>This round</th><th>Total</th></tr>${rows
         .map((pl) => `<tr><td><span class="mt-dot" style="background:${playerColor(info, pl.seat)}"></span>${esc(pl.name)}</td><td>${r.scores[pl.seat] ?? 0}</td><td><b>${pl.total}</b></td></tr>`)
         .join("")}</table>
-      ${view.phase === "roundOver" ? `<div class="mt-r-foot">Round ${r.round + 1} starts from the double ${12 - r.round}${next !== null ? ` in ${Math.ceil(next / 1000)} s` : ""}.${info.boardControl ? ` <button type="button" class="mt-next">Next round</button>` : ""}</div>` : ""}`;
+      ${view.phase === "roundOver" ? `<div class="mt-r-foot"><span>Round ${r.round + 1} starts from the double ${12 - r.round}<span class="mt-r-in"></span>.</span>${info.boardControl ? ` <button type="button" class="mt-next">Next round</button>` : ""}</div>` : ""}`;
+    if (html !== resultHtml) result.innerHTML = resultHtml = html;
+    nextIn();
+  }
+  /** The seconds to the next round, in the drawn result. */
+  function nextIn() {
+    const el = result.querySelector(".mt-r-in");
+    if (!el) return;
+    const next = view.phase === "roundOver" ? remainingMs(info, "next") : null;
+    const text = next !== null ? ` in ${Math.ceil(next / 1000)} s` : "";
+    if (el.textContent !== text) el.textContent = text;
   }
   result.addEventListener("click", (e) => {
     if (e.target.closest(".mt-next")) ctx.skipTimer?.("next");
@@ -236,7 +249,7 @@ export function mount(root, ctx = {}) {
   const tick = setInterval(() => {
     if (!view) return;
     hub();
-    if (view.phase === "roundOver") roundResult();
+    if (view.phase === "roundOver") nextIn();
   }, 500);
 
   return {

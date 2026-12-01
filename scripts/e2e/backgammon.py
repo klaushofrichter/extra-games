@@ -30,7 +30,7 @@ from game_check import CHECK, PATH_WATCH, SLOW_INTENTS, TableCheck, settles_smoo
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
-PORT = 8097
+PORT = int(os.environ.get("PORT", "8097"))
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "e2ekey"
 T = TableCheck(BASE, KEY, OUT, "backgammon", CHECK)
