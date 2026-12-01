@@ -77,6 +77,8 @@ export function mount(root, ctx) {
     if (view?.myTurn) drawBuilder();
   }
 
+  // The root outlives this game (the next screen mounts into it), so destroy() takes these listeners off.
+  const off = new AbortController();
   root.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || !view?.myTurn) return;
@@ -87,7 +89,7 @@ export function mount(root, ctx) {
     else if (b.classList.contains("ld-bid")) return void send("bid", { ...pick });
     else if (b.classList.contains("ld-liar")) return void send("liar");
     drawBuilder();
-  });
+  }, { signal: off.signal });
 
   const clock = () => {
     const ms = view?.phase === "bidding" && view.turnMs ? remainingMs(info, "turn") : null;
@@ -142,6 +144,7 @@ export function mount(root, ctx) {
     destroy() {
       gone = true;
       clearInterval(tick);
+      off.abort();
     },
   };
 }

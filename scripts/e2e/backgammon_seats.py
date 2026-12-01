@@ -26,7 +26,8 @@ from game_check import TableCheck  # noqa: E402
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
 ADMIN = "admin-token-for-e2e-0001"
-CLOUD, BASE = "http://127.0.0.1:8101", "http://127.0.0.1:8102"  # ports no other check uses
+SEATS_PORT = int(os.environ.get("SEATS_PORT", "8101"))  # the cloud's; the table takes the next (ports no other check uses)
+CLOUD, BASE = f"http://127.0.0.1:{SEATS_PORT}", f"http://127.0.0.1:{SEATS_PORT + 1}"
 KEY = "e2ekey"
 T = TableCheck(BASE, KEY, OUT, "backgammon-seats")
 a, shot = T.a, T.shot
@@ -131,9 +132,9 @@ def to_move(color, decks, secs=60):
 
 
 def main():
-    cloud = start_cloud(8101, ADMIN_TOKEN=ADMIN, PUBLIC_URL=CLOUD, ICE_SERVERS="[]")
+    cloud = start_cloud(SEATS_PORT, ADMIN_TOKEN=ADMIN, PUBLIC_URL=CLOUD, ICE_SERVERS="[]")
     # The AI takes its time, so its turn can be looked at.
-    proc = start_table(8102, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="2500", PUBLIC_URL=BASE, CLOUD_URL=CLOUD)
+    proc = start_table(SEATS_PORT + 1, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="2500", PUBLIC_URL=BASE, CLOUD_URL=CLOUD)
     board = None
     try:
         code = wait(lambda: a("GET", "/state")["cloud"].get("pairingCode"), 15, "the pairing code")
