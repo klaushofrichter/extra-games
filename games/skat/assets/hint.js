@@ -2092,12 +2092,12 @@ function declareWithSkat(cards, bid) {
 	const n = bestNullDiscard(cards);
 	if (n.risk === 0) {
 		const ouvert = bid > nullValue(false, false);
-		consider({
+		if (nullValue(false, ouvert) >= bid) consider({
 			game: "null",
 			discard: n.discard,
 			ouvert
 		}, 1.2, nullValue(false, ouvert));
-	} else if (n.risk <= 1) consider({
+	} else if (n.risk <= 1 && nullValue(false, false) >= bid) consider({
 		game: "null",
 		discard: n.discard
 	}, -.5, nullValue(false, false));

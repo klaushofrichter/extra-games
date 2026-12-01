@@ -87,6 +87,8 @@ export function mount(root, ctx) {
     draw();
   }
 
+  // The root outlives this game (the next screen mounts into it), so destroy() takes these listeners off.
+  const off = new AbortController();
   root.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || !view || busy) return;
@@ -113,7 +115,7 @@ export function mount(root, ctx) {
     }
     if (b.classList.contains("mtd-draw")) return send("draw");
     if (b.classList.contains("mtd-done")) return send("done");
-  });
+  }, { signal: off.signal });
 
   return {
     update(v, events, i) {
@@ -127,6 +129,7 @@ export function mount(root, ctx) {
     },
     destroy() {
       gone = true;
+      off.abort();
     },
   };
 }

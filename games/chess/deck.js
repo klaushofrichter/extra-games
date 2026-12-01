@@ -155,7 +155,9 @@ export function mount(root, ctx) {
     confirming = null;
     dialog.hidden = true;
   }
-  document.addEventListener("keydown", onKey);
+  // The root outlives this game (the next screen mounts into it), so destroy() takes these listeners off.
+  const off = new AbortController();
+  document.addEventListener("keydown", onKey, { signal: off.signal });
   function onKey(e) {
     if (e.key === "Escape" && confirming) closeDialog();
   }
@@ -173,7 +175,7 @@ export function mount(root, ctx) {
     if (busy) return;
     if (b.dataset.ask) return ask(b.dataset.ask);
     if (b.dataset.act) send(b.dataset.act);
-  });
+  }, { signal: off.signal });
 
   const tick = setInterval(() => {
     if (!view?.clock || view.result || info?.over) return;
@@ -199,7 +201,7 @@ export function mount(root, ctx) {
     destroy() {
       gone = true;
       clearInterval(tick);
-      document.removeEventListener("keydown", onKey);
+      off.abort();
     },
   };
 }

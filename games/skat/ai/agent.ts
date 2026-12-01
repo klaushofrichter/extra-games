@@ -180,11 +180,13 @@ export function declareWithSkat(cards: Card[], bid: number): Declaration {
         consider({ game: g, discard: away }, score, value);
       }
   }
+  // A Null is a candidate only when it is worth the bid: unlike a Suit or Grand game (lost as overbid), the rules
+  // refuse a Null below the bid (E-073).
   const n = bestNullDiscard(cards);
   if (n.risk === 0) {
     const ouvert = bid > nullValue(false, false);
-    consider({ game: "null", discard: n.discard, ouvert }, 1.2, nullValue(false, ouvert));
-  } else if (n.risk <= 1) consider({ game: "null", discard: n.discard }, -0.5, nullValue(false, false));
+    if (nullValue(false, ouvert) >= bid) consider({ game: "null", discard: n.discard, ouvert }, 1.2, nullValue(false, ouvert));
+  } else if (n.risk <= 1 && nullValue(false, false) >= bid) consider({ game: "null", discard: n.discard }, -0.5, nullValue(false, false));
   return best!.d;
 }
 

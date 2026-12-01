@@ -17,6 +17,7 @@ import {
   legalCards,
   nextBid,
   nullValue,
+  rankOf,
   seegerFabian,
   settle,
   trickWinner,
@@ -412,6 +413,9 @@ function viewFor(s: State, seat: number | null): SeatView {
   if (ended && d.declarer !== null) skat = d.putAway;
   else if (ended) skat = d.skat;
   else if (isDeclarer && d.contract && d.tookSkat) skat = d.putAway;
+  // The declarer who picked up the skat sees which two cards it brought until the game is announced (also after a
+  // reload: the phone can't tell them from the hand); nobody else does.
+  else if (isDeclarer && s.phase === "declare" && d.tookSkat) skat = d.skat;
   return {
     seat,
     phase: s.phase,
@@ -570,6 +574,15 @@ export default defineGame<State>({
         const r = m.name === "play" ? play(s, seat, (m.payload as { card: Card }).card, ctx, true) : onIntent(s, seat, m, ctx);
         if ("state" in r) return { state: r.state, events: [...r.events, { name: "auto", data: { seat } }] };
       }
+      // The AI's move was refused (it shouldn't be, E-073): a declaration the rules always take, Grand with two
+      // non-jacks put away; otherwise the clock starts again, so the turn never stalls.
+      if (s.phase === "declare") {
+        const hand = s.deal.hands[seat];
+        const discard = s.deal.tookSkat ? hand.filter((c) => rankOf(c) !== "J").slice(0, 2) : undefined;
+        const r = onIntent(s, seat, { name: "declare", payload: { game: "grand", ...(discard ? { discard } : {}) } }, ctx);
+        if ("state" in r) return { state: r.state, events: [...r.events, { name: "auto", data: { seat } }] };
+      }
+      armTurn(s, ctx);
       return { state: s };
     }
     return { state: s };

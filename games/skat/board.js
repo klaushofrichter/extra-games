@@ -313,7 +313,8 @@ export function mount(root, ctx) {
     const tick = () => {
       const left = p.querySelector(".sk-left"), bar = p.querySelector(".sk-bar i");
       if (!left) return;
-      if (!timed) return void (left.textContent = final ? "Tap the button for the final result" : "Tap Next hand to go on");
+      // Without a countdown only the button goes on; a board without it (no boardControl) waits for the table.
+      if (!timed) return void (left.textContent = !go ? "Waiting for the table" : final ? "Tap the button for the final result" : "Tap Next hand to go on");
       const ms = v.paused ?? remainingMs(info, "next");
       if (bar) bar.style.width = `${(Math.max(0, Math.min(1, (ms ?? 0) / v.resultMs)) * 100).toFixed(1)}%`;
       const secs = ms === null ? null : Math.ceil(ms / 1000);
@@ -338,7 +339,7 @@ export function mount(root, ctx) {
       .map((e) => `<tr><td>${e.no}</td><td class="l">${e.passedIn ? "Passed in" : `${name(e.declarer)}: ${esc(e.game)}`}</td><td>${e.passedIn ? "" : `${e.won ? "+" : "−"}${e.value}`}</td>${order.map((s) => `<td>${e.totals[s]}</td>`).join("")}</tr>`)
       .join("");
     const best = Math.max(...order.map((s) => v.totals[s]));
-    return `<h2>The list after ${v.list.length} hands</h2><p class="sk-dim">Seed ${v.seed}: the same seed deals the same cards</p><div class="sk-scroll"><table class="sk-list"><tr><th>#</th><th class="l">Game</th><th>Value</th>${order.map((s) => `<th>${name(s)}</th>`).join("")}</tr>${rows}
+    return `<h2>The list after ${v.list.length} ${v.list.length === 1 ? "hand" : "hands"}</h2><p class="sk-dim">Seed ${v.seed}: the same seed deals the same cards</p><div class="sk-scroll"><table class="sk-list"><tr><th>#</th><th class="l">Game</th><th>Value</th>${order.map((s) => `<th>${name(s)}</th>`).join("")}</tr>${rows}
       <tr class="sum"><td></td><td class="l">Total</td><td></td>${order.map((s) => `<td class="${v.totals[s] === best ? "best" : ""}">${v.totals[s]}</td>`).join("")}</tr></table></div>`;
   }
 

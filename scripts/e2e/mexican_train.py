@@ -27,7 +27,7 @@ from game_check import TableCheck, layout_check  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
-PORT = 8100  # each check its own port, so two can run side by side
+PORT = int(os.environ.get("PORT", "8100"))  # each check its own port, so two can run side by side
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "e2ekey"
 T = TableCheck(BASE, KEY, OUT, "mexican-train", layout_check(".mtd .card", skip_svg_parts=True))
@@ -116,6 +116,13 @@ def main():
                     shot(decks[0], "deck-round-over")
                     assert "Round 1" in board.inner_text(".mt-result"), board.inner_text(".mt-result")
                     assert "so far" in board.inner_text(".mt-root .kit-plates"), "the plates show the points so far after round 1"
+                    # The result is drawn once: the countdown changes only its seconds, the Next round button stays
+                    # the same element (redrawn twice a second it could swallow a tap, E-073).
+                    board.evaluate("() => { document.querySelector('.mt-next').__kept = true; }")
+                    secs = board.inner_text(".mt-r-foot")
+                    time.sleep(1.2)
+                    assert board.evaluate("() => !!document.querySelector('.mt-next').__kept"), "the Next round button was redrawn"
+                    assert board.inner_text(".mt-r-foot") != secs or " in " not in secs, f"the countdown stood still: {secs}"
                     # The table may deal the next round at once.
                     board.locator(".mt-next").click()
                     wait(lambda: board.locator(".mt-result:not([hidden])").count() == 0, 10, "the next round to be dealt")

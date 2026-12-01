@@ -402,6 +402,23 @@ STRONG_BENCH = """async ([n, slowest]) => {
 }"""
 
 
+# Start the strong view's run, wait for its progress to move, and tap Stop: the Stop button must be the same element as
+# before the progress moved (redrawn, a tap on it can be lost), and the run must stop.
+STOP_CHECK = """async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const run = () => document.querySelector('.skd-help .skd-strong-run');
+  for (let i = 0; i < 100 && !run(); i++) await sleep(20);
+  if (!run()) return { skipped: document.querySelector('.skd-help .skd-strong-done') ? 'finished' : 'never ran' };
+  const stop = run().querySelector('[data-h=cancel]'), p0 = run().dataset.progress;
+  for (let i = 0; i < 500 && run() && run().dataset.progress === p0; i++) await sleep(5);
+  if (!run()) return { skipped: 'finished' };
+  const p1 = run().dataset.progress, same = stop.isConnected && run().querySelector('[data-h=cancel]') === stop;
+  stop.click();
+  await sleep(50);
+  return { same, p0, p1, stopped: !run() };
+}"""
+
+
 def scroll_help(d, sel, scope=""):
     d.evaluate(f"""() => {{ const p = document.querySelector('{scope} .skd-page'), e = document.querySelector('{scope} {sel}');
       p.scrollTop = e.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop - 6; }}""")
@@ -439,8 +456,17 @@ def hint_check(d):
     cdp = d.context.new_cdp_session(d)
     cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
     scroll_help(d, ".skd-help-strong")
-    t0 = time.time()
+    # Progress moves only the bar and its words: the Stop button stays the same element while the strong AI thinks,
+    # and a tap on it stops the run (E-073).
     d.locator(".skd-strong-go").click()
+    stop = d.evaluate(STOP_CHECK)
+    assert stop.get("skipped") or (stop["same"] and stop["stopped"]), f"Stop while the strong AI thinks: {stop}"
+    seen["stop"] = stop
+    if stop.get("skipped") != "finished":
+        wait(lambda: d.locator(".skd-strong-go").count() > 0, 5, "the strong view can start again after Stop")
+    t0 = time.time()
+    if d.locator(".skd-strong-go").count():
+        d.locator(".skd-strong-go").click()
     wait(lambda: d.locator(".skd-strong-run, .skd-strong-done").count() > 0, 5, "the strong view starts")
     if d.locator(".skd-strong-run").count():
         time.sleep(0.6)
@@ -540,6 +566,15 @@ def take_turn(d, board, bidder):
         wait(lambda: d.locator(".skd-card").count() == 12, 5, "twelve cards after taking the skat")
         if not seen["twelve"]:
             hand_check(d, 12, "twelve cards")
+            # The status names the two cards the skat brought, also after a reload (the rules' view carries them for
+            # the declarer, E-073).
+            skat_chips = lambda: d.locator(".skd-sub .skd-chip").count()
+            assert "skat:" in d.inner_text(".skd-sub") and skat_chips() == 2, d.inner_text(".skd-sub")
+            d.reload()
+            wait(lambda: d.locator(".skd-card").count() == 12 and d.locator(".skd-games").count() > 0, 15, "twelve cards after a reload")
+            wait(lambda: skat_chips() == 2, 5, f"the skat's two cards in the status after a reload: {d.inner_text('.skd-sub')!r}")
+            # A reloaded page has had no tap yet, so Chrome blocks the phone's buzz for the turn (and logs it).
+            errors[:] = [e for e in errors if not (e.startswith(f"{d.label}: ") and "Blocked call to navigator.vibrate" in e)]
             seen["twelve"] = True
         layout_once(d, "declare")
         for _ in range(2):
@@ -777,7 +812,7 @@ def main():
             assert "The list after" not in board.locator(".sk-panel").inner_text(), "the final list came before its button"
             shot(board, "board-result-last")
             board.locator(".sk-go").click()
-            wait(lambda: "The list after 1 hands" in board.locator(".sk-panel").inner_text() or "The list after 1 hand" in board.locator(".sk-panel").inner_text(), 5, "the final list after the last result")
+            wait(lambda: board.locator(".sk-panel h2").count() and board.locator(".sk-panel h2").inner_text() == "The list after 1 hand", 5, "the final list after the last result")
             shot(board, "board-final-list")
             seen["final"] = True
             browser.close()
@@ -787,7 +822,7 @@ def main():
         print("BROWSER ERRORS:\n" + "\n".join(errors) if errors else "", "\nLAYOUT PROBLEMS:\n" + "\n".join(problems) if problems else "")
         sys.exit(1)
     print("hands: " + "; ".join(seen["hands"]))
-    print("bid hint: " + "; ".join(seen["hint"]) + f"; {seen.get('bench')}")
+    print("bid hint: " + "; ".join(seen["hint"]) + f"; {seen.get('bench')}; Stop while thinking: {seen.get('stop')}")
     print(f"ok: Skat, {HANDS} hands played with slung cards; seen {dict((k, v) for k, v in seen.items() if k not in ('checked', 'hands'))}; screenshots in {OUT}")
 
 

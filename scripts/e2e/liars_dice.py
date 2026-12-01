@@ -23,7 +23,7 @@ from game_check import CHECK, TableCheck  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
-PORT = 8095
+PORT = int(os.environ.get("PORT", "8095"))
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "e2ekey"
 T = TableCheck(BASE, KEY, OUT, "liars-dice", CHECK)
