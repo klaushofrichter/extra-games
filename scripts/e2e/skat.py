@@ -29,9 +29,17 @@ Checks on the way:
     main thread); the hand's cards are exactly as large and where they were with the settings off and on, the hint open
     or closed, at every phone size (a made-up phone).
 
-  SKAT_PORT sets the Table Host's port (default 8099).
+  - E-075, the bid hint in the deck beside the board (games-service D-175, *Play from the board*, a Table Host of its
+    own at 1600 x 900 with a touchscreen): the board kit's wide bar shows while the hint is open, clear of the hint,
+    and goes when it closes; the page follows one finger, one finger that starts sideways, two fingers, a mouse drag
+    (a touchscreen that reaches the browser as one), a drag from the status box and the line, and the bar's thumb; a
+    card pressed and dragged is the card's, not a scroll, and in the play a card slung with a finger is played. On the phones the page has no bar (touch-scroll) and scrolls as before.
+
+  SKAT_PORT sets the Table Host's port (default 8099); SKAT_DECK_PORT the one for the deck beside the board (8103).
 
   SKAT_GALLERY_ONLY=1 checks only the made-up boards (quick, for working on the layout).
+
+  SKAT_DECK_ONLY=1 checks only the deck beside the board (E-075).
 
 Starts its own Table Host from .games-service with GAMES_DIR pointing at this repo's games/.
   python3 scripts/e2e/skat.py out/
@@ -42,12 +50,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright  # noqa: E402
-from common import errors, start_table, watch, wait  # noqa: E402
+from common import errors, players, start_table, table_api, watch, wait  # noqa: E402
 from game_check import TableCheck, grab as grab_at, layout_check, sling as sling_off  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
 PORT = int(os.environ.get("SKAT_PORT", "8099"))
+DECK_PORT = int(os.environ.get("SKAT_DECK_PORT", "8103"))
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "e2ekey"
 T = TableCheck(BASE, KEY, OUT, "skat", layout_check(cards=None))
@@ -445,6 +454,8 @@ def hint_check(d):
     assert "Value:" in text or "No game is strong enough" in text, text
     assert d.locator(".skd-help-basic .skd-chip").count() > 0, "the hint's cards drawn as cards"
     assert d.evaluate(HAND)["w"] == before["w"], "the hand's cards changed size with the hint open"
+    # A phone scrolls the hint by touch on its own, as before: no wide bar there (only beside the board, E-075).
+    assert d.locator(".skd-page.touch-scroll, .skd-page .scroll-bar").count() == 0, f"{label}: the board kit's bar on a phone"
     own = d.viewport_size
     for w, h in [(375, 812), (320, 568)]:
         d.set_viewport_size({"width": w, "height": h})
@@ -627,11 +638,166 @@ def take_turn(d, board, bidder):
     return False
 
 
+def board_deck_hint(p):
+    """E-075: the bid hint in the deck beside the board (games-service D-175) scrolls on the table's touchscreen with
+    the board kit's wide bar and its drag, from one finger, two, a mouse, the status box and the bar's thumb; a card
+    stays the card's, and a card slung with a finger is played. Its own Table Host, 1600 x 900 with touch; the seed has
+    an AI player bid to this deck first, so the bidding waits for it while the hint is open."""
+    base = f"http://127.0.0.1:{DECK_PORT}"
+    proc = start_table(DECK_PORT, TABLE_KEY="k", PUBLIC_URL=base, AI_DELAY_MS="150", GAMES_DIR=os.path.join(ROOT, "games"))
+    at = table_api(base)
+    try:
+        browser = p.chromium.launch(**({"executable_path": CHROMIUM} if CHROMIUM else {}))
+        ctx = browser.new_context(viewport={"width": 1600, "height": 900}, has_touch=True)
+        page = ctx.new_page()
+        watch(page, "board-deck")
+        page.goto(base + "/board/")
+        page.wait_for_selector("text=Pick a game")
+        page.click("#tools-button")
+        page.click(".overlay.advanced [data-adv=board-deck]")
+        page.wait_for_url("**/board/play.html", timeout=10000)
+        board, deck = page.frame_locator("#board"), page.frame_locator("#deck")
+        deck.locator("input[name=name]").wait_for(timeout=10000)
+        deck.locator("input[name=name]").click()
+        pad = board.locator(".key-pad.name-pad")
+        pad.wait_for(timeout=5000)
+        pad.locator("[data-clear]").click()
+        for k in "Dev":
+            pad.locator(f'[data-key="{k}"]').click()
+        pad.locator("[data-save]").click()
+        wait(lambda: "Dev" in players(at), 10, "Dev at the table")
+        at("POST", "/ai", {})
+        at("POST", "/ai", {})
+        at("POST", "/game/select", {"gameId": "skat", "settings": {"hands": "3", "turnSeconds": 0, "seed": SEED, "bidHint": True}})
+        deck.locator("#ready").click()
+        wait(lambda: all(x["ready"] for x in players(at).values()), 10, "everyone ready")
+        at("POST", "/game/start", {})
+        deck.locator(".skd-card").first.wait_for(timeout=15000)
+        d = next(f for f in page.frames if "/deck/" in f.url)
+        bar_shown = lambda: d.evaluate("() => { const b = document.querySelector('.skd-page .scroll-bar'); return !!b && !b.hidden; }")
+        assert not bar_shown(), "the wide bar shows before the hint is open"
+        btn = deck.locator(".skd-hintbtn")
+        wait(lambda: btn.is_visible(), 15, "the Hint button beside the board")
+        # This deck's turn first (the AI player bids to it): the turn coming would take the page back up (E-068).
+        deck.locator('button[data-a="pass"]').wait_for(timeout=15000)
+        btn.click()
+        deck.locator(".skd-help .skd-help-big").first.wait_for(timeout=10000)
+        bad = []  # what fails, all of it, before the check stops
+        page.wait_for_timeout(800)  # (the page scrolls to the hint)
+        if not bar_shown():
+            bad.append("no wide bar while the hint is open")
+        m = bar_shown() and d.evaluate("""() => { const p = document.querySelector('.skd-page'), b = p.querySelector('.scroll-bar').getBoundingClientRect(),
+          h = document.querySelector('.skd-help').getBoundingClientRect(), r = p.getBoundingClientRect();
+          return { bar: b.width, barLeft: b.left, barRight: r.right - b.right, help: h.right, room: p.scrollHeight - p.clientHeight }; }""")
+        if m and not (26 <= m["bar"] <= 32 and 0 <= m["barRight"] <= 12):
+            bad.append(f"the bar's width or place: {m}")
+        if m and m["help"] > m["barLeft"] - 2:
+            bad.append(f"the bar lies over the hint: {m}")
+        room = d.evaluate("() => { const p = document.querySelector('.skd-page'); return p.scrollHeight - p.clientHeight; }")
+        assert room > 200, f"nothing to scroll with the hint open: {room} px"
+        shot(page, "board-deck-hint")
+        cdp = ctx.new_cdp_session(page)
+        off = page.locator("#deck").bounding_box()
+        top = lambda: d.evaluate("() => document.querySelector('.skd-page').scrollTop")
+        settle = lambda: wait(lambda: (lambda a: (page.wait_for_timeout(120), a == top())[1])(top()), 5, "the page to settle")
+
+        def mid():
+            d.evaluate("() => { const p = document.querySelector('.skd-page'); p.scrollTop = Math.round((p.scrollHeight - p.clientHeight) / 2); }")
+            page.wait_for_timeout(150)
+            return top()
+
+        def at_el(sel, fx=0.5, fy=0.5):
+            r = d.evaluate("""([s, fx, fy]) => { const e = document.querySelector(s), r = e.getBoundingClientRect(), p = document.querySelector('.skd-page').getBoundingClientRect();
+              const t = Math.max(r.top, p.top), b = Math.min(r.bottom, p.bottom); return [r.left + r.width * fx, t + (b - t) * fy]; }""", [sel, fx, fy])
+            return off["x"] + r[0], off["y"] + r[1]
+
+        def touch(kind, pts):
+            cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": i} for i, (x, y) in enumerate(pts)]})
+
+        def fingers(paths):
+            """Fingers along their paths (lists of points), together, then lifted."""
+            touch("touchStart", [q[0] for q in paths])
+            for k in range(1, len(paths[0])):
+                touch("touchMove", [q[k] for q in paths])
+                time.sleep(0.016)
+            touch("touchEnd", [])
+
+        def mouse(x, y, dy):
+            page.mouse.move(x, y)
+            page.mouse.down()
+            for k in range(1, 11):
+                page.mouse.move(x, y + dy * k / 10)
+                time.sleep(0.016)
+            page.mouse.up()
+
+        line = lambda x, y, dx, dy, n=10: [(x + dx * k / n, y + dy * k / n) for k in range(n + 1)]
+        # Each from the middle, on the hint's text: up the content goes (the page scrolls down), and down.
+        for name, go in [
+            ("one finger", lambda x, y, s: fingers([line(x, y, 0, -150 * s)])),
+            ("one finger, first sideways", lambda x, y, s: fingers([line(x, y, 30, -6 * s, 3) + [(x + 30 + 3 * k, y - (6 + 8 * k) * s) for k in range(1, 20)]])),
+            ("two fingers", lambda x, y, s: fingers([line(x - 40, y, 0, -150 * s), line(x + 40, y, 0, -150 * s)])),
+            ("a mouse", lambda x, y, s: mouse(x, y, -150 * s)),
+        ]:
+            for s in (1, -1):
+                t0 = mid()
+                go(*at_el(".skd-help-basic", 0.4, 0.5), s)
+                settle()
+                moved = top() - t0
+                if moved * s <= 60:
+                    bad.append(f"{name} ({'up' if s > 0 else 'down'}) on the hint moved the page by {moved} px")
+        # From the hand's status box and the line under it (the hand, which a phone's finger leaves to the cards): the
+        # page goes back up to it.
+        for sel in (".skd-status", ".skd-line"):
+            t0 = d.evaluate("(sel) => { const p = document.querySelector('.skd-page'), s = document.querySelector(sel); p.scrollTop = s.offsetTop + s.offsetHeight - 40; return p.scrollTop; }", sel)
+            page.wait_for_timeout(150)
+            fingers([line(*at_el(sel, 0.3, 0.5), 0, 120)])
+            settle()
+            if top() >= t0 - min(30, t0):
+                bad.append(f"a finger from {sel} moved the page from {t0} to {top()} px")
+        # The bar's thumb, dragged.
+        if bar_shown():
+            t0 = mid()
+            tb = deck.locator(".skd-page .scroll-thumb").bounding_box()
+            fingers([line(tb["x"] + tb["width"] / 2, tb["y"] + 20, 0, 80)])
+            settle()
+            if top() - t0 <= 60:
+                bad.append(f"dragging the bar's thumb moved the page by {top() - t0} px")
+        assert not bad, "the bid hint beside the board (E-075): " + "; ".join(bad)
+        # A card pressed and dragged is the card's, not a scroll (in the bidding it goes nowhere).
+        d.evaluate("() => (document.querySelector('.skd-page').scrollTop = 0)")
+        page.wait_for_timeout(200)
+        fingers([line(*at_el(".skd-card", 0.3, 0.5), 0, -120)])
+        settle()
+        assert top() == 0, f"a card dragged beside the board scrolled the page ({top()} px)"
+        # Closed: up to the hand, and no bar.
+        deck.locator(".skd-help-close").click()
+        wait(lambda: not bar_shown(), 5, "the wide bar to go with the hint")
+        # Pass; when this deck's turn comes in the play, a card slung with a finger is played (games-service D-189).
+        deck.locator('button[data-a="pass"]').click()
+        wait(lambda: deck.locator(".skd-card.ok").count() > 0, 60, "this deck's turn in the play")
+        page.wait_for_timeout(600)  # (the cards that may be played lift)
+        n = deck.locator(".skd-card").count()
+        cx, cy = at_el(".skd-card.ok", 0.3, 0.6)
+        line_y = off["y"] + d.evaluate("() => document.querySelector('.skd-line').getBoundingClientRect().top")
+        fingers([line(cx, cy, 0, line_y - 50 - cy, 15)])
+        wait(lambda: deck.locator(".skd-card").count() == n - 1, 10, "the card slung beside the board to be played")
+        assert top() == 0, f"slinging a card beside the board scrolled the page ({top()} px)"
+        seen["boardDeck"] = True
+        browser.close()
+    finally:
+        proc.terminate()
+
+
 def main():
     proc = start_table(PORT, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="150", PUBLIC_URL=BASE)
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(**({"executable_path": CHROMIUM} if CHROMIUM else {}))
+            board_deck_hint(p)
+            if os.environ.get("SKAT_DECK_ONLY"):  # only the deck beside the board (E-075)
+                browser.close()
+                print("\n".join(problems + errors) or "deck beside the board ok")
+                sys.exit(1 if problems or errors else 0)
             board_gallery(browser)
             if os.environ.get("SKAT_GALLERY_ONLY"):  # only the board's layout, for working on it
                 browser.close()

@@ -28,6 +28,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-010, E-016, E-019 | E-071 | The stand-in, `onSeatLeft` and `onSeatJoined`, kept for logs from before games-service D-159 (Chess, Backgammon, Liar's Dice), are gone |
 | E-031, E-032 | E-071 | Backgammon's `options` intent takes only Roll for me; Undo is the match's (`undoMode`), never "mixed" |
 | E-043, E-048, E-049, E-067 | E-071 | States hold no fields kept only for old logs or saves, and no derivable ones (Chess's moves as one list, Backgammon's statistics and undo records always whole) |
+| E-068 | E-075 | Skat: beside the board, the page with the bid hint scrolls by the board kit's bar and drag, also from the hand's status and buttons |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -1341,3 +1342,30 @@ Records are history: an older record is not edited when a newer one changes it. 
   now 8 px from both, with no padding, so the pill keeps the same space above it as to its right. The button stays at
   least 40 × 64 px to tap. `scripts/e2e/skat.py` checks that the pill's top and right margins in the box differ by at
   most 1 px.
+- **E-075 · 2026-12-01 · Klaus** — **Skat: the bid hint scrolls on the table's touchscreen, with a bar, when the deck
+  is beside the board.** Klaus: "in Skat, when using the Dev option "play without phone", which shows the deck next to
+  the board: There is no scrollbar when the "hint" is active. On the real phone, a one-finger swipe works. On the deck
+  shown next to the board, the one-finger swipe does not work. Options: check if one or two finger swipe is working to
+  scroll the Deck when it's shown on the board, and if that can't work, add a scrollbar when the hint is shown."
+  - **Why it failed** (reproduced in Chromium at 1600 × 900 with touch, the deck beside the board, games-service
+    D-175): the page with the hint scrolls by the browser's own touch panning, which E-068 limited to the hint
+    (`touch-action: pan-y`; the hand above is `none`). The browser then refuses, for the whole gesture, two fingers
+    (`pan-y` allows no pinch, and a two-finger gesture needs it), a swipe whose first movement is sideways (easy on a
+    screen lying flat on a table, unlike a phone held upright), and any swipe that starts on the hand's status box or
+    buttons. Only a straight one-finger swipe on the hint's text worked, and the platform's drag for a mouse
+    (games-service D-306). Nothing in the platform stopped it.
+  - **Beside the board only** (the deck page `/deck/?board=1`), the page takes the board kit's `touchScroll`, which
+    the table's own windows use (games-service D-306): a wide bar at the right while the hint is open (gone when it
+    closes; the hint keeps clear of it, the hand keeps its size, the bar lying over its right edge, where nothing is
+    played while the hint is open), and one finger or two, in any direction, or a touchscreen that reaches the browser
+    as a mouse, drag the page, also from the status box and the buttons. A press on a card stays the card's: the sling
+    and the taps that put cards away work as before (the kit's "taken inside" flag on the press).
+  - **Phones are unchanged:** no bar, and the browser scrolls the hint as E-068 has it.
+  *Implementation (Claude):* `games/skat/deck.js` (`BESIDE_BOARD`, `touchScroll` on `.skd-page`, measured again
+  when the hint opens or closes), `games/skat/deck.css` (the hint's room for the bar). Check: `scripts/e2e/skat.py`
+  `board_deck_hint()` (a Table Host of its own; `SKAT_DECK_ONLY=1` runs only this): the bar while the hint is open, its
+  width and place, clear of the hint, gone when it closes; the page follows one finger, one finger that starts
+  sideways, two fingers and a mouse, both ways, a finger from the status box and from the line, and the bar's thumb;
+  a card dragged in the bidding scrolls nothing; in the play a card slung with a finger is played. Without the change
+  it fails on the bar, the sideways and two-finger swipes and the swipes from the hand. On the phones, `hint_check()`
+  checks that there is no bar.
