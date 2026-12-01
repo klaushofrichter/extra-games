@@ -1369,3 +1369,11 @@ Records are history: an older record is not edited when a newer one changes it. 
   a card dragged in the bidding scrolls nothing; in the play a card slung with a finger is played. Without the change
   it fails on the bar, the sideways and two-finger swipes and the swipes from the hand. On the phones, `hint_check()`
   checks that there is no bar.
+- **E-076 · 2026-12-01 · Klaus** — **Skat: the hint's scrollbar lies behind every card.** Klaus, with a photo of the deck
+  beside the board: "the scrollbar has a odd stacking order related to the cards. see the screenshot. We can move the
+  scrollbar behind all cards, so that the cards look best. The remaining scrollbar is good enough for the purpose." The
+  board kit's rail (E-075) has z-index 5 and Skat stacks its hand row by row (z-index 1, 2, …), so the first cards lay
+  under the bar and the later ones over it. Skat's page now puts the rail at z-index 0: behind every card, still over
+  the status box and buttons, as before. Where a card covers the bar, the card takes the touch; the bar is dragged
+  where it shows. `scripts/e2e/skat.py` checks that each card overlapping the bar is on top of it (it found a card under
+  the bar before this change) and grabs the thumb where it shows.

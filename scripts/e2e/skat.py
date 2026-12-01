@@ -30,7 +30,8 @@ Checks on the way:
     or closed, at every phone size (a made-up phone).
 
   - E-075, the bid hint in the deck beside the board (games-service D-175, *Play from the board*, a Table Host of its
-    own at 1600 x 900 with a touchscreen): the board kit's wide bar shows while the hint is open, clear of the hint,
+    own at 1600 x 900 with a touchscreen): the board kit's wide bar shows while the hint is open, clear of the hint and
+    behind every card (E-076),
     and goes when it closes; the page follows one finger, one finger that starts sideways, two fingers, a mouse drag
     (a touchscreen that reaches the browser as one), a drag from the status box and the line, and the bar's thumb; a
     card pressed and dragged is the card's, not a scroll, and in the play a card slung with a finger is played. On the phones the page has no bar (touch-scroll) and scrolls as before.
@@ -693,6 +694,22 @@ def board_deck_hint(p):
             bad.append(f"the bar's width or place: {m}")
         if m and m["help"] > m["barLeft"] - 2:
             bad.append(f"the bar lies over the hint: {m}")
+        # Every card lies over the bar, none under it (E-076): at the top of the page, where the hand meets the bar, the
+        # point in each overlap belongs to the card.
+        under = bar_shown() and d.evaluate("""() => { const p = document.querySelector('.skd-page'), top = p.scrollTop; p.scrollTop = 0;
+          const b = p.querySelector('.scroll-bar').getBoundingClientRect(), out = [];
+          let seen = 0;
+          for (const c of document.querySelectorAll('.skd-card')) {
+            const r = c.getBoundingClientRect(), x = (Math.max(r.left, b.left) + Math.min(r.right, b.right)) / 2, y = (Math.max(r.top, b.top) + Math.min(r.bottom, b.bottom)) / 2;
+            if (Math.min(r.right, b.right) - Math.max(r.left, b.left) < 4 || Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) < 4) continue;
+            seen++;
+            if (!document.elementFromPoint(x, y)?.closest('.skd-card')) out.push(c.dataset.card);
+          }
+          p.scrollTop = top; return { seen, out }; }""")
+        if under and not under["seen"]:
+            bad.append("no card overlaps the bar: the stacking check saw nothing")
+        if under and under["out"]:
+            bad.append(f"cards under the bar: {under['out']}")
         room = d.evaluate("() => { const p = document.querySelector('.skd-page'); return p.scrollHeight - p.clientHeight; }")
         assert room > 200, f"nothing to scroll with the hint open: {room} px"
         shot(page, "board-deck-hint")
@@ -757,11 +774,18 @@ def board_deck_hint(p):
         # The bar's thumb, dragged.
         if bar_shown():
             t0 = mid()
+            # Grabbed where it shows: the cards lie over the bar (E-076), so not where one covers it.
             tb = deck.locator(".skd-page .scroll-thumb").bounding_box()
-            fingers([line(tb["x"] + tb["width"] / 2, tb["y"] + 20, 0, 80)])
-            settle()
-            if top() - t0 <= 60:
-                bad.append(f"dragging the bar's thumb moved the page by {top() - t0} px")
+            dy = d.evaluate("""() => { const t = document.querySelector('.skd-page .scroll-thumb'), r = t.getBoundingClientRect();
+              for (let y = 6; y < r.height - 6; y += 4) if (document.elementFromPoint(r.left + r.width / 2, r.top + y) === t) return y;
+              return null; }""")
+            if dy is None:
+                bad.append("the bar's thumb is covered by cards all along")
+            else:
+                fingers([line(tb["x"] + tb["width"] / 2, tb["y"] + dy, 0, 80)])
+                settle()
+                if top() - t0 <= 60:
+                    bad.append(f"dragging the bar's thumb moved the page by {top() - t0} px")
         assert not bad, "the bid hint beside the board (E-075): " + "; ".join(bad)
         # A card pressed and dragged is the card's, not a scroll (in the bidding it goes nowhere).
         d.evaluate("() => (document.querySelector('.skd-page').scrollTop = 0)")
