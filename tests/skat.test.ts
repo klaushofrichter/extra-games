@@ -526,6 +526,7 @@ describe("the settings and the countdown to the next hand (E-063)", () => {
     }
     const before = JSON.stringify(rt.state);
     expect(rt.submit(0, { name: "bid", payload: { value: 18 } })).toMatchObject({ ok: false, reason: "The final result is coming" });
+    expect(rt.submit(0, { name: "pause" }, "board")).toMatchObject({ ok: false, reason: "No countdown to pause: tap the button for the final result" });
     expect(JSON.stringify(rt.state)).toBe(before);
     expect(rt.skipTimer("next")).toBe(true);
     expect(state().phase).toBe("over");

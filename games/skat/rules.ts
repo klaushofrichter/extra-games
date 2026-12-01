@@ -460,8 +460,9 @@ function viewFor(s: State, seat: number | null): SeatView {
  * still deals at once; Resume continues from the time that was left, at least RESUME_MIN_MS.
  */
 function countdown(s: State, name: "pause" | "resume", ctx: GameContext): Step {
+  const last = s.list.length >= s.handsToPlay; // after the last hand the countdown leads to the final list (E-070)
   if (s.phase !== "result") return { reject: "There is no countdown to the next hand now" };
-  if (s.resultMs <= 0) return { reject: "No countdown to pause: tap Next hand to go on" };
+  if (s.resultMs <= 0) return { reject: last ? "No countdown to pause: tap the button for the final result" : "No countdown to pause: tap Next hand to go on" };
   if (name === "pause") {
     if (s.paused !== null) return { reject: "The countdown is paused already" };
     const left = Math.max(0, Math.min(s.resultMs, (s.nextAt ?? ctx.now()) - ctx.now()));
@@ -655,9 +656,10 @@ export default defineGame<State>({
         case "play":
           return { text: `plays the ${cardName(String(p.card))}`, columns };
         case "pause":
-          return { text: "pauses the countdown to the next hand", columns };
-        case "resume":
-          return { text: "resumes the countdown to the next hand", columns };
+        case "resume": {
+          const what = a.list.length >= a.handsToPlay ? "the final result" : "the next hand";
+          return { text: `${step.intent.name === "pause" ? "pauses" : "resumes"} the countdown to ${what}`, columns };
+        }
       }
     }
     if (step.kind === "timer") return { text: step.timer === "next" ? `Hand ${a.deal.no} is dealt` : "Out of time: the table moves for them", columns };
