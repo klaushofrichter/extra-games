@@ -1279,3 +1279,11 @@ Records are history: an older record is not edited when a newer one changes it. 
   `describe`), and a hash of the board's view and every seat's view after every input (the stand-in's two view fields
   left out on both sides). State hashes differ, as the shape changed. Tests were changed only where they read the
   old shape or tested the old-log paths (removed); `npm test`, the typecheck, `soak 200` and every browser check pass.
+
+- **E-072 · 2026-12-01 · Claude** — **After the last hand, every word says "final result".** A code review found that
+  E-070 left the old words in three places: a refused Pause with no countdown still said "tap Next hand to go on",
+  the Game Viewer's line said "pauses the countdown to the next hand", and a played last hand's phone line didn't say
+  what comes next (only a passed-in one did). They now read "tap the button for the final result", "… the countdown to
+  the final result", and "… The final result comes next."; how-to-play's *Seconds before the next hand* row describes
+  the last hand's result and its **Final result after N hands** button. *Implementation (Claude):*
+  `games/skat/rules.ts`, `deck.js`, `how-to-play.md`; `tests/skat.test.ts`.

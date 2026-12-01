@@ -56,7 +56,7 @@ The list shows every hand; after the last one the highest total wins. Tournament
 |---|---|---|
 | Hands to play | 3 | How many hands the list has: 1 (to try things out), 3 (a short game), 6, 12, 18, 24 or 36. With four players it becomes a multiple of 4, so everyone deals equally often: 3 is 4, 6 is 8 and 18 is 20. |
 | Seconds per turn (0 = no limit) | 0 | When time runs out, the table moves for you as an AI player would. |
-| Seconds before the next hand (0 = until Next hand) | 30 | How long the board shows a hand's result. **Pause** on the board stops the countdown and **Resume** goes on from the time left; **Next hand** deals at once. |
+| Seconds before the next hand (0 = until Next hand) | 30 | How long the board shows a hand's result. **Pause** on the board stops the countdown and **Resume** goes on from the time left; **Next hand** deals at once. After the last hand its result shows the same way, and **Final result after N hands** (or the countdown) leads to the final list. |
 | Seed for the deals (the same seed deals the same cards) | new each game | Type in a seed from a list's end to play the same deals again. The board shows it in its settings and under the final list. |
 | Show the card points | off | A learning aid: the board's panel counts the declarer's and the defenders' card points as tricks are taken. |
 | Bid hint on the phone | off | A learning aid: a **Hint** button on your phone suggests a bid for your cards and explains it. |
