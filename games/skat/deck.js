@@ -5,7 +5,7 @@
 // under the buttons in up to four rows of large cards (E-063). With the setting *Bid hint on the phone* (E-068) a Hint
 // button in the status opens the bid hint below the hand (the page scrolls to it; the hand keeps its size): the basic
 // player's reckoning at once, and the strong AI's view on request, worked out in a Web Worker. Only this phone sees it.
-import { esc, useStyles } from "/shared/board-kit.js";
+import { esc, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
 import { BID_VALUES, SUIT_INK, SYMBOL, cardFace, gameLabel, look, matadorText, sortHand } from "/games/skat/assets/cards.js";
 
@@ -24,6 +24,16 @@ const GAMES = [
   { game: "grand", label: "Grand" },
   { game: "null", label: "Null" },
 ];
+// Beside the board (games-service D-175, *Play from the board*) this deck is the page `/deck/?board=1` on the table's
+// touchscreen. There the bid hint scrolls with the board kit's wide bar and its one- or two-finger drag (E-075).
+const BESIDE_BOARD = (() => {
+  try {
+    const q = new URLSearchParams(location.search);
+    return q.get("board") === "1" && q.get("remote") !== "1";
+  } catch {
+    return false;
+  }
+})();
 const ROLE = { forehand: "Forehand", middlehand: "Middlehand", rearhand: "Rearhand", out: "You deal and sit out" };
 
 export function mount(root, ctx) {
@@ -52,6 +62,15 @@ export function mount(root, ctx) {
     onSling: async (id) => !!(await ctx.send("play", { card: id }))?.ok,
     line: () => ($(".skd-line")?.getBoundingClientRect().top ?? -Infinity) + 8,
   });
+  // Beside the board (E-075) the page scrolls by the board kit's `touchScroll`: a wide bar while the hint is open, and
+  // one finger or two (or a touchscreen that reaches the browser as a mouse) drag it in any direction, also from the
+  // hand's buttons and status. A press on a card stays the card's (the sling): the kit's flag for "taken inside".
+  if (BESIDE_BOARD) {
+    touchScroll($(".skd-page"));
+    $(".skd").addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".skd-card")) e.gtScrolls = true;
+    });
+  }
 
   function followText() {
     const led = view.trick[0]?.card;
@@ -216,6 +235,7 @@ export function mount(root, ctx) {
       page.scrollTo({ top: 0, behavior: "smooth" });
     }
     renderHelp();
+    if (BESIDE_BOARD) requestAnimationFrame(() => touchScroll(page)); // (the bar comes and goes with the hint)
     if (on) requestAnimationFrame(() => page.scrollTo({ top: Math.max(0, $(".skd-help").offsetTop - 8), behavior: "smooth" }));
   }
   function strongPart(v) {
