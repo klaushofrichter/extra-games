@@ -1,18 +1,21 @@
-// Liar's Dice rules: table order, bidding, calls, wild ones, the reveal, timers, leaving players (old logs), privacy,
+// Liar's Dice rules: table order, bidding, calls, wild ones, the reveal, timers, privacy,
 // the AI, summaries and exact replay. Everything runs on games-service's own runtime (tests/harness.ts).
 import { beforeAll, describe, expect, it } from "vitest";
 // @ts-ignore: a plain browser module of the game, with no types
 import { bidText as uiBidText } from "../games/liars-dice/assets/dice.js";
 import {
+  bidOf,
   bidText,
   biddableFaces,
   chooseMove,
+  isOut,
   isRaise,
   matches,
   minimumFor,
   nextActive,
   tableOrder,
   totalDice,
+  type Bid,
   type Face,
   type State,
 } from "../games/liars-dice/rules.ts";
@@ -27,9 +30,9 @@ beforeAll(async () => {
 const quiet = { turnSeconds: 0, revealSeconds: 5 };
 
 /** Put chosen cups and a chosen turn into a running game (the log no longer replays after this). */
-function position(st: State, cups: Record<number, Face[]>, turn: number, bid: State["bid"] = null): State {
+function position(st: State, cups: Record<number, Face[]>, turn: number, bid: Bid | null = null): State {
   const players = Object.fromEntries(Object.entries(st.players).map(([k, p]) => [k, { ...p, dice: cups[Number(k)] ?? p.dice }]));
-  return { ...st, players, turn, bid, bids: bid ? [bid] : [], phase: "bidding" };
+  return { ...st, players, turn, bids: bid ? [bid] : [], phase: "bidding" };
 }
 
 const bid = (quantity: number, face: number) => ({ name: "bid", payload: { quantity, face } });
@@ -97,7 +100,8 @@ describe("setup", () => {
     }
     expect(s.order).toContain(s.turn);
     expect(totalDice(s)).toBe(12);
-    expect(s).toMatchObject({ phase: "bidding", round: 1, bid: null, onesWild: true });
+    expect(s).toMatchObject({ phase: "bidding", round: 1, bids: [], onesWild: true });
+    expect(game.def.boardView!(s)).toMatchObject({ bid: null });
   });
 
   it("uses the manifest defaults", () => {
@@ -130,7 +134,7 @@ describe("bidding", () => {
     const first = state().turn;
     expect(rt.submit(first, bid(2, 3), "human")).toEqual({ ok: true });
     const s = state() as State;
-    expect(s.bid).toEqual({ seat: first, quantity: 2, face: 3 });
+    expect(bidOf(s)).toEqual({ seat: first, quantity: 2, face: 3 });
     expect(s.turn).toBe(nextActive(s, first));
     expect(s.players[first].bids).toBe(1);
   });
@@ -249,7 +253,7 @@ describe("rounds", () => {
     expect(state().reveal.loser).toBe(0);
     expect(clock.advance()).toBe(true); // the "next" timer
     const s = state() as State;
-    expect(s).toMatchObject({ phase: "bidding", round: 2, turn: 0, bid: null, bids: [], reveal: null });
+    expect(s).toMatchObject({ phase: "bidding", round: 2, turn: 0, bids: [], reveal: null });
     expect(s.players[0].dice).toHaveLength(4);
     expect(totalDice(s)).toBe(19);
   });
@@ -260,10 +264,10 @@ describe("rounds", () => {
     rt.state = st;
     rt.submit(0, bid(3, 6), "human"); // no sixes, no ones: fails
     rt.submit(3, liar, "human");
-    expect(state().players[0]).toMatchObject({ out: true, dice: [], outInRound: 1 });
+    expect(state().players[0]).toMatchObject({ dice: [], outInRound: 1 });
     clock.advance();
     expect(state().turn).toBe(3); // after seat 0 in table order
-    expect(state().order.filter((x: number) => !state().players[x].out)).toEqual([3, 2, 1]);
+    expect(state().order.filter((x: number) => !isOut(state().players[x]))).toEqual([3, 2, 1]);
     // Out players are skipped from now on.
     rt.submit(3, bid(1, 2), "human");
     rt.submit(2, bid(1, 3), "human");
@@ -292,8 +296,8 @@ describe("rounds", () => {
   it("ranks players by dice left, then by how long they lasted", () => {
     const { rt, state } = start(game, 4, quiet, 2);
     const st = position(state(), { 0: [2, 2], 1: [], 2: [], 3: [3] }, 3, { seat: 0, quantity: 1, face: 3 });
-    st.players[1] = { ...st.players[1], out: true, outInRound: 1, roundsLost: 5 };
-    st.players[2] = { ...st.players[2], out: true, outInRound: 3, roundsLost: 5 };
+    st.players[1] = { ...st.players[1], outInRound: 1, roundsLost: 5 };
+    st.players[2] = { ...st.players[2], outInRound: 3, roundsLost: 5 };
     rt.state = { ...st, round: 4 };
     rt.submit(3, liar, "human"); // one three on the table: the bid holds, seat 3 loses its last die
     expect(state()).toMatchObject({ phase: "over", winner: 0 });
@@ -315,7 +319,7 @@ describe("timers", () => {
     const { rt, state, clock } = start(game, 2, { turnSeconds: 10, revealSeconds: 5 }, 4);
     rt.state = position(state(), { 0: [3, 3, 4, 6, 1], 1: [2, 2, 2, 2, 2] }, 0);
     rt.fireTimer("turn");
-    expect(state().bid).toEqual({ seat: 0, quantity: 1, face: 3 });
+    expect(bidOf(state())).toEqual({ seat: 0, quantity: 1, face: 3 });
     expect(state().turn).toBe(1);
     expect(clock.now()).toBe(0);
   });
@@ -369,54 +373,6 @@ describe("timers", () => {
     rt.fireTimer("next"); // not in a reveal
     rt.fireTimer("nonsense");
     expect(JSON.stringify(state())).toBe(before);
-  });
-});
-
-describe("players leaving (logs from before games-service D-159, E-016)", () => {
-  it("restarts the round with fresh cups, without the leaver", () => {
-    const { rt, state } = start(game, 4, quiet, 6);
-    rt.state = position(state(), {}, 0);
-    rt.submit(0, bid(2, 3), "human");
-    expect(rt.seatLeft(2)).toBe(false);
-    const s = state() as State;
-    expect(s.players[2]).toMatchObject({ out: true, dice: [] });
-    expect(s).toMatchObject({ round: 1, bid: null, bids: [], turn: 3, phase: "bidding" });
-    expect(totalDice(s)).toBe(15);
-  });
-
-  it("passes the turn on if the leaver was on turn", () => {
-    const { rt, state } = start(game, 4, quiet, 6);
-    rt.state = position(state(), {}, 3);
-    rt.seatLeft(3);
-    expect(state().turn).toBe(2);
-  });
-
-  it("ends with the last player standing as the winner", () => {
-    const { rt, state } = start(game, 2, quiet, 6);
-    rt.seatLeft(0);
-    expect(state()).toMatchObject({ phase: "over", winner: 1 });
-    expect(rt.over).toBe(true);
-    expect(rt.summary!.text).toMatch(/^Ben wins with five dice left after one round\.$/); // Ann left, she didn't lose
-  });
-
-  it("during the reveal, the next round goes on without the leaver", () => {
-    const { rt, state, clock } = start(game, 3, quiet, 6);
-    rt.state = position(state(), { 0: [2, 2, 2, 2, 2], 1: [3, 3, 3, 3, 3], 2: [4, 4, 4, 4, 4] }, 0);
-    rt.submit(0, bid(20, 6), "human");
-    rt.state = position(state(), { 0: [2, 2, 2, 2, 2], 1: [3, 3, 3, 3, 3], 2: [4, 4, 4, 4, 4] }, 1, { seat: 0, quantity: 15, face: 6 });
-    rt.submit(1, liar, "human"); // seat 0 loses
-    rt.seatLeft(0);
-    clock.advance();
-    expect(state()).toMatchObject({ phase: "bidding", round: 2 });
-    expect(state().turn).not.toBe(0);
-  });
-
-  it("someone leaving twice, or after going out, changes nothing", () => {
-    const { rt, state } = start(game, 3, quiet, 6);
-    rt.seatLeft(1);
-    const once = JSON.stringify(state());
-    rt.seatLeft(1);
-    expect(JSON.stringify(state())).toBe(once);
   });
 });
 
@@ -560,7 +516,7 @@ describe("whole games", () => {
         expect(lost).toBe(s.round);
         expect(s.winner).not.toBeNull();
         expect(s.players[s.winner!].dice.length).toBeGreaterThan(0);
-        expect(Object.values(s.players).filter((p) => !p.out)).toHaveLength(1);
+        expect(Object.values(s.players).filter((p) => !isOut(p))).toHaveLength(1);
         expect(replaysExactly(game, rt)).toBe(true);
       }
     });

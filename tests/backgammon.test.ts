@@ -1,5 +1,5 @@
 // Backgammon rules: the dice rules (both dice, the larger die, the bar, bearing off), whole turns with Undo and Done,
-// hitting, gammons and backgammons, the doubling cube with the Crawford rule, the match, the turn timer, the stand-in (old logs),
+// hitting, gammons and backgammons, the doubling cube with the Crawford rule, the match, the turn timer,
 // the AI's levels, the move list and exact replays on games-service's own runtime.
 import { describe, expect, it } from "vitest";
 import {
@@ -83,7 +83,7 @@ function refuse(s: State, seat: number, name: string, payload?: unknown) {
 /** A state in the middle of a game: this board, `turn` to roll. */
 function at(b: Board, turn: Color, more: Partial<State> = {}): State {
   const { s } = newMatch();
-  return { ...s, board: b, turn, phase: "roll", dice: null, remaining: [], played: 0, turnMoves: [], undo: [], opening: null, plays: [], ...more };
+  return { ...s, board: b, turn, phase: "roll", dice: null, remaining: [], turnMoves: [], undo: [], opening: null, plays: [], ...more };
 }
 
 describe("positions and moves", () => {
@@ -251,7 +251,6 @@ describe("a turn", () => {
     const w = s.seats[0];
     ({ s } = step(s, w, "move", { from: 24, to: 13 }));
     expect(s.turnMoves).toHaveLength(2);
-    expect(s.played).toBe(2);
     // Now a hit: Black blot on White's 9 (abs 9), White rolls 4-2 from 13.
     s = at(board({ 13: 5, 6: 5, 8: 5 }, { 9: 1, 19: 14 }), 0);
     const ctx = fakeCtx([4, 2]);
@@ -280,9 +279,6 @@ describe("a turn", () => {
     ({ s } = step(s, w, "move", { from: 22, to: 21 }));
     ({ s } = step(s, w, "undo"));
     expect(s.stats[0]).toMatchObject({ hits: 1, entered: 1 }); // the second move's undo keeps the first's
-    // A state saved before E-049 has undo records without the counts: Undo still works and leaves them.
-    const old = { ...s, undo: s.undo.map(({ hits, entered, ...u }) => u) };
-    expect(step(old, w, "undo").s.stats[0]).toMatchObject({ hits: 1, entered: 1 });
   });
 
   it("with no legal move the turn passes by itself after a moment", () => {
@@ -358,7 +354,7 @@ describe("the doubling cube and the match", () => {
 
   it("the match ends when a player reaches the points, with the result, the table and awards", () => {
     let s = at(board({ 1: 1 }, { 24: 14 }, { off: [14, 1] }), 0, { match: { length: 3, score: [2, 1], game: 4, crawford: false, postCrawford: true } });
-    s = { ...s, stats: [{ hits: 3, doubles: 2, pipsRolled: 300, rolls: 30, entered: 1, gamesWon: 2, gammons: 0, cubes: 1 }, { hits: 1, doubles: 2, pipsRolled: 280, rolls: 29, entered: 3, gamesWon: 1, gammons: 0, cubes: 0 }] };
+    s = { ...s, stats: [{ hits: 3, doubles: 2, pipsRolled: 300, rolls: 30, entered: 1, gamesWon: 2, gammons: 0, cubes: 1, takes: 0, danced: 0, boxcars: 0 }, { hits: 1, doubles: 2, pipsRolled: 280, rolls: 29, entered: 3, gamesWon: 1, gammons: 0, cubes: 0, takes: 0, danced: 0, boxcars: 0 }] };
     ({ s } = step(s, s.seats[0], "roll", undefined, fakeCtx([1, 2])));
     const r = step(s, s.seats[0], "move", { from: 1, to: "off" });
     expect(r.s.phase).toBe("over");
@@ -388,12 +384,9 @@ describe("the doubling cube and the match", () => {
     const r = step(closed, w, "roll", undefined, fakeCtx([3, 1]));
     expect(r.events.map((e) => e.name)).toContain("blocked");
     expect(r.s.stats[0].danced).toBe(1);
-    // Stats saved before E-048 lack the new fields: they count from 0.
-    const old = { hits: 0, doubles: 0, pipsRolled: 0, rolls: 0, entered: 0, gamesWon: 0, gammons: 0, cubes: 0 };
-    expect(step({ ...closed, stats: [old, old] }, w, "roll", undefined, fakeCtx([3, 1])).s.stats[0].danced).toBe(1);
 
     let end = at(board({ 1: 1 }, { 24: 14 }, { off: [14, 1] }), 0, { match: { length: 5, score: [4, 4], game: 4, crawford: false, postCrawford: true } });
-    const zero = { ...old, takes: 0, danced: 0, boxcars: 0 };
+    const zero = { hits: 0, doubles: 0, pipsRolled: 0, rolls: 0, entered: 0, gamesWon: 0, gammons: 0, cubes: 0, takes: 0, danced: 0, boxcars: 0 };
     end = {
       ...end,
       stats: [{ ...zero, takes: 2, boxcars: 1 }, { ...zero, danced: 3 }],
@@ -422,7 +415,7 @@ describe("the doubling cube and the match", () => {
   });
 });
 
-describe("timers, the stand-in and the AI", () => {
+describe("timers and the AI", () => {
   it("the turn timer plays the whole turn for a slow player", () => {
     const { s } = newMatch({ turnSeconds: 30 }, [6, 1]);
     const ctx = fakeCtx();
@@ -445,21 +438,6 @@ describe("timers, the stand-in and the AI", () => {
     const roll = def.onTimer!(won, "turn", fakeCtx([1, 1]) as never) as { state: State; events: { name: string }[] };
     expect(roll.events.map((e) => e.name)).not.toContain("doubled");
     expect(roll.state.cube.value).toBe(1);
-  });
-
-  it("the stand-in plays a player who left, step by step, until someone takes the seat (logs from before games-service D-159)", () => {
-    let { s } = newMatch({}, [3, 1]);
-    const ctx = fakeCtx([2, 2]);
-    let r = def.onSeatLeft!(s, s.seats[0], ctx as never) as { state: State };
-    s = r.state;
-    expect(s.standIn).toEqual([s.seats[0]]);
-    expect(ctx.timers.has("standin")).toBe(true);
-    for (let k = 0; k < 3 && s.turn === 0; k++) s = (def.onTimer!(s, "standin", ctx as never) as { state: State }).state;
-    expect(s.turn).toBe(1);
-    expect(s.plays[0].text).toBe("8/5 6/5");
-    r = def.onSeatJoined!(s, { seat: s.seats[0], playerId: "x", name: "Zoe", kind: "human" }, ctx as never) as { state: State };
-    expect(r.state.standIn).toEqual([]);
-    expect(r.state.names[s.seats[0]]).toBe("Zoe");
   });
 
   it("the AI moves one checker at a time, then ends its turn; it takes a fair double and passes a lost one", () => {
@@ -493,7 +471,7 @@ describe("options: Undo all or none, and Roll for me (E-031)", () => {
   it("Undo takes back every move of the turn, one at a time, back to the roll", () => {
     let { s } = newMatch(); // White plays the opening 3-1
     const w = s.seats[0];
-    expect(s.options).toBeUndefined(); // the defaults stay out of the state (and out of old logs' replay hashes)
+    expect(s).toMatchObject({ undoMode: "all", autoRoll: [false, false] });
     ({ s } = step(s, w, "move", { from: 8, to: 5 }));
     ({ s } = step(s, w, "move", { from: 6, to: 5 }));
     expect((def.view(s, w) as View).canUndo).toBe(true);
@@ -508,7 +486,7 @@ describe("options: Undo all or none, and Roll for me (E-031)", () => {
   it("with Undo off the turn ends by itself once the dice are played, and Undo is refused", () => {
     let { s } = newMatch({ undo: "none" });
     const w = s.seats[0];
-    expect(s.options).toEqual([{ undo: "none", autoRoll: false }, { undo: "none", autoRoll: false }]);
+    expect((def.view(s, w) as View).options).toEqual([{ undo: "none", autoRoll: false }, { undo: "none", autoRoll: false }]);
     ({ s } = step(s, w, "move", { from: 8, to: 5 }));
     expect((def.view(s, w) as View).canUndo).toBe(false);
     expect(refuse(s, w, "undo")).toMatch(/Undo is off/);
@@ -518,17 +496,17 @@ describe("options: Undo all or none, and Roll for me (E-031)", () => {
     expect(r.s.plays.at(-1)).toMatchObject({ color: 0, text: "8/5 6/5" });
   });
 
-  it("a player changes their own options during the match; turning Undo off after the last move ends the turn", () => {
+  it("a player changes their own Roll for me during the match; turning Undo off after the last move ends the turn", () => {
     let { s } = newMatch();
     const [w, b] = s.seats;
     ({ s } = step(s, b, "options", { autoRoll: true })); // any time, also on the other player's turn
-    expect(s.options).toEqual([{ undo: "all", autoRoll: false }, { undo: "all", autoRoll: true }]);
-    expect(refuse(s, w, "options", { undo: "some" })).toMatch(/all or none/);
+    expect((def.view(s, w) as View).options).toEqual([{ undo: "all", autoRoll: false }, { undo: "all", autoRoll: true }]);
+    expect(refuse(s, w, "options", { undo: "none" })).toMatch(/on or off/); // Undo is the match's: undoMode
     expect(refuse(s, w, "options", { autoRoll: "yes" })).toMatch(/on or off/);
-    expect(refuse(s, 99, "options", { undo: "none" })).toMatch(/not playing/);
+    expect(refuse(s, 99, "options", { autoRoll: true })).toMatch(/not playing/);
     ({ s } = step(s, w, "move", { from: 8, to: 5 }));
     ({ s } = step(s, w, "move", { from: 6, to: 5 }));
-    const r = step(s, w, "options", { undo: "none" });
+    const r = step(s, w, "undoMode", { undo: "none" });
     expect(r.s).toMatchObject({ phase: "roll", turn: 1 }); // Black could double, so no roll for them
     expect((def.view(r.s, w) as View).options[0]).toEqual({ undo: "none", autoRoll: false });
   });
@@ -568,7 +546,7 @@ describe("options: Undo all or none, and Roll for me (E-031)", () => {
     let { s } = newMatch();
     const [w, b] = s.seats;
     ({ s } = step(s, b, "undoMode", { undo: "none" })); // also on the other player's turn
-    expect(s.options?.map((o) => o.undo)).toEqual(["none", "none"]);
+    expect((def.view(s, w) as View).options.map((o) => o.undo)).toEqual(["none", "none"]);
     expect((def.view(s, w) as View).undoMode).toBe("none");
     expect(refuse(s, w, "undoMode", { undo: "maybe" })).toMatch(/all or none/);
     expect(refuse(s, w, "undo")).toMatch(/Undo is off/);
@@ -608,7 +586,7 @@ describe("withdrawing a double (E-034)", () => {
 
 describe("Roll for me after the cube (E-049)", () => {
   it("rolls after the doubler withdraws a double", () => {
-    let s = at(board({ 13: 5, 6: 5, 8: 5 }, { 12: 5, 19: 10 }), 0, { options: [{ undo: "all", autoRoll: true }, { undo: "all", autoRoll: false }] });
+    let s = at(board({ 13: 5, 6: 5, 8: 5 }, { 12: 5, 19: 10 }), 0, { autoRoll: [true, false] });
     const w = s.seats[0];
     ({ s } = step(s, w, "double"));
     const ctx = fakeCtx();
@@ -619,7 +597,7 @@ describe("Roll for me after the cube (E-049)", () => {
   });
 
   it("rolls for the doubler after the turn timer took the double", () => {
-    const s = at(board({ 13: 5, 6: 5, 8: 5 }, { 12: 5, 19: 10 }), 0, { phase: "double", turnMs: 30_000, options: [{ undo: "all", autoRoll: true }, { undo: "all", autoRoll: false }] });
+    const s = at(board({ 13: 5, 6: 5, 8: 5 }, { 12: 5, 19: 10 }), 0, { phase: "double", turnMs: 30_000, autoRoll: [true, false] });
     const r = def.onTimer!(s, "turn", fakeCtx([5, 2]) as never) as { state: State; events: { name: string; data?: unknown }[] };
     expect(r.state).toMatchObject({ phase: "move", turn: 0, dice: [5, 2], cube: { value: 2, owner: 1 } });
     expect(r.events.map((e) => e.name)).toEqual(["timeout", "took", "rolled"]);

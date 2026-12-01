@@ -34,7 +34,6 @@ import {
 interface Player {
   seat: number;
   name: string;
-  total: number;
   /** Games won and lost as declarer, and lost games of others (each counts for the defenders). */
   won: number;
   lost: number;
@@ -61,9 +60,9 @@ interface Deal {
   /** The hands as dealt: a declarer's matadors count these ten and the skat. */
   dealt: Record<number, Card[]>;
   skat: Card[];
+  /** The bidding; once there is a declarer, its `bid` is the game's (`bidOf`). */
   bidding: Bidding;
   declarer: number | null;
-  bid: number;
   tookSkat: boolean | null;
   /** The two cards put away (the skat itself in a Hand game). */
   putAway: Card[];
@@ -72,8 +71,8 @@ interface Deal {
   leader: number | null;
   played: Played[];
   lastTrick: { cards: Played[]; winner: number } | null;
+  /** The cards of the tricks each active seat took, three a trick (`tricksOf`). */
   won: Record<number, Card[]>;
-  tricks: Record<number, number>;
 }
 
 export interface State {
@@ -117,6 +116,14 @@ export function tableOrder(seats: SeatInfo[]): number[] {
 
 const after = (seats: number[], seat: number) => seats[(seats.indexOf(seat) + 1) % seats.length];
 
+/** The game's bid: the bidding's last value once there is a declarer, else 0. */
+const bidOf = (d: Deal) => (d.declarer === null ? 0 : d.bidding.bid);
+/** Tricks taken this hand by each active seat. */
+const tricksOf = (d: Deal): Record<number, number> => Object.fromEntries(Object.entries(d.won).map(([seat, cards]) => [seat, cards.length / 3]));
+/** A seat's points on the list so far. */
+export const totalOf = (s: Pick<State, "list">, seat: number) => s.list.reduce((n, e) => n + e.scores[seat], 0);
+const totals = (s: State) => Object.fromEntries(s.order.map((x) => [x, totalOf(s, x)]));
+
 /**
  * The cards of hand `no` for a seed: one shuffle of the pack per hand, in order, from the seed's own random numbers,
  * so the same seed gives the same deals however the bidding and the play went.
@@ -158,7 +165,6 @@ function newDeal(s: State, no: number): Deal {
     skat,
     bidding: { stage: 1, speaker: mh, listener: fh, awaiting: "say", bid: 0, calls: [], passed: [] },
     declarer: null,
-    bid: 0,
     tookSkat: null,
     putAway: [],
     contract: null,
@@ -167,7 +173,6 @@ function newDeal(s: State, no: number): Deal {
     played: [],
     lastTrick: null,
     won: { [fh]: [], [mh]: [], [rh]: [] },
-    tricks: { [fh]: 0, [mh]: 0, [rh]: 0 },
   };
 }
 
@@ -205,7 +210,7 @@ function duelOver(s: State, winner: number, events: Events, ctx: GameContext): S
 function becomeDeclarer(s: State, seat: number, bid: number, events: Events, ctx: GameContext): State {
   events.push({ name: "declarer", data: { seat, bid } });
   setPlayer(s, seat, { highestBid: Math.max(s.players[seat].highestBid, bid) });
-  return { ...s, phase: "skat", deal: { ...s.deal, declarer: seat, bid }, turn: seat };
+  return { ...s, phase: "skat", deal: { ...s.deal, declarer: seat }, turn: seat };
 }
 
 function bidding(s0: State, seat: number, name: string, payload: { value?: unknown }, ctx: GameContext): Step {
@@ -268,7 +273,7 @@ function declare(s0: State, seat: number, p: Record<string, unknown>, ctx: GameC
   if (game === "null") {
     if (schneider || schwarz) return { reject: "Null has no Schneider or Schwarz" };
     const v = nullValue(hand, ouvert);
-    if (v < d.bid) return { reject: `${contractName({ game, hand, ouvert, schneider: false, schwarz: false })} is worth ${v}, less than the bid of ${d.bid}` };
+    if (v < bidOf(d)) return { reject: `${contractName({ game, hand, ouvert, schneider: false, schwarz: false })} is worth ${v}, less than the bid of ${bidOf(d)}` };
   } else {
     if ((schneider || schwarz) && !hand) return { reject: "Schneider and Schwarz can be announced only in a Hand game" };
     if (ouvert && !hand) return { reject: "Suit and Grand games are open only as Hand games" };
@@ -312,7 +317,7 @@ function play(s0: State, seat: number, card: unknown, ctx: GameContext, auto = f
   }
   const winner = trick[trickWinner(trick.map((t) => t.card), game)].seat;
   const points = cardPoints(trick.map((t) => t.card));
-  deal = { ...deal, trick: [], leader: winner, lastTrick: { cards: trick, winner }, won: { ...d.won, [winner]: [...d.won[winner], ...trick.map((t) => t.card)] }, tricks: { ...d.tricks, [winner]: d.tricks[winner] + 1 } };
+  deal = { ...deal, trick: [], leader: winner, lastTrick: { cards: trick, winner }, won: { ...d.won, [winner]: [...d.won[winner], ...trick.map((t) => t.card)] } };
   s = { ...s, deal, turn: winner, players: { ...s.players } };
   setPlayer(s, winner, { tricks: s.players[winner].tricks + 1 });
   events.push({ name: "trick", data: { winner, cards: trick, points } });
@@ -337,10 +342,9 @@ function finish(s: State, entry: ListEntry, events: Events, ctx: GameContext): S
 
 function passIn(s: State, events: Events, ctx: GameContext): State {
   const d = s.deal;
-  const totals = Object.fromEntries(s.order.map((x) => [x, s.players[x].total]));
   const entry: ListEntry = {
     no: d.no, dealer: d.dealer, declarer: null, passedIn: true, game: "Passed in", contract: null, bid: 0, won: false, value: 0, level: 0, matadors: null,
-    overbid: false, points: 0, tricks: 0, schneider: false, schwarz: false, scores: Object.fromEntries(s.order.map((x) => [x, 0])), totals, skat: d.skat,
+    overbid: false, points: 0, tricks: 0, schneider: false, schwarz: false, scores: Object.fromEntries(s.order.map((x) => [x, 0])), totals: totals(s), skat: d.skat,
   };
   events.push({ name: "passedIn", data: { no: d.no } });
   return finish(s, entry, events, ctx);
@@ -351,10 +355,9 @@ function endGame(s0: State, events: Events, ctx: GameContext): State {
   const seat = d.declarer!;
   const c = d.contract!;
   const points = cardPoints(d.won[seat]) + cardPoints(d.putAway);
-  const r = settle(c, [...d.dealt[seat], ...d.skat], d.bid, points, d.tricks[seat]);
+  const r = settle(c, [...d.dealt[seat], ...d.skat], bidOf(d), points, tricksOf(d)[seat]);
   const scores = seegerFabian(r.won, r.value, seat, s0.order);
   const s: State = { ...s0, players: { ...s0.players } };
-  for (const x of s.order) setPlayer(s, x, { total: s.players[x].total + scores[x] });
   const p = s.players[seat];
   setPlayer(s, seat, {
     won: p.won + (r.won ? 1 : 0),
@@ -367,9 +370,9 @@ function endGame(s0: State, events: Events, ctx: GameContext): State {
   });
   if (!r.won) for (const x of d.active) if (x !== seat) setPlayer(s, x, { defended: s.players[x].defended + 1 });
   const entry: ListEntry = {
-    no: d.no, dealer: d.dealer, declarer: seat, passedIn: false, game: contractName(c), contract: c, bid: d.bid, won: r.won, value: r.value, level: r.level,
+    no: d.no, dealer: d.dealer, declarer: seat, passedIn: false, game: contractName(c), contract: c, bid: bidOf(d), won: r.won, value: r.value, level: r.level,
     matadors: c.game === "null" ? null : r.matadors, overbid: r.overbid, points, tricks: r.tricks, schneider: r.schneider, schwarz: r.schwarz, scores,
-    totals: Object.fromEntries(s.order.map((x) => [x, s.players[x].total])), skat: d.putAway,
+    totals: Object.fromEntries(s.order.map((x) => [x, totalOf(s, x) + scores[x]])), skat: d.putAway,
   };
   return finish(s, entry, events, ctx);
 }
@@ -419,7 +422,7 @@ function viewFor(s: State, seat: number | null): SeatView {
     dealer: d.dealer,
     out: d.out,
     names: Object.fromEntries(s.order.map((x) => [x, s.players[x].name])),
-    totals: Object.fromEntries(s.order.map((x) => [x, s.players[x].total])),
+    totals: totals(s),
     turn: s.turn,
     myTurn,
     role: seat === null ? null : roleOf(d, seat),
@@ -427,7 +430,7 @@ function viewFor(s: State, seat: number | null): SeatView {
     bidding: d.bidding,
     nextBid: nextBid(d.bidding.bid),
     declarer: d.declarer,
-    bid: d.bid,
+    bid: bidOf(d),
     tookSkat: d.tookSkat,
     contract: d.contract,
     skat,
@@ -436,7 +439,7 @@ function viewFor(s: State, seat: number | null): SeatView {
     leader: d.leader,
     played: d.played,
     lastTrick: d.lastTrick,
-    tricks: d.tricks,
+    tricks: tricksOf(d),
     legal: myTurn && s.phase === "playing" ? legalCards(mine, d.trick.map((t) => t.card), d.contract!.game) : [],
     last: s.list.at(-1) ?? null,
     list: s.list,
@@ -525,7 +528,7 @@ export default defineGame<State>({
     const order = tableOrder(ctx.seats).slice(0, 4);
     const players: Record<number, Player> = {};
     for (const x of ctx.seats)
-      players[x.seat] = { seat: x.seat, name: x.name, total: 0, won: 0, lost: 0, defended: 0, grands: 0, nulls: 0, handGames: 0, bestGame: 0, highestBid: 0, bestPoints: 0, tricks: 0, schneider: 0, schwarz: 0, quiet: 0 };
+      players[x.seat] = { seat: x.seat, name: x.name, won: 0, lost: 0, defended: 0, grands: 0, nulls: 0, handGames: 0, bestGame: 0, highestBid: 0, bestPoints: 0, tricks: 0, schneider: 0, schwarz: 0, quiet: 0 };
     const base = {
       handsToPlay: handsFor(Number(settings.hands ?? 3), order.length),
       seed: Math.max(0, Math.floor(Number(settings.seed ?? 0))) || 0,
@@ -550,8 +553,8 @@ export default defineGame<State>({
   onTimer(s, id, ctx) {
     if (id === "next" && s.phase === "result" && s.list.length >= s.handsToPlay) {
       // The last hand's result has been shown: the final list (E-070).
-      const best = Math.max(...s.order.map((x) => s.players[x].total));
-      const winners = s.order.filter((x) => s.players[x].total === best);
+      const best = Math.max(...s.order.map((x) => totalOf(s, x)));
+      const winners = s.order.filter((x) => totalOf(s, x) === best);
       return { state: { ...s, phase: "over", turn: null, nextAt: null, paused: null, winners }, events: [{ name: "won", data: { winners } }] };
     }
     if (id === "next" && s.phase === "result") {
@@ -585,9 +588,10 @@ export default defineGame<State>({
 
   isOver(s) {
     if (s.phase !== "over") return null;
-    const ranking = [...s.order].sort((a, b) => s.players[b].total - s.players[a].total);
+    const total = (seat: number) => totalOf(s, seat);
+    const ranking = [...s.order].sort((a, b) => total(b) - total(a));
     const names = s.winners.map((x) => s.players[x].name);
-    const best = s.players[ranking[0]].total;
+    const best = total(ranking[0]);
     const scores = (f: (p: Player) => number) => s.order.map((seat) => ({ seat, score: f(s.players[seat]) }));
     const awards = [
       mostAward({ id: "soloist", icon: "🎩", title: "Soloist", blurb: "Won the most games as declarer." }, scores((p) => p.won), (n) => count(n, "game")),
@@ -607,12 +611,12 @@ export default defineGame<State>({
     ].filter((a): a is GameAward => a !== null);
     return {
       text: `${list(names)} ${names.length === 1 ? "wins" : "win"} with ${count(best, "point")} after ${count(s.list.length, "hand")} (seed ${s.seed}).`,
-      highlights: { winners: names, hands: s.list.length, seed: s.seed, totals: Object.fromEntries(s.order.map((x) => [s.players[x].name, s.players[x].total])) },
+      highlights: { winners: names, hands: s.list.length, seed: s.seed, totals: Object.fromEntries(s.order.map((x) => [s.players[x].name, total(x)])) },
       table: {
         columns: ["Player", "Points", "Won", "Lost", "Defended"],
         rows: ranking.map((x) => {
           const p = s.players[x];
-          return [p.name, p.total, p.won, p.lost, p.defended];
+          return [p.name, total(x), p.won, p.lost, p.defended];
         }),
       },
       awards,

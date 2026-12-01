@@ -80,7 +80,6 @@ describe("chess on a table host", () => {
     const c = await Deck.connect(t.base, { joinToken: r.url.split("/").pop(), name: "Cleo" });
     const cv = (await c.waitView((x) => x.view.color === 1)).view;
     expect(cv.names[ben.seat!]).toBe("Cleo");
-    expect(cv.standIn).toEqual([]);
     const cl = (await c.waitView((x) => x.view.myTurn)).view;
     expect((await c.request("game", "intent", { name: "move", payload: { uci: cl.legal[0] } })).type).toBe("ack");
     c.close();
@@ -112,15 +111,15 @@ describe("chess on a table host", () => {
     await t.ok("POST", "/ai", {});
     await begin([a], { timeControl: "10+5", whiteSeat: "south" });
     expect((await a.request("game", "intent", { name: "move", payload: { uci: "e2e4" } })).type).toBe("ack");
-    await until(() => state().sans.length === 2);
+    await until(() => state().moves.length === 2);
     a.close(); // the phone sleeps; the waiting time here is 300 ms
     await new Promise((r) => setTimeout(r, 600));
-    expect(state().standIn).toEqual([]); // nobody left: no stand-in
+    expect(state().names[player("Klaus").seat!]).toBe("Klaus"); // nobody left: the seat is still theirs
     const klaus = player("Klaus");
     expect(klaus.connected).toBe(false);
     await t.ok("POST", "/exchange", { seat: klaus.seat, kind: "ai" });
     expect(state().names[klaus.seat!]).toBe("Klaus (AI)");
-    await until(() => state().sans.length >= 4, 15000); // the two AI players play on
+    await until(() => state().moves.length >= 4, 15000); // the two AI players play on
   }, 30000);
 
   it("the one player at the table sits south against a remote player, and plays without a clock by default (E-011)", async () => {

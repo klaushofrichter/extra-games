@@ -2,7 +2,7 @@
 // scoring and the end, privacy, the turn timer, seats changing hands, the AI, the Game Viewer, and whole games that
 // replay exactly at every player count. Everything runs on games-service's own runtime (tests/harness.ts).
 import { beforeAll, describe, expect, it } from "vitest";
-import { chooseMove, fits, fullDeck, points, type Card, type Color, type Discard, type State } from "../games/last-card/rules.ts";
+import { chooseMove, fits, fullDeck, outsOf, points, totalOf, type Card, type Color, type Discard, type State } from "../games/last-card/rules.ts";
 // @ts-ignore: a plain browser module of the game, with no types
 import { cardBack, cardFace } from "../games/last-card/assets/cards.js";
 // @ts-ignore: a plain browser module of the game, with no types
@@ -196,7 +196,7 @@ describe("the end of a round", () => {
     rt.submit(0, playIt(b), "human");
     expect(state().phase).toBe("roundOver");
     expect(state().results.at(-1)).toMatchObject({ out: 0, scores: { 0: 50 + 9 + 20 } });
-    expect(state().players[0].total).toBe(79);
+    expect(totalOf(state(), 0)).toBe(79);
   });
 
   it("ends the game when someone reaches the target", () => {
@@ -326,7 +326,7 @@ describe("whole games", () => {
         if (a.id === "hoarder") expect(of((p) => p.maxHand)[0]).toBe(Math.max(...all((p) => p.maxHand)));
         if (a.id === "big-haul") expect(of((p) => p.bestRound)[0]).toBe(Math.max(...st.results.flatMap((r) => Object.values(r.scores))));
         if (a.id === "light-fingers") expect(of((p) => p.drawn)[0]).toBe(Math.min(...all((p) => p.drawn)));
-        if (a.id === "comeback") for (const x of a.seats) expect(st.players[x].out).toBeGreaterThan(0);
+        if (a.id === "comeback") for (const x of a.seats) expect(outsOf(st, x)).toBeGreaterThan(0);
       }
       // The counters behind them add up.
       for (const x of st.order) {

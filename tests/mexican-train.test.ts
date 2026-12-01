@@ -3,7 +3,7 @@
 // exactly at every player count, and the board's layout (every tile inside the play area, no two trains overlapping).
 // Everything runs on games-service's own runtime (tests/harness.ts).
 import { beforeAll, describe, expect, it } from "vitest";
-import { chooseMove, engineOf, handSize, legalMoves, longestChain, openEnd, pips, type State, type Tile } from "../games/mexican-train/rules.ts";
+import { chooseMove, engineOf, handSize, legalMoves, longestChain, openEnd, pips, totalOf, type State, type Tile } from "../games/mexican-train/rules.ts";
 // @ts-ignore: a plain browser module of the game, with no types
 import { FIELD, HALF, layout, MAX_SCALE, MIN_SCALE } from "../games/mexican-train/assets/layout.js";
 // @ts-ignore: a plain browser module of the game, with no types
@@ -44,8 +44,9 @@ describe("dealing", () => {
 
   it("counts the engine down from double twelve, a round at a time", () => {
     expect([1, 2, 13].map(engineOf)).toEqual([12, 11, 0]);
-    const { state }: any = start(game, 3, quiet);
-    expect(state().engine).toBe(12);
+    const { rt, state }: any = start(game, 3, quiet);
+    expect(engineOf(state().round)).toBe(12);
+    expect(rt.boardView()).toMatchObject({ engine: 12 });
     expect(Object.keys(state().trains).sort()).toEqual(["0", "1", "2", "m"]);
   });
 });
@@ -126,7 +127,7 @@ describe("the end of a round", () => {
     rt.submit(0, play([12, 5], "0"), "human");
     expect(state().phase).toBe("roundOver");
     expect(state().results[0]).toMatchObject({ round: 1, engine: 12, out: 0, scores: { 0: 0, 1: 15 } });
-    expect(state().players[1].total).toBe(15);
+    expect(totalOf(state(), 1)).toBe(15);
   });
 
   it("is blocked when nothing is left to draw and nobody can play", () => {
@@ -144,7 +145,8 @@ describe("the end of a round", () => {
     rt.submit(0, play([12, 5], "0"), "human");
     clock.advance();
     expect(state().round).toBe(2);
-    expect(state().engine).toBe(11);
+    expect(engineOf(state().round)).toBe(11);
+    expect(rt.boardView()).toMatchObject({ engine: 11 });
     expect(state().turn).toBe(state().order[1]); // turns start one seat further each round
   });
 
@@ -154,7 +156,7 @@ describe("the end of a round", () => {
     const { rt, state }: any = start(game, 2, { ...quiet, blank50: true, rounds: 1 });
     rt.state = position(state(), { hands: { 0: [[12, 5]], 1: [[0, 0], [1, 1]] }, turn: 0 });
     rt.submit(0, play([12, 5], "0"), "human");
-    expect(state().players[1].total).toBe(52);
+    expect(totalOf(state(), 1)).toBe(52);
   });
 });
 

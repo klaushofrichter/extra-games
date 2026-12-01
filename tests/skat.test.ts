@@ -201,7 +201,8 @@ describe("a hand at the table", () => {
     expect(state().turn).toBe(rh);
     act(rt, state, "pass"); // rearhand passes: forehand plays at 20
     expect(state().phase).toBe("skat");
-    expect(state().deal).toMatchObject({ declarer: fh, bid: 20 });
+    expect(state().deal).toMatchObject({ declarer: fh, bidding: { bid: 20 } });
+    expect(rt.boardView()).toMatchObject({ declarer: fh, bid: 20 });
     // Nobody sees the skat yet.
     for (const s of [fh, mh, rh]) for (const c of ["h8", "hQ"]) expect(JSON.stringify(rt.view(s))).not.toContain(`"${c}"`);
     act(rt, state, "pickup");
@@ -262,7 +263,8 @@ describe("a hand at the table", () => {
     act(rt, state, "pass");
     act(rt, state, "pass");
     act(rt, state, "bid", { value: 18 });
-    expect(state().deal).toMatchObject({ declarer: fh, bid: 18 });
+    expect(state().deal).toMatchObject({ declarer: fh, bidding: { bid: 18 } });
+    expect(rt.boardView()).toMatchObject({ declarer: fh, bid: 18 });
     expect(state().phase).toBe("skat");
   });
 
@@ -273,7 +275,8 @@ describe("a hand at the table", () => {
     act(rt, state, "hold");
     act(rt, state, "pass");
     act(rt, state, "pass");
-    expect(state().deal).toMatchObject({ declarer: fh, bid: 36 });
+    expect(state().deal).toMatchObject({ declarer: fh, bidding: { bid: 36 } });
+    expect(rt.boardView()).toMatchObject({ declarer: fh, bid: 36 });
     act(rt, state, "hand");
     expect(rt.submit(fh, { name: "declare", payload: { game: "null" } }, "human")).toMatchObject({ ok: false, reason: "Null Hand is worth 35, less than the bid of 36" });
     act(rt, state, "declare", { game: "null", ouvert: true });
@@ -567,8 +570,10 @@ describe("the AI", () => {
       expect(replaysExactly(game, rt), `seed ${seed}`).toBe(true);
       const st: State = state();
       expect(st.list).toHaveLength(12);
-      // The totals are the sums of the list's scores.
-      for (const x of st.order) expect(st.players[x].total).toBe(st.list.reduce((a, e) => a + e.scores[x], 0));
+      // The totals are the sums of the list's scores, on the list and in the view.
+      const totals = (rt.boardView() as { totals: Record<number, number> }).totals;
+      for (const x of st.order) expect(totals[x]).toBe(st.list.reduce((a, e) => a + e.scores[x], 0));
+      expect(st.list.at(-1)!.totals).toEqual(totals);
     }
   });
 
