@@ -1376,4 +1376,5 @@ Records are history: an older record is not edited when a newer one changes it. 
   under the bar and the later ones over it. Skat's page now puts the rail at z-index 0: behind every card, still over
   the status box and buttons, as before. Where a card covers the bar, the card takes the touch; the bar is dragged
   where it shows. `scripts/e2e/skat.py` checks that each card overlapping the bar is on top of it (it found a card under
-  the bar before this change) and grabs the thumb where it shows.
+  the bar before this change) and grabs the thumb where it shows, once an earlier swipe's fling has stopped (in CI
+  the thumb still moved when it was measured, and the finger landed on the track).

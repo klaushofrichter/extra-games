@@ -773,16 +773,18 @@ def board_deck_hint(p):
                 bad.append(f"a finger from {sel} moved the page from {t0} to {top()} px")
         # The bar's thumb, dragged.
         if bar_shown():
-            t0 = mid()
-            # Grabbed where it shows: the cards lie over the bar (E-076), so not where one covers it.
-            tb = deck.locator(".skd-page .scroll-thumb").bounding_box()
-            dy = d.evaluate("""() => { const t = document.querySelector('.skd-page .scroll-thumb'), r = t.getBoundingClientRect();
-              for (let y = 6; y < r.height - 6; y += 4) if (document.elementFromPoint(r.left + r.width / 2, r.top + y) === t) return y;
+            mid()
+            settle()  # an earlier swipe's fling may still move the page, and the thumb with it
+            t0 = top()
+            # Grabbed where it shows: the cards lie over the bar (E-076), so not where one covers it. Its place is
+            # measured once the page is still, in the deck's frame, then offset to the page.
+            at = d.evaluate("""() => { const t = document.querySelector('.skd-page .scroll-thumb'), r = t.getBoundingClientRect(), x = r.left + r.width / 2;
+              for (let y = r.top + 6; y < r.bottom - 6; y += 4) if (document.elementFromPoint(x, y) === t) return [x, y];
               return null; }""")
-            if dy is None:
+            if at is None:
                 bad.append("the bar's thumb is covered by cards all along")
             else:
-                fingers([line(tb["x"] + tb["width"] / 2, tb["y"] + dy, 0, 80)])
+                fingers([line(off["x"] + at[0], off["y"] + at[1], 0, 80)])
                 settle()
                 if top() - t0 <= 60:
                     bad.append(f"dragging the bar's thumb moved the page by {top() - t0} px")
