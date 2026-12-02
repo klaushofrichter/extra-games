@@ -1409,3 +1409,96 @@ Records are history: an older record is not edited when a newer one changes it. 
   - **Simplified:** the hint's loader no longer clears the failure on success (it is always clear then: only Retry
     loads after a failure, and clears it first); `tests/skat-ai.test.ts` names the review's hand once.
   *Implementation (Claude):* `games/skat/deck.js`, `tests/skat-ai.test.ts`.
+
+## The browser checks in parallel jobs (2 Dec 2026)
+
+- **E-078 · 2026-12-02 · Klaus** — **The browser checks run as three parallel jobs on GitHub's machines, balanced by
+  measured durations; `e2e` stays the one required context.** Klaus: "It is suggested that you would split and
+  parallelize some workflow. Go ahead with that." The review he forwarded: releases take about 15 minutes of checks,
+  44 at the slowest, with no waiting for a runner; mostly the end-to-end suite (about 13 minutes) and about 10 minutes
+  of unit tests; log how long each test script takes, run the end-to-end suite as 3–4 parallel jobs, keep the required
+  check names; 11 release check runs failed this week across repos, each a full re-run.
+  - **Measured** (green runs of 2 Dec 2026 on `production` and `main`, from the jobs' timestamped logs): the `e2e` job
+    took 18.7 and 11.9 min, of which the browser checks 14.2 and 11.4 (Skat 335 / 330 s, Last Card 189 / 48,
+    Backgammon 163 / 171, Mexican Train 96 / 78, Liar's Dice 33 / 26, Backgammon's seats 22 / 18, Chess 14 / 13) and
+    installing Chromium's system packages 3.8 min and 7 s. Over 37 recent runs `e2e` took 6–20 min (median 13). The
+    `test` job took 3.4 and 4.5 min: `npm test` 40 s wall (wildbg 21 s, Skat's AI 18 s, the host 8.5 s; files run in
+    parallel), the type check 1 s, the soak 2.3 min. Its 10–16 minutes were the soak before E-067; the test job is no
+    longer on the critical path, so it stays one job.
+  - **Shards** (`scripts/e2e/shards.txt`, the one list): 1 Skat (about 5.5 min, the floor: the longest check alone);
+    2 Backgammon, Mexican Train, Chess (about 4.5); 3 Last Card, Liar's Dice, Backgammon's seats (1.5–4). A fourth
+    shard would not shorten the slowest. `tests/e2e-shards.test.ts` fails when a check script is in no shard or in two,
+    or the workflow's matrix and the list name different shards.
+  - **Workflow:** the `e2e-shard` matrix (`fail-fast: false`, artifacts `e2e-screenshots-1` … `-3`) and an `e2e` job
+    that needs all shards, runs always and fails unless every shard succeeded (as `codeql` does for its matrix). Branch
+    protection (`production`: `test`, `codeql`, `e2e`; `main` has none) is unchanged.
+  - **Timing:** `scripts/e2e/run-all.sh` logs each check's seconds and writes a table to the job's summary;
+    `scripts/vitest-timing.ts` does the same for the test files (only when `GITHUB_STEP_SUMMARY` is set). Locally,
+    `run-all.sh` without `E2E_SHARD` and `npm test` still run everything.
+  *Implementation (Claude):* `.github/workflows/checks.yml`, `scripts/e2e/run-all.sh`, `scripts/e2e/shards.txt`,
+  `scripts/vitest-timing.ts`, `vitest.config.ts`, `tests/e2e-shards.test.ts`.
+
+- **E-079 · 2026-12-02 · Klaus** — **Release PRs don't test the same code twice.** Klaus approved the proposal ("Do all
+  except 4"): "the release PR's checks confirm that the exact same code (compared by Git tree, so squash merges count)
+  already passed on main, and report green within a minute. They run the full suite only when the code differs", with
+  the required check names unchanged and a summary saying "already tested on <sha> (run <link>)" so Cluster, who merges
+  releases, can verify it. Cluster's condition: "'Already tested' only when all required checks passed on exactly the
+  same code and test setup, otherwise the full suite runs." *Implementation (Claude):*
+  `.github/scripts/already-tested.sh` is the step after checkout (and after `Games to check`) in `test` and each
+  `e2e-shard`. Every run records, as a notice annotation on its check run, the Git tree it tests and its setup: the
+  games-service commit, resolved from `games-service.ref` at the start of the job and handed to
+  `scripts/games-service.sh`, so the run uses exactly the commit it records, plus the workflow variables that change
+  what a run tests (`GATE_SETUP_VARS`). On a release PR (a PR into `production`) the step looks at the PR head, main's
+  commits with the release's tree and the heads of the PRs that produced them. When every gated check last passed there
+  with the same tree and setup, each job writes "already tested on <sha> with games-service <sha> (run <link>)" to its
+  summary and skips its remaining steps; it still reports under its own name. Anything else runs the full suite: another
+  tree; another games-service commit (games-service `main` moves several times a day, so a release after it moved is
+  tested again); a run that recorded no setup; a check that failed or was cancelled last on that code; a check that
+  branch protection requires on `production` and that the gate neither covers nor always runs; any API error. On an
+  already-tested release the game-version check still runs, since it compares with `production`, not `main`. `codeql`
+  always runs. The same setup means the same tree (code, workflows, lockfiles, the pinned Playwright and Node) and the
+  same recorded setup; the runner image, the browser's system packages (`playwright install --with-deps`) and
+  Playwright's own Python dependencies count as the runner's. PRs into `main` and the weekly run only record. Tests:
+  `.github/scripts/already-tested.test.sh`, run by `test`. Here the setup also holds which games the checks cover
+  (`E2E_SCOPE`): a PR into `main` that changes only some games checks just those (E-067), which is not the release's
+  setup (every game), so the gate applies when the last PR into `main` checked every game (it changed something outside
+  the game folders and docs). `e2e` only collects the shards. `tests/e2e-shards.test.ts` checks that `GATE_CHECKS` names
+  every shard job.
+
+## Fewer failed runs: flaky checks fixed at their cause (2 Dec 2026)
+
+- **E-080 · 2026-12-02 · Klaus** — **The flaky checks of the last two weeks fixed at their cause, not re-run.** Klaus:
+  "fewer failed runs: list every failed check of the last two weeks, sorted into real bugs and flaky tests, and fix the
+  flaky ones the way we did today, with a root cause and a test, not more retries." The list is in games-service's
+  `docs/runbooks/ci-failures-2026-12.md`. Here:
+  1. **Last Card: a card dragged while it is still coming in.** The check failed three times (29 Nov, 30 Nov, 1 Dec) at
+     "the line does not light up with a card above it" and, after E-069, at "the dragged card's middle (340) is not
+     above the line (184)": each time in the turn's *keep* branch, the play right after drawing. The drawn card comes in
+     with a script animation (a delay, then its way in); while it runs, the animation sets the card's transform, so
+     the drag did not move it. E-069's cause (where the card was held) was real but not this one. The check now waits
+     until no card is coming in before it acts on a turn, and asserts a card it drags is not moving. No game change.
+  2. **Last Card: a seed for the deals,** as Skat's (E-056): *Seed for the deals (the same seed deals the same cards)*,
+     0–999999, `random: true` (a new seed for every game, typed in to play the same deals again). With a seed, each
+     round's deal and each turn-over of the pile come from the seed's own stream (`createRng`), so the same seed gives
+     the same cards whatever is played; the AI decides from its view only, so a seeded game of AI players is the same
+     game. Without one (0, as in older saves and the simulations) the table's random numbers are used exactly as
+     before and the state has no new field, so earlier logs replay unchanged. The seed is in the summary's highlights.
+     The browser check deals from seed 1 (`LAST_CARD_SEED`): the same two rounds every run, with every case it covers
+     (bounce, draw, line, tap, wild, the board's peek, Last card!, the scores between rounds), 64–65 s here in four runs
+     in a row, where an unseeded game took one to four rounds, 48 to 442 s on CI (E-078's shard 3). The rules list the
+     new setting (five rows). Last Card 2026.12.02.1. `scripts/e2e/shards.txt` lists it at 62 and 65 s (CI and here):
+     shard 3 now takes about two minutes. The shards are not rebalanced: shard 1, Skat alone at about 335 s, sets the
+     run's length whatever the other two hold.
+  3. **Backgammon: a random game against a fixed deadline.** "An AI player answers from its worker thread" played a
+     whole game of first legal moves against the beginner within 25 s; the dice and the beginner's noise made it 2 to
+     13 s here, and on 30 Nov's release more than 25 s on CI. The test now fixes the seeds the table draws (its
+     `randomInt(2 ** 31)`, mocked for this file) and plays the average AI (no noise; it doubles when far ahead and Ann
+     passes): the same 87-record game every run, 1.1 to 1.6 s in eight runs; it asserts the fixed seed reached the
+     table and that the game stays short, so a random game fails it at once instead of now and then.
+  4. **Chromium's system packages from apt** (the production check of 1 Dec failed before any check ran, Ubuntu's
+     mirrors timing out): the e2e jobs install the browser and its system packages in two steps, the second as
+     games-service's (D-363, D-375): apt retries each file and waits for dpkg's lock (an earlier attempt's apt-get can still hold it), the install is tried
+     up to three times. Only this setup is retried. `tests/e2e-shards.test.ts` checks it.
+  *Implementation (Claude):* `scripts/e2e/last_card.py`, `games/last-card/` (`rules.ts`, `manifest.json`,
+  `how-to-play.md`), `tests/last-card.test.ts`, `tests/backgammon-host.test.ts`, `.github/workflows/checks.yml`,
+  `tests/e2e-shards.test.ts`.

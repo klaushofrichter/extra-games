@@ -1,7 +1,18 @@
 // Backgammon on a real games-service Table Host: the lobby, rolling and moving from the board and the phones, the cube
 // on the phones only, Next game from the board, an AI player in its worker thread, a player exchanged during the match,
 // simulations, and logs that replay exactly.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// The table draws each game's seed and each AI player's seed with `randomInt(2 ** 31)` (games-service's table.ts).
+// Here they are one fixed number (E-080), so a game played to its end is the same game every run: its length no longer
+// depends on the dice. (A random game of first legal moves against the beginner took 2 to 13 s here and, once, more
+// than the 25 s allowed on CI.) Every other random number stays random.
+const SEED = 8;
+vi.mock("node:crypto", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:crypto")>();
+  const randomInt = ((...a: number[]) => (a.length === 1 && a[0] === 2 ** 31 ? SEED : (real.randomInt as (...x: number[]) => number)(...a))) as typeof real.randomInt;
+  return { ...real, randomInt };
+});
 import { Deck, until } from "../.games-service/tests/helpers.ts";
 import { begin as beginGame, expectLogReplays, useHost, type Host } from "./host-kit.ts";
 
@@ -75,19 +86,24 @@ describe("backgammon on a table host", () => {
     const a = await t.joinDeck("Ann");
     await t.ok("POST", "/ai", {});
     const ai = t.host.table.state().players.find((p) => p.kind === "ai")!;
-    await t.ok("POST", `/players/${ai.id}/ai-options`, { options: { level: "beginner" } });
+    // The average AI plays the best move by its evaluation, without the beginner's noise (which is drawn per answer,
+    // and so depends on timing): with the fixed seed, the same moves every run. It doubles when far ahead, and Ann passes.
+    await t.ok("POST", `/players/${ai.id}/ai-options`, { options: { level: "average" } });
     await begin([a], { matchLength: 3 });
+    expect((t.host.table.runtime!.log[0] as any).seed, "the fixed seed reaches the table (see vi.mock above)").toBe(SEED);
     // Ann plays her turns from the phone with the first legal move each time, the AI the rest.
     const ann = player("Ann");
     const deadline = Date.now() + 25000;
     while (state().games.length === 0 && Date.now() < deadline) {
       const v: any = t.host.table.runtime!.view(ann.seat!);
       if (v.phase === "roll" && v.myTurn) await a.request("game", "intent", { name: "roll" });
-      else if (v.phase === "double" && v.myTurn) await a.request("game", "intent", { name: "take" });
+      else if (v.phase === "double" && v.myTurn) await a.request("game", "intent", { name: "pass" });
       else if (v.phase === "move" && v.myTurn) await a.request("game", "intent", v.legal.length ? { name: "move", payload: firstMove(v) } : { name: "done" });
       else await new Promise((r) => setTimeout(r, 20));
     }
     expect(state().games.length).toBe(1);
+    // The same short game every run (87 records with seed 8): a change here means the game is random again.
+    expect(t.host.table.runtime!.log.length).toBeLessThan(150);
     const aiMoves = t.host.table.runtime!.log.filter((r: any) => r.t === "intent" && r.by === "ai") as any[];
     expect(aiMoves.length).toBeGreaterThan(3);
     expect(aiMoves.at(-1)).toMatchObject({ accepted: true, ai: { worker: true } });
