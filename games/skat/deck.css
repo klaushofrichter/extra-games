@@ -56,6 +56,9 @@
 /* Beside the board (E-075) the board kit's wide bar shows at the right while the hint is open: the hint keeps clear of
    it; the hand keeps its size (the bar lies over the hand's right edge, which is not played while the hint is open). */
 .skd-page.touch-scroll.scrolls .skd-help { margin-right: 36px; }
+/* The bar lies behind every card (E-076): the rail's z-index 5 sat between the rows (z 1, 2, …), so some cards covered it and others
+   not. 1, as low as the cards: they come later in the page, so they lie over it; the status box and buttons (z auto) lie under it. */
+.skd-page > .scroll-rail { z-index: 1; }
 .skd-status { position: relative; }
 .skd-status.hinting .skd-top { padding-right: 68px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line: the status keeps its height */
 .skd-hintbtn { position: absolute; top: 8px; right: 8px; min-height: 40px; min-width: 64px; padding: 0; border: 0; background: transparent; box-shadow: none; display: flex; align-items: flex-start; justify-content: flex-end; }
