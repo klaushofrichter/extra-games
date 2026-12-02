@@ -1380,3 +1380,32 @@ Records are history: an older record is not edited when a newer one changes it. 
   where it shows. `scripts/e2e/skat.py` checks that each card overlapping the bar is on top of it (it found a card under
   the bar before this change), that every other point of the bar takes the press and grabs the thumb where it shows, once an earlier swipe's fling has stopped (in CI
   the thumb still moved when it was measured, and the finger landed on the track).
+
+## A code review and a simplify pass of today's Skat changes (1 Dec 2026)
+
+- **E-077 · 2026-12-01 · Klaus** — **A code review and a simplify pass of today's changes (E-068's follow-ups to
+  E-076): no bug found in what is on main; two small simplifications.** Klaus: "we still have a lot of tokens until the
+  reset later today. Do you want to do a /code-review and a /simplify ?" Reviewed: `git diff 739b4ed..05635e3` (the bid
+  hint and its explanation, the final result after N hands, E-072, E-073, E-074, E-075) and the open E-076, with the
+  tests and browser checks that changed. *Checked and found right* (each by reading the code, and where it said
+  something about the browser, in Chromium): the rules stay deterministic and a refused intent leaves the state
+  unchanged (the out-of-time fallback only draws from `ctx`); the AI and the hint read only the seat's view (the
+  declarer's `skat` in the declare phase reaches no AI code: the strong player's `knowledge()` needs a contract); the
+  phone's listeners carry `off`'s signal or sit on elements it draws, and `destroy()` ends the worker; `touchScroll`
+  called again only measures (the call when the hint closes is needed: at the top of the page nothing else re-measures);
+  `BESIDE_BOARD` is the platform deck page's own test (`board=1`, not `remote=1`); the hint's failed load shows
+  **Retry**, and Retry loads it (checked with the first request for `hint.js` aborted); `hint.js` is the current build
+  (`tests/skat-hint.test.ts`); the bar exists only beside the board, so phones are unchanged.
+  - **Left:** the press on a card sets the board kit's `e.gtScrolls`, a flag the kit reads but does not document (only
+    `OWN_TOUCH` is). It works and `scripts/e2e/skat.py` fails if it stops working (a card dragged must scroll
+    nothing); a documented way for a game to keep a press for itself belongs to games-service.
+  - **E-076 (open when reviewed):** with the rail at z-index 0 it is not "still over the status box and buttons": the
+    positioned status box, line, `.skd` and `.skd-hand` (z-index auto) come after the rail in the page and lie over
+    it, so in Chromium at 1600 × 900 no point of the bar took a press at the top of the page (the status box, the line,
+    the buttons, the hand's empty part). The cards start at z-index 1, so the rail at z-index 1 lies behind every card
+    and over everything else (checked: every point of the bar not under a card is the bar's). E-076's pull request
+    took z-index 1 before it merged, and its browser check now also checks that the bar takes a press wherever no
+    card covers it.
+  - **Simplified:** the hint's loader no longer clears the failure on success (it is always clear then: only Retry
+    loads after a failure, and clears it first); `tests/skat-ai.test.ts` names the review's hand once.
+  *Implementation (Claude):* `games/skat/deck.js`, `tests/skat-ai.test.ts`.

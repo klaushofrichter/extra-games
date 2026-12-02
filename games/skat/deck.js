@@ -171,7 +171,6 @@ export function mount(root, ctx) {
     (hintLoading ??= import(hintUrl()).then(
       (m) => {
         hintMod = m;
-        hintFailed = "";
         if (!gone && view) render();
         return m;
       },
