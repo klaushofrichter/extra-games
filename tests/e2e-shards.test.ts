@@ -47,7 +47,7 @@ describe("the browser checks' shards (E-078)", () => {
 
 describe("the browser checks' setup from apt (E-080)", () => {
   const wf = readFileSync(new URL("../.github/workflows/checks.yml", import.meta.url), "utf8");
-  it("retries only apt's install of Chromium's system packages, waiting for the runner's own apt lock", () => {
+  it("retries only apt's install of Chromium's system packages, waiting for dpkg's lock", () => {
     // A stalled Ubuntu mirror failed the production check of 1 Dec before any check ran (as games-service D-363).
     expect(wf).not.toContain("--with-deps");
     expect(wf).toContain('Acquire::Retries "5"');

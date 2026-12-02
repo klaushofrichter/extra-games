@@ -1495,7 +1495,7 @@ Records are history: an older record is not edited when a newer one changes it. 
      table and that the game stays short, so a random game fails it at once instead of now and then.
   4. **Chromium's system packages from apt** (the production check of 1 Dec failed before any check ran, Ubuntu's
      mirrors timing out): the e2e jobs install the browser and its system packages in two steps, the second as
-     games-service's (D-363, D-375): apt retries each file and waits for the runner's own apt lock, the install is tried
+     games-service's (D-363, D-375): apt retries each file and waits for dpkg's lock (an earlier attempt's apt-get can still hold it), the install is tried
      up to three times. Only this setup is retried. `tests/e2e-shards.test.ts` checks it.
   *Implementation (Claude):* `scripts/e2e/last_card.py`, `games/last-card/` (`rules.ts`, `manifest.json`,
   `how-to-play.md`), `tests/last-card.test.ts`, `tests/backgammon-host.test.ts`, `.github/workflows/checks.yml`,
