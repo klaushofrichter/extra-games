@@ -1486,7 +1486,9 @@ Records are history: an older record is not edited when a newer one changes it. 
      The browser check deals from seed 1 (`LAST_CARD_SEED`): the same two rounds every run, with every case it covers
      (bounce, draw, line, tap, wild, the board's peek, Last card!, the scores between rounds), 64–65 s here in four runs
      in a row, where an unseeded game took one to four rounds, 48 to 442 s on CI (E-078's shard 3). The rules list the
-     new setting (five rows). Last Card 2026.12.02.1.
+     new setting (five rows). Last Card 2026.12.02.1. `scripts/e2e/shards.txt` lists it at 62 and 65 s (CI and here):
+     shard 3 now takes about two minutes. The shards are not rebalanced: shard 1, Skat alone at about 335 s, sets the
+     run's length whatever the other two hold.
   3. **Backgammon: a random game against a fixed deadline.** "An AI player answers from its worker thread" played a
      whole game of first legal moves against the beginner within 25 s; the dice and the beginner's noise made it 2 to
      13 s here, and on 30 Nov's release more than 25 s on CI. The test now fixes the seeds the table draws (its
