@@ -15,9 +15,24 @@ on:
 
 permissions:
   contents: read
+  checks: read # already-tested.sh: earlier check runs and what they recorded
+  pull-requests: read # already-tested.sh: the PRs that produced main's commits
 
 env:
   GAMES_SERVICE_REF: ${{ github.event_name == 'schedule' && 'main' || '' }}
+  # Don't test the same code twice (E-079): on a release PR (main into production), `test` and the browser-check
+  # shards report "already tested" and skip their steps when the same Git tree with the same setup (the games-service
+  # commit and which games the checks cover) already passed all of them; anything else runs the full suite. Every run
+  # records its tree and setup. See .github/scripts/already-tested.sh. A PR into main that checks only the games it
+  # changes is not the release's setup (every game). `e2e` collects the shards; `codeql` always runs.
+  GATE_RELEASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'production' }}
+  GATE_CHECKS: test, e2e-shard (1), e2e-shard (2), e2e-shard (3)
+  GATE_RUNS_ANYWAY: codeql, e2e
+  GATE_SETUP_VARS: E2E_SCOPE
+  GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  GATE_MAIN: main
+  GATE_BASE: production
+  GATE_GAMES_SERVICE_URL: https://github.com/klaushofrichter/games-service
 
 jobs:
   test:
@@ -27,13 +42,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the game-version check compares with the branch the PR goes into
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-      # games-service (public): the runtime, host and SDK the games are tested against.
-      - run: scripts/games-service.sh
       # On a pull request into main, the soak and the browser checks cover the games it changes, or all of them when it
       # changes anything else but documentation (E-067). Pull requests into production, pushes, the weekly run and
       # manual runs check every game.
@@ -47,16 +55,50 @@ jobs:
           if [ "$EVENT" = pull_request ] && [ "$BASE" = main ]; then games="$(.github/scripts/changed-games.sh main)"; fi
           echo "games: ${games:-none (documentation only)}"
           echo "games=$games" >> "$GITHUB_OUTPUT"
+      # Records the tree and setup this run tests; on a release PR, says whether they already passed (E-079).
+      - id: gate
+        run: .github/scripts/already-tested.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GATE_CHECK: test
+          E2E_SCOPE: ${{ steps.scope.outputs.games || 'none' }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+        if: steps.gate.outputs.tested != 'true'
+      # games-service (public): the runtime, host and SDK the games are tested against.
+      - run: scripts/games-service.sh
+        if: steps.gate.outputs.tested != 'true'
+        env:
+          GAMES_SERVICE_REF: ${{ steps.gate.outputs.games_service || env.GAMES_SERVICE_REF }} # the commit the run records
       # A game's version changes exactly when its folder does (games-service D-127, E-008).
       - name: Game versions
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.gate.outputs.tested != 'true'
         run: node .games-service/scripts/check-game-versions.ts --base "origin/${{ github.base_ref }}"
+      # Already tested: the version check still runs, as it compares with production, not main. It needs only Node,
+      # so it comes alone from the games-service commit the gate resolved.
+      - name: Game versions (already tested)
+        if: steps.gate.outputs.tested == 'true'
+        env:
+          GS_SHA: ${{ steps.gate.outputs.games_service }}
+        run: |
+          git init -q "$RUNNER_TEMP/gs"
+          git -C "$RUNNER_TEMP/gs" fetch -q --depth 1 --filter=blob:none "$GATE_GAMES_SERVICE_URL" "$GS_SHA"
+          git -C "$RUNNER_TEMP/gs" show FETCH_HEAD:scripts/check-game-versions.ts > "$RUNNER_TEMP/check-game-versions.mts"
+          node "$RUNNER_TEMP/check-game-versions.mts" --base "origin/${{ github.base_ref }}"
+      # The gate's own tests (stub API, local games-service).
+      - run: .github/scripts/already-tested.test.sh
+        if: steps.gate.outputs.tested != 'true'
       - run: npm test
+        if: steps.gate.outputs.tested != 'true'
       # noEmit over games, tests and scripts: vitest strips types, so nothing else checks them.
       - run: npm run typecheck
+        if: steps.gate.outputs.tested != 'true'
       # Many AI-only games per player count and style, through the host's own simulation loop and import hook.
       - run: npm run soak -- 200
-        if: steps.scope.outputs.games != ''
+        if: steps.scope.outputs.games != '' && steps.gate.outputs.tested != 'true'
         env:
           SOAK_GAMES: ${{ steps.scope.outputs.games }}
         timeout-minutes: 25
@@ -64,6 +106,7 @@ jobs:
       # only fix is a major upgrade cannot wedge unrelated merges.
       # High-severity advisories stop the job, except the few games-service lets through for a while (its D-305).
       - run: node .games-service/scripts/npm-audit.mjs
+        if: steps.gate.outputs.tested != 'true'
 
   # The browser checks in parallel jobs, one per shard of scripts/e2e/shards.txt (balanced by measured durations, E-078);
   # the `e2e` job below gives branch protection its one context. The list of shard numbers is checked against
@@ -79,16 +122,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # which games a pull request changes, against the branch it goes into
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: npm
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-      - run: npm ci
-      - run: scripts/games-service.sh
-      - run: pip install -r scripts/e2e/requirements.txt
       # On a pull request into main, the soak and the browser checks cover the games it changes, or all of them when it
       # changes anything else but documentation (E-067). Pull requests into production, pushes, the weekly run and
       # manual runs check every game.
@@ -102,20 +135,46 @@ jobs:
           if [ "$EVENT" = pull_request ] && [ "$BASE" = main ]; then games="$(.github/scripts/changed-games.sh main)"; fi
           echo "games: ${games:-none (documentation only)}"
           echo "games=$games" >> "$GITHUB_OUTPUT"
+      # Records the tree and setup this run tests; on a release PR, says whether they already passed (E-079).
+      - id: gate
+        run: .github/scripts/already-tested.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GATE_CHECK: e2e-shard (${{ matrix.shard }})
+          E2E_SCOPE: ${{ steps.scope.outputs.games || 'none' }}
+      - uses: actions/setup-node@v7
+        if: steps.gate.outputs.tested != 'true'
+        with:
+          node-version: 26
+          cache: npm
+      - uses: actions/setup-python@v7
+        if: steps.gate.outputs.tested != 'true'
+        with:
+          python-version: "3.13"
+      - run: npm ci
+        if: steps.gate.outputs.tested != 'true'
+      - run: scripts/games-service.sh
+        if: steps.gate.outputs.tested != 'true'
+        env:
+          GAMES_SERVICE_REF: ${{ steps.gate.outputs.games_service || env.GAMES_SERVICE_REF }} # the commit the run records
+      - run: pip install -r scripts/e2e/requirements.txt
+        if: steps.gate.outputs.tested != 'true'
       # The browser itself is kept between runs (keyed by the Playwright version); the system packages it needs are not.
       - uses: actions/cache@v6
+        if: steps.gate.outputs.tested != 'true'
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-${{ runner.os }}-${{ hashFiles('scripts/e2e/requirements.txt') }}
       - run: python -m playwright install --with-deps chromium
+        if: steps.gate.outputs.tested != 'true'
       # Logs each check's duration, and writes them to the job's summary.
       - run: scripts/e2e/run-all.sh e2e-out
-        if: steps.scope.outputs.games != ''
+        if: steps.scope.outputs.games != '' && steps.gate.outputs.tested != 'true'
         env:
           E2E_GAMES: ${{ steps.scope.outputs.games }}
           E2E_SHARD: ${{ matrix.shard }}
         timeout-minutes: 20
-      - if: always()
+      - if: always() && steps.gate.outputs.tested != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: e2e-screenshots-${{ matrix.shard }}

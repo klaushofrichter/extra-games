@@ -1437,3 +1437,30 @@ Records are history: an older record is not edited when a newer one changes it. 
     `run-all.sh` without `E2E_SHARD` and `npm test` still run everything.
   *Implementation (Claude):* `.github/workflows/checks.yml`, `scripts/e2e/run-all.sh`, `scripts/e2e/shards.txt`,
   `scripts/vitest-timing.ts`, `vitest.config.ts`, `tests/e2e-shards.test.ts`.
+
+- **E-079 · 2026-12-02 · Klaus** — **Release PRs don't test the same code twice.** Klaus approved the proposal ("Do all
+  except 4"): "the release PR's checks confirm that the exact same code (compared by Git tree, so squash merges count)
+  already passed on main, and report green within a minute. They run the full suite only when the code differs", with
+  the required check names unchanged and a summary saying "already tested on <sha> (run <link>)" so Cluster, who merges
+  releases, can verify it. Cluster's condition: "'Already tested' only when all required checks passed on exactly the
+  same code and test setup, otherwise the full suite runs." *Implementation (Claude):*
+  `.github/scripts/already-tested.sh` is the step after checkout (and after `Games to check`) in `test` and each
+  `e2e-shard`. Every run records, as a notice annotation on its check run, the Git tree it tests and its setup: the
+  games-service commit, resolved from `games-service.ref` at the start of the job and handed to
+  `scripts/games-service.sh`, so the run uses exactly the commit it records, plus the workflow variables that change
+  what a run tests (`GATE_SETUP_VARS`). On a release PR (a PR into `production`) the step looks at the PR head, main's
+  commits with the release's tree and the heads of the PRs that produced them. When every gated check last passed there
+  with the same tree and setup, each job writes "already tested on <sha> with games-service <sha> (run <link>)" to its
+  summary and skips its remaining steps; it still reports under its own name. Anything else runs the full suite: another
+  tree; another games-service commit (games-service `main` moves several times a day, so a release after it moved is
+  tested again); a run that recorded no setup; a check that failed or was cancelled last on that code; a check that
+  branch protection requires on `production` and that the gate neither covers nor always runs; any API error. On an
+  already-tested release the game-version check still runs, since it compares with `production`, not `main`. `codeql`
+  always runs. The same setup means the same tree (code, workflows, lockfiles, the pinned Playwright and Node) and the
+  same recorded setup; the runner image, the browser's system packages (`playwright install --with-deps`) and
+  Playwright's own Python dependencies count as the runner's. PRs into `main` and the weekly run only record. Tests:
+  `.github/scripts/already-tested.test.sh`, run by `test`. Here the setup also holds which games the checks cover
+  (`E2E_SCOPE`): a PR into `main` that changes only some games checks just those (E-067), which is not the release's
+  setup (every game), so the gate applies when the last PR into `main` checked every game (it changed something outside
+  the game folders and docs). `e2e` only collects the shards. `tests/e2e-shards.test.ts` checks that `GATE_CHECKS` names
+  every shard job.
