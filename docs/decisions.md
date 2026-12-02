@@ -1409,3 +1409,31 @@ Records are history: an older record is not edited when a newer one changes it. 
   - **Simplified:** the hint's loader no longer clears the failure on success (it is always clear then: only Retry
     loads after a failure, and clears it first); `tests/skat-ai.test.ts` names the review's hand once.
   *Implementation (Claude):* `games/skat/deck.js`, `tests/skat-ai.test.ts`.
+
+## The browser checks in parallel jobs (2 Dec 2026)
+
+- **E-078 · 2026-12-02 · Klaus** — **The browser checks run as three parallel jobs on GitHub's machines, balanced by
+  measured durations; `e2e` stays the one required context.** Klaus: "It is suggested that you would split and
+  parallelize some workflow. Go ahead with that." The review he forwarded: releases take about 15 minutes of checks,
+  44 at the slowest, with no waiting for a runner; mostly the end-to-end suite (about 13 minutes) and about 10 minutes
+  of unit tests; log how long each test script takes, run the end-to-end suite as 3–4 parallel jobs, keep the required
+  check names; 11 release check runs failed this week across repos, each a full re-run.
+  - **Measured** (green runs of 2 Dec 2026 on `production` and `main`, from the jobs' timestamped logs): the `e2e` job
+    took 18.7 and 11.9 min, of which the browser checks 14.2 and 11.4 (Skat 335 / 330 s, Last Card 189 / 48,
+    Backgammon 163 / 171, Mexican Train 96 / 78, Liar's Dice 33 / 26, Backgammon's seats 22 / 18, Chess 14 / 13) and
+    installing Chromium's system packages 3.8 min and 7 s. Over 37 recent runs `e2e` took 6–20 min (median 13). The
+    `test` job took 3.4 and 4.5 min: `npm test` 40 s wall (wildbg 21 s, Skat's AI 18 s, the host 8.5 s; files run in
+    parallel), the type check 1 s, the soak 2.3 min. Its 10–16 minutes were the soak before E-067; the test job is no
+    longer on the critical path, so it stays one job.
+  - **Shards** (`scripts/e2e/shards.txt`, the one list): 1 Skat (about 5.5 min, the floor: the longest check alone);
+    2 Backgammon, Mexican Train, Chess (about 4.5); 3 Last Card, Liar's Dice, Backgammon's seats (1.5–4). A fourth
+    shard would not shorten the slowest. `tests/e2e-shards.test.ts` fails when a check script is in no shard or in two,
+    or the workflow's matrix and the list name different shards.
+  - **Workflow:** the `e2e-shard` matrix (`fail-fast: false`, artifacts `e2e-screenshots-1` … `-3`) and an `e2e` job
+    that needs all shards, runs always and fails unless every shard succeeded (as `codeql` does for its matrix). Branch
+    protection (`production`: `test`, `codeql`, `e2e`; `main` has none) is unchanged.
+  - **Timing:** `scripts/e2e/run-all.sh` logs each check's seconds and writes a table to the job's summary;
+    `scripts/vitest-timing.ts` does the same for the test files (only when `GITHUB_STEP_SUMMARY` is set). Locally,
+    `run-all.sh` without `E2E_SHARD` and `npm test` still run everything.
+  *Implementation (Claude):* `.github/workflows/checks.yml`, `scripts/e2e/run-all.sh`, `scripts/e2e/shards.txt`,
+  `scripts/vitest-timing.ts`, `vitest.config.ts`, `tests/e2e-shards.test.ts`.

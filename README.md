@@ -123,6 +123,7 @@ npm run typecheck
 npm run soak -- 200                   # 200 AI-only games per game, player count and play style
 pip install -r scripts/e2e/requirements.txt && python -m playwright install chromium
 scripts/e2e/run-all.sh out/           # board + phones in a real browser; screenshots in out/
+E2E_SHARD=1 scripts/e2e/run-all.sh out/   # only shard 1 of scripts/e2e/shards.txt, as one of CI's parallel jobs
 ```
 
 ## Playing them locally

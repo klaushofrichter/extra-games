@@ -11,5 +11,7 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     testTimeout: 20000,
     hookTimeout: 20000,
+    // In CI, each test file's duration also goes to the job's summary (E-078).
+    reporters: process.env.GITHUB_STEP_SUMMARY ? ["default", "./scripts/vitest-timing.ts"] : ["default"],
   },
 });

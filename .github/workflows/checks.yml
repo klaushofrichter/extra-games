@@ -65,9 +65,16 @@ jobs:
       # High-severity advisories stop the job, except the few games-service lets through for a while (its D-305).
       - run: node .games-service/scripts/npm-audit.mjs
 
-  e2e:
+  # The browser checks in parallel jobs, one per shard of scripts/e2e/shards.txt (balanced by measured durations, E-078);
+  # the `e2e` job below gives branch protection its one context. The list of shard numbers is checked against
+  # shards.txt by tests/e2e-shards.test.ts.
+  e2e-shard:
     runs-on: ubuntu-latest
-    timeout-minutes: 40 # usually 7–18 min
+    timeout-minutes: 30 # usually 4–10 min
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -101,17 +108,30 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ms-playwright-${{ runner.os }}-${{ hashFiles('scripts/e2e/requirements.txt') }}
       - run: python -m playwright install --with-deps chromium
+      # Logs each check's duration, and writes them to the job's summary.
       - run: scripts/e2e/run-all.sh e2e-out
         if: steps.scope.outputs.games != ''
         env:
           E2E_GAMES: ${{ steps.scope.outputs.games }}
-        timeout-minutes: 30
+          E2E_SHARD: ${{ matrix.shard }}
+        timeout-minutes: 20
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-screenshots
+          name: e2e-screenshots-${{ matrix.shard }}
           path: e2e-out
           retention-days: 14
+
+  # One context named `e2e` for all shards, which is what branch protection requires.
+  e2e:
+    if: always()
+    needs: e2e-shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - env:
+          RESULT: ${{ needs.e2e-shard.result }}
+        run: '[ "$RESULT" = "success" ] || { echo "::error::Browser checks: $RESULT"; exit 1; }'
 
   codeql-scan:
     runs-on: ubuntu-latest
