@@ -103,14 +103,15 @@ describe("the AI's choices", () => {
     expect(declareWithSkat(twelve, 40).game).toBe("h");
   });
 
+  // A code review's hand: a Null with one risky card, at a bid of 50 that no Suit or Grand game reaches either.
+  const REVIEW_HAND: Card[] = ["c7", "dK", "h7", "d7", "h8", "dJ", "sJ", "s9", "c9", "s8", "sQ", "h9"];
+
   it("never announces a Null worth less than the bid (the rules refuse it, E-073)", () => {
-    // A code review's hand: a Null with one risky card, at a bid of 50 that no Suit or Grand game reaches either.
-    const twelve: Card[] = ["c7", "dK", "h7", "d7", "h8", "dJ", "sJ", "s9", "c9", "s8", "sQ", "h9"];
     for (const bid of [24, 35, 46, 50, 59, 72]) {
-      const d = declareWithSkat(twelve, bid);
+      const d = declareWithSkat(REVIEW_HAND, bid);
       if (d.game === "null") expect(nullValue(false, !!d.ouvert)).toBeGreaterThanOrEqual(bid);
     }
-    expect(declareWithSkat(twelve, 50).game).not.toBe("null");
+    expect(declareWithSkat(REVIEW_HAND, 50).game).not.toBe("null");
     // Many random twelve-card hands at every bid: a Null is always worth the bid.
     const r = createRng(73);
     for (let i = 0; i < 3000; i++) {
@@ -126,8 +127,7 @@ describe("the AI's choices", () => {
     const { rt, state, clock }: any = start(game, 3, { turnSeconds: 30 }, 4);
     const [fh, mh, rh] = state().deal.active;
     // Forehand wins the bidding at 50 and takes the skat; then the clock runs out.
-    const twelve: Card[] = ["c7", "dK", "h7", "d7", "h8", "dJ", "sJ", "s9", "c9", "s8", "sQ", "h9"];
-    rt.state = { ...state(), phase: "declare", turn: fh, deal: { ...state().deal, declarer: fh, tookSkat: true, hands: { ...state().deal.hands, [fh]: twelve }, bidding: { ...state().deal.bidding, bid: 50, passed: [mh, rh] } } };
+    rt.state = { ...state(), phase: "declare", turn: fh, deal: { ...state().deal, declarer: fh, tookSkat: true, hands: { ...state().deal.hands, [fh]: REVIEW_HAND }, bidding: { ...state().deal.bidding, bid: 50, passed: [mh, rh] } } };
     clock.advance();
     expect(state().phase).toBe("playing");
     expect(state().deal.contract.game).not.toBe("null");
