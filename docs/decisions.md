@@ -1373,8 +1373,10 @@ Records are history: an older record is not edited when a newer one changes it. 
   beside the board: "the scrollbar has a odd stacking order related to the cards. see the screenshot. We can move the
   scrollbar behind all cards, so that the cards look best. The remaining scrollbar is good enough for the purpose." The
   board kit's rail (E-075) has z-index 5 and Skat stacks its hand row by row (z-index 1, 2, …), so the first cards lay
-  under the bar and the later ones over it. Skat's page now puts the rail at z-index 0: behind every card, still over
-  the status box and buttons, as before. Where a card covers the bar, the card takes the touch; the bar is dragged
+  under the bar and the later ones over it. Skat's page now puts the rail at z-index 1, as low as the cards, which
+  come later in the page and so lie over it; the status box and the buttons (z-index auto) lie under it, so the bar
+  takes a press wherever no card covers it (z-index 0, first tried, let them cover it too: found by the review that
+  followed, E-077). Where a card covers the bar, the card takes the touch; the bar is dragged
   where it shows. `scripts/e2e/skat.py` checks that each card overlapping the bar is on top of it (it found a card under
-  the bar before this change) and grabs the thumb where it shows, once an earlier swipe's fling has stopped (in CI
+  the bar before this change), that every other point of the bar takes the press and grabs the thumb where it shows, once an earlier swipe's fling has stopped (in CI
   the thumb still moved when it was measured, and the finger landed on the track).

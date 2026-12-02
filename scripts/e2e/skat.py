@@ -710,6 +710,16 @@ def board_deck_hint(p):
             bad.append("no card overlaps the bar: the stacking check saw nothing")
         if under and under["out"]:
             bad.append(f"cards under the bar: {under['out']}")
+        # …and wherever no card covers it, the bar takes the press (not the status box or the buttons over it).
+        lost = bar_shown() and d.evaluate("""() => { const p = document.querySelector('.skd-page'), top = p.scrollTop; p.scrollTop = 0;
+          const b = p.querySelector('.scroll-bar').getBoundingClientRect(), x = b.left + b.width / 2, out = [];
+          for (let y = b.top + 4; y < Math.min(b.bottom, innerHeight) - 4; y += 10) {
+            const e = document.elementFromPoint(x, y);
+            if (e && !e.closest('.skd-card') && !e.closest('.scroll-bar')) out.push(Math.round(y) + ':' + e.className);
+          }
+          p.scrollTop = top; return out; }""")
+        if lost:
+            bad.append(f"the bar doesn't take the press at {lost[:4]}")
         room = d.evaluate("() => { const p = document.querySelector('.skd-page'); return p.scrollHeight - p.clientHeight; }")
         assert room > 200, f"nothing to scroll with the hint open: {room} px"
         shot(page, "board-deck-hint")
