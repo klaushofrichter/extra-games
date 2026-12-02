@@ -1,0 +1,12 @@
+# The browser checks and the CI job (shard) each runs in (E-078). Every check script in scripts/e2e is in exactly one
+# shard (tests/e2e-shards.test.ts); .github/workflows/checks.yml's e2e-shard matrix lists exactly these shard numbers.
+# Balanced by the durations measured on GitHub's machines (seconds, two green runs of 2 Dec 2026); Skat alone is the
+# longest, so it has a shard of its own and the others stay below it.
+# check            shard   seconds
+skat               1     # 335, 330
+backgammon         2     # 163, 171
+mexican_train      2     #  96,  78
+chess              2     #  14,  13
+last_card          3     # 189,  48
+liars_dice         3     #  33,  26
+backgammon_seats   3     #  22,  18
