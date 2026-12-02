@@ -34,4 +34,13 @@ describe("the browser checks' shards (E-078)", () => {
     const shards = [...new Set(listed.map((l) => l[1]))].sort();
     expect([...jobs].sort()).toEqual(shards);
   });
+
+  it("gates every shard job on release PRs (E-079)", () => {
+    const workflow = readFileSync(new URL("../.github/workflows/checks.yml", import.meta.url), "utf8");
+    const gated = /^  GATE_CHECKS: (.*)$/m.exec(workflow);
+    expect(gated, "GATE_CHECKS in checks.yml").not.toBeNull();
+    const shards = [...new Set(listed.map((l) => l[1]))].sort();
+    const names = gated![1].split(",").map((s) => s.trim());
+    expect(names.filter((n) => n.startsWith("e2e-shard")).sort()).toEqual(shards.map((n) => `e2e-shard (${n})`));
+  });
 });
