@@ -7,6 +7,6 @@ skat               1     # 335, 330
 backgammon         2     # 163, 171
 mexican_train      2     #  96,  78
 chess              2     #  14,  13
-last_card          3     # 189,  48
+last_card          3     #  62,  65  (seeded since E-080; it was 189 and 48 unseeded)
 liars_dice         3     #  33,  26
 backgammon_seats   3     #  22,  18

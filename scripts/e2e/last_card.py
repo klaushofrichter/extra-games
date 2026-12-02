@@ -1,12 +1,13 @@
 """Browser check for Last Card (E-023) on a real games-service Table Host: the board page and two phones (one at the
 smallest supported size, 320 x 568) play a game to 150 points with one AI player, by slinging cards off the phones.
+The deals come from a fixed seed (E-080, `LAST_CARD_SEED`), so the game has the same rounds every run.
 
 Checks on the way:
   - no browser console error or uncaught exception, on the board or any phone;
   - the board draws both piles, the colour ring and the platform's seat plates with the player on turn marked;
   - each phone shows exactly its own seven cards, and the board shows no hand;
   - the phone layout rules of games-service (D-065): no sideways scrolling, buttons at least 40 px high;
-  - the rules on the smallest phone: title, the four settings, the illustration;
+  - the rules on the smallest phone: title, the five settings, the illustration;
   - the sling (games-service D-189): while a card is pushed off a phone, the board shows its back at that player's
     edge; once played it lands on the pile; a card that doesn't fit bounces back; a wild card asks for its colour;
   - "Last card!" shows on the board with its sound when someone is down to one card;
@@ -32,6 +33,9 @@ KEY = "e2ekey"
 T = TableCheck(BASE, KEY, OUT, "last-card", layout_check(cards=None))
 a, shot, check, phone, problems = T.a, T.shot, T.check, T.phone, T.problems
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
+# The deals' seed (E-080): the same cards every run, so the game is as long every run (unseeded it took one to four
+# rounds, 48 to 442 s on CI). This one plays two rounds, so the scores between rounds show too.
+SEED = int(os.environ.get("LAST_CARD_SEED", "1"))
 
 def sling(d, el, board=None, peek=None):
     """Push a card up and off the top of the phone; with `board`, look at the board while it is a third out."""
@@ -60,10 +64,19 @@ seen = {"burst": False, "wild": False, "bounce": False, "peek": False, "panel": 
 INCOMING = "() => [...document.querySelectorAll('.lcd-card')].filter(el => el.getAnimations().some(a => !(a instanceof CSSTransition) && !(a instanceof CSSAnimation) && (a.playState === 'running' || a.playState === 'pending'))).map(el => el.dataset.sling)"
 
 
+def settled(d):
+    """Wait until no card is still coming in (E-080). A drawn card comes in at the top of the phone with a script
+    animation (a delay, then its way in); while it runs, the animation sets the card's transform, so a drag of it does not
+    move it: the card stayed where it was ("the dragged card's middle (340) is not above the line (184)", and before
+    that "the line does not light up"), each time when a card was played right after drawing it."""
+    wait(lambda: not d.evaluate(INCOMING), 5, "the drawn card to come in")
+
+
 def take_turn(d, board):
     """One action on this phone's turn. True if it acted."""
     if not d.locator(".lcd-status.go").count() or d.locator(".lcd-pick:not([hidden])").count():
         return False
+    settled(d)
     if d.locator(".lcd-keep:not([hidden])").count():
         ok = d.locator(".lcd-card.ok")
         if ok.count():
@@ -127,6 +140,7 @@ def release_above_line(d, el):
     holds the card where no neighbour covers it, here deliberately in its upper part when it can (E-069): the drag
     moves the card by the distance its middle needs, so a card held above its middle still ends with it above the
     line. (Moving the finger's point to the line left the middle below it, and the check failed now and then.)"""
+    assert not el.evaluate("e => e.getAnimations().some(a => a.playState === 'running' || a.playState === 'pending')"), "a card dragged while it is still moving"
     b = el.bounding_box()
     x, y = grab(el, ys=(0.3, 0.15, 0.5, 0.7, 0.85)) or (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
     line = d.locator(".lcd-line").bounding_box()["y"]
@@ -201,7 +215,7 @@ def main():
             board.wait_for_selector("button.tile")
             decks = [phone(browser, "Klaus", 390, 844), phone(browser, "Jo", 320, 568)]
             a("POST", "/ai", {})
-            T.start_game(board, "last-card", decks, {"target": 150, "turnSeconds": 60, "roundSeconds": 4, "tapToPlay": True})
+            T.start_game(board, "last-card", decks, {"target": 150, "turnSeconds": 60, "roundSeconds": 4, "tapToPlay": True, "seed": SEED})
             for d in decks:
                 d.wait_for_selector(".lcd-card")
             board.wait_for_selector(".lc-root .kit-plate")
@@ -218,7 +232,7 @@ def main():
             assert board.locator(".lc-fan b").all_inner_texts() == ["7", "7", "7"], board.locator(".lc-fan b").all_inner_texts()
             assert board.locator(".lc-fan i").count() == 21, "seven backs in each fan"
 
-            T.rules_sheet(decks[1], "Last Card", 4)
+            T.rules_sheet(decks[1], "Last Card", 5)
 
             for d in decks:
                 assert d.locator(".lcd-card").count() == 7, f"{d.label} shows {d.locator('.lcd-card').count()} cards"
@@ -270,6 +284,7 @@ def main():
             assert seen["peek"], "never saw a card at a player's edge while it was being slung"
             assert seen["bounce"], "never tried a card that doesn't fit"
             # The scores between rounds show only when there is a next round: a game can end in its first.
+            assert st["summary"]["highlights"].get("seed") == SEED, "the game was not dealt from the seed"
             if st["summary"]["highlights"]["rounds"] > 1:
                 assert seen["panel"], "the round's scores never showed"
             assert seen["receive"], "never drew a card from a phone"
@@ -279,7 +294,7 @@ def main():
             assert seen["burst"] or "lastCard" in sounds, "never saw Last card!"
             summary = st["summary"]["text"]
             assert "wins" in summary or "win" in summary, summary
-            print("seen:", seen, "sounds:", sorted(set(sounds)))
+            print("seen:", seen, "sounds:", sorted(set(sounds)), "seed:", SEED, "rounds:", st["summary"]["highlights"]["rounds"])
             browser.close()
     finally:
         proc.terminate()

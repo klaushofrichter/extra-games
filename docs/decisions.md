@@ -1464,3 +1464,41 @@ Records are history: an older record is not edited when a newer one changes it. 
   setup (every game), so the gate applies when the last PR into `main` checked every game (it changed something outside
   the game folders and docs). `e2e` only collects the shards. `tests/e2e-shards.test.ts` checks that `GATE_CHECKS` names
   every shard job.
+
+## Fewer failed runs: flaky checks fixed at their cause (2 Dec 2026)
+
+- **E-080 · 2026-12-02 · Klaus** — **The flaky checks of the last two weeks fixed at their cause, not re-run.** Klaus:
+  "fewer failed runs: list every failed check of the last two weeks, sorted into real bugs and flaky tests, and fix the
+  flaky ones the way we did today, with a root cause and a test, not more retries." The list is in games-service's
+  `docs/runbooks/ci-failures-2026-12.md`. Here:
+  1. **Last Card: a card dragged while it is still coming in.** The check failed three times (29 Nov, 30 Nov, 1 Dec) at
+     "the line does not light up with a card above it" and, after E-069, at "the dragged card's middle (340) is not
+     above the line (184)": each time in the turn's *keep* branch, the play right after drawing. The drawn card comes in
+     with a script animation (a delay, then its way in); while it runs, the animation sets the card's transform, so
+     the drag did not move it. E-069's cause (where the card was held) was real but not this one. The check now waits
+     until no card is coming in before it acts on a turn, and asserts a card it drags is not moving. No game change.
+  2. **Last Card: a seed for the deals,** as Skat's (E-056): *Seed for the deals (the same seed deals the same cards)*,
+     0–999999, `random: true` (a new seed for every game, typed in to play the same deals again). With a seed, each
+     round's deal and each turn-over of the pile come from the seed's own stream (`createRng`), so the same seed gives
+     the same cards whatever is played; the AI decides from its view only, so a seeded game of AI players is the same
+     game. Without one (0, as in older saves and the simulations) the table's random numbers are used exactly as
+     before and the state has no new field, so earlier logs replay unchanged. The seed is in the summary's highlights.
+     The browser check deals from seed 1 (`LAST_CARD_SEED`): the same two rounds every run, with every case it covers
+     (bounce, draw, line, tap, wild, the board's peek, Last card!, the scores between rounds), 64–65 s here in four runs
+     in a row, where an unseeded game took one to four rounds, 48 to 442 s on CI (E-078's shard 3). The rules list the
+     new setting (five rows). Last Card 2026.12.02.1. `scripts/e2e/shards.txt` lists it at 62 and 65 s (CI and here):
+     shard 3 now takes about two minutes. The shards are not rebalanced: shard 1, Skat alone at about 335 s, sets the
+     run's length whatever the other two hold.
+  3. **Backgammon: a random game against a fixed deadline.** "An AI player answers from its worker thread" played a
+     whole game of first legal moves against the beginner within 25 s; the dice and the beginner's noise made it 2 to
+     13 s here, and on 30 Nov's release more than 25 s on CI. The test now fixes the seeds the table draws (its
+     `randomInt(2 ** 31)`, mocked for this file) and plays the average AI (no noise; it doubles when far ahead and Ann
+     passes): the same 87-record game every run, 1.1 to 1.6 s in eight runs; it asserts the fixed seed reached the
+     table and that the game stays short, so a random game fails it at once instead of now and then.
+  4. **Chromium's system packages from apt** (the production check of 1 Dec failed before any check ran, Ubuntu's
+     mirrors timing out): the e2e jobs install the browser and its system packages in two steps, the second as
+     games-service's (D-363, D-375): apt retries each file and waits for dpkg's lock (an earlier attempt's apt-get can still hold it), the install is tried
+     up to three times. Only this setup is retried. `tests/e2e-shards.test.ts` checks it.
+  *Implementation (Claude):* `scripts/e2e/last_card.py`, `games/last-card/` (`rules.ts`, `manifest.json`,
+  `how-to-play.md`), `tests/last-card.test.ts`, `tests/backgammon-host.test.ts`, `.github/workflows/checks.yml`,
+  `tests/e2e-shards.test.ts`.
