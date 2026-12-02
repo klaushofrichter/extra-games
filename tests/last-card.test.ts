@@ -391,3 +391,38 @@ describe("the board (E-025)", () => {
     expect(cardFace({ c: "r", k: "7" } as never, 76, 114, { color: '"><x' as never })).not.toMatch(/<x/);
   });
 });
+
+describe("the seed for the deals (E-080)", () => {
+  const deal = (st: State) => ({ hands: st.order.map((x) => st.players[x].hand.map((c) => c.id)), pile: st.drawPile.map((c) => c.id), top: st.discard[0].id });
+
+  it("the same seed deals the same cards whatever the table's random numbers; another seed deals others", () => {
+    const a = start(game, 3, { ...quiet, seed: 4242 }, 1).state();
+    const b = start(game, 3, { ...quiet, seed: 4242 }, 99).state();
+    const c = start(game, 3, { ...quiet, seed: 4243 }, 1).state();
+    expect(deal(a)).toEqual(deal(b));
+    expect(deal(a)).not.toEqual(deal(c));
+    expect(a.seed).toBe(4242);
+  });
+
+  it("without a seed the deal is the table's, and the state has no seed (as before)", () => {
+    const a = start(game, 3, quiet, 1).state();
+    const b = start(game, 3, quiet, 2).state();
+    expect(deal(a)).not.toEqual(deal(b));
+    expect("seed" in a || "turnOvers" in a).toBe(false);
+  });
+
+  it("a seeded game is the same game whatever the table's random numbers: rounds, turn-overs and scores", () => {
+    const play = (runtimeSeed: number) => {
+      // Eight players, so the pile runs out and is turned over at least once.
+      const { rt, clock, state } = start(game, 8, { ...quiet, target: 500, seed: 31337 }, runtimeSeed);
+      playOut(rt, clock);
+      expect(replaysExactly(game, rt)).toBe(true);
+      const turnOvers = rt.log.filter((r: any) => r.events?.some((e: any) => e.name === "reshuffled")).length;
+      return { results: state().results, winners: state().winners, turnOvers };
+    };
+    const one = play(1);
+    expect(one.results.length).toBeGreaterThan(1);
+    expect(one.turnOvers).toBeGreaterThan(0); // the pile was turned over, from the seed's own stream
+    expect(play(2)).toEqual(one);
+  });
+});

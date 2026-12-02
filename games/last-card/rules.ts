@@ -3,7 +3,7 @@
 // its number or symbol; Skip, Reverse and Draw Two hit the next player, a Wild picks the colour, a Wild Draw Four does
 // both. Whoever plays their last card first wins the round and scores what the others still hold; the first to the
 // target wins the game. When a player is down to one card, the board calls it for them: "Last card!".
-import { count, defineGame, leastAward, list, mostAward, type GameAward, type GameContext, type SeatInfo, type StepInfo } from "@game-table/sdk";
+import { count, createRng, defineGame, leastAward, list, mostAward, type GameAward, type GameContext, type SeatInfo, type StepInfo } from "@game-table/sdk";
 import { shuffle } from "@game-table/sdk/cards";
 
 export const COLORS = ["r", "y", "g", "b"] as const;
@@ -67,6 +67,11 @@ export interface State {
   winners: number[];
   /** The most cards each seat has held in this round (for Comeback). */
   roundMax: Record<number, number>;
+  /** The deals' seed (a setting, E-080): the same seed deals the same cards and turns the pile over the same way,
+   * round after round, whatever is played. Absent (0): the table's random numbers, and the state as before. */
+  seed?: number;
+  /** With a seed: how often the pile was turned over in this round (each turn-over its own stream). */
+  turnOvers?: number;
 }
 
 /** A seat's points so far, from the rounds' results. */
@@ -138,13 +143,22 @@ function armTurn(s: State, ctx: GameContext) {
 }
 
 /** Take n cards from the draw pile, turning the discards (all but the top card) over into it when it runs out. */
+/**
+ * The random numbers for one shuffle: with a seed, a stream of its own for the round and the turn-over (`n`, 0 for the
+ * deal), so the same seed gives the same cards whatever was played; without one, the table's (`ctx.random`).
+ */
+export function shuffleRandom(s: Pick<State, "seed">, round: number, n: number, ctx: Pick<GameContext, "random">): () => number {
+  return s.seed ? createRng((s.seed * 1009 + round * 101 + n) >>> 0) : ctx.random;
+}
+
 function take(s: State, n: number, ctx: GameContext, events: Events): Card[] {
   const got: Card[] = [];
   for (let i = 0; i < n; i++) {
     if (!s.drawPile.length && s.discard.length > 1) {
       const keep = s.discard.at(-1)!;
       const back = s.discard.slice(0, -1).map(({ id, c, k }) => ({ id, c, k }));
-      s.drawPile = shuffle(back, ctx.random);
+      if (s.seed) s.turnOvers = (s.turnOvers ?? 0) + 1;
+      s.drawPile = shuffle(back, shuffleRandom(s, s.round, s.turnOvers ?? 0, ctx));
       s.discard = [keep];
       events.push({ name: "reshuffled", data: { cards: s.drawPile.length } });
     }
@@ -156,13 +170,14 @@ function take(s: State, n: number, ctx: GameContext, events: Events): Card[] {
 }
 
 function deal(s0: State, round: number, ctx: GameContext): State {
-  const s: State = { ...s0, round, phase: "playing", dir: 1, drewId: null, players: { ...s0.players } };
-  s.drawPile = shuffle(fullDeck(), ctx.random);
+  const s: State = { ...s0, round, phase: "playing", dir: 1, drewId: null, ...(s0.seed ? { turnOvers: 0 } : {}), players: { ...s0.players } };
+  const random = shuffleRandom(s, round, 0, ctx);
+  s.drawPile = shuffle(fullDeck(), random);
   for (const seat of s.order) s.players[seat] = { ...s.players[seat], hand: s.drawPile.splice(-HAND) };
   // The first card of the pile is a number: action cards and wilds go back into the pile.
   let first = s.drawPile.pop()!;
   while (first.c === "w" || !/^\d$/.test(first.k)) {
-    s.drawPile.splice(ctx.randomInt(0, s.drawPile.length), 0, first);
+    s.drawPile.splice(s.seed ? Math.floor(random() * (s.drawPile.length + 1)) : ctx.randomInt(0, s.drawPile.length), 0, first);
     first = s.drawPile.pop()!;
   }
   s.discard = [{ ...first, color: first.c as Color, angle: ctx.randomInt(-12, 12), dx: 0, dy: 0, seat: null }];
@@ -391,6 +406,8 @@ export default defineGame<State>({
       winners: [],
       roundMax: {},
     };
+    const seed = Math.max(0, Math.floor(Number(settings.seed ?? 0))) || 0;
+    if (seed) base.seed = seed;
     const s = deal(base, 1, ctx);
     armTurn(s, ctx);
     return s;
@@ -463,7 +480,7 @@ export default defineGame<State>({
     ].filter((a): a is GameAward => a !== null);
     return {
       text: `${list(names)} ${names.length === 1 ? "wins" : "win"} with ${count(best, "point")} after ${count(s.results.length, "round")}.`,
-      highlights: { winners: names, rounds: s.results.length, totals: Object.fromEntries(s.order.map((x) => [s.players[x].name, total(x)])) },
+      highlights: { winners: names, rounds: s.results.length, ...(s.seed ? { seed: s.seed } : {}), totals: Object.fromEntries(s.order.map((x) => [s.players[x].name, total(x)])) },
       table: {
         columns: ["Player", "Points", "Rounds won", "Cards played", "Action cards", "Cards drawn"],
         rows: ranking.map((x) => {

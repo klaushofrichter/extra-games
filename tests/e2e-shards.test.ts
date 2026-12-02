@@ -44,3 +44,15 @@ describe("the browser checks' shards (E-078)", () => {
     expect(names.filter((n) => n.startsWith("e2e-shard")).sort()).toEqual(shards.map((n) => `e2e-shard (${n})`));
   });
 });
+
+describe("the browser checks' setup from apt (E-080)", () => {
+  const wf = readFileSync(new URL("../.github/workflows/checks.yml", import.meta.url), "utf8");
+  it("retries only apt's install of Chromium's system packages, waiting for the runner's own apt lock", () => {
+    // A stalled Ubuntu mirror failed the production check of 1 Dec before any check ran (as games-service D-363).
+    expect(wf).not.toContain("--with-deps");
+    expect(wf).toContain('Acquire::Retries "5"');
+    expect(wf).toContain('DPkg::Lock::Timeout "300"');
+    expect(wf).toMatch(/for i in 1 2 3; do\n\s+timeout 270 python -m playwright install-deps chromium && exit 0/);
+    expect(wf).not.toMatch(/for i in [^\n]*\n[^\n]*run-all\.sh/); // never a check
+  });
+});

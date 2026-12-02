@@ -45,6 +45,7 @@ The first player to play all their cards wins the round and scores the cards lef
 | Seconds per turn (0 = no limit) | 30 | When time runs out, the table plays a card for you, or draws one and keeps it. |
 | Seconds to show the scores after a round | 12 | The pause before the next round is dealt. |
 | Tap a card to play it (as well as pushing it off) | Off | A short tap on a card that fits plays it, too. |
+| Seed for the deals (the same seed deals the same cards) | new each game | Type in a seed to play the same deals again: the same cards are dealt, and the pile is turned over the same way, whatever is played. |
 
 On the board, **Card animation** in the settings makes cards fly faster or slower.
 
