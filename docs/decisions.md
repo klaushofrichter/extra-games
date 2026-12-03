@@ -29,6 +29,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-031, E-032 | E-071 | Backgammon's `options` intent takes only Roll for me; Undo is the match's (`undoMode`), never "mixed" |
 | E-043, E-048, E-049, E-067 | E-071 | States hold no fields kept only for old logs or saves, and no derivable ones (Chess's moves as one list, Backgammon's statistics and undo records always whole) |
 | E-068 | E-075 | Skat: beside the board, the page with the bid hint scrolls by the board kit's bar and drag, also from the hand's status and buttons |
+| E-080 | E-081 | The apt retry of the browser's system packages: dpkg's lock waited for 2 minutes, not 5; dpkg finishes an ended try's work before a retry; no wait after the last try; a 20-minute step |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -1502,3 +1503,20 @@ Records are history: an older record is not edited when a newer one changes it. 
   *Implementation (Claude):* `scripts/e2e/last_card.py`, `games/last-card/` (`rules.ts`, `manifest.json`,
   `how-to-play.md`), `tests/last-card.test.ts`, `tests/backgammon-host.test.ts`, `.github/workflows/checks.yml`,
   `tests/e2e-shards.test.ts`.
+
+## The browser checks' apt retry, hardened (3 Dec 2026)
+
+- **E-081 · 2026-12-03 · Claude** — **The apt retry of the browser's system packages, hardened (E-080).** A review of
+  E-080's step "Chromium's system dependencies" found: apt waited up to 300 s for dpkg's lock, longer than a try
+  (`timeout 270`), so a try waiting for the lock of the try before it could never succeed; a try ended mid-install left
+  dpkg interrupted, which apt refuses until `dpkg --configure -a`; the loop also waited after its last try; it always
+  used `sudo`, though a job on a self-hosted runner can run as root; and the `e2e-shard` job's cap was below the step's
+  worst case. Now apt waits at most 120 s for the lock (`DPkg::Lock::Timeout "120"`); each try is `timeout -k 10 270`
+  (killed 10 s after its SIGTERM); before the second and third try the step waits 15, then 30 s and, as root, runs
+  `dpkg --configure -a` and `apt-get -f install -y` (within `timeout -k 5 90`, failures ignored), so dpkg finishes what
+  an ended try left, and the apt-get that try started as root, which `timeout` cannot end, is bounded by apt's own
+  30-second time-outs while the next try waits for its lock; `sudo` is used only when not root
+  (`SUDO=$([ "$(id -u)" = 0 ] || echo sudo)`). The worst case is 3 × 280 s + 45 s + 2 × 95 s, about 18 minutes: the
+  step's cap goes from 15 to 20 minutes and the `e2e-shard` job's from 30 to 50, enough for the setup, the browser, this
+  step and the browser checks with their own caps. Only this setup is retried, never a check. No game change, so no new
+  version. *Implementation (Claude):* `.github/workflows/checks.yml`, `tests/e2e-shards.test.ts`.

@@ -51,8 +51,10 @@ describe("the browser checks' setup from apt (E-080)", () => {
     // A stalled Ubuntu mirror failed the production check of 1 Dec before any check ran (as games-service D-363).
     expect(wf).not.toContain("--with-deps");
     expect(wf).toContain('Acquire::Retries "5"');
-    expect(wf).toContain('DPkg::Lock::Timeout "300"');
-    expect(wf).toMatch(/for i in 1 2 3; do\n\s+timeout 270 python -m playwright install-deps chromium && exit 0/);
+    // dpkg's lock is waited for well within a try, and a retry first finishes what an ended try left (E-081).
+    expect(wf).toContain('DPkg::Lock::Timeout "120"');
+    expect(wf).toContain("$SUDO timeout -k 5 90 sh -c 'export DEBIAN_FRONTEND=noninteractive; dpkg --configure -a; apt-get -f install -y' || true");
+    expect(wf).toMatch(/\n\s+timeout -k 10 270 python -m playwright install-deps chromium && exit 0\n/);
     expect(wf).not.toMatch(/for i in [^\n]*\n[^\n]*run-all\.sh/); // never a check
   });
 });
