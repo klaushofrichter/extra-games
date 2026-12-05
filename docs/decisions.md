@@ -1520,3 +1520,27 @@ Records are history: an older record is not edited when a newer one changes it. 
   step's cap goes from 15 to 20 minutes and the `e2e-shard` job's from 30 to 50, enough for the setup, the browser, this
   step and the browser checks with their own caps. Only this setup is retried, never a check. No game change, so no new
   version. *Implementation (Claude):* `.github/workflows/checks.yml`, `tests/e2e-shards.test.ts`.
+
+## GitHub releases (5 Dec 2026)
+
+- **E-082 · 2026-12-05 · Klaus** — **Every release to production gets a GitHub release, whose notes start with a
+  summary of the commits.** Klaus: "yes, add GitHub releases to the game repos too", following the cluster's rule that
+  games-service already follows (games-service D-386, after Tasker): the notes list the commits since the previous
+  release, each subject in bold with its explanation (the commit message) below it, and a link comparing the two
+  versions, at the top; then "Verified at release". Existing history stays as it is; there were no releases here
+  before. *Implementation (Claude):* `.github/workflows/release.yml` runs on every push to `production` (a merged
+  release PR; by hand too, for a production commit without a release), on GitHub's runner whatever `CI_RUNNER` says,
+  since it needs only git, jq and gh. It checks out the whole history (`fetch-depth: 0`), tags production's commit
+  `vYYYY.MM.DD.N` (UTC date; N one more than the highest of that day's releases and tags; a tag is never reused, and a
+  commit that already has a release tag gets no second one) and titles the release with the tag and the versions of
+  the games that changed since the previous release (or "no game changed") (`games/*/manifest.json`).
+  `scripts/release-notes.sh` writes the notes with Tasker's `section`: "Changes to the games" (commits touching
+  `games/`), then "Tests, documentation and development", oldest first; merge commits are left out, and so are the
+  Co-Authored-By, Claude-Session and Signed-off-by lines, in any case (squash merges write "Co-authored-by"). Then the
+  comparison with the previous release; the first release compares with production's commit before its push
+  (`github.event.before`, else the merge's first parent), so it lists only its own commits. "Verified at release"
+  holds what the workflow itself can see: whether production's files are exactly those of the merged release PR's
+  head, and whether that head is still `main`; each game's version and whether it changed; the check runs of the
+  release PR's head (name and conclusion, or "none found"); when, and by which run. The script runs locally with stub
+  values (its header says how). Tested by rendering the notes of the last production merge (release PR #167) against
+  the one before it. No release or tag is made by hand. No game change, so no new version.

@@ -5,8 +5,8 @@
 <!-- Static assertion: GitHub publishes no endpoint for alert status. -->
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot&logoColor=white)](https://github.com/klaushofrichter/extra-games/security/dependabot)
 
-<!-- The repo is public since 19 Oct 2026 (E-017), so these badges render. No release badge: this repo cuts no
-     releases; tables run whatever the production branch holds. -->
+<!-- The repo is public since 19 Oct 2026 (E-017), so these badges render. No release badge: tables run whatever
+     the production branch holds; the GitHub releases (E-082) record what went there. -->
 
 **New to Game Table?** The website shows what it is: [games.skylar.technology](https://games.skylar.technology).
 Questions and answers about getting started, building and changing games, and playing them:
@@ -145,6 +145,10 @@ instead of the pinned ref, so a platform change that breaks these games shows up
 soak and the browser checks cover only the games whose folder it changes, unless it changes anything else besides
 documentation (E-067); everything else checks every game. `production` is the
 branch to protect with those three contexts, since that is what tables run.
+
+Each push to `production` (a merged release PR) makes a GitHub release, `vYYYY.MM.DD.N`, titled with the versions of
+the games that changed; its notes list the commits since the previous release and what `release.yml` verified
+(`scripts/release-notes.sh`, E-082).
 
 ## Licence
 
