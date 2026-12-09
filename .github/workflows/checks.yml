@@ -91,6 +91,9 @@ jobs:
       # The gate's own tests (stub API, local games-service).
       - run: .github/scripts/already-tested.test.sh
         if: steps.gate.outputs.tested != 'true'
+      # The pin's refresh (games-service-pin.yml, E-084) against a stub API.
+      - run: .github/scripts/games-service-pin.test.sh
+        if: steps.gate.outputs.tested != 'true'
       - run: npm test
         if: steps.gate.outputs.tested != 'true'
       # noEmit over games, tests and scripts: vitest strips types, so nothing else checks them.
