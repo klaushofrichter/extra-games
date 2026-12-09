@@ -295,7 +295,8 @@ FINAL_READ = """() => {
   const best = sums.map((e, i) => e.classList.contains('best') ? [heads[i], e.innerText] : null).filter(Boolean);
   const box = info.getBoundingClientRect();
   const out = [...inner.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1); }).map((e) => e.innerText.slice(0, 40));
-  return { text: info.innerText, transform: inner.style.transform, best, badges: document.querySelectorAll('.kit-plate .sk-badge.win').length,
+  const plates = [...document.querySelectorAll('.kit-plate')].map((e) => e.innerText);
+  return { plates, text: info.innerText, transform: inner.style.transform, best, badges: document.querySelectorAll('.kit-plate .sk-badge.win').length,
     list: !!document.querySelector('.sk-panel:not([hidden]) .sk-list'), outside: out, overflow: inner.scrollHeight > inner.clientHeight + 1 || inner.scrollWidth > inner.clientWidth + 1 };
 }"""
 
@@ -324,6 +325,14 @@ def final_text_check(r, where):
     for gone in ("Hand ", "Bid ", "Trick ", "deals", "Declarer"):
         if gone in text:
             problems.append(f"{where}: the corner panel still shows the last hand ({gone.strip()!r}): {text!r}")
+    # The plates show only the game's total at the end, no role from the last hand (E-083).
+    for plate in r["plates"]:
+        flat_plate = " ".join(plate.split())
+        for gone in ("Declarer", "Deals", "Forehand", "Middlehand", "Rearhand"):
+            if gone in flat_plate:
+                problems.append(f"{where}: a plate still shows the last hand ({gone!r}): {flat_plate!r}")
+        if "Total " not in flat_plate:
+            problems.append(f"{where}: a plate shows no total: {flat_plate!r}")
     if r["badges"] != len(r["best"]):
         problems.append(f"{where}: {r['badges']} Winner badges for {len(r['best'])} highlighted totals")
     if r["outside"] or r["overflow"]:

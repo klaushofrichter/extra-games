@@ -362,7 +362,9 @@ export function mount(root, ctx) {
       return ["Forehand", "Middlehand", "Rearhand"][i] ?? "";
     };
     const badge = (seat) => (v.phase === "over" && v.winners?.includes(seat) ? `<span class="sk-badge win">Winner</span>` : v.declarer === seat && v.phase !== "bidding" && v.phase !== "over" ? `<span class="sk-badge">Declarer</span>` : "");
-    seatPlates(box, info, (seat) => `${badge(seat)}${esc(role(seat))} · ${v.totals[seat] ?? 0}${thinkingBar(seat)}`, { active: v.turn });
+    // At the end only the game's total: no role from the last hand (E-083, "no need to report about the last hand").
+    const line = (seat) => (v.phase === "over" ? `Total ${v.totals[seat] ?? 0}` : `${esc(role(seat))} · ${v.totals[seat] ?? 0}`);
+    seatPlates(box, info, (seat) => `${badge(seat)}${line(seat)}${thinkingBar(seat)}`, { active: v.turn });
   }
 
   /**

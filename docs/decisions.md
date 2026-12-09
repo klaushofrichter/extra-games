@@ -1559,7 +1559,11 @@ Records are history: an older record is not edited when a newer one changes it. 
   win", a little smaller) with "Total *n* each". The text turns to the board's facing like everything in the panel; a
   long name (games-service allows 12 characters) breaks rather than leaving the square. The phones needed no change:
   their status line already says "You win!" or "*Name* wins" at the end (their result card, headed "Final list",
-  still names the last hand above everyone's totals, as it did). View only; the rules are unchanged.
+  still names the last hand above everyone's totals, as it did). Klaus then: "We should remove the final 'declarer'
+  showing when the game ended - there is no need to report about the last hand": at the end each seat plate reads only
+  "Total *n*" (with the Winner badge on the winners), no role from the last hand (Declarer, Deals, Forehand…). He keeps
+  12-character names and accepts that twelve very wide letters on the west plate can reach the panel. View only; the
+  rules are unchanged.
   *Implementation (Claude):* `games/skat/assets/cards.js` (`finalInfo`), `games/skat/board.js` (`renderInfo`),
   `games/skat/board.css`. Checks: `tests/skat.test.ts` (a whole game, a three-way tie); `scripts/e2e/skat.py` reads
   the panel against the list's highlighted totals and the Winner badges at the real game's end and on made-up final
