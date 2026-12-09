@@ -550,11 +550,16 @@ describe("the settings and the countdown to the next hand (E-063)", () => {
   });
 
   it("the board's corner panel shows who won the whole game at the end, not the last hand (E-083)", () => {
-    // The lines' text without their markup, stripped until nothing changes (one pass can leave a tag behind).
+    // The lines' text without their markup: every character outside a tag, read one by one.
     const text = (lines: string[]) => {
-      let s = lines.join(" ");
-      for (let prev = ""; prev !== s; ) [prev, s] = [s, s.replace(/<[^>]*>/g, "")];
-      return s;
+      let out = "";
+      let inTag = false;
+      for (const ch of lines.join(" ")) {
+        if (ch === "<") inTag = true;
+        else if (ch === ">") inTag = false;
+        else if (!inTag) out += ch;
+      }
+      return out;
     };
     const names = (v: any) => (s: number) => v.names[s];
     // A whole game: the panel names the view's winners (the plates' Winner badge) with their total, the highest on the list.
