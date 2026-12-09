@@ -1544,3 +1544,24 @@ Records are history: an older record is not edited when a newer one changes it. 
   release PR's head (name and conclusion, or "none found"); when, and by which run. The script runs locally with stub
   values (its header says how). Tested by rendering the notes of the last production merge (release PR #167) against
   the one before it. No release or tag is made by hand. No game change, so no new version.
+
+## Skat: the corner panel shows the winner at the end (9 Dec 2026)
+
+- **E-083 · 2026-12-09 · Klaus** — **Skat: once the whole game is over, the board's corner panel shows who won it, not
+  the last hand.** Klaus: "in Skat, after the last hand, when we show the winner of the overall game and the list after
+  all hands is in the middle of the board, the status box in the north-west corner still shows the result of the last
+  hand. It should show the winner of the overall game instead. We have the winner badge, and the highlight of the
+  winner in the list in the middle, but the status box should also show the winner of the overall game and not the
+  details of the last hand." While the final list shows (phase `over`, E-070), the corner panel (E-063) keeps its look
+  and reads "Final result", "after N hands", "*Name* wins" and "Total *n*", the total as the list's Total row has it.
+  The winners are the view's `winners`, which the rules set when the game ends (everyone with the highest total) and
+  which the plates' Winner badges and the list's highlighted totals show too; a tie names them all ("*A*, *B* and *C*
+  win", a little smaller) with "Total *n* each". The text turns to the board's facing like everything in the panel; a
+  long name (games-service allows 12 characters) breaks rather than leaving the square. The phones needed no change:
+  their status line already says "You win!" or "*Name* wins" at the end (their result card, headed "Final list",
+  still names the last hand above everyone's totals, as it did). View only; the rules are unchanged.
+  *Implementation (Claude):* `games/skat/assets/cards.js` (`finalInfo`), `games/skat/board.js` (`renderInfo`),
+  `games/skat/board.css`. Checks: `tests/skat.test.ts` (a whole game, a three-way tie); `scripts/e2e/skat.py` reads
+  the panel against the list's highlighted totals and the Winner badges at the real game's end and on made-up final
+  boards (one winner, a tie of three, 12-character names, every facing; screenshots at device scale 2;
+  `SKAT_FINAL_ONLY=1` runs only those).

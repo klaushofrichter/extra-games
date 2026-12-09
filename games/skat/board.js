@@ -2,8 +2,9 @@
 // bubble at each player with what they said; the skat face down in the middle; once the game is announced, the trick
 // in the middle with each card lying toward the player who played it (E-053's way), the tricks won as stacks beside
 // the plates, an Ouvert declarer's cards open by their plate. A square panel in the board's top-left corner says the
-// hand, the bidding and the game. After each game a result with the skat, the points and the list's entries, Pause or
-// Resume and Next hand (games-service D-136, E-054's way, E-063); at the end the whole list.
+// hand, the bidding and the game, and at the end who won the whole game (E-083). After each game a result with the
+// skat, the points and the list's entries, Pause or Resume and Next hand (games-service D-136, E-054's way, E-063); at
+// the end the whole list.
 //
 // Facing (E-063): the game is played from all four edges (manifest `facing: "any"`, the platform's corner arrows,
 // games-service D-227). Cards keep facing their players; every text turns to the board's facing (info.frontEdge): the
@@ -12,7 +13,7 @@
 import { ROT, esc, playSound, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { SOUNDS } from "/games/skat/assets/sounds.js";
-import { BACKS, COLOURS, DESIGNS, cardBack, look, cardFace, gameLabel, matadorText } from "/games/skat/assets/cards.js";
+import { BACKS, COLOURS, DESIGNS, cardBack, look, cardFace, finalInfo, gameLabel, matadorText } from "/games/skat/assets/cards.js";
 
 // The cards as large as fit (E-063): a trick from the north and one from the south lie between their plates, the
 // stacks beside the plates and the skat by the declarer clear of the trick, the plates, the corner panel and the
@@ -236,9 +237,18 @@ export function mount(root, ctx) {
     return held;
   }
 
-  /** The square panel in the board's top-left corner (E-063): the hand, the bidding, the game; its text faces the board's front. */
+  /**
+   * The square panel in the board's top-left corner (E-063): the hand, the bidding, the game, and at the end the overall
+   * result (E-083); its text faces the board's front.
+   */
   function renderInfo() {
     const v = view;
+    // Once the game is over (the whole list in the middle), the overall result: who won and with what (E-083).
+    if (v.phase === "over") {
+      put($(".sk-info-in"), finalInfo(v, name).join(""));
+      $(".sk-info-in").style.transform = `rotate(${rot}deg)`;
+      return;
+    }
     const lines = [`<div class="sk-hand-no">Hand ${v.handNo} of ${v.hands}</div>`];
     if (v.out !== null) lines.push(`<div class="sk-dim">${name(v.out)} deals and sits out</div>`);
     else lines.push(`<div class="sk-dim">${name(v.dealer)} deals</div>`);

@@ -39,6 +39,9 @@
   transition: transform .4s; overflow: hidden; }
 .sk-info .sk-hand-no { font: 700 38px/1.15 var(--display, Georgia, serif); color: #d6a94a; }
 .sk-info .sk-game { font-size: 32px; }
+/* The winners at the end (E-083): smaller when they tie, and a long name breaks rather than leaving the square. */
+.sk-info .sk-final { overflow-wrap: anywhere; }
+.sk-info .sk-final.sk-tie { font-size: 26px; line-height: 1.25; }
 .sk-dim { color: rgba(243,238,226,.65); }
 .sk-sym { font-family: Georgia, serif; text-shadow: 0 0 2px #fff, 0 0 4px #fff; }
 /* A badge on the plate (games-service's convention). */

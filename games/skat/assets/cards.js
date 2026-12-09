@@ -124,3 +124,22 @@ export function entryText(e, names) {
   const who = names?.[e.declarer] ?? "?";
   return `${who}: ${e.game}${e.contract?.game !== "null" && e.matadors ? `, ${matadorText(e.matadors)}` : ""} — ${e.won ? "won" : "lost"}${e.overbid ? " (overbid)" : ""}, ${e.value}`;
 }
+
+/** "Ann", "Ann and Bo", "Ann, Bo and Cy". */
+const andList = (xs) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/**
+ * The board's corner panel once the game is over (E-083): the overall result instead of the last hand's. The winners
+ * are the view's (`winners`, the rules' choice: everyone with the highest total, which the plates' Winner badge and the
+ * list's highlighted totals show too), each total as the list's Total row has it. `name` gives a seat's name, escaped.
+ */
+export function finalInfo(v, name) {
+  const winners = v.winners ?? [];
+  const n = v.list?.length ?? 0;
+  const lines = [`<div class="sk-hand-no">Final result</div>`, `<div class="sk-dim">after ${n} ${n === 1 ? "hand" : "hands"}</div>`];
+  if (!winners.length) return lines;
+  const total = v.totals?.[winners[0]] ?? 0;
+  lines.push(`<div class="sk-game sk-final${winners.length > 1 ? " sk-tie" : ""}">${andList(winners.map((s) => `<b>${name(s)}</b>`))} ${winners.length === 1 ? "wins" : "win"}</div>`);
+  lines.push(`<div class="sk-dim">Total ${total}${winners.length > 1 ? " each" : ""}</div>`);
+  return lines;
+}
