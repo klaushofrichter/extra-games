@@ -7,7 +7,7 @@ import { agentFor, bidLimit, nullRisk, plans } from "../games/skat/ai/agent.ts";
 import { HOLD_MS, RESUME_MIN_MS, dealCards, handsFor, type State } from "../games/skat/rules.ts";
 import { BID_VALUES, cardPoints, deck, legalCards, matadors, seegerFabian, settle, trickWinner, type Card, type Contract } from "../games/skat/skat.ts";
 // @ts-ignore: a plain browser module of the game, with no types
-import { BID_VALUES as PHONE_BIDS, cardBack, cardFace, faceUrl, isCard, sortHand } from "../games/skat/assets/cards.js";
+import { BID_VALUES as PHONE_BIDS, cardBack, cardFace, faceUrl, finalInfo, isCard, sortHand } from "../games/skat/assets/cards.js";
 import { GAMES_DIR, loadGame, playOut as playAll, replaysExactly, start as startGame, type Game } from "./harness.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -547,6 +547,43 @@ describe("the settings and the countdown to the next hand (E-063)", () => {
     t.clock.advance();
     expect(t.state().phase).toBe("over");
     expect(t.rt.over).toBeTruthy();
+  });
+
+  it("the board's corner panel shows who won the whole game at the end, not the last hand (E-083)", () => {
+    // The lines' text without their markup: every character outside a tag, read one by one.
+    const text = (lines: string[]) => {
+      let out = "";
+      let inTag = false;
+      for (const ch of lines.join(" ")) {
+        if (ch === "<") inTag = true;
+        else if (ch === ">") inTag = false;
+        else if (!inTag) out += ch;
+      }
+      return out;
+    };
+    const names = (v: any) => (s: number) => v.names[s];
+    // A whole game: the panel names the view's winners (the plates' Winner badge) with their total, the highest on the list.
+    const { rt, clock }: any = start(game, 3, { hands: "3" }, 21);
+    playOut(rt, clock);
+    const v: any = rt.boardView();
+    expect(v.phase).toBe("over");
+    const best = Math.max(...v.order.map((s: number) => v.totals[s]));
+    expect(v.winners).toEqual(v.order.filter((s: number) => v.totals[s] === best));
+    const shown = text(finalInfo(v, names(v)));
+    expect(shown).toContain("Final result after 3 hands");
+    for (const s of v.winners) expect(shown).toContain(v.names[s]);
+    expect(shown).toContain(`Total ${best}`);
+    expect(shown).not.toMatch(/Hand \d+ of|Bid \d+|Trick/);
+    // A tie names every winner: three hands passed in leave everyone at 0.
+    const t: any = start(game, 3, { hands: "1", nextSeconds: 0 }, 5);
+    passIn(t.rt, t.state);
+    t.rt.skipTimer("next");
+    const tie: any = t.rt.boardView();
+    expect(tie.winners).toHaveLength(3);
+    const [a, b, c] = tie.order.map((s: number) => tie.names[s]);
+    expect(text(finalInfo(tie, names(tie)))).toBe(`Final result after 1 hand ${a}, ${b} and ${c} win Total 0 each`);
+    expect(text(finalInfo({ ...tie, winners: tie.order.slice(0, 2) }, names(tie)))).toContain(`${a} and ${b} win`);
+    expect(text(finalInfo({ ...tie, winners: [tie.order[1]], totals: { ...tie.totals, [tie.order[1]]: 59 } }, names(tie)))).toContain(`${b} wins Total 59`);
   });
 });
 

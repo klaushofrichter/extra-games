@@ -36,7 +36,14 @@ Checks on the way:
     (a touchscreen that reaches the browser as one), a drag from the status box and the line, and the bar's thumb; a
     card pressed and dragged is the card's, not a scroll, and in the play a card slung with a finger is played. On the phones the page has no bar (touch-scroll) and scrolls as before.
 
+  - E-083, the end of the whole game: while the final list shows, the corner panel says who won the whole game (the
+    list's highest total, the plates' Winner badges) with that total, not the last hand's result; at the real game's
+    end and on made-up final boards (screenshots at deviceScaleFactor 2): one winner and a tie of three, long names, the
+    board facing each of its four edges, the text inside the panel.
+
   SKAT_PORT sets the Table Host's port (default 8099); SKAT_DECK_PORT the one for the deck beside the board (8103).
+
+  SKAT_FINAL_ONLY=1 checks only the made-up final boards (E-083).
 
   SKAT_GALLERY_ONLY=1 checks only the made-up boards (quick, for working on the layout).
 
@@ -45,7 +52,7 @@ Checks on the way:
 Starts its own Table Host from .games-service with GAMES_DIR pointing at this repo's games/.
   python3 scripts/e2e/skat.py out/
 """
-import os, sys, time
+import base64, os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -243,6 +250,123 @@ def board_gallery(browser):
                 shot(page, f"board-layout-{decl}-declarer-facing-{front}")
             if bad:
                 problems.append(f"board layout, declarer {decl}, facing {front}: " + "; ".join(bad[:6]))
+    page.close()
+
+
+# The board at the end of the whole game (E-083), from a made-up view: the final list in the middle, the last hand's
+# result still in the view (`last`, the declarer), the winners given; the board facing `front`.
+FINAL_BOARD = """async ([front, names, totals, winners]) => {
+  const kit = await import('/shared/board-kit.js');
+  const mod = await import('/games/skat/board.js');
+  document.querySelector('#sk-gallery')?.remove();
+  const host = document.createElement('div');
+  host.id = 'sk-gallery';
+  host.style.cssText = 'position:fixed;left:0;top:0;width:1920px;height:1080px;z-index:100000;background:#000';
+  document.body.appendChild(host);
+  const edges = ['south', 'west', 'north', 'east'].slice(0, names.length);
+  const order = edges.map((_, i) => i);
+  const contract = { game: 'grand', hand: false, ouvert: false, schneider: false, schwarz: false };
+  const last = { no: 3, passedIn: false, declarer: 1, contract, game: 'Grand', bid: 48, won: true, value: 48, level: 2, matadors: { with: true, n: 1 }, points: 72, tricks: 6, schneider: false, schwarz: false, overbid: false,
+    scores: Object.fromEntries(order.map((s) => [s, s === 1 ? 98 : 0])), totals, skat: ['c7', 'd8'] };
+  const list = [{ ...last, no: 1, totals: Object.fromEntries(order.map((s) => [s, 0])) }, { ...last, no: 2 }, last];
+  const view = {
+    seat: null, phase: 'over', handNo: 3, hands: 3, order, active: order.slice(0, 3), dealer: 0, out: null, names: Object.fromEntries(names.map((n, i) => [i, n])),
+    totals, turn: null, myTurn: false, role: null, hand: [], bidding: null, nextBid: null,
+    declarer: 1, bid: 48, tookSkat: true, contract, skat: null, open: null, trick: [], leader: null, played: [], lastTrick: null,
+    tricks: {}, legal: [], last, list, winners, resultMs: 0, paused: null, seed: 4711,
+  };
+  const info = {
+    players: order.map((s) => ({ id: 'p' + s, name: names[s], kind: 'human', location: 'local', seat: s, connected: true, ready: true, color: ['#e5484d', '#3e9bf5', '#f2b81c', '#46a758'][s] })),
+    seatColors: {}, seatEdges: edges, seatPositions: kit.seatPositions(edges), frontEdge: front, rotation: kit.ROT[front], controlSeats: [0], boardControl: true,
+    settings: {}, prefs: {}, timers: {}, now: Date.now(), receivedAt: Date.now(), over: true, aiThinking: [], sound: false,
+  };
+  const b = mod.mount(host, { gameId: 'skat', act: async () => ({ ok: true }), skipTimer: async () => ({ ok: true }), assetUrl: (p) => p });
+  b.update(view, [], info);
+  await new Promise((r) => setTimeout(r, 700));
+  return true;
+}"""
+
+# The corner panel at the end (E-083), and the final list in the middle: what each says, and whether the panel's text
+# stays inside its square.
+FINAL_READ = """() => {
+  const info = document.querySelector('.sk-info'), inner = document.querySelector('.sk-info-in');
+  const heads = [...document.querySelectorAll('.sk-panel .sk-list tr:first-child th')].slice(3).map((e) => e.textContent);
+  const sums = [...document.querySelectorAll('.sk-panel .sk-list tr.sum td')].slice(3);
+  const best = sums.map((e, i) => e.classList.contains('best') ? [heads[i], e.innerText] : null).filter(Boolean);
+  const box = info.getBoundingClientRect();
+  const out = [...inner.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1); }).map((e) => e.innerText.slice(0, 40));
+  const plates = [...document.querySelectorAll('.kit-plate')].map((e) => e.innerText);
+  return { plates, text: info.innerText, transform: inner.style.transform, best, badges: document.querySelectorAll('.kit-plate .sk-badge.win').length,
+    list: !!document.querySelector('.sk-panel:not([hidden]) .sk-list'), outside: out, overflow: inner.scrollHeight > inner.clientHeight + 1 || inner.scrollWidth > inner.clientWidth + 1 };
+}"""
+
+
+def final_text_check(r, where):
+    """The corner panel names exactly the list's highlighted players with their total (E-083), not the last hand."""
+    text = r["text"]
+    if not r["list"]:
+        problems.append(f"{where}: no final list in the middle")
+    if not r["best"]:
+        problems.append(f"{where}: no highlighted total on the list")
+        return
+    if not text.startswith("Final result"):
+        problems.append(f"{where}: the corner panel does not start with the final result: {text!r}")
+    flat = " ".join(text.split())
+    for who, total in r["best"]:
+        if " ".join(who.split()) not in flat:
+            problems.append(f"{where}: the winner {who!r} is not in the corner panel: {text!r}")
+    total = r["best"][0][1]
+    want = f"Total {total}" + (" each" if len(r["best"]) > 1 else "")
+    if want not in flat:
+        problems.append(f"{where}: {want!r} is not in the corner panel: {text!r}")
+    verb = " win" if len(r["best"]) > 1 else " wins"
+    if verb not in flat:
+        problems.append(f"{where}: no {verb.strip()!r} in the corner panel: {text!r}")
+    for gone in ("Hand ", "Bid ", "Trick ", "deals", "Declarer"):
+        if gone in text:
+            problems.append(f"{where}: the corner panel still shows the last hand ({gone.strip()!r}): {text!r}")
+    # The plates show only the game's total at the end, no role from the last hand (E-083).
+    for plate in r["plates"]:
+        flat_plate = " ".join(plate.split())
+        for gone in ("Declarer", "Deals", "Forehand", "Middlehand", "Rearhand"):
+            if gone in flat_plate:
+                problems.append(f"{where}: a plate still shows the last hand ({gone!r}): {flat_plate!r}")
+        if "Total " not in flat_plate:
+            problems.append(f"{where}: a plate shows no total: {flat_plate!r}")
+    if r["badges"] != len(r["best"]):
+        problems.append(f"{where}: {r['badges']} Winner badges for {len(r['best'])} highlighted totals")
+    if r["outside"] or r["overflow"]:
+        problems.append(f"{where}: the corner panel's text leaves its square: {r['outside']}")
+
+
+def final_gallery(browser):
+    """The board at the end from made-up views (E-083): one winner and a tie, short and long names, four facings;
+    screenshots at deviceScaleFactor 2."""
+    page = browser.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=2)
+    watch(page, "final")
+    page.goto(BASE + "/board/")
+    page.wait_for_selector("button.tile")
+    cases = [
+        ("one", ["Klaus", "Jo", "Rosa (AI)"], {0: 120, 1: 263, 2: -40}, [1]),
+        ("tie", ["Klaus", "Jo", "Rosa (AI)", "Max"], {0: 98, 1: 98, 2: 98, 3: -50}, [0, 1, 2]),
+        # Names are at most 12 characters (games-service's MAX_NAME); wide letters, three of them tied.
+        ("long", ["WWWWWWWWWWWW", "Bartholomäus", "Maximilian A"], {0: 1250, 1: 40, 2: -230}, [0]),
+        ("long-tie", ["WWWWWWWWWWWW", "Bartholomäus", "Rosa (AI)", "MMMMMMMMMMMM"], {0: -1250, 1: -1250, 2: -1310, 3: -1250}, [0, 1, 3]),
+    ]
+    deg = {"south": 0, "west": 90, "north": 180, "east": -90}
+    for case, names, totals, winners in cases:
+        for front in ["south", "west", "north", "east"]:
+            page.evaluate(FINAL_BOARD, [front, names, {str(k): v for k, v in totals.items()}, winners])
+            r = page.evaluate(FINAL_READ)
+            final_text_check(r, f"final board {case}, facing {front}")
+            if f"rotate({deg[front]}deg)" not in r["transform"]:
+                problems.append(f"final board {case}, facing {front}: the corner panel's text is not turned ({r['transform']})")
+            bad = page.evaluate(OVERLAPS)
+            if bad:
+                problems.append(f"final board {case}, facing {front}: " + "; ".join(bad[:6]))
+            if front in ("south", "north") or case == "long-tie":
+                shot(page, f"board-final-{case}-facing-{front}")
+                page.locator("#sk-gallery .sk-info").screenshot(path=os.path.join(OUT, f"skat-board-final-{case}-facing-{front}-panel.png"))
     page.close()
 
 
@@ -834,6 +958,11 @@ def main():
                 browser.close()
                 print("\n".join(problems + errors) or "deck beside the board ok")
                 sys.exit(1 if problems or errors else 0)
+            final_gallery(browser)
+            if os.environ.get("SKAT_FINAL_ONLY"):  # only the made-up final boards (E-083)
+                browser.close()
+                print("\n".join(problems + errors) or "final boards ok")
+                sys.exit(1 if problems or errors else 0)
             board_gallery(browser)
             if os.environ.get("SKAT_GALLERY_ONLY"):  # only the board's layout, for working on it
                 browser.close()
@@ -1018,9 +1147,32 @@ def main():
             time.sleep(0.5)
             assert "The list after" not in board.locator(".sk-panel").inner_text(), "the final list came before its button"
             shot(board, "board-result-last")
+            last_info = board.locator(".sk-info").inner_text()
+            assert last_info.startswith("Hand 1 of 1"), last_info
             board.locator(".sk-go").click()
             wait(lambda: board.locator(".sk-panel h2").count() and board.locator(".sk-panel h2").inner_text() == "The list after 1 hand", 5, "the final list after the last result")
+            # The corner panel says who won the whole game while the list shows, not the last hand (E-083), turned
+            # to the board's facing like the list.
+            wait(lambda: board.locator(".sk-info").inner_text().startswith("Final result"), 5, "the corner panel to show the final result")
+            time.sleep(0.5)
+            r = board.evaluate(FINAL_READ)
+            final_text_check(r, "the real game's end")
+            assert r["text"] != last_info
+            panel_rot = board.locator(".sk-panel").evaluate("e => e.style.transform")
+            turn = panel_rot[panel_rot.index("rotate("):] if "rotate(" in panel_rot else "rotate(0deg)"
+            assert turn in r["transform"], f"the corner panel faces another way than the list: {r['transform']} / {panel_rot}"
+            seen["finalPanel"] = r["text"].replace("\n", " / ")
             shot(board, "board-final-list")
+            # The same board at device scale 2 (the board's page is at 1): Chromium's own capture, since Playwright's
+            # screenshot keeps the page's scale.
+            cdp = board.context.new_cdp_session(board)
+            cdp.send("Emulation.setDeviceMetricsOverride", {"width": 1920, "height": 1080, "deviceScaleFactor": 2, "mobile": False})
+            time.sleep(0.5)
+            png = cdp.send("Page.captureScreenshot", {"format": "png"})["data"]
+            with open(os.path.join(OUT, "skat-board-final-list-2x.png"), "wb") as f:
+                f.write(base64.b64decode(png))
+            cdp.send("Emulation.clearDeviceMetricsOverride")
+            cdp.detach()
             seen["final"] = True
             browser.close()
     finally:
