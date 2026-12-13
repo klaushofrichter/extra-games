@@ -38,7 +38,7 @@ describe("the board's colours", () => {
 describe("the inlet valves and the seat plates", () => {
   // A plate as the platform draws it (about 260 × 84 with two lines), its badge on the top edge near the right end
   // (22 px in, 18 px above, up to about 110 px wide and 22 px high), in the plate's own turned frame.
-  const PLATE = { w: 260, h: 84 }, BADGE = { w: 110, h: 22, right: 22, up: 18 };
+  const PLATE = { w: 260, h: 84 }, BADGE = { w: 130, h: 22, right: 22, up: 18 }; // with a team mark (E-092)
   /** The distance from a point to a rectangle given in a plate's frame. */
   function gap(pt: [number, number], at: { x: number; y: number; rot: number }, rect: { x0: number; y0: number; x1: number; y1: number }) {
     const a = (-at.rot * Math.PI) / 180;
@@ -89,7 +89,7 @@ describe("the status box (E-091)", () => {
   };
   const gapBox = (a: Box, b: Box) => Math.hypot(Math.max(b.x0 - a.x1, a.x0 - b.x1, 0), Math.max(b.y0 - a.y1, a.y0 - b.y1, 0));
   const gapPoint = (b: Box, [x, y]: number[]) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1));
-  const PLATE = { x0: -130, y0: -42, x1: 130, y1: 42 }, BADGE = { x0: 130 - 22 - 110, y0: -42 - 18, x1: 130 - 22, y1: -42 - 18 + 22 };
+  const PLATE = { x0: -130, y0: -42, x1: 130, y1: 42 }, BADGE = { x0: 130 - 22 - 130, y0: -42 - 18, x1: 130 - 22, y1: -42 - 18 + 22 };
   // The board's brass rim (a hexagon of circumradius 8.2 R turned 30°), sampled along its edges.
   const rim = (() => {
     const v = (hexPoints(R * 8.2) as string).split(" ").map((p) => p.split(",").map(Number)).map(([x, y]) => {

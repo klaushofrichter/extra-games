@@ -78,6 +78,8 @@ export interface State {
   mode: Mode;
   /** Teams of two (partners opposite) are on. */
   teams: boolean;
+  /** Teams were ticked, but the number of players is not 4, 6 or 8: everyone plays alone (E-092). */
+  teamsAsked: boolean;
   turnMs: number;
   /** Seats in playing order around the table. */
   order: number[];
@@ -107,6 +109,10 @@ export function tableOrder(seats: SeatInfo[]): number[] {
 
 /** Teams apply with 4, 6 or 8 players; partners sit opposite (half the table apart in playing order). */
 export const teamsApply = (n: number) => n >= 4 && n % 2 === 0;
+/** What the table is told when Teams is ticked with 1, 2, 3, 5 or 7 players (E-092). */
+export const TEAMS_OFF = "Teams need 4, 6 or 8 players: everyone plays alone";
+/** A team's mark, A to D, from its number. */
+export const teamMark = (team: number) => "ABCD"[team] ?? "?";
 
 /** A front's score: its length, doubled when sealed in the Boiler; a burst loses half (rounded down). */
 export function frontScore(f: Pick<Front, "len" | "status">): number {
@@ -331,6 +337,10 @@ function publicView(s: State) {
   return {
     mode: s.mode,
     teams: s.teams,
+    /** With teams, each seat's team mark (A to D); partners share theirs. */
+    teamMark: s.teams ? Object.fromEntries(s.order.map((x) => [x, teamMark(s.players[x].team)])) : {},
+    /** Teams ticked but not possible with this many players: the board and phones say so. */
+    notice: s.teamsAsked && !s.teams ? TEAMS_OFF : "",
     order: s.order,
     turn: s.turn,
     phase: s.phase,
@@ -356,6 +366,8 @@ function seatView(s: State, seat: number): SeatView {
     ...publicView(s),
     seat,
     hand: s.players[seat]?.hand ?? [],
+    /** With teams, this player's partner (public: who sits where and plays with whom). */
+    partner: s.teams && s.players[seat] ? (mates(s, seat).find((x) => x !== seat) ?? null) : null,
     myTurn,
     previews: myTurn ? previews(s, seat) : [],
   };
@@ -386,6 +398,7 @@ export default defineGame<State>({
     const s: State = {
       mode,
       teams,
+      teamsAsked: settings.teams === true,
       turnMs: Math.max(0, Number(settings.turnSeconds ?? 0)) * 1000,
       order,
       players,
@@ -482,7 +495,7 @@ export default defineGame<State>({
           ]
         : []),
     ].filter((a): a is GameAward => a !== null);
-    const columns = ["Player", ...(s.teams ? ["Team"] : []), "Points", "Pipe", "End"];
+    const columns = ["Player", ...(s.teams ? ["Team", "Team points"] : []), "Points", "Pipe", "End"];
     return {
       text,
       highlights: {
@@ -496,7 +509,7 @@ export default defineGame<State>({
       },
       table: {
         columns,
-        rows: ranking.map((x) => [name(x), ...(s.teams ? [sideScore(s, x)] : []), score(x), s.fronts[x].len, how[s.fronts[x].status]]),
+        rows: ranking.map((x) => [name(x), ...(s.teams ? [teamMark(s.players[x].team), sideScore(s, x)] : []), score(x), s.fronts[x].len, how[s.fronts[x].status]]),
       },
       awards,
     };

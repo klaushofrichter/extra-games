@@ -37,7 +37,7 @@ export function mount(root, ctx) {
         <g class="cp-fx"></g>
       </g>
     </svg>
-    <div class="cp-status"><b class="cp-what"></b><span class="cp-how"></span></div></div>`;
+    <div class="cp-status"><b class="cp-what"></b><span class="cp-how"></span><span class="cp-notice" hidden></span></div></div>`;
   const box = root.querySelector(".cp-root");
   const $ = (s) => root.querySelector(s);
   let view = null, info = null, gone = false, endPlayed = false, playing = false;
@@ -137,6 +137,9 @@ export function mount(root, ctx) {
     const t = v.phase === "over" ? (v.winners.length ? `${v.winners.map(name).join(" and ")} ${v.winners.length === 1 ? "wins" : "win"}` : "Game over") : `${name(v.turn)} places a fitting`;
     $(".cp-what").innerHTML = t;
     $(".cp-how").textContent = `${v.pile} ${v.pile === 1 ? "fitting" : "fittings"} in the pile · ${v.mode === "survival" ? "last front running wins" : "longest pipe wins · the Boiler doubles it"}${v.teams ? " · teams" : ""}`;
+    // Teams ticked with 2, 3, 5 or 7 players: said for the whole game (E-092).
+    $(".cp-notice").hidden = !v.notice;
+    $(".cp-notice").textContent = v.notice ? `${v.notice}.` : "";
     // Beside the board, as its reader sees it: placed and turned for the board's facing (E-091).
     const r = info?.rotation ?? 0;
     const [x, y] = STATUS.at[r] ?? STATUS.at[0];
@@ -157,10 +160,12 @@ export function mount(root, ctx) {
   const WORD = { vented: "Vented", burst: "Burst", sealed: "Boiler" };
   function badge(seat) {
     const v = view, f = v.fronts[seat];
-    if (v.phase === "over" && v.winners.includes(seat)) return `<span class="cp-badge won">${ICON.won}Winner</span>`;
+    // With teams, both partners' badges carry their team's mark, A to D, before the front's state (E-092).
+    const t = v.teams && v.teamMark?.[seat] ? `<b class="cp-team" data-team="${v.teamMark[seat]}">${v.teamMark[seat]}</b>` : "";
+    if (v.phase === "over" && v.winners.includes(seat)) return `<span class="cp-badge won">${t}${ICON.won}Winner</span>`;
     // Puffs of steam rise from a running front's badge (HTML elements, so that every browser animates them, E-091).
-    if (f.status === "running") return `<span class="cp-badge run" style="--c:${color(seat)}">${ICON.run}<i class="cp-puffs" aria-hidden="true"><b></b><b></b><b></b></i>${v.phase === "over" ? "Running" : "Steam"}</span>`;
-    return `<span class="cp-badge out ${f.status}">${ICON[f.status]}${WORD[f.status]}</span>`;
+    if (f.status === "running") return `<span class="cp-badge run" style="--c:${color(seat)}">${t}${ICON.run}<i class="cp-puffs" aria-hidden="true"><b></b><b></b><b></b></i>${v.phase === "over" ? "Running" : "Steam"}</span>`;
+    return `<span class="cp-badge out ${f.status}">${t}${ICON[f.status]}${WORD[f.status]}</span>`;
   }
   function plateText(seat) {
     const v = view, f = v.fronts[seat];
