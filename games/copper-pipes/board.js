@@ -6,7 +6,7 @@
 // gauge swings). The board's geometry stays as the table sees it (each inlet sits by its player); words turn to the
 // board's front. Reduced motion (the browser's setting) shortens every animation to a moment.
 import { esc, playerColor, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
-import { BOILER, CELLS, cellXY, fittingSVG, GAUGE, gaugeXY, hexPoints, inletXY, matchingFor, portXY, RANK, routePath, STATUS, STATUS_STARTER, VALVE, winnersText } from "/games/copper-pipes/assets/geometry.js";
+import { BOILER, CELLS, cellXY, fittingSVG, GAUGE, gaugeXY, hexPoints, inletXY, matchingFor, portXY, RANK, routePath, STATUS, STATUS_STARTER, VALVE, winnersText, drawSteps } from "/games/copper-pipes/assets/geometry.js";
 import { cue, loadSounds } from "/games/copper-pipes/assets/sounds.js";
 
 const CX = 960, CY = 540, R = 52;
@@ -168,7 +168,7 @@ export function mount(root, ctx) {
     const v = view;
     const name = (x) => esc(v.names[x] ?? "?");
     const starter = v.phase === "starter";
-    const t = v.phase === "over" ? winnersText(v.winners.map(name)) : starter ? "Who starts?" : drawing ? "Drawing who starts…" : `${name(v.turn)} places a fitting`;
+    const t = v.phase === "over" ? winnersText(v.winners.map(name)) : starter ? "Who starts?" : drawing || v.phase === "drawing" ? "Drawing who starts…" : `${name(v.turn)} places a fitting`;
     $(".cp-what").innerHTML = t;
     // Without the Boiler (E-094) nothing on the board speaks of it.
     const how = v.mode === "survival" ? "last front running wins" : v.boiler === false ? "longest pipe wins" : "longest pipe wins · the Boiler doubles it";
@@ -212,41 +212,6 @@ export function mount(root, ctx) {
     }
   });
 
-  /** A small random stream from the draw's seed (mulberry32): the light show's sequence, the same on every screen. */
-  function stream(seed) {
-    let a = seed >>> 0;
-    return () => {
-      a = (a + 0x6d2b79f5) >>> 0;
-      let t = a;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-  /**
-   * The light show for a Random start: the plates light up one after another in an order derived from the draw's seed,
-   * quick at first, slowing after about a second, and stopping on the player drawn within about another second; a
-   * tick for each light, a chime at the end. Its steps and their times (ms), for a table of `order`.
-   */
-  function drawSteps(draw, order) {
-    const rnd = stream(draw.seed);
-    const steps = [];
-    let at = 0, gap = 70, last = -1;
-    while (at < 1900) {
-      let seat;
-      do seat = order[Math.floor(rnd() * order.length)];
-      while (order.length > 1 && seat === last);
-      steps.push({ seat, at });
-      last = seat;
-      at += gap;
-      if (at > 1000) gap *= 1.28; // slowing down
-    }
-    // It ends on the player drawn (one more step when the last light was someone else).
-    if (steps.at(-1).seat !== draw.seat) steps.push({ seat: draw.seat, at });
-    else steps.at(-1).final = true;
-    steps.at(-1).final = true;
-    return steps;
-  }
   let drawing = false, drawShown = "";
   async function showDraw(draw) {
     const key = `${draw.seed}:${draw.seat}`;
@@ -588,7 +553,7 @@ export function mount(root, ctx) {
       // with AI players alone, who begin at once); every screen derives the same show from the state's seed.
       const started = events.find((e) => e.name === "started")?.data;
       const d = v.starter?.draw;
-      if (d && (started || (first && v.phase === "playing" && v.moveNo === 0))) showDraw(d);
+      if (d && (started || (first && (v.phase === "drawing" || (v.phase === "playing" && v.moveNo === 0))))) showDraw(d);
       if (move) pump();
       else if (!playing) {
         renderTrails();

@@ -163,3 +163,41 @@ export function fittingSVG(m, R, { plate = true, glow = {}, cls = "", fill = "" 
 export const listOf = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 /** Who won, as the board says it: "Bob (AI) wins", "Bob and Alice win", "Bob, Alice and Mike win" (E-094). */
 export const winnersText = (names) => (names.length ? `${listOf(names)} ${names.length === 1 ? "wins" : "win"}` : "Game over");
+
+// ---------- who starts (E-098, E-101): the light show of a random draw, the same on every board ----------
+
+/** A small random stream from the draw's seed (mulberry32): the light show's sequence, the same on every screen. */
+export function stream(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/**
+ * The light show for a Random start: the plates light up one after another in an order derived from the draw's seed,
+ * quick at first, slowing after about a second, and stopping on the player drawn within about another second; a
+ * tick for each light, a chime at the end. Its steps and their times (ms), for a table of `order`.
+ */
+export function drawSteps(draw, order) {
+  const rnd = stream(draw.seed);
+  const steps = [];
+  let at = 0, gap = 70, last = -1;
+  while (at < 1900) {
+    let seat;
+    do seat = order[Math.floor(rnd() * order.length)];
+    while (order.length > 1 && seat === last);
+    steps.push({ seat, at });
+    last = seat;
+    at += gap;
+    if (at > 1000) gap *= 1.28; // slowing down
+  }
+  // It ends on the player drawn (one more step when the last light was someone else).
+  if (steps.at(-1).seat !== draw.seat) steps.push({ seat: draw.seat, at });
+  else steps.at(-1).final = true;
+  steps.at(-1).final = true;
+  return steps;
+}

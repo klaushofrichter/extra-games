@@ -107,6 +107,8 @@ export function mount(root, ctx) {
     if (v.phase === "over") big = v.winners.includes(v.seat) ? (others.length ? `You and ${listOf(others)} win` : "You win!") : `${listOf(others)} ${others.length === 1 ? "wins" : "win"}`;
     // Who starts (E-098): chosen on the board only; the phone just says what the table has chosen so far.
     else if (v.phase === "starter") big = "Who starts?";
+    // The board is drawing who starts: the phone names nobody until the board's show has ended (E-101).
+    else if (v.phase === "drawing") big = "Drawing who starts…";
     else if (me.status !== "running") big = me.status === "sealed" ? "Sealed in the Boiler" : me.status === "vented" ? "Your front vented" : "Your front burst";
     else if (v.myTurn) big = "Your turn";
     else if (!v.hand.length) big = "No fittings left";
@@ -121,7 +123,8 @@ export function mount(root, ctx) {
     let words = "";
     if (v.myTurn && mine) words = `${say[mine.end](mine.path.length)}${pushed.map((m) => ` ${v.names[m.seat]} ${OTHER[m.end]}.`).join("")}`;
     else if (v.phase === "starter") words = `${v.starter?.pick != null ? `${v.starter.pick === v.seat ? "You start" : `${v.names[v.starter.pick] ?? "?"} starts`}` : "A random draw"}: the table chooses on the board (tap a player's plate there), then presses Start.`;
-    else if (me.status === "running" && v.phase === "playing") words = v.hand.length ? "Your fittings wait on the tray." : "Your turns pass until the game ends.";
+    else if (v.phase === "drawing") words = "The board draws who starts: watch the plates light up.";
+    else if (me.status === "running" && v.phase === "playing") words = v.hand.length ? "Your fittings wait on the tray." : v.pile === 0 ? "" : "Your turns pass until the game ends.";
     $(".cpd-say").textContent = words;
     // Teams ticked with 2, 3, 5 or 7 players: told once at the start (a toast), and in the status until everyone has
     // placed a fitting (E-092).
@@ -134,9 +137,11 @@ export function mount(root, ctx) {
     $(".cpd-say").className = `cpd-say ${v.myTurn && mine ? mine.end : ""}`;
     // Fewer fittings than the hand size while still in play: the pile is empty, which is a rule (E-094), so say so.
     const size = v.handSize ?? 3;
-    const short = v.phase === "playing" && me.status === "running" && v.pile === 0 && v.hand.length > 0 && v.hand.length < size;
+    // With no fitting at all the same is said (E-101): the turns pass until fittings come back.
+    const short = v.phase === "playing" && me.status === "running" && v.pile === 0 && v.hand.length < size;
+    const holding = v.hand.length === 0 ? "no fitting" : v.hand.length === 1 ? "one fitting" : "two fittings";
     $(".cpd-pile").hidden = !short;
-    $(".cpd-pile").textContent = short ? `The pile is empty: you hold ${v.hand.length === 1 ? "one fitting" : "two fittings"}, not ${size}, until a front goes out and its fittings go back to the pile.` : "";
+    $(".cpd-pile").textContent = short ? `The pile is empty: you hold ${holding}, not ${size}, until a front goes out and its fittings go back to the pile.${v.hand.length ? "" : " Your turns pass meanwhile."}` : "";
 
     // The whole board, moved and turned so that your front (or the middle you chose) is in the middle.
     let cells = "", tiles = "";
@@ -184,7 +189,15 @@ export function mount(root, ctx) {
     const tray = v.hand
       .map((id) => `<button type="button" class="cpd-fit${id === picked ? " on" : ""}" data-id="${id}" aria-label="Fitting, turned ${rotOf(id)} times"><svg viewBox="-46 -46 92 92"><g transform="rotate(${mapTurn()})"><g class="cpd-spin" style="${spin(id)}">${fittingSVG(matchingFor(id, 0), 42)}</g></g></svg></button>`)
       .join("");
-    $(".cpd-tray").innerHTML = tray || `<div class="cpd-empty">${me.status === "running" && v.phase === "playing" ? "No fittings left" : "—"}</div>`;
+    // No fitting to show: one short line in place of the tray (E-101), so the map gets the room. A front out of play says
+    // how it ended and its points (in Last front running, after how many moves); a running front at the end its points.
+    const out = me.status !== "running" || v.phase === "over";
+    const ENDED = { sealed: "Sealed in the Boiler", vented: "Vented at the rim", burst: "Burst", running: "Still running at the end" };
+    const moves = (n) => `${n} move${n === 1 ? "" : "s"}`;
+    const line = v.mode === "survival" && v.order.length > 1 && me.status !== "running" ? `${ENDED[me.status]}: out after ${moves(me.outAt ?? v.moveNo)}` : `${ENDED[me.status]}: ${pts(v.scores[v.seat])}`;
+    $(".cpd-tray").classList.toggle("line", !tray);
+    $(".cpd").classList.toggle("cpd-out", out && !tray);
+    $(".cpd-tray").innerHTML = tray || `<div class="cpd-empty">${out ? esc(line) : me.status === "running" && v.phase === "playing" ? "No fittings left" : ""}</div>`;
     $(".cpd-place").disabled = !(v.myTurn && picked !== null && !sending);
     $(".cpd-left").disabled = $(".cpd-right").disabled = picked === null || !v.myTurn;
     $(".cpd-actions").hidden = !v.myTurn;

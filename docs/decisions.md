@@ -2097,3 +2097,35 @@ Records are history: an older record is not edited when a newer one changes it. 
   the values "3" and "2" (default "3"); the rules read it with `handSizeOf` as before, so a table that remembered the
   old whole number still starts with it (tested). No games-service change; the screenshots and the video are not
   retaken for it.
+- **E-101 · 2026-12-13 · Klaus** — **Copper Pipes: the phones learn who starts only after the board's draw, and a
+  front that is out gets one line, not an empty tray.** From a recording of a game: about 1 s after Start, while the
+  board still said "Drawing who starts…" and the plates were lighting up, Klaus's phone already said "Paul (AI) is
+  placing"; and after his front was sealed in the Boiler the phone showed a large empty gold box with "—" in it.
+  *Implementation (Claude):*
+  - *Why the phone knew:* Start is a timer step (E-098), and the platform holds back from the phones only what an AI
+    player's move caused until the board has shown it (games-service D-143); so the phones had the drawn player at
+    once, while the board played its 2 s show. games-service D-396 (on its `main`, not yet in the pinned release)
+    holds a game's clock after an AI player's move, not after a timer step, so it does not cover this either.
+  - *The rules hold the turn:* a Random draw started from the board goes to a new phase, `drawing`, for
+    `DRAW_SHOW_MS` (2.6 s; the timer `go`), then to `playing`. Meanwhile nobody may place ("Wait: the board is drawing
+    who starts"; the state unchanged), the seats' views name nobody (`turn` -1, no draw; the board's view keeps the
+    draw for its show), so the phones say "Drawing who starts…" and AI players answer nothing; the turn timer, and so
+    the pressure gauge, starts at `go`, and the first move is timed from it. Chosen over phones counting the show's
+    length themselves: one place decides, it also keeps AI players and a person drawn from placing early, and a phone
+    needs no clock. The show (`drawSteps`, moved to `assets/geometry.js`) ends by 2.3 s for every seed and table, as a
+    test checks, so the 2.6 s cover it. A picked player needs no show and starts at once, as before; so do AI players
+    alone and a table whose last person was exchanged for an AI player (no phone to keep it from; the AI players wait
+    for the board's show through `whenIdle`, D-141).
+  - *The tray of a front that is out:* one short brass line in place of the tray, in the phone's words: "Sealed in the
+    Boiler: 38 points", "Vented at the rim: 19 points", "Burst: 12 points"; in Last front running "Vented at the rim:
+    out after 23 moves" (the move it went out in); at the end a front still running "Still running at the end: 30
+    points". The map may then grow to 55 % of the screen's height (40 % with a tray). A running player with an empty
+    hand while the pile is empty keeps "No fittings left" in the tray, and the pile line under the map now says it for
+    an empty hand too ("The pile is empty: you hold no fitting, not 3, until a front goes out and its fittings go back
+    to the pile. Your turns pass meanwhile.").
+  - *Checks:* `tests/copper-pipes-starter.test.ts`: during the draw no seat's view names the player, nobody may place,
+    AI players answer nothing, the next timer is `go` and the turn time starts after it; a pick starts at once; the
+    show ends on the player drawn inside 2.6 s for every seed at 2, 4 and 8 players; the first move is timed from the
+    end of the show. The browser check: 0.8 s after Start every one of eight phones says "Drawing who starts" and names
+    nobody, and none may place; the show (recorded light by light) ends on the player whose phone then gets the turn;
+    a phone whose front went out during the game shows one line of at most 60 px matching those words.

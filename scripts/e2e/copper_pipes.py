@@ -45,7 +45,7 @@ Checks on the way:
 Starts its own Table Host from .games-service with GAMES_DIR pointing at this repo's games/.
   python3 scripts/e2e/copper_pipes.py out/        (E2E_BOARD_SCALE=2 takes the board's screenshots at twice the size)
 """
-import os, sys, time
+import os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -163,6 +163,19 @@ def ink_contrast(png, box, ink=(0x1b, 0x14, 0x07)):
     ls = sorted(lum(rows[y][x]) for y in range(int(y0 + h * 0.25), int(y1 - h * 0.25)) for x in range(int(x0 + 16), int(x1 - 16)))
     bg = ls[len(ls) // 2]
     return (bg + 0.05) / (lum(ink) + 0.05)
+
+
+OUT_LINE = re.compile(r"^(Sealed in the Boiler|Vented at the rim|Burst): \d+ points?$")
+
+
+def check_out_line(d):
+    """A phone whose front is out: its tray is one short line, how the front ended and its points (E-101)."""
+    line = d.inner_text(".cpd-tray").strip()
+    print(f"{d.label} out during the game: {line!r}")
+    assert d.locator(".cpd-tray.line").count() == 1 and d.locator(".cpd-fit").count() == 0, f"{d.label}'s tray: {line!r}"
+    assert OUT_LINE.match(line), f"{d.label}'s tray says {line!r}"
+    h = d.evaluate("document.querySelector('.cpd-tray').getBoundingClientRect().height")
+    assert h <= 60, f"{d.label}'s tray is {h} px high for one line"
 
 
 def plate_of(board, name):
@@ -469,6 +482,7 @@ def main():
 
             # The rest of the game: people play by the preview; AI players on their own.
             mid = False
+            out_shot = set()
             end = time.time() + 600
             while time.time() < end:
                 st = a("GET", "/state")
@@ -480,6 +494,12 @@ def main():
                         acted = True
                         time.sleep(0.3)
                         break
+                # A front out while the game goes on: its phone's tray is one line (E-101).
+                for d in decks:
+                    if d.label not in out_shot and d.locator(".cpd-tray.line").count() and d.locator(".cpd-big").count() and "win" not in d.inner_text(".cpd-big"):
+                        out_shot.add(d.label)
+                        shot(d, f"deck-out-{d.label}")
+                        check_out_line(d)
                 if not mid and board.locator(".cp-tiles > g").count() >= 16:
                     mid = True
                     time.sleep(1.0)
@@ -611,8 +631,22 @@ def gauge_part():
             # Who starts: left on Random, Start plays the light show, which ends on the player the table drew (E-098).
             wait(lambda: board.locator(".cp-start:not([hidden])").count() == 1, 10, "Start on the board")
             assert board.locator(".cp-gauge:not([hidden])").count() == 0, "no gauge before the start"
+            # Every light of the show, as the board lights it (recorded in the page from before Start).
+            board.evaluate("""() => { window.__lit = []; const r = document.querySelector('.cp-root');
+              new MutationObserver(() => { const v = r.dataset.lit; if (v !== undefined && window.__lit.at(-1) !== v) window.__lit.push(v); })
+                .observe(r, { attributes: true, attributeFilter: ['data-lit'] }); }""")
             board.locator(".cp-start").click()
-            seq, chosen = watch_draw(board)
+            # While the board's show runs, the phones say the draw is running and name nobody (E-101).
+            time.sleep(0.8)
+            assert "Drawing who starts" in board.inner_text(".cp-status"), board.inner_text(".cp-status")
+            for d in decks:
+                words = d.inner_text(".cpd-status")
+                assert "Drawing who starts" in words, f"{d.label} during the draw: {words}"
+                assert not any(n in words for n in names), f"{d.label}'s phone names someone during the draw: {words}"
+                assert d.locator(".cpd-status.go").count() == 0, f"{d.label} may place during the draw"
+            G.shot(decks[0], "phone-during-draw")
+            _, chosen = watch_draw(board)
+            seq = board.evaluate("window.__lit")
             G.shot(board, "drawn")
             first_phone = next((d for d in decks if d.locator(".cpd-status.go").count()), None)
             wait(lambda: any(d.locator(".cpd-status.go").count() for d in decks), 10, "the drawn player's turn")
@@ -655,8 +689,21 @@ def gauge_part():
             # The gauge sits right of its plate as the plate reads (checked through the gauge's turn = the plate's).
             # Now the phones play it out, quickly; the ranking for eight at the end.
             end = time.time() + 600
+            outs = set()
             while time.time() < end and G.a("GET", "/state")["phase"] != "finished":
                 acted = False
+                for d in decks:
+                    if d.label not in outs and d.locator(".cpd-tray.line").count() and "No fittings" not in d.inner_text(".cpd-tray"):
+                        try:
+                            if G.a("GET", "/state")["phase"] != "finished" and "win" not in d.inner_text(".cpd-big"):
+                                outs.add(d.label)
+                                check_out_line(d)
+                                if len(outs) == 1:
+                                    G.shot(d, "phone-out")
+                        except AssertionError:
+                            raise
+                        except Exception:
+                            pass
                 for d in decks:
                     if d.locator(".cpd-status.go").count():
                         # Place the fitting picked first, at once (the turn may still run out meanwhile: then the
@@ -670,6 +717,7 @@ def gauge_part():
                 if not acted:
                     time.sleep(0.2)
             assert G.a("GET", "/state")["phase"] == "finished"
+            assert outs, "no phone seen with its front out during the game"
             try:
                 # People placing at once outrun the board's animations: it shows the last moves after the game ended.
                 wait(lambda: board.evaluate(RANKING)["shown"], 180, "the ranking for eight")

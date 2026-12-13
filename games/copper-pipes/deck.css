@@ -55,6 +55,10 @@
 .cpd-fit.on { border-color: #ffd27a; background: rgba(20, 12, 6, .7); box-shadow: 0 0 14px rgba(255, 210, 122, .5); }
 .cpd-fit svg { width: 100%; height: 100%; pointer-events: none; }
 .cpd-empty { align-self: center; color: #2a1c0c; font-weight: 700; }
+/* No fitting to show (E-101): the tray is one short brass line, and the map takes the room. */
+.cpd-tray.line { min-height: 0; padding: 8px 14px; border-radius: 12px; }
+.cpd-tray.line .cpd-empty { font-size: 16px; text-align: center; }
+.cpd.cpd-out .cpd-map { max-height: 55vh; }
 .cpd-actions { display: grid; grid-template-columns: 64px 1fr 64px; gap: 10px; }
 .cpd-actions button { min-height: 52px; font-size: 22px; }
 @media (prefers-reduced-motion: reduce) { .cpd-route { animation: none; } .cpd-spin { transition: none; } }
