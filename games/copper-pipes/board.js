@@ -8,6 +8,7 @@
 import { esc, playerColor, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
 import { BOILER, CELLS, cellXY, fittingSVG, GAUGE, gaugeXY, hexPoints, inletXY, matchingFor, portXY, RANK, routePath, STATUS, STATUS_STARTER, VALVE, winnersText, drawSteps } from "/games/copper-pipes/assets/geometry.js";
 import { cue, hiss, loadSounds } from "/games/copper-pipes/assets/sounds.js";
+import { copperPattern, DEFS as INSTR_DEFS, feedSVG, joinFor, labelStep, LEVER, leverSVG, leverY, linkScalesSVG, linkThermoSVG, pileStart, rowsOf, scaleFor, scalesLayout, scalesSVG, thermoLayout, thermoSVG, UNION } from "/games/copper-pipes/assets/instruments.js";
 
 const CX = 960, CY = 540, R = 52;
 const ENDS = { vented: "vented", burst: "burst", sealed: "in the Boiler", running: "" };
@@ -80,6 +81,7 @@ export function mount(root, ctx) {
         <g class="cp-fx"></g>
       </g>
     </svg>
+    <svg class="cp-instr-svg" viewBox="0 0 1920 1080" aria-hidden="true"><defs>${INSTR_DEFS}${copperPattern(asset("copper.webp"))}</defs><g class="cpi" hidden></g></svg>
     <div class="cp-status"><b class="cp-what"></b><span class="cp-how"></span><span class="cp-notice" hidden></span><button type="button" class="cp-start" hidden>Start</button></div>
     <div class="cp-rank" hidden><b>Ranking</b><ol></ol></div>
     <div class="cp-gauge" hidden aria-hidden="true">${gaugeSVG(asset)}</div></div>`;
@@ -460,6 +462,161 @@ export function mount(root, ctx) {
     $(".cp-win").innerHTML = s;
   }
 
+  // ---------- the instruments (E-107) ----------
+  // East of the hex, fed by one pipe from its south-east rim: the player scales (a tube per player or team, in table
+  // order) or the pile thermometer; a tap switches them (the board's own display state, no intent). With one player
+  // both stand side by side. Values glide to their new level (0.7 s, ease-out, the dial counting along) once a move has
+  // been shown, and whenIdle waits for it; lamps fade; the switch cross-fades. Not on a board turned east or west.
+  let instrShow = "scales", instrKey = "", instrL = null, instrT = null, seenMax = 0;
+  let cur = null, tw = null;
+  const TWEEN_MS = 700;
+  const ease = (k) => 1 - (1 - k) ** 3;
+  function instrValves() {
+    return view.order.map((seat) => {
+      const fr = view.fronts[seat], first = fr.trail[0];
+      const [x, y] = inletXY(first ? first[0] : fr.cell, first ? first[1] : fr.side, R);
+      return [CX + x, CY + y];
+    });
+  }
+  function buildInstr(rows, solo) {
+    const g = $(".cpi");
+    const teams = !!view.teams;
+    const L = scalesLayout(rows.length, { teams, solo }), T = thermoLayout({ solo });
+    const join = joinFor(instrValves());
+    let s = solo ? feedSVG(join, T.bx - 24, { union: false }) : feedSVG(join, UNION.x1);
+    s += `<g class="cpi-scales">${solo ? "" : linkScalesSVG(L, UNION.x1)}${scalesSVG(L, rows)}</g>`;
+    // With one player the pipe goes on from the bulb, behind the case, to the scales' foot.
+    s += `<g class="cpi-thermo">${solo ? linkScalesSVG(L, T.bx + 24) : linkThermoSVG(T, UNION.x1)}${thermoSVG(T, pileStart(view))}</g>`;
+    if (!solo) s += `<g class="cpi-leverplate">${leverSVG()}</g>`;
+    g.innerHTML = s;
+    g.dataset.join = join.map((v) => v.toFixed(1)).join(",");
+    instrL = L;
+    instrT = T;
+    cur = null;
+  }
+  /** Draws the instruments at `st` ({ vals, max, pile }): liquid levels, dials, the scale, the mercury. */
+  function applyInstr(st) {
+    const g = $(".cpi"), L = instrL, T = instrT;
+    if (!L) return;
+    const len = L.tx1 - L.tx0 - 8;
+    const tubes = g.querySelectorAll(".cpi-tube");
+    tubes.forEach((t, i) => {
+      const v = Math.max(0, st.vals[i] ?? 0);
+      t.querySelector(".cpi-level").setAttribute("width", (Math.min(1, v / st.max) * len).toFixed(1));
+      const n = String(Math.round(v));
+      const num = t.querySelector(".cpi-num");
+      if (num.textContent !== n) num.textContent = n;
+    });
+    // The scale: numbers on the frame's band, ticks under every tube (redrawn only when the scale changes).
+    const mk = `${st.max.toFixed(2)}:${info?.rotation ?? 0}`;
+    if (g.dataset.max !== mk) {
+      g.dataset.max = mk;
+      g.dataset.full = String(Math.round(st.max));
+      const sx = (v) => L.tx0 + 4 + (len * v) / st.max;
+      const lab = labelStep(st.max, len);
+      const turned = (info?.rotation ?? 0) === 180;
+      let labels = "";
+      for (let v = 0; v <= st.max + 1e-6; v += lab) {
+        const x = sx(v), y = L.top + 17;
+        labels += `<text class="cpi-tick" x="${x.toFixed(1)}" y="${y}" text-anchor="middle"${turned ? ` transform="rotate(180 ${x.toFixed(1)} ${(y - 4.2).toFixed(1)})"` : ""}>${v}</text>`;
+      }
+      g.querySelector(".cpi-labels").innerHTML = labels;
+      const every = [1, 2, 5, 10].find((k) => (len * k) / st.max >= 3) ?? 10;
+      let d = "", dm = "";
+      for (let v = 0; v <= st.max + 1e-6; v += every) {
+        const x = sx(v).toFixed(1);
+        if (v % lab === 0) dm += `M${x} 0v7`;
+        else d += `M${x} 0v${v % (every * 5) === 0 ? 5 : 3}`;
+      }
+      for (const t of g.querySelectorAll(".cpi-ticks")) t.innerHTML = `<g transform="translate(0 ${t.dataset.y})"><path d="${d}" stroke="#3a2408" stroke-width=".8"/><path d="${dm}" stroke="#3a2408" stroke-width="1.4"/></g>`;
+    }
+    // The mercury, to the fittings in the pile.
+    const pmax = pileStart(view);
+    const vy = T.tubeBot - ((T.tubeBot - T.tubeTop) * Math.max(0, Math.min(pmax, st.pile))) / pmax;
+    const m = g.querySelector(".cpi-merc");
+    m.setAttribute("y", vy.toFixed(1));
+    m.setAttribute("height", (T.tubeBot - vy + 26).toFixed(1));
+    g.querySelector(".cpi-ptr").setAttribute("transform", `translate(0 ${vy.toFixed(1)})`);
+    const pn = String(Math.round(st.pile));
+    const pt = g.querySelector(".cpi-pile-n");
+    if (pt.textContent !== pn) pt.textContent = pn;
+  }
+  function stepInstr(now) {
+    if (!tw) return;
+    const k = gone ? 1 : Math.min(1, (now - tw.t0) / TWEEN_MS), e = ease(k);
+    const a = tw.from, b = tw.to;
+    cur = { vals: b.vals.map((v, i) => (a.vals[i] ?? 0) + (v - (a.vals[i] ?? 0)) * e), max: a.max + (b.max - a.max) * e, pile: a.pile + (b.pile - a.pile) * e };
+    applyInstr(cur);
+    if (k < 1) requestAnimationFrame(stepInstr);
+    else {
+      cur = b;
+      tw = null;
+      anims--;
+    }
+  }
+  function instrTo(target) {
+    const same = cur && cur.max === target.max && cur.pile === target.pile && cur.vals.length === target.vals.length && cur.vals.every((v, i) => v === target.vals[i]);
+    if (tw && tw.to.max === target.max && tw.to.pile === target.pile && tw.to.vals.every((v, i) => v === target.vals[i])) return;
+    if (same && !tw) return;
+    if (!cur || reduced() || gone) {
+      if (tw) (tw = null), anims--;
+      cur = target;
+      return applyInstr(cur);
+    }
+    if (!tw) {
+      anims++;
+      requestAnimationFrame(stepInstr);
+    }
+    tw = { from: { ...cur, vals: [...cur.vals] }, to: target, t0: performance.now() };
+  }
+  function renderInstr() {
+    const g = $(".cpi");
+    const rot = info?.rotation ?? 0;
+    // An SVG element: its hidden attribute, not an HTML element's property.
+    g.toggleAttribute("hidden", Math.abs(rot) === 90 || !view.order.length);
+    if (g.hasAttribute("hidden")) return;
+    const solo = view.order.length === 1;
+    const rows = rowsOf(view, color);
+    const key = [rows.length, !!view.teams, solo, rows.map((r) => r.colors.join("+") + r.mark).join(","), joinFor(instrValves()).join(","), pileStart(view)].join("|");
+    if (key !== instrKey) {
+      instrKey = key;
+      buildInstr(rows, solo);
+      delete g.dataset.max;
+    }
+    g.dataset.show = solo ? "both" : instrShow;
+    g.dataset.facing = String(rot);
+    // Text turns in place on a board facing north; nothing else moves.
+    for (const t of g.querySelectorAll(".cp-t")) {
+      if (rot === 180) t.setAttribute("transform", `rotate(180 ${t.dataset.cx} ${t.dataset.cy})`);
+      else t.removeAttribute("transform");
+    }
+    g.querySelector(".cpi-unit").textContent = view.mode === "survival" ? "PIPE" : "PTS";
+    g.querySelectorAll(".cpi-tube").forEach((t, i) => {
+      const r = rows[i];
+      t.dataset.value = String(r.value);
+      t.dataset.names = r.seats.map((x) => view.names[x] ?? "?").join(" & ");
+      t.dataset.lit = r.lit ? "1" : "0";
+      t.querySelector(".cpi-lamp").style.opacity = r.lit ? "1" : "0";
+      t.querySelector(".cpi-crack").setAttribute("opacity", r.burst ? ".85" : "0");
+    });
+    g.dataset.pile = String(view.pile);
+    const lp = g.querySelector(".cpi-leverplate");
+    if (lp) {
+      lp.style.transform = `translate(${LEVER.cx}px, ${leverY(instrShow, rows.length, !!view.teams)}px)`;
+      lp.querySelector(".cpi-lever").style.transform = `rotate(${instrShow === "scales" ? 32 : -32}deg)`;
+      lp.querySelector(".cpi-w-pile").style.opacity = instrShow === "thermo" ? "1" : ".55";
+      lp.querySelector(".cpi-w-players").style.opacity = instrShow === "scales" ? "1" : ".55";
+    }
+    seenMax = Math.max(seenMax, ...rows.map((r) => r.value));
+    instrTo({ vals: rows.map((r) => r.value), max: scaleFor(view, seenMax), pile: view.pile });
+  }
+  // A tap anywhere on the instrument switches it (not with one player, where both show).
+  $(".cpi").addEventListener("click", () => {
+    if (!view || view.order.length === 1) return;
+    instrShow = instrShow === "scales" ? "thermo" : "scales";
+    renderInstr();
+  });
+
   function draw() {
     seatPlates(box, info, (seat) => (view.fronts[seat] ? plateText(seat) : ""), { active: view.phase === "playing" && !drawing ? view.turn : null });
     renderGrid();
@@ -469,6 +626,7 @@ export function mount(root, ctx) {
     renderStatus();
     renderWin();
     renderRank();
+    if (!playing && !queue.length) renderInstr();
     gauge();
   }
 
@@ -579,6 +737,7 @@ export function mount(root, ctx) {
         renderFronts();
         renderWin();
         renderRank();
+        renderInstr();
         ending();
       }
     }

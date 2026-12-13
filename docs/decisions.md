@@ -32,6 +32,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-080 | E-081 | The apt retry of the browser's system packages: dpkg's lock waited for 2 minutes, not 5; dpkg finishes an ended try's work before a retry; no wait after the last try; a 20-minute step |
 | E-086 | E-094 | Copper Pipes: a tie for the highest score is a shared win (no longer to who stayed in play longer) |
 | E-090, E-091 | E-094 | Copper Pipes: the phone's Refocus and Whole board buttons give way to a tap on the map; one finger pans too; the status box moved right |
+| E-091, E-094 | E-107 | Copper Pipes: facing north the status box, its starter version and the ranking stay on the west side, turned in place, no longer mirrored to the east |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -2211,3 +2212,94 @@ Records are history: an older record is not edited when a newer one changes it. 
   recorded game: the game moves too slowly; where it is the AI players' own thinking time, make it 30% shorter.
   `aiThinkMs` (E-104) now waits 0.35 to 1.05 s (was 0.5 to 1.5 s), still from the move number and the seat. The board's
   animations are unchanged.
+- **E-107 · 2026-12-13 · Klaus** — **Copper Pipes: instruments beside the hex, the player scales and the pile
+  thermometer; nothing switches sides facing north.** Klaus approved the design (round 3, with the mockups and
+  clearance checks) and added five points, each binding: the tubes don't reorder at the end; the scale's maximum
+  from simulations; animated tubes, lamps, mercury and switch; wider margins above and below the tubes; a box that fits
+  the number of tubes. Boards turned east or west (remote boards only) get no instrument, as recommended.
+  *Implementation (Claude):*
+  - *Place and pipe:* east of the hex, between it and the east seat plate (`assets/instruments.js`, in the board's
+    pixels). One copper pipe joins the hex's south-east rim with a bolted flange midway between the rim ports at 33.7°
+    and 40.9° (no table has an inlet at the first, only 7 players at the second); when an inlet valve is within 36 px
+    of that join (7 players) it moves one port gap up, between 26.3° and 33.7° (`joinFor`, from the table's own
+    valves). A stub runs out along the rim's normal to an elbow, then level at y 776 through a brass union to the
+    instrument; the union and the pipe stay when the instrument switches.
+  - *Player scales* (shown first): a glass tube per player, in table order, top to bottom, never reordered (also not at
+    the end); a header pipe on the left feeds every tube; a colour valve wheel, then the tube, an amber pilot lamp and
+    an enamel dial with the number; no names. They show the view's `scores` (`frontScore`) in *Longest pipe*, with
+    teams `sideScores`; in *Last front running* the pipe length `fronts[seat].len` (with teams the partners' lengths
+    added). PTS or PIPE on the band. A burst front's tube shows a crack. Liquid: the player's `playerColor` mixed 40 %
+    towards dark brass #4a3820, no glow.
+  - *Lamps:* lit while `phase !== "over" && fronts[seat].status === "running" && handCounts[seat] > 0`; a team's while
+    either partner's is; all dark at the end. Everything comes from the public view; the rules and views are
+    unchanged (hand counts, scores and team scores were already public).
+  - *Teams:* one taller tube per team (34 px), two horizontal layers in the partners' muted colours (the first partner
+    in table order above), filled to the team's points; the team's letter on a dark chip instead of the wheel; one lamp.
+  - *The box fits the tubes:* 24 px tubes with 26 px between one tube's tick strip and the next tube (teams 34 and
+    28), and 1.5 of those gaps (39 px; teams 42) between the top tube and the bottom tube's ticks and the panel's edge,
+    more than a tube's height (the mockup had about 7). The frame is centred on the hex's middle line and grows with
+    the tubes: 149 px high for one tube, 211, 273, 335, 397, 459, 521 and 583 px for 2 to 8; 239, 313 and 387 px for
+    2, 3 and 4 teams. When the pipe's level run is below the frame (up to 6 tubes), it runs on under it and rises into
+    the frame's foot, into the header.
+  - *Pile thermometer:* a brass case with a mercury column for the view's `pile` (fittings in the pile; hands not
+    counted), against the pile after the first deal, 60 − players × hand size; the number on a dial by the bulb, which
+    sits on the pipe. On its crown the cast copper "PILE" sign: the Higgsfield cast-copper texture of round 3
+    (`assets/copper.webp`, 384 × 256, 26 KB, made from the mockup's `copper.jpg`), our own SVG letters in relief with
+    verdigris, bolted, on two copper straps.
+  - *The tap:* anywhere on the instrument switches scales and thermometer, the board's own display state (no intent,
+    nothing sent); the brass PILE · PLAYERS plate under the instrument slides with it and its lever flips. *One
+    player:* the thermometer and the player's tube side by side (the tube box on the right, without the colour wheel),
+    no lever, a tap does nothing.
+  - *The scale's maximum* (Klaus's question): `scripts/pipes-scale.ts` (`npm run sim:scale`) plays 2000 games per line
+    with a mix of levels and characters and reads the highest value the scales show, at the end and at its peak during
+    play (a burst halves a score); the peaks were the end values in every percentile. 95th / 99th percentile / maximum:
+    - *Longest pipe, Boiler on*, the highest score: 1 player 92 / 108 / 220; 2 players 96 / 124 / 174; 3: 92 / 112 /
+      146; 4: 88 / 112 / 146; 5: 84 / 104 / 170; 6: 84 / 104 / 132; 7: 68 / 88 / 110; 8: 64 / 82 / 102 (means 64, 65,
+      62, 58, 53, 51, 44, 41).
+    - *Boiler off*: 1: 122 / 128 / 135; 2: 86 / 96 / 106; 3: 68 / 79 / 94; 4: 57 / 66 / 78; 5: 49 / 58 / 72; 6: 41 /
+      48 / 72; 7: 38 / 45 / 55; 8: 35 / 41 / 50.
+    - *Teams*, the highest team score, Boiler on: 4 players 122 / 146 / 184; 6: 112 / 132 / 158; 8: 83 / 95 / 128; off:
+      84 / 92 / 111; 64 / 71 / 82; 54 / 60 / 69.
+    - *Last front running*, the longest pipe: 2: 51 / 56 / 69; 3: 44 / 49 / 57; 4: 38 / 44 / 66; 5: 34 / 38 / 46;
+      6: 31 / 35 / 48; 7: 29 / 33 / 39; 8: 28 / 32 / 41.
+    **Chosen: a fixed scale per mode and number of sides**, the 99th percentile rounded up to 10 (`SCALE`): with the
+    Boiler 110, 130, 120, 120, 110, 110, 90, 90 for 1 to 8 players; without 130, 100, 80, 70, 60, 50, 50, 50; teams 150,
+    140, 100 (2, 3, 4 teams), without the Boiler 100, 80, 60; Last front running 60, 60, 50, 50, 40, 40, 40, 40 (teams
+    twice that). A value beyond it steps the scale up by 20, animated, until it fits, and it never shrinks. So about
+    one game in a hundred rescales, mostly once; a scale growing 20 → 40 → 60 … would rescale two to four times in
+    nearly every game (the median top score is 40 to 65). Readable: at the end the leader's tube is about half full on
+    average (41 of 90 at 8 players, 65 of 130 at 2). The numbers on the band are every 10, 20, 25 or 50, at least 34 px
+    apart. Hands of 2 were not simulated; the step-up covers them.
+  - *Animation:* once the board has shown a move (steam, vents, bursts), the levels glide to their new values in
+    0.7 s with an ease-out (cubic), and each dial counts along with its level, up or down (a burst halves); a
+    rescale glides with them (the band's numbers and the ticks move); the mercury glides the same way. The board counts
+    the glide as a running animation, so `whenIdle` (and so the next AI move, and Awards and Results) waits for it.
+    Lamps fade on and off in 0.5 s (CSS); the switch cross-fades the instruments in 0.4 s while the lever plate slides
+    and the lever flips. The browser's reduced motion: levels, dials and the mercury jump, nothing fades. Sounds are
+    untouched.
+  - *Facing north: nothing switches sides* (replaces the mirroring of E-091 and E-094): `STATUS.at[180]`,
+    `STATUS_STARTER.at[180]` and `RANK.at[180]` are their places facing south, still turned 180° in place, so they
+    stay on the west side, and the instrument stays east. Only text turns, in place: the status box and ranking as
+    wholes, the dials' numbers, the scale's numbers and PTS, the thermometer's numbers, the PILE letters and the lever
+    plate. The tubes keep their order on the screen (for the north players they fill from their right). `gaugeXY`
+    now avoids the one status place.
+  - *Tests:* `tests/copper-pipes-board.test.ts` keeps every part of the instruments (frame or case, sign, lever plate
+    in both places, the pipe's runs) 6 px from the hex's rim, every seat plate and badge in every layout, the turn
+    gauges and their mounts for plates 240 to 300 px wide, the inlet valves, the Awards and Results button, the status
+    box (also choosing who starts), the ranking and the frame's ornaments, for 1 to 8 players alone and in teams and
+    every count of south players; the join 36 px from every valve and the stub clear of them; the box centred and
+    growing with the tubes, with the margins; the rows (table order, values, lamps, teams' layers); the scale. The
+    browser check `scripts/e2e/copper_pipes_instruments.py` (shard 2): a gallery of made-up views at 1 to 8 players
+    and 2 to 4 teams facing south and north (one tube per side in order, clear of plates, badges, cells, valves and the
+    status box; text turned facing north and nothing moved; layers and letters with teams; side by side with one
+    player), a value gliding (the dial passing the values between, whenIdle waiting for it), a burst falling back,
+    a lamp fading out, a rescale that does not shrink back, every lamp dark at the end, the tap's cross-fade to the
+    thermometer and back, PIPE in Last front running, no instrument turned east; then games of AI players (8, 4, 8 in
+    teams, 1): the tubes against the seat plates' points, lamps dark for fronts that are out and going dark when one
+    goes out, north facing keeping the sides, the thermometer against the status box's pile, the order unchanged at
+    the end.
+  - *From the mockups:* the instrument is in the board's pixels (the mockups were drawn on a 2000 × 1117 screenshot),
+    so about 4 % smaller; the lever plate sits under whichever instrument is on and slides between them; with one
+    player the tube box has no colour wheel (one player, so its tube is long enough beside the thermometer), and the
+    pipe goes on from the bulb behind the case to the tube box; the per-tube ticks are thinned to keep 3 px apart on
+    long scales.

@@ -177,3 +177,24 @@ body:has(.cp-root[data-copper-pipes]) :is(#stats-button, #result-button):hover {
 /* The light show: the plate lit now glows in its player's colour; the one drawn keeps a gold frame for a moment. */
 .cp-root .kit-plate.cp-lit { box-shadow: 0 0 0 5px var(--seat), 0 0 46px var(--seat), 0 0 90px var(--seat); filter: brightness(1.25); transition: none; }
 .cp-root .kit-plate.cp-chosen { border: 5px solid #ffd23f; }
+
+/* The instruments east of the hex (E-107): the player scales or the pile thermometer, fed by one copper pipe from the
+   hex's south-east rim; a tap switches them (cross-fade), the lever plate slides under the one that is on and its
+   lever flips. Lamps fade on and off; the liquid levels glide in script (board.js). */
+.cp-instr-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; overflow: visible; }
+.cpi { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cpi-scales, .cpi-thermo { transition: opacity .4s ease; }
+.cpi[data-show="scales"] .cpi-thermo, .cpi[data-show="thermo"] .cpi-scales { opacity: 0; }
+.cpi-lamp { transition: opacity .5s ease; }
+.cpi-leverplate { transition: transform .4s cubic-bezier(.4, 0, .2, 1); }
+.cpi-lever { transition: transform .4s cubic-bezier(.3, 1.5, .5, 1); }
+.cpi-w-pile, .cpi-w-players { transition: opacity .4s ease; }
+.cpi-num { font: 700 20px Georgia, "Times New Roman", serif; fill: #f6e3bd; }
+.cpi-eng { font: 700 12px Georgia, "Times New Roman", serif; fill: #3a2408; letter-spacing: .08em; }
+.cpi-tick { font: 700 12px system-ui, sans-serif; fill: #3a2408; }
+.cpi-thermo .cpi-tick { font-size: 13px; }
+.cpi-chip { font: 800 13px system-ui, sans-serif; fill: #ffe9b0; }
+.cpi-pile { font: 900 29px Georgia, "Times New Roman", serif; letter-spacing: .14em; }
+@media (prefers-reduced-motion: reduce) {
+  .cpi-scales, .cpi-thermo, .cpi-lamp, .cpi-leverplate, .cpi-lever, .cpi-w-pile, .cpi-w-players { transition: none; }
+}
