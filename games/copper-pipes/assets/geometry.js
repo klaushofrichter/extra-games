@@ -70,6 +70,12 @@ export function inletXY(cell, side, R) {
   const [x, y] = cellXY(cell, R), [px, py] = portXY(side, R);
   return [x + px * VALVE.out, y + py * VALVE.out];
 }
+/**
+ * The board's status box (E-091): beside the hex board, in the free space left of it and below the north plates, as
+ * the reader of the board's front sees it; for each facing (info.rotation) its middle on the 1920 × 1080 board, turned
+ * with the board. A test keeps it off every plate, badge, valve, the board and the platform's corner buttons.
+ */
+export const STATUS = { w: 400, h: 156, at: { 0: [320, 250], 180: [1600, 830], 90: [1497, 372], "-90": [423, 708] } };
 /** The hexagon's outline (pointy-top). */
 export function hexPoints(R, cx = 0, cy = 0) {
   return Array.from({ length: 6 }, (_, i) => {

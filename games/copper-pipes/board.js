@@ -6,7 +6,7 @@
 // gauge swings). The board's geometry stays as the table sees it (each inlet sits by its player); words turn to the
 // board's front. Reduced motion (the browser's setting) shortens every animation to a moment.
 import { esc, playerColor, seatPlates, useStyles } from "/shared/board-kit.js";
-import { BOILER, CELLS, cellXY, fittingSVG, hexPoints, inletXY, matchingFor, portXY, routePath, VALVE } from "/games/copper-pipes/assets/geometry.js";
+import { BOILER, CELLS, cellXY, fittingSVG, hexPoints, inletXY, matchingFor, portXY, routePath, STATUS, VALVE } from "/games/copper-pipes/assets/geometry.js";
 import { cue, loadSounds } from "/games/copper-pipes/assets/sounds.js";
 
 const CX = 960, CY = 540, R = 52;
@@ -137,8 +137,12 @@ export function mount(root, ctx) {
     const t = v.phase === "over" ? (v.winners.length ? `${v.winners.map(name).join(" and ")} ${v.winners.length === 1 ? "wins" : "win"}` : "Game over") : `${name(v.turn)} places a fitting`;
     $(".cp-what").innerHTML = t;
     $(".cp-how").textContent = `${v.pile} ${v.pile === 1 ? "fitting" : "fittings"} in the pile · ${v.mode === "survival" ? "last front running wins" : "longest pipe wins · the Boiler doubles it"}${v.teams ? " · teams" : ""}`;
-    // The reader's top left: turned with the board (then it sits in the other corner, which is their top left).
-    $(".cp-status").dataset.facing = String(info?.rotation ?? 0);
+    // Beside the board, as its reader sees it: placed and turned for the board's facing (E-091).
+    const r = info?.rotation ?? 0;
+    const [x, y] = STATUS.at[r] ?? STATUS.at[0];
+    const el = $(".cp-status");
+    el.dataset.facing = String(r);
+    el.style.cssText = `left:${x}px;top:${y}px;width:${STATUS.w}px;max-height:${STATUS.h}px;transform:translate(-50%, -50%) rotate(${r}deg)`;
   }
 
   // Each plate carries one badge (games-service's badge convention, D-235): Winner at the end; while the game runs,
@@ -154,7 +158,8 @@ export function mount(root, ctx) {
   function badge(seat) {
     const v = view, f = v.fronts[seat];
     if (v.phase === "over" && v.winners.includes(seat)) return `<span class="cp-badge won">${ICON.won}Winner</span>`;
-    if (f.status === "running") return `<span class="cp-badge run" style="--c:${color(seat)}">${ICON.run}${v.phase === "over" ? "Running" : "Steam"}</span>`;
+    // Puffs of steam rise from a running front's badge (HTML elements, so that every browser animates them, E-091).
+    if (f.status === "running") return `<span class="cp-badge run" style="--c:${color(seat)}">${ICON.run}<i class="cp-puffs" aria-hidden="true"><b></b><b></b><b></b></i>${v.phase === "over" ? "Running" : "Steam"}</span>`;
     return `<span class="cp-badge out ${f.status}">${ICON[f.status]}${WORD[f.status]}</span>`;
   }
   function plateText(seat) {

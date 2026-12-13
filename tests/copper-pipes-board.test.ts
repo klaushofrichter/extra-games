@@ -1,4 +1,4 @@
-// Copper Pipes' board (E-090): every player colour stands out against the pipes no steam has passed through and the
+// Copper Pipes' board (E-090, E-091): the status box beside the board overlaps nothing, in every facing and layout; every player colour stands out against the pipes no steam has passed through and the
 // empty cells, and the inlet valves keep clear of the seat plates and of a badge on every plate, in every layout
 // (games-service's badge convention, D-235: "Test it by putting a badge on every plate").
 import { readFileSync } from "node:fs";
@@ -7,7 +7,7 @@ import { PLAYER_COLORS, seatEdges, type SeatLayout } from "../.games-service/pac
 // @ts-ignore: a plain browser module of the platform, with no types
 import { seatPositions } from "../.games-service/apps/table-host/public/shared/board-kit.js";
 // @ts-ignore: a plain browser module of the game, with no types
-import { inletXY, VALVE } from "../games/copper-pipes/assets/geometry.js";
+import { hexPoints, inletXY, STATUS, VALVE } from "../games/copper-pipes/assets/geometry.js";
 import { inlets } from "../games/copper-pipes/pipes.ts";
 
 /** WCAG relative luminance and contrast ratio. */
@@ -65,6 +65,63 @@ describe("the inlet valves and the seat plates", () => {
           for (const plate of pos.filter(Boolean)) {
             expect(gap(at, plate, plateRect) - VALVE.r, `layout ${layout}, ${n} players: valve and plate`).toBeGreaterThanOrEqual(6);
             expect(gap(at, plate, badgeRect) - VALVE.r, `layout ${layout}, ${n} players: valve and badge`).toBeGreaterThanOrEqual(6);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe("the status box (E-091)", () => {
+  type Box = { x0: number; y0: number; x1: number; y1: number };
+  const R = 52;
+  /** The axis-aligned box a w × h rectangle centred at (cx, cy) covers once turned by rot degrees (multiples of 90). */
+  const footprint = (cx: number, cy: number, w: number, h: number, rot: number): Box => {
+    const side = Math.abs(rot) % 180 === 90;
+    const [W, H] = side ? [h, w] : [w, h];
+    return { x0: cx - W / 2, y0: cy - H / 2, x1: cx + W / 2, y1: cy + H / 2 };
+  };
+  /** A rectangle in a plate's frame (relative to its middle), as a box on the board. */
+  const inPlate = (at: { x: number; y: number; rot: number }, r: Box): Box => {
+    const a = (at.rot * Math.PI) / 180;
+    const pts = [[r.x0, r.y0], [r.x1, r.y0], [r.x0, r.y1], [r.x1, r.y1]].map(([x, y]) => [at.x + x * Math.cos(a) - y * Math.sin(a), at.y + x * Math.sin(a) + y * Math.cos(a)]);
+    return { x0: Math.min(...pts.map((p) => p[0])), y0: Math.min(...pts.map((p) => p[1])), x1: Math.max(...pts.map((p) => p[0])), y1: Math.max(...pts.map((p) => p[1])) };
+  };
+  const gapBox = (a: Box, b: Box) => Math.hypot(Math.max(b.x0 - a.x1, a.x0 - b.x1, 0), Math.max(b.y0 - a.y1, a.y0 - b.y1, 0));
+  const gapPoint = (b: Box, [x, y]: number[]) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1));
+  const PLATE = { x0: -130, y0: -42, x1: 130, y1: 42 }, BADGE = { x0: 130 - 22 - 110, y0: -42 - 18, x1: 130 - 22, y1: -42 - 18 + 22 };
+  // The board's brass rim (a hexagon of circumradius 8.2 R turned 30°), sampled along its edges.
+  const rim = (() => {
+    const v = (hexPoints(R * 8.2) as string).split(" ").map((p) => p.split(",").map(Number)).map(([x, y]) => {
+      const a = Math.PI / 6;
+      return [960 + x * Math.cos(a) - y * Math.sin(a), 540 + x * Math.sin(a) + y * Math.cos(a)];
+    });
+    const out: number[][] = [];
+    for (let i = 0; i < 6; i++) for (let k = 0; k < 50; k++) out.push([0, 1].map((j) => v[i][j] + ((v[(i + 1) % 6][j] - v[i][j]) * k) / 50));
+    return out;
+  })();
+  // The platform's buttons: Lobby top right (this game's lobbyButton), the tools along the bottom from the left.
+  const BUTTONS: Box[] = [{ x0: 1690, y0: 0, x1: 1920, y1: 110 }, { x0: 0, y0: 970, x1: 330, y1: 1080 }];
+
+  it("keeps 6 px from every plate, badge, inlet valve, the board's rim and the corner buttons at 2, 4, 6 and 8 players", () => {
+    for (const [rot, [cx, cy]] of Object.entries(STATUS.at) as [string, number[]][]) {
+      const box = footprint(cx, cy, STATUS.w, STATUS.h, Number(rot));
+      const where = `facing ${rot}`;
+      for (const p of rim) expect(gapPoint(box, p), `${where}: the rim`).toBeGreaterThanOrEqual(6);
+      expect(gapPoint(box, [960, 540]), `${where}: outside the board`).toBeGreaterThan(300);
+      for (const b of BUTTONS) expect(gapBox(box, b), `${where}: a corner button`).toBeGreaterThanOrEqual(6);
+      expect(box.x0 >= 0 && box.y0 >= 0 && box.x1 <= 1920 && box.y1 <= 1080, `${where}: on the board`).toBe(true);
+      for (const layout of [1, 2, 4, 6, 8] as SeatLayout[]) {
+        const edges = seatEdges(layout);
+        for (const at of seatPositions(edges).filter(Boolean)) {
+          expect(gapBox(box, inPlate(at, PLATE)), `${where}, layout ${layout}: a plate`).toBeGreaterThanOrEqual(6);
+          expect(gapBox(box, inPlate(at, BADGE)), `${where}, layout ${layout}: a badge`).toBeGreaterThanOrEqual(6);
+        }
+        for (let n = 1; n <= layout; n++) {
+          const south = edges.slice(0, n).filter((e) => e === "south").length || 1;
+          for (const p of inlets(n, 90 + ((360 / n) * (south - 1)) / 2)) {
+            const [x, y] = inletXY(p.cell, p.side, R);
+            expect(gapPoint(box, [960 + x, 540 + y]) - VALVE.r, `${where}, ${n} players: a valve`).toBeGreaterThanOrEqual(6);
           }
         }
       }

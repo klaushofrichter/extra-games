@@ -1,4 +1,4 @@
-// Copper Pipes phone (E-088, E-089, E-090): the board around your front, turned the way you sit at the table, and your
+// Copper Pipes phone (E-088, E-089, E-090, E-091): the board around your front, turned the way you sit at the table, and your
 // three fittings on a brass tray (seen by nobody else). Tap a fitting to pick it; tap it again, swipe across it, or
 // use the arrows to turn it: it turns visibly, a sixth at a time, and the preview follows. The map shows the fitting
 // on the cell your front faces, where your steam would go and how it would end, and what it does to other fronts
@@ -56,14 +56,33 @@ export function mount(root, ctx) {
     const [x, y] = cellXY(far ? BOILER : me.cell, R);
     return { x, y, scale };
   }
+  // The map's place is an SVG transform attribute, not a CSS transform: Safari places CSS transforms on SVG groups
+  // about another origin, and the board then sat off centre and outside its frame (E-091). A glide is animated here.
+  let shown = null, glideTo = null;
   function placeMap(glide = false) {
     const f = frame();
-    const g = $(".cpd-turn");
-    g.classList.toggle("glide", glide && !reduced());
-    g.style.transform = `rotate(${mapTurn()}deg) scale(${f.scale}) translate(${(-f.x).toFixed(1)}px, ${(-f.y).toFixed(1)}px)`;
     $(".cpd-mapbox").dataset.view = `${Math.round(f.x)},${Math.round(f.y)}`;
     $(".cpd-mapbox").dataset.pinned = pinned ? "yes" : "no";
     $(".cpd-focus").hidden = !pinned && !whole;
+    if (!glide && glideTo && glideTo.x === f.x && glideTo.y === f.y && glideTo.scale === f.scale) return; // gliding there already
+    if (!glide || reduced() || !shown) {
+      glideTo = null;
+      return setMap((shown = f));
+    }
+    const from = { ...shown }, t0 = performance.now();
+    glideTo = f;
+    const step = (now) => {
+      if (gone || glideTo !== f) return;
+      const k = Math.min(1, (now - t0) / 350), e = 1 - (1 - k) ** 3;
+      shown = { x: from.x + (f.x - from.x) * e, y: from.y + (f.y - from.y) * e, scale: from.scale + (f.scale - from.scale) * e };
+      setMap(shown);
+      if (k < 1) requestAnimationFrame(step);
+      else glideTo = null;
+    };
+    requestAnimationFrame(step);
+  }
+  function setMap(f) {
+    $(".cpd-turn").setAttribute("transform", `rotate(${mapTurn()}) scale(${f.scale.toFixed(3)}) translate(${(-f.x).toFixed(1)} ${(-f.y).toFixed(1)})`);
   }
 
   function render() {
@@ -202,6 +221,7 @@ export function mount(root, ctx) {
     const bx = dx * Math.cos(a) - dy * Math.sin(a), by = dx * Math.sin(a) + dy * Math.cos(a);
     const clamp = (v, m) => Math.max(-m, Math.min(m, v));
     pinned = { x: clamp(pan.from.x - bx, SPAN.x), y: clamp(pan.from.y - by, SPAN.y) };
+    glideTo = null;
     placeMap();
   }
 

@@ -19,6 +19,14 @@ Checks on the way:
   - a turn of a fitting on the phone is animated (a transition on its transform);
   - two fingers move the phone's map (touch events through CDP), Refocus brings it back;
   - at the end the winning pipes glow with steam travelling along them, and stay so on the final screen.
+  Klaus's second round (E-091):
+  - the status box beside the board overlaps no plate, badge, valve, the board or the Lobby button;
+  - steam rises from a running front's badge (its puffs' animation runs), and not from a badge of a front that is out;
+  - the winners' plates have a thick gold frame that pulses;
+  - the phone's map is clipped to its rounded frame, which is drawn on top, and shows your front in its middle; Refocus
+    and Whole board have a translucent dark background.
+  E2E_PHONE_BROWSER=webkit runs the phones in WebKit (Safari's engine) instead of Chromium, where it is installed
+  (`python -m playwright install webkit`); the two-finger pan then goes in as pointer events, as CDP is Chromium's.
 
 Starts its own Table Host from .games-service with GAMES_DIR pointing at this repo's games/.
   python3 scripts/e2e/copper_pipes.py out/        (E2E_BOARD_SCALE=2 takes the board's screenshots at twice the size)
@@ -40,6 +48,37 @@ KEY = "e2ekey"
 T = TableCheck(BASE, KEY, OUT, "copper-pipes", layout_check(".cpd .card", skip_svg_parts=True))
 a, shot, check, phone, problems = T.a, T.shot, T.check, T.phone, T.problems
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
+PHONE_BROWSER = os.environ.get("E2E_PHONE_BROWSER", "chromium")
+
+OVERLAPS = """() => {
+  const s = document.querySelector('.cp-status').getBoundingClientRect(), out = [];
+  const near = (r, what) => { const g = Math.hypot(Math.max(r.left - s.right, s.left - r.right, 0), Math.max(r.top - s.bottom, s.top - r.bottom, 0));
+    if (g < 6) out.push(`${what} ${Math.round(g)} px from the status (${[r.left, r.top, r.right, r.bottom].map(Math.round)} / ${[s.left, s.top, s.right, s.bottom].map(Math.round)})`); };
+  document.querySelectorAll('.cp-root .kit-plate').forEach((e) => near(e.getBoundingClientRect(), 'a plate'));
+  document.querySelectorAll('.cp-badge').forEach((e) => near(e.getBoundingClientRect(), 'a badge'));
+  document.querySelectorAll('.cp-valve').forEach((e) => near(e.getBoundingClientRect(), 'a valve'));
+  // The board: every cell (the rim's own box is a turned hexagon's, far larger than the board).
+  document.querySelectorAll('.cp-cell').forEach((e) => near(e.getBoundingClientRect(), 'a cell of the board'));
+  const lobby = [...document.querySelectorAll('button, a')].find((b) => /Lobby/.test(b.textContent || ''));
+  if (lobby) near(lobby.getBoundingClientRect(), 'the Lobby button');
+  return out;
+}"""
+
+STEAM = """() => [...document.querySelectorAll('.cp-badge')].map((b) => {
+  const puff = b.querySelector('.cp-puffs b');
+  const cs = puff && getComputedStyle(puff);
+  return { cls: b.className, anim: cs ? cs.animationName : '', state: cs ? cs.animationPlayState : '' };
+})"""
+
+MAP = """() => {
+  const box = document.querySelector('.cpd-mapbox'), r = box.getBoundingClientRect(), cs = getComputedStyle(box);
+  const me = document.querySelector('.cpd-front.me'), m = me && me.getBoundingClientRect();
+  const frame = getComputedStyle(box, '::after');
+  const btn = getComputedStyle(document.querySelector('.cpd-zoom'));
+  return { overflow: cs.overflow, radius: parseFloat(cs.borderTopLeftRadius), frameOnTop: frame.content !== 'none' && frame.zIndex === '1',
+    off: m ? Math.hypot(m.left + m.width / 2 - (r.left + r.width / 2), m.top + m.height / 2 - (r.top + r.height / 2)) / r.width : null,
+    button: btn.backgroundColor };
+}"""
 SCALE = float(os.environ.get("E2E_BOARD_SCALE", "1"))
 
 
@@ -85,9 +124,19 @@ CLEAR = """() => {
 
 
 def two_finger_pan(page, dx, dy):
-    """Two fingers on the phone's map, moved together by (dx, dy), as a phone sends them (CDP touch events)."""
+    """Two fingers on the phone's map, moved together by (dx, dy), as a phone sends them (CDP touch events; in WebKit,
+    which has no CDP, as the pointer events a phone's touches make)."""
     box = page.locator(".cpd-map").bounding_box()
     cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    if PHONE_BROWSER != "chromium":
+        page.evaluate("""([cx, cy, dx, dy]) => {
+          const map = document.querySelector('.cpd-map');
+          const ev = (type, id, x, y) => map.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
+          ev('pointerdown', 11, cx - 40, cy); ev('pointerdown', 12, cx + 40, cy);
+          for (let k = 1; k <= 6; k++) { ev('pointermove', 11, cx - 40 + dx * k / 6, cy + dy * k / 6); ev('pointermove', 12, cx + 40 + dx * k / 6, cy + dy * k / 6); }
+          ev('pointerup', 11, cx - 40 + dx, cy + dy); ev('pointerup', 12, cx + 40 + dx, cy + dy);
+        }""", [cx, cy, dx, dy])
+        return
     cdp = page.context.new_cdp_session(page)
     pts = lambda ox, oy: [{"x": cx - 40 + ox, "y": cy + oy, "id": 1}, {"x": cx + 40 + ox, "y": cy + oy, "id": 2}]
     cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": pts(0, 0)})
@@ -128,7 +177,10 @@ def main():
             watch(board, "board")
             board.goto(BASE + "/board/")
             board.wait_for_selector("button.tile")
-            decks = [phone(browser, "Klaus", 390, 844), phone(browser, "Jo", 320, 568)]
+            phones = browser
+            if PHONE_BROWSER == "webkit":
+                phones = p.webkit.launch()
+            decks = [phone(phones, "Klaus", 390, 844), phone(phones, "Jo", 320, 568)]
             a("POST", "/ai", {})
             a("POST", "/ai", {})
             T.start_game(board, "copper-pipes", decks)
@@ -149,6 +201,11 @@ def main():
             # Badges: one on every plate, steaming while the front runs, clear of the valves.
             assert board.locator(".cp-root .kit-plate .cp-badge.run").count() == 4, "a Steam badge on every plate"
             assert not board.evaluate(CLEAR), board.evaluate(CLEAR)
+            # The status box beside the board overlaps nothing (E-091).
+            assert not board.evaluate(OVERLAPS), board.evaluate(OVERLAPS)
+            # Steam rises from every running front's badge.
+            for b in board.evaluate(STEAM):
+                assert b["anim"] == "cp-rise" and b["state"] == "running", f"steam on a running badge: {b}"
 
             # The rules on the smallest phone: title, the three settings, the cover picture and the illustration.
             rules_sheet(decks[1])
@@ -187,6 +244,11 @@ def main():
             assert "180deg" in (spin.get_attribute("style") or ""), spin.get_attribute("style")
             assert first.evaluate("getComputedStyle(document.querySelector('.cpd-fit.on .cpd-spin')).transitionDuration") == "0.18s"
             shot(first, f"deck-preview-{first.label}")
+            # The map is clipped to its rounded frame, drawn on top, and shows the front in its middle (E-091).
+            m = first.evaluate(MAP)
+            assert m["overflow"] == "hidden" and m["radius"] >= 12 and m["frameOnTop"], f"the map's frame: {m}"
+            assert m["off"] is not None and m["off"] < 0.2, f"the front is in the middle of the map: {m}"
+            assert m["button"].startswith("rgba") and "0.72" in m["button"], f"translucent buttons: {m['button']}"
             # Two fingers move the map; Refocus brings the front's cell back to the middle.
             start_view = first.locator(".cpd-mapbox").get_attribute("data-view")
             two_finger_pan(first, 90, -60)
@@ -242,7 +304,17 @@ def main():
             wait(lambda: board.locator(".cp-win-line").count() >= 1, 15, "the winning pipe highlighted")
             assert board.locator(".cp-bubble").count() >= 5, "steam along the winning pipe"
             assert board.locator(".cp-badge.out").count() + board.locator(".cp-badge.won").count() + board.locator(".cp-badge.run").count() == 4
-            time.sleep(2.0)
+            # Badges of fronts that are out have no steam; the winners' plates pulse in a thick gold frame (E-091).
+            for b in board.evaluate(STEAM):
+                if " out" in b["cls"] or " won" in b["cls"]:
+                    assert b["anim"] == "", f"no steam on {b}"
+            win = board.evaluate("""() => [...document.querySelectorAll('.cp-root .kit-plate')].filter((p) => p.querySelector('.cp-badge.won'))
+              .map((p) => { const cs = getComputedStyle(p); return { anim: cs.animationName, width: cs.borderTopWidth, color: cs.borderTopColor }; })""")
+            assert win and all(w["anim"] == "cp-winplate" and w["width"] == "5px" for w in win), f"the winners' plates: {win}"
+            shot(board, "board-final-a")
+            time.sleep(0.65)
+            shot(board, "board-final-b")
+            time.sleep(1.4)
             assert board.locator(".cp-win-line").count() >= 1, "the highlight stays"
             sounds = board.evaluate("[...(window.gameTableSounds || []), ...(window.gameTableSoundsDropped || []).map((s) => s.split(':')[0])]")
             assert "flow" in sounds, f"steam hissed: {sorted(set(sounds))}"
@@ -250,6 +322,8 @@ def main():
             shot(board, "board-final")
             for d in decks:
                 shot(d, f"deck-final-{d.label}")
+            if phones is not browser:
+                phones.close()
             browser.close()
     finally:
         proc.terminate()
