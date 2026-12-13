@@ -2085,3 +2085,10 @@ Records are history: an older record is not edited when a newer one changes it. 
     check taps Jo's plate (Jo is not first in playing order), presses Start and sees Jo place first, and in the
     8-player game leaves Random, presses Start and checks the show lights at least 8 plates and ends on the plate of the
     player whose phone gets the first turn.
+- **E-099 · 2026-12-13 · Klaus** — **Copper Pipes: the rules for players stay static and mark what a setting may
+  leave out.** E-095 kept the Boiler in one section of `how-to-play.md` because the platform shows the same rules
+  whatever the settings are, and asked whether games-service should show sections by setting. Klaus: no, static rules
+  are better; the rules say when a part may not be in the game. `how-to-play.md` now says that some parts
+  are game settings and that a part marked *if enabled in the game settings* may not be in the game being played; the
+  Boiler, Teams and Time sections carry that mark in their headings, and *Last front running* names the Boiler the
+  same way. No games-service change.
