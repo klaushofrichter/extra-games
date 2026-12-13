@@ -2207,3 +2207,7 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *The gauge glows red:* the heat tint now lies over the dial picture (under the needle), strongest at the rim,
     blended so the dial shows through, and a red halo grows round the bezel; both rise over the last 2 s. The browser
     check reads the tint at about 0.5 s left (above 0.5 opacity) and takes close shots at 1.5 s and 0.5 s left.
+- **E-106 · 2026-12-13 · Klaus** — **Copper Pipes: AI players think 30% shorter, 0.35 to 1.05 s.** Klaus, watching a
+  recorded game: the game moves too slowly; where it is the AI players' own thinking time, make it 30% shorter.
+  `aiThinkMs` (E-104) now waits 0.35 to 1.05 s (was 0.5 to 1.5 s), still from the move number and the seat. The board's
+  animations are unchanged.
