@@ -221,6 +221,19 @@ def touch(page, points):
     cdp.detach()
 
 
+def double_tap(page, x, y):
+    """Two quick taps on the map at one place (E-103), as a finger makes them."""
+    if PHONE_BROWSER != "chromium":
+        for _ in range(2):
+            touch(page, [(x, y)])
+        return
+    cdp = page.context.new_cdp_session(page)
+    for _ in range(2):
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 1}]})
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    cdp.detach()
+
+
 def map_middle(page):
     box = page.locator(".cpd-map").bounding_box()
     return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
@@ -298,6 +311,9 @@ def rules_sheet(d):
     d.locator(".rules-modal .md h2, .rules-modal .md h3").first.wait_for()
     assert "Copper Pipes" in d.inner_text(".rules-modal .rules-head h2")
     assert d.locator(".rules-settings tr").count() == 5, "the 5 settings at this table"
+    # A fresh table plays with the Boiler: the setting's default (a table remembers the last game's settings, E-102).
+    boiler_row = d.locator(".rules-settings tr", has_text="Boiler in the middle").inner_text()
+    assert "On" in boiler_row, f"the Boiler at a fresh table: {boiler_row!r}"
     imgs = d.locator(".rules-modal .md img")
     assert imgs.count() == 2, f"{imgs.count()} pictures in the rules"
     for i in range(2):
@@ -355,6 +371,17 @@ def main():
             board.locator(".cp-start").click()
             wait(lambda: any(d.locator(".cpd-status.go").count() for d in decks), 20, "a first turn")
             assert decks[1].locator(".cpd-status.go").count() == 1 and decks[0].locator(".cpd-status.go").count() == 0, "Jo places first"
+            # Klaus chooses and turns before his turn (E-102): his second fitting, turned once; the preview says what
+            # it would do now; only Place waits ("Wait for your turn").
+            k = decks[0]
+            k.locator(".cpd-fit").nth(1).click()
+            klaus_pick = k.locator(".cpd-fit.on").get_attribute("data-id")
+            k.locator(".cpd-fit.on").click()
+            assert "turned 1" in k.locator(".cpd-fit.on").get_attribute("aria-label")
+            wait(lambda: k.inner_text(".cpd-say").startswith("Now:"), 5, "Klaus's preview before his turn")
+            assert k.locator(".cpd-place").is_disabled() and k.inner_text(".cpd-place").strip() == "Wait for your turn", k.inner_text(".cpd-place")
+            assert k.locator(".cpd-held").count() == 1, "the picked fitting on Klaus's map"
+            shot(k, "deck-before-turn-Klaus")
             time.sleep(1.0)
             shot(board, "board-start")
 
@@ -450,17 +477,34 @@ def main():
             assert view_of() != moved, "one finger moves the map"
             assert whole_of() == "no", "a one-finger drag is no tap"
             shot(first, f"deck-panned-{first.label}")
-            # A tap (with a little jitter, as a finger has) moves nothing and shows the whole board ...
+            # A single tap (with a little jitter, as a finger has) does nothing: no switch, no move (E-103).
             panned = view_of()
             touch(first, [(cx, cy), (cx + 3, cy + 2), (cx + 4, cy + 3)])
-            wait(lambda: whole_of() == "yes", 5, "a tap shows the whole board")
-            time.sleep(0.5)
+            time.sleep(0.6)
+            assert whole_of() == "no" and view_of() == panned, "a single tap changed the map"
+            # A double tap shows the whole board, as one smooth zoom (scales in between, recorded frame by frame) ...
+            first.evaluate("""() => { window.__scales = []; const g = document.querySelector('.cpd-turn'), t0 = performance.now();
+              const look = () => { const m = /scale\\(([\\d.]+)\\)/.exec(g.getAttribute('transform') || ''); if (m) window.__scales.push(Number(m[1]));
+                if (performance.now() - t0 < 1500) requestAnimationFrame(look); }; requestAnimationFrame(look); }""")
+            double_tap(first, cx, cy)
+            wait(lambda: whole_of() == "yes", 5, "a double tap shows the whole board")
+            time.sleep(0.8)
+            scales = first.evaluate("window.__scales")
+            between = sorted({round(x, 3) for x in scales if 0.44 < x < 0.99})
+            assert len(between) >= 3, f"the zoom to the whole board jumped: {sorted(set(scales))}"
             assert first.locator(".cpd-mapbox").get_attribute("data-pinned") == "no"
+            assert "Double-tap for the close-up" in first.inner_text(".cpd-mapbox") or first.locator(".cpd-hint[hidden]").count()
             shot(first, f"deck-whole-{first.label}")
-            # ... and the next tap the close-up, centred on the front's cell again.
+            # ... a drag is no tap (one finger, then quickly another single tap: no switch) ...
+            touch(first, [(cx, cy)] + [(cx + 12 * k, cy) for k in range(1, 5)])
             touch(first, [(cx, cy)])
-            wait(lambda: whole_of() == "no", 5, "a tap shows the close-up")
             time.sleep(0.5)
+            assert whole_of() == "yes", "a drag and a tap counted as a double tap"
+            # ... and the next double tap the close-up, centred on the front's cell again.
+            time.sleep(0.4)
+            double_tap(first, cx, cy)
+            wait(lambda: whole_of() == "no", 5, "a double tap shows the close-up")
+            time.sleep(0.6)
             assert view_of() == start_view, f"the close-up centres the front's cell again ({view_of()} after {panned}, at first {start_view})"
             assert first.evaluate(MAP)["off"] < 0.2, "the front in the middle again"
             shot(first, f"deck-refocused-{first.label}")
@@ -469,8 +513,34 @@ def main():
             # Taps elsewhere still work: picking and turning a fitting on the tray (below) and Place.
             st = a("GET", "/state")
             before = board.locator(".cp-tiles > g").count()
+            # Move the map away first: after the placement it goes back to the front's next cell by itself (E-102).
+            cx, cy = map_middle(first)
+            touch(first, [(cx, cy)] + [(cx + 15 * k, cy - 10 * k) for k in range(1, 7)])
+            wait(lambda: first.locator(".cpd-mapbox").get_attribute("data-pinned") == "yes", 5, "the map moved")
             safe_turn(first)
             wait(lambda: board.locator(".cp-tiles > g").count() > before, 10, "the fitting on the board")
+            if "vented" not in (first.locator(".cpd-big").inner_text() or "") and first.locator(".cpd-tray.line").count() == 0:
+                wait(lambda: first.locator(".cpd-mapbox").get_attribute("data-pinned") == "no", 5, "the map back on the front")
+                time.sleep(0.6)
+                assert first.evaluate(MAP)["off"] < 0.2, f"after the placement the map shows the front's next cell: {first.evaluate(MAP)}"
+                shot(first, f"deck-recentred-{first.label}")
+            # Klaus's turn: his pick and its turn are still there (E-102); Place fits on his 390 x 844 phone.
+            k = decks[0]
+            end_k = time.time() + 90
+            while time.time() < end_k and not k.locator(".cpd-status.go").count() and a("GET", "/state")["phase"] != "finished":
+                for d in decks[1:]:
+                    safe_turn(d)
+                time.sleep(0.2)
+            if k.locator(".cpd-status.go").count():
+                if klaus_pick and k.locator(f'.cpd-fit[data-id="{klaus_pick}"]').count():
+                    assert k.locator(".cpd-fit.on").get_attribute("data-id") == klaus_pick, "Klaus's pick kept for his turn"
+                    assert "turned 1" in k.locator(".cpd-fit.on").get_attribute("aria-label"), "and its turn"
+                assert k.inner_text(".cpd-place").strip() == "Place" and not k.locator(".cpd-place").is_disabled()
+                k.evaluate("window.scrollTo(0, 0)")
+                bottom = k.evaluate("document.querySelector('.cpd-place').getBoundingClientRect().bottom")
+                print(f"Place on Klaus's 390 x 844 phone ends at {bottom:.0f} px")
+                assert bottom <= 844, f"Place is below the screen on a 390 x 844 phone: {bottom}"
+                shot(k, "deck-place-visible-Klaus")
             time.sleep(1.5)
             sounds = board.evaluate("[...(window.gameTableSounds || []), ...(window.gameTableSoundsDropped || []).map((s) => s.split(':')[0])]")
             assert "place" in sounds, f"the clank was asked for: {sounds}"
@@ -600,7 +670,12 @@ GAUGE = """() => {
     document.querySelectorAll('.cp-cell').forEach((e) => near(e.getBoundingClientRect(), 'a cell'));
     near(document.querySelector('.cp-status').getBoundingClientRect(), 'the status box');
   }
-  return { visible: !!g && !g.hidden && getComputedStyle(g).opacity > 0.05, opaque: !!g && !g.hidden && getComputedStyle(g).opacity > 0.9,
+  // The mount (E-102): the brass pipe from the plate on turn into the gauge.
+  const pipe = g && g.querySelector('.cp-g-pipe'), plate = document.querySelector('.cp-root .kit-plate.active');
+  let mount = null;
+  if (pipe && plate && !g.hidden) { const p = pipe.getBoundingClientRect(), q = plate.getBoundingClientRect();
+    mount = Math.hypot(Math.max(q.left - p.right, p.left - q.right, 0), Math.max(q.top - p.bottom, p.top - q.bottom, 0)); }
+  return { mount, size: r ? Math.round(Math.min(r.width, r.height)) : 0, visible: !!g && !g.hidden && getComputedStyle(g).opacity > 0.05, opaque: !!g && !g.hidden && getComputedStyle(g).opacity > 0.9,
     seat: g ? g.dataset.seat : null, angle: m ? Number(m[1]) : null, shake: !!g && g.classList.contains('shake'),
     bursts: document.querySelectorAll('.cp-gauge.burst').length, box: r ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null, problems: out };
 }"""
@@ -645,7 +720,9 @@ def gauge_part():
                 assert not any(n in words for n in names), f"{d.label}'s phone names someone during the draw: {words}"
                 assert d.locator(".cpd-status.go").count() == 0, f"{d.label} may place during the draw"
             G.shot(decks[0], "phone-during-draw")
+            t_start = time.time()
             _, chosen = watch_draw(board)
+            print(f"show watched for {time.time() - t_start:.1f} s; lit last {board.evaluate('document.querySelector(\'.cp-root\').dataset.lit')}; status {board.inner_text('.cp-what')!r}")
             seq = board.evaluate("window.__lit")
             G.shot(board, "drawn")
             first_phone = next((d for d in decks if d.locator(".cpd-status.go").count()), None)
@@ -654,7 +731,7 @@ def gauge_part():
             print("light show:", seq, "ends on", chosen, "; first to place:", first_phone.label)
             assert len(seq) >= 8, f"the light show lit {len(seq)} plates"
             assert chosen == first_phone.label, f"the light show ended on {chosen}, but {first_phone.label} places first"
-            seen, first_angle, shaken, problems_seen = {}, {}, set(), []
+            seen, first_angle, shaken, problems_seen, shake_angle = {}, {}, set(), [], {}
             bursts_before = 0
             end = time.time() + 75
             # Nobody moves: every turn runs out. Watch the gauge go round the table.
@@ -666,10 +743,14 @@ def gauge_part():
                         first_angle[seat] = g["angle"]
                     if g["opaque"] and seat not in seen:
                         seen[seat] = g["box"]
+                        # 1.5 times the first gauge (72 px across) and mounted on its plate by the pipe (E-102).
+                        assert 68 <= g["size"] <= 76, f"seat {seat}: the gauge is {g['size']} px across"
+                        assert g["mount"] is not None and g["mount"] <= 3, f"seat {seat}: the mount is {g['mount']} px from the plate"
                         problems_seen += [f"seat {seat}: {x}" for x in g["problems"]]
                         G.shot(board, f"seat-{seat}")
                     if g["shake"] and seat not in shaken:
                         shaken.add(seat)
+                        shake_angle[seat] = g["angle"]
                         if len(shaken) == 1:
                             G.shot(board, "shaking")
                 if g["bursts"] > bursts_before:
@@ -682,10 +763,16 @@ def gauge_part():
             # Not before 2 s of a 5 s turn: the needle (-135° empty, 135° full) shows at least 0.4 of the time used.
             for seat, ang in first_angle.items():
                 assert ang >= -135 + 270 * 0.38, f"seat {seat}: the gauge showed at {ang}°, before 2 s"
-            assert len(shaken) >= 6, f"the gauge shook in the last second at {sorted(shaken)}"
+            assert len(shaken) >= 6, f"the gauge shook in the last seconds at {sorted(shaken)}"
+            # The heat-up starts 2 s before the burst (E-102): 3 s into a 5 s turn, the needle at 0.6 of its sweep (27°);
+            # 1 s before would be 81°.
+            print("heat-up from needle angles", shake_angle)
+            for seat, ang in shake_angle.items():
+                assert 10 <= ang <= 55, f"seat {seat}: the heat-up started at {ang}°, not 2 s before the end"
             assert not problems_seen, problems_seen
             sounds = board.evaluate("[...(window.gameTableSounds || []), ...(window.gameTableSoundsDropped || []).map((s) => s.split(':')[0])]")
             assert sounds.count("burst") >= 6, f"the gauge's burst was heard: {sounds}"
+            assert sounds.count("hiss") >= 6, f"the rising hiss before the burst: {sounds}"
             # The gauge sits right of its plate as the plate reads (checked through the gauge's turn = the plate's).
             # Now the phones play it out, quickly; the ranking for eight at the end.
             end = time.time() + 600
@@ -793,6 +880,8 @@ if __name__ == "__main__":
             main()
         gauge_part()
     except Exception as e:
+        if errors:
+            print("BROWSER ERRORS:\n" + "\n".join(errors))
         if os.environ.get("GITHUB_ACTIONS"):
             print(f"::error title=Copper Pipes browser check::{e}")
         raise

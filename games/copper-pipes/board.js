@@ -7,30 +7,25 @@
 // board's front. Reduced motion (the browser's setting) shortens every animation to a moment.
 import { esc, playerColor, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
 import { BOILER, CELLS, cellXY, fittingSVG, GAUGE, gaugeXY, hexPoints, inletXY, matchingFor, portXY, RANK, routePath, STATUS, STATUS_STARTER, VALVE, winnersText, drawSteps } from "/games/copper-pipes/assets/geometry.js";
-import { cue, loadSounds } from "/games/copper-pipes/assets/sounds.js";
+import { cue, hiss, loadSounds } from "/games/copper-pipes/assets/sounds.js";
 
 const CX = 960, CY = 540, R = 52;
 const ENDS = { vented: "vented", burst: "burst", sealed: "in the Boiler", running: "" };
 const NS = "http://www.w3.org/2000/svg";
 /**
- * The pressure gauge's art (E-095), SVG in the style of the board's brass: a riveted bezel, a cream dial with ticks and a
- * red zone for the last quarter, and a needle drawn apart so it can turn (-135° empty to 135° time up).
+ * The pressure gauge's art (E-095, E-102): the dial and its riveted brass bezel are a picture made with Higgsfield
+ * (assets/gauge.webp, no needle); the needle is SVG on top so it can turn (-135° empty to 135° time up). The mount, a
+ * short brass pipe from the plate's right end into the gauge, is SVG under it, drawn in the plate's frame.
  */
-const GAUGE_SVG = `<svg viewBox="-50 -50 100 100"><defs>
-  <linearGradient id="cp-g-bezel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d58e"/><stop offset=".5" stop-color="#9c6a28"/><stop offset="1" stop-color="#5a3810"/></linearGradient>
-  <radialGradient id="cp-g-face" cx=".45" cy=".4"><stop offset="0" stop-color="#fbf0d4"/><stop offset="1" stop-color="#cdb27a"/></radialGradient></defs>
-  <g class="cp-g-body"><circle r="48" fill="url(#cp-g-bezel)" stroke="#2a1a08" stroke-width="2.5"/>
-  ${[0, 60, 120, 180, 240, 300].map((a) => `<circle cx="${(43 * Math.cos((a * Math.PI) / 180)).toFixed(1)}" cy="${(43 * Math.sin((a * Math.PI) / 180)).toFixed(1)}" r="2.2" fill="#3b2508"/>`).join("")}
-  <circle r="38" fill="url(#cp-g-face)" stroke="#3b2508" stroke-width="2"/>
-  <path class="cp-g-red" d="M ${(31 * Math.sin((67.5 * Math.PI) / 180)).toFixed(1)} ${(-31 * Math.cos((67.5 * Math.PI) / 180)).toFixed(1)} A 31 31 0 0 1 ${(31 * Math.sin((135 * Math.PI) / 180)).toFixed(1)} ${(-31 * Math.cos((135 * Math.PI) / 180)).toFixed(1)}" fill="none" stroke="#b3261e" stroke-width="7"/>
-  ${Array.from({ length: 11 }, (_, i) => { const a = ((-135 + 27 * i) * Math.PI) / 180; return `<line x1="${(34 * Math.sin(a)).toFixed(1)}" y1="${(-34 * Math.cos(a)).toFixed(1)}" x2="${(27 * Math.sin(a)).toFixed(1)}" y2="${(-27 * Math.cos(a)).toFixed(1)}" stroke="#2a1a08" stroke-width="${i % 5 ? 1.6 : 3}"/>`; }).join("")}
-  <circle r="9" fill="var(--c, #c4733a)" opacity=".55"/>
-  <g class="cp-g-needle"><path d="M-3 6 L0 -32 L3 6 Z" fill="#8f1610" stroke="#3a0804" stroke-width="1"/><circle r="5" fill="#3b2508"/></g>
-  <path d="M-30 -18 A 36 36 0 0 1 -6 -36" fill="none" stroke="#fff" stroke-width="3" opacity=".35" stroke-linecap="round"/></g>
-  <g class="cp-g-shards">${Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return `<path d="M0 -6 L5 0 L0 6 L-4 0 Z" fill="#b88638" style="--dx:${(60 * Math.cos(a)).toFixed(0)}px;--dy:${(60 * Math.sin(a)).toFixed(0)}px"/>`; }).join("")}</g>
+const gaugeSVG = (asset) => `<svg class="cp-g-mount" aria-hidden="true"><path class="cp-g-pipe-under"/><path class="cp-g-pipe"/><path class="cp-g-pipe-hi"/><rect class="cp-g-flange" width="7" height="22" rx="2"/></svg>
+  <svg class="cp-g-face" viewBox="-50 -50 100 100"><g class="cp-g-body"><circle r="49" class="cp-g-heat"/><image href="${asset("gauge.webp")}" x="-50" y="-50" width="100" height="100"/>
+  <g class="cp-g-needle"><path d="M-2.6 7 L0 -33 L2.6 7 Z" fill="#8f1610" stroke="#3a0804" stroke-width="1"/><circle r="5.5" fill="#6d4517" stroke="#2a1a08" stroke-width="1.2"/></g></g>
+  <g class="cp-g-shards">${Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return `<path d="M0 -6 L5 0 L0 6 L-4 0 Z" fill="#b88638" style="--dx:${(70 * Math.cos(a)).toFixed(0)}px;--dy:${(70 * Math.sin(a)).toFixed(0)}px"/>`; }).join("")}</g>
 </svg>`;
 /** How long a player may think before the pressure gauge shows (E-095), and when it starts to shake. */
-const GAUGE_AFTER_MS = 2000, GAUGE_SHAKE_MS = 1000;
+const GAUGE_AFTER_MS = 2000, GAUGE_SHAKE_MS = 2000;
+/** How much longer an AI player seems to think, once the board has shown everything (E-102). */
+const AI_THINK_MS = 1000;
 
 export function mount(root, ctx) {
   useStyles("/games/copper-pipes/board.css");
@@ -58,7 +53,7 @@ export function mount(root, ctx) {
     </svg>
     <div class="cp-status"><b class="cp-what"></b><span class="cp-how"></span><span class="cp-notice" hidden></span><button type="button" class="cp-start" hidden>Start</button></div>
     <div class="cp-rank" hidden><b>Ranking</b><ol></ol></div>
-    <div class="cp-gauge" hidden aria-hidden="true">${GAUGE_SVG}</div></div>`;
+    <div class="cp-gauge" hidden aria-hidden="true">${gaugeSVG(asset)}</div></div>`;
   const box = root.querySelector(".cp-root");
   // The brass plate for the platform's end-of-game buttons, which sit outside the game's root (E-097; board.css).
   document.body.style.setProperty("--cp-button", `url('${asset("button.webp")}')`);
@@ -207,21 +202,21 @@ export function mount(root, ctx) {
     const seated = (info.players ?? []).filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
     const i = [...box.querySelectorAll(".kit-plates > .kit-plate")].indexOf(plate);
     if (seated[i]) {
-      cue(info, "rotate", { volume: 0.6 });
+      cue(info, "rotate", { volume: 0.4 });
       ctx.skipTimer?.(`pick${seated[i].seat}`);
     }
   });
 
   let drawing = false, drawShown = "";
-  async function showDraw(draw) {
-    const key = `${draw.seed}:${draw.seat}`;
+  async function showDraw(dr) {
+    const key = `${dr.seed}:${dr.seat}`;
     if (drawShown === key) return;
     drawShown = key;
     drawing = true;
     anims++;
     try {
       renderStatus();
-      const steps = draw.random ? drawSteps(draw, view.order) : [{ seat: draw.seat, at: 0, final: true }];
+      const steps = dr.random ? drawSteps(dr, view.order) : [{ seat: dr.seat, at: 0, final: true }];
       const t0 = performance.now();
       const fast = reduced();
       for (const st of fast ? steps.slice(-1) : steps) {
@@ -234,15 +229,15 @@ export function mount(root, ctx) {
         box.dataset.lit = String(st.seat);
         if (st.final) {
           plate?.classList.add("cp-chosen");
-          cue(info, "seal", { volume: 0.8 });
-        } else cue(info, "rotate", { volume: 0.5 });
+          cue(info, "seal", { volume: 0.5 });
+        } else cue(info, "rotate", { volume: 0.3 }); // balanced with the quieter steam (E-102)
       }
       await wait(fast ? 0 : 900);
     } finally {
       drawing = false;
       anims--;
       for (const p of box.querySelectorAll(".kit-plates > .kit-plate.cp-lit")) p.classList.remove("cp-lit");
-      if (!gone && view) renderStatus();
+      if (!gone && view) draw(); // the plate on turn lights up now (it waited for the show)
     }
   }
 
@@ -306,7 +301,23 @@ export function mount(root, ctx) {
     setTimeout(() => copy.remove(), 1000);
     g.hidden = true;
     g.classList.remove("shown", "shake");
+    stopHiss?.();
+    stopHiss = null;
     cue(info, "burst", { volume: 0.8 });
+  }
+  let hissFor = "", stopHiss = null;
+  /** The mount: a brass pipe from the plate's right end (in the plate's frame) into the gauge, `up` px above its middle. */
+  let mountedFor = "";
+  function mountGauge(g, up) {
+    const k = `${up}`;
+    if (mountedFor === k) return;
+    mountedFor = k;
+    const r = GAUGE.r, x0 = -(GAUGE.gap + r) + 1, y0 = up - 6; // the plate's edge, a little above its middle
+    const d = `M${x0} ${y0} C${x0 + GAUGE.gap * 0.9} ${y0} ${-r * 0.9} ${y0 * 0.35} ${-r * 0.55} 0`;
+    for (const c of ["cp-g-pipe-under", "cp-g-pipe", "cp-g-pipe-hi"]) g.querySelector(`.${c}`).setAttribute("d", d);
+    const f = g.querySelector(".cp-g-flange");
+    f.setAttribute("x", String(x0 - 3));
+    f.setAttribute("y", String(y0 - 11));
   }
   function tickGauge() {
     gaugeFrame = 0;
@@ -319,6 +330,12 @@ export function mount(root, ctx) {
       gaugeKey = key;
       g.classList.remove("shown", "shake");
       g.hidden = true;
+      // A placement before the burst ends the hiss.
+      if (hissFor && hissFor !== key) {
+        stopHiss?.();
+        stopHiss = null;
+        hissFor = "";
+      }
     }
     const left = on ? remainingMs(info, "turn") : null;
     const plate = on ? plateOf(v.turn) : null;
@@ -331,15 +348,28 @@ export function mount(root, ctx) {
     const used = Math.min(1, Math.max(0, 1 - left / v.turnMs));
     const thought = v.turnMs - left;
     // Placed and turned with the plate, to the right of it as the plate reads.
-    const [x, y] = gaugeXY(at, plate.offsetWidth);
+    const [x, y, up] = gaugeXY(at, plate.offsetWidth);
     g.style.cssText = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${2 * GAUGE.r}px;height:${2 * GAUGE.r}px;transform:translate(-50%, -50%) rotate(${at.rot}deg);--c:${color(v.turn)}`;
+    mountGauge(g, up);
     g.dataset.seat = String(v.turn);
     g.querySelector(".cp-g-needle").setAttribute("transform", `rotate(${(-135 + 270 * used).toFixed(1)})`);
     if (thought > GAUGE_AFTER_MS && left > 0 && gaugeBurst !== key && !playing && !drawing && !queue.length) {
       g.hidden = false;
       g.classList.add("shown");
     }
-    g.classList.toggle("shake", !g.hidden && left <= GAUGE_SHAKE_MS && left > 0);
+    // The last 2 s: it heats up and shakes, and a hiss rises to the burst (E-102).
+    const hot = !g.hidden && left <= GAUGE_SHAKE_MS && left > 0;
+    g.classList.toggle("shake", hot);
+    if (hot && hissFor !== key) {
+      hissFor = key;
+      stopHiss?.();
+      stopHiss = hiss(info, left);
+    }
+    if (!hot && hissFor === key && left > 0) {
+      stopHiss?.();
+      stopHiss = null;
+      hissFor = "";
+    }
     if (!g.hidden && left <= 0 && gaugeBurst !== key) {
       gaugeBurst = key;
       burstGauge(g);
@@ -476,12 +506,12 @@ export function mount(root, ctx) {
     for (let i = 0; i < turns; i++) cue(info, "rotate", { volume: 0.7, delay: i * 0.08 });
     renderTiles(placed.cell);
     await wait(fast ? 0 : 120 + turns * 80);
-    cue(info, "place");
+    cue(info, "place", { volume: 0.4 }); // E-102: 40 % of what it was
     await wait(fast ? 0 : 300);
     // Every front moves at once, a pipe at a time, as the rules move them.
     const steps = Math.max(0, ...moves.map((m) => m.path.length));
     const stepMs = fast ? 0 : Math.max(120, Math.min(280, 2600 / Math.max(1, steps)));
-    if (steps) cue(info, "flow", { volume: Math.min(1, 0.5 + steps * 0.08) });
+    if (steps) cue(info, "flow", { volume: 0.4 * Math.min(1, 0.5 + steps * 0.08) }); // E-102: 40 %
     await Promise.all(
       moves.map(async (m) => {
         await travel(m.seat, m, stepMs);
@@ -527,7 +557,7 @@ export function mount(root, ctx) {
   function ending() {
     if (view.phase === "over" && !endPlayed) {
       endPlayed = true;
-      cue(info, "end");
+      cue(info, "end", { volume: 0.6 });
     }
   }
 
@@ -562,10 +592,22 @@ export function mount(root, ctx) {
       }
     },
     // The platform waits for this before an AI player moves and before Awards and Results: moves play one by one.
+    // An AI player on turn waits one second more once everything has been shown, as if it thought (E-102): the
+    // platform asks the board before an AI player moves, so only the table's pace changes; the rules, simulations
+    // (no board) and people's times are untouched.
     whenIdle: () =>
       new Promise((resolve) => {
         const t0 = Date.now();
-        const check = () => (gone || (anims === 0 && !queue.length) || Date.now() - t0 > 10000 ? resolve() : setTimeout(check, 40));
+        let idleAt = 0;
+        const aiOnTurn = () => view?.phase === "playing" && info?.players?.find((p) => p.seat === view.turn)?.kind === "ai";
+        const check = () => {
+          if (gone || Date.now() - t0 > 10000) return resolve();
+          if (anims === 0 && !queue.length) {
+            idleAt ||= Date.now();
+            if (!aiOnTurn() || Date.now() - idleAt >= AI_THINK_MS) return resolve();
+          } else idleAt = 0;
+          setTimeout(check, 40);
+        };
         check();
       }),
     destroy() {

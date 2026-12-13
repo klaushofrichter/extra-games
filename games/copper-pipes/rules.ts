@@ -123,6 +123,16 @@ export function tableOrder(seats: SeatInfo[]): number[] {
   return [...seats].sort((a, b) => rank(a) - rank(b) || a.seat - b.seat).map((s) => s.seat);
 }
 
+/**
+ * The time per turn in ms (E-102): 0 for no limit, else at least 5 s, so the board's animations, the gauge's 2 s
+ * heat-up and its burst fit. A value of 1 to 4 (a table that remembers one from before, or typed) plays as 5 s.
+ */
+export const MIN_TURN_SECONDS = 5;
+export function turnMsOf(v: unknown): number {
+  const n = Math.max(0, Math.round(Number(v ?? 0)) || 0);
+  return n === 0 ? 0 : Math.max(MIN_TURN_SECONDS, n) * 1000;
+}
+
 /** Teams apply with 4, 6 or 8 players; partners sit opposite (half the table apart in playing order). */
 export const teamsApply = (n: number) => n >= 4 && n % 2 === 0;
 /** What the table is told when Teams is ticked with 1, 2, 3, 5 or 7 players (E-092). */
@@ -370,9 +380,12 @@ export interface Preview {
   moves: { seat: number; path: Segment[]; end: FrontStatus }[];
 }
 
-/** Every fitting in the hand of the player on turn, in all six positions. */
+/**
+ * Every fitting in the seat's hand, in all six positions, on the board as it is now: for the player on turn, and
+ * (E-102) for any player whose front runs, so they can choose and turn before their turn; it follows the board.
+ */
 export function previews(s: State, seat: number): Preview[] {
-  if (s.phase !== "playing" || s.turn !== seat) return [];
+  if (s.phase !== "playing" || !s.players[seat] || s.fronts[seat]?.status !== "running") return [];
   const out: Preview[] = [];
   const cell = s.fronts[seat].cell;
   for (const id of s.players[seat].hand)
@@ -436,7 +449,7 @@ function seatView(s: State, seat: number): SeatView {
     /** With teams, this player's partner (public: who sits where and plays with whom). */
     partner: s.teams && s.players[seat] ? (mates(s, seat).find((x) => x !== seat) ?? null) : null,
     myTurn,
-    previews: myTurn ? previews(s, seat) : [],
+    previews: previews(s, seat),
   };
 }
 
@@ -466,7 +479,7 @@ export default defineGame<State>({
       mode,
       teams,
       teamsAsked: settings.teams === true,
-      turnMs: Math.max(0, Number(settings.turnSeconds ?? 0)) * 1000,
+      turnMs: turnMsOf(settings.turnSeconds),
       boiler: settings.boiler !== false,
       handSize: handSizeOf(settings.hand),
       order,

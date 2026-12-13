@@ -2129,3 +2129,53 @@ Records are history: an older record is not edited when a newer one changes it. 
     end of the show. The browser check: 0.8 s after Start every one of eight phones says "Drawing who starts" and names
     nobody, and none may place; the show (recorded light by light) ends on the player whose phone then gets the turn;
     a phone whose front went out during the game shows one line of at most 60 px matching those words.
+- **E-102 · 2026-12-13 · Klaus** — **Copper Pipes after playing on the table: a larger, mounted gauge, at least 5 s a
+  turn, a 2 s heat-up with a hiss, AI players that seem to think, quieter steam, a map that follows you, choosing
+  before your turn, a shorter phone status.** Klaus's points, each binding. *Implementation (Claude):*
+  - *The gauge* is 1.5 times as large (radius 36 px, 72 across) and mounted on the plate of the player on turn: a
+    short brass pipe with a flange from the plate's right end (as the plate reads) into the gauge, on the board's rail
+    where Klaus marked it. The dial and its riveted brass bezel are a picture made with Higgsfield (GPT Image 2.6, one
+    image, about one credit; no needle, no text; cut round and saved as `assets/gauge.webp`, 200 px, 10 KB); the
+    needle, a heat glow and the shards stay SVG layers so they move. Its place (`gaugeXY` in `assets/geometry.js`):
+    14 px beyond the plate's end, moved towards the board by the least of 4 to 40 px that keeps 6 px from the board's
+    rim and the status box (facing south and north) and, where it can, from the plate picture's ornaments. The board
+    test keeps it 6 px from every plate and badge (its own and the next), the valves, the rim and the status box for
+    plates 240 to 300 px wide at 2, 4, 6 and 8 players; by the side plates (east and west) and the 6-player south-west
+    and north-east plates the corner scrolls reach the rail, and the gauge overlaps them by less than its radius (the
+    middle plates keep 6 px from every ornament). The browser check measures it 68 to 76 px across at all 8 seats,
+    its pipe touching the plate on turn.
+  - *Seconds per turn:* 0 (no limit) or at least 5. The setting already steps by 5 from 0, but the platform does not
+    enforce a step (a 3 could be typed, and a table remembers a game's settings, games-service D-325), so the rules
+    play 1 to 4 as 5 s (`turnMsOf`); the label says it: "Seconds per turn (0 = no limit, else at least 5)".
+  - *The last 2 s* (was 1): the gauge glows red, shakes, and a hiss rises to the burst: the steam sound looped, its
+    pitch (0.8 to 1.7 times) and volume ramping up with Web Audio until the burst (`hiss` in `assets/sounds.js`; a
+    filtered-noise stand-in while the file loads); a placement in time stops it. The browser check: at every seat the
+    heat-up starts with the needle at 10 to 55° (2 s left of 5 is 27°; 1 s would be 81°), and the hiss is heard.
+  - *AI players seem to think:* once the board has shown everything, it answers the platform's "may the AI move?"
+    (`whenIdle`) one second later when the player on turn is an AI player. The rules and simulations (no board) are
+    unchanged; people's move times don't include it (the platform measures a person's move, not an AI's wait).
+  - *Volumes:* the steam (flow) and the placement's clank at 40 % of before; the burst as before; the light show's
+    ticks 0.3 and chime 0.5, the end's jingle 0.6, a plate's tap 0.4, to sit with them.
+  - *The phone's map after your placement* glides back to the close-up on your front's next cell (also when you had
+    moved it or chosen the whole board); with your front out, as before.
+  - *Choosing before your turn:* the views give every running player the preview of their own fittings on the board as
+    it is (they used to only on turn), so a fitting is picked as soon as the hand shows; tap, swipe and the arrows turn
+    it, the map shows it with its route ("Now: Your steam goes 2 pipes and waits.") and follows the board as others
+    place. Only Place waits: disabled, reading "Wait for your turn". The pick and its turn are kept when the turn
+    comes, unless that fitting left the hand. The rules refuse a placement out of turn, as before.
+  - *The phone's status* is two lines shorter: what is happening and your points share a line, the preview's sentence
+    keeps no empty line under it, less padding. On a 390 × 844 phone, Place ends at about 690 px without scrolling (the
+    browser check asserts it is on screen).
+  - *The Boiler at a fresh table is on* (the manifest's default; the browser check reads it on the rules sheet's
+    settings). A table that last played without it begins the next game without it, because the platform keeps each
+    game's last settings (D-325): if Klaus once turned it off on that table, that is why, and not a fault.
+- **E-103 · 2026-12-13 · Klaus** — **Copper Pipes: the phone's map glides, and a double tap switches it.** Klaus
+  mis-tapped several times when he meant to drag with one finger. *Implementation (Claude):* a **double tap** (two taps
+  within 300 ms and 30 px) switches between the whole board and the close-up (centred on your front's cell again); a
+  single tap does nothing; a drag never counts as a tap, nor does a tap after a drag; the map keeps `touch-action:
+  none`, so the browser's own double-tap zoom stays off. Every change of view glides in 0.45 s, ease-out, middle and
+  scale together, so the whole board and the close-up zoom into each other and a re-centre never jumps; with the
+  browser's reduced motion it is at once. The hint reads "Double-tap for the whole board" / "Double-tap for the
+  close-up" until the first switch; the rules for players say it. Browser check: a single tap changes nothing, a
+  double tap shows the whole board with the scale passing through values in between, a drag followed by a tap is no
+  double tap, a double tap brings the close-up back centred.

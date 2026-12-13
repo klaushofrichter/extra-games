@@ -13,6 +13,10 @@ const ROT = { south: 0, west: 90, north: 180, east: -90 };
 const TURN_MS = 180;
 /** A finger that moves less than this (px) is a tap; more, and it pans the map (E-094). */
 const TAP_SLOP = 10;
+/** Two taps this close in time (ms) and place (px) are a double tap, which switches the map's view (E-103). */
+const DOUBLE_TAP_MS = 300, DOUBLE_TAP_PX = 30;
+/** How long the map glides to a new middle or scale: ease-out, at once with reduced motion (E-103). */
+const GLIDE_MS = 450;
 /** How far the map's middle may move: the board's own extent. */
 const SPAN = { x: 4 * Math.sqrt(3) * R, y: 6 * R };
 const SAY = {
@@ -28,7 +32,7 @@ export function mount(root, ctx) {
   useStyles("/games/copper-pipes/deck.css");
   const asset = (p) => ctx.assetUrl?.(p) ?? `/games/copper-pipes/assets/${p}`;
   root.innerHTML = `<div class="cpd">
-    <div class="card cpd-status"><div class="eyebrow cpd-sub"></div><div class="display cpd-big"></div><div class="cpd-say"></div><div class="cpd-notice" hidden></div></div>
+    <div class="card cpd-status"><div class="cpd-head"><div class="display cpd-big"></div><div class="eyebrow cpd-sub"></div></div><div class="cpd-say"></div><div class="cpd-notice" hidden></div></div>
     <div class="cpd-mapbox"><svg class="cpd-map" viewBox="-150 -150 300 300" aria-hidden="true"><g class="cpd-turn"><g class="cpd-cells"></g><g class="cpd-tiles"></g><g class="cpd-trails"></g><g class="cpd-ghost"></g><g class="cpd-marks"></g></g></svg>
       <div class="cpd-hint" aria-hidden="true"></div></div>
     <div class="cpd-pile" hidden></div>
@@ -37,6 +41,8 @@ export function mount(root, ctx) {
   </div>`;
   const $ = (s) => root.querySelector(s);
   let view = null, info = null, picked = null, sending = false, whole = false, gone = false, told = false, tapped = false;
+  /** The number of your last placement seen, and whether the map glides back to your front at the next drawing. */
+  let lastOwn = null, recentre = false;
   /** Sixths each fitting has been turned, counted on (so 5 → 6 turns forward, not back): its position is this mod 6. */
   const turned = new Map();
   const rotOf = (id) => (((turned.get(id) ?? 0) % 6) + 6) % 6;
@@ -77,7 +83,7 @@ export function mount(root, ctx) {
     glideTo = f;
     const step = (now) => {
       if (gone || glideTo !== f) return;
-      const k = Math.min(1, (now - t0) / 350), e = 1 - (1 - k) ** 3;
+      const k = Math.min(1, (now - t0) / GLIDE_MS), e = 1 - (1 - k) ** 3;
       shown = { x: from.x + (f.x - from.x) * e, y: from.y + (f.y - from.y) * e, scale: from.scale + (f.scale - from.scale) * e };
       setMap(shown);
       if (k < 1) requestAnimationFrame(step);
@@ -97,7 +103,19 @@ export function mount(root, ctx) {
     if (!me) return;
     const name = (x) => esc(v.names[x] ?? "?");
     if (picked !== null && !v.hand.includes(picked)) picked = null;
-    if (picked === null && v.myTurn && v.hand.length) picked = v.hand[0];
+    // Choosing and turning work before your turn too (E-102): a fitting is picked as soon as the hand is shown, and
+    // the pick and its turn are kept when the turn comes.
+    const mayChoose = v.phase === "playing" && me.status === "running" && v.hand.length > 0;
+    if (picked === null && mayChoose) picked = v.hand[0];
+    // After your own placement the map goes back to the close-up on your front's next cell (E-102).
+    if (v.last && v.last.seat === v.seat && v.last.no !== lastOwn) {
+      if (lastOwn !== null && me.status === "running") {
+        pinned = null;
+        whole = false;
+        recentre = true;
+      }
+      lastOwn = v.last.no;
+    } else if (lastOwn === null) lastOwn = v.last?.seat === v.seat ? v.last.no : -1;
     const pts = (n) => `${n} point${n === 1 ? "" : "s"}`;
     // With teams: who your partner is and your team's points, then your own (E-092).
     const sub = v.teams && v.partner != null ? `Team with ${v.names[v.partner] ?? "?"} · ${pts(v.sideScores[v.seat])} · you ${v.scores[v.seat]}` : `${pts(v.scores[v.seat])} · pipe ${me.len}`;
@@ -121,7 +139,7 @@ export function mount(root, ctx) {
     const say = v.mode === "survival" ? SAY_SURVIVAL : SAY;
     const pushed = pv ? pv.moves.filter((m) => m.seat !== v.seat && m.end !== "running") : [];
     let words = "";
-    if (v.myTurn && mine) words = `${say[mine.end](mine.path.length)}${pushed.map((m) => ` ${v.names[m.seat]} ${OTHER[m.end]}.`).join("")}`;
+    if (mayChoose && mine) words = `${v.myTurn ? "" : "Now: "}${say[mine.end](mine.path.length)}${pushed.map((m) => ` ${v.names[m.seat]} ${OTHER[m.end]}.`).join("")}`;
     else if (v.phase === "starter") words = `${v.starter?.pick != null ? `${v.starter.pick === v.seat ? "You start" : `${v.names[v.starter.pick] ?? "?"} starts`}` : "A random draw"}: the table chooses on the board (tap a player's plate there), then presses Start.`;
     else if (v.phase === "drawing") words = "The board draws who starts: watch the plates light up.";
     else if (me.status === "running" && v.phase === "playing") words = v.hand.length ? "Your fittings wait on the tray." : v.pile === 0 ? "" : "Your turns pass until the game ends.";
@@ -134,7 +152,7 @@ export function mount(root, ctx) {
     }
     $(".cpd-notice").hidden = !(v.notice && v.moveNo < v.order.length);
     $(".cpd-notice").textContent = v.notice ? `${v.notice}.` : "";
-    $(".cpd-say").className = `cpd-say ${v.myTurn && mine ? mine.end : ""}`;
+    $(".cpd-say").className = `cpd-say ${mayChoose && mine ? mine.end : ""}`;
     // Fewer fittings than the hand size while still in play: the pile is empty, which is a rule (E-094), so say so.
     const size = v.handSize ?? 3;
     // With no fitting at all the same is said (E-101): the turns pass until fittings come back.
@@ -163,7 +181,7 @@ export function mount(root, ctx) {
     // The fitting you hold, on your cell (drawn unturned and turned by a transform, so that a turn can be seen), and
     // where your steam (and any other front there) would go.
     let ghost = "";
-    if (v.myTurn && picked !== null) {
+    if (mayChoose && picked !== null) {
       const [x, y] = cellXY(me.cell, R);
       ghost += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="cpd-held cpd-spin" style="${spin(picked)}">${fittingSVG(matchingFor(picked, 0), R)}</g></g>`;
       // Your route in your colour; an outline says how it ends (red: out at the rim or in a burst, green: the Boiler).
@@ -180,10 +198,11 @@ export function mount(root, ctx) {
     }
     $(".cpd-marks").innerHTML = marks;
     // What a tap on the map does now, until the player has tried it once.
-    $(".cpd-hint").textContent = me.status !== "running" ? "" : whole ? "Tap for the close-up" : "Tap for the whole board";
+    $(".cpd-hint").textContent = me.status !== "running" ? "" : whole ? "Double-tap for the close-up" : "Double-tap for the whole board";
     $(".cpd-hint").hidden = tapped || me.status !== "running";
     $(".cpd-mapbox").dataset.whole = whole || me.status !== "running" ? "yes" : "no";
-    placeMap();
+    placeMap(recentre);
+    recentre = false;
 
     // The tray: each fitting as it would be placed, and as you see the board.
     const tray = v.hand
@@ -198,9 +217,11 @@ export function mount(root, ctx) {
     $(".cpd-tray").classList.toggle("line", !tray);
     $(".cpd").classList.toggle("cpd-out", out && !tray);
     $(".cpd-tray").innerHTML = tray || `<div class="cpd-empty">${out ? esc(line) : me.status === "running" && v.phase === "playing" ? "No fittings left" : ""}</div>`;
+    // Only Place waits for your turn (E-102).
     $(".cpd-place").disabled = !(v.myTurn && picked !== null && !sending);
-    $(".cpd-left").disabled = $(".cpd-right").disabled = picked === null || !v.myTurn;
-    $(".cpd-actions").hidden = !v.myTurn;
+    $(".cpd-place").textContent = v.myTurn ? "Place" : "Wait for your turn";
+    $(".cpd-left").disabled = $(".cpd-right").disabled = picked === null || !mayChoose;
+    $(".cpd-actions").hidden = !mayChoose;
   }
 
   /** Turn the picked fitting: it turns on the tray and on the map; the preview follows once the turn is done. */
@@ -222,7 +243,7 @@ export function mount(root, ctx) {
   // that comes down and up again without moving more than TAP_SLOP is a tap, which never moves the map; once it has
   // moved that far it pans, and lifting it is no tap. A second finger also makes it no tap.
   const touches = new Map();
-  let pan = null, gesture = null;
+  let pan = null, gesture = null, lastTap = null;
   const map = $(".cpd-map");
   root.addEventListener("pointerdown", (e) => {
     const fit = e.target.closest(".cpd-fit");
@@ -260,8 +281,15 @@ export function mount(root, ctx) {
     pan = touches.size && gesture?.moved ? { at: middle(), from: frame() } : null;
     if (touches.size) return;
     const tap = gesture && !gesture.moved && gesture.fingers === 1 && e.type === "pointerup";
+    const at = gesture;
     gesture = null;
-    if (tap) tapMap();
+    if (!tap) return void (lastTap = null);
+    // A double tap switches the view (E-103): two taps within 300 ms, close together; a single tap does nothing.
+    const now = performance.now();
+    if (lastTap && now - lastTap.t <= DOUBLE_TAP_MS && Math.hypot(at.x - lastTap.x, at.y - lastTap.y) <= DOUBLE_TAP_PX) {
+      lastTap = null;
+      tapMap();
+    } else lastTap = { t: now, x: at.x, y: at.y };
   };
   root.addEventListener("pointerup", lift, { signal: off.signal });
   root.addEventListener("pointercancel", lift, { signal: off.signal });

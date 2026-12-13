@@ -1,7 +1,13 @@
 /* Copper Pipes phone (E-088, E-089). */
 .cpd { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 16px; min-height: 100%; box-sizing: border-box; }
 .cpd-status.go { box-shadow: 0 0 0 2px #d99a4e inset, 0 0 18px rgba(217, 154, 78, .35); }
-.cpd-say { min-height: 2.6em; font-size: 15px; line-height: 1.3; opacity: .9; }
+/* The status, two lines shorter (E-102): what is happening and your points on one line, the preview's sentence
+   under it, no empty line kept for it, less padding. */
+.cpd-status.card { padding: 8px 12px; }
+.cpd-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; }
+.cpd-head .cpd-sub { margin: 0; text-align: right; }
+.cpd-say { font-size: 15px; line-height: 1.3; opacity: .9; }
+.cpd-say:empty { display: none; }
 .cpd-say.vented, .cpd-say.burst { color: #ff8a7a; }
 .cpd-say.sealed { color: #8fe0a8; }
 /* The map sits in a rounded brass frame: the box clips the map to its rounded inside (also in Safari, which needs the
@@ -62,3 +68,6 @@
 .cpd-actions { display: grid; grid-template-columns: 64px 1fr 64px; gap: 10px; }
 .cpd-actions button { min-height: 52px; font-size: 22px; }
 @media (prefers-reduced-motion: reduce) { .cpd-route { animation: none; } .cpd-spin { transition: none; } }
+/* Place waits for your turn, on one line (E-102). */
+.cpd-place { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cpd-place:disabled { font-size: 17px; }
