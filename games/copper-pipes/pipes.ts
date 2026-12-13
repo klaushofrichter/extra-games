@@ -149,9 +149,10 @@ export function portKey(cell: number, side: number): number {
  * Every front waiting at `cell` follows the pipes after a fitting was placed there (it already is on `board`), all of
  * them a pipe at a time, together. A front stops at an empty cell (it waits there), at the rim (vented), in the
  * Boiler (sealed), or when it meets another front: two fronts in the same pipe from both ends, or at the same port,
- * burst. Returns the new positions and what happened to each front that moved.
+ * burst. Returns the new positions and what happened to each front that moved. With `boiler` false (the setting
+ * *Boiler in the middle* off, E-094) the middle is a cell like any other: fittings go there and fronts pass through.
  */
-export function resolve(board: Board, fronts: readonly FrontPos[], cell: number): { fronts: FrontPos[]; moves: FrontMove[] } {
+export function resolve(board: Board, fronts: readonly FrontPos[], cell: number, boiler = true): { fronts: FrontPos[]; moves: FrontMove[] } {
   const pos = fronts.map((f) => ({ ...f }));
   const moving = pos.map((f, i) => (f.status === "running" && f.cell === cell ? i : -1)).filter((i) => i >= 0);
   const moves = new Map<number, FrontMove>(moving.map((i) => [i, { front: i, path: [], end: "running" as FrontStatus }]));
@@ -162,7 +163,7 @@ export function resolve(board: Board, fronts: readonly FrontPos[], cell: number)
     const still: number[] = [];
     for (const i of active) {
       const f = pos[i];
-      if (f.cell === BOILER) {
+      if (boiler && f.cell === BOILER) {
         f.status = "sealed";
         moves.get(i)!.end = "sealed";
         continue;

@@ -13,7 +13,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "soak": "node scripts/soak.ts",
     "sim": "node scripts/pipes-sim.ts",
-    "sim:last-card": "node scripts/last-card-sim.ts"
+    "sim:last-card": "node scripts/last-card-sim.ts",
+    "sim:characters": "node scripts/pipes-characters.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

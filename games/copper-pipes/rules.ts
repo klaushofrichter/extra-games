@@ -25,7 +25,9 @@ import {
   type Segment,
 } from "./pipes.ts";
 
+/** Fittings in each hand: the setting *Fittings in each hand*, 3 by default or 2 (E-094). */
 export const HAND = 3;
+export const handSizeOf = (v: unknown) => (Number(v) === 2 ? 2 : HAND);
 /** A front sealed in the Boiler scores its length times `factor`, plus `bonus`: the Boiler doubles a pipe (E-086, chosen
  * by simulation over a fixed bonus of 8 or 15 and over 1.5 times plus 4). */
 export const SEAL = { factor: 2, bonus: 0 };
@@ -81,6 +83,10 @@ export interface State {
   /** Teams were ticked, but the number of players is not 4, 6 or 8: everyone plays alone (E-092). */
   teamsAsked: boolean;
   turnMs: number;
+  /** The Boiler sits in the middle (the setting *Boiler in the middle*, on by default); off: the middle is an ordinary cell (E-094). */
+  boiler: boolean;
+  /** Fittings each running player holds while the pile lasts: 3 or 2 (E-094). */
+  handSize: number;
   /** Seats in playing order around the table. */
   order: number[];
   players: Record<number, Player>;
@@ -135,14 +141,15 @@ function shuffleIn(pile: number[], ids: number[], ctx: GameContext) {
   for (const id of ids) pile.splice(ctx.randomInt(0, pile.length), 0, id);
 }
 
-/** Running players with fewer than three fittings draw, in playing order from `from`, while the pile lasts. */
+/** Running players with fewer fittings than the hand size draw, in playing order from `from`, while the pile lasts. */
 function refill(s: State, from: number, events: Events) {
+  const size = s.handSize ?? HAND;
   const i0 = s.order.indexOf(from);
   for (let k = 0; k < s.order.length; k++) {
     const seat = s.order[(i0 + k) % s.order.length];
     if (s.fronts[seat].status !== "running") continue;
     let n = 0;
-    while (s.players[seat].hand.length < HAND && s.pile.length) {
+    while (s.players[seat].hand.length < size && s.pile.length) {
       s.players[seat] = { ...s.players[seat], hand: [...s.players[seat].hand, s.pile.pop()!] };
       n++;
     }
@@ -165,7 +172,7 @@ function finish(s: State, events: Events): State {
 }
 
 /** The winners (E-086). */
-function winnersOf(s: State, live: number[], ending: State["ending"]): number[] {
+export function winnersOf(s: State, live: number[], ending: State["ending"]): number[] {
   const side = (seats: number[]) => [...new Set(seats.flatMap((x) => mates(s, x)))].sort((a, b) => s.order.indexOf(a) - s.order.indexOf(b));
   if (s.mode === "survival" && s.order.length > 1) {
     if (live.length) return side(live);
@@ -173,13 +180,11 @@ function winnersOf(s: State, live: number[], ending: State["ending"]): number[] 
     const lastOut = Math.max(...s.order.map((x) => s.fronts[x].outAt ?? 0));
     return side(s.order.filter((x) => s.fronts[x].outAt === lastOut));
   }
-  // Scoring: the highest score; ties go to the side that stayed in play longer (a running front counts as last).
-  const leftAt = (x: number) => Math.max(...mates(s, x).map((m) => s.fronts[m].outAt ?? Infinity));
+  // Scoring: the highest score wins; every side that shares it wins with it (E-094, replacing E-086's tie-break by
+  // who stayed in play longer).
   const best = Math.max(...s.order.map((x) => sideScore(s, x)));
-  const top = s.order.filter((x) => sideScore(s, x) === best);
-  const latest = Math.max(...top.map(leftAt));
   void ending;
-  return side(top.filter((x) => leftAt(x) === latest));
+  return side(s.order.filter((x) => sideScore(s, x) === best));
 }
 
 /** The next player to place: the next running front in playing order whose player holds a fitting. */
@@ -213,6 +218,7 @@ export function place(s0: State, seat: number, id: unknown, rot: unknown, ctx: G
     board,
     order.map((x) => s0.fronts[x]),
     cell,
+    s0.boiler !== false,
   );
   const moveNo = s0.moveNo + 1;
   const s: State = { ...s0, board, moveNo, players: { ...s0.players }, fronts: { ...s0.fronts }, pile: [...s0.pile] };
@@ -298,7 +304,7 @@ function choicesKeepingIn(s: State, seat: number): number {
       const key = matchingOf(board[cell]!).join("");
       if (tried.has(key)) continue;
       tried.add(key);
-      const st = resolve(board, s.order.map((x) => s.fronts[x]), cell).fronts[i].status;
+      const st = resolve(board, s.order.map((x) => s.fronts[x]), cell, s.boiler !== false).fronts[i].status;
       if (st === "running" || (st === "sealed" && s.mode === "scoring")) n++;
     }
   return n;
@@ -327,6 +333,7 @@ export function previews(s: State, seat: number): Preview[] {
         board,
         s.order.map((x) => s.fronts[x]),
         cell,
+        s.boiler !== false,
       );
       out.push({ id, rot, moves: moves.map((m) => ({ seat: s.order[m.front], path: m.path, end: m.end })) });
     }
@@ -353,6 +360,11 @@ function publicView(s: State) {
     scores: Object.fromEntries(s.order.map((x) => [x, frontScore(s.fronts[x])])),
     sideScores: Object.fromEntries(s.order.map((x) => [x, sideScore(s, x)])),
     pile: s.pile.length,
+    /** Whether the Boiler is in the middle, and the hand size (E-094): settings, public. */
+    boiler: s.boiler !== false,
+    handSize: s.handSize ?? HAND,
+    /** The time per turn in ms (0: none), for the board's pressure gauge (E-095). */
+    turnMs: s.turnMs,
     last: s.last,
     ending: s.ending,
     winners: s.winners,
@@ -400,6 +412,8 @@ export default defineGame<State>({
       teams,
       teamsAsked: settings.teams === true,
       turnMs: Math.max(0, Number(settings.turnSeconds ?? 0)) * 1000,
+      boiler: settings.boiler !== false,
+      handSize: handSizeOf(settings.hand),
       order,
       players,
       fronts,
@@ -452,6 +466,7 @@ export default defineGame<State>({
     const score = (x: number) => frontScore(s.fronts[x]);
     const ranking = [...s.order].sort((a, b) => sideScore(s, b) - sideScore(s, a) || score(b) - score(a));
     const how: Record<FrontStatus, string> = { running: "still running", vented: "vented", burst: "burst", sealed: "sealed in the Boiler" };
+    const boiler = s.boiler !== false;
     let text: string;
     const verb = names.length === 1 ? "wins" : "win";
     if (s.mode === "survival" && s.order.length > 1) {
@@ -474,8 +489,8 @@ export default defineGame<State>({
     const awards = [
       mostAward({ id: "master-plumber", icon: "🔧", title: "Master Plumber", blurb: "Laid the longest pipe." }, scores((_, x) => s.fronts[x].len), (n) => count(n, "pipe")),
       leastAward({ id: "short-circuit", icon: "🪛", title: "Short Circuit", blurb: "Laid the shortest pipe." }, scores((_, x) => s.fronts[x].len), (n) => count(n, "pipe")),
-      mostAward({ id: "boiler-hero", icon: "🔥", title: "Boiler Hero", blurb: "Was sealed in the Boiler first." }, scores((_, x) => (s.fronts[x].status === "sealed" && s.fronts[x].outAt === firstSealed ? 1 : 0)), () => "sealed first"),
-      mostAward({ id: "pressure-valve", icon: "♨️", title: "Pressure Valve", blurb: "Reached the Boiler with the longest pipe." }, scores((_, x) => (s.fronts[x].status === "sealed" ? s.fronts[x].len : 0)), (n) => count(n, "pipe")),
+      boiler && mostAward({ id: "boiler-hero", icon: "🔥", title: "Boiler Hero", blurb: "Was sealed in the Boiler first." }, scores((_, x) => (s.fronts[x].status === "sealed" && s.fronts[x].outAt === firstSealed ? 1 : 0)), () => "sealed first"),
+      boiler && mostAward({ id: "pressure-valve", icon: "♨️", title: "Pressure Valve", blurb: "Reached the Boiler with the longest pipe." }, scores((_, x) => (s.fronts[x].status === "sealed" ? s.fronts[x].len : 0)), (n) => count(n, "pipe")),
       mostAward({ id: "steam-vent", icon: "💨", title: "Steam Vent", blurb: "Was the first to vent at the rim." }, scores((_, x) => (s.fronts[x].status === "vented" && s.fronts[x].outAt === firstVented ? 1 : 0)), () => "vented first"),
       mostAward({ id: "burst-pipe", icon: "💥", title: "Burst Pipe", blurb: "Went out in a burst." }, scores((_, x) => (s.fronts[x].status === "burst" ? 1 : 0)), () => "burst"),
       mostAward({ id: "saboteur", icon: "💣", title: "Saboteur", blurb: "Sent the most opponents to the rim or into a burst." }, scores((p) => p.knocked), (n) => count(n, "front")),
@@ -487,14 +502,15 @@ export default defineGame<State>({
       mostAward({ id: "rivet-counter", icon: "🔩", title: "Rivet Counter", blurb: "Placed the most fittings." }, scores((p) => p.placed), (n) => count(n, "fitting")),
       mostAward({ id: "full-steam", icon: "🌬️", title: "Full Steam", blurb: "Pushed other fronts along the most pipes." }, scores((p) => p.pushed), (n) => count(n, "pipe")),
       mostAward({ id: "hitchhiker", icon: "🎈", title: "Hitchhiker", blurb: "Was carried the furthest by other players' fittings." }, scores((p) => p.carried), (n) => count(n, "pipe")),
-      mostAward({ id: "near-miss", icon: "🎯", title: "Near Miss", blurb: "Ended next to the Boiler without getting in." }, scores((_, x) => (s.fronts[x].status !== "sealed" && distance(s.fronts[x].cell) === 1 ? 1 : 0)), () => "one cell away"),
+      // Without a Boiler there is nothing to miss: no Boiler award at all (E-094).
+      boiler && mostAward({ id: "near-miss", icon: "🎯", title: "Near Miss", blurb: "Ended next to the Boiler without getting in." }, scores((_, x) => (s.fronts[x].status !== "sealed" && distance(s.fronts[x].cell) === 1 ? 1 : 0)), () => "one cell away"),
       ...(s.teams
         ? [
             mostAward({ id: "team-spirit", icon: "🤝", title: "Team Spirit", blurb: "Carried their partner along and kept them in play." }, scores((p) => p.partnerSaves), (n) => count(n, "time")),
             mostAward({ id: "grand-network", icon: "🕸️", title: "Grand Network", blurb: "The team with the most pipe in all." }, scores((_, x) => mates(s, x).reduce((n, m) => n + s.fronts[m].len, 0)), (n) => count(n, "pipe")),
           ]
         : []),
-    ].filter((a): a is GameAward => a !== null);
+    ].filter((a): a is GameAward => !!a);
     const columns = ["Player", ...(s.teams ? ["Team", "Team points"] : []), "Points", "Pipe", "End"];
     return {
       text,
@@ -502,6 +518,8 @@ export default defineGame<State>({
         winners: names,
         mode: s.mode,
         teams: s.teams,
+        boiler,
+        handSize: s.handSize ?? HAND,
         fittings: s.moveNo,
         ending: s.ending,
         scores: Object.fromEntries(s.order.map((x) => [name(x), score(x)])),
