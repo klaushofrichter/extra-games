@@ -1743,3 +1743,38 @@ Records are history: an older record is not edited when a newer one changes it. 
   from the view's `previews` (what each fitting in each position would do, computed by the rules from public facts and
   the player's own hand) and **Place**. Shared geometry in `assets/geometry.js`, kept equal to `pipes.ts` by a test.
   The themed board, art, animation and sounds follow in the next pull request (E-089).
+- **E-089 · 2026-12-13 · Klaus** — **Copper Pipes: its look and its sounds**, with art and sound effects made with
+  Higgsfield (Klaus: "You can use Higgsfield for graphics, I preapprove", spent sensibly; "put some energy into the
+  theme, including sound effects and the board itself"). *Implementation (Claude):*
+  - *Generated* (Higgsfield, 13 Dec 2026; no text or trademarks in any of them; 7 images and 7 sounds generated,
+    13.25 credits): with **GPT Image 2.6** (Higgsfield's default image model, medium quality), two board plates
+    (a dark riveted iron plate with a baroque brass frame; the hammered one is used, `assets/plate.webp`, 1920 × 1080,
+    185 KB), two boilers seen from above (the brass one with a gauge is used, its printed needle painted out so the
+    board draws its own, `assets/boiler.webp`, 320 px, 30 KB), two cover pictures (the hex board with coloured steam
+    and the Boiler is used at the top of the rules, `assets/cover.webp`, 1280 × 720, 164 KB) and a brass texture for
+    the fittings' plates (`assets/brass.webp`, 256 px). With **Mirelo text-to-audio** (through Higgsfield), seven
+    sound effects of 1 to 3 s: a fitting set down (clank), a ratchet click, steam through a pipe, a whistle (vent), a
+    pipe bursting, a pressure release with a bell (Boiler), and a factory whistle (the end); trimmed, loudness
+    normalised and saved as mono MP3 of 8 to 25 KB (`assets/sounds/`, 107 KB in all). The rejected pictures are not in
+    the repository. The game's folder is about 0.6 MB.
+  - *The board* (`board.js`, `board.css`): the plate fills the board; the hex board sits in a brass rim; fittings are
+    SVG (brass plates, copper pipes drawn as a dark under-stroke, copper and a highlight, so that the later of two
+    crossing pipes bridges the earlier one; flanges at the ports); the Boiler picture with an SVG needle that rises with
+    the share of the board laid and with every front sealed; inlet valve wheels in the players' colours, the one on turn
+    turning. A placement turns the fitting into place (up to half a turn, a ratchet click per sixth), lands with the
+    clank, then every front it moves travels at once, a pipe at a time as the rules move them, as a glowing puff in its
+    player's colour with its trail growing behind it and the hiss of steam; a vent puffs and whistles, a burst flashes
+    and bangs, a seal glows the Boiler and rings. `whenIdle()` waits for all of it, so AI players' moves play one
+    after another. The status (whose turn, the pile, how to win) sits at the reader's top left on a brass plaque and
+    turns with the board; the seat plates show points, fittings in hand and how a front ended, and the winners'
+    plates the Winner badge (games-service D-235). Sounds go through the board kit's `playSound`, so the table's sound
+    setting and volume apply; a cue whose file has not loaded plays a small synthesised stand-in. The browser's
+    *reduced motion* setting shortens every animation to a moment (the platform has no setting of its own).
+  - *The phone* (`deck.js`): the board around the player's front, turned so their own edge is at the bottom, or the
+    whole board; the three fittings on a brass tray, each drawn as it would be placed. Tap a fitting to pick it, tap it
+    again, swipe across it (a sixth for every 40 px) or use the arrow buttons to turn it; the map shows it on the cell
+    the front faces with the route the steam would take, the routes of other fronts it would move, and a sentence on how
+    each would end. **Place** sends it, with the move number seen (E-086).
+  - *Checks:* `scripts/e2e/copper_pipes.py` (shard 3) plays a whole game with a board, two phones (one at 320 × 568)
+    and two AI players: the board's parts, privacy of the hands, the phone layout rules, the rules sheet with both
+    pictures, turning by tap and swipe, the preview, the sounds asked for, the Winner badge and the summary.

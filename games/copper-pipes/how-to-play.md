@@ -2,6 +2,8 @@
 
 Lead your steam front through the copper pipes you and the others lay, and make your pipe the longest: reach the Boiler in the middle to double it.
 
+![Copper pipes on an iron board, steam in four colours flowing to the brass Boiler](assets/cover.webp)
+
 ## In short
 
 - Place a fitting from your phone on the cell your front faces, turned as you like, then draw one.
@@ -16,7 +18,7 @@ The board is a hex grid of 61 cells. The **Boiler** sits in the middle; every pl
 
 ## Your turn
 
-1. Tap a fitting on the tray to pick it; tap it again or use the arrows to turn it. Your phone shows it on your cell and where your steam would go.
+1. Tap a fitting on the tray to pick it; tap it again, swipe across it or use the arrows to turn it. Your phone shows it on your cell, where your steam would go and how it would end. **Whole board** shows all of it.
 2. **Place** puts it on the board. Your front, and every other front facing the same cell, follows the pipes.
 3. You draw a fitting from the pile. When the pile is empty, hands shrink; a player with no fitting left misses their turns.
 
