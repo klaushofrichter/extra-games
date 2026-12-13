@@ -6,13 +6,20 @@
 .cpd-say.sealed { color: #8fe0a8; }
 .cpd-mapbox { position: relative; }
 .cpd-map { display: block; width: 100%; max-height: 40vh; aspect-ratio: 1; border-radius: 18px; background: radial-gradient(#2a221c, #120e0b); box-shadow: inset 0 0 0 3px #8c6530, inset 0 0 22px rgba(0, 0, 0, .8); }
-.cpd-zoom { position: absolute; right: 8px; bottom: 8px; min-height: 40px; padding: 6px 14px; font-size: 14px; border-radius: 999px; }
+.cpd-zoom, .cpd-focus { position: absolute; bottom: 8px; min-height: 40px; padding: 6px 14px; font-size: 14px; border-radius: 999px; }
+.cpd-zoom { right: 8px; }
+.cpd-focus { left: 8px; }
+/* Two fingers move the map: the browser's own scrolling and zooming stay off it; taps still work (E-090). */
+.cpd-map { touch-action: none; }
+.cpd-turn.glide { transition: transform .35s cubic-bezier(.3, .7, .4, 1); }
+/* A fitting turns visibly, a sixth at a time, about its centre. */
+.cpd-spin { transform-box: fill-box; transform-origin: center; transition: transform .18s cubic-bezier(.3, .7, .4, 1); }
 .cpd-cell { fill: #221c17; stroke: #4c3a26; stroke-width: 2; }
 .cpd-cell.target { stroke: #ffd27a; stroke-width: 4; }
 .cpd-boiler { fill: #b8893c; stroke: #5a3d18; stroke-width: 3; }
 .cpd-dial { fill: #efd9a8; stroke: #5a3d18; stroke-width: 2; }
 .cpd-held { opacity: .92; }
-.cpd-trail { fill: none; stroke: var(--c); stroke-width: 4; stroke-linecap: round; opacity: .9; }
+.cpd-trail { fill: none; stroke: var(--c); stroke-width: 5; stroke-linecap: round; opacity: .9; }
 .cpd-route { fill: none; stroke: #ffd27a; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 10 8; animation: cpd-flow .8s linear infinite; }
 .cpd-route.vented, .cpd-route.burst { stroke: #ff6b5b; }
 .cpd-route.sealed { stroke: #7fe0a0; }
@@ -25,6 +32,11 @@
 .cpd .cp-pipe { fill: none; stroke: #c4733a; stroke-linecap: round; }
 .cpd .cp-pipe-hi { fill: none; stroke: #ffd2a1; stroke-linecap: round; opacity: .75; }
 .cpd .cp-flange { fill: #d1a95c; stroke: #3b2a16; stroke-width: 1.5; }
+/* On the map, as on the board: pipes no steam has passed through are dull, dark copper; the one you hold stays bright. */
+.cpd-tiles .cp-pipe { stroke: #3a2619; }
+.cpd-tiles .cp-pipe-hi { stroke: #8b5a36; opacity: .55; }
+.cpd-tiles .cp-pipe-under { stroke: #120a05; }
+.cpd-tiles .cp-flange { fill: #8f7444; }
 /* The brass tray with the fittings. */
 .cpd-tray { display: flex; justify-content: center; gap: 10px; padding: 10px; border-radius: 18px; min-height: 100px; touch-action: pan-y;
   background: linear-gradient(rgba(255, 220, 150, .18), rgba(0, 0, 0, .25)), var(--brass) center / 128px, #8a6530;
@@ -35,4 +47,4 @@
 .cpd-empty { align-self: center; color: #2a1c0c; font-weight: 700; }
 .cpd-actions { display: grid; grid-template-columns: 64px 1fr 64px; gap: 10px; }
 .cpd-actions button { min-height: 52px; font-size: 22px; }
-@media (prefers-reduced-motion: reduce) { .cpd-route { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cpd-route { animation: none; } .cpd-spin, .cpd-turn.glide { transition: none; } }
