@@ -2303,3 +2303,7 @@ Records are history: an older record is not edited when a newer one changes it. 
     player the tube box has no colour wheel (one player, so its tube is long enough beside the thermometer), and the
     pipe goes on from the bulb behind the case to the tube box; the per-tube ticks are thinned to keep 3 px apart on
     long scales.
+- **E-108 · 2026-12-13 · Klaus** — **Copper Pipes: the scales' lamps glow in the player's colour.** Klaus: lamps in
+  the player colour instead of amber (E-107). Each tube's lamp is lit glass in the player's own colour (not muted like
+  the liquid, so a lit lamp stands out), with a glow of that colour; a team's lamp is split in two halves, one per
+  partner. When a lamp is lit is unchanged (E-107).

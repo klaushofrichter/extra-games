@@ -1,6 +1,6 @@
 // Copper Pipes' board instruments (E-107): on the east side of the hex, between the hex and the east seat plate, one
 // copper pipe from the hex's south-east rim feeds either the player scales (a horizontal glass tube per player or team,
-// in table order, filled to the points or the pipe length, with an amber lamp while that side can still place and the
+// in table order, filled to the points or the pipe length, with a lamp in the side's colour while that side can still place and the
 // number on an enamel dial) or the pile thermometer (mercury to the fittings in the pile, under a cast copper "PILE"
 // sign). A tap switches them; a brass PILE · PLAYERS lever plate shows which is on. With one player both stand side by
 // side. Nothing here moves with the board's facing: on a board facing north only the text turns, in place.
@@ -133,6 +133,13 @@ export function mute(hex) {
   const B = [0x4a, 0x38, 0x20];
   return "#" + [0, 1, 2].map((i) => Math.round(parseInt(m[1].slice(2 * i, 2 * i + 2), 16) * 0.6 + B[i] * 0.4).toString(16).padStart(2, "0")).join("");
 }
+/** A colour mixed towards white (t 0..1) or, with a negative t, towards black: the lamp's glass (E-108). */
+export function tint(hex, t) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim());
+  if (!m) return t > 0 ? "#fff3cf" : "#3a2410";
+  const to = t > 0 ? 255 : 0, k = Math.abs(t);
+  return "#" + [0, 1, 2].map((i) => Math.round(parseInt(m[1].slice(2 * i, 2 * i + 2), 16) * (1 - k) + to * k).toString(16).padStart(2, "0")).join("");
+}
 /** A seat's lamp: lit while the game is on, its front runs and it holds a fitting (so it can still place). */
 export const lampLit = (v, seat) => v.phase !== "over" && v.fronts[seat]?.status === "running" && (v.handCounts?.[seat] ?? 0) > 0;
 /**
@@ -153,6 +160,7 @@ export function rowsOf(v, color) {
   for (const r of rows) {
     r.value = survival ? r.seats.reduce((n, x) => n + value(x), 0) : value(r.seats[0]);
     r.colors = r.seats.map((x) => mute(color(x)));
+    r.lampColors = r.seats.map((x) => color(x)); // the lamp glows in the player's own colour, not muted (E-108)
     r.lit = r.seats.some((x) => lampLit(v, x));
     r.burst = r.seats.some((x) => v.fronts[x].status === "burst");
   }
@@ -212,10 +220,8 @@ export const DEFS = `<linearGradient id="cpi-brass" x1="0" y1="0" x2="1" y2="1">
   <linearGradient id="cpi-mercury" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6c7378"/><stop offset=".3" stop-color="#f4f7f9"/><stop offset=".55" stop-color="#b9c1c6"/><stop offset="1" stop-color="#4b5257"/></linearGradient>
   <radialGradient id="cpi-bulb" cx=".38" cy=".35" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#c5ccd1"/><stop offset=".8" stop-color="#5d656b"/><stop offset="1" stop-color="#2d3236"/></radialGradient>
   <radialGradient id="cpi-enamel" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#3b2a18"/><stop offset="1" stop-color="#130c06"/></radialGradient>
-  <radialGradient id="cpi-lampOn" cx=".42" cy=".38" r=".65"><stop offset="0" stop-color="#fffbe0"/><stop offset=".3" stop-color="#ffd36a"/><stop offset=".75" stop-color="#e88a12"/><stop offset="1" stop-color="#8a4300"/></radialGradient>
   <radialGradient id="cpi-lampOff" cx=".42" cy=".38" r=".65"><stop offset="0" stop-color="#5a4a38"/><stop offset=".55" stop-color="#2a1f15"/><stop offset="1" stop-color="#120c07"/></radialGradient>
   <filter id="cpi-shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000" flood-opacity=".7"/></filter>
-  <filter id="cpi-lampGlow" x="-200%" y="-200%" width="500%" height="500%"><feMorphology in="SourceAlpha" operator="dilate" radius="2" result="d"/><feGaussianBlur in="d" stdDeviation="6" result="b"/><feFlood flood-color="#ffb030" flood-opacity=".95"/><feComposite in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
   <filter id="cpi-patina" x="-20%" y="-40%" width="140%" height="180%"><feMorphology in="SourceAlpha" operator="dilate" radius="2.2" result="d"/><feGaussianBlur in="d" stdDeviation="1.6" result="b"/><feFlood flood-color="#3f8f7c" flood-opacity=".85"/><feComposite in2="b" operator="in"/></filter>`;
 /** The cast copper texture (Higgsfield, E-107) as a pattern; `href` from the board's asset URL. */
 export const copperPattern = (href) => `<pattern id="cpi-castCu" patternUnits="userSpaceOnUse" width="192" height="128"><image href="${href}" width="192" height="128"/></pattern>
@@ -287,9 +293,19 @@ export function scalesSVG(L, rows) {
     const cx = L.tx1 - 30;
     s += `<path class="cpi-crack" d="M${cx} ${f(y - 10)} l4 6 -6 4 5 5 -3 6 M${cx + 1} ${f(y)} l8 -3 M${cx - 1} ${f(y + 4)} l-7 3" fill="none" stroke="#fffaf0" stroke-width="1.4" opacity="0" stroke-linecap="round"/>`;
     for (const x of [L.tx0 - 7, L.tx1 - 5]) s += `<rect x="${x}" y="${f(y - TH / 2 - 4)}" width="12" height="${TH + 8}" rx="3" fill="url(#cpi-brassH)" stroke="#3b2508" stroke-width="1.2"/>`;
-    // The lamp: dark glass, and the lit glass over it (board.js fades it).
-    s += `<circle cx="${L.lx}" cy="${f(y)}" r="12.5" fill="url(#cpi-brass)" stroke="#3b2508" stroke-width="1.4"/><circle cx="${L.lx}" cy="${f(y)}" r="8.6" fill="url(#cpi-lampOff)" stroke="#1b1006" stroke-width="1"/>
-      <circle class="cpi-lamp" cx="${L.lx}" cy="${f(y)}" r="8.6" fill="url(#cpi-lampOn)" stroke="#1b1006" stroke-width="1" filter="url(#cpi-lampGlow)" opacity="0"/>
+    // The lamp: dark glass, and the lit glass over it (board.js fades it), in the player's colour; a team's lamp in
+    // both partners' colours, one half each (E-108).
+    const lc = r.lampColors ?? [null];
+    lc.forEach((c, k) => {
+      s += `<radialGradient id="cpi-lampOn-${i}-${k}" cx=".42" cy=".38" r=".65"><stop offset="0" stop-color="${tint(c, 0.85)}"/><stop offset=".3" stop-color="${tint(c, 0.35)}"/><stop offset=".75" stop-color="${c ?? "#e88a12"}"/><stop offset="1" stop-color="${tint(c, -0.55)}"/></radialGradient>`;
+    });
+    s += `<filter id="cpi-lampGlow-${i}" x="-200%" y="-200%" width="500%" height="500%"><feMorphology in="SourceAlpha" operator="dilate" radius="2" result="d"/><feGaussianBlur in="d" stdDeviation="6" result="b"/><feFlood flood-color="${lc[0] ?? "#ffb030"}" flood-opacity=".95"/><feComposite in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+    const R = 8.6, cy = f(y);
+    const glass = lc.length === 2
+      ? `<path d="M${L.lx} ${f(y - R)} A${R} ${R} 0 0 0 ${L.lx} ${f(y + R)} Z" fill="url(#cpi-lampOn-${i}-0)"/><path d="M${L.lx} ${f(y - R)} A${R} ${R} 0 0 1 ${L.lx} ${f(y + R)} Z" fill="url(#cpi-lampOn-${i}-1)"/><circle cx="${L.lx}" cy="${cy}" r="${R}" fill="none" stroke="#1b1006" stroke-width="1"/>`
+      : `<circle cx="${L.lx}" cy="${cy}" r="${R}" fill="url(#cpi-lampOn-${i}-0)" stroke="#1b1006" stroke-width="1"/>`;
+    s += `<circle cx="${L.lx}" cy="${cy}" r="12.5" fill="url(#cpi-brass)" stroke="#3b2508" stroke-width="1.4"/><circle cx="${L.lx}" cy="${cy}" r="${R}" fill="url(#cpi-lampOff)" stroke="#1b1006" stroke-width="1"/>
+      <g class="cpi-lamp" filter="url(#cpi-lampGlow-${i})" opacity="0">${glass}</g>
       <ellipse cx="${L.lx - 3}" cy="${f(y - 3.4)}" rx="3" ry="1.9" fill="#fff" opacity=".45"/>`;
     s += `<circle cx="${L.nx}" cy="${f(y)}" r="19" fill="url(#cpi-brass)" stroke="#3b2508" stroke-width="1.5"/><circle cx="${L.nx}" cy="${f(y)}" r="15" fill="url(#cpi-enamel)"/>`;
     s += text("cpi-num", L.nx, y + 7, "0", 20);

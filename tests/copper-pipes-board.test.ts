@@ -9,7 +9,7 @@ import { seatPositions } from "../.games-service/apps/table-host/public/shared/b
 // @ts-ignore: a plain browser module of the game, with no types
 import { GAUGE, gaugeXY, hexPoints, inletXY, listOf, RANK, STATUS, STATUS_STARTER, VALVE, winnersText } from "../games/copper-pipes/assets/geometry.js";
 // @ts-ignore: a plain browser module of the game, with no types
-import { elbowOf, instrumentBoxes, JOIN_CLEAR, JOINS, labelStep, lampLit, MAIN_Y, mute, PIPE_W, rowsOf, scaleFor, scalesLayout, SCALE, thermoLayout } from "../games/copper-pipes/assets/instruments.js";
+import { elbowOf, instrumentBoxes, JOIN_CLEAR, JOINS, labelStep, lampLit, MAIN_Y, mute, PIPE_W, rowsOf, scaleFor, scalesLayout, scalesSVG, SCALE, thermoLayout } from "../games/copper-pipes/assets/instruments.js";
 import { inlets } from "../games/copper-pipes/pipes.ts";
 
 /** WCAG relative luminance and contrast ratio. */
@@ -411,5 +411,21 @@ describe("the instruments east of the hex (E-107)", () => {
     expect(scaleFor(v(8), full + 21)).toBe(full + 40);
     // The numbers on the band stay at least 34 px apart.
     for (const max of [30, 40, 60, 80, 100, 120, 160]) expect((130 * labelStep(max, 130)) / max).toBeGreaterThanOrEqual(34);
+  });
+});
+
+describe("the scales' lamps glow in the side's own colours (E-108)", () => {
+  it("one player's lamp in their colour, unmuted; a team's lamp in both partners' colours", () => {
+    const solo = [{ key: "s0", seats: [0], mark: "", value: 5, colors: [mute("#3cb371")], lampColors: ["#3cb371"], lit: true, burst: false }];
+    const team = [{ key: "t0", seats: [0, 2], mark: "A", value: 9, colors: [mute("#3cb371"), mute("#e05050")], lampColors: ["#3cb371", "#e05050"], lit: true, burst: false }];
+    const one = scalesSVG(scalesLayout(2), solo);
+    expect(one).toContain('stop-color="#3cb371"');
+    expect(one).toContain('flood-color="#3cb371"');
+    expect(one).not.toContain("#e88a12"); // no amber
+    expect(one.match(/class="cpi-lamp"/g)).toHaveLength(1);
+    const two = scalesSVG(scalesLayout(2, { teams: true }), team);
+    expect(two).toContain('stop-color="#3cb371"');
+    expect(two).toContain('stop-color="#e05050"');
+    expect(two.match(/class="cpi-lamp"/g)).toHaveLength(1);
   });
 });
