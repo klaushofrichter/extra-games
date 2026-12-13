@@ -12,6 +12,10 @@ Lead your steam front through the copper pipes you and the others lay, and make 
 
 ![A fitting placed: the front follows the pipes to the next empty cell](assets/how-to-play.svg)
 
+## Game settings
+
+Some parts of the game are game settings, chosen in the window that chooses the game; this page describes all of them. A part marked *if enabled in the game settings* may not be in the game you are playing.
+
 ## The board and the fittings
 
 The board is a hex grid of 61 cells; every player's steam front starts at an inlet valve on the rim, facing in. A **fitting** joins the six sides of a cell in three pipes; where two pipes cross, one bridges the other. There are 60 fittings. You hold three (or two, with **Fittings in each hand** set to 2), on your phone only: nobody else sees them.
@@ -34,9 +38,9 @@ A front stops:
 - at the **rim**: it vents and is out;
 - against **another front**: two fronts in the same pipe from both ends, or meeting at the same side, **burst**: both are out.
 
-## The middle
+## The Boiler (if enabled in the game settings)
 
-**Boiler in the middle (doubles a pipe that reaches it)**: on, as usual, a brass Boiler fills the middle cell. A front that runs into it is sealed: out of play, safely, and its pipe counts double. Off: the middle is a cell like any other, and nothing doubles a pipe.
+**Boiler in the middle (doubles a pipe that reaches it)**: when it is on (the default), a brass Boiler fills the middle cell. A front that runs into it is sealed: out of play, safely, and its pipe counts double. When it is off, there is no Boiler: the middle is a cell like any other, and nothing doubles a pipe.
 
 ## How to win
 
@@ -45,20 +49,20 @@ The setting **How to win** chooses:
 | Choice | Who wins |
 |---|---|
 | Longest pipe (points) | Your score is the number of pipes your steam passed through; in a burst you lose half (rounded down); venting keeps it. The game ends when no front is running (or nobody running holds a fitting). The highest score wins; everyone who shares it wins too. |
-| Last front running | The last front still on the board wins. The rim and a burst take a front out (and the middle's Boiler, when it is on). If the last fronts go out in the same move, they share the win. |
+| Last front running | The last front still on the board wins. The rim and a burst take a front out (and the Boiler, if enabled in the game settings). If the last fronts go out in the same move, they share the win. |
 
 At the end the board shows the ranking beside the board: names and points (in *Last front running*, how long each front lasted).
 
 With one player, the game is always for points: how long a pipe can you lay before it vents or bursts?
 
-## Teams
+## Teams (if enabled in the game settings)
 
 **Teams of two, partners opposite (4, 6 or 8 players; otherwise everyone plays alone)**: partners sit across the table and score together; in *Last front running* a team wins while one of its fronts is still running. Each team has a mark, A to D, on both partners' plates on the board; your phone says who your partner is and shows their pipe dashed. With 2, 3, 5 or 7 players there are no uneven teams: everyone plays alone, and the board and phones say so.
 
-## Time
+## Time (if enabled in the game settings)
 
 **Seconds per turn (0 = no limit)**: when the time runs out, the table places a fitting for you, as a careful AI player would. After 2 seconds a pressure gauge rises beside the plate of the player on turn; its needle shows the time used, it shakes in the last second, and it bursts when the time is up.
 
 ## AI players
 
-Each AI player has a **Character** (Cautious, Long-pipe, Boiler-runner, Saboteur) and a **Level** (Easy, Normal, Hard). At the same level none is far ahead; in *Longest pipe* with the Boiler the Long-pipe character wins most and the Boiler-runner least. They see only what their seat may see: the board and their own three fittings.
+Each AI player has a **Character** (Cautious, Long-pipe, Boiler-runner, Saboteur) and a **Level** (Easy, Normal, Hard). At the same level none is far ahead; in *Longest pipe* with the Boiler the Long-pipe character wins most and the Boiler-runner least. They see only what their seat may see: the board and their own fittings.
