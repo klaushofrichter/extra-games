@@ -1,25 +1,73 @@
-/* Copper Pipes board (E-088). */
-.cp-root { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(60% 70% at 50% 50%, #2b2723 0%, #1a1714 60%, #0d0b0a 100%); }
+/* Copper Pipes board (E-088, E-089): an iron plate with brass ornament, copper pipes, steam in the players' colours. */
+.cp-root { position: absolute; inset: 0; overflow: hidden; background: #14100c var(--plate) center / cover no-repeat; }
 .cp-root .kit-plates { position: absolute; inset: 0; z-index: 4; }
+.cp-root .kit-plate { background: linear-gradient(180deg, rgba(40, 26, 14, .92), rgba(18, 12, 8, .92)); box-shadow: 0 0 0 3px rgba(201, 150, 72, .35), 0 10px 26px rgba(0, 0, 0, .55); }
+.cp-root .kit-plate .kit-name { color: #f6e3bd; }
+.cp-root .kit-plate .kit-extra { color: #e7c98f; }
 .cp-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.cp-cell { fill: #1e1b18; stroke: #4a3a2a; stroke-width: 2; }
-.cp-plate { fill: #3a2f26; stroke: #8a6a3e; stroke-width: 2; }
-.cp-pipe-under { fill: none; stroke: #20140c; stroke-linecap: round; }
-.cp-pipe { fill: none; stroke: #c77a3f; stroke-linecap: round; }
-.cp-pipe-hi { fill: none; stroke: #f3c08a; stroke-linecap: round; opacity: .8; }
-.cp-steam { fill: none; stroke: var(--c); stroke-linecap: round; filter: drop-shadow(0 0 4px var(--c)); }
-.cp-flange { fill: #b08a4a; stroke: #3b2a16; stroke-width: 1.5; }
-.cp-boiler-body { fill: #b8893c; stroke: #5a3d18; stroke-width: 4; }
-.cp-gauge { fill: #f1e6cc; stroke: #5a3d18; stroke-width: 3; }
-.cp-needle { stroke: #8b1d12; stroke-width: 4; stroke-linecap: round; transition: transform .6s; }
-.cp-hub { fill: #3b2a16; }
-.cp-valve circle:first-child { fill: #241a12; stroke: var(--c); stroke-width: 4; }
-.cp-valve path { stroke: var(--c); stroke-width: 3.5; stroke-linecap: round; }
-.cp-valve-hub { fill: var(--c); }
-.cp-front circle { fill: var(--c); stroke: #fff; stroke-width: 3; }
-.cp-front .cp-halo { fill: var(--c); opacity: .35; stroke: none; }
-.cp-front.turn .cp-halo { opacity: .6; }
-.cp-out circle { fill: none; stroke: var(--c); stroke-width: 3; stroke-dasharray: 4 4; }
-.cp-lamp { fill: var(--c); stroke: #fff; stroke-width: 2; }
-.cp-status { position: absolute; left: 960px; top: 6px; z-index: 5; transform-origin: 50% 0; display: grid; justify-items: center; color: #f1e6cc; font: 600 22px system-ui, sans-serif; text-shadow: 0 2px 6px #000; }
-.cp-status span { font-size: 16px; font-weight: 500; opacity: .75; }
+
+/* The board in its brass rim. */
+.cp-rim { fill: url(#cp-rim); stroke: #3d260c; stroke-width: 3; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .7)); }
+.cp-bed { fill: #17130f; stroke: #2a1a0b; stroke-width: 4; }
+.cp-cell { fill: #221c17; stroke: #4c3a26; stroke-width: 2; }
+
+/* A fitting: brass plate, copper pipes (dark under-stroke, copper, highlight), flanges at the ports. */
+.cp-plate { fill: #6e5330; stroke: #2c1d0d; stroke-width: 2.5; }
+.cp-pipe-under { fill: none; stroke: #1c1108; stroke-linecap: round; }
+.cp-pipe { fill: none; stroke: #c4733a; stroke-linecap: round; }
+.cp-pipe-hi { fill: none; stroke: #ffd2a1; stroke-linecap: round; opacity: .75; }
+.cp-flange { fill: #d1a95c; stroke: #3b2a16; stroke-width: 1.5; }
+.cp-drop { transform-box: fill-box; transform-origin: center; animation: cp-drop .42s cubic-bezier(.25, 1.4, .5, 1) both; }
+@keyframes cp-drop { from { transform: rotate(var(--turn)) scale(1.35); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+
+/* Steam: every front's pipe glows in its player's colour. */
+.cp-trail { fill: none; stroke: var(--c); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; opacity: .95; filter: drop-shadow(0 0 5px var(--c)); }
+
+/* The Boiler, its gauge needle and the lamps of the fronts sealed in it. */
+.cp-heat { fill: #ff8a2a; opacity: .25; filter: blur(8px); }
+.cp-boiler.sealing .cp-heat { animation: cp-heat 1.6s ease-out; }
+@keyframes cp-heat { 0% { opacity: .25; } 25% { opacity: .95; transform: scale(1.25); } 100% { opacity: .25; transform: none; } }
+.cp-needle { transition: transform 1.1s cubic-bezier(.3, 1.6, .5, 1); }
+.cp-needle path { fill: #a3170f; stroke: #4a0a06; stroke-width: .8; }
+.cp-needle circle { fill: #3b2a16; }
+.cp-lamp { fill: var(--c); stroke: #fff8e6; stroke-width: 2; filter: drop-shadow(0 0 4px var(--c)); }
+
+/* Inlet valves in the players' colours; the one whose player is on turn turns slowly. */
+.cp-valve-ring { fill: #241a12; stroke: var(--c); stroke-width: 4.5; }
+.cp-valve path { stroke: var(--c); stroke-width: 4; stroke-linecap: round; }
+.cp-valve-hub { fill: var(--c); stroke: #1b1407; stroke-width: 2; }
+.cp-valve.turn { animation: cp-spin 4s linear infinite; filter: drop-shadow(0 0 6px var(--c)); }
+@keyframes cp-spin { to { transform: rotate(360deg); } }
+
+/* The fronts: a glowing puff of steam with a bright core. */
+.cp-front .cp-core { fill: var(--c); stroke: #fffaf0; stroke-width: 3; }
+.cp-front .cp-halo { opacity: .75; }
+.cp-front.turn .cp-halo { animation: cp-pulse 1.4s ease-in-out infinite alternate; }
+@keyframes cp-pulse { from { opacity: .45; } to { opacity: 1; } }
+.cp-out circle { fill: #241a12; stroke: var(--c); stroke-width: 3; }
+.cp-out path { stroke: var(--c); stroke-width: 3; stroke-linecap: round; }
+
+/* Vent and burst. */
+.cp-puff circle { fill: #f4efe6; opacity: 0; animation: cp-puff 1.3s ease-out forwards; }
+.cp-puff.burst circle { fill: var(--c); }
+@keyframes cp-puff { 0% { opacity: .9; transform: translate(0, 0) scale(.4); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(2.2); } }
+.cp-star { fill: #ffd36b; stroke: #a3170f; stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: cp-star .9s ease-out forwards; }
+@keyframes cp-star { 0% { transform: scale(.2); opacity: 1; } 60% { opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+
+/* The status: the reader's top left, on a brass plaque. */
+.cp-status { position: absolute; left: 36px; top: 30px; z-index: 5; max-width: 380px; padding: 12px 20px; border-radius: 14px; display: grid; gap: 4px;
+  background: linear-gradient(180deg, rgba(48, 32, 16, .92), rgba(20, 13, 8, .92)); box-shadow: 0 0 0 2px #a77a36, 0 10px 24px rgba(0, 0, 0, .6);
+  color: #f6e3bd; font: 600 22px Georgia, "Times New Roman", serif; transform-origin: 0 0; }
+.cp-status span { font: 500 15px system-ui, sans-serif; color: #e2c48b; }
+.cp-status[data-facing="180"] { left: auto; top: auto; right: 36px; bottom: 30px; transform: rotate(180deg); transform-origin: 50% 50%; }
+
+/* The Winner badge (games-service's badge convention, D-235). */
+.cp-badge { position: absolute; top: -18px; right: 22px; display: flex; align-items: center; gap: 5px; padding: 3px 10px 2px; border-radius: 10px 10px 4px 4px;
+  background: #ffd23f; color: #1b1407; font: 700 13px system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .5); }
+.cp-badge svg { width: 15px; height: 15px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-drop, .cp-valve.turn, .cp-front.turn .cp-halo, .cp-boiler.sealing .cp-heat { animation: none; }
+  .cp-puff circle, .cp-star { animation-duration: .01s; }
+  .cp-needle { transition: none; }
+}
