@@ -2179,3 +2179,9 @@ Records are history: an older record is not edited when a newer one changes it. 
   close-up" until the first switch; the rules for players say it. Browser check: a single tap changes nothing, a
   double tap shows the whole board with the scale passing through values in between, a drag followed by a tap is no
   double tap, a double tap brings the close-up back centred.
+- **E-104 · 2026-12-13 · Klaus** — **Copper Pipes: an AI player's extra thinking time varies from 0.5 to 1.5 s.**
+  Klaus: a fixed second (E-102) looks mechanical; a time between 0.5 and 1.5 s seems more like thinking. The board's
+  `whenIdle` waits `aiThinkMs(moveNo, seat)` once everything has been shown: a hash of the move number and the seat, not
+  a random draw, so every board waits the same and a replay or recording is repeatable. The rules, simulations and
+  people's move times are untouched (as in E-102). Test: `tests/copper-pipes-think.test.ts` (range, spread, same
+  result for the same move).
