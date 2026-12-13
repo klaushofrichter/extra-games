@@ -89,15 +89,52 @@ export const STATUS_STARTER = { w: 400, h: 240, at: { 0: [374, 292], 180: [1546,
  */
 export const RANK = { w: 340, h: 300, at: { 0: [344, 496], 180: [1576, 584], 90: [1577, 750], "-90": [343, 330] } };
 /**
- * The time-limit pressure gauge (E-095): a circle of radius `r` to the right of the plate of the player on turn, as
- * that plate reads, `gap` px beyond its right end and `up` px towards the board from its middle.
+ * The plate picture's ornaments (assets/plate.webp as drawn on the 1920 × 1080 board): the four corners' scrolls and
+ * gears and the fleurs in the middle of each edge, as boxes measured from the picture (E-094). The straight rails
+ * between them carry the seat plates.
  */
-export const GAUGE = { r: 24, gap: 6, up: 38 };
-/** Where the gauge's middle is on the board, for a plate at { x, y, rot } that is `w` px wide. */
+const ORN_CORNER = [[0, 0, 405, 45], [0, 0, 340, 95], [0, 0, 250, 120], [0, 0, 200, 145], [0, 0, 140, 330]];
+export const ORNAMENTS = [
+  ...ORN_CORNER.flatMap(([x0, y0, x1, y1]) => [[x0, y0, x1, y1], [1920 - x1, y0, 1920 - x0, y1], [x0, 1080 - y1, x1, 1080 - y0], [1920 - x1, 1080 - y1, 1920 - x0, 1080 - y0]]),
+  [850, 0, 1070, 125], [690, 0, 1230, 80], [850, 955, 1070, 1080], [690, 1000, 1230, 1080], [0, 440, 105, 640], [1815, 440, 1920, 640],
+].map(([x0, y0, x1, y1]) => ({ x0, y0, x1, y1 }));
+/** The board's brass rim: a flat-topped hexagon of circumradius 8.2 × 52 about the middle (as board.js draws it). */
+const RIM = Array.from({ length: 6 }, (_, i) => [960 + 426.4 * Math.cos((i * Math.PI) / 3), 540 + 426.4 * Math.sin((i * Math.PI) / 3)]);
+/** How far a point is from the rim's outline. */
+export function rimGap(x, y) {
+  let best = Infinity;
+  for (let i = 0; i < 6; i++) {
+    const [ax, ay] = RIM[i], [bx, by] = RIM[(i + 1) % 6];
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+    best = Math.min(best, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)));
+  }
+  return best;
+}
+/**
+ * The time-limit pressure gauge (E-095, larger since E-102): a circle of radius `r`, mounted to the right of the plate
+ * of the player on turn as that plate reads, on the board's rail beside the plate's right end, joined to it by a brass
+ * pipe `gap` long. It sits `up` px towards the board from the plate's middle line: as little as clears the
+ * ornaments and the board's rim by 6 px (from `ups`), else the place that overlaps the ornaments least.
+ */
+export const GAUGE = { r: 36, gap: 14, ups: [4, 8, 12, 16, 20, 24, 28, 32, 36, 40] };
+/** Where the gauge's middle is on the board, for a plate at { x, y, rot } that is `w` px wide, and its `up`. */
 export function gaugeXY(at, w) {
-  const lx = w / 2 + GAUGE.gap + GAUGE.r, ly = -GAUGE.up;
-  const a = (at.rot * Math.PI) / 180;
-  return [at.x + lx * Math.cos(a) - ly * Math.sin(a), at.y + lx * Math.sin(a) + ly * Math.cos(a)];
+  const a = (at.rot * Math.PI) / 180, lx = w / 2 + GAUGE.gap + GAUGE.r;
+  let best = null;
+  for (const up of GAUGE.ups) {
+    const x = at.x + lx * Math.cos(a) + up * Math.sin(a), y = at.y + lx * Math.sin(a) - up * Math.cos(a);
+    if (rimGap(x, y) - GAUGE.r < 6) continue;
+    // Never on the status box (the board facing south or north; it is turned east or west only on a remote board).
+    if ([0, 180].some((f) => {
+      const [cx, cy] = STATUS.at[f];
+      return Math.hypot(Math.max(cx - STATUS.w / 2 - x, 0, x - cx - STATUS.w / 2), Math.max(cy - STATUS.h / 2 - y, 0, y - cy - STATUS.h / 2)) - GAUGE.r < 6;
+    })) continue;
+    // How far into the ornaments it reaches (0: 6 px clear of all).
+    const into = Math.max(0, ...ORNAMENTS.map((o) => 6 + GAUGE.r - Math.hypot(Math.max(o.x0 - x, 0, x - o.x1), Math.max(o.y0 - y, 0, y - o.y1))));
+    if (!best || into < best.into - 0.5) best = { x, y, up, into };
+    if (into === 0) break;
+  }
+  return best ? [best.x, best.y, best.up] : [at.x + lx * Math.cos(a), at.y + lx * Math.sin(a), 0];
 }
 /** The hexagon's outline (pointy-top). */
 export function hexPoints(R, cx = 0, cy = 0) {
@@ -163,3 +200,41 @@ export function fittingSVG(m, R, { plate = true, glow = {}, cls = "", fill = "" 
 export const listOf = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 /** Who won, as the board says it: "Bob (AI) wins", "Bob and Alice win", "Bob, Alice and Mike win" (E-094). */
 export const winnersText = (names) => (names.length ? `${listOf(names)} ${names.length === 1 ? "wins" : "win"}` : "Game over");
+
+// ---------- who starts (E-098, E-101): the light show of a random draw, the same on every board ----------
+
+/** A small random stream from the draw's seed (mulberry32): the light show's sequence, the same on every screen. */
+export function stream(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/**
+ * The light show for a Random start: the plates light up one after another in an order derived from the draw's seed,
+ * quick at first, slowing after about a second, and stopping on the player drawn within about another second; a
+ * tick for each light, a chime at the end. Its steps and their times (ms), for a table of `order`.
+ */
+export function drawSteps(draw, order) {
+  const rnd = stream(draw.seed);
+  const steps = [];
+  let at = 0, gap = 70, last = -1;
+  while (at < 1900) {
+    let seat;
+    do seat = order[Math.floor(rnd() * order.length)];
+    while (order.length > 1 && seat === last);
+    steps.push({ seat, at });
+    last = seat;
+    at += gap;
+    if (at > 1000) gap *= 1.28; // slowing down
+  }
+  // It ends on the player drawn (one more step when the last light was someone else).
+  if (steps.at(-1).seat !== draw.seat) steps.push({ seat: draw.seat, at });
+  else steps.at(-1).final = true;
+  steps.at(-1).final = true;
+  return steps;
+}

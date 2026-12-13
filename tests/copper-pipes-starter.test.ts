@@ -5,7 +5,9 @@
 // timer steps, so it counts toward nobody's time per move.
 import { beforeAll, describe, expect, it } from "vitest";
 import { withStatistics } from "../.games-service/apps/table-host/src/stats.ts";
-import { AUTO_START_MS, type State } from "../games/copper-pipes/rules.ts";
+import { AUTO_START_MS, DRAW_SHOW_MS, type State } from "../games/copper-pipes/rules.ts";
+// @ts-ignore: a plain browser module of the game, with no types
+import { drawSteps } from "../games/copper-pipes/assets/geometry.js";
 import { GameRuntime, loadGame, replaysExactly, seats, settingsWithDefaults, VirtualClock, type Game } from "./harness.ts";
 
 let game: Game;
@@ -114,8 +116,11 @@ describe("who starts (E-098)", () => {
   it("nobody presses Start: after 5 minutes the table draws and begins", () => {
     const { clock, state } = table(3, {}, 9);
     clock.advance();
-    expect(state().phase).toBe("playing");
+    expect(state().phase).toBe("drawing");
     expect(clock.now()).toBe(AUTO_START_MS);
+    clock.advance();
+    expect(state().phase).toBe("playing");
+    expect(clock.now()).toBe(AUTO_START_MS + DRAW_SHOW_MS);
   });
 
   it("the last person exchanged for an AI player while the table chooses: it begins at once, with the pick if there was one", () => {
@@ -163,5 +168,72 @@ describe("who starts (E-098)", () => {
       expect(rt.over).toBeTruthy();
       expect(replaysExactly(game, rt)).toBe(true);
     }
+  });
+});
+
+describe("the draw plays on the board before anyone learns who starts (E-101)", () => {
+  it("after Start with Random: the phones and AI players see nobody drawn, nobody may place, no turn time runs; after the show the drawn player places", () => {
+    const { rt, clock, state } = table(4, { turnSeconds: 20 }, 11, ["human", "ai", "human", "ai"]);
+    rt.skipTimer("start");
+    const s = state();
+    expect(s.phase).toBe("drawing");
+    const drawn = s.starter.draw!.seat;
+    // The board's view has the draw (it plays the show from its seed); no seat's view names the player.
+    expect((rt.boardView() as any).starter.draw.seat).toBe(drawn);
+    for (const x of s.order) {
+      const v: any = rt.view(x);
+      expect(v.phase).toBe("drawing");
+      expect(v.turn).toBe(-1);
+      expect(v.starter).toEqual({ pick: null, draw: null });
+      expect(v.myTurn).toBe(false);
+      expect(v.previews).toEqual([]);
+      expect(game.def.ai!(v, x, { random: () => 0.5 } as any, {})).toBeNull();
+    }
+    const before = JSON.stringify(state());
+    const r: any = rt.submit(drawn, { name: "place", payload: { id: s.players[drawn].hand[0], rot: 0, move: 0 } }, "human");
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/drawing who starts/);
+    expect(JSON.stringify(state())).toBe(before);
+    // The next thing to happen is the end of the show, not a turn timer.
+    clock.advance();
+    expect(clock.now()).toBe(DRAW_SHOW_MS);
+    expect(state()).toMatchObject({ phase: "playing", turn: drawn });
+    expect((rt.view(drawn) as any).myTurn).toBe(true);
+    // The turn's time starts now: it runs out 20 s after the show, not after Start.
+    clock.advance();
+    expect(clock.now()).toBe(DRAW_SHOW_MS + 20000);
+    expect(state().moveNo).toBe(1);
+  });
+
+  it("a picked player needs no show and starts at once; AI players alone and the last person exchanged begin as before", () => {
+    const a = table(3, {}, 2);
+    a.rt.skipTimer(`pick${a.state().order[1]}`);
+    a.rt.skipTimer("start");
+    expect(a.state().phase).toBe("playing");
+    expect(table(3, {}, 2, ["ai", "ai", "ai"]).state().phase).toBe("playing");
+  });
+
+  it("the board's show of any draw ends on the player drawn, inside the time the rules hold the turn", () => {
+    for (let seed = 1; seed <= 2000; seed += 7)
+      for (const order of [[0, 1], [0, 3, 2, 1], [0, 1, 2, 6, 5, 4, 3, 7]]) {
+        const seat = order[seed % order.length];
+        const steps = drawSteps({ seat, seed, random: true }, order);
+        expect(steps.at(-1).seat).toBe(seat);
+        expect(steps.at(-1).final).toBe(true);
+        expect(steps.at(-1).at).toBeLessThan(DRAW_SHOW_MS - 300);
+        expect(steps.length).toBeGreaterThanOrEqual(8);
+      }
+  });
+
+  it("the show's time counts toward nobody's move: the first move is timed from the end of the show", () => {
+    const { rt, clock, state } = table(2, {}, 6, ["human", "human"]);
+    clock.pass(50_000);
+    rt.skipTimer("start");
+    clock.advance(); // the show ends
+    clock.pass(2_000);
+    const s = state();
+    rt.submit(s.turn, { name: "place", payload: { id: s.players[s.turn].hand[0], rot: 0, move: 0 } }, "human");
+    const sum: any = withStatistics({ text: "", highlights: {} } as any, rt.log as any)!;
+    expect(sum.play.rows).toEqual([[s.players[s.turn].name, 1, "2.0 s", "2.0 s"]]);
   });
 });
