@@ -1,0 +1,25 @@
+/* Copper Pipes board (E-088). */
+.cp-root { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(60% 70% at 50% 50%, #2b2723 0%, #1a1714 60%, #0d0b0a 100%); }
+.cp-root .kit-plates { position: absolute; inset: 0; z-index: 4; }
+.cp-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cp-cell { fill: #1e1b18; stroke: #4a3a2a; stroke-width: 2; }
+.cp-plate { fill: #3a2f26; stroke: #8a6a3e; stroke-width: 2; }
+.cp-pipe-under { fill: none; stroke: #20140c; stroke-linecap: round; }
+.cp-pipe { fill: none; stroke: #c77a3f; stroke-linecap: round; }
+.cp-pipe-hi { fill: none; stroke: #f3c08a; stroke-linecap: round; opacity: .8; }
+.cp-steam { fill: none; stroke: var(--c); stroke-linecap: round; filter: drop-shadow(0 0 4px var(--c)); }
+.cp-flange { fill: #b08a4a; stroke: #3b2a16; stroke-width: 1.5; }
+.cp-boiler-body { fill: #b8893c; stroke: #5a3d18; stroke-width: 4; }
+.cp-gauge { fill: #f1e6cc; stroke: #5a3d18; stroke-width: 3; }
+.cp-needle { stroke: #8b1d12; stroke-width: 4; stroke-linecap: round; transition: transform .6s; }
+.cp-hub { fill: #3b2a16; }
+.cp-valve circle:first-child { fill: #241a12; stroke: var(--c); stroke-width: 4; }
+.cp-valve path { stroke: var(--c); stroke-width: 3.5; stroke-linecap: round; }
+.cp-valve-hub { fill: var(--c); }
+.cp-front circle { fill: var(--c); stroke: #fff; stroke-width: 3; }
+.cp-front .cp-halo { fill: var(--c); opacity: .35; stroke: none; }
+.cp-front.turn .cp-halo { opacity: .6; }
+.cp-out circle { fill: none; stroke: var(--c); stroke-width: 3; stroke-dasharray: 4 4; }
+.cp-lamp { fill: var(--c); stroke: #fff; stroke-width: 2; }
+.cp-status { position: absolute; left: 960px; top: 6px; z-index: 5; transform-origin: 50% 0; display: grid; justify-items: center; color: #f1e6cc; font: 600 22px system-ui, sans-serif; text-shadow: 0 2px 6px #000; }
+.cp-status span { font-size: 16px; font-weight: 500; opacity: .75; }
