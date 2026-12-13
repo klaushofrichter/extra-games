@@ -322,7 +322,7 @@ describe("scoring and the end", () => {
     expect(frontScore({ len: 1, status: "burst" })).toBe(1);
   });
 
-  it("ends when no front runs; the highest score wins, ties go to who stayed in play longer", () => {
+  it("ends when no front runs; the highest score wins, and everyone who shares it wins too (E-094)", () => {
     for (let seed = 1; seed <= 20; seed++) {
       const { rt, state } = start(game, 4, quiet, seed, { aiOptions: aiOpts(4) });
       playOut(rt, seed);
@@ -330,8 +330,7 @@ describe("scoring and the end", () => {
       const best = Math.max(...s.order.map((x) => frontScore(s.fronts[x])));
       for (const w of s.winners) expect(frontScore(s.fronts[w])).toBe(best);
       const tied = s.order.filter((x) => frontScore(s.fronts[x]) === best);
-      const last = Math.max(...tied.map((x) => s.fronts[x].outAt ?? Infinity));
-      expect(s.winners.sort()).toEqual(tied.filter((x) => (s.fronts[x].outAt ?? Infinity) === last).sort());
+      expect(s.winners.sort()).toEqual(tied.sort());
       const sum: any = game.def.isOver(s);
       expect(sum.text).toMatch(/wins? with \d+ points?/);
       expect(sum.table.columns[0]).toBe("Player");

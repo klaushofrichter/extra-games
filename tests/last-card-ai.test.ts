@@ -173,7 +173,8 @@ describe("simulated games (scripts/last-card-sim.ts)", () => {
     expect(hn.hard - hn.normal).toBeGreaterThan(0.06);
     const ne = rate({ players: 2, games: 300, ai: ["normal", "easy"], seed: 1 });
     expect(ne.normal - ne.easy).toBeGreaterThan(0.5);
-  });
+    // 2,300 whole games: about 12 s alone, 21 s on CI's runner beside the other test files, over the suite's 20 s.
+  }, 60000);
 
   it("all three at one table, with 3, 4 and 8 players: every game legal and ended, Easy far behind", () => {
     for (const players of [3, 4, 8]) {

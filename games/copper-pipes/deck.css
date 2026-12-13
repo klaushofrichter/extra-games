@@ -9,12 +9,13 @@
 .cpd-mapbox { position: relative; border-radius: 18px; overflow: hidden; isolation: isolate; -webkit-mask-image: -webkit-radial-gradient(white, black); background: radial-gradient(#2a221c, #120e0b); }
 .cpd-mapbox::after { content: ""; position: absolute; inset: 0; border-radius: 18px; pointer-events: none; z-index: 1; box-shadow: inset 0 0 0 3px #8c6530, inset 0 0 22px rgba(0, 0, 0, .8); }
 .cpd-map { display: block; width: 100%; max-height: 40vh; aspect-ratio: 1; margin: 0 auto; }
-.cpd-zoom, .cpd-focus { position: absolute; z-index: 2; bottom: 10px; min-height: 44px; padding: 6px 16px; font-size: 15px; border-radius: 999px;
-  /* Readable over the pipes (E-091): the dark plate at about 70 %, a slight blur and a light border. */
-  background: rgba(18, 13, 9, .72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); border: 1.5px solid rgba(246, 227, 189, .7); color: #f6e3bd; }
-.cpd-zoom { right: 10px; }
-.cpd-focus { left: 10px; }
-/* Two fingers move the map: the browser's own scrolling and zooming stay off it; taps still work (E-090). */
+/* What a tap on the map does (E-094), until the player has tried it: a small label, readable over the pipes. */
+.cpd-hint { position: absolute; z-index: 2; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 4px 12px; font-size: 13px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+  background: rgba(18, 13, 9, .72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); border: 1px solid rgba(246, 227, 189, .5); color: #f6e3bd; }
+.cpd-hint:empty { display: none; }
+/* The pile is empty and the hand is short (E-094): said under the map. */
+.cpd-pile { font-size: 14px; line-height: 1.3; color: #ffcf7a; }
+/* One finger or two move the map: the browser's own scrolling and zooming stay off it; a tap switches the view (E-090, E-094). */
 .cpd-map { touch-action: none; }
 /* A fitting turns visibly, a sixth at a time, about its centre. */
 .cpd-spin { transform-box: fill-box; transform-origin: center; transition: transform .18s cubic-bezier(.3, .7, .4, 1); }
@@ -27,8 +28,11 @@
 .cpd-notice { margin-top: 4px; font-size: 14px; color: #ffcf7a; }
 .cpd-trail { fill: none; stroke: var(--c); stroke-width: 5; stroke-linecap: round; opacity: .9; }
 .cpd-route { fill: none; stroke: #ffd27a; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 10 8; animation: cpd-flow .8s linear infinite; }
-.cpd-route.vented, .cpd-route.burst { stroke: #ff6b5b; }
-.cpd-route.sealed { stroke: #7fe0a0; }
+/* Your own route in your chosen colour (E-095); a wide outline under it says how it ends. */
+.cpd-route.mine { stroke: var(--c); }
+.cpd-route-end { fill: none; stroke: #120a05; stroke-width: 13; stroke-linecap: round; opacity: .85; }
+.cpd-route-end.vented, .cpd-route-end.burst { stroke: #ff3b2b; opacity: .9; }
+.cpd-route-end.sealed { stroke: #3fd07a; opacity: .9; }
 .cpd-route.other { stroke: var(--c); stroke-width: 5; opacity: .85; }
 @keyframes cpd-flow { to { stroke-dashoffset: -18; } }
 .cpd-front { fill: var(--c); stroke: #fff; stroke-width: 2; }

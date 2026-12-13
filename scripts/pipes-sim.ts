@@ -2,8 +2,8 @@
 // the real rules and each seat's own view (the runtime asks the game's ai() with view(seat), as a table does). For
 // comparing the AI players' characters and levels, and for finding odd games.
 //
-//   npm run sim -- --players 4 --games 2000 [--mode scoring|survival] [--teams] [--ai hard:cautious,easy:saboteur,…]
-//                  [--seed 1] [--json out.json]
+//   npm run sim -- --players 4 --games 2000 [--mode scoring|survival] [--teams] [--no-boiler] [--hand 2]
+//                  [--ai hard:cautious,easy:saboteur,…] [--seed 1] [--json out.json]
 //   npm run sim -- --players 4 --replay 1234 [same options]      one game by its seed, move by move
 //
 // --ai lists the AI players around the table (level:character, or just a level or a character; the list repeats to
@@ -31,6 +31,10 @@ export interface SimOptions {
   games: number;
   mode?: "scoring" | "survival";
   teams?: boolean;
+  /** The Boiler in the middle (default on; E-094). */
+  boiler?: boolean;
+  /** Fittings in each hand, 3 (default) or 2 (E-094). */
+  hand?: number;
   /** AI players around the table, "level:character"; repeated to fill the seats. */
   ai?: string[];
   seed?: number;
@@ -92,7 +96,7 @@ export function playGame(game: { manifest: Manifest; def: GameDefinition<any> },
     aiOptions[seat] = { level: a.level, character: a.character };
     agents[seat] = a.label;
   });
-  const settings = settingsWithDefaults(game.manifest, { mode: o.mode ?? "scoring", teams: !!o.teams });
+  const settings = settingsWithDefaults(game.manifest, { mode: o.mode ?? "scoring", teams: !!o.teams, boiler: o.boiler !== false, hand: o.hand ?? 3 });
   const clock = new VirtualClock();
   const rt = new GameRuntime(game.manifest, game.def, seed, settings, seats, clock, { simulation: true, aiOptions });
   const aiRng = createRng((seed * 7919 + 1) >>> 0);
@@ -195,7 +199,7 @@ export function report(o: SimOptions, r: SimResult, ms: number): string {
   const pct = (x: number) => `${(100 * x).toFixed(1)} %`;
   const g = r.games;
   const sides = g[0]?.sides ?? o.players;
-  lines.push(`${g.length} games, ${o.players} players, ${o.mode ?? "scoring"}${o.teams ? ", teams" : ""}, seeds ${o.seed ?? 1}–${(o.seed ?? 1) + o.games - 1}, ${(ms / 1000).toFixed(1)} s`);
+  lines.push(`${g.length} games, ${o.players} players, ${o.mode ?? "scoring"}${o.teams ? ", teams" : ""}${o.boiler === false ? ", no Boiler" : ""}${o.hand === 2 ? ", hands of 2" : ""}, seeds ${o.seed ?? 1}–${(o.seed ?? 1) + o.games - 1}, ${(ms / 1000).toFixed(1)} s`);
   lines.push(`par (one win in ${sides} sides): ${pct(1 / sides)}`);
   lines.push("");
   lines.push(`${"AI player".padEnd(18)}${"seats".padStart(7)}${"win rate".padStart(10)}${"95 % interval".padStart(17)}${"score".padStart(8)}${"pipe".padStart(7)}   ends: running / vented / burst / sealed`);
@@ -250,6 +254,8 @@ if (import.meta.main) {
     games: Number(arg(args, "--games") ?? 200),
     mode: (arg(args, "--mode") ?? "scoring") as SimOptions["mode"],
     teams: args.includes("--teams"),
+    boiler: !args.includes("--no-boiler"),
+    hand: Number(arg(args, "--hand") ?? 3),
     ai: (arg(args, "--ai") ?? "normal:cautious,normal:longpipe,normal:boiler,normal:saboteur").split(","),
     seed: Number(arg(args, "--seed") ?? 1),
   };

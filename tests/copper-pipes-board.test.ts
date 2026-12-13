@@ -7,7 +7,7 @@ import { PLAYER_COLORS, seatEdges, type SeatLayout } from "../.games-service/pac
 // @ts-ignore: a plain browser module of the platform, with no types
 import { seatPositions } from "../.games-service/apps/table-host/public/shared/board-kit.js";
 // @ts-ignore: a plain browser module of the game, with no types
-import { hexPoints, inletXY, STATUS, VALVE } from "../games/copper-pipes/assets/geometry.js";
+import { GAUGE, gaugeXY, hexPoints, inletXY, listOf, RANK, STATUS, VALVE, winnersText } from "../games/copper-pipes/assets/geometry.js";
 import { inlets } from "../games/copper-pipes/pipes.ts";
 
 /** WCAG relative luminance and contrast ratio. */
@@ -103,14 +103,23 @@ describe("the status box (E-091)", () => {
   // The platform's buttons: Lobby top right (this game's lobbyButton), the tools along the bottom from the left.
   const BUTTONS: Box[] = [{ x0: 1690, y0: 0, x1: 1920, y1: 110 }, { x0: 0, y0: 970, x1: 330, y1: 1080 }];
 
-  it("keeps 6 px from every plate, badge, inlet valve, the board's rim and the corner buttons at 2, 4, 6 and 8 players", () => {
+  // The plate picture's ornaments (assets/plate.webp, 1920 × 1080 as drawn): the four corners' scrolls and gears and
+  // the fleurs in the middle of each edge, as boxes measured from the picture (E-094: the status box overlapped the
+  // top left corner's scroll by about three letters). The straight rails between them carry the seat plates anyway.
+  /** Every box a placed thing must keep off, with its name. */
+  function clearOfAll(box: Box, where: string, { decor = true } = {}) {
+    for (const p of rim) expect(gapPoint(box, p), `${where}: the rim`).toBeGreaterThanOrEqual(6);
+    expect(gapPoint(box, [960, 540]), `${where}: outside the board`).toBeGreaterThan(300);
+    for (const b of BUTTONS) expect(gapBox(box, b), `${where}: a corner button`).toBeGreaterThanOrEqual(6);
+    expect(box.x0 >= 0 && box.y0 >= 0 && box.x1 <= 1920 && box.y1 <= 1080, `${where}: on the board`).toBe(true);
+    if (decor) for (const d of ORNAMENTS) expect(gapBox(box, d), `${where}: the frame's ornament ${JSON.stringify(d)}`).toBeGreaterThanOrEqual(6);
+  }
+
+  it("keeps 6 px from every plate, badge, inlet valve, the board's rim, the corner buttons and the ornaments at 2, 4, 6 and 8 players", () => {
     for (const [rot, [cx, cy]] of Object.entries(STATUS.at) as [string, number[]][]) {
       const box = footprint(cx, cy, STATUS.w, STATUS.h, Number(rot));
       const where = `facing ${rot}`;
-      for (const p of rim) expect(gapPoint(box, p), `${where}: the rim`).toBeGreaterThanOrEqual(6);
-      expect(gapPoint(box, [960, 540]), `${where}: outside the board`).toBeGreaterThan(300);
-      for (const b of BUTTONS) expect(gapBox(box, b), `${where}: a corner button`).toBeGreaterThanOrEqual(6);
-      expect(box.x0 >= 0 && box.y0 >= 0 && box.x1 <= 1920 && box.y1 <= 1080, `${where}: on the board`).toBe(true);
+      clearOfAll(box, where);
       for (const layout of [1, 2, 4, 6, 8] as SeatLayout[]) {
         const edges = seatEdges(layout);
         for (const at of seatPositions(edges).filter(Boolean)) {
@@ -126,5 +135,124 @@ describe("the status box (E-091)", () => {
         }
       }
     }
+  });
+});
+
+describe("the ranking at the end (E-094)", () => {
+  it("sits below the status box, clear of it, and keeps 6 px from plates, badges, valves, the rim and the ornaments", () => {
+    type Box = { x0: number; y0: number; x1: number; y1: number };
+    const fp = (cx: number, cy: number, w: number, h: number, rot: number): Box => {
+      const side = Math.abs(rot) % 180 === 90;
+      const [W, H] = side ? [h, w] : [w, h];
+      return { x0: cx - W / 2, y0: cy - H / 2, x1: cx + W / 2, y1: cy + H / 2 };
+    };
+    const gap = (a: Box, b: Box) => Math.hypot(Math.max(b.x0 - a.x1, a.x0 - b.x1, 0), Math.max(b.y0 - a.y1, a.y0 - b.y1, 0));
+    for (const [rot, [cx, cy]] of Object.entries(RANK.at) as [string, number[]][]) {
+      const r = Number(rot);
+      const box = fp(cx, cy, RANK.w, RANK.h, r);
+      const [sx, sy] = (STATUS.at as Record<string, number[]>)[rot];
+      expect(gap(box, fp(sx, sy, STATUS.w, STATUS.h, r)), `facing ${rot}: the status box`).toBeGreaterThanOrEqual(6);
+      for (const layout of [1, 2, 4, 6, 8] as SeatLayout[]) {
+        const edges = seatEdges(layout);
+        for (const at of seatPositions(edges).filter(Boolean)) {
+          const a = (at.rot * Math.PI) / 180;
+          const pts = [[-140, -60], [140, -60], [-140, 42], [140, 42]].map(([x, y]) => [at.x + x * Math.cos(a) - y * Math.sin(a), at.y + x * Math.sin(a) + y * Math.cos(a)]);
+          const plate = { x0: Math.min(...pts.map((p) => p[0])), y0: Math.min(...pts.map((p) => p[1])), x1: Math.max(...pts.map((p) => p[0])), y1: Math.max(...pts.map((p) => p[1])) };
+          expect(gap(box, plate), `facing ${rot}, layout ${layout}: a plate or its badge`).toBeGreaterThanOrEqual(6);
+        }
+        for (let n = 1; n <= layout; n++) {
+          const south = edges.slice(0, n).filter((e) => e === "south").length || 1;
+          for (const p of inlets(n, 90 + ((360 / n) * (south - 1)) / 2)) {
+            const [x, y] = inletXY(p.cell, p.side, 52);
+            const v = { x0: 960 + x - VALVE.r, y0: 540 + y - VALVE.r, x1: 960 + x + VALVE.r, y1: 540 + y + VALVE.r };
+            expect(gap(box, v), `facing ${rot}, ${n} players: a valve`).toBeGreaterThanOrEqual(6);
+          }
+        }
+      }
+      // The board's rim: a hexagon of circumradius 8.2 × 52 turned 30°, sampled.
+      for (let i = 0; i < 6; i++)
+        for (let k = 0; k <= 50; k++) {
+          const p = [0, 1].map((j) => [960, 540][j] + 426.4 * ((1 - k / 50) * [Math.cos, Math.sin][j]((i * Math.PI) / 3) + (k / 50) * [Math.cos, Math.sin][j](((i + 1) * Math.PI) / 3)));
+          expect(Math.hypot(Math.max(box.x0 - p[0], 0, p[0] - box.x1), Math.max(box.y0 - p[1], 0, p[1] - box.y1)), `facing ${rot}: the rim`).toBeGreaterThanOrEqual(6);
+        }
+      expect(box.x0 >= 0 && box.y0 >= 0 && box.x1 <= 1920 && box.y1 <= 1080).toBe(true);
+      for (const d of ORNAMENTS) expect(gap(box, d), `facing ${rot}: the ornament ${JSON.stringify(d)}`).toBeGreaterThanOrEqual(6);
+    }
+    // Facing south it is in the empty space left of the board, under the status box.
+    const [sx, sy] = STATUS.at[0], [rx, ry] = RANK.at[0];
+    expect(ry).toBeGreaterThan(sy);
+    expect(rx + RANK.w / 2).toBeLessThan(534);
+    expect(Math.abs(rx - RANK.w / 2 - (sx - STATUS.w / 2))).toBeLessThanOrEqual(1);
+  });
+});
+
+const ORN_CORNER = [{ x0: 0, y0: 0, x1: 405, y1: 45 }, { x0: 0, y0: 0, x1: 340, y1: 95 }, { x0: 0, y0: 0, x1: 250, y1: 120 }, { x0: 0, y0: 0, x1: 200, y1: 145 }, { x0: 0, y0: 0, x1: 140, y1: 330 }];
+const ORN_MIRROR = (b: { x0: number; y0: number; x1: number; y1: number }, mx: boolean, my: boolean) => ({ x0: mx ? 1920 - b.x1 : b.x0, x1: mx ? 1920 - b.x0 : b.x1, y0: my ? 1080 - b.y1 : b.y0, y1: my ? 1080 - b.y0 : b.y1 });
+/** The plate picture's ornaments (as in the status box's test): corners and edge fleurs. */
+const ORNAMENTS = [
+  ...ORN_CORNER.flatMap((b) => [ORN_MIRROR(b, false, false), ORN_MIRROR(b, true, false), ORN_MIRROR(b, false, true), ORN_MIRROR(b, true, true)]),
+  { x0: 850, y0: 0, x1: 1070, y1: 125 }, { x0: 690, y0: 0, x1: 1230, y1: 80 },
+  { x0: 850, y0: 955, x1: 1070, y1: 1080 }, { x0: 690, y0: 1000, x1: 1230, y1: 1080 },
+  { x0: 0, y0: 440, x1: 105, y1: 640 }, { x0: 1815, y0: 440, x1: 1920, y1: 640 },
+];
+
+describe("the pressure gauge (E-095)", () => {
+  // Plates are about 260 to 300 px wide (the platform's minimum, the name and the line under it).
+  it("sits right of the plate on turn, clear of the next plate, its badge, the valves, the board, the status box, the ranking and the ornaments, at 2, 4, 6 and 8 players", () => {
+    for (const layout of [2, 4, 6, 8] as SeatLayout[]) {
+      const pos = seatPositions(seatEdges(layout)).filter(Boolean);
+      for (const w of [240, 270, 300])
+        for (const at of pos) {
+          const [gx, gy] = gaugeXY(at, w);
+          const where = `layout ${layout}, plate at ${Math.round(at.x)},${at.y} (${at.rot}°), ${w} px wide`;
+          const circle = { x0: gx - GAUGE.r, y0: gy - GAUGE.r, x1: gx + GAUGE.r, y1: gy + GAUGE.r };
+          // Every plate (its own too) with its badge, as a box in its frame.
+          for (const other of pos) {
+            const a = (other.rot * Math.PI) / 180;
+            const lx = gx - other.x, ly = gy - other.y;
+            const x = lx * Math.cos(-a) - ly * Math.sin(-a), y = lx * Math.sin(-a) + ly * Math.cos(-a);
+            const out = (r: { x0: number; y0: number; x1: number; y1: number }) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.y0 - y, 0, y - r.y1)) - GAUGE.r;
+            expect(out({ x0: -w / 2, y0: -42, x1: w / 2, y1: 42 }), `${where}: a plate`).toBeGreaterThanOrEqual(6);
+            expect(out({ x0: w / 2 - 22 - 130, y0: -60, x1: w / 2 - 22, y1: -38 }), `${where}: a badge`).toBeGreaterThanOrEqual(6);
+          }
+          for (let n = 1; n <= layout; n++) {
+            const edges = seatEdges(layout);
+            const south = edges.slice(0, n).filter((e) => e === "south").length || 1;
+            for (const p of inlets(n, 90 + ((360 / n) * (south - 1)) / 2)) {
+              const [x, y] = inletXY(p.cell, p.side, 52);
+              expect(Math.hypot(960 + x - gx, 540 + y - gy) - VALVE.r - GAUGE.r, `${where}: a valve`).toBeGreaterThanOrEqual(6);
+            }
+          }
+          // The board's rim (a hexagon of circumradius 8.2 × 52 turned 30°, flat side up), sampled; the gauge is outside it.
+          for (let i = 0; i < 6; i++)
+            for (let k = 0; k <= 50; k++) {
+              const t = k / 50, a0 = (i * Math.PI) / 3, a1 = ((i + 1) * Math.PI) / 3;
+              const px = 960 + 426.4 * ((1 - t) * Math.cos(a0) + t * Math.cos(a1)), py = 540 + 426.4 * ((1 - t) * Math.sin(a0) + t * Math.sin(a1));
+              expect(Math.hypot(px - gx, py - gy) - GAUGE.r, `${where}: the board's rim`).toBeGreaterThanOrEqual(6);
+            }
+          expect(Math.abs(gx - 960) > 426 || Math.abs(gy - 540) > 369, `${where}: outside the board`).toBe(true);
+          for (const [k, [cx, cy]] of Object.entries(STATUS.at) as [string, number[]][]) {
+            const side = Math.abs(Number(k)) % 180 === 90;
+            const [W, H] = side ? [STATUS.h, STATUS.w] : [STATUS.w, STATUS.h];
+            const d = Math.hypot(Math.max(cx - W / 2 - gx, 0, gx - cx - W / 2), Math.max(cy - H / 2 - gy, 0, gy - cy - H / 2)) - GAUGE.r;
+            if (Number(k) === 0 || Number(k) === 180) expect(d, `${where}: the status box facing ${k}`).toBeGreaterThanOrEqual(6);
+          }
+          expect(circle.x0 >= 0 && circle.y0 >= 0 && circle.x1 <= 1920 && circle.y1 <= 1080, `${where}: on the board`).toBe(true);
+          for (const d of ORNAMENTS) {
+            const g = Math.hypot(Math.max(d.x0 - gx, 0, gx - d.x1), Math.max(d.y0 - gy, 0, gy - d.y1)) - GAUGE.r;
+            expect(g, `${where}: the ornament ${JSON.stringify(d)}`).toBeGreaterThanOrEqual(6);
+          }
+        }
+    }
+  });
+});
+
+describe("who won, in words (E-094)", () => {
+  it("names one winner, two, or several the way the result says it", () => {
+    expect(listOf(["Bob"])).toBe("Bob");
+    expect(winnersText(["Bob (AI)"])).toBe("Bob (AI) wins");
+    expect(winnersText(["Bob", "Alice"])).toBe("Bob and Alice win");
+    expect(winnersText(["Bob", "Alice", "Mike"])).toBe("Bob, Alice and Mike win");
+    expect(winnersText([])).toBe("Game over");
   });
 });
