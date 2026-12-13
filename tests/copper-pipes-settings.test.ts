@@ -116,7 +116,7 @@ describe("a tie: everyone with the highest score wins (E-094)", () => {
 describe("Fittings in each hand: 3 or 2 (E-094)", () => {
   it("deals and keeps hands of 2, and whole games end and replay at every player count; the AI copes", () => {
     for (const n of [1, 2, 4, 8]) {
-      const { rt, state } = start(game, n, { ...quiet, hand: 2 }, n, { aiOptions: aiOpts(n, n % 2 ? "hard" : "normal") });
+      const { rt, state } = start(game, n, { ...quiet, hand: "2" }, n, { aiOptions: aiOpts(n, n % 2 ? "hard" : "normal") });
       const s: State = state();
       expect(s.handSize).toBe(2);
       for (const x of s.order) expect(s.players[x].hand).toHaveLength(2);
@@ -130,7 +130,10 @@ describe("Fittings in each hand: 3 or 2 (E-094)", () => {
       expect(replaysExactly(game, rt)).toBe(true);
     }
     expect(start(game, 3, quiet).state().handSize).toBe(3);
-    expect(game.manifest.settings.find((x) => x.key === "hand")).toMatchObject({ default: 3, min: 2, max: 3 });
+    // A table that remembered the old whole-number setting (3 or 2) still starts with it.
+    expect(start(game, 3, { ...quiet, hand: 2 }).state().handSize).toBe(2);
+    expect(start(game, 3, { ...quiet, hand: 3 }).state().handSize).toBe(3);
+    expect(game.manifest.settings.find((x) => x.key === "hand")).toMatchObject({ type: "enum", values: ["3", "2"], default: "3" });
   });
 
   it("a running player holds fewer than the hand size only while the pile is empty (the 2-fitting hand Klaus saw is a rule)", () => {

@@ -2092,3 +2092,8 @@ Records are history: an older record is not edited when a newer one changes it. 
   are game settings and that a part marked *if enabled in the game settings* may not be in the game being played; the
   Boiler, Teams and Time sections carry that mark in their headings, and *Last front running* names the Boiler the
   same way. No games-service change.
+- **E-100 · 2026-12-13 · Klaus** — **Copper Pipes: Fittings in each hand is a choice, not a number to type.** Klaus:
+  the setting is either 2 or 3, so a choice fits better than a number pad. The manifest's `hand` is now an `enum` with
+  the values "3" and "2" (default "3"); the rules read it with `handSizeOf` as before, so a table that remembered the
+  old whole number still starts with it (tested). No games-service change; the screenshots and the video are not
+  retaken for it.
