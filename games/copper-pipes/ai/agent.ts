@@ -37,7 +37,7 @@ export interface SeatView {
   teams: boolean;
   order: number[];
   turn: number;
-  phase: "starter" | "playing" | "over";
+  phase: "starter" | "drawing" | "playing" | "over";
   moveNo: number;
   board: Board;
   fronts: Record<number, ViewFront>;

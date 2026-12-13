@@ -118,15 +118,24 @@
 .cp-rank .cp-place { font: 600 16px system-ui, sans-serif; color: #c9a56a; }
 .cp-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); margin-right: 6px; box-shadow: 0 0 0 2px rgba(0, 0, 0, .45); vertical-align: 1px; }
 
-/* The pressure gauge (E-095): beside the plate of the player on turn, with a time per turn; fades in after 2 s, shakes in
-   the last second and bursts when the time is up. */
+/* The pressure gauge (E-095, E-102): beside the plate of the player on turn, with a time per turn, mounted on it by a
+   brass pipe; fades in after 2 s, heats up and shakes in the last 2 s, and bursts when the time is up. */
 .cp-gauge { position: absolute; z-index: 6; pointer-events: none; opacity: 0; transition: opacity .5s ease; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .6)); }
 .cp-gauge.shown { opacity: 1; }
-.cp-gauge svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.cp-gauge .cp-g-face { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; display: block; }
+.cp-gauge .cp-g-mount { position: absolute; left: 50%; top: 50%; width: 1px; height: 1px; overflow: visible; }
+.cp-g-pipe-under { fill: none; stroke: #2a1a08; stroke-width: 11; stroke-linecap: round; }
+.cp-g-pipe { fill: none; stroke: #b88638; stroke-width: 8; stroke-linecap: round; }
+.cp-g-pipe-hi { fill: none; stroke: #f3d28b; stroke-width: 2.2; stroke-linecap: round; opacity: .8; transform: translateY(-2px); }
+.cp-g-flange { fill: #c9963f; stroke: #3b2508; stroke-width: 1.5; }
+.cp-g-heat { fill: #ff5a1f; opacity: 0; filter: blur(4px); }
+.cp-gauge.shake .cp-g-heat { animation: cp-heat-up 2s ease-in forwards; }
+@keyframes cp-heat-up { from { opacity: 0; } to { opacity: .85; } }
 .cp-gauge.shake .cp-g-body { animation: cp-shake .09s linear infinite; }
 @keyframes cp-shake { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(1.6px, -1px) rotate(2deg); } 50% { transform: translate(-1.4px, 1.2px) rotate(-2deg); } 75% { transform: translate(1px, 1.4px) rotate(1deg); } 100% { transform: translate(0, 0) rotate(0); } }
 .cp-g-shards path { opacity: 0; }
 .cp-gauge.burst { opacity: 1; }
+.cp-gauge.burst .cp-g-mount { opacity: 0; transition: opacity .3s; }
 .cp-gauge.burst .cp-g-body { animation: cp-gburst .7s ease-out forwards; transform-origin: center; }
 @keyframes cp-gburst { 0% { transform: scale(1); opacity: 1; } 30% { transform: scale(1.35); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
 .cp-gauge.burst .cp-g-shards path { animation: cp-shard .8s ease-out forwards; }

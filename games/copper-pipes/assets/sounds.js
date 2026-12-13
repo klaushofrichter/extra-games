@@ -63,3 +63,52 @@ export function cue(info, name, { volume = 1, delay = 0 } = {}) {
     src.start(t + delay);
   });
 }
+
+/**
+ * The gauge's rising hiss (E-102): the steam sound looped, its pitch and volume ramping up for `ms` until the burst.
+ * Returns a function that stops it early (a placement in time, or the burst). Only when the table's sound is on.
+ */
+export function hiss(info, ms) {
+  let stop = () => {};
+  const secs = Math.max(0.2, ms / 1000);
+  playSound(info, "hiss", (ac, t, out) => {
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.04, t);
+    g.gain.exponentialRampToValueAtTime(0.55, t + secs);
+    const buf = buffers.get("flow");
+    let src;
+    if (buf) {
+      src = ac.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.playbackRate.setValueAtTime(0.8, t);
+      src.playbackRate.linearRampToValueAtTime(1.7, t + secs);
+    } else {
+      // The stand-in: noise through a band-pass rising from 900 Hz to 4 kHz.
+      const n = Math.floor(ac.sampleRate * secs);
+      const b = ac.createBuffer(1, n, ac.sampleRate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      src = ac.createBufferSource();
+      src.buffer = b;
+      const bp = ac.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(900, t);
+      bp.frequency.exponentialRampToValueAtTime(4000, t + secs);
+      src.connect(bp);
+      bp.connect(g);
+    }
+    if (buf) src.connect(g);
+    g.connect(out);
+    src.start(t);
+    src.stop(t + secs + 0.05);
+    stop = () => {
+      try {
+        g.gain.cancelScheduledValues(ac.currentTime);
+        g.gain.setTargetAtTime(0, ac.currentTime, 0.03);
+        src.stop(ac.currentTime + 0.12);
+      } catch {}
+    };
+  });
+  return () => stop();
+}

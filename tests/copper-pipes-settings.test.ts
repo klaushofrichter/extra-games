@@ -240,3 +240,12 @@ describe("the players' chosen colours (E-095)", () => {
     expect(deck).not.toMatch(/\?\? "#ffd27a"/);
   });
 });
+
+describe("Seconds per turn: 0, or at least 5 (E-102)", () => {
+  it("plays 0 as no limit and anything from 1 to 4 (typed, or remembered from before) as 5 s; the AI's time is not the rules'", async () => {
+    const { turnMsOf } = await import("../games/copper-pipes/rules.ts");
+    expect([0, 1, 3, 4, 5, 7, 120, -2, "x", undefined].map(turnMsOf)).toEqual([0, 5000, 5000, 5000, 5000, 7000, 120000, 0, 0, 0]);
+    expect(start(game, 2, { turnSeconds: 2 }).state().turnMs).toBe(5000);
+    expect(game.manifest.settings.find((x) => x.key === "turnSeconds")).toMatchObject({ min: 0, step: 5, label: "Seconds per turn (0 = no limit, else at least 5)" });
+  });
+});

@@ -99,7 +99,9 @@ export interface State {
   /** Fittings placed so far; the number of the move being made is moveNo + 1. */
   moveNo: number;
   /** "starter": before the first move, while the table chooses who starts (E-098). */
-  phase: "starter" | "playing" | "over";
+  /** "drawing": Start drew the first player and the boards show the draw; nobody places, and the phones and AI players
+   * are not told who it is, until it has played (E-101). */
+  phase: "starter" | "drawing" | "playing" | "over";
   /**
    * Who starts (E-098): the player picked on the board (null: Random), and once the game began, the draw: the first
    * player and the seed the board's light show derives its sequence from (0 when the player was picked).
@@ -119,6 +121,16 @@ const EDGE_ORDER = ["south", "east", "north", "west"] as const;
 export function tableOrder(seats: SeatInfo[]): number[] {
   const rank = (s: SeatInfo) => (s.edge ? EDGE_ORDER.indexOf(s.edge) : 0);
   return [...seats].sort((a, b) => rank(a) - rank(b) || a.seat - b.seat).map((s) => s.seat);
+}
+
+/**
+ * The time per turn in ms (E-102): 0 for no limit, else at least 5 s, so the board's animations, the gauge's 2 s
+ * heat-up and its burst fit. A value of 1 to 4 (a table that remembers one from before, or typed) plays as 5 s.
+ */
+export const MIN_TURN_SECONDS = 5;
+export function turnMsOf(v: unknown): number {
+  const n = Math.max(0, Math.round(Number(v ?? 0)) || 0);
+  return n === 0 ? 0 : Math.max(MIN_TURN_SECONDS, n) * 1000;
 }
 
 /** Teams apply with 4, 6 or 8 players; partners sit opposite (half the table apart in playing order). */
@@ -218,8 +230,18 @@ export const AUTO_START_MS = 5 * 60 * 1000;
 export const PICK_MS = 24 * 60 * 60 * 1000;
 export const pickTimer = (seat: number) => `pick${seat}`;
 
-/** Start the game: the picked player, or one drawn at random (the game's random numbers), places first. */
-function begin(s: State, ctx: GameContext, events: Events): State {
+/**
+ * How long the boards' light show of a random draw runs from Start (E-101): the rules hold the turn this long (the
+ * timer `go`), so no phone shows the player drawn, nobody places and no turn time runs before the show has ended on
+ * the board. The show (drawSteps in assets/geometry.js) ends by 2.3 s; a test keeps it inside this.
+ */
+export const DRAW_SHOW_MS = 2600;
+
+/**
+ * Start the game: the picked player, or one drawn at random (the game's random numbers), places first. With `hold` (a
+ * table where people chose and pressed Start) a random draw first plays on the boards for DRAW_SHOW_MS (E-101).
+ */
+function begin(s: State, ctx: GameContext, events: Events, hold = false): State {
   for (const x of s.order) ctx.clearTimer(pickTimer(x));
   ctx.clearTimer("start");
   const pick = s.starter.pick;
@@ -227,9 +249,11 @@ function begin(s: State, ctx: GameContext, events: Events): State {
   const seat = random ? s.order[ctx.randomInt(0, s.order.length - 1)] : pick!;
   // The board's light show derives its sequence from this seed, so every screen shows the same one, ending on `seat`.
   const seed = random ? ctx.randomInt(1, 2147483646) : 0;
-  const t: State = { ...s, phase: "playing", turn: seat, starter: { pick: random ? null : pick, draw: { seat, seed, random } } };
+  const drawing = hold && random;
+  const t: State = { ...s, phase: drawing ? "drawing" : "playing", turn: seat, starter: { pick: random ? null : pick, draw: { seat, seed, random } } };
   events.push({ name: "started", data: { seat, seed, random } });
-  armTurn(t, ctx);
+  if (drawing) ctx.setTimer("go", DRAW_SHOW_MS);
+  else armTurn(t, ctx);
   return t;
 }
 
@@ -239,6 +263,7 @@ const allAi = (s: State) => s.order.every((x) => s.players[x].ai === true);
 /** Place fitting `id` turned by `rot` on the cell the player's front faces. */
 export function place(s0: State, seat: number, id: unknown, rot: unknown, ctx: GameContext, auto = false): Result {
   if (s0.phase === "starter") return { reject: "The game has not begun: choose who starts and press Start on the board" };
+  if (s0.phase === "drawing") return { reject: "Wait: the board is drawing who starts" };
   if (s0.phase !== "playing") return { reject: "The game is over" };
   if (!s0.players[seat]) return { reject: "You have no seat in this game" };
   if (s0.turn !== seat) return { reject: "Wait for your turn" };
@@ -355,9 +380,12 @@ export interface Preview {
   moves: { seat: number; path: Segment[]; end: FrontStatus }[];
 }
 
-/** Every fitting in the hand of the player on turn, in all six positions. */
+/**
+ * Every fitting in the seat's hand, in all six positions, on the board as it is now: for the player on turn, and
+ * (E-102) for any player whose front runs, so they can choose and turn before their turn; it follows the board.
+ */
 export function previews(s: State, seat: number): Preview[] {
-  if (s.phase !== "playing" || s.turn !== seat) return [];
+  if (s.phase !== "playing" || !s.players[seat] || s.fronts[seat]?.status !== "running") return [];
   const out: Preview[] = [];
   const cell = s.fronts[seat].cell;
   for (const id of s.players[seat].hand)
@@ -411,14 +439,17 @@ function publicView(s: State) {
 
 function seatView(s: State, seat: number): SeatView {
   const myTurn = s.phase === "playing" && s.turn === seat && !!s.players[seat];
+  // While the board shows the draw, a phone (and an AI player) is not told who was drawn (E-101).
+  const hide = s.phase === "drawing" ? { turn: -1, starter: { pick: null, draw: null } } : {};
   return {
     ...publicView(s),
+    ...hide,
     seat,
     hand: s.players[seat]?.hand ?? [],
     /** With teams, this player's partner (public: who sits where and plays with whom). */
     partner: s.teams && s.players[seat] ? (mates(s, seat).find((x) => x !== seat) ?? null) : null,
     myTurn,
-    previews: myTurn ? previews(s, seat) : [],
+    previews: previews(s, seat),
   };
 }
 
@@ -448,7 +479,7 @@ export default defineGame<State>({
       mode,
       teams,
       teamsAsked: settings.teams === true,
-      turnMs: Math.max(0, Number(settings.turnSeconds ?? 0)) * 1000,
+      turnMs: turnMsOf(settings.turnSeconds),
       boiler: settings.boiler !== false,
       handSize: handSizeOf(settings.hand),
       order,
@@ -488,7 +519,7 @@ export default defineGame<State>({
       // Start (the board's button, or nobody pressed it for 5 minutes): begin with the pick or a random player.
       if (id === "start") {
         const events: Events = [];
-        return { state: begin(s, ctx, events), events };
+        return { state: begin(s, ctx, events, true), events };
       }
       // A plate tapped on the board: that player starts; tapped again, back to Random (E-098).
       const m = /^pick(\d+)$/.exec(id);
@@ -499,6 +530,13 @@ export default defineGame<State>({
         return { state: { ...s, starter: { ...s.starter, pick } }, events: [{ name: "picked", data: { seat: pick } }] };
       }
       return { state: s };
+    }
+    // The draw has played on the boards: the player drawn places now, and their turn time starts (E-101).
+    if (s.phase === "drawing") {
+      if (id !== "go") return { state: s };
+      const t: State = { ...s, phase: "playing" };
+      armTurn(t, ctx);
+      return { state: t, events: [{ name: "go", data: { seat: t.turn } }] };
     }
     if (id !== "turn" || s.phase !== "playing") return { state: s };
     // Out of time: the table places for the player as a Normal, Cautious AI player would.

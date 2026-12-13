@@ -197,9 +197,10 @@ const ORNAMENTS = [
   { x0: 0, y0: 440, x1: 105, y1: 640 }, { x0: 1815, y0: 440, x1: 1920, y1: 640 },
 ];
 
-describe("the pressure gauge (E-095)", () => {
+describe("the pressure gauge (E-095, larger and mounted since E-102)", () => {
   // Plates are about 260 to 300 px wide (the platform's minimum, the name and the line under it).
-  it("sits right of the plate on turn, clear of the next plate, its badge, the valves, the board, the status box, the ranking and the ornaments, at 2, 4, 6 and 8 players", () => {
+  it("sits right of the plate on turn, 1.5 times its first size, clear of the next plate, the badges, the valves, the board and the status box, at 2, 4, 6 and 8 players; on the rail it may reach a little into an ornament", () => {
+    expect(GAUGE.r).toBe(36); // 1.5 × the first gauge's 24
     for (const layout of [2, 4, 6, 8] as SeatLayout[]) {
       const pos = seatPositions(seatEdges(layout)).filter(Boolean);
       for (const w of [240, 270, 300])
@@ -239,10 +240,15 @@ describe("the pressure gauge (E-095)", () => {
             if (Number(k) === 0 || Number(k) === 180) expect(d, `${where}: the status box facing ${k}`).toBeGreaterThanOrEqual(6);
           }
           expect(circle.x0 >= 0 && circle.y0 >= 0 && circle.x1 <= 1920 && circle.y1 <= 1080, `${where}: on the board`).toBe(true);
+          // Mounted on the rail beside the plate's end, as Klaus marked it: where an ornament reaches the rail there (the
+          // side plates near the corners), it overlaps it by less than its own radius (a corner scroll by the side plates).
           for (const d of ORNAMENTS) {
             const g = Math.hypot(Math.max(d.x0 - gx, 0, gx - d.x1), Math.max(d.y0 - gy, 0, gy - d.y1)) - GAUGE.r;
-            expect(g, `${where}: the ornament ${JSON.stringify(d)}`).toBeGreaterThanOrEqual(6);
+            expect(g, `${where}: the ornament ${JSON.stringify(d)}`).toBeGreaterThanOrEqual(-GAUGE.r * 0.8);
           }
+          // The middle plates of the top and bottom (and of 2 and 4 players) keep 6 px from every ornament.
+          if (at.rot % 180 === 0 && Math.abs(at.x - 960) < 10)
+            for (const d of ORNAMENTS) expect(Math.hypot(Math.max(d.x0 - gx, 0, gx - d.x1), Math.max(d.y0 - gy, 0, gy - d.y1)) - GAUGE.r, `${where}: ornament`).toBeGreaterThanOrEqual(6);
         }
     }
   });

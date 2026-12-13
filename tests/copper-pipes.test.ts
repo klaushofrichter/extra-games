@@ -416,14 +416,16 @@ describe("privacy", () => {
     expect(game.def.boardView(swapped)).toEqual(board);
   });
 
-  it("previews only for the player on turn, for its own fittings", () => {
+  it("previews for every running player's own fittings, also before their turn (E-102), and none on the board", () => {
     const { rt, state } = start(game, 3, quiet, 2);
     const s: State = state();
-    const v: any = rt.view(s.turn);
-    expect(v.myTurn).toBe(true);
-    expect(v.previews).toHaveLength(18);
-    for (const p of v.previews) expect(s.players[s.turn].hand).toContain(p.id);
-    expect((rt.view(s.order[1]) as any).previews).toEqual([]);
+    for (const x of s.order) {
+      const v: any = rt.view(x);
+      expect(v.myTurn).toBe(x === s.turn);
+      expect(v.previews).toHaveLength(18);
+      for (const p of v.previews) expect(s.players[x].hand).toContain(p.id);
+    }
+    expect((rt.boardView() as any).previews).toBeUndefined();
   });
 });
 
