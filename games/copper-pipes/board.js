@@ -6,7 +6,7 @@
 // gauge swings). The board's geometry stays as the table sees it (each inlet sits by its player); words turn to the
 // board's front. Reduced motion (the browser's setting) shortens every animation to a moment.
 import { esc, playerColor, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
-import { BOILER, CELLS, cellXY, fittingSVG, GAUGE, gaugeXY, hexPoints, inletXY, matchingFor, portXY, RANK, routePath, STATUS, VALVE, winnersText } from "/games/copper-pipes/assets/geometry.js";
+import { BOILER, CELLS, cellXY, fittingSVG, GAUGE, gaugeXY, hexPoints, inletXY, matchingFor, portXY, RANK, routePath, STATUS, STATUS_STARTER, VALVE, winnersText } from "/games/copper-pipes/assets/geometry.js";
 import { cue, loadSounds } from "/games/copper-pipes/assets/sounds.js";
 
 const CX = 960, CY = 540, R = 52;
@@ -56,7 +56,7 @@ export function mount(root, ctx) {
         <g class="cp-fx"></g>
       </g>
     </svg>
-    <div class="cp-status"><b class="cp-what"></b><span class="cp-how"></span><span class="cp-notice" hidden></span></div>
+    <div class="cp-status"><b class="cp-what"></b><span class="cp-how"></span><span class="cp-notice" hidden></span><button type="button" class="cp-start" hidden>Start</button></div>
     <div class="cp-rank" hidden><b>Ranking</b><ol></ol></div>
     <div class="cp-gauge" hidden aria-hidden="true">${GAUGE_SVG}</div></div>`;
   const box = root.querySelector(".cp-root");
@@ -167,20 +167,118 @@ export function mount(root, ctx) {
   function renderStatus() {
     const v = view;
     const name = (x) => esc(v.names[x] ?? "?");
-    const t = v.phase === "over" ? winnersText(v.winners.map(name)) : `${name(v.turn)} places a fitting`;
+    const starter = v.phase === "starter";
+    const t = v.phase === "over" ? winnersText(v.winners.map(name)) : starter ? "Who starts?" : drawing ? "Drawing who starts…" : `${name(v.turn)} places a fitting`;
     $(".cp-what").innerHTML = t;
     // Without the Boiler (E-094) nothing on the board speaks of it.
     const how = v.mode === "survival" ? "last front running wins" : v.boiler === false ? "longest pipe wins" : "longest pipe wins · the Boiler doubles it";
-    $(".cp-how").textContent = `${v.pile} ${v.pile === 1 ? "fitting" : "fittings"} in the pile · ${how}${v.teams ? " · teams" : ""}`;
+    // Who starts (E-098): the pick or Random, how to change it, and Start (on a board that may act for the table).
+    const pick = v.starter?.pick;
+    const control = !!info?.boardControl;
+    $(".cp-how").innerHTML = starter
+      ? `${pick != null ? `<b>${name(pick)}</b> starts` : "<b>Random draw</b>"} · ${control ? (pick != null ? "tap the plate again for Random, or another player's" : "or tap a player's plate to choose") : "chosen on the table's board"}`
+      : esc(`${v.pile} ${v.pile === 1 ? "fitting" : "fittings"} in the pile · ${how}${v.teams ? " · teams" : ""}`);
+    $(".cp-start").hidden = !starter || !control;
+    $(".cp-start").textContent = pick != null ? `Start with ${v.names[pick] ?? "?"}` : "Start: draw who starts";
+    $(".cp-status").classList.toggle("starter", starter);
+    // The plates take taps only now, on a board that may act (the platform's plates take none otherwise).
+    box.classList.toggle("cp-choosing", starter && control);
     // Teams ticked with 2, 3, 5 or 7 players: said for the whole game (E-092).
     $(".cp-notice").hidden = !v.notice;
     $(".cp-notice").textContent = v.notice ? `${v.notice}.` : "";
     // Beside the board, as its reader sees it: placed and turned for the board's facing (E-091).
     const r = info?.rotation ?? 0;
-    const [x, y] = STATUS.at[r] ?? STATUS.at[0];
+    const S = starter ? STATUS_STARTER : STATUS;
+    const [x, y] = S.at[r] ?? S.at[0];
     const el = $(".cp-status");
     el.dataset.facing = String(r);
-    el.style.cssText = `left:${x}px;top:${y}px;width:${STATUS.w}px;max-height:${STATUS.h}px;transform:translate(-50%, -50%) rotate(${r}deg)`;
+    el.style.cssText = `left:${x}px;top:${y}px;width:${S.w}px;max-height:${S.h}px;transform:translate(-50%, -50%) rotate(${r}deg)`;
+  }
+
+  // ---------- who starts (E-098) ----------
+  // A tap on a plate picks that player (the board fires the seat's pick timer early, so it is a step of the table's,
+  // not a move of anybody's), a second tap goes back to Random; Start fires the start timer. Only while the table chooses
+  // and on a board that may act for the table.
+  box.addEventListener("click", (e) => {
+    if (view?.phase !== "starter" || !info?.boardControl) return;
+    if (e.target.closest(".cp-start")) return void ctx.skipTimer?.("start");
+    const plate = e.target.closest(".kit-plates > .kit-plate");
+    if (!plate) return;
+    const seated = (info.players ?? []).filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
+    const i = [...box.querySelectorAll(".kit-plates > .kit-plate")].indexOf(plate);
+    if (seated[i]) {
+      cue(info, "rotate", { volume: 0.6 });
+      ctx.skipTimer?.(`pick${seated[i].seat}`);
+    }
+  });
+
+  /** A small random stream from the draw's seed (mulberry32): the light show's sequence, the same on every screen. */
+  function stream(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  /**
+   * The light show for a Random start: the plates light up one after another in an order derived from the draw's seed,
+   * quick at first, slowing after about a second, and stopping on the player drawn within about another second; a
+   * tick for each light, a chime at the end. Its steps and their times (ms), for a table of `order`.
+   */
+  function drawSteps(draw, order) {
+    const rnd = stream(draw.seed);
+    const steps = [];
+    let at = 0, gap = 70, last = -1;
+    while (at < 1900) {
+      let seat;
+      do seat = order[Math.floor(rnd() * order.length)];
+      while (order.length > 1 && seat === last);
+      steps.push({ seat, at });
+      last = seat;
+      at += gap;
+      if (at > 1000) gap *= 1.28; // slowing down
+    }
+    // It ends on the player drawn (one more step when the last light was someone else).
+    if (steps.at(-1).seat !== draw.seat) steps.push({ seat: draw.seat, at });
+    else steps.at(-1).final = true;
+    steps.at(-1).final = true;
+    return steps;
+  }
+  let drawing = false, drawShown = "";
+  async function showDraw(draw) {
+    const key = `${draw.seed}:${draw.seat}`;
+    if (drawShown === key) return;
+    drawShown = key;
+    drawing = true;
+    anims++;
+    try {
+      renderStatus();
+      const steps = draw.random ? drawSteps(draw, view.order) : [{ seat: draw.seat, at: 0, final: true }];
+      const t0 = performance.now();
+      const fast = reduced();
+      for (const st of fast ? steps.slice(-1) : steps) {
+        const wait_ = st.at - (performance.now() - t0);
+        if (wait_ > 0) await wait(wait_);
+        if (gone) return;
+        for (const p of box.querySelectorAll(".kit-plates > .kit-plate.cp-lit")) p.classList.remove("cp-lit", "cp-chosen");
+        const plate = plateOf(st.seat);
+        plate?.classList.add("cp-lit");
+        box.dataset.lit = String(st.seat);
+        if (st.final) {
+          plate?.classList.add("cp-chosen");
+          cue(info, "seal", { volume: 0.8 });
+        } else cue(info, "rotate", { volume: 0.5 });
+      }
+      await wait(fast ? 0 : 900);
+    } finally {
+      drawing = false;
+      anims--;
+      for (const p of box.querySelectorAll(".kit-plates > .kit-plate.cp-lit")) p.classList.remove("cp-lit");
+      if (!gone && view) renderStatus();
+    }
   }
 
   // The ranking at the end (E-094): below the status box, left of the hex board; names and points only (in Last front
@@ -272,7 +370,7 @@ export function mount(root, ctx) {
     g.style.cssText = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${2 * GAUGE.r}px;height:${2 * GAUGE.r}px;transform:translate(-50%, -50%) rotate(${at.rot}deg);--c:${color(v.turn)}`;
     g.dataset.seat = String(v.turn);
     g.querySelector(".cp-g-needle").setAttribute("transform", `rotate(${(-135 + 270 * used).toFixed(1)})`);
-    if (thought > GAUGE_AFTER_MS && left > 0 && gaugeBurst !== key && !playing && !queue.length) {
+    if (thought > GAUGE_AFTER_MS && left > 0 && gaugeBurst !== key && !playing && !drawing && !queue.length) {
       g.hidden = false;
       g.classList.add("shown");
     }
@@ -303,6 +401,8 @@ export function mount(root, ctx) {
     // With teams, both partners' badges carry their team's mark, A to D, before the front's state (E-092).
     const t = v.teams && v.teamMark?.[seat] ? `<b class="cp-team" data-team="${v.teamMark[seat]}">${v.teamMark[seat]}</b>` : "";
     if (v.phase === "over" && v.winners.includes(seat)) return `<span class="cp-badge won">${t}${ICON.won}Winner</span>`;
+    // The player picked to start (E-098).
+    if (v.phase === "starter" && v.starter?.pick === seat) return `<span class="cp-badge first">${t}${ICON.won}Starts</span>`;
     // Puffs of steam rise from a running front's badge (HTML elements, so that every browser animates them, E-091).
     if (f.status === "running") return `<span class="cp-badge run" style="--c:${color(seat)}">${t}${ICON.run}<i class="cp-puffs" aria-hidden="true"><b></b><b></b><b></b></i>${v.phase === "over" ? "Running" : "Steam"}</span>`;
     return `<span class="cp-badge out ${f.status}">${t}${ICON[f.status]}${WORD[f.status]}</span>`;
@@ -337,7 +437,7 @@ export function mount(root, ctx) {
   }
 
   function draw() {
-    seatPlates(box, info, (seat) => (view.fronts[seat] ? plateText(seat) : ""), { active: view.phase === "playing" ? view.turn : null });
+    seatPlates(box, info, (seat) => (view.fronts[seat] ? plateText(seat) : ""), { active: view.phase === "playing" && !drawing ? view.turn : null });
     renderGrid();
     renderTiles();
     renderInlets();
@@ -484,6 +584,11 @@ export function mount(root, ctx) {
       }
       if (move) queue.push({ placed, flowed });
       draw();
+      // Who starts (E-098): the light show when the game begins (also on a board that first sees the game then, as
+      // with AI players alone, who begin at once); every screen derives the same show from the state's seed.
+      const started = events.find((e) => e.name === "started")?.data;
+      const d = v.starter?.draw;
+      if (d && (started || (first && v.phase === "playing" && v.moveNo === 0))) showDraw(d);
       if (move) pump();
       else if (!playing) {
         renderTrails();

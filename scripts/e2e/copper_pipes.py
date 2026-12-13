@@ -165,6 +165,31 @@ def ink_contrast(png, box, ink=(0x1b, 0x14, 0x07)):
     return (bg + 0.05) / (lum(ink) + 0.05)
 
 
+def plate_of(board, name):
+    """The board's seat plate of the player with this name (the platform's plates carry the name)."""
+    return board.locator(".cp-root .kit-plate", has=board.locator(".kit-name", has_text=name)).first
+
+
+LIGHTS = """() => { const r = document.querySelector('.cp-root'); return { lit: r.dataset.lit ?? null,
+  chosen: (document.querySelector('.cp-root .kit-plate.cp-chosen .kit-name') || {}).textContent || null,
+  status: document.querySelector('.cp-what').textContent }; }"""
+
+
+def watch_draw(board, seconds=8):
+    """Follow the light show after Start (E-098): the seats lit, in order, and the name on the plate it ends on."""
+    seq, chosen, end = [], None, time.time() + seconds
+    while time.time() < end:
+        g = board.evaluate(LIGHTS)
+        if g["lit"] is not None and (not seq or seq[-1] != g["lit"]):
+            seq.append(g["lit"])
+        if g["chosen"]:
+            chosen = g["chosen"].strip()
+        if chosen and "places a fitting" in g["status"]:
+            break
+        time.sleep(0.02)
+    return seq, chosen
+
+
 def touch(page, points):
     """One finger on the phone's map, through the points given ((x, y) in page px), as a phone sends it (CDP touch
     events; in WebKit, which has no CDP, the pointer events a phone's touch makes)."""
@@ -292,12 +317,31 @@ def main():
             # Klaus picks green in the lobby (his seat's own colour is yellow): everything of his is drawn in green (E-095).
             klaus = next(p for p in a("GET", "/state")["players"] if p["name"] == "Klaus")
             a("POST", f"/players/{klaus['id']}/color", {"color": "#7fd18b"})
+            # So does Jo, who will place first (E-098): purple instead of the seat's own.
+            jo = next(p for p in a("GET", "/state")["players"] if p["name"] == "Jo")
+            a("POST", f"/players/{jo['id']}/color", {"color": "#9d6bf0"})
             # The platform's own look of the end-of-game button, before Copper Pipes is on the board (E-097).
             platform_button = board.evaluate(BUTTON_STYLE)
             T.start_game(board, "copper-pipes", decks, {"teams": True})
             for d in decks:
                 d.wait_for_selector(".cpd-tray")
             board.wait_for_selector(".cp-root .kit-plate")
+            # Who starts (E-098): the board asks, the phones only say so; nobody can place yet.
+            wait(lambda: "Who starts?" in board.inner_text(".cp-status"), 10, "the board asking who starts")
+            assert "Random draw" in board.inner_text(".cp-status") and board.locator(".cp-start:not([hidden])").count() == 1
+            for d in decks:
+                wait(lambda: "Who starts?" in d.inner_text(".cpd-big"), 10, f"{d.label}'s phone waiting for the start")
+                assert d.locator(".cpd-status.go").count() == 0 and d.locator("button", has_text="Start").count() == 0, "no Start on a phone"
+            time.sleep(0.5)
+            shot(board, "board-who-starts")
+            # A tap on Jo's plate picks Jo (Jo would not start by playing order: Klaus sits first), Start begins with Jo.
+            plate_of(board, "Jo").click()
+            wait(lambda: "Jo" in board.inner_text(".cp-status .cp-how"), 10, "Jo picked")
+            assert plate_of(board, "Jo").locator(".cp-badge.first").count() == 1, "Jo's plate marked to start"
+            shot(board, "board-jo-picked")
+            board.locator(".cp-start").click()
+            wait(lambda: any(d.locator(".cpd-status.go").count() for d in decks), 20, "a first turn")
+            assert decks[1].locator(".cpd-status.go").count() == 1 and decks[0].locator(".cpd-status.go").count() == 0, "Jo places first"
             time.sleep(1.0)
             shot(board, "board-start")
 
@@ -371,8 +415,9 @@ def main():
             # Klaus's own route on the map is in the colour he chose, not his seat's yellow (E-095).
             mine = next(p for p in a("GET", "/state")["players"] if p["name"] == first.label)
             want = tuple(int(mine["color"][i:i + 2], 16) for i in (1, 3, 5))
+            wait(lambda: first.locator(".cpd-route.mine").count() > 0, 5, "the preview route")
             route = first.evaluate("(() => { const r = document.querySelector('.cpd-route.mine'); return r ? getComputedStyle(r).stroke : null; })()")
-            if route:
+            if True:
                 assert route == f"rgb({want[0]}, {want[1]}, {want[2]})", f"{first.label}'s preview route is {route}, not their colour {mine['color']}"
             me_dot = first.evaluate("getComputedStyle(document.querySelector('.cpd-front.me')).fill")
             assert me_dot == f"rgb({want[0]}, {want[1]}, {want[2]})", f"{first.label}'s front on the map is {me_dot}, not {mine['color']}"
@@ -563,6 +608,18 @@ def gauge_part():
             decks = [G.phone(browser, n, 360, 740) for n in names]
             G.start_game(board, "copper-pipes", decks, {"turnSeconds": 5})
             board.wait_for_selector(".cp-root .kit-plate")
+            # Who starts: left on Random, Start plays the light show, which ends on the player the table drew (E-098).
+            wait(lambda: board.locator(".cp-start:not([hidden])").count() == 1, 10, "Start on the board")
+            assert board.locator(".cp-gauge:not([hidden])").count() == 0, "no gauge before the start"
+            board.locator(".cp-start").click()
+            seq, chosen = watch_draw(board)
+            G.shot(board, "drawn")
+            first_phone = next((d for d in decks if d.locator(".cpd-status.go").count()), None)
+            wait(lambda: any(d.locator(".cpd-status.go").count() for d in decks), 10, "the drawn player's turn")
+            first_phone = next(d for d in decks if d.locator(".cpd-status.go").count())
+            print("light show:", seq, "ends on", chosen, "; first to place:", first_phone.label)
+            assert len(seq) >= 8, f"the light show lit {len(seq)} plates"
+            assert chosen == first_phone.label, f"the light show ended on {chosen}, but {first_phone.label} places first"
             seen, first_angle, shaken, problems_seen = {}, {}, set(), []
             bursts_before = 0
             end = time.time() + 75
@@ -647,6 +704,8 @@ def gauge_part():
             G.a("POST", "/ai", {})
             G.start_game(board, "copper-pipes", [d], {"boiler": False})
             board.wait_for_selector(".cp-root .kit-plate")
+            board.wait_for_selector(".cp-start:not([hidden])")
+            board.locator(".cp-start").click()
             # Without the Boiler (E-094): no Boiler on the board, the middle a cell, no word of it.
             assert board.locator(".cp-boiler image").count() == 0 and board.locator(".cp-cell").count() == 61, "no Boiler: 61 cells"
             assert "Boiler" not in board.inner_text(".cp-status"), board.inner_text(".cp-status")

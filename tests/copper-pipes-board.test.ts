@@ -7,7 +7,7 @@ import { PLAYER_COLORS, seatEdges, type SeatLayout } from "../.games-service/pac
 // @ts-ignore: a plain browser module of the platform, with no types
 import { seatPositions } from "../.games-service/apps/table-host/public/shared/board-kit.js";
 // @ts-ignore: a plain browser module of the game, with no types
-import { GAUGE, gaugeXY, hexPoints, inletXY, listOf, RANK, STATUS, VALVE, winnersText } from "../games/copper-pipes/assets/geometry.js";
+import { GAUGE, gaugeXY, hexPoints, inletXY, listOf, RANK, STATUS, STATUS_STARTER, VALVE, winnersText } from "../games/copper-pipes/assets/geometry.js";
 import { inlets } from "../games/copper-pipes/pipes.ts";
 
 /** WCAG relative luminance and contrast ratio. */
@@ -116,9 +116,10 @@ describe("the status box (E-091)", () => {
   }
 
   it("keeps 6 px from every plate, badge, inlet valve, the board's rim, the corner buttons and the ornaments at 2, 4, 6 and 8 players", () => {
-    for (const [rot, [cx, cy]] of Object.entries(STATUS.at) as [string, number[]][]) {
-      const box = footprint(cx, cy, STATUS.w, STATUS.h, Number(rot));
-      const where = `facing ${rot}`;
+    for (const [S, what] of [[STATUS, ""], [STATUS_STARTER, " (choosing who starts, E-098)"]] as const)
+    for (const [rot, [cx, cy]] of Object.entries(S.at) as [string, number[]][]) {
+      const box = footprint(cx, cy, S.w, S.h, Number(rot));
+      const where = `facing ${rot}${what}`;
       clearOfAll(box, where);
       for (const layout of [1, 2, 4, 6, 8] as SeatLayout[]) {
         const edges = seatEdges(layout);

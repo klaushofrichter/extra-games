@@ -77,6 +77,11 @@ export function inletXY(cell, side, R) {
  */
 export const STATUS = { w: 400, h: 156, at: { 0: [374, 250], 180: [1546, 830], 90: [1497, 372], "-90": [423, 708] } };
 /**
+ * While the table chooses who starts (E-098) the status box is larger (it carries the choice and Start): as high as
+ * `h`, grown downwards as it reads where there is room (the ranking is not shown then). The same test keeps it clear.
+ */
+export const STATUS_STARTER = { w: 400, h: 240, at: { 0: [374, 292], 180: [1546, 788], 90: [1539, 372], "-90": [381, 708] } };
+/**
  * The ranking at the end (E-094): below the status box, in the free space left of the hex board (facing south; the
  * mirrored place facing north, and beside the status box for a board turned east or west), names and points only.
  * Up to `h` high for eight lines. A test keeps it off every plate, badge, valve, the board, the buttons, the status

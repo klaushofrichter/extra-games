@@ -2045,3 +2045,43 @@ Records are history: an older record is not edited when a newer one changes it. 
   Dice started from the lobby, and the button's computed border, background, colour, font and shadow equal to the
   platform's own as measured before Copper Pipes was chosen. extra-games has no `docs/platform-overrides.md`; this
   record is the override's note.
+- **E-098 · 2026-12-13 · Klaus** — **Copper Pipes: choosing who starts.** Klaus has started every game so far, as the
+  only person among AI players. His decisions, binding: a starter phase in which the board's status box says how the
+  first player is chosen, **Random** by default, or **a tap on a seat plate** picks that player; **Start** on the board
+  begins; with Random a light show on the plates (fast, slowing after about a second, stopping on the player drawn
+  within another second, in the players' colours, a tick and a chime); the choice is the rules' (`ctx.random()` at
+  Start) and every screen shows the same show; **the phones get no Start and no choice**: the board only; **AI players
+  alone don't wait**: the draw starts at once with the same show; **with teams the choice is a player** (and so their
+  team), and Random draws among all players. *Implementation (Claude):*
+  - *How the board acts without a move:* the board can send intents for the people at the table (`boardIntents`,
+    `ctx.act`), but an intent counts as that player's move in the platform's statistics (time per move, E-094), which
+    must not see this phase. So the board **fires timers early** instead (`skipTimers`, `ctx.skipTimer`, allowed on a
+    board with board control): the rules set a timer `start` and one `pick<seat>` per player in the starter phase; a
+    tap on a plate fires that seat's pick timer (it picks the player, a second tap goes back to Random, and the timer is
+    set again), Start fires `start`. Timer steps are no one's moves, and the first move's time runs from Start (a test
+    reads it from the platform's statistics: 3.0 s after 4 minutes of choosing). The manifest lists the nine timers.
+  - *The state:* `phase` "starter" before "playing"; `starter: { pick, draw }`, the draw `{ seat, seed, random }` set
+    at Start: the first player (`ctx.randomInt` over the players in playing order, or the pick) and a seed, also from
+    `ctx.randomInt`. The board's light show is a pure function of the seed and the table (a small seeded stream in
+    `board.js`), about 20 lights over 2 s, its last one on the drawn player; views draw nothing random. Play goes on
+    in playing order from the first player; the turn timer starts at Start. A placement in the starter phase is refused
+    ("The game has not begun: choose who starts and press Start on the board") and changes nothing; AI players answer
+    nothing then.
+  - *Nobody presses Start:* the `start` timer runs out after **5 minutes** and the table draws (the pick, if one was
+    tapped). *AI players alone:* the draw is made in `setup`, the game begins at once, and the board shows the same
+    light show when it first sees the game (it holds AI moves until it has, through `whenIdle`). *The last person
+    exchanged for an AI player during the starter phase:* the game begins at once, as with AI players alone, with the
+    pick if one was tapped, else a random draw. A person exchanged for another person changes nothing.
+  - *The board:* the status box (larger while choosing: up to 240 px, grown downwards; the board test keeps it clear
+    like the usual box) reads "Who starts?", "Random draw · or tap a player's plate to choose" or "Ann starts · tap the
+    plate again for Random, or another player's", with a brass **Start** button ("Start: draw who starts", "Start with
+    Ann"); the picked plate's badge is **Starts**. Plates take taps only in this phase and only on a board with board
+    control; elsewhere it says "chosen on the table's board". The phones say "Who starts?" and what the table has
+    chosen so far. The Game Viewer describes the steps ("Ann picked to start", "Ann starts (drawn at random)").
+  - *Tests:* `tests/copper-pipes-starter.test.ts`: waiting with people at the table (no move, no AI move, a refused
+    placement leaves the state as it was), a pick and a second tap, Start with the pick, Random from the game's random
+    numbers (the same seed the same player and show; every seat comes up), teams, AI players alone, nobody pressing
+    Start, the last person exchanged for an AI player (with and without a pick), the statistics, replay. The browser
+    check taps Jo's plate (Jo is not first in playing order), presses Start and sees Jo place first, and in the
+    8-player game leaves Random, presses Start and checks the show lights at least 8 plates and ends on the plate of the
+    player whose phone gets the first turn.
