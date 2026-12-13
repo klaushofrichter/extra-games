@@ -247,6 +247,8 @@ def safe_turn(d):
     for i in range(fits.count()):
         d.locator(".cpd-fit").nth(i).click()  # pick it (a second tap would turn it)
         for _ in range(6):
+            # The preview is drawn again once a turn has finished (0.18 s, E-090): read it then, not the last one's.
+            time.sleep(0.25)
             cls = d.locator(".cpd-say").get_attribute("class") or ""
             if "vented" not in cls and "burst" not in cls:
                 d.locator(".cpd-place").click()
@@ -519,7 +521,10 @@ def main():
             wait(lambda: first.locator(".cpd-mapbox").get_attribute("data-pinned") == "yes", 5, "the map moved")
             safe_turn(first)
             wait(lambda: board.locator(".cp-tiles > g").count() > before, 10, "the fitting on the board")
-            if "vented" not in (first.locator(".cpd-big").inner_text() or "") and first.locator(".cpd-tray.line").count() == 0:
+            # The phone has its own move (the board may show it first): its turn is over. Only then can it say whether
+            # the front is still running, and only a running front's map goes back to it (E-102).
+            wait(lambda: first.locator(".cpd-status.go").count() == 0, 10, f"{first.label}'s phone with its own move")
+            if first.locator(".cpd-tray.line").count() == 0:
                 wait(lambda: first.locator(".cpd-mapbox").get_attribute("data-pinned") == "no", 5, "the map back on the front")
                 time.sleep(0.6)
                 assert first.evaluate(MAP)["off"] < 0.2, f"after the placement the map shows the front's next cell: {first.evaluate(MAP)}"
