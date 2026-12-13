@@ -71,23 +71,25 @@ export function inletXY(cell, side, R) {
   return [x + px * VALVE.out, y + py * VALVE.out];
 }
 /**
- * The board's status box (E-091): beside the hex board, in the free space left of it and below the north plates, as
- * the reader of the board's front sees it; for each facing (info.rotation) its middle on the 1920 × 1080 board, turned
- * with the board. A test keeps it off every plate, badge, valve, the board and the platform's corner buttons.
+ * The board's status box (E-091): beside the hex board, in the free space left of it and below the north plates; for
+ * each facing (info.rotation) its middle on the 1920 × 1080 board. Facing north it stays where it is and only turns in
+ * place (E-107: the west side keeps the status and the ranking, the east side the instruments); turned east or west
+ * (remote boards) it has its own place beside the board. A test keeps it off every plate, badge, valve, the board and
+ * the platform's corner buttons.
  */
-export const STATUS = { w: 400, h: 156, at: { 0: [374, 250], 180: [1546, 830], 90: [1497, 372], "-90": [423, 708] } };
+export const STATUS = { w: 400, h: 156, at: { 0: [374, 250], 180: [374, 250], 90: [1497, 372], "-90": [423, 708] } };
 /**
  * While the table chooses who starts (E-098) the status box is larger (it carries the choice and Start): as high as
  * `h`, grown downwards as it reads where there is room (the ranking is not shown then). The same test keeps it clear.
  */
-export const STATUS_STARTER = { w: 400, h: 240, at: { 0: [374, 292], 180: [1546, 788], 90: [1539, 372], "-90": [381, 708] } };
+export const STATUS_STARTER = { w: 400, h: 240, at: { 0: [374, 292], 180: [374, 292], 90: [1539, 372], "-90": [381, 708] } };
 /**
- * The ranking at the end (E-094): below the status box, in the free space left of the hex board (facing south; the
- * mirrored place facing north, and beside the status box for a board turned east or west), names and points only.
+ * The ranking at the end (E-094): below the status box, in the free space left of the hex board (facing south or
+ * north, turned in place, E-107; beside the status box for a board turned east or west), names and points only.
  * Up to `h` high for eight lines. A test keeps it off every plate, badge, valve, the board, the buttons, the status
  * box and the plate's ornaments.
  */
-export const RANK = { w: 340, h: 300, at: { 0: [344, 496], 180: [1576, 584], 90: [1577, 750], "-90": [343, 330] } };
+export const RANK = { w: 340, h: 300, at: { 0: [344, 496], 180: [344, 496], 90: [1577, 750], "-90": [343, 330] } };
 /**
  * The plate picture's ornaments (assets/plate.webp as drawn on the 1920 × 1080 board): the four corners' scrolls and
  * gears and the fleurs in the middle of each edge, as boxes measured from the picture (E-094). The straight rails
@@ -124,11 +126,11 @@ export function gaugeXY(at, w) {
   for (const up of GAUGE.ups) {
     const x = at.x + lx * Math.cos(a) + up * Math.sin(a), y = at.y + lx * Math.sin(a) - up * Math.cos(a);
     if (rimGap(x, y) - GAUGE.r < 6) continue;
-    // Never on the status box (the board facing south or north; it is turned east or west only on a remote board).
-    if ([0, 180].some((f) => {
-      const [cx, cy] = STATUS.at[f];
-      return Math.hypot(Math.max(cx - STATUS.w / 2 - x, 0, x - cx - STATUS.w / 2), Math.max(cy - STATUS.h / 2 - y, 0, y - cy - STATUS.h / 2)) - GAUGE.r < 6;
-    })) continue;
+    // Never on the status box (in one place facing south or north, E-107; turned east or west only on a remote board).
+    {
+      const [cx, cy] = STATUS.at[0];
+      if (Math.hypot(Math.max(cx - STATUS.w / 2 - x, 0, x - cx - STATUS.w / 2), Math.max(cy - STATUS.h / 2 - y, 0, y - cy - STATUS.h / 2)) - GAUGE.r < 6) continue;
+    }
     // How far into the ornaments it reaches (0: 6 px clear of all).
     const into = Math.max(0, ...ORNAMENTS.map((o) => 6 + GAUGE.r - Math.hypot(Math.max(o.x0 - x, 0, x - o.x1), Math.max(o.y0 - y, 0, y - o.y1))));
     if (!best || into < best.into - 0.5) best = { x, y, up, into };
