@@ -117,16 +117,50 @@ BUTTON_STYLE = """() => { const b = document.getElementById('stats-button'), cs 
     border: cs.borderTopWidth + ' ' + cs.borderTopStyle, shadow: cs.boxShadow, radius: cs.borderTopLeftRadius, className: b.className, text: b.textContent }; }"""
 
 
+def png_pixels(path):
+    """A PNG screenshot's pixels as rows of (r, g, b): a small decoder (8-bit RGB or RGBA, not interlaced), so the
+    check needs nothing beyond the standard library."""
+    import struct, zlib
+    data = open(path, "rb").read()
+    pos, idat, w = 8, b"", 0
+    while pos < len(data):
+        n, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + n]
+        if kind == b"IHDR":
+            w, h, depth, ctype = struct.unpack(">IIBB", body[:10])
+            assert depth == 8 and ctype in (2, 6), f"PNG type {ctype}/{depth}"
+            bpp = 3 if ctype == 2 else 4
+        elif kind == b"IDAT":
+            idat += body
+        pos += 12 + n
+    raw, stride, rows, prev = zlib.decompress(idat), w * bpp, [], bytearray(w * bpp)
+    for y in range(h):
+        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for x in range(stride):
+            a = line[x - bpp] if x >= bpp else 0
+            b, c = prev[x], prev[x - bpp] if x >= bpp else 0
+            if f == 1:
+                line[x] = (line[x] + a) & 255
+            elif f == 2:
+                line[x] = (line[x] + b) & 255
+            elif f == 3:
+                line[x] = (line[x] + (a + b) // 2) & 255
+            elif f == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                line[x] = (line[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        rows.append([tuple(line[x * bpp:x * bpp + 3]) for x in range(w)])
+        prev = line
+    return rows
+
+
 def ink_contrast(png, box, ink=(0x1b, 0x14, 0x07)):
     """Contrast of dark ink against the button's face as drawn: the median of the face's pixels (the letters are a
     small part of it), in the middle half of the button's height, inside its plate's rim."""
-    from PIL import Image
-    im = Image.open(png).convert("RGB")
+    rows = png_pixels(png)
     x0, y0, x1, y1 = box
     h = y1 - y0
-    face = im.crop((int(x0 + 16), int(y0 + h * 0.25), int(x1 - 16), int(y1 - h * 0.25)))
     lum = lambda c: sum(k * ((v / 255) / 12.92 if v / 255 <= 0.03928 else ((v / 255 + 0.055) / 1.055) ** 2.4) for k, v in zip((0.2126, 0.7152, 0.0722), c))
-    ls = sorted(lum(face.getpixel((x, y))) for x in range(face.width) for y in range(face.height))
+    ls = sorted(lum(rows[y][x]) for y in range(int(y0 + h * 0.25), int(y1 - h * 0.25)) for x in range(int(x0 + 16), int(x1 - 16)))
     bg = ls[len(ls) // 2]
     return (bg + 0.05) / (lum(ink) + 0.05)
 

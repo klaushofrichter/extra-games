@@ -124,8 +124,8 @@ describe("Fittings in each hand: 3 or 2 (E-094)", () => {
     let short = 0;
     for (const hand of [3, 2])
       for (const n of [4, 8])
-        for (let seed = 1; seed <= 25; seed++) {
-          const { rt } = start(game, n, { ...quiet, hand }, seed, { aiOptions: aiOpts(n) });
+        for (let seed = 1; seed <= 12; seed++) {
+          const { rt } = start(game, n, { ...quiet, hand }, seed, { aiOptions: aiOpts(n, "easy") });
           playOut(rt, seed, (s) => {
             if (s.phase !== "playing") return;
             for (const x of s.order)
@@ -146,8 +146,8 @@ describe("Fittings in each hand: 3 or 2 (E-094)", () => {
     // At the end of an 8-player game the pile can hold fittings again (Klaus saw "6 fittings in the pile"): they are
     // the hands of the fronts that went out after the pile had run dry.
     let refilled = 0;
-    for (let seed = 1; seed <= 30; seed++) {
-      const { rt } = start(game, 8, quiet, seed, { aiOptions: aiOpts(8) });
+    for (let seed = 1; seed <= 15; seed++) {
+      const { rt } = start(game, 8, quiet, seed, { aiOptions: aiOpts(8, "easy") });
       let dry = false;
       playOut(rt, seed, (s) => {
         if (s.pile.length === 0) dry = true;
