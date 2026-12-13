@@ -1,7 +1,7 @@
 {
   "id": "copper-pipes",
   "name": "Copper Pipes",
-  "version": "2026.12.13.8",
+  "version": "2026.12.13.10",
   "sdk": "^0.1",
   "description": "Lay copper fittings on a brass-riveted hex board and lead your steam front through the pipes, for 1 to 8 players. Your fittings are on your phone; every fitting you place carries every front at that cell along. Stay off the rim, don't burst into another front, and reach the Boiler in the middle.",
   "players": { "min": 1, "max": 8 },

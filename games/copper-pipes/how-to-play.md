@@ -51,6 +51,8 @@ The setting **How to win** chooses:
 | Longest pipe (points) | Your score is the number of pipes your steam passed through; in a burst you lose half (rounded down); venting keeps it. The game ends when no front is running (or nobody running holds a fitting). The highest score wins; everyone who shares it wins too. |
 | Last front running | The last front still on the board wins. The rim and a burst take a front out (and the Boiler, if enabled in the game settings). If the last fronts go out in the same move, they share the win. |
 
+On the board, beside the hex, a pipe from the rim feeds a **scale for every player** (with teams, for every team), in table order: a glass tube filled to the points (in *Last front running*, to the pipe's length), the number on its dial, and a lamp in the player's colour (a team's in both partners' colours) that is lit while that player can still place. Tap it for the **pile thermometer**, which shows the fittings left in the pile; tap again for the scales. With one player both stand side by side.
+
 At the end the board shows the ranking beside the board: names and points (in *Last front running*, how long each front lasted).
 
 With one player, the game is always for points: how long a pipe can you lay before it vents or bursts?

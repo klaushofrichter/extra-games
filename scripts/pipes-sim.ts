@@ -38,6 +38,8 @@ export interface SimOptions {
   /** AI players around the table, "level:character"; repeated to fill the seats. */
   ai?: string[];
   seed?: number;
+  /** Called after every move with the runtime (for statistics during play, e.g. scripts/pipes-scale.ts). */
+  onStep?: (rt: GameRuntime) => void;
 }
 export interface GameFacts {
   seed: number;
@@ -121,6 +123,7 @@ export function playGame(game: { manifest: Manifest; def: GameDefinition<any> },
         problems.push(`seed ${seed}: ${agents[st.turn]}'s move was refused: ${r.reason} (${JSON.stringify(m)})`);
         break;
       }
+      o.onStep?.(rt);
     }
   } catch (e) {
     problems.push(`seed ${seed}: crashed: ${(e as Error).stack ?? e}`);

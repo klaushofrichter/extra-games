@@ -8,6 +8,8 @@ import { PLAYER_COLORS, seatEdges, type SeatLayout } from "../.games-service/pac
 import { seatPositions } from "../.games-service/apps/table-host/public/shared/board-kit.js";
 // @ts-ignore: a plain browser module of the game, with no types
 import { GAUGE, gaugeXY, hexPoints, inletXY, listOf, RANK, STATUS, STATUS_STARTER, VALVE, winnersText } from "../games/copper-pipes/assets/geometry.js";
+// @ts-ignore: a plain browser module of the game, with no types
+import { elbowOf, instrumentBoxes, JOIN_CLEAR, JOINS, labelStep, lampLit, MAIN_Y, mute, PIPE_W, rowsOf, scaleFor, scalesLayout, scalesSVG, SCALE, thermoLayout } from "../games/copper-pipes/assets/instruments.js";
 import { inlets } from "../games/copper-pipes/pipes.ts";
 
 /** WCAG relative luminance and contrast ratio. */
@@ -261,5 +263,169 @@ describe("who won, in words (E-094)", () => {
     expect(winnersText(["Bob", "Alice"])).toBe("Bob and Alice win");
     expect(winnersText(["Bob", "Alice", "Mike"])).toBe("Bob, Alice and Mike win");
     expect(winnersText([])).toBe("Game over");
+  });
+});
+
+describe("the instruments east of the hex (E-107)", () => {
+  type Box = { x0: number; y0: number; x1: number; y1: number };
+  const gapBox = (a: Box, b: Box) => Math.hypot(Math.max(b.x0 - a.x1, a.x0 - b.x1, 0), Math.max(b.y0 - a.y1, a.y0 - b.y1, 0));
+  const gapPoint = (b: Box, [x, y]: number[]) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1));
+  const inPlate = (at: { x: number; y: number; rot: number }, r: Box): Box => {
+    const a = (at.rot * Math.PI) / 180;
+    const pts = [[r.x0, r.y0], [r.x1, r.y0], [r.x0, r.y1], [r.x1, r.y1]].map(([x, y]) => [at.x + x * Math.cos(a) - y * Math.sin(a), at.y + x * Math.sin(a) + y * Math.cos(a)]);
+    return { x0: Math.min(...pts.map((p) => p[0])), y0: Math.min(...pts.map((p) => p[1])), x1: Math.max(...pts.map((p) => p[0])), y1: Math.max(...pts.map((p) => p[1])) };
+  };
+  const centred = (cx: number, cy: number, w: number, h: number): Box => ({ x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 });
+  const rim = (() => {
+    const out: number[][] = [];
+    for (let i = 0; i < 6; i++)
+      for (let k = 0; k <= 60; k++) {
+        const t = k / 60, a0 = (i * Math.PI) / 3, a1 = ((i + 1) * Math.PI) / 3;
+        out.push([960 + 426.4 * ((1 - t) * Math.cos(a0) + t * Math.cos(a1)), 540 + 426.4 * ((1 - t) * Math.sin(a0) + t * Math.sin(a1))]);
+      }
+    return out;
+  })();
+  /** The point-to-segment distance. */
+  const segGap = ([px, py]: number[], [ax, ay]: number[], [bx, by]: number[]) => {
+    const t = Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+    return Math.hypot(px - ax - t * (bx - ax), py - ay - t * (by - ay));
+  };
+  // The fixed keep-outs: the Awards and Results button (top right), the status box (also while choosing who starts) and
+  // the ranking, in their one place for both facings (E-107), and the frame's ornaments.
+  const fixed: [string, Box][] = [
+    ["the Awards and Results button", { x0: 1690, y0: 0, x1: 1920, y1: 110 }],
+    ["the status box", centred(STATUS.at[0][0], STATUS.at[0][1], STATUS.w, STATUS.h)],
+    ["the status box choosing who starts", centred(STATUS_STARTER.at[0][0], STATUS_STARTER.at[0][1], STATUS_STARTER.w, STATUS_STARTER.h)],
+    ["the ranking", centred(RANK.at[0][0], RANK.at[0][1], RANK.w, RANK.h)],
+    ...ORNAMENTS.map((o): [string, Box] => [`the ornament ${JSON.stringify(o)}`, o]),
+  ];
+
+  it("keeps 6 px from the hex, every plate and badge, the turn gauges and mounts, the valves, the buttons, the status box, the ranking and the ornaments, for 1 to 8 players, alone and in teams, facing south or north", () => {
+    let checked = 0;
+    for (const layout of [1, 2, 4, 6, 8] as SeatLayout[]) {
+      const edges = seatEdges(layout);
+      const plates = seatPositions(edges).filter(Boolean) as { x: number; y: number; rot: number }[];
+      const keep: [string, Box][] = [...fixed];
+      for (const at of plates) {
+        const w = `${Math.round(at.x)},${at.y}`;
+        // The plate (up to 300 px wide) with its badge (130 px with a team mark).
+        keep.push([`the plate at ${w}`, inPlate(at, { x0: -150, y0: -42, x1: 150, y1: 42 })]);
+        keep.push([`the badge of the plate at ${w}`, inPlate(at, { x0: 150 - 22 - 130, y0: -60, x1: 150 - 22, y1: -38 })]);
+        // Its turn gauge and the gauge's mount, for plates 240 to 300 px wide.
+        for (const pw of [240, 270, 300]) {
+          const [gx, gy] = gaugeXY(at, pw);
+          keep.push([`the turn gauge of the plate at ${w} (${pw} px)`, centred(gx, gy, 2 * GAUGE.r, 2 * GAUGE.r)]);
+          keep.push([`the gauge's mount at ${w}`, inPlate(at, { x0: pw / 2 - 2, y0: -20, x1: pw / 2 + GAUGE.gap + 4, y1: 20 })]);
+        }
+      }
+      // Facing north nothing moves (E-107): the same boxes stand for both facings.
+      for (let n = 1; n <= layout; n++)
+        for (let south = 1; south <= Math.min(n, edges.filter((e) => e === "south").length || 1); south++) {
+          const valves = inlets(n, 90 + ((360 / n) * (south - 1)) / 2).map((p) => {
+            const [x, y] = inletXY(p.cell, p.side, 52);
+            return [960 + x, 540 + y];
+          });
+          for (const teams of n >= 4 && n % 2 === 0 ? [false, true] : [false]) {
+            const where = `layout ${layout}, ${n} players${teams ? " in teams" : ""}, ${south} south`;
+            const { join, elbow, boxes } = instrumentBoxes(n, { teams, valves });
+            for (const v of valves) {
+              expect(Math.hypot(v[0] - join[0], v[1] - join[1]), `${where}: the join and a valve`).toBeGreaterThanOrEqual(JOIN_CLEAR);
+              expect(segGap(v, join, elbow) - VALVE.r - PIPE_W / 2, `${where}: the stub and a valve`).toBeGreaterThanOrEqual(6);
+            }
+            for (const b of boxes) {
+              const what = `${where}: ${b.what}`;
+              expect(b.x0 >= 0 && b.y0 >= 0 && b.x1 <= 1920 && b.y1 <= 1080, `${what} on the board`).toBe(true);
+              for (const p of rim) expect(gapPoint(b, p), `${what} and the hex's rim`).toBeGreaterThanOrEqual(6);
+              for (const v of valves) expect(gapPoint(b, v) - VALVE.r, `${what} and a valve`).toBeGreaterThanOrEqual(6);
+              for (const [name, k] of keep) expect(gapBox(b, k), `${what} and ${name}`).toBeGreaterThanOrEqual(6);
+              checked++;
+            }
+          }
+        }
+    }
+    expect(checked).toBeGreaterThan(300);
+  });
+
+  it("joins the rim between two ports, one port gap up when 7 players have an inlet there", () => {
+    // Below the join's level the pipe runs level to the instruments; the join is flush on the SE rim.
+    for (const j of JOINS) {
+      expect(segGap(j, [1386.4, 540], [1173.2, 909.3])).toBeLessThan(0.5);
+      expect(elbowOf(j)[1]).toBe(MAIN_Y);
+    }
+    const valvesOf = (n: number, south: number) => inlets(n, 90 + ((360 / n) * (south - 1)) / 2).map((p) => { const [x, y] = inletXY(p.cell, p.side, 52); return [960 + x, 540 + y]; });
+    expect(instrumentBoxes(8, { valves: valvesOf(8, 3) }).join).toEqual(JOINS[0]);
+    expect(instrumentBoxes(7, { valves: valvesOf(7, 3) }).join).toEqual(JOINS[1]);
+    expect(JOINS[1][1]).toBeLessThan(JOINS[0][1] - 30); // one port gap (about 39 px) up
+  });
+
+  it("fits the scales' box to the number of tubes, centred on the hex's middle, with a wide margin above and below", () => {
+    for (const teams of [false, true]) {
+      let last = 0;
+      for (const n of teams ? [2, 3, 4] : [1, 2, 3, 4, 5, 6, 7, 8]) {
+        const L = scalesLayout(n, { teams });
+        expect(Math.abs((L.panelTop + L.panelBot) / 2 - 540), `${n}: centred`).toBeLessThan(0.01);
+        expect(L.bot - L.top, `${n}: the box grows with the tubes`).toBeGreaterThan(last);
+        last = L.bot - L.top;
+        // At least 1.5 gaps (and more than a tube's height) from the top tube and the bottom tube's ticks to the panel.
+        expect(L.ys[0] - L.th / 2 - L.panelTop).toBeGreaterThanOrEqual(1.5 * L.gap - 0.5);
+        expect(L.panelBot - (L.ys.at(-1) + L.th / 2 + 12)).toBeGreaterThanOrEqual(1.5 * L.gap - 0.5);
+        expect(L.margin).toBeGreaterThan(L.th);
+      }
+    }
+    // The thermometer's bulb sits on the pipe's level run.
+    expect(thermoLayout().bot).toBeGreaterThan(MAIN_Y);
+  });
+
+  it("shows points, team points or the pipe length per side in table order, lamps while a side can still place", () => {
+    const fronts = (st: string[], len: number[]) => Object.fromEntries(st.map((status, i) => [i, { status, len: len[i], trail: [], cell: 0, side: 0, outAt: null }]));
+    const color = (x: number) => ["#e5484d", "#3e9bf5", "#f2b81c", "#46a758"][x];
+    const v = { mode: "scoring", teams: false, phase: "playing", order: [2, 0, 1, 3], fronts: fronts(["running", "burst", "running", "vented"], [10, 9, 4, 7]), handCounts: { 0: 3, 1: 0, 2: 3, 3: 0 }, scores: { 0: 10, 1: 5, 2: 4, 3: 7 }, sideScores: { 0: 10, 1: 5, 2: 4, 3: 7 }, team: { 0: 0, 1: 1, 2: 2, 3: 3 } };
+    const rows = rowsOf(v, color);
+    expect(rows.map((r: any) => r.seats[0])).toEqual([2, 0, 1, 3]); // table order, never resorted
+    expect(rows.map((r: any) => r.value)).toEqual([4, 10, 5, 7]);
+    expect(rows.map((r: any) => r.lit)).toEqual([true, true, false, false]); // seat 1 burst; seat 3 vented
+    expect(rows[2].burst).toBe(true);
+    expect(rows[0].colors[0]).toBe(mute("#f2b81c"));
+    expect(mute("#ffffff")).toBe("#b7afa6"); // 60 % of the colour, 40 % of dark brass #4a3820
+    // Running but with no fitting left (the pile is empty): dark. At the end every lamp is dark.
+    expect(lampLit({ ...v, handCounts: { ...v.handCounts, 0: 0 } }, 0)).toBe(false);
+    expect(rowsOf({ ...v, phase: "over" }, color).some((r: any) => r.lit)).toBe(false);
+    // Last front running: the pipe length.
+    expect(rowsOf({ ...v, mode: "survival" }, color).map((r: any) => r.value)).toEqual([4, 10, 9, 7]);
+    // Teams (partners opposite): one tube per team, first partner's colour above, lit while either partner's is.
+    const t = { ...v, teams: true, order: [0, 1, 2, 3], team: { 0: 0, 1: 1, 2: 0, 3: 1 }, teamMark: { 0: "A", 1: "B", 2: "A", 3: "B" }, sideScores: { 0: 14, 1: 12, 2: 14, 3: 12 } };
+    const tr = rowsOf(t, color);
+    expect(tr.map((r: any) => [r.mark, r.seats, r.value, r.lit])).toEqual([["A", [0, 2], 14, true], ["B", [1, 3], 12, false]]);
+    expect(tr[0].colors).toEqual([mute(color(0)), mute(color(2))]);
+  });
+
+  it("keeps a fixed scale per mode and number of sides, steps it up when a value passes it, and never shrinks it", () => {
+    const v = (n: number, extra = {}) => ({ mode: "scoring", teams: false, boiler: true, order: Array.from({ length: n }, (_, i) => i), ...extra });
+    for (const n of [1, 2, 4, 8]) expect(scaleFor(v(n), 0)).toBe(SCALE.points[n]);
+    expect(scaleFor(v(8, { mode: "survival" }), 0)).toBe(SCALE.survival[8]);
+    expect(scaleFor(v(8, { teams: true }), 0)).toBe(SCALE.teams[4]);
+    expect(scaleFor(v(4, { boiler: false }), 0)).toBe(SCALE.flat[4]);
+    const full = SCALE.points[8];
+    expect(scaleFor(v(8), full)).toBe(full);
+    expect(scaleFor(v(8), full + 1)).toBe(full + 20);
+    expect(scaleFor(v(8), full + 21)).toBe(full + 40);
+    // The numbers on the band stay at least 34 px apart.
+    for (const max of [30, 40, 60, 80, 100, 120, 160]) expect((130 * labelStep(max, 130)) / max).toBeGreaterThanOrEqual(34);
+  });
+});
+
+describe("the scales' lamps glow in the side's own colours (E-108)", () => {
+  it("one player's lamp in their colour, unmuted; a team's lamp in both partners' colours", () => {
+    const solo = [{ key: "s0", seats: [0], mark: "", value: 5, colors: [mute("#3cb371")], lampColors: ["#3cb371"], lit: true, burst: false }];
+    const team = [{ key: "t0", seats: [0, 2], mark: "A", value: 9, colors: [mute("#3cb371"), mute("#e05050")], lampColors: ["#3cb371", "#e05050"], lit: true, burst: false }];
+    const one = scalesSVG(scalesLayout(2), solo);
+    expect(one).toContain('stop-color="#3cb371"');
+    expect(one).toContain('flood-color="#3cb371"');
+    expect(one).not.toContain("#e88a12"); // no amber
+    expect(one.match(/class="cpi-lamp"/g)).toHaveLength(1);
+    const two = scalesSVG(scalesLayout(2, { teams: true }), team);
+    expect(two).toContain('stop-color="#3cb371"');
+    expect(two).toContain('stop-color="#e05050"');
+    expect(two.match(/class="cpi-lamp"/g)).toHaveLength(1);
   });
 });
