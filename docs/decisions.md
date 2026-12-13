@@ -1812,3 +1812,34 @@ Records are history: an older record is not edited when a newer one changes it. 
     badges (at least 6 px, as the convention asks; checked for every layout and number of players in the test above,
     and as drawn in the browser check), the board's cells are a little smaller (circumradius 52 instead of 54) and the
     valves smaller and closer to the rim.
+- **E-091 · 2026-12-13 · Klaus** — **Copper Pipes, second round, after an 8-player game on the table and an iPhone.**
+  His words: "we should move the status box to the free space to avoid overlap in the 8 player game, see screenshot.
+  The orange rect shows a possible place / I can see the badges that show steam/boiler/vent, but I can not see animated
+  steam / on the phone the playing field display clips the border of the area where it should be inside. See
+  screenshot 2 / The "Refocus" and "whole board" should get a semitransparent background so that the words are better
+  to see, / The frame around the winners nameplate should the thicker and pulsing". *Implementation (Claude):*
+  - *The status box* moved from the corner (where it covered the north-west plate with 8 players) to the free space
+    left of the hex board, below the north plates (400 × at most 156 px, middle at 320, 250); with the board facing
+    north it sits at the mirrored place, turned, and a remote board turned to an east or west seat gets its own place
+    beside the board (`STATUS` in `assets/geometry.js`). `tests/copper-pipes-board.test.ts` keeps it at least 6 px from
+    every plate, badge, inlet valve, the board's rim and the platform's Lobby and tool buttons, in every facing and
+    every layout and player count; the browser check measures it as drawn.
+  - *Steam on the badges:* the steam was an SVG cloud whose three circles moved by 1 to 3 px and changed size a little
+    within a 15 px icon, too little to see at the table (the animation did run: the browser reports it running; the
+    platform has no reduced-motion setting of its own, only the browser's). Now three small puffs (HTML elements, which
+    every browser animates) rise one after another from the cloud and fade, 2.7 s each. Badges of fronts that are out
+    have none; with the browser's reduced motion there are none either. The browser check asserts the puffs' animation
+    runs on every running badge and is absent on Vented, Burst, Boiler and Winner badges.
+  - *The phone's map in Safari:* the map was placed by a CSS transform on an SVG group, which Safari most likely
+    turns and moves about another origin than Chromium (the board sat off centre and outside its rounded frame). The map is now placed by
+    an SVG `transform` attribute (the glide to Refocus is animated in script); the map's box clips to its rounded
+    inside (overflow hidden, with the mask Safari needs to clip a transformed SVG), and the brass frame is drawn on top
+    of it. The browser check checks the clipping, the frame on top and that the front is in the middle of the map; it
+    runs the phones in Chromium in CI, and in WebKit with `E2E_PHONE_BROWSER=webkit` where WebKit is installed (it
+    passed here). CI does not install WebKit: that would change every shard's browser setup (E-080), so it is left out.
+  - *Refocus and Whole board:* a translucent dark background (the plate at 72 %, a slight blur) and a light border,
+    44 px high.
+  - *The winners' plates:* a 5 px gold frame (#ffd23f, the guide's Winner gold) that pulses with a gold glow, 1.3 s;
+    steady with reduced motion. Gold rather than the winner's colour, so the frame reads as "Winner" whatever the
+    colour, matching the badge. Restyling a plate's frame from the game's stylesheet is how this repository's other
+    games restyle the platform's plates (E-020); nothing of the platform changed.
