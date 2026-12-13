@@ -2185,3 +2185,25 @@ Records are history: an older record is not edited when a newer one changes it. 
   a random draw, so every board waits the same and a replay or recording is repeatable. The rules, simulations and
   people's move times are untouched (as in E-102). Test: `tests/copper-pipes-think.test.ts` (range, spread, same
   result for the same move).
+- **E-105 · 2026-12-13 · Klaus** — **Copper Pipes' sounds: the burst loudest, nothing loud; a hiss without a dip; a
+  gauge that glows red.** Klaus: "Fix the sounds. It should not be too loud anyway. But the relative level is most
+  important, burst should be highest." From his recording: the Boiler's seal played at full gain and peaked at about
+  -8.5 dBFS, above the gauge's burst (-9.8); the turning clicks of AI players' fittings played at 70 %; the rising hiss
+  dipped about 10 dB for some 0.4 s just before the burst; and the gauge's red heat lay under its opaque dial picture.
+  *Implementation (Claude):*
+  - *One table of gains* (`GAINS` in `board.js`), set from each file's own true peak and loudest moment (ffmpeg,
+    `ebur128=peak=true`: burst -5.3 dBFS / -16.8 LUFS, seal -2.0 / -18.9, end -4.7 / -15.2, flow -6.4 / -16.1, vent
+    -10.4 / -17.8, place -2.2 / -19.8, rotate -1.8 / -28.2). Before → after: pipe burst 1.0 → 0.9; gauge burst 0.8 →
+    0.9; seal 1.0 → 0.35; end jingle 0.6 → 0.45; vent 1.0 → 0.4; steam 0.4 (at most) → 0.4; hiss 0.55 → 0.45;
+    placement 0.4 → 0.3; turning clicks 0.7 → 0.2; light-show chime 0.5 → 0.25; light-show ticks 0.3 → 0.15; plate tap
+    0.4 → 0.2. So the burst is the loudest by peak and by loudness and peaks at about -12 dBFS through the platform's
+    own gain of 0.5; the seal and the jingle are about 5 dB below it (peak), everything else 4 dB or more below by both.
+    The synthesised stand-ins (while a file loads) now play at the cue's gain too. `tests/copper-pipes-sounds.test.ts`
+    checks the order from the table and the measured files (by hash, so a changed file asks to be measured again).
+  - *The hiss* now loops only the steam recording's steady middle (0.72 to 1.68 s; `loopStart`/`loopEnd`) and starts
+    there: the whole clip's own fade-out and fade-in made the dip each time the loop wrapped. Pitch and volume still
+    ramp together. The browser check renders it offline as the board plays it (`buildHiss` in `assets/sounds.js`):
+    its level every 100 ms never falls by more than 1 dB and rises by about 20 dB over 2 s.
+  - *The gauge glows red:* the heat tint now lies over the dial picture (under the needle), strongest at the rim,
+    blended so the dial shows through, and a red halo grows round the bezel; both rise over the last 2 s. The browser
+    check reads the tint at about 0.5 s left (above 0.5 opacity) and takes close shots at 1.5 s and 0.5 s left.

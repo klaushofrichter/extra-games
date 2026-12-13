@@ -14,16 +14,38 @@ const ENDS = { vented: "vented", burst: "burst", sealed: "in the Boiler", runnin
 const NS = "http://www.w3.org/2000/svg";
 /**
  * The pressure gauge's art (E-095, E-102): the dial and its riveted brass bezel are a picture made with Higgsfield
- * (assets/gauge.webp, no needle); the needle is SVG on top so it can turn (-135° empty to 135° time up). The mount, a
+ * (assets/gauge.webp, no needle); the needle is SVG on top so it can turn (-135° empty to 135° time up). Over the dial,
+ * under the needle, a red heat tint, strongest at the rim, rises in the last 2 s, with a red halo round the bezel (E-105). The mount, a
  * short brass pipe from the plate's right end into the gauge, is SVG under it, drawn in the plate's frame.
  */
 const gaugeSVG = (asset) => `<svg class="cp-g-mount" aria-hidden="true"><path class="cp-g-pipe-under"/><path class="cp-g-pipe"/><path class="cp-g-pipe-hi"/><rect class="cp-g-flange" width="7" height="22" rx="2"/></svg>
-  <svg class="cp-g-face" viewBox="-50 -50 100 100"><g class="cp-g-body"><circle r="49" class="cp-g-heat"/><image href="${asset("gauge.webp")}" x="-50" y="-50" width="100" height="100"/>
+  <svg class="cp-g-face" viewBox="-50 -50 100 100"><defs><radialGradient id="cp-g-hot"><stop offset="0" stop-color="#ff7a2a" stop-opacity=".18"/><stop offset=".62" stop-color="#ff5a1f" stop-opacity=".42"/><stop offset=".86" stop-color="#ff2a0a" stop-opacity=".9"/><stop offset="1" stop-color="#ff2a0a" stop-opacity="0"/></radialGradient></defs>
+  <g class="cp-g-body"><image href="${asset("gauge.webp")}" x="-50" y="-50" width="100" height="100"/><circle r="50" class="cp-g-heat"/>
   <g class="cp-g-needle"><path d="M-2.6 7 L0 -33 L2.6 7 Z" fill="#8f1610" stroke="#3a0804" stroke-width="1"/><circle r="5.5" fill="#6d4517" stroke="#2a1a08" stroke-width="1.2"/></g></g>
   <g class="cp-g-shards">${Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return `<path d="M0 -6 L5 0 L0 6 L-4 0 Z" fill="#b88638" style="--dx:${(70 * Math.cos(a)).toFixed(0)}px;--dy:${(70 * Math.sin(a)).toFixed(0)}px"/>`; }).join("")}</g>
 </svg>`;
 /** How long a player may think before the pressure gauge shows (E-095), and when it starts to shake. */
 const GAUGE_AFTER_MS = 2000, GAUGE_SHAKE_MS = 2000;
+/**
+ * Every sound's gain, in one place (E-105): the burst is the loudest sound of the game (its peak about -12 dBFS after
+ * the platform's own 0.5), the Boiler's seal and the end's jingle about 5 dB below it, everything else lower still.
+ * The files' own peaks and loudness are in tests/copper-pipes-sounds.test.ts, which checks this order.
+ * `steam` is the most it gets (a long run); `hiss` is where the rising hiss ends, at the burst.
+ */
+export const GAINS = {
+  burst: 0.9, // a pipe burst (two fronts meet)
+  gaugeBurst: 0.9, // the pressure gauge bursts at the time limit
+  seal: 0.35, // a front sealed in the Boiler
+  end: 0.45, // the end's jingle
+  vent: 0.4, // a front vents at the rim
+  steam: 0.4, // steam through the pipes
+  hiss: 0.45, // the gauge's rising hiss, at its loudest
+  place: 0.3, // a fitting set down
+  turn: 0.2, // the clicks of a fitting turning into place
+  chime: 0.25, // the light show's chime on the player drawn
+  tick: 0.15, // the light show's ticks
+  plateTap: 0.2, // a plate tapped to pick who starts
+};
 /** How much longer an AI player seems to think, once the board has shown everything: 0.5 to 1.5 s, different from move
  * to move (E-102, E-104). It comes from the move number and the seat, not from a random draw, so every board and a
  * replay wait the same; the spread is what makes it look like thinking. */
@@ -209,7 +231,7 @@ export function mount(root, ctx) {
     const seated = (info.players ?? []).filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
     const i = [...box.querySelectorAll(".kit-plates > .kit-plate")].indexOf(plate);
     if (seated[i]) {
-      cue(info, "rotate", { volume: 0.4 });
+      cue(info, "rotate", { volume: GAINS.plateTap });
       ctx.skipTimer?.(`pick${seated[i].seat}`);
     }
   });
@@ -236,8 +258,8 @@ export function mount(root, ctx) {
         box.dataset.lit = String(st.seat);
         if (st.final) {
           plate?.classList.add("cp-chosen");
-          cue(info, "seal", { volume: 0.5 });
-        } else cue(info, "rotate", { volume: 0.3 }); // balanced with the quieter steam (E-102)
+          cue(info, "seal", { volume: GAINS.chime });
+        } else cue(info, "rotate", { volume: GAINS.tick });
       }
       await wait(fast ? 0 : 900);
     } finally {
@@ -310,7 +332,7 @@ export function mount(root, ctx) {
     g.classList.remove("shown", "shake");
     stopHiss?.();
     stopHiss = null;
-    cue(info, "burst", { volume: 0.8 });
+    cue(info, "burst", { volume: GAINS.gaugeBurst });
   }
   let hissFor = "", stopHiss = null;
   /** The mount: a brass pipe from the plate's right end (in the plate's frame) into the gauge, `up` px above its middle. */
@@ -370,7 +392,7 @@ export function mount(root, ctx) {
     if (hot && hissFor !== key) {
       hissFor = key;
       stopHiss?.();
-      stopHiss = hiss(info, left);
+      stopHiss = hiss(info, left, GAINS.hiss);
     }
     if (!hot && hissFor === key && left > 0) {
       stopHiss?.();
@@ -510,28 +532,28 @@ export function mount(root, ctx) {
     renderFronts();
     // The fitting turns into place, ratchet clicks, and lands with a clank.
     const turns = Math.min(placed.rot, 3);
-    for (let i = 0; i < turns; i++) cue(info, "rotate", { volume: 0.7, delay: i * 0.08 });
+    for (let i = 0; i < turns; i++) cue(info, "rotate", { volume: GAINS.turn, delay: i * 0.08 });
     renderTiles(placed.cell);
     await wait(fast ? 0 : 120 + turns * 80);
-    cue(info, "place", { volume: 0.4 }); // E-102: 40 % of what it was
+    cue(info, "place", { volume: GAINS.place });
     await wait(fast ? 0 : 300);
     // Every front moves at once, a pipe at a time, as the rules move them.
     const steps = Math.max(0, ...moves.map((m) => m.path.length));
     const stepMs = fast ? 0 : Math.max(120, Math.min(280, 2600 / Math.max(1, steps)));
-    if (steps) cue(info, "flow", { volume: 0.4 * Math.min(1, 0.5 + steps * 0.08) }); // E-102: 40 %
+    if (steps) cue(info, "flow", { volume: GAINS.steam * Math.min(1, 0.5 + steps * 0.08) });
     await Promise.all(
       moves.map(async (m) => {
         await travel(m.seat, m, stepMs);
         hidden.delete(m.seat);
         const at = frontXY(view.fronts[m.seat]);
-        if (m.end === "vented") (puff(at, "vent", m.seat), cue(info, "vent"));
-        else if (m.end === "burst") (puff(at, "burst", m.seat), cue(info, "burst"));
+        if (m.end === "vented") (puff(at, "vent", m.seat), cue(info, "vent", { volume: GAINS.vent }));
+        else if (m.end === "burst") (puff(at, "burst", m.seat), cue(info, "burst", { volume: GAINS.burst }));
         else if (m.end === "sealed") {
           const b = $(".cp-boiler");
           b.classList.remove("sealing");
           void b.getBoundingClientRect();
           b.classList.add("sealing");
-          cue(info, "seal");
+          cue(info, "seal", { volume: GAINS.seal });
         }
         renderFronts();
       }),
@@ -564,7 +586,7 @@ export function mount(root, ctx) {
   function ending() {
     if (view.phase === "over" && !endPlayed) {
       endPlayed = true;
-      cue(info, "end", { volume: 0.6 });
+      cue(info, "end", { volume: GAINS.end });
     }
   }
 

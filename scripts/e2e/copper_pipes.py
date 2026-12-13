@@ -752,6 +752,19 @@ def gauge_part():
                         shaken.add(seat)
                         shake_angle[seat] = g["angle"]
                         if len(shaken) == 1:
+                            # The heat shows (E-105): a red tint over the dial and a halo, rising to the burst. Close
+                            # shots at about 1.5 s and 0.5 s left (the heat-up starts at 2 s left).
+                            t_hot = time.time()
+                            gb = board.locator(".cp-gauge:not(.burst)").bounding_box()
+                            clip = {"x": max(0, gb["x"] - 70), "y": max(0, gb["y"] - 70), "width": gb["width"] + 140, "height": gb["height"] + 140}
+                            time.sleep(max(0, 0.5 - (time.time() - t_hot)))
+                            board.screenshot(path=os.path.join(OUT, "copper-pipes-gauge-heat-1.5s-left.png"), clip=clip)
+                            time.sleep(max(0, 1.5 - (time.time() - t_hot)))
+                            heat = board.evaluate("(() => { const h = document.querySelector('.cp-gauge:not(.burst) .cp-g-heat'); return h ? Number(getComputedStyle(h).opacity) : -1; })()")
+                            board.screenshot(path=os.path.join(OUT, "copper-pipes-gauge-heat-0.5s-left.png"), clip=clip)
+                            print(f"heat tint at about 0.5 s left: {heat:.2f}, {time.time() - t_hot:.2f} s after the heat-up began")
+                            assert heat >= 0.5, f"the red heat on the gauge: {heat}"
+                        if len(shaken) == 1:
                             G.shot(board, "shaking")
                 if g["bursts"] > bursts_before:
                     G.shot(board, f"burst-{len(seen)}")
@@ -773,6 +786,24 @@ def gauge_part():
             sounds = board.evaluate("[...(window.gameTableSounds || []), ...(window.gameTableSoundsDropped || []).map((s) => s.split(':')[0])]")
             assert sounds.count("burst") >= 6, f"the gauge's burst was heard: {sounds}"
             assert sounds.count("hiss") >= 6, f"the rising hiss before the burst: {sounds}"
+            # The hiss rises steadily to the burst (E-105): rendered offline as the board plays it, its level every
+            # 100 ms never falls by more than 1 dB, and it rises by more than 15 dB in all.
+            env = board.evaluate("""async () => {
+              const { buildHiss } = await import('/games/copper-pipes/assets/sounds.js');
+              const data = await (await fetch('/games/copper-pipes/assets/sounds/flow.mp3')).arrayBuffer();
+              const rate = 44100, ac = new OfflineAudioContext(1, rate * 2.2, rate);
+              const buf = await ac.decodeAudioData(data);
+              buildHiss(ac, ac.destination, 0, 2.0, 0.45, buf);
+              const ch = (await ac.startRendering()).getChannelData(0), out = [];
+              for (let i = 0; i + rate / 10 <= rate * 2; i += rate / 10) {
+                let e = 0; for (let k = i; k < i + rate / 10; k++) e += ch[k] * ch[k];
+                out.push(10 * Math.log10(e / (rate / 10) + 1e-12));
+              }
+              return out; }""")
+            print("hiss level every 100 ms (dB):", [round(x, 1) for x in env])
+            drops = [round(b - a, 1) for a, b in zip(env, env[1:]) if b < a - 1.0]
+            assert not drops, f"the hiss dips: {drops} ({[round(x, 1) for x in env]})"
+            assert env[-1] - env[0] > 15, f"the hiss does not rise: {[round(x, 1) for x in env]}"
             # The gauge sits right of its plate as the plate reads (checked through the gauge's turn = the plate's).
             # Now the phones play it out, quickly; the ranking for eight at the end.
             end = time.time() + 600
