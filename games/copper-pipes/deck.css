@@ -23,6 +23,8 @@
 .cpd-boiler { fill: #b8893c; stroke: #5a3d18; stroke-width: 3; }
 .cpd-dial { fill: #efd9a8; stroke: #5a3d18; stroke-width: 2; }
 .cpd-held { opacity: .92; }
+.cpd-partner { fill: none; stroke: var(--c); stroke-width: 12; stroke-linecap: round; stroke-dasharray: 7 7; opacity: .75; }
+.cpd-notice { margin-top: 4px; font-size: 14px; color: #ffcf7a; }
 .cpd-trail { fill: none; stroke: var(--c); stroke-width: 5; stroke-linecap: round; opacity: .9; }
 .cpd-route { fill: none; stroke: #ffd27a; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 10 8; animation: cpd-flow .8s linear infinite; }
 .cpd-route.vented, .cpd-route.burst { stroke: #ff6b5b; }

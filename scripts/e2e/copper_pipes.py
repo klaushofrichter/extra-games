@@ -25,6 +25,8 @@ Checks on the way:
   - the winners' plates have a thick gold frame that pulses;
   - the phone's map is clipped to its rounded frame, which is drawn on top, and shows your front in its middle; Refocus
     and Whole board have a translucent dark background.
+  Teams (E-092; the game is played in teams of two): both partners' badges carry the same team mark, each phone names
+  its partner, and the partner's pipe is drawn dashed on the phone's map.
   E2E_PHONE_BROWSER=webkit runs the phones in WebKit (Safari's engine) instead of Chromium, where it is installed
   (`python -m playwright install webkit`); the two-finger pan then goes in as pointer events, as CDP is Chromium's.
 
@@ -183,7 +185,7 @@ def main():
             decks = [phone(phones, "Klaus", 390, 844), phone(phones, "Jo", 320, 568)]
             a("POST", "/ai", {})
             a("POST", "/ai", {})
-            T.start_game(board, "copper-pipes", decks)
+            T.start_game(board, "copper-pipes", decks, {"teams": True})
             for d in decks:
                 d.wait_for_selector(".cpd-tray")
             board.wait_for_selector(".cp-root .kit-plate")
@@ -201,6 +203,11 @@ def main():
             # Badges: one on every plate, steaming while the front runs, clear of the valves.
             assert board.locator(".cp-root .kit-plate .cp-badge.run").count() == 4, "a Steam badge on every plate"
             assert not board.evaluate(CLEAR), board.evaluate(CLEAR)
+            # Teams: partners' badges carry the same mark, two teams; each phone names its partner (E-092).
+            marks = board.evaluate("[...document.querySelectorAll('.cp-root .kit-plate .cp-team')].map((t) => t.dataset.team).sort()")
+            assert marks == ["A", "A", "B", "B"], f"team marks: {marks}"
+            for d in decks:
+                assert "TEAM WITH" in d.inner_text(".cpd-sub").upper(), d.inner_text(".cpd-sub")
             # The status box beside the board overlaps nothing (E-091).
             assert not board.evaluate(OVERLAPS), board.evaluate(OVERLAPS)
             # Steam rises from every running front's badge.
@@ -291,6 +298,8 @@ def main():
                     mid = True
                     time.sleep(1.0)
                     shot(board, "board-middle")
+                    partners = sum(d.locator(".cpd-partner").count() for d in decks)
+                    assert partners >= 1, "the partner's pipe dashed on a phone"
                     for d in decks:
                         shot(d, f"deck-middle-{d.label}")
                 if not acted:

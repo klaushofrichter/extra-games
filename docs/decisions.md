@@ -1843,3 +1843,25 @@ Records are history: an older record is not edited when a newer one changes it. 
     steady with reduced motion. Gold rather than the winner's colour, so the frame reads as "Winner" whatever the
     colour, matching the badge. Restyling a plate's frame from the game's stylesheet is how this repository's other
     games restyle the platform's plates (E-020); nothing of the platform changed.
+- **E-092 · 2026-12-13 · Klaus** — **Copper Pipes: seeing your partner, and no uneven teams.** Klaus asked: "in the
+  copper pipes game, when selecting "team", how do I see who is my team mate? And what happens when the number of
+  players when starting the game is odd, e.g. 7". To four proposed changes he answered: "yes, add all four, no uneven
+  teams". *Implementation (Claude):*
+  - *The partner on the phone:* the status line reads "Team with Ann · 17 points · you 9" (the partner's name, the
+    team's points, your own). The seat's view carries `partner` (public facts: who sits where and plays with whom).
+  - *Team marks on the board:* the board view carries `teamMark` (A to D by team, the same for both partners); each
+    plate's badge (games-service's badge convention, D-235, as for Steam, Vented, Burst, Boiler and Winner) begins with
+    a small dark chip with the letter. The badge clearance test assumes the wider badge (130 px), and the inlet valves
+    keep their 6 px. The result table's columns are Player, Team (the letter), Team points, Points, Pipe, End.
+  - *The partner's pipe on the phone's map:* drawn under its trail with a wide dashed outline in the partner's colour,
+    only with teams; nothing beyond the view (every pipe is public).
+  - *No uneven teams:* with Teams ticked and 1, 2, 3, 5 or 7 players everyone plays alone (as since E-086), and now the
+    game says so: the board's status box carries "Teams need 4, 6 or 8 players: everyone plays alone." for the whole
+    game; each phone shows it once as a toast at the start and in its status until everyone has placed a fitting; the
+    setting's label is now "Teams of two, partners opposite (4, 6 or 8 players; otherwise everyone plays alone)", and
+    the rules for players say it too. The platform cannot grey out or explain a setting by the number of players (a
+    setting's `when` depends only on other settings), so nothing of the platform changed. The views carry it as
+    `notice`. Tests: the partner's name in every seat's view and equal marks for partners, different across teams, at
+    4, 6 and 8 players; no partner and no marks without teams; the notice at 1, 2, 3, 5 and 7 players with Teams ticked
+    and none without; the result table's team letters. The browser check now plays its game in teams (two marks, each
+    twice; "Team with" on both phones; the partner's dashed pipe).

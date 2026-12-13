@@ -4,7 +4,7 @@
 // exactly. Everything runs on games-service's own runtime (tests/harness.ts).
 import { beforeAll, describe, expect, it } from "vitest";
 import { createRng } from "../.games-service/packages/sdk/src/index.ts";
-import { frontScore, sideScore, type State } from "../games/copper-pipes/rules.ts";
+import { frontScore, sideScore, TEAMS_OFF, type State } from "../games/copper-pipes/rules.ts";
 import {
   BOILER,
   CELLS,
@@ -468,5 +468,55 @@ describe("whole games", () => {
   it("kinds of fittings: ids map to 15 kinds, four each", () => {
     const kinds = Array.from({ length: 60 }, (_, i) => kindOf(i));
     for (let k = 0; k < 15; k++) expect(kinds.filter((x) => x === k)).toHaveLength(4);
+  });
+});
+
+describe("teams on the phone and the board (E-092)", () => {
+  it("each phone names its partner, and partners share a team mark that no other team has, at 4, 6 and 8 players", () => {
+    for (const n of [4, 6, 8]) {
+      const { rt, state } = start(game, n, { ...quiet, teams: true });
+      const s: State = state();
+      const b: any = rt.boardView();
+      expect(b.notice).toBe("");
+      const marks = s.order.map((x) => b.teamMark[x]);
+      expect(new Set(marks).size).toBe(n / 2);
+      expect([...new Set(marks)].sort()).toEqual(["A", "B", "C", "D"].slice(0, n / 2));
+      s.order.forEach((x, i) => {
+        const partner = s.order[(i + n / 2) % n];
+        const v: any = rt.view(x);
+        expect(v.partner).toBe(partner);
+        expect(v.names[v.partner]).toBe(s.players[partner].name);
+        expect(b.teamMark[x]).toBe(b.teamMark[partner]);
+      });
+    }
+  });
+
+  it("without teams there is no partner and no team mark", () => {
+    const { rt } = start(game, 4, quiet);
+    expect((rt.view(0) as any).partner).toBeNull();
+    expect((rt.boardView() as any).teamMark).toEqual({});
+  });
+
+  it("with Teams ticked and 1, 2, 3, 5 or 7 players, everyone plays alone and the board and phones are told", () => {
+    for (const n of [1, 2, 3, 5, 7]) {
+      const { rt, state } = start(game, n, { ...quiet, teams: true });
+      const s: State = state();
+      expect(s.teams).toBe(false);
+      expect(new Set(s.order.map((x) => s.players[x].team)).size).toBe(n);
+      expect((rt.boardView() as any).notice).toBe(TEAMS_OFF);
+      expect((rt.view(s.order[0]) as any).notice).toBe(TEAMS_OFF);
+      expect((rt.view(s.order[0]) as any).partner).toBeNull();
+    }
+    // Not ticked: nothing to say.
+    expect((start(game, 7, quiet).rt.boardView() as any).notice).toBe("");
+    expect(TEAMS_OFF).toBe("Teams need 4, 6 or 8 players: everyone plays alone");
+  });
+
+  it("the result table names each player's team mark and the team's points", () => {
+    const { rt, state } = start(game, 4, { ...quiet, teams: true }, 3, { aiOptions: aiOpts(4) });
+    playOut(rt, 3);
+    const t: any = (game.def.isOver(state()) as any).table;
+    expect(t.columns.slice(0, 3)).toEqual(["Player", "Team", "Team points"]);
+    for (const row of t.rows) expect(["A", "B"]).toContain(row[1]);
   });
 });

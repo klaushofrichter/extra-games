@@ -42,7 +42,7 @@ With one player, the game is always for points: how long a pipe can you lay befo
 
 ## Teams
 
-**Teams of two, partners opposite (4, 6 or 8 players)**: partners sit across the table and score together; in *Last front running* a team wins while one of its fronts is still running. With another number of players the setting is left out.
+**Teams of two, partners opposite (4, 6 or 8 players; otherwise everyone plays alone)**: partners sit across the table and score together; in *Last front running* a team wins while one of its fronts is still running. Each team has a mark, A to D, on both partners' plates on the board; your phone says who your partner is and shows their pipe dashed. With 2, 3, 5 or 7 players there are no uneven teams: everyone plays alone, and the board and phones say so.
 
 ## Time
 

@@ -48,6 +48,7 @@ export interface SeatView {
   seal: { factor: number; bonus: number };
   seat: number;
   hand: number[];
+  partner?: number | null;
   myTurn: boolean;
   [k: string]: unknown;
 }

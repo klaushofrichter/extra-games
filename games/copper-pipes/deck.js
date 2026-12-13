@@ -25,14 +25,14 @@ export function mount(root, ctx) {
   useStyles("/games/copper-pipes/deck.css");
   const asset = (p) => ctx.assetUrl?.(p) ?? `/games/copper-pipes/assets/${p}`;
   root.innerHTML = `<div class="cpd">
-    <div class="card cpd-status"><div class="eyebrow cpd-sub"></div><div class="display cpd-big"></div><div class="cpd-say"></div></div>
+    <div class="card cpd-status"><div class="eyebrow cpd-sub"></div><div class="display cpd-big"></div><div class="cpd-say"></div><div class="cpd-notice" hidden></div></div>
     <div class="cpd-mapbox"><svg class="cpd-map" viewBox="-150 -150 300 300" aria-hidden="true"><g class="cpd-turn"><g class="cpd-cells"></g><g class="cpd-tiles"></g><g class="cpd-trails"></g><g class="cpd-ghost"></g><g class="cpd-marks"></g></g></svg>
       <button type="button" class="cpd-focus">Refocus</button><button type="button" class="cpd-zoom">Whole board</button></div>
     <div class="cpd-tray" style="--brass:url('${asset("brass.webp")}')"></div>
     <div class="cpd-actions"><button type="button" class="cpd-left" aria-label="Turn left">⟲</button><button type="button" class="primary cpd-place">Place</button><button type="button" class="cpd-right" aria-label="Turn right">⟳</button></div>
   </div>`;
   const $ = (s) => root.querySelector(s);
-  let view = null, info = null, picked = null, sending = false, whole = false, gone = false;
+  let view = null, info = null, picked = null, sending = false, whole = false, gone = false, told = false;
   /** Sixths each fitting has been turned, counted on (so 5 → 6 turns forward, not back): its position is this mod 6. */
   const turned = new Map();
   const rotOf = (id) => (((turned.get(id) ?? 0) % 6) + 6) % 6;
@@ -95,7 +95,8 @@ export function mount(root, ctx) {
     if (picked !== null && !v.hand.includes(picked)) picked = null;
     if (picked === null && v.myTurn && v.hand.length) picked = v.hand[0];
     const pts = (n) => `${n} point${n === 1 ? "" : "s"}`;
-    const sub = v.teams ? `Team ${pts(v.sideScores[v.seat])} · you ${v.scores[v.seat]} · pipe ${me.len}` : `${pts(v.scores[v.seat])} · pipe ${me.len}`;
+    // With teams: who your partner is and your team's points, then your own (E-092).
+    const sub = v.teams && v.partner != null ? `Team with ${v.names[v.partner] ?? "?"} · ${pts(v.sideScores[v.seat])} · you ${v.scores[v.seat]}` : `${pts(v.scores[v.seat])} · pipe ${me.len}`;
     let big;
     if (v.phase === "over") big = v.winners.includes(v.seat) ? "You win!" : `${v.winners.map(name).join(" and ")} ${v.winners.length === 1 ? "wins" : "win"}`;
     else if (me.status !== "running") big = me.status === "sealed" ? "Sealed in the Boiler" : me.status === "vented" ? "Your front vented" : "Your front burst";
@@ -113,6 +114,14 @@ export function mount(root, ctx) {
     if (v.myTurn && mine) words = `${say[mine.end](mine.path.length)}${others.map((m) => ` ${v.names[m.seat]} ${OTHER[m.end]}.`).join("")}`;
     else if (me.status === "running" && v.phase === "playing") words = v.hand.length ? "Your fittings wait on the tray." : "Your turns pass until the game ends.";
     $(".cpd-say").textContent = words;
+    // Teams ticked with 2, 3, 5 or 7 players: told once at the start (a toast), and in the status until everyone has
+    // placed a fitting (E-092).
+    if (v.notice && !told) {
+      told = true;
+      if (v.moveNo < v.order.length) ctx.toast?.(`${v.notice}.`);
+    }
+    $(".cpd-notice").hidden = !(v.notice && v.moveNo < v.order.length);
+    $(".cpd-notice").textContent = v.notice ? `${v.notice}.` : "";
     $(".cpd-say").className = `cpd-say ${v.myTurn && mine ? mine.end : ""}`;
 
     // The whole board, moved and turned so that your front (or the middle you chose) is in the middle.
@@ -126,9 +135,11 @@ export function mount(root, ctx) {
     });
     $(".cpd-cells").innerHTML = cells;
     $(".cpd-tiles").innerHTML = tiles;
+    // Your partner's pipe gets a dashed outline in their colour (public: every pipe is on the board; E-092).
+    const partner = v.teams ? v.partner : null;
     $(".cpd-trails").innerHTML = v.order
       .filter((x) => v.fronts[x].trail.length)
-      .map((x) => `<path class="cpd-trail" d="${routePath(v.fronts[x].trail, R)}" style="--c:${colorOf(x)}"/>`)
+      .map((x) => `${x === partner ? `<path class="cpd-partner" d="${routePath(v.fronts[x].trail, R)}" style="--c:${colorOf(x)}"/>` : ""}<path class="cpd-trail" d="${routePath(v.fronts[x].trail, R)}" style="--c:${colorOf(x)}"/>`)
       .join("");
     // The fitting you hold, on your cell (drawn unturned and turned by a transform, so that a turn can be seen), and
     // where your steam (and any other front there) would go.
