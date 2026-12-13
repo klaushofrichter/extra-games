@@ -5,6 +5,7 @@
 // target wins the game. When a player is down to one card, the board calls it for them: "Last card!".
 import { count, createRng, defineGame, leastAward, list, mostAward, type GameAward, type GameContext, type SeatInfo, type StepInfo } from "@game-table/sdk";
 import { shuffle } from "@game-table/sdk/cards";
+import { chooseFor, chooseMove, type SeatView, type Seen } from "./ai/agent.ts";
 
 export const COLORS = ["r", "y", "g", "b"] as const;
 export type Color = (typeof COLORS)[number];
@@ -43,6 +44,7 @@ export interface Player {
   /** The most cards held at once. */
   maxHand: number;
 }
+export type Lacks = Partial<Record<Color | "w", number>>;
 export interface RoundResult {
   round: number;
   out: number;
@@ -72,6 +74,12 @@ export interface State {
   seed?: number;
   /** With a seed: how often the pile was turned over in this round (each turn-over its own stream). */
   turnOvers?: number;
+  /**
+   * What each player was seen to lack (public, for the AI players' view; E-093), cleared each round: a player who drew
+   * instead of playing held no card of the colour to play and no wild then. Per colour (and "w" for wilds): how many
+   * cards they have taken since that could be one. Gone once they play that colour (or a wild), or keep a drawn card.
+   */
+  lacks?: Record<number, Lacks>;
 }
 
 /** A seat's points so far, from the rounds' results. */
@@ -184,6 +192,7 @@ function deal(s0: State, round: number, ctx: GameContext): State {
   s.color = first.c as Color;
   s.turn = s.order[(round - 1) % s.order.length];
   s.roundMax = Object.fromEntries(s.order.map((x) => [x, HAND]));
+  s.lacks = {};
   for (const x of s.order) held(s, x);
   return s;
 }
@@ -244,6 +253,7 @@ function play(s0: State, seat: number, id: number, chosen: unknown, ctx: GameCon
   s.discard = [...s.discard, landed]; // every card stays for reshuffling; only the view caps the pile (PILE_SHOWN)
   s.color = color;
   s.drewId = null;
+  s.lacks = forget(s, seat, card.c === "w" ? [color, "w"] : [color]);
   const events: Events = [{ name: "played", data: { seat, card: landed, auto } }];
   if (hand.length === 1) events.push({ name: "lastCard", data: { seat } });
 
@@ -262,6 +272,7 @@ function play(s0: State, seat: number, id: number, chosen: unknown, ctx: GameCon
     const got = take(s, n, ctx, events);
     const v = s.players[victim];
     s.players[victim] = { ...v, hand: [...v.hand, ...got], drawn: v.drawn + got.length, forced: v.forced + got.length };
+    s.lacks = taken(s, victim, got.length);
     held(s, victim);
     events.push({ name: "drew", data: { seat: victim, n: got.length, forced: true } });
     skip = true;
@@ -284,6 +295,7 @@ function draw(s0: State, seat: number, ctx: GameContext, auto = false): { state:
   }
   s.players[seat] = { ...p, hand: [...p.hand, card], drawn: p.drawn + 1 };
   held(s, seat);
+  s.lacks = drewOn(s, seat, fits(card, top(s), s.color));
   events.push({ name: "drew", data: { seat, n: 1, auto } });
   // A card that can't be played ends the turn at once; one that can waits for Play or Keep.
   if (!fits(card, top(s), s.color)) {
@@ -297,40 +309,38 @@ function draw(s0: State, seat: number, ctx: GameContext, auto = false): { state:
 
 // ---------- AI ----------
 
-export interface SeatView {
-  seat: number;
-  hand: Card[];
-  playable: number[];
-  canDraw: boolean;
-  canKeep: boolean;
-  color: Color;
-  top: Discard | null;
-  next: number;
-  counts: Record<number, number>;
-  phase: State["phase"];
-  myTurn: boolean;
+// The AI players' moves live in ai/agent.ts (E-093); the Normal level is the AI as it was, and the turn timer uses it.
+export { chooseMove, type SeatView } from "./ai/agent.ts";
+
+/** What the whole table has seen, for the AI players (public: every card on the pile landed in front of everyone). */
+function seenOf(s: State): Seen {
+  const pile: Record<string, number> = {};
+  for (const d of s.discard) pile[d.c + d.k] = (pile[d.c + d.k] ?? 0) + 1;
+  return { pile, lacks: s.lacks ?? {} };
 }
 
-/** The AI's move: hit a nearly finished next player hard, keep wilds for later, play the colour it holds most of. */
-export function chooseMove(v: SeatView): { name: string; payload: unknown } | null {
-  if (!v.myTurn || v.phase !== "playing") return null;
-  const cards = v.hand.filter((c) => v.playable.includes(c.id));
-  if (!cards.length) return v.canKeep ? { name: "keep", payload: null } : v.canDraw ? { name: "draw", payload: null } : null;
-  const held = (c: Color) => v.hand.filter((x) => x.c === c).length;
-  const best = [...COLORS].sort((a, b) => held(b) - held(a))[0];
-  const danger = (v.counts[v.next] ?? 7) <= 2;
-  const score = (c: Card) => {
-    let n = 0;
-    if (c.c === "w") n -= 30; // keep wilds
-    if (danger && (c.k === "+2" || c.k === "+4" || c.k === "skip")) n += 60;
-    if (c.k === "+4") n -= danger ? 0 : 20;
-    if (c.c !== "w") n += held(c.c) * 3;
-    if (/^\d$/.test(c.k)) n += Number(c.k) * 0.5; // shed high numbers
-    else n += 4;
-    return n;
-  };
-  const pick = cards.reduce((a, b) => (score(b) > score(a) ? b : a));
-  return { name: "play", payload: { id: pick.id, ...(pick.c === "w" ? { color: best } : {}) } };
+/** A player's lacks, less `keys` (they played that colour, called it with a wild, played a wild or kept a card). */
+function forget(s: State, seat: number, keys: (Color | "w")[]): State["lacks"] {
+  const now = s.lacks?.[seat];
+  if (!now || !keys.some((k) => k in now)) return s.lacks;
+  const next = { ...now };
+  for (const k of keys) delete next[k];
+  return { ...s.lacks, [seat]: next };
+}
+
+/** A player took n unseen cards: each could be what they lacked. */
+function taken(s: State, seat: number, n: number): State["lacks"] {
+  const now = s.lacks?.[seat];
+  if (!now || !n) return s.lacks;
+  return { ...s.lacks, [seat]: Object.fromEntries(Object.entries(now).map(([k, m]) => [k, m + n])) };
+}
+
+/** A player drew instead of playing: they had none of the colour to play and no wild; the card drawn is one more,
+ * though one that doesn't fit is neither. */
+function drewOn(s: State, seat: number, fit: boolean): State["lacks"] {
+  const now: Lacks = { ...(s.lacks?.[seat] ?? {}), [s.color]: 0, w: 0 };
+  for (const k of Object.keys(now) as (Color | "w")[]) if (fit || (k !== s.color && k !== "w")) now[k] = now[k]! + 1;
+  return { ...s.lacks, [seat]: now };
 }
 
 function viewFor(s: State, seat: number): SeatView & Record<string, unknown> {
@@ -358,6 +368,7 @@ function viewFor(s: State, seat: number): SeatView & Record<string, unknown> {
     last: s.results.at(-1) ?? null,
     winners: s.winners,
     myTurn,
+    seen: seenOf(s),
   };
 }
 
@@ -422,7 +433,7 @@ export default defineGame<State>({
       if (s.phase !== "playing" || s.turn !== seat) return { reject: "Wait for your turn" };
       if (s.drewId === null) return { reject: "Draw a card first" };
       const events: Events = [{ name: "passed", data: { seat, kept: true } }];
-      return { state: advance(s, ctx), events };
+      return { state: advance({ ...s, lacks: forget(s, seat, [s.color, "w"]) }, ctx), events };
     }
     return { reject: `unknown move ${intent.name}` };
   },
@@ -439,7 +450,7 @@ export default defineGame<State>({
       }
       const r = draw(s, seat, ctx, true);
       if (!("state" in r)) return { state: s };
-      if (r.state.drewId !== null) return { state: advance(r.state, ctx), events: [...r.events, { name: "passed", data: { seat, kept: true, auto: true } }] };
+      if (r.state.drewId !== null) return { state: advance({ ...r.state, lacks: forget(r.state, seat, [r.state.color, "w"]) }, ctx), events: [...r.events, { name: "passed", data: { seat, kept: true, auto: true } }] };
       return r;
     }
     if (id === "next" && s.phase === "roundOver") {
@@ -492,7 +503,11 @@ export default defineGame<State>({
     };
   },
 
-  ai(view) {
+  ai(view, _seat, ctx, options) {
+    return chooseFor((options ?? {}).level, view as unknown as SeatView, ctx);
+  },
+
+  aiFallback(view) {
     return chooseMove(view as unknown as SeatView);
   },
 
