@@ -46,14 +46,14 @@ export const GAINS = {
   tick: 0.15, // the light show's ticks
   plateTap: 0.2, // a plate tapped to pick who starts
 };
-/** How much longer an AI player seems to think, once the board has shown everything: 0.5 to 1.5 s, different from move
- * to move (E-102, E-104). It comes from the move number and the seat, not from a random draw, so every board and a
+/** How much longer an AI player seems to think, once the board has shown everything: 0.35 to 1.05 s, different from move
+ * to move (E-102, E-104, E-106). It comes from the move number and the seat, not from a random draw, so every board and a
  * replay wait the same; the spread is what makes it look like thinking. */
 export const aiThinkMs = (moveNo, seat) => {
   let h = (Math.imul((moveNo | 0) + 1, 2654435761) ^ Math.imul((seat | 0) + 7, 40503)) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
   h = (h ^ (h >>> 13)) >>> 0;
-  return 500 + (h % 1001);
+  return 350 + (h % 701);
 };
 
 export function mount(root, ctx) {
@@ -621,7 +621,7 @@ export function mount(root, ctx) {
       }
     },
     // The platform waits for this before an AI player moves and before Awards and Results: moves play one by one.
-    // An AI player on turn waits 0.5 to 1.5 s more once everything has been shown, as if it thought (E-102, E-104): the
+    // An AI player on turn waits 0.35 to 1.05 s more once everything has been shown, as if it thought (E-102, E-104, E-106): the
     // platform asks the board before an AI player moves, so only the table's pace changes; the rules, simulations
     // (no board) and people's times are untouched.
     whenIdle: () =>

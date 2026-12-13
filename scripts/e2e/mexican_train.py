@@ -120,9 +120,14 @@ def main():
                     # the same element (redrawn twice a second it could swallow a tap, E-073).
                     board.evaluate("() => { document.querySelector('.mt-next').__kept = true; }")
                     secs = board.inner_text(".mt-r-foot")
-                    time.sleep(1.2)
+                    # The countdown must move on. The board redraws it on a 500 ms interval, so a read shows the value
+                    # of the last tick, up to 0.5 s old: two reads 1.2 s apart can show ticks only 0.7 s apart, both in
+                    # the same whole second (28.0 s and 27.3 s left both read "28 s"; it failed so in PR #198), and a
+                    # busy runner widens that. So: it must change within 5 s, which a countdown that really stood still
+                    # never does.
+                    if " in " in secs:
+                        wait(lambda: board.inner_text(".mt-r-foot") != secs, 5, f"the countdown to move on from: {secs}")
                     assert board.evaluate("() => !!document.querySelector('.mt-next').__kept"), "the Next round button was redrawn"
-                    assert board.inner_text(".mt-r-foot") != secs or " in " not in secs, f"the countdown stood still: {secs}"
                     # The table may deal the next round at once.
                     board.locator(".mt-next").click()
                     wait(lambda: board.locator(".mt-result:not([hidden])").count() == 0, 10, "the next round to be dealt")
