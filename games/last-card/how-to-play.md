@@ -57,3 +57,7 @@ end, **Statistics** on the board shows awards such as *Out First*, *Troublemaker
 A game keeps its players. If someone has to go, the board can exchange them for another person or an AI player (tap
 their name in the board's settings, or **Exchange** at their seat when their phone is away): the newcomer plays on with
 the same cards and score.
+
+AI players come at three levels, set for each AI player in the board's settings (and in the lobby for new AI players):
+**Easy** plays any card that fits and keeps nothing for later; **Normal** keeps its wilds and hits a player who is
+nearly out; **Hard** also remembers who drew on which colour and counts the cards it has seen.

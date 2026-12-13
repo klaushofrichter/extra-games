@@ -1865,3 +1865,50 @@ Records are history: an older record is not edited when a newer one changes it. 
     4, 6 and 8 players; no partner and no marks without teams; the notice at 1, 2, 3, 5 and 7 players with Teams ticked
     and none without; the result table's team letters. The browser check now plays its game in teams (two marks, each
     twice; "Team with" on both phones; the partner's dashed pipe).
+- **E-093 · 2026-12-13 · Klaus** — **Last Card: AI levels.** Klaus asked that every game with AI players offers a level
+  or a character for the lobby's "New AI players" choice (games-service D-392); Last Card had one strategy. Asked
+  "Should I add AI levels to Starforge and Last Card? … Both would be tuned with simulated games so the levels really
+  differ", he answered "Yes". *Implementation (Claude):*
+  - *The option:* `ai.options` has `level` (Easy, Normal, Hard; Normal by default, with a hint for each), so existing
+    tables and the turn timer play as before. No *style* option: tuning showed that at four and more players the cards
+    decide most games and no change of weights moved the win rate beyond about one point either way (a test player that
+    saw the next player's hand won 27.7 % at four, par 25 %), so styles such as "aggressive" or "careful" would differ
+    in looks rather than in play, and one of them would be the weaker for nothing.
+  - *The agents* (`games/last-card/ai/agent.ts`, behind the game's `ai(view, seat, ctx, options)`; `aiFallback` and
+    the turn timer play Normal) read only the seat's view; randomness only from the AI's own stream. **Easy** plays a
+    card that fits at random, draws one time in ten although a card fits, plays wilds as freely as anything and calls a
+    colour it holds at random. **Normal** is the former AI unchanged (moved from `rules.ts`, still exported from it):
+    hit a nearly finished next player, keep wilds, play the colour it holds most of. **Hard** keeps Normal's rules of
+    thumb and adds what it has seen: the cards it has not seen (the deck less its hand and the pile) and what each
+    player was seen to lack give the chance the next player can follow each colour and card; it leaves one they likely
+    can't (always with two players; at a larger table against a player about to go out), and a wild calls such a
+    colour. With two players it values Skip, Reverse and Draw Two as an extra turn, most with a card to follow; at a
+    larger table a Reverse turns play away from a player about to go out; of two cards with the same number or symbol
+    it plays the other cards first (a way to change colour kept); a drawn wild is kept for later while nobody is close
+    to going out.
+  - *What the table has seen* (`seen` in every seat's view, public): the cards on the discard pile since it was last
+    turned over (`pile`, by colour and kind), and per player what they were seen to lack (`lacks`): a player who drew
+    instead of playing held no card of the colour to play and no wild then; per colour (and `w`) the cards they have
+    taken since that could be one (a drawn card that doesn't fit is neither). Playing a colour, calling it with a wild,
+    playing a wild, or keeping a drawn card forgets it; a new round clears it. The state carries it as `lacks`.
+  - *Simulations* (`scripts/last-card-sim.ts`, `npm run sim:last-card`, following Copper Pipes' tool, E-087): whole
+    games on games-service's runtime through each seat's view and options; the levels are seated in an order of each
+    game's own, so no level always follows the same other one. Results (13 Dec 2026, 5000 games per line, to 200
+    points, seeds from 1; no problem in any of the 60,000 games; win rates, par in brackets):
+
+    | Table | 2 players (50 %) | 3 players (33 %) | 4 players (25 %) | 8 players (12.5 %) |
+    | --- | --- | --- | --- | --- |
+    | Hard against Normal | 54.8 / 45.2 | 33.7 / 33.0 | 25.4 / 24.6 | 12.5 / 12.5 |
+    | Normal against Easy | 88.7 / 11.3 | 54.2 / 12.5 | 40.1 / 10.0 | 17.5 / 7.5 |
+    | Hard, Normal, Easy | 73.7 / 67.5 / 8.8 | 47.4 / 45.1 / 7.5 | 34.1 / 32.7 / 8.2 | 15.2 / 15.7 / 6.5 |
+
+    With two players Hard clearly beats Normal (95 % interval 53.4–56.1 %); at three and four it is a little ahead and
+    at eight even: the target of Hard clearly ahead at every size is not met there, as the cards leave too little to
+    play for (see above). Normal beats Easy clearly at every size.
+  - *Tests* (`tests/last-card-ai.test.ts`): the option and its default; each seat's option reaches its agent; Normal
+    plays exactly the moves and scores of the AI before levels for fixed seeds at 2, 4 and 8 players (recorded with
+    version 2026.12.02.1); every level chooses the same when the others' hands and the draw pile are dealt anew (only
+    the view counts) and the view holds no other hand; what the table has seen, step by step; and a short simulation
+    in `npm test` (3,500 games at 2, 3, 4 and 8 players) failing on any refused move, missing move, stall, crash or
+    replay mismatch, with Hard ahead of Normal by more than 6 points and Normal of Easy by more than 50 with two
+    players, and Easy at least 5 points behind both at 3, 4 and 8. The rules for players say what each level does.

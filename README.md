@@ -44,7 +44,8 @@ Games here:
   Reverse, Draw Two and wild cards, first to play their last card scores the others' hands). Cards are played by
   pushing them off the top of the phone onto the board, with games-service's sling (D-189), or by letting go above a
   line on the phone; a setting lets a tap play a card too; the board calls "Last
-  card!" with a sound effect when someone is down to one card (E-023).
+  card!" with a sound effect when someone is down to one card (E-023). AI players at three levels, Easy, Normal and
+  Hard (E-093), with a simulation tool to compare them (`npm run sim:last-card`).
 - **Skat** (3 players, or 4 with the dealer sitting out; by tournament rules, ISkO): bidding, the skat or Hand, Suit,
   Grand and Null games with Ouvert, Schneider and Schwarz, scored on a Seeger-Fabian list of 12 to 36 hands; cards
   pushed off the phone onto the board with the sling; Berlin or English pattern cards, classic or tournament suit
@@ -82,11 +83,12 @@ D-097 and D-098.
 | `games/<id>/` | One folder per game, exactly like games-service's `games/`: `manifest.json`, `rules.ts`, `board.js`, `deck.js`, optional `board.css`/`deck.css`, `how-to-play.md` (rules for players) and `assets/`. Only this folder goes to tables. |
 | `games-service.ref` | The games-service commit (a production release) these games are tested against; a daily pull request from `games-service-pin.yml` moves it to a newer release (E-084) |
 | `scripts/games-service.sh` | Brings games-service into `.games-service/` (git-ignored) for the tests; `npm run setup` runs it |
-| `tests/` | Vitest: rules (`liars-dice.test.ts`, `chess.test.ts`, `backgammon.test.ts`, `mexican-train.test.ts` with the board's layout, `last-card.test.ts`, `skat.test.ts`, `skat-ai.test.ts`, `skat-dds.test.ts`, `copper-pipes.test.ts`, `copper-pipes-ai.test.ts` with a short simulation run, `copper-pipes-board.test.ts` for colour contrast and badge clearance), seats changing hands at any moment in Liar's Dice, Chess and Backgammon (`seats.test.ts`), Chess awards (`chess-stats.test.ts`), a real Table Host with fake phones (`host.test.ts`, `chess-host.test.ts`, `backgammon-host.test.ts`, sharing `host-kit.ts`), and the bundle path the console and tables take (`bundle.test.ts`) |
+| `tests/` | Vitest: rules (`liars-dice.test.ts`, `chess.test.ts`, `backgammon.test.ts`, `mexican-train.test.ts` with the board's layout, `last-card.test.ts`, `skat.test.ts`, `skat-ai.test.ts`, `skat-dds.test.ts`, `copper-pipes.test.ts`, `copper-pipes-ai.test.ts` with a short simulation run, `copper-pipes-board.test.ts` for colour contrast and badge clearance, `last-card-ai.test.ts` with a short simulation run of Last Card's AI levels), seats changing hands at any moment in Liar's Dice, Chess and Backgammon (`seats.test.ts`), Chess awards (`chess-stats.test.ts`), a real Table Host with fake phones (`host.test.ts`, `chess-host.test.ts`, `backgammon-host.test.ts`, sharing `host-kit.ts`), and the bundle path the console and tables take (`bundle.test.ts`) |
 | `scripts/soak.ts` | Many AI-only games per player count and style, through the host's simulation loop (Chess: its two weakest levels, plus a few games at club strength) |
 | `scripts/train-lengths.ts` | Mexican Train: how long trains get, by player count, from AI-only games; the board's layout is sized from it (E-020) |
 | `scripts/chess-ladder.ts` | Chess strength check: matches between Elo levels, or against Stockfish limited to an Elo (Stockfish installed separately) |
 | `scripts/pipes-sim.ts` | Copper Pipes simulations (`npm run sim`, E-087): whole AI-only games on the table's runtime, through the rules and each seat's view; win rate per AI player (level and character) with a 95 % interval, scores, pipe lengths, how fronts end, game length, the awards given, and any refused move, deadlock, crash or replay mismatch; `--replay SEED` plays one game again move by move |
+| `scripts/last-card-sim.ts` | Last Card simulations (`npm run sim:last-card`, E-093): whole AI-only games on the table's runtime, through the rules and each seat's view; win rate per AI level with a 95 % interval, points and rounds won, and any refused move, AI with no move, game that does not end, crash or replay mismatch |
 | `scripts/skat-bench.ts` | Skat AI benchmark: AI-only hands with an agent per seat, rotated over the same deals, in parallel jobs; Seeger-Fabian points per agent, win rates per game type, pass-ins, bids, time and search nodes per decision (E-056, E-057, E-064) |
 | `scripts/build-skat-hint.ts` | Bundles Skat's bid hint (`games/skat/ai/hint.ts` with the AI it explains) into `games/skat/assets/hint.js` for the phone; `tests/skat-hint.test.ts` fails while the committed bundle is stale (E-068) |
 | `scripts/skat-cards.py` | Rebuilds Skat's English-pattern card faces from skaat-deck, with the tournament colours (E-056) |
@@ -129,6 +131,7 @@ npm run typecheck
 npm run soak -- 200                   # 200 AI-only games per game, player count and play style
 npm run sim -- --players 4 --games 2000 --ai hard:cautious,easy:saboteur   # Copper Pipes' AI players compared
 npm run sim -- --players 4 --replay 17                                     # one game of that run, move by move
+npm run sim:last-card -- --players 2 --games 5000 --ai hard,normal        # Last Card's AI levels compared
 pip install -r scripts/e2e/requirements.txt && python -m playwright install chromium
 scripts/e2e/run-all.sh out/           # board + phones in a real browser; screenshots in out/
 E2E_SHARD=1 scripts/e2e/run-all.sh out/   # only shard 1 of scripts/e2e/shards.txt, as one of CI's parallel jobs
@@ -155,6 +158,18 @@ burst, sealed in the Boiler); fittings placed per game; how often each award cam
 problem (a move the rules refused, an AI with no move on its turn, a game that did not end or does not replay to the
 same state, a crash). It exits with 1 on any problem. `tests/copper-pipes-ai.test.ts` runs a short version in
 `npm test` (about 200 games over 2, 4 and 8 players, team mode and survival) and checks that Hard beats Easy clearly.
+
+### Last Card's simulations
+
+`npm run sim:last-card -- [options]` does the same for Last Card's AI levels (E-093): `--players N` (2 to 8, default
+4), `--games N` (default 500; seeds from `--seed`, default 1), `--ai LIST` (levels `easy`, `normal`, `hard`, repeated
+to fill the seats; every game turns the list one seat further and seats the players in an order of its own),
+`--target N` (points to win, default 200) and `--json FILE`. It prints, per level, seats played, win rate with a 95 %
+Wilson interval against the par of one win in the number of players, average points and rounds won, and every problem
+(a refused move, an AI with no move or moving out of turn, a game that does not end or replay, a crash); it exits with
+1 on any. `tests/last-card-ai.test.ts` runs a short version in `npm test` (3,500 games at 2, 3, 4 and 8 players) and
+checks that Hard beats Normal and Normal beats Easy with two players by a clear margin, and that Easy stays far behind
+at the larger tables.
 
 ## Playing them locally
 
