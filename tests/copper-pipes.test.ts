@@ -23,11 +23,24 @@ import {
   type Board,
   type FrontPos,
 } from "../games/copper-pipes/pipes.ts";
-import { loadGame, replaysExactly, start, type Game } from "./harness.ts";
+import { loadGame, replaysExactly, start as startGame, type Game } from "./harness.ts";
 // @ts-ignore: a plain browser module of the game, with no types
 import * as ui from "../games/copper-pipes/assets/geometry.js";
 
 let game: Game;
+/**
+ * A game begun as the table begins it (E-098): with people at the table the board picks the first player in playing
+ * order and presses Start (its pick and start timers fired early, as the board does), so these tests start as before.
+ */
+function start(...a: Parameters<typeof startGame>) {
+  const r = startGame(...a);
+  const s = r.state();
+  if (s.phase === "starter") {
+    r.rt.skipTimer(`pick${s.order[0]}`);
+    r.rt.skipTimer("start");
+  }
+  return r;
+}
 beforeAll(async () => {
   game = await loadGame("copper-pipes");
 });

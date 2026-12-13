@@ -105,6 +105,8 @@ export function mount(root, ctx) {
     // Several winners (a tie, E-094): "You and Bob win", "Bob, Alice and Mike win".
     const others = v.winners.filter((x) => x !== v.seat).map(name);
     if (v.phase === "over") big = v.winners.includes(v.seat) ? (others.length ? `You and ${listOf(others)} win` : "You win!") : `${listOf(others)} ${others.length === 1 ? "wins" : "win"}`;
+    // Who starts (E-098): chosen on the board only; the phone just says what the table has chosen so far.
+    else if (v.phase === "starter") big = "Who starts?";
     else if (me.status !== "running") big = me.status === "sealed" ? "Sealed in the Boiler" : me.status === "vented" ? "Your front vented" : "Your front burst";
     else if (v.myTurn) big = "Your turn";
     else if (!v.hand.length) big = "No fittings left";
@@ -118,6 +120,7 @@ export function mount(root, ctx) {
     const pushed = pv ? pv.moves.filter((m) => m.seat !== v.seat && m.end !== "running") : [];
     let words = "";
     if (v.myTurn && mine) words = `${say[mine.end](mine.path.length)}${pushed.map((m) => ` ${v.names[m.seat]} ${OTHER[m.end]}.`).join("")}`;
+    else if (v.phase === "starter") words = `${v.starter?.pick != null ? `${v.starter.pick === v.seat ? "You start" : `${v.names[v.starter.pick] ?? "?"} starts`}` : "A random draw"}: the table chooses on the board (tap a player's plate there), then presses Start.`;
     else if (me.status === "running" && v.phase === "playing") words = v.hand.length ? "Your fittings wait on the tray." : "Your turns pass until the game ends.";
     $(".cpd-say").textContent = words;
     // Teams ticked with 2, 3, 5 or 7 players: told once at the start (a toast), and in the status until everyone has

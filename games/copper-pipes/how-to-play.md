@@ -16,6 +16,10 @@ Lead your steam front through the copper pipes you and the others lay, and make 
 
 The board is a hex grid of 61 cells; every player's steam front starts at an inlet valve on the rim, facing in. A **fitting** joins the six sides of a cell in three pipes; where two pipes cross, one bridges the other. There are 60 fittings. You hold three (or two, with **Fittings in each hand** set to 2), on your phone only: nobody else sees them.
 
+## Who starts
+
+Before the first fitting the board asks who starts. It is a **random draw** unless someone at the table taps a player's plate on the board (tap it again for the draw again); **Start** on the board begins. With the draw, the plates light up one after another, slower and slower, and stop on the player who starts. Play then goes round the table from them. With teams you pick a player, and so their team. If nobody presses Start, the table draws after five minutes; AI players alone begin at once.
+
 ## Your turn
 
 1. Tap a fitting on the tray to pick it; tap it again, swipe across it or use the arrows to turn it. Your phone shows it on your cell, where your steam would go (in your colour) and how it would end.

@@ -55,7 +55,7 @@ Games here:
   hidden on your phone on the cell your steam front faces, and every front at that cell follows the pipes; stay off
   the rim, don't burst into another front, and reach the Boiler in the middle, which doubles your pipe (a setting,
   E-094). Scoring or *Last front running*, teams of two partners opposite, shared wins on a tie, a ranking on the board
-  at the end, a pressure gauge with a time per turn (E-095), AI players with four characters at three levels (E-087)
+  at the end, a pressure gauge with a time per turn (E-095), who starts chosen on the board or drawn with a light show (E-098), AI players with four characters at three levels (E-087)
   and a simulation tool to compare them (`npm run sim`, `npm run sim:characters`, E-096).
 
 ## How a game gets onto a table

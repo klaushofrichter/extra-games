@@ -47,6 +47,8 @@ export interface Player {
   name: string;
   hand: number[];
   team: number;
+  /** An AI player plays this seat (kept up to date when a seat changes hands). */
+  ai?: boolean;
   // statistics, for the awards
   placed: number;
   bridges: number;
@@ -96,7 +98,13 @@ export interface State {
   turn: number;
   /** Fittings placed so far; the number of the move being made is moveNo + 1. */
   moveNo: number;
-  phase: "playing" | "over";
+  /** "starter": before the first move, while the table chooses who starts (E-098). */
+  phase: "starter" | "playing" | "over";
+  /**
+   * Who starts (E-098): the player picked on the board (null: Random), and once the game began, the draw: the first
+   * player and the seed the board's light show derives its sequence from (0 when the player was picked).
+   */
+  starter: { pick: number | null; draw: { seat: number; seed: number; random: boolean } | null };
   last: LastMove | null;
   /** How the game ended: no front running, one left, or no fitting left to place. */
   ending: "" | "allOut" | "lastRunning" | "noFittings";
@@ -202,8 +210,35 @@ function armTurn(s: State, ctx: GameContext) {
   if (s.turnMs > 0 && s.phase === "playing") ctx.setTimer("turn", s.turnMs);
 }
 
+// ---------- who starts (E-098) ----------
+
+/** If nobody presses Start, the table draws at random after this long. */
+export const AUTO_START_MS = 5 * 60 * 1000;
+/** The pick timers never run out by themselves in practice: the board fires them early (skipTimers) on a plate's tap. */
+export const PICK_MS = 24 * 60 * 60 * 1000;
+export const pickTimer = (seat: number) => `pick${seat}`;
+
+/** Start the game: the picked player, or one drawn at random (the game's random numbers), places first. */
+function begin(s: State, ctx: GameContext, events: Events): State {
+  for (const x of s.order) ctx.clearTimer(pickTimer(x));
+  ctx.clearTimer("start");
+  const pick = s.starter.pick;
+  const random = pick === null || !s.players[pick];
+  const seat = random ? s.order[ctx.randomInt(0, s.order.length - 1)] : pick!;
+  // The board's light show derives its sequence from this seed, so every screen shows the same one, ending on `seat`.
+  const seed = random ? ctx.randomInt(1, 2147483646) : 0;
+  const t: State = { ...s, phase: "playing", turn: seat, starter: { pick: random ? null : pick, draw: { seat, seed, random } } };
+  events.push({ name: "started", data: { seat, seed, random } });
+  armTurn(t, ctx);
+  return t;
+}
+
+/** Does every seat hold an AI player? Then nobody waits for Start: the draw is at once (E-098). */
+const allAi = (s: State) => s.order.every((x) => s.players[x].ai === true);
+
 /** Place fitting `id` turned by `rot` on the cell the player's front faces. */
 export function place(s0: State, seat: number, id: unknown, rot: unknown, ctx: GameContext, auto = false): Result {
+  if (s0.phase === "starter") return { reject: "The game has not begun: choose who starts and press Start on the board" };
   if (s0.phase !== "playing") return { reject: "The game is over" };
   if (!s0.players[seat]) return { reject: "You have no seat in this game" };
   if (s0.turn !== seat) return { reject: "Wait for your turn" };
@@ -351,6 +386,8 @@ function publicView(s: State) {
     order: s.order,
     turn: s.turn,
     phase: s.phase,
+    /** Who starts (E-098): the pick (null: Random) and, once begun, the draw with the seed of the board's light show. */
+    starter: s.starter ?? { pick: null, draw: null },
     moveNo: s.moveNo,
     board: s.board,
     fronts: s.fronts,
@@ -398,7 +435,7 @@ export default defineGame<State>({
     const fronts: Record<number, Front> = {};
     order.forEach((seat, i) => {
       const info = ctx.seats.find((x) => x.seat === seat)!;
-      players[seat] = { seat, name: info.name, hand: [], team: teams ? i % (n / 2) : i, placed: 0, bridges: 0, straights: 0, knocked: 0, pushed: 0, carried: 0, longestRun: 0, passes: 0, closeShaves: 0, escapes: 0, partnerSaves: 0 };
+      players[seat] = { seat, name: info.name, ai: info.kind === "ai", hand: [], team: teams ? i % (n / 2) : i, placed: 0, bridges: 0, straights: 0, knocked: 0, pushed: 0, carried: 0, longestRun: 0, passes: 0, closeShaves: 0, escapes: 0, partnerSaves: 0 };
       fronts[seat] = { cell: ports[i].cell, side: ports[i].side, status: "running", len: 0, trail: [], outAt: null };
     });
     const pile: number[] = [];
@@ -421,13 +458,18 @@ export default defineGame<State>({
       pile,
       turn: order[0],
       moveNo: 0,
-      phase: "playing",
+      phase: "starter",
+      starter: { pick: null, draw: null },
       last: null,
       ending: "",
       winners: [],
     };
     refill(s, order[0], []);
-    armTurn(s, ctx);
+    // Who starts (E-098): the table picks a player on the board or leaves it on Random, then presses Start. AI players
+    // alone don't wait: the draw is at once.
+    if (allAi(s)) return begin(s, ctx, []);
+    ctx.setTimer("start", AUTO_START_MS);
+    for (const x of order) ctx.setTimer(pickTimer(x), PICK_MS);
     return s;
   },
 
@@ -442,6 +484,22 @@ export default defineGame<State>({
   },
 
   onTimer(s, id, ctx) {
+    if (s.phase === "starter") {
+      // Start (the board's button, or nobody pressed it for 5 minutes): begin with the pick or a random player.
+      if (id === "start") {
+        const events: Events = [];
+        return { state: begin(s, ctx, events), events };
+      }
+      // A plate tapped on the board: that player starts; tapped again, back to Random (E-098).
+      const m = /^pick(\d+)$/.exec(id);
+      if (m && s.players[Number(m[1])]) {
+        const seat = Number(m[1]);
+        ctx.setTimer(id, PICK_MS);
+        const pick = s.starter.pick === seat ? null : seat;
+        return { state: { ...s, starter: { ...s.starter, pick } }, events: [{ name: "picked", data: { seat: pick } }] };
+      }
+      return { state: s };
+    }
     if (id !== "turn" || s.phase !== "playing") return { state: s };
     // Out of time: the table places for the player as a Normal, Cautious AI player would.
     const m = quickAgent().choose(seatView(s, s.turn), { random: createRng(s.moveNo + 1) });
@@ -450,10 +508,18 @@ export default defineGame<State>({
     return "state" in r ? r : { state: s };
   },
 
-  // Another player took over the seat (games-service D-159): the hand and front stay, the name changes.
-  onSeatChanged(s, seat) {
+  // Another player took over the seat (games-service D-159): the hand and front stay, the name changes. When the last
+  // person at the table is exchanged for an AI player while the table chooses who starts, the draw is at once: the
+  // pick stands if a player was picked, else Random (E-098).
+  onSeatChanged(s, seat, ctx) {
     const p = s.players[seat.seat];
-    return p ? { state: { ...s, players: { ...s.players, [seat.seat]: { ...p, name: seat.name } } } } : { state: s };
+    if (!p) return { state: s };
+    const t: State = { ...s, players: { ...s.players, [seat.seat]: { ...p, name: seat.name, ai: seat.kind === "ai" } } };
+    if (t.phase === "starter" && allAi(t) && ctx) {
+      const events: Events = [];
+      return { state: begin(t, ctx, events), events };
+    }
+    return { state: t };
   },
 
   view: (s, seat) => seatView(s, seat),
@@ -546,6 +612,13 @@ export default defineGame<State>({
   describe(step: StepInfo<State>) {
     const a = step.after;
     if (step.kind === "intent" && !step.accepted) return { text: `${step.intent?.name} refused: ${step.reason ?? "?"}` };
+    // Who starts (E-098): the start, and the board's picks.
+    if (step.before.phase === "starter" && a.phase !== "starter" && a.starter?.draw) {
+      const d = a.starter.draw;
+      return { text: `${a.players[d.seat]?.name ?? "?"} starts (${d.random ? "drawn at random" : "picked on the board"})` };
+    }
+    if (step.kind === "timer" && a.phase === "starter" && step.before.starter?.pick !== a.starter?.pick)
+      return { text: a.starter.pick === null ? "back to a random draw" : `${a.players[a.starter.pick]?.name ?? "?"} picked to start` };
     const lm = a.last;
     if ((step.kind === "intent" || step.kind === "timer") && lm && lm.no === a.moveNo && lm.no !== step.before.moveNo) {
       const own = lm.moves.find((m) => m.seat === lm.seat);

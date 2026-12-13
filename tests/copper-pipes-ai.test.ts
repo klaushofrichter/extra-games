@@ -7,7 +7,17 @@ import { createRng } from "../.games-service/packages/sdk/src/index.ts";
 import { agentFor, CHARACTER_NAMES, LEVEL_NAMES, unseen } from "../games/copper-pipes/ai/agent.ts";
 import type { State } from "../games/copper-pipes/rules.ts";
 import { parseAgent, playGame, report, simulate, summarise, type SimOptions } from "../scripts/pipes-sim.ts";
-import { loadGame, start, type Game } from "./harness.ts";
+import { loadGame, start as startGame, type Game } from "./harness.ts";
+/** A game begun as the table begins it (E-098): the board picks the first player in playing order and presses Start. */
+function start(...a: Parameters<typeof startGame>) {
+  const r = startGame(...a);
+  const s = r.state();
+  if (s.phase === "starter") {
+    r.rt.skipTimer(`pick${s.order[0]}`);
+    r.rt.skipTimer("start");
+  }
+  return r;
+}
 
 let game: Game;
 beforeAll(async () => {
