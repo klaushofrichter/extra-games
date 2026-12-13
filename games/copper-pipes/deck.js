@@ -1,12 +1,17 @@
-// Copper Pipes phone (E-088, E-089): the board around your front, turned the way you sit at the table, and your three
-// fittings on a brass tray (seen by nobody else). Tap a fitting to pick it; tap it again, swipe across it, or use the
-// arrows to turn it. The map shows it on the cell your front faces, where your steam would go and how it would end,
-// and what it does to other fronts there. Place puts it on the board. "Whole board" shows all of it.
+// Copper Pipes phone (E-088, E-089, E-090): the board around your front, turned the way you sit at the table, and your
+// three fittings on a brass tray (seen by nobody else). Tap a fitting to pick it; tap it again, swipe across it, or
+// use the arrows to turn it: it turns visibly, a sixth at a time, and the preview follows. The map shows the fitting
+// on the cell your front faces, where your steam would go and how it would end, and what it does to other fronts
+// there. Two fingers move the map (no zoom); Refocus brings your front's cell back to the middle. Place puts the
+// fitting on the board. Turning and panning stay on the phone: nothing about the hand reaches the table until Place.
 import { esc, useStyles } from "/shared/board-kit.js";
 import { BOILER, CELLS, cellXY, fittingSVG, hexPoints, matchingFor, portXY, routePath } from "/games/copper-pipes/assets/geometry.js";
 
 const R = 40;
 const ROT = { south: 0, west: 90, north: 180, east: -90 };
+const TURN_MS = 180;
+/** How far the map's middle may move: the board's own extent. */
+const SPAN = { x: 4 * Math.sqrt(3) * R, y: 6 * R };
 const SAY = {
   running: (n) => `Your steam goes ${n} pipe${n === 1 ? "" : "s"} and waits.`,
   vented: () => "It vents at the rim: your front is out.",
@@ -22,18 +27,44 @@ export function mount(root, ctx) {
   root.innerHTML = `<div class="cpd">
     <div class="card cpd-status"><div class="eyebrow cpd-sub"></div><div class="display cpd-big"></div><div class="cpd-say"></div></div>
     <div class="cpd-mapbox"><svg class="cpd-map" viewBox="-150 -150 300 300" aria-hidden="true"><g class="cpd-turn"><g class="cpd-cells"></g><g class="cpd-tiles"></g><g class="cpd-trails"></g><g class="cpd-ghost"></g><g class="cpd-marks"></g></g></svg>
-      <button type="button" class="cpd-zoom">Whole board</button></div>
+      <button type="button" class="cpd-focus">Refocus</button><button type="button" class="cpd-zoom">Whole board</button></div>
     <div class="cpd-tray" style="--brass:url('${asset("brass.webp")}')"></div>
     <div class="cpd-actions"><button type="button" class="cpd-left" aria-label="Turn left">⟲</button><button type="button" class="primary cpd-place">Place</button><button type="button" class="cpd-right" aria-label="Turn right">⟳</button></div>
   </div>`;
   const $ = (s) => root.querySelector(s);
   let view = null, info = null, picked = null, sending = false, whole = false, gone = false;
-  const rots = new Map();
-  const rotOf = (id) => rots.get(id) ?? 0;
+  /** Sixths each fitting has been turned, counted on (so 5 → 6 turns forward, not back): its position is this mod 6. */
+  const turned = new Map();
+  const rotOf = (id) => (((turned.get(id) ?? 0) % 6) + 6) % 6;
+  /** Where the map's middle is when moved by two fingers (board units), or null: centred on your front. */
+  let pinned = null;
+  let settle = 0; // the timer that redraws the preview after a turn
   const off = new AbortController();
+  const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const colorOf = (seat) => info?.players?.find((p) => p.seat === seat)?.color ?? "#ffd27a";
+  const mapTurn = () => -(ROT[info?.viewEdge] ?? 0); // as the player sees the board: their own edge at the bottom
+  const spin = (id) => `transform:rotate(${60 * (turned.get(id) ?? 0)}deg)`;
 
   const preview = () => (picked === null || !view?.previews ? null : view.previews.find((p) => p.id === picked && p.rot === rotOf(picked)) ?? null);
+
+  /** The map's middle and scale now. */
+  function frame() {
+    const me = view.fronts[view.seat];
+    const far = whole || me.status !== "running";
+    const scale = far ? 0.43 : 1;
+    if (pinned) return { x: pinned.x, y: pinned.y, scale };
+    const [x, y] = cellXY(far ? BOILER : me.cell, R);
+    return { x, y, scale };
+  }
+  function placeMap(glide = false) {
+    const f = frame();
+    const g = $(".cpd-turn");
+    g.classList.toggle("glide", glide && !reduced());
+    g.style.transform = `rotate(${mapTurn()}deg) scale(${f.scale}) translate(${(-f.x).toFixed(1)}px, ${(-f.y).toFixed(1)}px)`;
+    $(".cpd-mapbox").dataset.view = `${Math.round(f.x)},${Math.round(f.y)}`;
+    $(".cpd-mapbox").dataset.pinned = pinned ? "yes" : "no";
+    $(".cpd-focus").hidden = !pinned && !whole;
+  }
 
   function render() {
     const v = view;
@@ -65,17 +96,10 @@ export function mount(root, ctx) {
     $(".cpd-say").textContent = words;
     $(".cpd-say").className = `cpd-say ${v.myTurn && mine ? mine.end : ""}`;
 
-    // The map around your front (or the whole board), turned as you sit.
-    const focus = whole || me.status !== "running" ? BOILER : me.cell;
-    const [fx, fy] = cellXY(focus, R);
-    // As the player sees the board: their own edge at the bottom of the phone.
-    const turn = -(ROT[info?.viewEdge] ?? 0);
-    const scale = whole || me.status !== "running" ? 0.43 : 1;
-    $(".cpd-turn").setAttribute("transform", `rotate(${turn}) scale(${scale}) translate(${(-fx).toFixed(1)} ${(-fy).toFixed(1)})`);
+    // The whole board, moved and turned so that your front (or the middle you chose) is in the middle.
     let cells = "", tiles = "";
     CELLS.forEach((_, c) => {
       const [x, y] = cellXY(c, R);
-      if (scale === 1 && Math.hypot(x - fx, y - fy) > 250) return;
       if (c === BOILER) cells += `<circle class="cpd-boiler" cx="${x}" cy="${y}" r="${R * 0.92}"/><circle class="cpd-dial" cx="${x}" cy="${y}" r="${R * 0.45}"/>`;
       else cells += `<polygon class="cpd-cell${c === me.cell && me.status === "running" ? " target" : ""}" points="${hexPoints(R * 0.96, x, y)}"/>`;
       const p = v.board[c];
@@ -87,11 +111,12 @@ export function mount(root, ctx) {
       .filter((x) => v.fronts[x].trail.length)
       .map((x) => `<path class="cpd-trail" d="${routePath(v.fronts[x].trail, R)}" style="--c:${colorOf(x)}"/>`)
       .join("");
-    // The fitting you hold, on your cell, and where your steam (and any other front there) would go.
+    // The fitting you hold, on your cell (drawn unturned and turned by a transform, so that a turn can be seen), and
+    // where your steam (and any other front there) would go.
     let ghost = "";
     if (v.myTurn && picked !== null) {
       const [x, y] = cellXY(me.cell, R);
-      ghost += `<g class="cpd-held" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${fittingSVG(matchingFor(picked, rotOf(picked)), R)}</g>`;
+      ghost += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="cpd-held cpd-spin" style="${spin(picked)}">${fittingSVG(matchingFor(picked, 0), R)}</g></g>`;
       if (mine?.path.length) ghost += `<path class="cpd-route ${mine.end}" d="${routePath(mine.path, R)}"/>`;
       for (const m of others) if (m.path.length) ghost += `<path class="cpd-route other" d="${routePath(m.path, R)}" style="--c:${colorOf(m.seat)}"/>`;
     }
@@ -106,10 +131,11 @@ export function mount(root, ctx) {
     $(".cpd-marks").innerHTML = marks;
     $(".cpd-zoom").textContent = whole ? "Close up" : "Whole board";
     $(".cpd-zoom").hidden = me.status !== "running";
+    placeMap();
 
-    // The tray: each fitting turned as it would be placed, and as you see the board.
+    // The tray: each fitting as it would be placed, and as you see the board.
     const tray = v.hand
-      .map((id) => `<button type="button" class="cpd-fit${id === picked ? " on" : ""}" data-id="${id}" aria-label="Fitting, turned ${rotOf(id)} times"><svg viewBox="-46 -46 92 92"><g transform="rotate(${turn})">${fittingSVG(matchingFor(id, rotOf(id)), 42)}</g></svg></button>`)
+      .map((id) => `<button type="button" class="cpd-fit${id === picked ? " on" : ""}" data-id="${id}" aria-label="Fitting, turned ${rotOf(id)} times"><svg viewBox="-46 -46 92 92"><g transform="rotate(${mapTurn()})"><g class="cpd-spin" style="${spin(id)}">${fittingSVG(matchingFor(id, 0), 42)}</g></g></svg></button>`)
       .join("");
     $(".cpd-tray").innerHTML = tray || `<div class="cpd-empty">${me.status === "running" && v.phase === "playing" ? "No fittings left" : "—"}</div>`;
     $(".cpd-place").disabled = !(v.myTurn && picked !== null && !sending);
@@ -117,20 +143,39 @@ export function mount(root, ctx) {
     $(".cpd-actions").hidden = !v.myTurn;
   }
 
+  /** Turn the picked fitting: it turns on the tray and on the map; the preview follows once the turn is done. */
   function turnPicked(by) {
     if (picked === null) return;
-    rots.set(picked, (rotOf(picked) + by + 6) % 6);
+    turned.set(picked, (turned.get(picked) ?? 0) + by);
     ctx.vibrate?.(8);
-    render();
+    for (const el of root.querySelectorAll(`.cpd-fit[data-id="${picked}"] .cpd-spin, .cpd-held`)) el.style.transform = `rotate(${60 * turned.get(picked)}deg)`;
+    const fit = root.querySelector(`.cpd-fit[data-id="${picked}"]`);
+    fit?.setAttribute("aria-label", `Fitting, turned ${rotOf(picked)} times`);
+    for (const el of root.querySelectorAll(".cpd-route")) el.remove();
+    clearTimeout(settle);
+    settle = setTimeout(render, reduced() ? 0 : TURN_MS + 20);
   }
 
   // Swipe across the picked fitting to turn it: a sixth for every 40 px, to the right clockwise.
   let swipe = null;
+  // Two fingers on the map move it (no zoom): the board follows the fingers' middle.
+  const touches = new Map();
+  let pan = null;
+  const map = $(".cpd-map");
   root.addEventListener("pointerdown", (e) => {
     const fit = e.target.closest(".cpd-fit");
     swipe = fit ? { id: Number(fit.dataset.id), x: e.clientX, done: 0 } : null;
+    if (e.target.closest(".cpd-map") && e.pointerType === "touch") {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) pan = { at: middle(), from: frame() };
+    }
   }, { signal: off.signal });
   root.addEventListener("pointermove", (e) => {
+    if (touches.has(e.pointerId)) {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pan && touches.size === 2) movePan();
+      return;
+    }
     if (!swipe || swipe.id !== picked) return;
     const steps = Math.trunc((e.clientX - swipe.x) / 40);
     if (steps !== swipe.done) {
@@ -138,6 +183,27 @@ export function mount(root, ctx) {
       swipe.done = steps;
     }
   }, { signal: off.signal });
+  const lift = (e) => {
+    if (!touches.delete(e.pointerId)) return;
+    if (touches.size < 2) pan = null;
+  };
+  root.addEventListener("pointerup", lift, { signal: off.signal });
+  root.addEventListener("pointercancel", lift, { signal: off.signal });
+  function middle() {
+    const [a, b] = [...touches.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  }
+  function movePan() {
+    const now = middle();
+    const k = 300 / map.getBoundingClientRect().width / pan.from.scale; // screen px → board units
+    const dx = (now.x - pan.at.x) * k, dy = (now.y - pan.at.y) * k;
+    // The map is turned: turn the fingers' movement back into the board's directions.
+    const a = (-mapTurn() * Math.PI) / 180;
+    const bx = dx * Math.cos(a) - dy * Math.sin(a), by = dx * Math.sin(a) + dy * Math.cos(a);
+    const clamp = (v, m) => Math.max(-m, Math.min(m, v));
+    pinned = { x: clamp(pan.from.x - bx, SPAN.x), y: clamp(pan.from.y - by, SPAN.y) };
+    placeMap();
+  }
 
   root.addEventListener("click", async (e) => {
     const fit = e.target.closest(".cpd-fit");
@@ -153,13 +219,23 @@ export function mount(root, ctx) {
       }
       return;
     }
+    if (e.target.closest(".cpd-focus")) {
+      // Back to your front's cell, close up, gliding there.
+      pinned = null;
+      whole = false;
+      placeMap(true);
+      return render();
+    }
     if (e.target.closest(".cpd-zoom")) {
       whole = !whole;
+      pinned = null;
+      placeMap(true);
       return render();
     }
     if (e.target.closest(".cpd-left")) return turnPicked(-1);
     if (e.target.closest(".cpd-right")) return turnPicked(1);
     if (e.target.closest(".cpd-place") && view?.myTurn && picked !== null && !sending) {
+      clearTimeout(settle);
       sending = true;
       render();
       const r = await ctx.send("place", { id: picked, rot: rotOf(picked), move: view.moveNo });
@@ -177,6 +253,7 @@ export function mount(root, ctx) {
     },
     destroy() {
       gone = true;
+      clearTimeout(settle);
       off.abort();
     },
   };

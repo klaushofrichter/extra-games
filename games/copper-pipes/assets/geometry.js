@@ -64,6 +64,12 @@ export function portXY(d, R) {
   const a = (d * Math.PI) / 3, k = (R * Math.sqrt(3)) / 2;
   return [k * Math.cos(a), k * Math.sin(a)];
 }
+/** Where a front's inlet valve sits: outside the rim, beyond the port it comes in by (E-090: clear of the badges). */
+export const VALVE = { out: 1.25, r: 15 };
+export function inletXY(cell, side, R) {
+  const [x, y] = cellXY(cell, R), [px, py] = portXY(side, R);
+  return [x + px * VALVE.out, y + py * VALVE.out];
+}
 /** The hexagon's outline (pointy-top). */
 export function hexPoints(R, cx = 0, cy = 0) {
   return Array.from({ length: 6 }, (_, i) => {

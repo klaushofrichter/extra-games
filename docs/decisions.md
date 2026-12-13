@@ -1778,3 +1778,37 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Checks:* `scripts/e2e/copper_pipes.py` (shard 3) plays a whole game with a board, two phones (one at 320 × 568)
     and two AI players: the board's parts, privacy of the hands, the phone layout rules, the rules sheet with both
     pictures, turning by tap and swipe, the preview, the sounds asked for, the Winner badge and the summary.
+- **E-090 · 2026-12-13 · Klaus** — **Copper Pipes after Klaus played it.** His words: "The Yellow pipe is difficult to
+  see vs. the unused pipes. Perhaps make the unused pipes darker? / when rotating a tile on the deck (phone), I would
+  like this to be animated, so that it's better visible how it changes. / On the phone we see a enlarged version of
+  the play area. Can we do a two-finger drag of the whole map in that resolution, i.e. with two fingers I could move
+  the viewpoint? We do not need pinch or squeeze, i.e. it does not need to scale. If we can do that, we would need also
+  a "refocus" to put the current tile back into the middle. / At the end of the game, the winning pipe should somehow
+  be highlighted, e.g. with a pulsing line, or an animation of steam bubbles going through the willing pipe / When a
+  player is vented or connected to the boiler and does not play anymore, the nameplate should show that. We can either
+  do steam animation in all active nameplates and stop animating with the player cant move anymore, or use a different
+  color when the animation is too complicated." *Implementation (Claude):*
+  - *Unused pipes* are a dull, dark copper (`--cp-pipe` #3a2619, a dim highlight, darker flanges), on the board and on
+    the phone's map; the fittings in your hand stay bright. Every platform player colour has at least 3:1 contrast
+    (WCAG's for graphics) against the unused pipes and the empty cells: `tests/copper-pipes-board.test.ts` computes it
+    from `board.css` for all eight colours (yellow over 8:1, red the lowest at about 3:1), and the browser check
+    measures it as drawn (yellow 9.6, sky 6.4, red 3.6, green 7.7 against the pipes). Trails are a little wider.
+  - *Turning on the phone* is animated: a fitting is drawn unturned and turned by a CSS transform about its centre,
+    0.18 s, eased, counting on past a full turn so it always turns the short way; on the tray and on the map together.
+    The preview (route and sentence) is redrawn once the turn has finished. Turning sends nothing to the table.
+  - *Two fingers move the phone's map* at its scale, without zooming (pointer events; `touch-action: none` on the map,
+    so the browser neither scrolls nor zooms it; one-finger taps still work); the middle stays within the board.
+    **Refocus** glides back to your front's cell (and to the close-up). *When it re-centres by itself:* while you have
+    not moved the map, it always shows your front (so also when your turn comes); once you have moved it, it stays
+    where you put it, also across turns, until Refocus or the Whole board / Close up button.
+  - *The end:* every winning pipe (all of them on a tie or with a team) glows and pulses in its player's colour, with
+    five puffs of steam travelling along it (SVG `animateMotion`), drawn once the last move has played and kept while
+    the board shows the final screen, until Awards and Results. Reduced motion: a steady glow without the puffs.
+  - *Seat plates:* by games-service's badge convention (developer guide, *Badges on seat plates*; D-235), with the
+    platform's `seatPlates(…, extra)`: every plate carries one badge on its top edge. A running front's badge is
+    **Steam** in the player's colour, its little steam cloud puffing; a front that is out gets a quiet brass badge with
+    an icon, **Vented**, **Burst** or **Boiler**, and its plate is dimmed and desaturated (the game's CSS, `:has`);
+    **Winner** in gold replaces it at the end. No platform change was needed. To keep the inlet valves clear of the
+    badges (at least 6 px, as the convention asks; checked for every layout and number of players in the test above,
+    and as drawn in the browser check), the board's cells are a little smaller (circumradius 52 instead of 54) and the
+    valves smaller and closer to the rim.

@@ -6,10 +6,10 @@
 // gauge swings). The board's geometry stays as the table sees it (each inlet sits by its player); words turn to the
 // board's front. Reduced motion (the browser's setting) shortens every animation to a moment.
 import { esc, playerColor, seatPlates, useStyles } from "/shared/board-kit.js";
-import { BOILER, CELLS, cellXY, fittingSVG, hexPoints, matchingFor, portXY, routePath } from "/games/copper-pipes/assets/geometry.js";
+import { BOILER, CELLS, cellXY, fittingSVG, hexPoints, inletXY, matchingFor, portXY, routePath, VALVE } from "/games/copper-pipes/assets/geometry.js";
 import { cue, loadSounds } from "/games/copper-pipes/assets/sounds.js";
 
-const CX = 960, CY = 540, R = 54;
+const CX = 960, CY = 540, R = 52;
 const ENDS = { vented: "vented", burst: "burst", sealed: "in the Boiler", running: "" };
 const NS = "http://www.w3.org/2000/svg";
 
@@ -30,6 +30,7 @@ export function mount(root, ctx) {
         <g class="cp-grid"></g>
         <g class="cp-tiles"></g>
         <g class="cp-trails"></g>
+        <g class="cp-win"></g>
         <g class="cp-boiler"></g>
         <g class="cp-inlets"></g>
         <g class="cp-fronts"></g>
@@ -96,10 +97,11 @@ export function mount(root, ctx) {
       const f = view.fronts[seat];
       const first = f.trail[0];
       const cell = first ? first[0] : f.cell, side = first ? first[1] : f.side;
-      const [x, y] = cellXY(cell, R), [px, py] = portXY(side, R);
+      const [vx, vy] = inletXY(cell, side, R);
       const turn = view.phase === "playing" && view.turn === seat;
-      s += `<g transform="translate(${(x + px * 1.62).toFixed(1)} ${(y + py * 1.62).toFixed(1)})"><g class="cp-valve${turn ? " turn" : ""}" style="--c:${color(seat)}">
-        <circle r="19" class="cp-valve-ring"/><path d="M-14 0H14M0 -14V14M-10 -10L10 10M-10 10L10 -10"/><circle r="6" class="cp-valve-hub"/></g></g>`;
+      const r = VALVE.r, k = r * 0.74, d = r * 0.53;
+      s += `<g transform="translate(${vx.toFixed(1)} ${vy.toFixed(1)})"><g class="cp-valve${turn ? " turn" : ""}" style="--c:${color(seat)}">
+        <circle r="${r}" class="cp-valve-ring"/><path d="M${-k} 0H${k}M0 ${-k}V${k}M${-d} ${-d}L${d} ${d}M${-d} ${d}L${d} ${-d}"/><circle r="${(r * 0.32).toFixed(1)}" class="cp-valve-hub"/></g></g>`;
     }
     $(".cp-inlets").innerHTML = s;
   }
@@ -139,15 +141,49 @@ export function mount(root, ctx) {
     $(".cp-status").dataset.facing = String(info?.rotation ?? 0);
   }
 
+  // Each plate carries one badge (games-service's badge convention, D-235): Winner at the end; while the game runs,
+  // the front's state: steam puffing while it runs, a quiet Vented, Burst or Boiler once it is out (E-090).
+  const ICON = {
+    run: `<svg viewBox="0 0 24 24" aria-hidden="true"><g class="cp-steam-icon"><circle cx="7" cy="16" r="4"/><circle cx="13" cy="11" r="5"/><circle cx="18" cy="16" r="3.5"/></g></svg>`,
+    vented: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h10a3 3 0 1 0-3-3M3 14h14a3 3 0 1 1-3 3M3 19h6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+    burst: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 6.2L21 7l-4.3 5 4.3 5-6.6-1.2L12 22l-2.4-6.2L3 17l4.3-5L3 7l6.6 1.2z" fill="currentColor"/></svg>`,
+    sealed: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 13l4-4M10 3h4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+    won: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v3a6 6 0 0 1-12 0zM10 13h4v3h3v3H7v-3h3z" fill="#1b1407"/></svg>`,
+  };
+  const WORD = { vented: "Vented", burst: "Burst", sealed: "Boiler" };
+  function badge(seat) {
+    const v = view, f = v.fronts[seat];
+    if (v.phase === "over" && v.winners.includes(seat)) return `<span class="cp-badge won">${ICON.won}Winner</span>`;
+    if (f.status === "running") return `<span class="cp-badge run" style="--c:${color(seat)}">${ICON.run}${v.phase === "over" ? "Running" : "Steam"}</span>`;
+    return `<span class="cp-badge out ${f.status}">${ICON[f.status]}${WORD[f.status]}</span>`;
+  }
   function plateText(seat) {
     const v = view, f = v.fronts[seat];
     const pts = v.teams ? `${v.scores[seat]} · team ${v.sideScores[seat]}` : `${v.scores[seat]} ${v.scores[seat] === 1 ? "pt" : "pts"}`;
-    const end = ENDS[f.status];
-    const hand = f.status === "running" && v.phase === "playing" ? ` · ${v.handCounts[seat]} in hand` : "";
-    const won = v.phase === "over" && v.winners.includes(seat)
-      ? `<span class="cp-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v3a6 6 0 0 1-12 0zM10 13h4v3h3v3H7v-3h3z" fill="#1b1407"/></svg>Winner</span>`
-      : "";
-    return `${pts}${end ? ` · ${end}` : hand}${won}`;
+    const hand = f.status === "running" && v.phase === "playing" ? ` · ${v.handCounts[seat]} in hand` : ` · pipe ${f.len}`;
+    return `${pts}${hand}${badge(seat)}`;
+  }
+
+  // The end: every winning pipe pulses, and puffs of steam in its colour travel along it, until the board moves on to
+  // Awards and Results (the platform keeps this screen until someone taps it). Reduced motion: a steady glow (E-090).
+  let winKey = "";
+  function renderWin() {
+    const key = view.phase === "over" && !playing && !queue.length ? `${view.moveNo}:${view.winners.join(",")}:${reduced()}` : "";
+    if (key === winKey) return;
+    winKey = key;
+    if (!key) return void ($(".cp-win").innerHTML = "");
+    let s = "";
+    for (const seat of view.winners) {
+      const t = view.fronts[seat].trail;
+      if (!t.length) continue;
+      const id = `cp-win-${seat}`;
+      s += `<path id="${id}" class="cp-win-line" d="${routePath(t, R)}" style="--c:${color(seat)}"/>`;
+      if (reduced()) continue;
+      const dur = Math.max(2.5, t.length * 0.35).toFixed(2);
+      for (let k = 0; k < 5; k++)
+        s += `<circle class="cp-bubble" r="${7 - k * 0.6}" style="--c:${color(seat)};color:${color(seat)}" fill="url(#cp-puff)"><animateMotion dur="${dur}s" begin="${((k * Number(dur)) / 5).toFixed(2)}s" repeatCount="indefinite" rotate="auto"><mpath href="#${id}"/></animateMotion></circle>`;
+    }
+    $(".cp-win").innerHTML = s;
   }
 
   function draw() {
@@ -156,6 +192,7 @@ export function mount(root, ctx) {
     renderInlets();
     renderFronts();
     renderStatus();
+    renderWin();
   }
 
   // ---------- animating a move ----------
@@ -263,6 +300,7 @@ export function mount(root, ctx) {
       if (view && !gone) {
         renderTrails();
         renderFronts();
+        renderWin();
         ending();
       }
     }
@@ -279,13 +317,13 @@ export function mount(root, ctx) {
       const first = !view;
       view = v;
       info = i;
-      draw();
       const placed = events.find((e) => e.name === "placed")?.data;
       const flowed = events.find((e) => e.name === "flowed")?.data;
-      if (placed && !first) {
-        queue.push({ placed, flowed });
-        pump();
-      } else if (!playing) {
+      const move = placed && !first;
+      if (move) queue.push({ placed, flowed });
+      draw();
+      if (move) pump();
+      else if (!playing) {
         renderTrails();
         if (events.some((e) => e.name === "over")) ending();
         else if (v.phase === "over") endPlayed = true;
