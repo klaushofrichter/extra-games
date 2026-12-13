@@ -31,10 +31,9 @@
     },
     {
       "key": "hand",
-      "type": "int",
-      "min": 2,
-      "max": 3,
-      "default": 3,
+      "type": "enum",
+      "values": ["3", "2"],
+      "default": "3",
       "label": "Fittings in each hand"
     },
     {
