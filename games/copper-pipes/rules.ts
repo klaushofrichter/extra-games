@@ -25,7 +25,9 @@ import {
   type Segment,
 } from "./pipes.ts";
 
+/** Fittings in each hand: the setting *Fittings in each hand*, 3 by default or 2 (E-094). */
 export const HAND = 3;
+export const handSizeOf = (v: unknown) => (Number(v) === 2 ? 2 : HAND);
 /** A front sealed in the Boiler scores its length times `factor`, plus `bonus`: the Boiler doubles a pipe (E-086, chosen
  * by simulation over a fixed bonus of 8 or 15 and over 1.5 times plus 4). */
 export const SEAL = { factor: 2, bonus: 0 };
@@ -45,6 +47,8 @@ export interface Player {
   name: string;
   hand: number[];
   team: number;
+  /** An AI player plays this seat (kept up to date when a seat changes hands). */
+  ai?: boolean;
   // statistics, for the awards
   placed: number;
   bridges: number;
@@ -81,6 +85,10 @@ export interface State {
   /** Teams were ticked, but the number of players is not 4, 6 or 8: everyone plays alone (E-092). */
   teamsAsked: boolean;
   turnMs: number;
+  /** The Boiler sits in the middle (the setting *Boiler in the middle*, on by default); off: the middle is an ordinary cell (E-094). */
+  boiler: boolean;
+  /** Fittings each running player holds while the pile lasts: 3 or 2 (E-094). */
+  handSize: number;
   /** Seats in playing order around the table. */
   order: number[];
   players: Record<number, Player>;
@@ -90,7 +98,13 @@ export interface State {
   turn: number;
   /** Fittings placed so far; the number of the move being made is moveNo + 1. */
   moveNo: number;
-  phase: "playing" | "over";
+  /** "starter": before the first move, while the table chooses who starts (E-098). */
+  phase: "starter" | "playing" | "over";
+  /**
+   * Who starts (E-098): the player picked on the board (null: Random), and once the game began, the draw: the first
+   * player and the seed the board's light show derives its sequence from (0 when the player was picked).
+   */
+  starter: { pick: number | null; draw: { seat: number; seed: number; random: boolean } | null };
   last: LastMove | null;
   /** How the game ended: no front running, one left, or no fitting left to place. */
   ending: "" | "allOut" | "lastRunning" | "noFittings";
@@ -135,14 +149,15 @@ function shuffleIn(pile: number[], ids: number[], ctx: GameContext) {
   for (const id of ids) pile.splice(ctx.randomInt(0, pile.length), 0, id);
 }
 
-/** Running players with fewer than three fittings draw, in playing order from `from`, while the pile lasts. */
+/** Running players with fewer fittings than the hand size draw, in playing order from `from`, while the pile lasts. */
 function refill(s: State, from: number, events: Events) {
+  const size = s.handSize ?? HAND;
   const i0 = s.order.indexOf(from);
   for (let k = 0; k < s.order.length; k++) {
     const seat = s.order[(i0 + k) % s.order.length];
     if (s.fronts[seat].status !== "running") continue;
     let n = 0;
-    while (s.players[seat].hand.length < HAND && s.pile.length) {
+    while (s.players[seat].hand.length < size && s.pile.length) {
       s.players[seat] = { ...s.players[seat], hand: [...s.players[seat].hand, s.pile.pop()!] };
       n++;
     }
@@ -165,7 +180,7 @@ function finish(s: State, events: Events): State {
 }
 
 /** The winners (E-086). */
-function winnersOf(s: State, live: number[], ending: State["ending"]): number[] {
+export function winnersOf(s: State, live: number[], ending: State["ending"]): number[] {
   const side = (seats: number[]) => [...new Set(seats.flatMap((x) => mates(s, x)))].sort((a, b) => s.order.indexOf(a) - s.order.indexOf(b));
   if (s.mode === "survival" && s.order.length > 1) {
     if (live.length) return side(live);
@@ -173,13 +188,11 @@ function winnersOf(s: State, live: number[], ending: State["ending"]): number[] 
     const lastOut = Math.max(...s.order.map((x) => s.fronts[x].outAt ?? 0));
     return side(s.order.filter((x) => s.fronts[x].outAt === lastOut));
   }
-  // Scoring: the highest score; ties go to the side that stayed in play longer (a running front counts as last).
-  const leftAt = (x: number) => Math.max(...mates(s, x).map((m) => s.fronts[m].outAt ?? Infinity));
+  // Scoring: the highest score wins; every side that shares it wins with it (E-094, replacing E-086's tie-break by
+  // who stayed in play longer).
   const best = Math.max(...s.order.map((x) => sideScore(s, x)));
-  const top = s.order.filter((x) => sideScore(s, x) === best);
-  const latest = Math.max(...top.map(leftAt));
   void ending;
-  return side(top.filter((x) => leftAt(x) === latest));
+  return side(s.order.filter((x) => sideScore(s, x) === best));
 }
 
 /** The next player to place: the next running front in playing order whose player holds a fitting. */
@@ -197,8 +210,35 @@ function armTurn(s: State, ctx: GameContext) {
   if (s.turnMs > 0 && s.phase === "playing") ctx.setTimer("turn", s.turnMs);
 }
 
+// ---------- who starts (E-098) ----------
+
+/** If nobody presses Start, the table draws at random after this long. */
+export const AUTO_START_MS = 5 * 60 * 1000;
+/** The pick timers never run out by themselves in practice: the board fires them early (skipTimers) on a plate's tap. */
+export const PICK_MS = 24 * 60 * 60 * 1000;
+export const pickTimer = (seat: number) => `pick${seat}`;
+
+/** Start the game: the picked player, or one drawn at random (the game's random numbers), places first. */
+function begin(s: State, ctx: GameContext, events: Events): State {
+  for (const x of s.order) ctx.clearTimer(pickTimer(x));
+  ctx.clearTimer("start");
+  const pick = s.starter.pick;
+  const random = pick === null || !s.players[pick];
+  const seat = random ? s.order[ctx.randomInt(0, s.order.length - 1)] : pick!;
+  // The board's light show derives its sequence from this seed, so every screen shows the same one, ending on `seat`.
+  const seed = random ? ctx.randomInt(1, 2147483646) : 0;
+  const t: State = { ...s, phase: "playing", turn: seat, starter: { pick: random ? null : pick, draw: { seat, seed, random } } };
+  events.push({ name: "started", data: { seat, seed, random } });
+  armTurn(t, ctx);
+  return t;
+}
+
+/** Does every seat hold an AI player? Then nobody waits for Start: the draw is at once (E-098). */
+const allAi = (s: State) => s.order.every((x) => s.players[x].ai === true);
+
 /** Place fitting `id` turned by `rot` on the cell the player's front faces. */
 export function place(s0: State, seat: number, id: unknown, rot: unknown, ctx: GameContext, auto = false): Result {
+  if (s0.phase === "starter") return { reject: "The game has not begun: choose who starts and press Start on the board" };
   if (s0.phase !== "playing") return { reject: "The game is over" };
   if (!s0.players[seat]) return { reject: "You have no seat in this game" };
   if (s0.turn !== seat) return { reject: "Wait for your turn" };
@@ -213,6 +253,7 @@ export function place(s0: State, seat: number, id: unknown, rot: unknown, ctx: G
     board,
     order.map((x) => s0.fronts[x]),
     cell,
+    s0.boiler !== false,
   );
   const moveNo = s0.moveNo + 1;
   const s: State = { ...s0, board, moveNo, players: { ...s0.players }, fronts: { ...s0.fronts }, pile: [...s0.pile] };
@@ -298,7 +339,7 @@ function choicesKeepingIn(s: State, seat: number): number {
       const key = matchingOf(board[cell]!).join("");
       if (tried.has(key)) continue;
       tried.add(key);
-      const st = resolve(board, s.order.map((x) => s.fronts[x]), cell).fronts[i].status;
+      const st = resolve(board, s.order.map((x) => s.fronts[x]), cell, s.boiler !== false).fronts[i].status;
       if (st === "running" || (st === "sealed" && s.mode === "scoring")) n++;
     }
   return n;
@@ -327,6 +368,7 @@ export function previews(s: State, seat: number): Preview[] {
         board,
         s.order.map((x) => s.fronts[x]),
         cell,
+        s.boiler !== false,
       );
       out.push({ id, rot, moves: moves.map((m) => ({ seat: s.order[m.front], path: m.path, end: m.end })) });
     }
@@ -344,6 +386,8 @@ function publicView(s: State) {
     order: s.order,
     turn: s.turn,
     phase: s.phase,
+    /** Who starts (E-098): the pick (null: Random) and, once begun, the draw with the seed of the board's light show. */
+    starter: s.starter ?? { pick: null, draw: null },
     moveNo: s.moveNo,
     board: s.board,
     fronts: s.fronts,
@@ -353,6 +397,11 @@ function publicView(s: State) {
     scores: Object.fromEntries(s.order.map((x) => [x, frontScore(s.fronts[x])])),
     sideScores: Object.fromEntries(s.order.map((x) => [x, sideScore(s, x)])),
     pile: s.pile.length,
+    /** Whether the Boiler is in the middle, and the hand size (E-094): settings, public. */
+    boiler: s.boiler !== false,
+    handSize: s.handSize ?? HAND,
+    /** The time per turn in ms (0: none), for the board's pressure gauge (E-095). */
+    turnMs: s.turnMs,
     last: s.last,
     ending: s.ending,
     winners: s.winners,
@@ -386,7 +435,7 @@ export default defineGame<State>({
     const fronts: Record<number, Front> = {};
     order.forEach((seat, i) => {
       const info = ctx.seats.find((x) => x.seat === seat)!;
-      players[seat] = { seat, name: info.name, hand: [], team: teams ? i % (n / 2) : i, placed: 0, bridges: 0, straights: 0, knocked: 0, pushed: 0, carried: 0, longestRun: 0, passes: 0, closeShaves: 0, escapes: 0, partnerSaves: 0 };
+      players[seat] = { seat, name: info.name, ai: info.kind === "ai", hand: [], team: teams ? i % (n / 2) : i, placed: 0, bridges: 0, straights: 0, knocked: 0, pushed: 0, carried: 0, longestRun: 0, passes: 0, closeShaves: 0, escapes: 0, partnerSaves: 0 };
       fronts[seat] = { cell: ports[i].cell, side: ports[i].side, status: "running", len: 0, trail: [], outAt: null };
     });
     const pile: number[] = [];
@@ -400,6 +449,8 @@ export default defineGame<State>({
       teams,
       teamsAsked: settings.teams === true,
       turnMs: Math.max(0, Number(settings.turnSeconds ?? 0)) * 1000,
+      boiler: settings.boiler !== false,
+      handSize: handSizeOf(settings.hand),
       order,
       players,
       fronts,
@@ -407,13 +458,18 @@ export default defineGame<State>({
       pile,
       turn: order[0],
       moveNo: 0,
-      phase: "playing",
+      phase: "starter",
+      starter: { pick: null, draw: null },
       last: null,
       ending: "",
       winners: [],
     };
     refill(s, order[0], []);
-    armTurn(s, ctx);
+    // Who starts (E-098): the table picks a player on the board or leaves it on Random, then presses Start. AI players
+    // alone don't wait: the draw is at once.
+    if (allAi(s)) return begin(s, ctx, []);
+    ctx.setTimer("start", AUTO_START_MS);
+    for (const x of order) ctx.setTimer(pickTimer(x), PICK_MS);
     return s;
   },
 
@@ -428,6 +484,22 @@ export default defineGame<State>({
   },
 
   onTimer(s, id, ctx) {
+    if (s.phase === "starter") {
+      // Start (the board's button, or nobody pressed it for 5 minutes): begin with the pick or a random player.
+      if (id === "start") {
+        const events: Events = [];
+        return { state: begin(s, ctx, events), events };
+      }
+      // A plate tapped on the board: that player starts; tapped again, back to Random (E-098).
+      const m = /^pick(\d+)$/.exec(id);
+      if (m && s.players[Number(m[1])]) {
+        const seat = Number(m[1]);
+        ctx.setTimer(id, PICK_MS);
+        const pick = s.starter.pick === seat ? null : seat;
+        return { state: { ...s, starter: { ...s.starter, pick } }, events: [{ name: "picked", data: { seat: pick } }] };
+      }
+      return { state: s };
+    }
     if (id !== "turn" || s.phase !== "playing") return { state: s };
     // Out of time: the table places for the player as a Normal, Cautious AI player would.
     const m = quickAgent().choose(seatView(s, s.turn), { random: createRng(s.moveNo + 1) });
@@ -436,10 +508,18 @@ export default defineGame<State>({
     return "state" in r ? r : { state: s };
   },
 
-  // Another player took over the seat (games-service D-159): the hand and front stay, the name changes.
-  onSeatChanged(s, seat) {
+  // Another player took over the seat (games-service D-159): the hand and front stay, the name changes. When the last
+  // person at the table is exchanged for an AI player while the table chooses who starts, the draw is at once: the
+  // pick stands if a player was picked, else Random (E-098).
+  onSeatChanged(s, seat, ctx) {
     const p = s.players[seat.seat];
-    return p ? { state: { ...s, players: { ...s.players, [seat.seat]: { ...p, name: seat.name } } } } : { state: s };
+    if (!p) return { state: s };
+    const t: State = { ...s, players: { ...s.players, [seat.seat]: { ...p, name: seat.name, ai: seat.kind === "ai" } } };
+    if (t.phase === "starter" && allAi(t) && ctx) {
+      const events: Events = [];
+      return { state: begin(t, ctx, events), events };
+    }
+    return { state: t };
   },
 
   view: (s, seat) => seatView(s, seat),
@@ -452,6 +532,7 @@ export default defineGame<State>({
     const score = (x: number) => frontScore(s.fronts[x]);
     const ranking = [...s.order].sort((a, b) => sideScore(s, b) - sideScore(s, a) || score(b) - score(a));
     const how: Record<FrontStatus, string> = { running: "still running", vented: "vented", burst: "burst", sealed: "sealed in the Boiler" };
+    const boiler = s.boiler !== false;
     let text: string;
     const verb = names.length === 1 ? "wins" : "win";
     if (s.mode === "survival" && s.order.length > 1) {
@@ -474,8 +555,8 @@ export default defineGame<State>({
     const awards = [
       mostAward({ id: "master-plumber", icon: "🔧", title: "Master Plumber", blurb: "Laid the longest pipe." }, scores((_, x) => s.fronts[x].len), (n) => count(n, "pipe")),
       leastAward({ id: "short-circuit", icon: "🪛", title: "Short Circuit", blurb: "Laid the shortest pipe." }, scores((_, x) => s.fronts[x].len), (n) => count(n, "pipe")),
-      mostAward({ id: "boiler-hero", icon: "🔥", title: "Boiler Hero", blurb: "Was sealed in the Boiler first." }, scores((_, x) => (s.fronts[x].status === "sealed" && s.fronts[x].outAt === firstSealed ? 1 : 0)), () => "sealed first"),
-      mostAward({ id: "pressure-valve", icon: "♨️", title: "Pressure Valve", blurb: "Reached the Boiler with the longest pipe." }, scores((_, x) => (s.fronts[x].status === "sealed" ? s.fronts[x].len : 0)), (n) => count(n, "pipe")),
+      boiler && mostAward({ id: "boiler-hero", icon: "🔥", title: "Boiler Hero", blurb: "Was sealed in the Boiler first." }, scores((_, x) => (s.fronts[x].status === "sealed" && s.fronts[x].outAt === firstSealed ? 1 : 0)), () => "sealed first"),
+      boiler && mostAward({ id: "pressure-valve", icon: "♨️", title: "Pressure Valve", blurb: "Reached the Boiler with the longest pipe." }, scores((_, x) => (s.fronts[x].status === "sealed" ? s.fronts[x].len : 0)), (n) => count(n, "pipe")),
       mostAward({ id: "steam-vent", icon: "💨", title: "Steam Vent", blurb: "Was the first to vent at the rim." }, scores((_, x) => (s.fronts[x].status === "vented" && s.fronts[x].outAt === firstVented ? 1 : 0)), () => "vented first"),
       mostAward({ id: "burst-pipe", icon: "💥", title: "Burst Pipe", blurb: "Went out in a burst." }, scores((_, x) => (s.fronts[x].status === "burst" ? 1 : 0)), () => "burst"),
       mostAward({ id: "saboteur", icon: "💣", title: "Saboteur", blurb: "Sent the most opponents to the rim or into a burst." }, scores((p) => p.knocked), (n) => count(n, "front")),
@@ -487,14 +568,15 @@ export default defineGame<State>({
       mostAward({ id: "rivet-counter", icon: "🔩", title: "Rivet Counter", blurb: "Placed the most fittings." }, scores((p) => p.placed), (n) => count(n, "fitting")),
       mostAward({ id: "full-steam", icon: "🌬️", title: "Full Steam", blurb: "Pushed other fronts along the most pipes." }, scores((p) => p.pushed), (n) => count(n, "pipe")),
       mostAward({ id: "hitchhiker", icon: "🎈", title: "Hitchhiker", blurb: "Was carried the furthest by other players' fittings." }, scores((p) => p.carried), (n) => count(n, "pipe")),
-      mostAward({ id: "near-miss", icon: "🎯", title: "Near Miss", blurb: "Ended next to the Boiler without getting in." }, scores((_, x) => (s.fronts[x].status !== "sealed" && distance(s.fronts[x].cell) === 1 ? 1 : 0)), () => "one cell away"),
+      // Without a Boiler there is nothing to miss: no Boiler award at all (E-094).
+      boiler && mostAward({ id: "near-miss", icon: "🎯", title: "Near Miss", blurb: "Ended next to the Boiler without getting in." }, scores((_, x) => (s.fronts[x].status !== "sealed" && distance(s.fronts[x].cell) === 1 ? 1 : 0)), () => "one cell away"),
       ...(s.teams
         ? [
             mostAward({ id: "team-spirit", icon: "🤝", title: "Team Spirit", blurb: "Carried their partner along and kept them in play." }, scores((p) => p.partnerSaves), (n) => count(n, "time")),
             mostAward({ id: "grand-network", icon: "🕸️", title: "Grand Network", blurb: "The team with the most pipe in all." }, scores((_, x) => mates(s, x).reduce((n, m) => n + s.fronts[m].len, 0)), (n) => count(n, "pipe")),
           ]
         : []),
-    ].filter((a): a is GameAward => a !== null);
+    ].filter((a): a is GameAward => !!a);
     const columns = ["Player", ...(s.teams ? ["Team", "Team points"] : []), "Points", "Pipe", "End"];
     return {
       text,
@@ -502,6 +584,8 @@ export default defineGame<State>({
         winners: names,
         mode: s.mode,
         teams: s.teams,
+        boiler,
+        handSize: s.handSize ?? HAND,
         fittings: s.moveNo,
         ending: s.ending,
         scores: Object.fromEntries(s.order.map((x) => [name(x), score(x)])),
@@ -528,6 +612,13 @@ export default defineGame<State>({
   describe(step: StepInfo<State>) {
     const a = step.after;
     if (step.kind === "intent" && !step.accepted) return { text: `${step.intent?.name} refused: ${step.reason ?? "?"}` };
+    // Who starts (E-098): the start, and the board's picks.
+    if (step.before.phase === "starter" && a.phase !== "starter" && a.starter?.draw) {
+      const d = a.starter.draw;
+      return { text: `${a.players[d.seat]?.name ?? "?"} starts (${d.random ? "drawn at random" : "picked on the board"})` };
+    }
+    if (step.kind === "timer" && a.phase === "starter" && step.before.starter?.pick !== a.starter?.pick)
+      return { text: a.starter.pick === null ? "back to a random draw" : `${a.players[a.starter.pick]?.name ?? "?"} picked to start` };
     const lm = a.last;
     if ((step.kind === "intent" || step.kind === "timer") && lm && lm.no === a.moveNo && lm.no !== step.before.moveNo) {
       const own = lm.moves.find((m) => m.seat === lm.seat);

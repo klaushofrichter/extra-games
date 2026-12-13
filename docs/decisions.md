@@ -30,6 +30,8 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-043, E-048, E-049, E-067 | E-071 | States hold no fields kept only for old logs or saves, and no derivable ones (Chess's moves as one list, Backgammon's statistics and undo records always whole) |
 | E-068 | E-075 | Skat: beside the board, the page with the bid hint scrolls by the board kit's bar and drag, also from the hand's status and buttons |
 | E-080 | E-081 | The apt retry of the browser's system packages: dpkg's lock waited for 2 minutes, not 5; dpkg finishes an ended try's work before a retry; no wait after the last try; a 20-minute step |
+| E-086 | E-094 | Copper Pipes: a tie for the highest score is a shared win (no longer to who stayed in play longer) |
+| E-090, E-091 | E-094 | Copper Pipes: the phone's Refocus and Whole board buttons give way to a tap on the map; one finger pans too; the status box moved right |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -1912,3 +1914,174 @@ Records are history: an older record is not edited when a newer one changes it. 
     in `npm test` (3,500 games at 2, 3, 4 and 8 players) failing on any refused move, missing move, stall, crash or
     replay mismatch, with Hard ahead of Normal by more than 6 points and Normal of Easy by more than 50 with two
     players, and Easy at least 5 points behind both at 3, 4 and 8. The rules for players say what each level does.
+- **E-094 · 2026-12-13 · Klaus** — **Copper Pipes, third round, after an 8-player game (Klaus and seven AI players).**
+  His points, each binding: the status box overlaps the frame's corner ornament; let one finger pan the phone's map;
+  replace *Whole board* and *Refocus* by a tap on the map; a setting for two fittings in a hand; why he once held two
+  fittings with fittings left in the pile; the time per move in the statistics; ties (all who share the top score win,
+  "Bob and Alice win", "Bob, Alice and Mike win"); a ranking on the board at the end; the Boiler as a setting.
+  *Implementation (Claude):*
+  - *The status box* moves 54 px to the right (about three "M" of its 22 px Georgia title) and its mirrored place when
+    the board faces north by as much the other way (`STATUS` in `assets/geometry.js`); turned east or west it stays.
+    `tests/copper-pipes-board.test.ts` now also keeps it 6 px from the plate picture's ornaments, measured from
+    `plate.webp` as boxes (the four corners' scrolls and gears, the fleurs in the middle of each edge); the old place
+    overlapped the top left scroll. The browser check asserts it starts at least 170 px from the left.
+  - *The phone's map:* one finger drags it, as two fingers did (E-090); a finger that moves less than 10 px between
+    down and up is a tap and moves nothing; one that moves further pans from where it came down and is no tap; a
+    second finger also makes it no tap. **A tap switches** between the close-up and the whole board; from the whole
+    board it goes to the close-up centred on your front's cell again (the old Refocus). The two buttons are gone. *What
+    a tap does when the map has other uses:* it has none: a fitting always goes on the cell your front faces, picked
+    and turned on the tray, so a tap on the map only switches the view. With your front out of play the map shows the
+    whole board, and a tap there only centres it again. Until the first tap a small label at the map's foot says what a
+    tap does ("Tap for the whole board" / "Tap for the close-up"). Mouse and pen work the same way.
+  - *Fittings in each hand* (the setting `hand`, 3 by default or 2): a table's choice before the start, so a manifest
+    *setting*, not an *option* (games-service's glossary: options are an AI player's). The state keeps `handSize`; the
+    rules refill to it; the views carry it; the AI players count the others' hands from the view as before and read
+    nothing new (their look-ahead already works from the fittings they keep and the one they draw). A table updated
+    mid-game finishes its game with three.
+  - *Two fittings in Klaus's hand with fittings in the pile at the end:* **a rule, not a bug.** When the pile is empty,
+    hands shrink (E-086); when a front goes out, its hand goes back to the pile and every running player draws up
+    again at once. So a running player holds fewer than the hand size only while the pile is empty, and fittings in
+    the pile at the end ("6 fittings in the pile") are the hands of the fronts that went out last, when nobody running
+    was left to draw them. Checked over 900 simulated games at 2, 4 and 8 players (37,419 moves): never a short hand
+    with fittings in the pile; a short hand with an empty pile 175 times. `tests/copper-pipes-settings.test.ts` keeps
+    it so for hands of 3 and 2 and checks that everyone draws up when fittings come back. The phone now says it when
+    it happens: "The pile is empty: you hold two fittings, not 3, until a front goes out and its fittings go back to
+    the pile." The rules for players say it too.
+  - *Time per move* (the statistics' *Moves and time*) is the platform's (games-service `apps/table-host/src/stats.ts`,
+    D-140), the same for every game here: a move's time is the time since the game's previous step (any player's move,
+    a timer, the start), less the time the game stood paused. Two things count that are not thinking: the board's
+    showing of the moves before (phones follow the board, D-143, so the player sees their turn only once it has been
+    shown; up to the 20 s pacing timeout), and **time the player's phone was away**: a locked phone disconnects, the
+    game waits for that player without pausing (D-119), and all of it counts. Reproduced on a table here: the phone
+    went away for 15 s during an AI player's move, came back, placed within half a second, and the statistics show a
+    15 s move. A phone that locks between turns in an 8-player game (seven AI moves at the board's pace) makes a move
+    of minutes that took the player seconds, which fits Klaus's 342 s. Copper Pipes keeps no time of its own, so nothing
+    in it was wrong; the fix belongs to games-service and was not made here: count a move from when the mover's phone
+    got the update that gave them the turn (after the board showed what came before), and leave out the time that
+    seat's phone was away (its `disconnected`/`reconnected` log records) as paused time is left out. Every game here
+    shows the same statistic and has the same problem; none overrides it.
+  - *Ties:* with Longest pipe every side with the highest score wins (E-086's tie-break by who stayed in play longer is
+    gone); with teams a tie of two teams makes all four partners winners; Last front running shared the win already.
+    The board says "Bob (AI) wins", "Bob and Alice win", "Bob, Alice and Mike win" (`winnersText` in
+    `assets/geometry.js`, the SDK's `list` wording, which the result text uses); the phone "You and Bob win". The
+    platform handles several winners: `highlights.winners` is a list, the Winner badges and the gold frames are per
+    seat, the awards are the game's own and are given to seats whatever the winners, and the statistics read no
+    winner. Tests: two and three level at the top, two teams level, the old tie-break's case, survival, and 60 whole
+    games.
+  - *The ranking:* once the last move has played, a box below the status box, left of the hex board (`RANK` in
+    `assets/geometry.js`, 340 × up to 300 px): a line per side (with teams both partners, "Ann & Cleo"), its place
+    (shared places share a number), names with their colour dots and the points (with teams the team's; in Last front
+    running how long the front lasted: "running" or "out at 23"); the winners in gold. Facing north it is at the
+    mirrored place; turned east or west, beside the status box. The board test keeps it 6 px from the status box,
+    every plate and badge, valve, the rim, the buttons and the ornaments; the browser check measures it at 2, 4 and
+    8 players (no overlap with cells, plates, badges or the status box; every name fits).
+  - *Boiler in the middle* (the setting `boiler`, on by default): off, **the middle is an ordinary cell**: fittings go
+    there and fronts pass through it (`resolve(…, boiler)` in `pipes.ts`). 61 cells and 60 fittings, so one cell stays
+    empty at most; the game still ends when nobody running holds a fitting. Considered and left: a sealed plate (a
+    dead cell that would burst or stop fronts) changes the play more than taking the Boiler away asks. Without the
+    Boiler nothing seals, the board draws a cell in the middle and no Boiler, gauge or lamps, the status says "longest
+    pipe wins", the phone's map has no Boiler, and the awards Boiler Hero, Pressure Valve and Near Miss are not given.
+    The AI players value a running front without the Boiler's chance; the Boiler-runner then plays its other weights
+    (steady pipes off the rim; its hint says so). The rules for players carry the Boiler in one section of its own,
+    named by the setting: the platform shows one `how-to-play.md` whatever the settings, so the Boiler cannot vanish
+    from it entirely when it is off; a games-service feature (sections shown by setting) would allow that, and is
+    worth asking for. The manifest's hints no longer name the Boiler (and no longer say "8 more", left from before
+    E-086 chose doubling).
+- **E-095 · 2026-12-13 · Klaus** — **Copper Pipes: players' chosen colours, and a pressure gauge for the time limit.**
+  - *Colours:* Klaus chose green in the lobby; the phone drew his preview route yellow. The route was the old fixed
+    route colour, and the phone looked colours up itself with a yellow fallback. Now the phone takes every colour from
+    the platform's `playerColor(info, seat)` (the lobby's choice), and its own route is drawn in the player's colour,
+    with a wide outline under it saying how it ends (red: out at the rim or in a burst, green: the Boiler). The board
+    already used `playerColor` everywhere (steam, trails, valves, fronts, lamps, the winning pipe, badges, the
+    ranking's dots); the board has no preview; the winners' frame stays gold (E-091); the seat plates are the
+    platform's. A test keeps both modules on `playerColor` and off any seat default; the browser check gives Klaus
+    green, as in his screenshot, and checks his route and front on the phone and his valve on the board.
+  - *The pressure gauge:* only with *Seconds per turn* above 0. A brass gauge (SVG in the board's brass style: riveted
+    bezel, cream dial with ticks and a red last quarter, a needle drawn apart so it turns; drawn rather than generated:
+    it stays sharp at any size and the needle must move anyway) sits to the right of the plate of the player on turn,
+    as that plate reads (so left of a plate at the top, above the one at the east edge), a little towards the board,
+    turned with the plate (`GAUGE`, `gaugeXY` in `assets/geometry.js`, from the plate's drawn width). It fades in once
+    that player has used 2 s of their time, and only while the board is not still showing earlier moves; the needle
+    shows the time used; in the last second it shakes; at the limit it bursts (it swells and flies apart in brass
+    shards) with the burst sound already in the set, and when the table places for the player (`placed` with `auto`)
+    before the board's clock got there, it bursts then. People and AI players alike. *Timing:* from the platform's
+    turn timer, `remainingMs(info, "turn")` (the rules' `ctx.setTimer`, deadline in host time); the browser's clock
+    only interpolates between the table's messages, for drawing; views carry only `turnMs` (public, from the setting)
+    and draw nothing random. Tests: the board test keeps the gauge 6 px from every plate and badge (its own and the
+    next), the valves, the rim, the status box and the ornaments, for plates 240 to 300 px wide in every layout of 2,
+    4, 6 and 8; the browser check plays 8 seats of people with 5 s per turn nobody uses: at every seat (the rotated
+    ones at the top and sides too) the gauge shows only after 2 s (the needle at least 40 % round when it first shows),
+    clear of plates, badges, cells and the status box, shakes in the last second and bursts with the sound; and never
+    shows in the game without a time limit.
+- **E-096 · 2026-12-13 · Klaus** — **Copper Pipes: which character wins most at the same level.** Klaus asked for
+  enough simulated games over 2, 4 and 8 players, seat rotations, both ways to win and the Boiler on and off to see it,
+  the results kept in the repository, and no retuning without asking. *Implementation (Claude):*
+  `scripts/pipes-characters.ts` (`npm run sim:characters`) runs the simulation tool (E-087, now with `--no-boiler` and
+  `--hand 2`) over that matrix in parallel jobs, the four characters at one level around the table, turned a seat every
+  game (two alternating line-ups at 2 players so every pair meets). 108,000 games (3000 per line), no problem in any;
+  the whole table with 95 % intervals is `docs/copper-pipes-characters.md`. In short: in the default game (Longest
+  pipe, Boiler on) **Long-pipe is the strongest** at every level and size (Hard 64.2 % at 2 players, par 50; 29.1 % at
+  4, par 25; 14.3 % at 8, par 12.5) and **the Boiler-runner the weakest** (Hard 38.8, 20.7 and 12.2 %; Normal 43.6,
+  18.4 and 9.9 %, 79 % of par, the lowest anywhere); Cautious and Saboteur near par. Without the Boiler the order turns:
+  Long-pipe a little under par (Hard 46.1 % at 2, 22.0 % at 4), Saboteur a little over (54.7 and 27.6 %). In Last front
+  running they are level within about 3 points, except Normal's Long-pipe ahead at 4 and 8 players (28.9 and 16.7 %).
+  Clearly weak or dominant? Not overwhelming either way (79 % to 128 % of par), but Long-pipe is clearly ahead and the
+  Boiler-runner clearly behind in the default game. Nothing was retuned; the place to start, if Klaus wants it, is the
+  Boiler-runner's `boiler` and `seal` weights (it seals early with a short pipe while doubling pays a long one).
+- **E-097 · 2026-12-13 · Klaus** — **Copper Pipes: the board's Awards and Results button in brass.** Klaus: the plain
+  yellow pill over the frame's ornament looks out of place on the steampunk board; a themed button, with Higgsfield
+  art (pre-approved). Binding: only in Copper Pipes, otherwise drop it; no games-service change. *Implementation
+  (Claude):* a riveted, hammered brass plate made with Higgsfield (GPT Image 2.6, one image, about one credit; no
+  text in it), cut out and saved as `assets/button.webp` (480 × 142, 19 KB), drawn as the button's `border-image` so
+  the rivets keep their shape at any width, with a light wash behind the dark text. **A platform override, touching no
+  other game:** the platform's `#stats-button` and `#result-button` sit outside the game's board and a game's stylesheet
+  stays in the page after the game (`useStyles`), so every rule is scoped `body:has(.cp-root[data-copper-pipes])`, the
+  root of Copper Pipes' own board; the platform empties the game layer when another game or the lobby comes, and the
+  Game Viewer mounts no board. The image's URL is set on `body` by the board's `mount` (through `assetUrl`, so remote
+  boards get it too) and removed in `destroy`. Only looks change (border, background, font, colour, shadow); the place
+  in the corner, the size, the label, the focus outline and the click are the platform's. A reload on the last screen
+  shows the results, as before; a remote board shows the brass button as the table's does. Browser check: the button
+  in brass on Copper Pipes' last screen with the text at 4.5:1 or more against the brass as drawn, then Done, Liar's
+  Dice started from the lobby, and the button's computed border, background, colour, font and shadow equal to the
+  platform's own as measured before Copper Pipes was chosen. extra-games has no `docs/platform-overrides.md`; this
+  record is the override's note.
+- **E-098 · 2026-12-13 · Klaus** — **Copper Pipes: choosing who starts.** Klaus has started every game so far, as the
+  only person among AI players. His decisions, binding: a starter phase in which the board's status box says how the
+  first player is chosen, **Random** by default, or **a tap on a seat plate** picks that player; **Start** on the board
+  begins; with Random a light show on the plates (fast, slowing after about a second, stopping on the player drawn
+  within another second, in the players' colours, a tick and a chime); the choice is the rules' (`ctx.random()` at
+  Start) and every screen shows the same show; **the phones get no Start and no choice**: the board only; **AI players
+  alone don't wait**: the draw starts at once with the same show; **with teams the choice is a player** (and so their
+  team), and Random draws among all players. *Implementation (Claude):*
+  - *How the board acts without a move:* the board can send intents for the people at the table (`boardIntents`,
+    `ctx.act`), but an intent counts as that player's move in the platform's statistics (time per move, E-094), which
+    must not see this phase. So the board **fires timers early** instead (`skipTimers`, `ctx.skipTimer`, allowed on a
+    board with board control): the rules set a timer `start` and one `pick<seat>` per player in the starter phase; a
+    tap on a plate fires that seat's pick timer (it picks the player, a second tap goes back to Random, and the timer is
+    set again), Start fires `start`. Timer steps are no one's moves, and the first move's time runs from Start (a test
+    reads it from the platform's statistics: 3.0 s after 4 minutes of choosing). The manifest lists the nine timers.
+  - *The state:* `phase` "starter" before "playing"; `starter: { pick, draw }`, the draw `{ seat, seed, random }` set
+    at Start: the first player (`ctx.randomInt` over the players in playing order, or the pick) and a seed, also from
+    `ctx.randomInt`. The board's light show is a pure function of the seed and the table (a small seeded stream in
+    `board.js`), about 20 lights over 2 s, its last one on the drawn player; views draw nothing random. Play goes on
+    in playing order from the first player; the turn timer starts at Start. A placement in the starter phase is refused
+    ("The game has not begun: choose who starts and press Start on the board") and changes nothing; AI players answer
+    nothing then.
+  - *Nobody presses Start:* the `start` timer runs out after **5 minutes** and the table draws (the pick, if one was
+    tapped). *AI players alone:* the draw is made in `setup`, the game begins at once, and the board shows the same
+    light show when it first sees the game (it holds AI moves until it has, through `whenIdle`). *The last person
+    exchanged for an AI player during the starter phase:* the game begins at once, as with AI players alone, with the
+    pick if one was tapped, else a random draw. A person exchanged for another person changes nothing.
+  - *The board:* the status box (larger while choosing: up to 240 px, grown downwards; the board test keeps it clear
+    like the usual box) reads "Who starts?", "Random draw · or tap a player's plate to choose" or "Ann starts · tap the
+    plate again for Random, or another player's", with a brass **Start** button ("Start: draw who starts", "Start with
+    Ann"); the picked plate's badge is **Starts**. Plates take taps only in this phase and only on a board with board
+    control; elsewhere it says "chosen on the table's board". The phones say "Who starts?" and what the table has
+    chosen so far. The Game Viewer describes the steps ("Ann picked to start", "Ann starts (drawn at random)").
+  - *Tests:* `tests/copper-pipes-starter.test.ts`: waiting with people at the table (no move, no AI move, a refused
+    placement leaves the state as it was), a pick and a second tap, Start with the pick, Random from the game's random
+    numbers (the same seed the same player and show; every seat comes up), teams, AI players alone, nobody pressing
+    Start, the last person exchanged for an AI player (with and without a pick), the statistics, replay. The browser
+    check taps Jo's plate (Jo is not first in playing order), presses Start and sees Jo place first, and in the
+    8-player game leaves Random, presses Start and checks the show lights at least 8 plates and ends on the plate of the
+    player whose phone gets the first turn.

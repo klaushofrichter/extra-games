@@ -27,6 +27,18 @@ Checks on the way:
     and Whole board have a translucent dark background.
   Teams (E-092; the game is played in teams of two): both partners' badges carry the same team mark, each phone names
   its partner, and the partner's pipe is drawn dashed on the phone's map.
+  Klaus's third round (E-094, E-095):
+  - the status box clears the frame's corner ornament (it starts at least 170 px from the board's left);
+  - one finger moves the phone's map; a drag is no tap, and a tap moves nothing: it switches the whole board and the
+    close-up, which centres the front's cell again; a tap with a small jitter is still a tap; no Whole board or
+    Refocus button;
+  - Klaus plays in a colour he chose in the lobby (not his seat's): the phone's preview route, his pipe and his valve
+    on the board are drawn in it;
+  - at the end the ranking shows below the status box, a line per side with names and points, clear of the hexes,
+    plates, badges and the status box.
+  The second part (`--gauge`, also run by default after the game) plays a short game with 8 seats and a time per turn
+  of 5 s: the pressure gauge is absent with no limit, appears beside the plate on turn only after 2 s, shakes in the
+  last second and bursts when the time is up; screenshots at 2, 4 and 8 players of the ranking.
   E2E_PHONE_BROWSER=webkit runs the phones in WebKit (Safari's engine) instead of Chromium, where it is installed
   (`python -m playwright install webkit`); the two-finger pan then goes in as pointer events, as CDP is Chromium's.
 
@@ -42,7 +54,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 from common import errors, start_table, watch, wait  # noqa: E402
 from game_check import TableCheck, layout_check  # noqa: E402
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
+OUT = next((x for x in sys.argv[1:] if not x.startswith("--")), "e2e-out")
 os.makedirs(OUT, exist_ok=True)
 PORT = int(os.environ.get("PORT", "8130"))
 BASE = f"http://127.0.0.1:{PORT}"
@@ -76,12 +88,129 @@ MAP = """() => {
   const box = document.querySelector('.cpd-mapbox'), r = box.getBoundingClientRect(), cs = getComputedStyle(box);
   const me = document.querySelector('.cpd-front.me'), m = me && me.getBoundingClientRect();
   const frame = getComputedStyle(box, '::after');
-  const btn = getComputedStyle(document.querySelector('.cpd-zoom'));
+  const hint = getComputedStyle(document.querySelector('.cpd-hint'));
   return { overflow: cs.overflow, radius: parseFloat(cs.borderTopLeftRadius), frameOnTop: frame.content !== 'none' && frame.zIndex === '1',
     off: m ? Math.hypot(m.left + m.width / 2 - (r.left + r.width / 2), m.top + m.height / 2 - (r.top + r.height / 2)) / r.width : null,
-    button: btn.backgroundColor };
+    hint: hint.backgroundColor, buttons: box.querySelectorAll('button').length };
+}"""
+
+# The ranking at the end (E-094): its box, and anything it comes within 6 px of.
+RANKING = """() => {
+  const k = document.querySelector('.cp-rank');
+  if (!k || k.hidden) return { shown: false };
+  const s = k.getBoundingClientRect(), out = [];
+  const near = (r, what) => { const g = Math.hypot(Math.max(r.left - s.right, s.left - r.right, 0), Math.max(r.top - s.bottom, s.top - r.bottom, 0));
+    if (g < 6) out.push(`${what} ${Math.round(g)} px from the ranking`); };
+  document.querySelectorAll('.cp-root .kit-plate').forEach((e) => near(e.getBoundingClientRect(), 'a plate'));
+  document.querySelectorAll('.cp-badge').forEach((e) => near(e.getBoundingClientRect(), 'a badge'));
+  document.querySelectorAll('.cp-valve').forEach((e) => near(e.getBoundingClientRect(), 'a valve'));
+  document.querySelectorAll('.cp-cell').forEach((e) => near(e.getBoundingClientRect(), 'a cell of the board'));
+  near(document.querySelector('.cp-status').getBoundingClientRect(), 'the status box');
+  const lines = [...k.querySelectorAll('li')].map((li) => ({ text: li.textContent.trim(), fits: li.querySelector('.cp-who').scrollWidth <= li.querySelector('.cp-who').clientWidth + 1 }));
+  return { shown: true, box: [s.left, s.top, s.right, s.bottom].map(Math.round), lines, problems: out };
 }"""
 SCALE = float(os.environ.get("E2E_BOARD_SCALE", "1"))
+
+
+BUTTON_STYLE = """() => { const b = document.getElementById('stats-button'), cs = getComputedStyle(b);
+  return { borderImage: cs.borderImageSource, background: cs.backgroundImage + ' ' + cs.backgroundColor, color: cs.color, font: cs.fontFamily,
+    border: cs.borderTopWidth + ' ' + cs.borderTopStyle, shadow: cs.boxShadow, radius: cs.borderTopLeftRadius, className: b.className, text: b.textContent }; }"""
+
+
+def png_pixels(path):
+    """A PNG screenshot's pixels as rows of (r, g, b): a small decoder (8-bit RGB or RGBA, not interlaced), so the
+    check needs nothing beyond the standard library."""
+    import struct, zlib
+    data = open(path, "rb").read()
+    pos, idat, w = 8, b"", 0
+    while pos < len(data):
+        n, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + n]
+        if kind == b"IHDR":
+            w, h, depth, ctype = struct.unpack(">IIBB", body[:10])
+            assert depth == 8 and ctype in (2, 6), f"PNG type {ctype}/{depth}"
+            bpp = 3 if ctype == 2 else 4
+        elif kind == b"IDAT":
+            idat += body
+        pos += 12 + n
+    raw, stride, rows, prev = zlib.decompress(idat), w * bpp, [], bytearray(w * bpp)
+    for y in range(h):
+        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for x in range(stride):
+            a = line[x - bpp] if x >= bpp else 0
+            b, c = prev[x], prev[x - bpp] if x >= bpp else 0
+            if f == 1:
+                line[x] = (line[x] + a) & 255
+            elif f == 2:
+                line[x] = (line[x] + b) & 255
+            elif f == 3:
+                line[x] = (line[x] + (a + b) // 2) & 255
+            elif f == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                line[x] = (line[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        rows.append([tuple(line[x * bpp:x * bpp + 3]) for x in range(w)])
+        prev = line
+    return rows
+
+
+def ink_contrast(png, box, ink=(0x1b, 0x14, 0x07)):
+    """Contrast of dark ink against the button's face as drawn: the median of the face's pixels (the letters are a
+    small part of it), in the middle half of the button's height, inside its plate's rim."""
+    rows = png_pixels(png)
+    x0, y0, x1, y1 = box
+    h = y1 - y0
+    lum = lambda c: sum(k * ((v / 255) / 12.92 if v / 255 <= 0.03928 else ((v / 255 + 0.055) / 1.055) ** 2.4) for k, v in zip((0.2126, 0.7152, 0.0722), c))
+    ls = sorted(lum(rows[y][x]) for y in range(int(y0 + h * 0.25), int(y1 - h * 0.25)) for x in range(int(x0 + 16), int(x1 - 16)))
+    bg = ls[len(ls) // 2]
+    return (bg + 0.05) / (lum(ink) + 0.05)
+
+
+def plate_of(board, name):
+    """The board's seat plate of the player with this name (the platform's plates carry the name)."""
+    return board.locator(".cp-root .kit-plate", has=board.locator(".kit-name", has_text=name)).first
+
+
+LIGHTS = """() => { const r = document.querySelector('.cp-root'); return { lit: r.dataset.lit ?? null,
+  chosen: (document.querySelector('.cp-root .kit-plate.cp-chosen .kit-name') || {}).textContent || null,
+  status: document.querySelector('.cp-what').textContent }; }"""
+
+
+def watch_draw(board, seconds=8):
+    """Follow the light show after Start (E-098): the seats lit, in order, and the name on the plate it ends on."""
+    seq, chosen, end = [], None, time.time() + seconds
+    while time.time() < end:
+        g = board.evaluate(LIGHTS)
+        if g["lit"] is not None and (not seq or seq[-1] != g["lit"]):
+            seq.append(g["lit"])
+        if g["chosen"]:
+            chosen = g["chosen"].strip()
+        if chosen and "places a fitting" in g["status"]:
+            break
+        time.sleep(0.02)
+    return seq, chosen
+
+
+def touch(page, points):
+    """One finger on the phone's map, through the points given ((x, y) in page px), as a phone sends it (CDP touch
+    events; in WebKit, which has no CDP, the pointer events a phone's touch makes)."""
+    if PHONE_BROWSER != "chromium":
+        page.evaluate("""(pts) => {
+          const map = document.querySelector('.cpd-map');
+          const ev = (type, [x, y]) => map.dispatchEvent(new PointerEvent(type, { pointerId: 21, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true }));
+          ev('pointerdown', pts[0]); for (const p of pts.slice(1)) ev('pointermove', p); ev('pointerup', pts[pts.length - 1]);
+        }""", [list(p) for p in points])
+        return
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": points[0][0], "y": points[0][1], "id": 1}]})
+    for x, y in points[1:]:
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y, "id": 1}]})
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    cdp.detach()
+
+
+def map_middle(page):
+    box = page.locator(".cpd-map").bounding_box()
+    return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
 
 
 def safe_turn(d):
@@ -155,7 +284,7 @@ def rules_sheet(d):
     d.locator("[data-rules]").click()
     d.locator(".rules-modal .md h2, .rules-modal .md h3").first.wait_for()
     assert "Copper Pipes" in d.inner_text(".rules-modal .rules-head h2")
-    assert d.locator(".rules-settings tr").count() == 3, "the 3 settings at this table"
+    assert d.locator(".rules-settings tr").count() == 5, "the 5 settings at this table"
     imgs = d.locator(".rules-modal .md img")
     assert imgs.count() == 2, f"{imgs.count()} pictures in the rules"
     for i in range(2):
@@ -185,10 +314,34 @@ def main():
             decks = [phone(phones, "Klaus", 390, 844), phone(phones, "Jo", 320, 568)]
             a("POST", "/ai", {})
             a("POST", "/ai", {})
+            # Klaus picks green in the lobby (his seat's own colour is yellow): everything of his is drawn in green (E-095).
+            klaus = next(p for p in a("GET", "/state")["players"] if p["name"] == "Klaus")
+            a("POST", f"/players/{klaus['id']}/color", {"color": "#7fd18b"})
+            # So does Jo, who will place first (E-098): purple instead of the seat's own.
+            jo = next(p for p in a("GET", "/state")["players"] if p["name"] == "Jo")
+            a("POST", f"/players/{jo['id']}/color", {"color": "#9d6bf0"})
+            # The platform's own look of the end-of-game button, before Copper Pipes is on the board (E-097).
+            platform_button = board.evaluate(BUTTON_STYLE)
             T.start_game(board, "copper-pipes", decks, {"teams": True})
             for d in decks:
                 d.wait_for_selector(".cpd-tray")
             board.wait_for_selector(".cp-root .kit-plate")
+            # Who starts (E-098): the board asks, the phones only say so; nobody can place yet.
+            wait(lambda: "Who starts?" in board.inner_text(".cp-status"), 10, "the board asking who starts")
+            assert "Random draw" in board.inner_text(".cp-status") and board.locator(".cp-start:not([hidden])").count() == 1
+            for d in decks:
+                wait(lambda: "Who starts?" in d.inner_text(".cpd-big"), 10, f"{d.label}'s phone waiting for the start")
+                assert d.locator(".cpd-status.go").count() == 0 and d.locator("button", has_text="Start").count() == 0, "no Start on a phone"
+            time.sleep(0.5)
+            shot(board, "board-who-starts")
+            # A tap on Jo's plate picks Jo (Jo would not start by playing order: Klaus sits first), Start begins with Jo.
+            plate_of(board, "Jo").click()
+            wait(lambda: "Jo" in board.inner_text(".cp-status .cp-how"), 10, "Jo picked")
+            assert plate_of(board, "Jo").locator(".cp-badge.first").count() == 1, "Jo's plate marked to start"
+            shot(board, "board-jo-picked")
+            board.locator(".cp-start").click()
+            wait(lambda: any(d.locator(".cpd-status.go").count() for d in decks), 20, "a first turn")
+            assert decks[1].locator(".cpd-status.go").count() == 1 and decks[0].locator(".cpd-status.go").count() == 0, "Jo places first"
             time.sleep(1.0)
             shot(board, "board-start")
 
@@ -208,8 +361,10 @@ def main():
             assert marks == ["A", "A", "B", "B"], f"team marks: {marks}"
             for d in decks:
                 assert "TEAM WITH" in d.inner_text(".cpd-sub").upper(), d.inner_text(".cpd-sub")
-            # The status box beside the board overlaps nothing (E-091).
+            # The status box beside the board overlaps nothing (E-091), and clears the corner's ornament (E-094).
             assert not board.evaluate(OVERLAPS), board.evaluate(OVERLAPS)
+            left = board.evaluate("document.querySelector('.cp-status').getBoundingClientRect().left")
+            assert left >= 170, f"the status box starts {left} px from the left: on the corner's ornament"
             # Steam rises from every running front's badge.
             for b in board.evaluate(STEAM):
                 assert b["anim"] == "cp-rise" and b["state"] == "running", f"steam on a running badge: {b}"
@@ -255,19 +410,50 @@ def main():
             m = first.evaluate(MAP)
             assert m["overflow"] == "hidden" and m["radius"] >= 12 and m["frameOnTop"], f"the map's frame: {m}"
             assert m["off"] is not None and m["off"] < 0.2, f"the front is in the middle of the map: {m}"
-            assert m["button"].startswith("rgba") and "0.72" in m["button"], f"translucent buttons: {m['button']}"
-            # Two fingers move the map; Refocus brings the front's cell back to the middle.
-            start_view = first.locator(".cpd-mapbox").get_attribute("data-view")
+            assert m["buttons"] == 0, "no Whole board or Refocus button on the map (E-094)"
+            assert m["hint"].startswith("rgba") and "0.72" in m["hint"], f"a translucent hint: {m['hint']}"
+            # Klaus's own route on the map is in the colour he chose, not his seat's yellow (E-095).
+            mine = next(p for p in a("GET", "/state")["players"] if p["name"] == first.label)
+            want = tuple(int(mine["color"][i:i + 2], 16) for i in (1, 3, 5))
+            wait(lambda: first.locator(".cpd-route.mine").count() > 0, 5, "the preview route")
+            route = first.evaluate("(() => { const r = document.querySelector('.cpd-route.mine'); return r ? getComputedStyle(r).stroke : null; })()")
+            if True:
+                assert route == f"rgb({want[0]}, {want[1]}, {want[2]})", f"{first.label}'s preview route is {route}, not their colour {mine['color']}"
+            me_dot = first.evaluate("getComputedStyle(document.querySelector('.cpd-front.me')).fill")
+            assert me_dot == f"rgb({want[0]}, {want[1]}, {want[2]})", f"{first.label}'s front on the map is {me_dot}, not {mine['color']}"
+            print(f"{first.label} plays in {mine['color']}: route {route}, front {me_dot}")
+            view_of = lambda: first.locator(".cpd-mapbox").get_attribute("data-view")
+            whole_of = lambda: first.locator(".cpd-mapbox").get_attribute("data-whole")
+            start_view = view_of()
+            # Two fingers move the map (E-090).
             two_finger_pan(first, 90, -60)
             wait(lambda: first.locator(".cpd-mapbox").get_attribute("data-pinned") == "yes", 5, "the map moved by two fingers")
-            assert first.locator(".cpd-mapbox").get_attribute("data-view") != start_view
-            assert first.locator(".cpd-focus:not([hidden])").count() == 1, "Refocus shows once the map is moved"
+            assert view_of() != start_view and whole_of() == "no", "two fingers move the map, and are no tap"
+            # One finger moves it too (E-094); the drag is no tap: the close-up stays.
+            cx, cy = map_middle(first)
+            moved = view_of()
+            touch(first, [(cx, cy)] + [(cx - 12 * k, cy + 8 * k) for k in range(1, 9)])
+            time.sleep(0.3)
+            assert view_of() != moved, "one finger moves the map"
+            assert whole_of() == "no", "a one-finger drag is no tap"
             shot(first, f"deck-panned-{first.label}")
-            first.locator(".cpd-focus").click()
+            # A tap (with a little jitter, as a finger has) moves nothing and shows the whole board ...
+            panned = view_of()
+            touch(first, [(cx, cy), (cx + 3, cy + 2), (cx + 4, cy + 3)])
+            wait(lambda: whole_of() == "yes", 5, "a tap shows the whole board")
             time.sleep(0.5)
             assert first.locator(".cpd-mapbox").get_attribute("data-pinned") == "no"
-            assert first.locator(".cpd-mapbox").get_attribute("data-view") == start_view, "Refocus centres the front's cell again"
+            shot(first, f"deck-whole-{first.label}")
+            # ... and the next tap the close-up, centred on the front's cell again.
+            touch(first, [(cx, cy)])
+            wait(lambda: whole_of() == "no", 5, "a tap shows the close-up")
+            time.sleep(0.5)
+            assert view_of() == start_view, f"the close-up centres the front's cell again ({view_of()} after {panned}, at first {start_view})"
+            assert first.evaluate(MAP)["off"] < 0.2, "the front in the middle again"
             shot(first, f"deck-refocused-{first.label}")
+            # Without a time per turn there is never a pressure gauge (E-095), however long a turn takes.
+            assert board.locator(".cp-gauge:not([hidden])").count() == 0, "a pressure gauge without a time limit"
+            # Taps elsewhere still work: picking and turning a fitting on the tray (below) and Place.
             st = a("GET", "/state")
             before = board.locator(".cp-tiles > g").count()
             safe_turn(first)
@@ -309,6 +495,17 @@ def main():
             summary = st["summary"]["text"]
             assert "win" in summary, summary
             wait(lambda: board.locator(".cp-badge.won").count() >= 1, 15, "the Winner badge")
+            # The ranking (E-094): a line per team, names and points, clear of everything.
+            wait(lambda: board.evaluate(RANKING)["shown"], 15, "the ranking")
+            rk = board.evaluate(RANKING)
+            assert len(rk["lines"]) == 2 and all(l["fits"] for l in rk["lines"]), f"the ranking's lines: {rk}"
+            assert not rk["problems"], rk["problems"]
+            print("ranking:", rk["lines"])
+            # Klaus's pipe and valve on the board are in his colour (E-095).
+            kc = next(p for p in a("GET", "/state")["players"] if p["name"] == "Klaus")["color"]
+            assert kc == "#7fd18b", f"Klaus's colour: {kc}"
+            colours = board.evaluate("[...document.querySelectorAll('.cp-valve')].map((v) => getComputedStyle(v).getPropertyValue('--c').trim())")
+            assert kc in colours, f"Klaus's valve in {kc}: {colours}"
             # The winning pipes glow, with steam travelling along them, and still do a while later (the final screen).
             wait(lambda: board.locator(".cp-win-line").count() >= 1, 15, "the winning pipe highlighted")
             assert board.locator(".cp-bubble").count() >= 5, "steam along the winning pipe"
@@ -331,6 +528,34 @@ def main():
             shot(board, "board-final")
             for d in decks:
                 shot(d, f"deck-final-{d.label}")
+            # Awards and Results on Copper Pipes' last screen: a brass plate, readable, in the platform's place (E-097).
+            board.wait_for_selector("#stats-button:not([hidden])", timeout=20000)
+            themed = board.evaluate(BUTTON_STYLE)
+            assert "button.webp" in themed["borderImage"], f"the brass button: {themed}"
+            assert themed["text"].startswith("Awards and Results"), themed
+            bb = board.locator("#stats-button").bounding_box()
+            shot(board, "button-themed")
+            board.screenshot(path=os.path.join(OUT, "copper-pipes-button-themed-close.png"), clip={"x": bb["x"] - 30, "y": bb["y"] - 30, "width": bb["width"] + 60, "height": bb["height"] + 60})
+            c = ink_contrast(os.path.join(OUT, "copper-pipes-button-themed.png"), [v * SCALE for v in (bb["x"], bb["y"], bb["x"] + bb["width"], bb["y"] + bb["height"])])
+            print(f"the brass button's text contrast: {c:.1f}:1")
+            assert c >= 4.5, f"the button's text has {c:.1f}:1 against the brass"
+            # The next game is another: its button is the platform's again (the style stays in the page, scoped to
+            # Copper Pipes' own board).
+            board.click("#stats-button")
+            board.click("[data-close-stats]")
+            wait(lambda: not board.locator(".cp-root").count(), 20, "Copper Pipes' board gone")
+            a("POST", "/game/close")  # from the results back to the games, as the lobby's close does
+            board.wait_for_selector("button.tile", timeout=20000)
+            T.start_game(board, "liars-dice", decks)
+            board.wait_for_selector("#game-layer > *", timeout=20000)
+            wait(lambda: a("GET", "/state")["phase"] == "active", 20, "Liar's Dice running")
+            time.sleep(1.5)
+            assert board.locator("[data-copper-pipes]").count() == 0, "Copper Pipes' board still in the page"
+            after = board.evaluate(BUTTON_STYLE)
+            for k in ("borderImage", "background", "color", "font", "border", "shadow", "radius"):
+                assert after[k] == platform_button[k], f"the next game's button differs from the platform's in {k}: {after[k]} / {platform_button[k]}"
+            a("POST", "/game/end")
+            print("the button: brass in Copper Pipes, the platform's again in the next game")
             if phones is not browser:
                 phones.close()
             browser.close()
@@ -342,9 +567,183 @@ def main():
     print(f"ok: Copper Pipes played to the end ({summary}); screenshots in {OUT}")
 
 
+GAUGE = """() => {
+  const g = document.querySelector('.cp-gauge:not(.burst)');
+  const needle = g && g.querySelector('.cp-g-needle');
+  const m = needle && /rotate\\(([-\\d.]+)\\)/.exec(needle.getAttribute('transform') || '');
+  const r = g && g.getBoundingClientRect();
+  const out = [];
+  if (g && !g.hidden && getComputedStyle(g).opacity > 0.5) {
+    const near = (q, what) => { const d = Math.hypot(Math.max(q.left - r.right, r.left - q.right, 0), Math.max(q.top - r.bottom, r.top - q.bottom, 0)); if (d < 4) out.push(`${what} ${Math.round(d)} px from the gauge`); };
+    document.querySelectorAll('.cp-root .kit-plate').forEach((e) => near(e.getBoundingClientRect(), 'a plate'));
+    document.querySelectorAll('.cp-badge').forEach((e) => near(e.getBoundingClientRect(), 'a badge'));
+    document.querySelectorAll('.cp-cell').forEach((e) => near(e.getBoundingClientRect(), 'a cell'));
+    near(document.querySelector('.cp-status').getBoundingClientRect(), 'the status box');
+  }
+  return { visible: !!g && !g.hidden && getComputedStyle(g).opacity > 0.05, opaque: !!g && !g.hidden && getComputedStyle(g).opacity > 0.9,
+    seat: g ? g.dataset.seat : null, angle: m ? Number(m[1]) : null, shake: !!g && g.classList.contains('shake'),
+    bursts: document.querySelectorAll('.cp-gauge.burst').length, box: r ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null, problems: out };
+}"""
+
+
+def gauge_part():
+    """Eight seats, all people, a time per turn of 5 s (E-095). For the first rounds nobody moves: at every seat the
+    gauge must stay away for 2 s, then show beside the plate on turn (the rotated ones at the top and sides too), clear
+    of plates, badges, cells and the status box, shake in the last second and burst when the table places for the
+    player. Then the phones play the game out and the board shows the ranking for eight. Then a two-player game (one
+    phone, one AI player) for the ranking at two."""
+    port = PORT + 1
+    base = f"http://127.0.0.1:{port}"
+    G = TableCheck(base, KEY, OUT, "copper-pipes-gauge", layout_check(".cpd .card", skip_svg_parts=True))
+    proc = start_table(port, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="150", PUBLIC_URL=base)
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(**({"executable_path": CHROMIUM} if CHROMIUM else {}))
+            board = browser.new_context(viewport={"width": 1920, "height": 1080}, device_scale_factor=SCALE).new_page()
+            watch(board, "gauge board")
+            board.goto(base + "/board/")
+            board.wait_for_selector("button.tile")
+            G.a("POST", "/layout", {"seats": 8})
+            names = ["Ann", "Ben", "Cleo", "Dev", "Eli", "Fay", "Gus", "Hal"]
+            decks = [G.phone(browser, n, 360, 740) for n in names]
+            G.start_game(board, "copper-pipes", decks, {"turnSeconds": 5})
+            board.wait_for_selector(".cp-root .kit-plate")
+            # Who starts: left on Random, Start plays the light show, which ends on the player the table drew (E-098).
+            wait(lambda: board.locator(".cp-start:not([hidden])").count() == 1, 10, "Start on the board")
+            assert board.locator(".cp-gauge:not([hidden])").count() == 0, "no gauge before the start"
+            board.locator(".cp-start").click()
+            seq, chosen = watch_draw(board)
+            G.shot(board, "drawn")
+            first_phone = next((d for d in decks if d.locator(".cpd-status.go").count()), None)
+            wait(lambda: any(d.locator(".cpd-status.go").count() for d in decks), 10, "the drawn player's turn")
+            first_phone = next(d for d in decks if d.locator(".cpd-status.go").count())
+            print("light show:", seq, "ends on", chosen, "; first to place:", first_phone.label)
+            assert len(seq) >= 8, f"the light show lit {len(seq)} plates"
+            assert chosen == first_phone.label, f"the light show ended on {chosen}, but {first_phone.label} places first"
+            seen, first_angle, shaken, problems_seen = {}, {}, set(), []
+            bursts_before = 0
+            end = time.time() + 75
+            # Nobody moves: every turn runs out. Watch the gauge go round the table.
+            while time.time() < end and len(seen) < 8:
+                g = board.evaluate(GAUGE)
+                if g["visible"] and g["seat"] is not None:
+                    seat = g["seat"]
+                    if seat not in first_angle:
+                        first_angle[seat] = g["angle"]
+                    if g["opaque"] and seat not in seen:
+                        seen[seat] = g["box"]
+                        problems_seen += [f"seat {seat}: {x}" for x in g["problems"]]
+                        G.shot(board, f"seat-{seat}")
+                    if g["shake"] and seat not in shaken:
+                        shaken.add(seat)
+                        if len(shaken) == 1:
+                            G.shot(board, "shaking")
+                if g["bursts"] > bursts_before:
+                    G.shot(board, f"burst-{len(seen)}")
+                bursts_before = g["bursts"]
+                time.sleep(0.05)
+            st = G.a("GET", "/state")
+            print("gauge: first seen at needle angles", first_angle, "shaking at", sorted(shaken))
+            assert len(seen) == 8, f"the gauge showed at {len(seen)} of 8 seats: {seen}"
+            # Not before 2 s of a 5 s turn: the needle (-135° empty, 135° full) shows at least 0.4 of the time used.
+            for seat, ang in first_angle.items():
+                assert ang >= -135 + 270 * 0.38, f"seat {seat}: the gauge showed at {ang}°, before 2 s"
+            assert len(shaken) >= 6, f"the gauge shook in the last second at {sorted(shaken)}"
+            assert not problems_seen, problems_seen
+            sounds = board.evaluate("[...(window.gameTableSounds || []), ...(window.gameTableSoundsDropped || []).map((s) => s.split(':')[0])]")
+            assert sounds.count("burst") >= 6, f"the gauge's burst was heard: {sounds}"
+            # The gauge sits right of its plate as the plate reads (checked through the gauge's turn = the plate's).
+            # Now the phones play it out, quickly; the ranking for eight at the end.
+            end = time.time() + 600
+            while time.time() < end and G.a("GET", "/state")["phase"] != "finished":
+                acted = False
+                for d in decks:
+                    if d.locator(".cpd-status.go").count():
+                        # Place the fitting picked first, at once (the turn may still run out meanwhile: then the
+                        # table has placed for this player, and the phone has moved on).
+                        try:
+                            d.locator(".cpd-place").click(timeout=1500)
+                            acted = True
+                        except Exception:
+                            pass
+                        break
+                if not acted:
+                    time.sleep(0.2)
+            assert G.a("GET", "/state")["phase"] == "finished"
+            try:
+                # People placing at once outrun the board's animations: it shows the last moves after the game ended.
+                wait(lambda: board.evaluate(RANKING)["shown"], 180, "the ranking for eight")
+            except AssertionError:
+                G.shot(board, "no-ranking")
+                print("DEBUG", board.evaluate("(() => { const k = document.querySelector('.cp-rank'); return k ? k.outerHTML.slice(0, 300) + ' | ' + document.querySelectorAll('.cp-root').length : 'none'; })()"))
+                raise
+            rk = board.evaluate(RANKING)
+            assert len(rk["lines"]) == 8 and all(l["fits"] for l in rk["lines"]), rk
+            assert not rk["problems"], rk["problems"]
+            assert board.locator(".cp-gauge:not([hidden]):not(.burst)").count() == 0, "no gauge once the game is over"
+            time.sleep(1.0)
+            G.shot(board, "ranking-8")
+            print("ranking for eight:", [l["text"] for l in rk["lines"]])
+            browser.close()
+    finally:
+        proc.terminate()
+    # Two players: one phone and one AI player, for the ranking at two.
+    port = PORT + 2
+    base = f"http://127.0.0.1:{port}"
+    G = TableCheck(base, KEY, OUT, "copper-pipes-gauge", layout_check(".cpd .card", skip_svg_parts=True))
+    proc = start_table(port, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="150", PUBLIC_URL=base)
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(**({"executable_path": CHROMIUM} if CHROMIUM else {}))
+            board = browser.new_context(viewport={"width": 1920, "height": 1080}, device_scale_factor=SCALE).new_page()
+            watch(board, "two-player board")
+            board.goto(base + "/board/")
+            board.wait_for_selector("button.tile")
+            G.a("POST", "/layout", {"seats": 2})
+            d = G.phone(browser, "Klaus", 390, 844)
+            G.a("POST", "/ai", {})
+            G.start_game(board, "copper-pipes", [d], {"boiler": False})
+            board.wait_for_selector(".cp-root .kit-plate")
+            board.wait_for_selector(".cp-start:not([hidden])")
+            board.locator(".cp-start").click()
+            # Without the Boiler (E-094): no Boiler on the board, the middle a cell, no word of it.
+            assert board.locator(".cp-boiler image").count() == 0 and board.locator(".cp-cell").count() == 61, "no Boiler: 61 cells"
+            assert "Boiler" not in board.inner_text(".cp-status"), board.inner_text(".cp-status")
+            G.shot(board, "no-boiler")
+            end = time.time() + 300
+            phone_words = ""
+            while time.time() < end and G.a("GET", "/state")["phase"] != "finished":
+                if d.locator(".cpd").count():
+                    phone_words += d.inner_text(".cpd") + "\n"
+                if d.locator(".cpd-status.go").count():
+                    try:
+                        d.locator(".cpd-place").click(timeout=3000)
+                    except Exception:
+                        pass  # the phone moved on meanwhile (a new view): look again
+                else:
+                    time.sleep(0.2)
+            wait(lambda: board.evaluate(RANKING)["shown"], 120, "the ranking for two")
+            rk = board.evaluate(RANKING)
+            assert len(rk["lines"]) == 2 and not rk["problems"], rk
+            assert "Boiler" not in board.inner_text(".cp-root"), "a word of the Boiler on the board without one"
+            assert "Boiler" not in phone_words, "a word of the Boiler on the phone without one"
+            time.sleep(1.0)
+            G.shot(board, "ranking-2")
+            G.shot(d, "phone-end-2")
+            browser.close()
+    finally:
+        proc.terminate()
+    if errors or G.problems:
+        print("BROWSER ERRORS:\n" + "\n".join(errors) if errors else "", "\nLAYOUT PROBLEMS:\n" + "\n".join(G.problems) if G.problems else "")
+        sys.exit(1)
+    print("ok: the pressure gauge at every seat of eight, the ranking at two and eight")
+
+
 if __name__ == "__main__":
     try:
-        main()
+        if "--gauge" not in sys.argv:
+            main()
+        gauge_part()
     except Exception as e:
         if os.environ.get("GITHUB_ACTIONS"):
             print(f"::error title=Copper Pipes browser check::{e}")

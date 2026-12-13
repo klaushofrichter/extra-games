@@ -37,7 +37,7 @@ export interface SeatView {
   teams: boolean;
   order: number[];
   turn: number;
-  phase: "playing" | "over";
+  phase: "starter" | "playing" | "over";
   moveNo: number;
   board: Board;
   fronts: Record<number, ViewFront>;
@@ -46,6 +46,10 @@ export interface SeatView {
   pile: number;
   /** A sealed front scores floor(length × factor) + bonus. */
   seal: { factor: number; bonus: number };
+  /** The Boiler is in the middle (E-094; absent in views from before it: on). Off: the middle is an ordinary cell. */
+  boiler?: boolean;
+  /** Fittings in each hand while the pile lasts: 3 or 2 (E-094). */
+  handSize?: number;
   seat: number;
   hand: number[];
   partner?: number | null;
@@ -113,6 +117,8 @@ export function unseen(view: Pick<SeatView, "board" | "hand">): number[] {
 }
 
 interface Pos {
+  /** The Boiler is in the middle. */
+  boiler: boolean;
   board: Board;
   fronts: FrontPos[];
   lens: number[];
@@ -123,7 +129,7 @@ function aliveWith(p: Pos, front: number, m: number, sealOk: boolean): { alive: 
   const f = p.fronts[front];
   const board = [...p.board];
   board[f.cell] = fitting(m, -1);
-  const r = resolve(board, p.fronts, f.cell);
+  const r = resolve(board, p.fronts, f.cell, p.boiler);
   const mv = r.moves.find((x) => x.front === front)!;
   const end = r.fronts[front].status;
   return { alive: end === "running" || (sealOk && end === "sealed"), gain: mv.path.length, end, cell: r.fronts[front].cell };
@@ -158,7 +164,8 @@ export class PipeAgent implements Agent {
     const order = view.order;
     const me = order.indexOf(view.seat);
     const cell = view.fronts[view.seat].cell;
-    const base: Pos = { board: view.board, fronts: order.map((x) => view.fronts[x]), lens: order.map((x) => view.fronts[x].len) };
+    const boiler = view.boiler !== false;
+    const base: Pos = { boiler, board: view.board, fronts: order.map((x) => view.fronts[x]), lens: order.map((x) => view.fronts[x].len) };
     const pool = unseen(view);
     // Every fitting in every position, once per distinct matching.
     const seen = new Map<number, { id: number; rot: number }>();
@@ -169,11 +176,11 @@ export class PipeAgent implements Agent {
     const cands = [...seen.entries()].map(([m, mv]) => {
       const board = [...view.board];
       board[cell] = { id: mv.id, rot: mv.rot, seat: view.seat };
-      const r = resolve(board, base.fronts, cell);
+      const r = resolve(board, base.fronts, cell, boiler);
       const lens = base.lens.map((l, i) => l + (r.moves.find((x) => x.front === i)?.path.length ?? 0));
       const keep = [...view.hand];
       keep.splice(keep.indexOf(mv.id), 1);
-      const value = this.value(view, { board, fronts: r.fronts, lens }, base, me, keep, pool, m);
+      const value = this.value(view, { boiler, board, fronts: r.fronts, lens }, base, me, keep, pool, m);
       return { ...mv, value, ownEnd: r.fronts[me].status };
     });
     // A careless moment (Easy): any move that keeps its own front in play.
@@ -201,7 +208,7 @@ export class PipeAgent implements Agent {
     const c = this.character;
     const myTeam = view.team[view.seat];
     const live = p.fronts.filter((f) => f.status === "running").length;
-    const empty = p.board.filter((x, i) => !x && i !== BOILER).length;
+    const empty = p.board.filter((x, i) => !x && (i !== BOILER || !p.boiler)).length;
     // About how much longer a front that can keep moving will get.
     const horizon = Math.max(2, Math.min(12, (0.6 * empty) / Math.max(1, live)));
     const sealed = (len: number) => len + (Math.floor(len * view.seal.factor) + view.seal.bonus - len) * c.seal;
@@ -225,7 +232,7 @@ export class PipeAgent implements Agent {
         else if (f.status === "sealed") v = sealed(len);
         else {
           const ch = i === me && this.level.lookahead ? null : this.chance(view, p, i, x, i === me ? keep : null, pool, true);
-          v = i === me && this.level.lookahead ? this.lookahead(view, p, i, keep, pool, horizon) : this.runningValue(view, len, ch!, f.cell, horizon);
+          v = i === me && this.level.lookahead ? this.lookahead(view, p, i, keep, pool, horizon) : this.runningValue(view, len, ch!, f.cell, horizon, p.boiler);
           v -= isRim(f.cell) ? c.rim : 0;
         }
         if (i === me) v += (p.lens[i] - before.lens[i]) * c.gain;
@@ -250,9 +257,11 @@ export class PipeAgent implements Agent {
    * A running front's worth: its length plus what it may still gain (its chance to keep moving times the pipes left
    * per front), and the chance it ends in the Boiler (higher the closer it is, by character) times what sealing adds.
    */
-  runningValue(view: SeatView, len: number, chance: number, cell: number, horizon: number): number {
+  runningValue(view: SeatView, len: number, chance: number, cell: number, horizon: number, boiler = true): number {
     const c = this.character;
     const grow = len + chance * c.future * horizon;
+    // Without a Boiler (E-094) nothing seals: a front is worth what it has and may still lay.
+    if (!boiler) return grow;
     const pSeal = Math.min(0.95, (SEAL_CHANCE[distance(cell)] ?? 0) * c.boiler * (0.5 + 0.5 * chance));
     return grow + pSeal * (Math.floor(grow * view.seal.factor) + view.seal.bonus - grow);
   }
@@ -265,7 +274,7 @@ export class PipeAgent implements Agent {
       if (keep.some((id) => safe[kindOf(id)])) return 1;
       return view.pile > 0 ? 1 - stuckChance(safe, pool, 1) : 0;
     }
-    return 1 - stuckChance(safe, pool, view.handCounts[seat] ?? 3);
+    return 1 - stuckChance(safe, pool, view.handCounts[seat] ?? view.handSize ?? 3);
   }
 
   /**
@@ -281,9 +290,9 @@ export class PipeAgent implements Agent {
       const f = p.fronts[i];
       const board = [...p.board];
       board[f.cell] = fitting(m, -1);
-      const r = resolve(board, p.fronts, f.cell);
+      const r = resolve(board, p.fronts, f.cell, p.boiler);
       if (r.fronts[i].status !== "running") return 0;
-      const next: Pos = { board, fronts: r.fronts, lens: p.lens };
+      const next: Pos = { boiler: p.boiler, board, fronts: r.fronts, lens: p.lens };
       const safe = kindSafety(next, i, false);
       const ok = pool.reduce((a, n, k) => a + (safe[k] ? n : 0), 0);
       return 0.5 + 0.5 * (ok / total);
@@ -331,7 +340,7 @@ export class PipeAgent implements Agent {
       if (o.end === "burst") return l - Math.floor(l / 2);
       if (o.end === "vented") return l;
       if (o.end === "sealed") return sealed(l);
-      return this.runningValue(view, l, 0.75, o.cell, horizon) - (isRim(o.cell) ? c.rim : 0);
+      return this.runningValue(view, l, 0.75, o.cell, horizon, p.boiler) - (isRim(o.cell) ? c.rim : 0);
     };
     const byM = Array.from({ length: KINDS }, (_, m) => outcome(m));
     const kindBest = ROTATED.map((rots) => Math.max(...rots.map((m) => byM[m])));

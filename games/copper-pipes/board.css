@@ -104,3 +104,63 @@
   .cp-puff circle, .cp-star { animation-duration: .01s; }
   .cp-needle { transition: none; }
 }
+
+/* The ranking at the end (E-094): below the status box, left of the hex board; names and points only. */
+.cp-rank { position: absolute; z-index: 5; box-sizing: border-box; overflow: hidden; padding: 12px 18px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(48, 32, 16, .92), rgba(20, 13, 8, .92)); box-shadow: 0 0 0 2px #a77a36, 0 10px 24px rgba(0, 0, 0, .6);
+  color: #f6e3bd; font: 600 20px Georgia, "Times New Roman", serif; transform-origin: 50% 50%; }
+.cp-rank > b { display: block; font: 600 14px system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #e2c48b; margin-bottom: 4px; }
+.cp-rank ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cp-rank li { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 8px; height: 28px; white-space: nowrap; }
+.cp-rank li.won { color: #ffd23f; }
+.cp-rank .cp-who { overflow: hidden; text-overflow: ellipsis; }
+.cp-rank .cp-pts { font: 700 18px system-ui, sans-serif; }
+.cp-rank .cp-place { font: 600 16px system-ui, sans-serif; color: #c9a56a; }
+.cp-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); margin-right: 6px; box-shadow: 0 0 0 2px rgba(0, 0, 0, .45); vertical-align: 1px; }
+
+/* The pressure gauge (E-095): beside the plate of the player on turn, with a time per turn; fades in after 2 s, shakes in
+   the last second and bursts when the time is up. */
+.cp-gauge { position: absolute; z-index: 6; pointer-events: none; opacity: 0; transition: opacity .5s ease; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .6)); }
+.cp-gauge.shown { opacity: 1; }
+.cp-gauge svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.cp-gauge.shake .cp-g-body { animation: cp-shake .09s linear infinite; }
+@keyframes cp-shake { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(1.6px, -1px) rotate(2deg); } 50% { transform: translate(-1.4px, 1.2px) rotate(-2deg); } 75% { transform: translate(1px, 1.4px) rotate(1deg); } 100% { transform: translate(0, 0) rotate(0); } }
+.cp-g-shards path { opacity: 0; }
+.cp-gauge.burst { opacity: 1; }
+.cp-gauge.burst .cp-g-body { animation: cp-gburst .7s ease-out forwards; transform-origin: center; }
+@keyframes cp-gburst { 0% { transform: scale(1); opacity: 1; } 30% { transform: scale(1.35); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+.cp-gauge.burst .cp-g-shards path { animation: cp-shard .8s ease-out forwards; }
+@keyframes cp-shard { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(200deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .cp-gauge.shake .cp-g-body { animation: none; }
+  .cp-gauge.burst .cp-g-body, .cp-gauge.burst .cp-g-shards path { animation-duration: .01s; }
+}
+
+/* The platform's "Awards and Results ›" and "Show result ›" buttons on Copper Pipes' last screen (E-097): a riveted
+   brass plate (Higgsfield art, assets/button.webp) instead of the plain yellow pill. Only while Copper Pipes' own board
+   is in the page (its root carries data-copper-pipes; the platform empties the game layer when another game or the
+   lobby comes), so no other game's button changes, though this stylesheet stays in the page. Only the looks change:
+   the platform keeps the place, size, label, focus outline and what a tap does. The text is dark ink on brass lightened
+   behind it, at least 4.5:1 (the browser check measures it). */
+body:has(.cp-root[data-copper-pipes]) :is(#stats-button, #result-button) {
+  /* The plate's riveted rim as a border image (rivets keep their shape at any width); its hammered face behind a
+     light wash, under the text. */
+  border: 12px solid transparent; border-image: var(--cp-button) 40 / 12px stretch; border-radius: 6px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(255, 240, 204, .5), rgba(255, 234, 182, .36) 75%), var(--cp-button) center / 130% 160% no-repeat;
+  padding: 0.35em 1.1em; color: #1b1407; font-family: Georgia, "Times New Roman", serif; font-weight: 700; letter-spacing: .02em;
+  text-shadow: 0 1px 0 rgba(255, 240, 200, .6); box-shadow: 0 8px 20px rgba(0, 0, 0, .6);
+}
+body:has(.cp-root[data-copper-pipes]) :is(#stats-button, #result-button):hover { background: radial-gradient(ellipse at 50% 50%, rgba(255, 246, 220, .62), rgba(255, 238, 192, .48) 75%), var(--cp-button) center / 130% 160% no-repeat; }
+
+/* Who starts (E-098): the status box says how the first player is chosen and carries Start; a tap on a plate picks. */
+.cp-status.starter { pointer-events: auto; }
+.cp-status .cp-how b { color: #ffe9b0; font-weight: 700; }
+.cp-start { justify-self: start; margin-top: 4px; min-height: 44px; padding: 6px 22px; border-radius: 10px; cursor: pointer;
+  font: 700 18px Georgia, "Times New Roman", serif; color: #1b1407; border: 2px solid #6d4517;
+  background: linear-gradient(180deg, #f3d28b, #c9963f 55%, #a8752f); box-shadow: inset 0 1px 0 rgba(255, 245, 215, .8), 0 4px 10px rgba(0, 0, 0, .5); }
+.cp-start:active { transform: scale(.97); }
+.cp-root.cp-choosing .kit-plate { pointer-events: auto; cursor: pointer; }
+.cp-badge.first { background: #ffd23f; }
+/* The light show: the plate lit now glows in its player's colour; the one drawn keeps a gold frame for a moment. */
+.cp-root .kit-plate.cp-lit { box-shadow: 0 0 0 5px var(--seat), 0 0 46px var(--seat), 0 0 90px var(--seat); filter: brightness(1.25); transition: none; }
+.cp-root .kit-plate.cp-chosen { border: 5px solid #ffd23f; }

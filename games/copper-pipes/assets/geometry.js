@@ -75,7 +75,30 @@ export function inletXY(cell, side, R) {
  * the reader of the board's front sees it; for each facing (info.rotation) its middle on the 1920 × 1080 board, turned
  * with the board. A test keeps it off every plate, badge, valve, the board and the platform's corner buttons.
  */
-export const STATUS = { w: 400, h: 156, at: { 0: [320, 250], 180: [1600, 830], 90: [1497, 372], "-90": [423, 708] } };
+export const STATUS = { w: 400, h: 156, at: { 0: [374, 250], 180: [1546, 830], 90: [1497, 372], "-90": [423, 708] } };
+/**
+ * While the table chooses who starts (E-098) the status box is larger (it carries the choice and Start): as high as
+ * `h`, grown downwards as it reads where there is room (the ranking is not shown then). The same test keeps it clear.
+ */
+export const STATUS_STARTER = { w: 400, h: 240, at: { 0: [374, 292], 180: [1546, 788], 90: [1539, 372], "-90": [381, 708] } };
+/**
+ * The ranking at the end (E-094): below the status box, in the free space left of the hex board (facing south; the
+ * mirrored place facing north, and beside the status box for a board turned east or west), names and points only.
+ * Up to `h` high for eight lines. A test keeps it off every plate, badge, valve, the board, the buttons, the status
+ * box and the plate's ornaments.
+ */
+export const RANK = { w: 340, h: 300, at: { 0: [344, 496], 180: [1576, 584], 90: [1577, 750], "-90": [343, 330] } };
+/**
+ * The time-limit pressure gauge (E-095): a circle of radius `r` to the right of the plate of the player on turn, as
+ * that plate reads, `gap` px beyond its right end and `up` px towards the board from its middle.
+ */
+export const GAUGE = { r: 24, gap: 6, up: 38 };
+/** Where the gauge's middle is on the board, for a plate at { x, y, rot } that is `w` px wide. */
+export function gaugeXY(at, w) {
+  const lx = w / 2 + GAUGE.gap + GAUGE.r, ly = -GAUGE.up;
+  const a = (at.rot * Math.PI) / 180;
+  return [at.x + lx * Math.cos(a) - ly * Math.sin(a), at.y + lx * Math.sin(a) + ly * Math.cos(a)];
+}
 /** The hexagon's outline (pointy-top). */
 export function hexPoints(R, cx = 0, cy = 0) {
   return Array.from({ length: 6 }, (_, i) => {
@@ -135,3 +158,8 @@ export function fittingSVG(m, R, { plate = true, glow = {}, cls = "", fill = "" 
   }
   return s + "</g>";
 }
+
+/** "Ann", "Ann and Bob", "Ann, Bob and Cleo" (as the rules' summary words it with the SDK's list). */
+export const listOf = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+/** Who won, as the board says it: "Bob (AI) wins", "Bob and Alice win", "Bob, Alice and Mike win" (E-094). */
+export const winnersText = (names) => (names.length ? `${listOf(names)} ${names.length === 1 ? "wins" : "win"}` : "Game over");

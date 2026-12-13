@@ -1,33 +1,42 @@
 # Copper Pipes
 
-Lead your steam front through the copper pipes you and the others lay, and make your pipe the longest: reach the Boiler in the middle to double it.
+Lead your steam front through the copper pipes you and the others lay, and make your pipe the longest.
 
-![Copper pipes on an iron board, steam in four colours flowing to the brass Boiler](assets/cover.webp)
+![Copper pipes on an iron board, steam in four colours flowing through them](assets/cover.webp)
 
 ## In short
 
 - Place a fitting from your phone on the cell your front faces, turned as you like, then draw one.
-- Every front at that cell follows the pipes: it waits at an empty cell, vents at the rim, bursts against another front, or reaches the Boiler.
-- Your score is your pipe's length: doubled in the Boiler, half lost in a burst.
+- Every front at that cell follows the pipes: it waits at an empty cell, vents at the rim, or bursts against another front.
+- Your score is your pipe's length; half is lost in a burst. The highest score wins, and a tie shares the win.
 
 ![A fitting placed: the front follows the pipes to the next empty cell](assets/how-to-play.svg)
 
 ## The board and the fittings
 
-The board is a hex grid of 61 cells. The **Boiler** sits in the middle; every player's steam front starts at an inlet valve on the rim, facing in. A **fitting** joins the six sides of a cell in three pipes; where two pipes cross, one bridges the other. There are 60 fittings, one for every open cell. You hold three, on your phone only: nobody else sees them.
+The board is a hex grid of 61 cells; every player's steam front starts at an inlet valve on the rim, facing in. A **fitting** joins the six sides of a cell in three pipes; where two pipes cross, one bridges the other. There are 60 fittings. You hold three (or two, with **Fittings in each hand** set to 2), on your phone only: nobody else sees them.
+
+## Who starts
+
+Before the first fitting the board asks who starts. It is a **random draw** unless someone at the table taps a player's plate on the board (tap it again for the draw again); **Start** on the board begins. With the draw, the plates light up one after another, slower and slower, and stop on the player who starts. Play then goes round the table from them. With teams you pick a player, and so their team. If nobody presses Start, the table draws after five minutes; AI players alone begin at once.
 
 ## Your turn
 
-1. Tap a fitting on the tray to pick it; tap it again, swipe across it or use the arrows to turn it. Your phone shows it on your cell, where your steam would go and how it would end. **Whole board** shows all of it.
+1. Tap a fitting on the tray to pick it; tap it again, swipe across it or use the arrows to turn it. Your phone shows it on your cell, where your steam would go (in your colour) and how it would end.
 2. **Place** puts it on the board. Your front, and every other front facing the same cell, follows the pipes.
-3. You draw a fitting from the pile. When the pile is empty, hands shrink; a player with no fitting left misses their turns.
+3. You draw a fitting from the pile. When the pile is empty, hands shrink: you may hold two or one until a front goes out, its fittings go back to the pile, and everyone still in play draws up again. A player with no fitting left misses their turns.
+
+The map on your phone: drag it with one finger or two to look around. Tap it to see the whole board; tap again for the close-up, centred on your front again.
 
 A front stops:
 
 - at an **empty cell**: it waits there for the next fitting placed on that cell, by anyone;
 - at the **rim**: it vents and is out;
-- against **another front**: two fronts in the same pipe from both ends, or meeting at the same side, **burst**: both are out;
-- in the **Boiler**: it is sealed and out of play, safely.
+- against **another front**: two fronts in the same pipe from both ends, or meeting at the same side, **burst**: both are out.
+
+## The middle
+
+**Boiler in the middle (doubles a pipe that reaches it)**: on, as usual, a brass Boiler fills the middle cell. A front that runs into it is sealed: out of play, safely, and its pipe counts double. Off: the middle is a cell like any other, and nothing doubles a pipe.
 
 ## How to win
 
@@ -35,10 +44,12 @@ The setting **How to win** chooses:
 
 | Choice | Who wins |
 |---|---|
-| Longest pipe (points) | Your score is the number of pipes your steam passed through. In the Boiler it counts double; in a burst you lose half (rounded down); venting keeps it. The game ends when no front is running (or nobody running holds a fitting). The highest score wins; on a tie, whoever stayed in play longer. |
-| Last front running | The last front still on the board wins. The rim, a burst and the Boiler all take a front out. If the last fronts go out in the same move, they share the win. |
+| Longest pipe (points) | Your score is the number of pipes your steam passed through; in a burst you lose half (rounded down); venting keeps it. The game ends when no front is running (or nobody running holds a fitting). The highest score wins; everyone who shares it wins too. |
+| Last front running | The last front still on the board wins. The rim and a burst take a front out (and the middle's Boiler, when it is on). If the last fronts go out in the same move, they share the win. |
 
-With one player, the game is always for points: how long a pipe can you lay before it vents, bursts or reaches the Boiler?
+At the end the board shows the ranking beside the board: names and points (in *Last front running*, how long each front lasted).
+
+With one player, the game is always for points: how long a pipe can you lay before it vents or bursts?
 
 ## Teams
 
@@ -46,8 +57,8 @@ With one player, the game is always for points: how long a pipe can you lay befo
 
 ## Time
 
-**Seconds per turn (0 = no limit)**: when the time runs out, the table places a fitting for you, as a careful AI player would.
+**Seconds per turn (0 = no limit)**: when the time runs out, the table places a fitting for you, as a careful AI player would. After 2 seconds a pressure gauge rises beside the plate of the player on turn; its needle shows the time used, it shakes in the last second, and it bursts when the time is up.
 
 ## AI players
 
-Each AI player has a **Character** (Cautious, Long-pipe, Boiler-runner, Saboteur) and a **Level** (Easy, Normal, Hard). They see only what their seat may see: the board and their own three fittings.
+Each AI player has a **Character** (Cautious, Long-pipe, Boiler-runner, Saboteur) and a **Level** (Easy, Normal, Hard). At the same level none is far ahead; in *Longest pipe* with the Boiler the Long-pipe character wins most and the Boiler-runner least. They see only what their seat may see: the board and their own three fittings.

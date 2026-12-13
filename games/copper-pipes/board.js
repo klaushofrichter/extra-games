@@ -5,19 +5,38 @@
 // glowing puff of steam in its player's colour, and vents with a whistle, bursts, or is sealed in the Boiler (the
 // gauge swings). The board's geometry stays as the table sees it (each inlet sits by its player); words turn to the
 // board's front. Reduced motion (the browser's setting) shortens every animation to a moment.
-import { esc, playerColor, seatPlates, useStyles } from "/shared/board-kit.js";
-import { BOILER, CELLS, cellXY, fittingSVG, hexPoints, inletXY, matchingFor, portXY, routePath, STATUS, VALVE } from "/games/copper-pipes/assets/geometry.js";
+import { esc, playerColor, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
+import { BOILER, CELLS, cellXY, fittingSVG, GAUGE, gaugeXY, hexPoints, inletXY, matchingFor, portXY, RANK, routePath, STATUS, STATUS_STARTER, VALVE, winnersText } from "/games/copper-pipes/assets/geometry.js";
 import { cue, loadSounds } from "/games/copper-pipes/assets/sounds.js";
 
 const CX = 960, CY = 540, R = 52;
 const ENDS = { vented: "vented", burst: "burst", sealed: "in the Boiler", running: "" };
 const NS = "http://www.w3.org/2000/svg";
+/**
+ * The pressure gauge's art (E-095), SVG in the style of the board's brass: a riveted bezel, a cream dial with ticks and a
+ * red zone for the last quarter, and a needle drawn apart so it can turn (-135° empty to 135° time up).
+ */
+const GAUGE_SVG = `<svg viewBox="-50 -50 100 100"><defs>
+  <linearGradient id="cp-g-bezel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d58e"/><stop offset=".5" stop-color="#9c6a28"/><stop offset="1" stop-color="#5a3810"/></linearGradient>
+  <radialGradient id="cp-g-face" cx=".45" cy=".4"><stop offset="0" stop-color="#fbf0d4"/><stop offset="1" stop-color="#cdb27a"/></radialGradient></defs>
+  <g class="cp-g-body"><circle r="48" fill="url(#cp-g-bezel)" stroke="#2a1a08" stroke-width="2.5"/>
+  ${[0, 60, 120, 180, 240, 300].map((a) => `<circle cx="${(43 * Math.cos((a * Math.PI) / 180)).toFixed(1)}" cy="${(43 * Math.sin((a * Math.PI) / 180)).toFixed(1)}" r="2.2" fill="#3b2508"/>`).join("")}
+  <circle r="38" fill="url(#cp-g-face)" stroke="#3b2508" stroke-width="2"/>
+  <path class="cp-g-red" d="M ${(31 * Math.sin((67.5 * Math.PI) / 180)).toFixed(1)} ${(-31 * Math.cos((67.5 * Math.PI) / 180)).toFixed(1)} A 31 31 0 0 1 ${(31 * Math.sin((135 * Math.PI) / 180)).toFixed(1)} ${(-31 * Math.cos((135 * Math.PI) / 180)).toFixed(1)}" fill="none" stroke="#b3261e" stroke-width="7"/>
+  ${Array.from({ length: 11 }, (_, i) => { const a = ((-135 + 27 * i) * Math.PI) / 180; return `<line x1="${(34 * Math.sin(a)).toFixed(1)}" y1="${(-34 * Math.cos(a)).toFixed(1)}" x2="${(27 * Math.sin(a)).toFixed(1)}" y2="${(-27 * Math.cos(a)).toFixed(1)}" stroke="#2a1a08" stroke-width="${i % 5 ? 1.6 : 3}"/>`; }).join("")}
+  <circle r="9" fill="var(--c, #c4733a)" opacity=".55"/>
+  <g class="cp-g-needle"><path d="M-3 6 L0 -32 L3 6 Z" fill="#8f1610" stroke="#3a0804" stroke-width="1"/><circle r="5" fill="#3b2508"/></g>
+  <path d="M-30 -18 A 36 36 0 0 1 -6 -36" fill="none" stroke="#fff" stroke-width="3" opacity=".35" stroke-linecap="round"/></g>
+  <g class="cp-g-shards">${Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return `<path d="M0 -6 L5 0 L0 6 L-4 0 Z" fill="#b88638" style="--dx:${(60 * Math.cos(a)).toFixed(0)}px;--dy:${(60 * Math.sin(a)).toFixed(0)}px"/>`; }).join("")}</g>
+</svg>`;
+/** How long a player may think before the pressure gauge shows (E-095), and when it starts to shake. */
+const GAUGE_AFTER_MS = 2000, GAUGE_SHAKE_MS = 1000;
 
 export function mount(root, ctx) {
   useStyles("/games/copper-pipes/board.css");
   const asset = (p) => ctx.assetUrl?.(p) ?? `/games/copper-pipes/assets/${p}`;
   loadSounds(asset);
-  root.innerHTML = `<div class="cp-root" style="--plate:url('${asset("plate.webp")}')">
+  root.innerHTML = `<div class="cp-root" data-copper-pipes style="--plate:url('${asset("plate.webp")}')">
     <svg class="cp-svg" viewBox="0 0 1920 1080" aria-hidden="true">
       <defs>
         <pattern id="cp-brass" patternUnits="userSpaceOnUse" width="128" height="128"><image href="${asset("brass.webp")}" width="128" height="128"/></pattern>
@@ -37,8 +56,12 @@ export function mount(root, ctx) {
         <g class="cp-fx"></g>
       </g>
     </svg>
-    <div class="cp-status"><b class="cp-what"></b><span class="cp-how"></span><span class="cp-notice" hidden></span></div></div>`;
+    <div class="cp-status"><b class="cp-what"></b><span class="cp-how"></span><span class="cp-notice" hidden></span><button type="button" class="cp-start" hidden>Start</button></div>
+    <div class="cp-rank" hidden><b>Ranking</b><ol></ol></div>
+    <div class="cp-gauge" hidden aria-hidden="true">${GAUGE_SVG}</div></div>`;
   const box = root.querySelector(".cp-root");
+  // The brass plate for the platform's end-of-game buttons, which sit outside the game's root (E-097; board.css).
+  document.body.style.setProperty("--cp-button", `url('${asset("button.webp")}')`);
   const $ = (s) => root.querySelector(s);
   let view = null, info = null, gone = false, endPlayed = false, playing = false;
   let anims = 0; // animations running (whenIdle waits for them)
@@ -47,16 +70,25 @@ export function mount(root, ctx) {
   const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const color = (seat) => playerColor(info, seat);
 
-  // The grid and the Boiler: drawn once.
-  let grid = "";
-  CELLS.forEach((_, c) => {
-    if (c === BOILER) return;
-    const [x, y] = cellXY(c, R);
-    grid += `<polygon class="cp-cell" points="${hexPoints(R * 0.96, x, y)}"/>`;
-  });
-  $(".cp-grid").innerHTML = grid;
-  $(".cp-boiler").innerHTML = `<circle class="cp-heat" r="${(R * 1.02).toFixed(1)}"/><image href="${asset("boiler.webp")}" x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}"/>
-    <g class="cp-needle"><path d="M-2.4 4 L0 ${(-R * 0.36).toFixed(1)} L2.4 4 Z"/><circle r="3.6"/></g><g class="cp-lamps"></g>`;
+  // The grid and the Boiler: drawn once the view says whether the Boiler is on; without it (E-094) the middle is a
+  // cell like any other.
+  let gridFor = null;
+  function renderGrid() {
+    const boiler = view.boiler !== false;
+    if (gridFor === boiler) return;
+    gridFor = boiler;
+    let grid = "";
+    CELLS.forEach((_, c) => {
+      if (c === BOILER && boiler) return;
+      const [x, y] = cellXY(c, R);
+      grid += `<polygon class="cp-cell" points="${hexPoints(R * 0.96, x, y)}"/>`;
+    });
+    $(".cp-grid").innerHTML = grid;
+    $(".cp-boiler").innerHTML = boiler
+      ? `<circle class="cp-heat" r="${(R * 1.02).toFixed(1)}"/><image href="${asset("boiler.webp")}" x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}"/>
+    <g class="cp-needle"><path d="M-2.4 4 L0 ${(-R * 0.36).toFixed(1)} L2.4 4 Z"/><circle r="3.6"/></g><g class="cp-lamps"></g>`
+      : "";
+  }
 
   /** Where a front stands: the middle of the side of the cell it faces. */
   function frontXY(f) {
@@ -117,6 +149,7 @@ export function mount(root, ctx) {
       else if (f.status === "vented" || f.status === "burst") s += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" class="cp-out ${f.status}" style="--c:${color(seat)}"><circle r="9"/><path d="M-5 -5L5 5M-5 5L5 -5"/></g>`;
     }
     $(".cp-fronts").innerHTML = s;
+    if (view.boiler === false) return;
     // Sealed fronts: lamps round the gauge in their colours.
     const sealed = view.order.filter((x) => view.fronts[x].status === "sealed" && !hidden.has(x));
     $(".cp-lamps").innerHTML = sealed
@@ -134,18 +167,223 @@ export function mount(root, ctx) {
   function renderStatus() {
     const v = view;
     const name = (x) => esc(v.names[x] ?? "?");
-    const t = v.phase === "over" ? (v.winners.length ? `${v.winners.map(name).join(" and ")} ${v.winners.length === 1 ? "wins" : "win"}` : "Game over") : `${name(v.turn)} places a fitting`;
+    const starter = v.phase === "starter";
+    const t = v.phase === "over" ? winnersText(v.winners.map(name)) : starter ? "Who starts?" : drawing ? "Drawing who starts…" : `${name(v.turn)} places a fitting`;
     $(".cp-what").innerHTML = t;
-    $(".cp-how").textContent = `${v.pile} ${v.pile === 1 ? "fitting" : "fittings"} in the pile · ${v.mode === "survival" ? "last front running wins" : "longest pipe wins · the Boiler doubles it"}${v.teams ? " · teams" : ""}`;
+    // Without the Boiler (E-094) nothing on the board speaks of it.
+    const how = v.mode === "survival" ? "last front running wins" : v.boiler === false ? "longest pipe wins" : "longest pipe wins · the Boiler doubles it";
+    // Who starts (E-098): the pick or Random, how to change it, and Start (on a board that may act for the table).
+    const pick = v.starter?.pick;
+    const control = !!info?.boardControl;
+    $(".cp-how").innerHTML = starter
+      ? `${pick != null ? `<b>${name(pick)}</b> starts` : "<b>Random draw</b>"} · ${control ? (pick != null ? "tap the plate again for Random, or another player's" : "or tap a player's plate to choose") : "chosen on the table's board"}`
+      : esc(`${v.pile} ${v.pile === 1 ? "fitting" : "fittings"} in the pile · ${how}${v.teams ? " · teams" : ""}`);
+    $(".cp-start").hidden = !starter || !control;
+    $(".cp-start").textContent = pick != null ? `Start with ${v.names[pick] ?? "?"}` : "Start: draw who starts";
+    $(".cp-status").classList.toggle("starter", starter);
+    // The plates take taps only now, on a board that may act (the platform's plates take none otherwise).
+    box.classList.toggle("cp-choosing", starter && control);
     // Teams ticked with 2, 3, 5 or 7 players: said for the whole game (E-092).
     $(".cp-notice").hidden = !v.notice;
     $(".cp-notice").textContent = v.notice ? `${v.notice}.` : "";
     // Beside the board, as its reader sees it: placed and turned for the board's facing (E-091).
     const r = info?.rotation ?? 0;
-    const [x, y] = STATUS.at[r] ?? STATUS.at[0];
+    const S = starter ? STATUS_STARTER : STATUS;
+    const [x, y] = S.at[r] ?? S.at[0];
     const el = $(".cp-status");
     el.dataset.facing = String(r);
-    el.style.cssText = `left:${x}px;top:${y}px;width:${STATUS.w}px;max-height:${STATUS.h}px;transform:translate(-50%, -50%) rotate(${r}deg)`;
+    el.style.cssText = `left:${x}px;top:${y}px;width:${S.w}px;max-height:${S.h}px;transform:translate(-50%, -50%) rotate(${r}deg)`;
+  }
+
+  // ---------- who starts (E-098) ----------
+  // A tap on a plate picks that player (the board fires the seat's pick timer early, so it is a step of the table's,
+  // not a move of anybody's), a second tap goes back to Random; Start fires the start timer. Only while the table chooses
+  // and on a board that may act for the table.
+  box.addEventListener("click", (e) => {
+    if (view?.phase !== "starter" || !info?.boardControl) return;
+    if (e.target.closest(".cp-start")) return void ctx.skipTimer?.("start");
+    const plate = e.target.closest(".kit-plates > .kit-plate");
+    if (!plate) return;
+    const seated = (info.players ?? []).filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
+    const i = [...box.querySelectorAll(".kit-plates > .kit-plate")].indexOf(plate);
+    if (seated[i]) {
+      cue(info, "rotate", { volume: 0.6 });
+      ctx.skipTimer?.(`pick${seated[i].seat}`);
+    }
+  });
+
+  /** A small random stream from the draw's seed (mulberry32): the light show's sequence, the same on every screen. */
+  function stream(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  /**
+   * The light show for a Random start: the plates light up one after another in an order derived from the draw's seed,
+   * quick at first, slowing after about a second, and stopping on the player drawn within about another second; a
+   * tick for each light, a chime at the end. Its steps and their times (ms), for a table of `order`.
+   */
+  function drawSteps(draw, order) {
+    const rnd = stream(draw.seed);
+    const steps = [];
+    let at = 0, gap = 70, last = -1;
+    while (at < 1900) {
+      let seat;
+      do seat = order[Math.floor(rnd() * order.length)];
+      while (order.length > 1 && seat === last);
+      steps.push({ seat, at });
+      last = seat;
+      at += gap;
+      if (at > 1000) gap *= 1.28; // slowing down
+    }
+    // It ends on the player drawn (one more step when the last light was someone else).
+    if (steps.at(-1).seat !== draw.seat) steps.push({ seat: draw.seat, at });
+    else steps.at(-1).final = true;
+    steps.at(-1).final = true;
+    return steps;
+  }
+  let drawing = false, drawShown = "";
+  async function showDraw(draw) {
+    const key = `${draw.seed}:${draw.seat}`;
+    if (drawShown === key) return;
+    drawShown = key;
+    drawing = true;
+    anims++;
+    try {
+      renderStatus();
+      const steps = draw.random ? drawSteps(draw, view.order) : [{ seat: draw.seat, at: 0, final: true }];
+      const t0 = performance.now();
+      const fast = reduced();
+      for (const st of fast ? steps.slice(-1) : steps) {
+        const wait_ = st.at - (performance.now() - t0);
+        if (wait_ > 0) await wait(wait_);
+        if (gone) return;
+        for (const p of box.querySelectorAll(".kit-plates > .kit-plate.cp-lit")) p.classList.remove("cp-lit", "cp-chosen");
+        const plate = plateOf(st.seat);
+        plate?.classList.add("cp-lit");
+        box.dataset.lit = String(st.seat);
+        if (st.final) {
+          plate?.classList.add("cp-chosen");
+          cue(info, "seal", { volume: 0.8 });
+        } else cue(info, "rotate", { volume: 0.5 });
+      }
+      await wait(fast ? 0 : 900);
+    } finally {
+      drawing = false;
+      anims--;
+      for (const p of box.querySelectorAll(".kit-plates > .kit-plate.cp-lit")) p.classList.remove("cp-lit");
+      if (!gone && view) renderStatus();
+    }
+  }
+
+  // The ranking at the end (E-094): below the status box, left of the hex board; names and points only (in Last front
+  // running, how long each front lasted). Shared places share a number. Shown once the last move has played.
+  function renderRank() {
+    const box = $(".cp-rank");
+    const v = view;
+    const show = v.phase === "over" && v.winners.length > 0 && !playing && !queue.length;
+    box.hidden = !show;
+    if (!show) return;
+    const survival = v.mode === "survival" && v.order.length > 1;
+    // Sides: a player, or with teams both partners together.
+    const sides = [];
+    for (const x of v.order) {
+      const key = v.teams ? `t${v.team[x]}` : `s${x}`;
+      let side = sides.find((s) => s.key === key);
+      if (!side) sides.push((side = { key, seats: [] }));
+      side.seats.push(x);
+    }
+    const lasted = (side) => Math.max(...side.seats.map((x) => v.fronts[x].outAt ?? Infinity));
+    const won = (side) => side.seats.some((x) => v.winners.includes(x));
+    const key = (side) => (survival ? [won(side) ? 1 : 0, lasted(side)] : [v.sideScores[side.seats[0]], 0]);
+    sides.sort((a, b) => key(b)[0] - key(a)[0] || key(b)[1] - key(a)[1]);
+    let place = 0;
+    const rows = sides.map((side, i) => {
+      const k = key(side), prev = i ? key(sides[i - 1]) : null;
+      if (!prev || prev[0] !== k[0] || prev[1] !== k[1]) place = i + 1;
+      const names = side.seats.map((x) => `<i class="cp-dot" style="--c:${color(x)}"></i>${esc(v.names[x] ?? "?")}`).join(" & ");
+      const out = lasted(side);
+      const pts = survival ? (out === Infinity ? "running" : `out at ${out}`) : `${v.sideScores[side.seats[0]]}`;
+      return `<li class="${won(side) ? "won" : ""}"><span class="cp-place">${place}.</span><span class="cp-who">${names}</span><span class="cp-pts">${pts}</span></li>`;
+    });
+    box.querySelector("b").textContent = survival ? "Ranking · lasted" : v.teams ? "Ranking · team points" : "Ranking · points";
+    const html = rows.join("");
+    if (box.dataset.html !== html) {
+      box.dataset.html = html;
+      box.querySelector("ol").innerHTML = html;
+    }
+    const r = info?.rotation ?? 0;
+    const [x, y] = RANK.at[r] ?? RANK.at[0];
+    box.style.cssText = `left:${x}px;top:${y}px;width:${RANK.w}px;max-height:${RANK.h}px;transform:translate(-50%, -50%) rotate(${r}deg)`;
+  }
+
+  // The pressure gauge (E-095): only with a time per turn. Beside the plate of the player on turn, it fades in once they
+  // have thought for 2 s (by the platform's turn timer, info.timers.turn); the needle shows the time used, it shakes in
+  // the last second and bursts when the time is up. The browser's clock only draws it between the table's messages.
+  let gaugeKey = "", gaugeBurst = "", gaugeFrame = 0;
+  function plateOf(seat) {
+    const seated = (info?.players ?? []).filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
+    const i = seated.findIndex((p) => p.seat === seat);
+    return i < 0 ? null : box.querySelectorAll(".kit-plates > .kit-plate")[i] ?? null;
+  }
+  /** The gauge bursts: a copy of it flies apart where it stood (so the next turn's gauge starts afresh), with the burst's bang. */
+  function burstGauge(g) {
+    const copy = g.cloneNode(true);
+    copy.classList.remove("shake", "shown", "cp-gauge");
+    copy.classList.add("cp-gauge", "burst");
+    copy.hidden = false;
+    box.appendChild(copy);
+    setTimeout(() => copy.remove(), 1000);
+    g.hidden = true;
+    g.classList.remove("shown", "shake");
+    cue(info, "burst", { volume: 0.8 });
+  }
+  function tickGauge() {
+    gaugeFrame = 0;
+    if (gone || !view) return;
+    const g = $(".cp-gauge");
+    const v = view;
+    const on = v.turnMs > 0 && v.phase === "playing";
+    const key = `${v.moveNo}:${v.turn}`;
+    if (key !== gaugeKey) {
+      gaugeKey = key;
+      g.classList.remove("shown", "shake");
+      g.hidden = true;
+    }
+    const left = on ? remainingMs(info, "turn") : null;
+    const plate = on ? plateOf(v.turn) : null;
+    const at = info?.seatPositions?.[v.turn];
+    if (left === null || !plate || !at) {
+      g.hidden = true;
+      if (on) gaugeFrame = requestAnimationFrame(tickGauge);
+      return;
+    }
+    const used = Math.min(1, Math.max(0, 1 - left / v.turnMs));
+    const thought = v.turnMs - left;
+    // Placed and turned with the plate, to the right of it as the plate reads.
+    const [x, y] = gaugeXY(at, plate.offsetWidth);
+    g.style.cssText = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${2 * GAUGE.r}px;height:${2 * GAUGE.r}px;transform:translate(-50%, -50%) rotate(${at.rot}deg);--c:${color(v.turn)}`;
+    g.dataset.seat = String(v.turn);
+    g.querySelector(".cp-g-needle").setAttribute("transform", `rotate(${(-135 + 270 * used).toFixed(1)})`);
+    if (thought > GAUGE_AFTER_MS && left > 0 && gaugeBurst !== key && !playing && !drawing && !queue.length) {
+      g.hidden = false;
+      g.classList.add("shown");
+    }
+    g.classList.toggle("shake", !g.hidden && left <= GAUGE_SHAKE_MS && left > 0);
+    if (!g.hidden && left <= 0 && gaugeBurst !== key) {
+      gaugeBurst = key;
+      burstGauge(g);
+    }
+    gaugeFrame = requestAnimationFrame(tickGauge);
+  }
+  function gauge() {
+    if (!gaugeFrame && view?.turnMs > 0) gaugeFrame = requestAnimationFrame(tickGauge);
+    if (!(view?.turnMs > 0)) $(".cp-gauge").hidden = true;
   }
 
   // Each plate carries one badge (games-service's badge convention, D-235): Winner at the end; while the game runs,
@@ -163,6 +401,8 @@ export function mount(root, ctx) {
     // With teams, both partners' badges carry their team's mark, A to D, before the front's state (E-092).
     const t = v.teams && v.teamMark?.[seat] ? `<b class="cp-team" data-team="${v.teamMark[seat]}">${v.teamMark[seat]}</b>` : "";
     if (v.phase === "over" && v.winners.includes(seat)) return `<span class="cp-badge won">${t}${ICON.won}Winner</span>`;
+    // The player picked to start (E-098).
+    if (v.phase === "starter" && v.starter?.pick === seat) return `<span class="cp-badge first">${t}${ICON.won}Starts</span>`;
     // Puffs of steam rise from a running front's badge (HTML elements, so that every browser animates them, E-091).
     if (f.status === "running") return `<span class="cp-badge run" style="--c:${color(seat)}">${t}${ICON.run}<i class="cp-puffs" aria-hidden="true"><b></b><b></b><b></b></i>${v.phase === "over" ? "Running" : "Steam"}</span>`;
     return `<span class="cp-badge out ${f.status}">${t}${ICON[f.status]}${WORD[f.status]}</span>`;
@@ -197,12 +437,15 @@ export function mount(root, ctx) {
   }
 
   function draw() {
-    seatPlates(box, info, (seat) => (view.fronts[seat] ? plateText(seat) : ""), { active: view.phase === "playing" ? view.turn : null });
+    seatPlates(box, info, (seat) => (view.fronts[seat] ? plateText(seat) : ""), { active: view.phase === "playing" && !drawing ? view.turn : null });
+    renderGrid();
     renderTiles();
     renderInlets();
     renderFronts();
     renderStatus();
     renderWin();
+    renderRank();
+    gauge();
   }
 
   // ---------- animating a move ----------
@@ -311,6 +554,7 @@ export function mount(root, ctx) {
         renderTrails();
         renderFronts();
         renderWin();
+        renderRank();
         ending();
       }
     }
@@ -330,8 +574,21 @@ export function mount(root, ctx) {
       const placed = events.find((e) => e.name === "placed")?.data;
       const flowed = events.find((e) => e.name === "flowed")?.data;
       const move = placed && !first;
+      // The table placed for a player out of time: their gauge bursts, if it had not yet (E-095).
+      if (placed?.auto && !first) {
+        const g = $(".cp-gauge");
+        if (!g.hidden && gaugeBurst !== gaugeKey) {
+          gaugeBurst = gaugeKey;
+          burstGauge(g);
+        }
+      }
       if (move) queue.push({ placed, flowed });
       draw();
+      // Who starts (E-098): the light show when the game begins (also on a board that first sees the game then, as
+      // with AI players alone, who begin at once); every screen derives the same show from the state's seed.
+      const started = events.find((e) => e.name === "started")?.data;
+      const d = v.starter?.draw;
+      if (d && (started || (first && v.phase === "playing" && v.moveNo === 0))) showDraw(d);
       if (move) pump();
       else if (!playing) {
         renderTrails();
@@ -349,6 +606,8 @@ export function mount(root, ctx) {
     destroy() {
       gone = true;
       queue.length = 0;
+      cancelAnimationFrame(gaugeFrame);
+      document.body.style.removeProperty("--cp-button");
     },
   };
 }

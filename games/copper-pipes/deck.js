@@ -2,14 +2,17 @@
 // three fittings on a brass tray (seen by nobody else). Tap a fitting to pick it; tap it again, swipe across it, or
 // use the arrows to turn it: it turns visibly, a sixth at a time, and the preview follows. The map shows the fitting
 // on the cell your front faces, where your steam would go and how it would end, and what it does to other fronts
-// there. Two fingers move the map (no zoom); Refocus brings your front's cell back to the middle. Place puts the
-// fitting on the board. Turning and panning stay on the phone: nothing about the hand reaches the table until Place.
-import { esc, useStyles } from "/shared/board-kit.js";
-import { BOILER, CELLS, cellXY, fittingSVG, hexPoints, matchingFor, portXY, routePath } from "/games/copper-pipes/assets/geometry.js";
+// there. One finger or two move the map (no zoom); a tap on the map switches between the whole board and the close-up
+// around your front, which it centres again (E-094). Place puts the fitting on the board. Turning and panning stay on
+// the phone: nothing about the hand reaches the table until Place. Every colour is the player's chosen one (E-095).
+import { esc, playerColor, useStyles } from "/shared/board-kit.js";
+import { BOILER, CELLS, cellXY, fittingSVG, hexPoints, listOf, matchingFor, portXY, routePath } from "/games/copper-pipes/assets/geometry.js";
 
 const R = 40;
 const ROT = { south: 0, west: 90, north: 180, east: -90 };
 const TURN_MS = 180;
+/** A finger that moves less than this (px) is a tap; more, and it pans the map (E-094). */
+const TAP_SLOP = 10;
 /** How far the map's middle may move: the board's own extent. */
 const SPAN = { x: 4 * Math.sqrt(3) * R, y: 6 * R };
 const SAY = {
@@ -27,21 +30,23 @@ export function mount(root, ctx) {
   root.innerHTML = `<div class="cpd">
     <div class="card cpd-status"><div class="eyebrow cpd-sub"></div><div class="display cpd-big"></div><div class="cpd-say"></div><div class="cpd-notice" hidden></div></div>
     <div class="cpd-mapbox"><svg class="cpd-map" viewBox="-150 -150 300 300" aria-hidden="true"><g class="cpd-turn"><g class="cpd-cells"></g><g class="cpd-tiles"></g><g class="cpd-trails"></g><g class="cpd-ghost"></g><g class="cpd-marks"></g></g></svg>
-      <button type="button" class="cpd-focus">Refocus</button><button type="button" class="cpd-zoom">Whole board</button></div>
+      <div class="cpd-hint" aria-hidden="true"></div></div>
+    <div class="cpd-pile" hidden></div>
     <div class="cpd-tray" style="--brass:url('${asset("brass.webp")}')"></div>
     <div class="cpd-actions"><button type="button" class="cpd-left" aria-label="Turn left">⟲</button><button type="button" class="primary cpd-place">Place</button><button type="button" class="cpd-right" aria-label="Turn right">⟳</button></div>
   </div>`;
   const $ = (s) => root.querySelector(s);
-  let view = null, info = null, picked = null, sending = false, whole = false, gone = false, told = false;
+  let view = null, info = null, picked = null, sending = false, whole = false, gone = false, told = false, tapped = false;
   /** Sixths each fitting has been turned, counted on (so 5 → 6 turns forward, not back): its position is this mod 6. */
   const turned = new Map();
   const rotOf = (id) => (((turned.get(id) ?? 0) % 6) + 6) % 6;
-  /** Where the map's middle is when moved by two fingers (board units), or null: centred on your front. */
+  /** Where the map's middle is when moved by a finger or two (board units), or null: centred on your front. */
   let pinned = null;
   let settle = 0; // the timer that redraws the preview after a turn
   const off = new AbortController();
   const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const colorOf = (seat) => info?.players?.find((p) => p.seat === seat)?.color ?? "#ffd27a";
+  // The colour each player chose in the lobby (the platform's playerColor), never the seat's default (E-095).
+  const colorOf = (seat) => playerColor(info, seat);
   const mapTurn = () => -(ROT[info?.viewEdge] ?? 0); // as the player sees the board: their own edge at the bottom
   const spin = (id) => `transform:rotate(${60 * (turned.get(id) ?? 0)}deg)`;
 
@@ -63,7 +68,6 @@ export function mount(root, ctx) {
     const f = frame();
     $(".cpd-mapbox").dataset.view = `${Math.round(f.x)},${Math.round(f.y)}`;
     $(".cpd-mapbox").dataset.pinned = pinned ? "yes" : "no";
-    $(".cpd-focus").hidden = !pinned && !whole;
     if (!glide && glideTo && glideTo.x === f.x && glideTo.y === f.y && glideTo.scale === f.scale) return; // gliding there already
     if (!glide || reduced() || !shown) {
       glideTo = null;
@@ -98,7 +102,11 @@ export function mount(root, ctx) {
     // With teams: who your partner is and your team's points, then your own (E-092).
     const sub = v.teams && v.partner != null ? `Team with ${v.names[v.partner] ?? "?"} · ${pts(v.sideScores[v.seat])} · you ${v.scores[v.seat]}` : `${pts(v.scores[v.seat])} · pipe ${me.len}`;
     let big;
-    if (v.phase === "over") big = v.winners.includes(v.seat) ? "You win!" : `${v.winners.map(name).join(" and ")} ${v.winners.length === 1 ? "wins" : "win"}`;
+    // Several winners (a tie, E-094): "You and Bob win", "Bob, Alice and Mike win".
+    const others = v.winners.filter((x) => x !== v.seat).map(name);
+    if (v.phase === "over") big = v.winners.includes(v.seat) ? (others.length ? `You and ${listOf(others)} win` : "You win!") : `${listOf(others)} ${others.length === 1 ? "wins" : "win"}`;
+    // Who starts (E-098): chosen on the board only; the phone just says what the table has chosen so far.
+    else if (v.phase === "starter") big = "Who starts?";
     else if (me.status !== "running") big = me.status === "sealed" ? "Sealed in the Boiler" : me.status === "vented" ? "Your front vented" : "Your front burst";
     else if (v.myTurn) big = "Your turn";
     else if (!v.hand.length) big = "No fittings left";
@@ -109,9 +117,10 @@ export function mount(root, ctx) {
     const pv = preview();
     const mine = pv?.moves.find((m) => m.seat === v.seat);
     const say = v.mode === "survival" ? SAY_SURVIVAL : SAY;
-    const others = pv ? pv.moves.filter((m) => m.seat !== v.seat && m.end !== "running") : [];
+    const pushed = pv ? pv.moves.filter((m) => m.seat !== v.seat && m.end !== "running") : [];
     let words = "";
-    if (v.myTurn && mine) words = `${say[mine.end](mine.path.length)}${others.map((m) => ` ${v.names[m.seat]} ${OTHER[m.end]}.`).join("")}`;
+    if (v.myTurn && mine) words = `${say[mine.end](mine.path.length)}${pushed.map((m) => ` ${v.names[m.seat]} ${OTHER[m.end]}.`).join("")}`;
+    else if (v.phase === "starter") words = `${v.starter?.pick != null ? `${v.starter.pick === v.seat ? "You start" : `${v.names[v.starter.pick] ?? "?"} starts`}` : "A random draw"}: the table chooses on the board (tap a player's plate there), then presses Start.`;
     else if (me.status === "running" && v.phase === "playing") words = v.hand.length ? "Your fittings wait on the tray." : "Your turns pass until the game ends.";
     $(".cpd-say").textContent = words;
     // Teams ticked with 2, 3, 5 or 7 players: told once at the start (a toast), and in the status until everyone has
@@ -123,12 +132,17 @@ export function mount(root, ctx) {
     $(".cpd-notice").hidden = !(v.notice && v.moveNo < v.order.length);
     $(".cpd-notice").textContent = v.notice ? `${v.notice}.` : "";
     $(".cpd-say").className = `cpd-say ${v.myTurn && mine ? mine.end : ""}`;
+    // Fewer fittings than the hand size while still in play: the pile is empty, which is a rule (E-094), so say so.
+    const size = v.handSize ?? 3;
+    const short = v.phase === "playing" && me.status === "running" && v.pile === 0 && v.hand.length > 0 && v.hand.length < size;
+    $(".cpd-pile").hidden = !short;
+    $(".cpd-pile").textContent = short ? `The pile is empty: you hold ${v.hand.length === 1 ? "one fitting" : "two fittings"}, not ${size}, until a front goes out and its fittings go back to the pile.` : "";
 
     // The whole board, moved and turned so that your front (or the middle you chose) is in the middle.
     let cells = "", tiles = "";
     CELLS.forEach((_, c) => {
       const [x, y] = cellXY(c, R);
-      if (c === BOILER) cells += `<circle class="cpd-boiler" cx="${x}" cy="${y}" r="${R * 0.92}"/><circle class="cpd-dial" cx="${x}" cy="${y}" r="${R * 0.45}"/>`;
+      if (c === BOILER && v.boiler !== false) cells += `<circle class="cpd-boiler" cx="${x}" cy="${y}" r="${R * 0.92}"/><circle class="cpd-dial" cx="${x}" cy="${y}" r="${R * 0.45}"/>`;
       else cells += `<polygon class="cpd-cell${c === me.cell && me.status === "running" ? " target" : ""}" points="${hexPoints(R * 0.96, x, y)}"/>`;
       const p = v.board[c];
       if (p) tiles += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${fittingSVG(matchingFor(p.id, p.rot), R)}</g>`;
@@ -147,8 +161,9 @@ export function mount(root, ctx) {
     if (v.myTurn && picked !== null) {
       const [x, y] = cellXY(me.cell, R);
       ghost += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="cpd-held cpd-spin" style="${spin(picked)}">${fittingSVG(matchingFor(picked, 0), R)}</g></g>`;
-      if (mine?.path.length) ghost += `<path class="cpd-route ${mine.end}" d="${routePath(mine.path, R)}"/>`;
-      for (const m of others) if (m.path.length) ghost += `<path class="cpd-route other" d="${routePath(m.path, R)}" style="--c:${colorOf(m.seat)}"/>`;
+      // Your route in your colour; an outline says how it ends (red: out at the rim or in a burst, green: the Boiler).
+      if (mine?.path.length) ghost += `<path class="cpd-route-end ${mine.end}" d="${routePath(mine.path, R)}"/><path class="cpd-route mine ${mine.end}" d="${routePath(mine.path, R)}" style="--c:${colorOf(v.seat)}"/>`;
+      for (const m of pushed) if (m.path.length) ghost += `<path class="cpd-route other" d="${routePath(m.path, R)}" style="--c:${colorOf(m.seat)}"/>`;
     }
     $(".cpd-ghost").innerHTML = ghost;
     let marks = "";
@@ -159,8 +174,10 @@ export function mount(root, ctx) {
       marks += `<circle class="cpd-front${x === v.seat ? " me" : ""}" cx="${(cx + px).toFixed(1)}" cy="${(cy + py).toFixed(1)}" r="${x === v.seat ? 9 : 7}" style="--c:${colorOf(x)}"/>`;
     }
     $(".cpd-marks").innerHTML = marks;
-    $(".cpd-zoom").textContent = whole ? "Close up" : "Whole board";
-    $(".cpd-zoom").hidden = me.status !== "running";
+    // What a tap on the map does now, until the player has tried it once.
+    $(".cpd-hint").textContent = me.status !== "running" ? "" : whole ? "Tap for the close-up" : "Tap for the whole board";
+    $(".cpd-hint").hidden = tapped || me.status !== "running";
+    $(".cpd-mapbox").dataset.whole = whole || me.status !== "running" ? "yes" : "no";
     placeMap();
 
     // The tray: each fitting as it would be placed, and as you see the board.
@@ -188,22 +205,33 @@ export function mount(root, ctx) {
 
   // Swipe across the picked fitting to turn it: a sixth for every 40 px, to the right clockwise.
   let swipe = null;
-  // Two fingers on the map move it (no zoom): the board follows the fingers' middle.
+  // One finger or two on the map move it (no zoom): the board follows the fingers' middle (E-090, E-094). A finger
+  // that comes down and up again without moving more than TAP_SLOP is a tap, which never moves the map; once it has
+  // moved that far it pans, and lifting it is no tap. A second finger also makes it no tap.
   const touches = new Map();
-  let pan = null;
+  let pan = null, gesture = null;
   const map = $(".cpd-map");
   root.addEventListener("pointerdown", (e) => {
     const fit = e.target.closest(".cpd-fit");
     swipe = fit ? { id: Number(fit.dataset.id), x: e.clientX, done: 0 } : null;
-    if (e.target.closest(".cpd-map") && e.pointerType === "touch") {
+    if (e.target.closest(".cpd-map") && (e.pointerType !== "mouse" || e.button === 0)) {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (touches.size === 2) pan = { at: middle(), from: frame() };
+      try { map.setPointerCapture?.(e.pointerId); } catch {}
+      if (touches.size === 1) gesture = { x: e.clientX, y: e.clientY, moved: false, fingers: 1 };
+      else if (gesture) gesture.fingers = Math.max(gesture.fingers, touches.size);
+      pan = gesture?.moved || touches.size > 1 ? { at: middle(), from: frame() } : null;
     }
   }, { signal: off.signal });
   root.addEventListener("pointermove", (e) => {
     if (touches.has(e.pointerId)) {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pan && touches.size === 2) movePan();
+      if (gesture && !gesture.moved && touches.size === 1 && Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) >= TAP_SLOP) {
+        // The finger has gone far enough to be a drag: the map follows it from where it came down.
+        gesture.moved = true;
+        pan = { at: { x: gesture.x, y: gesture.y }, from: frame() };
+      }
+      if (touches.size > 1 && gesture) gesture.moved = true;
+      if (pan) movePan();
       return;
     }
     if (!swipe || swipe.id !== picked) return;
@@ -215,13 +243,32 @@ export function mount(root, ctx) {
   }, { signal: off.signal });
   const lift = (e) => {
     if (!touches.delete(e.pointerId)) return;
-    if (touches.size < 2) pan = null;
+    // The fingers left on the map go on moving it from where they are.
+    pan = touches.size && gesture?.moved ? { at: middle(), from: frame() } : null;
+    if (touches.size) return;
+    const tap = gesture && !gesture.moved && gesture.fingers === 1 && e.type === "pointerup";
+    gesture = null;
+    if (tap) tapMap();
   };
   root.addEventListener("pointerup", lift, { signal: off.signal });
   root.addEventListener("pointercancel", lift, { signal: off.signal });
   function middle() {
-    const [a, b] = [...touches.values()];
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const all = [...touches.values()];
+    return { x: all.reduce((n, p) => n + p.x, 0) / all.length, y: all.reduce((n, p) => n + p.y, 0) / all.length };
+  }
+  /**
+   * A tap on the map (E-094): the close-up becomes the whole board, and the whole board the close-up around your front,
+   * centred on its cell again. The map takes no other taps (a fitting always goes on the cell your front faces). With
+   * your front out of play the map shows the whole board; a tap there only centres it again.
+   */
+  function tapMap() {
+    const me = view?.fronts?.[view.seat];
+    if (!me) return;
+    tapped = true;
+    if (me.status === "running") whole = !whole;
+    pinned = null;
+    placeMap(true);
+    render();
   }
   function movePan() {
     const now = middle();
@@ -249,19 +296,6 @@ export function mount(root, ctx) {
         render();
       }
       return;
-    }
-    if (e.target.closest(".cpd-focus")) {
-      // Back to your front's cell, close up, gliding there.
-      pinned = null;
-      whole = false;
-      placeMap(true);
-      return render();
-    }
-    if (e.target.closest(".cpd-zoom")) {
-      whole = !whole;
-      pinned = null;
-      placeMap(true);
-      return render();
     }
     if (e.target.closest(".cpd-left")) return turnPicked(-1);
     if (e.target.closest(".cpd-right")) return turnPicked(1);

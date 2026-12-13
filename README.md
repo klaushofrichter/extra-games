@@ -51,11 +51,12 @@ Games here:
   pushed off the phone onto the board with the sling; Berlin or English pattern cards, classic or tournament suit
   colours, two backs; a seed for the deals; AI players in three styles, a strong one (Monte Carlo with a double-dummy
   solver, E-057), an expert one that thinks longer (E-064) and a basic one (E-056).
-- **Copper Pipes** (1–8 players, an original path-tile game, E-085): lay copper fittings from the three hidden on your
-  phone on the cell your steam front faces, and every front at that cell follows the pipes; stay off the rim, don't
-  burst into another front, and reach the Boiler in the middle, which doubles your pipe. Scoring or *Last front
-  running*, teams of two partners opposite, AI players with four characters at three levels (E-087) and a simulation
-  tool to compare them (`npm run sim`).
+- **Copper Pipes** (1–8 players, an original path-tile game, E-085): lay copper fittings from the three (or two)
+  hidden on your phone on the cell your steam front faces, and every front at that cell follows the pipes; stay off
+  the rim, don't burst into another front, and reach the Boiler in the middle, which doubles your pipe (a setting,
+  E-094). Scoring or *Last front running*, teams of two partners opposite, shared wins on a tie, a ranking on the board
+  at the end, a pressure gauge with a time per turn (E-095), who starts chosen on the board or drawn with a light show (E-098), AI players with four characters at three levels (E-087)
+  and a simulation tool to compare them (`npm run sim`, `npm run sim:characters`, E-096).
 
 ## How a game gets onto a table
 
@@ -93,7 +94,7 @@ D-097 and D-098.
 | `scripts/build-skat-hint.ts` | Bundles Skat's bid hint (`games/skat/ai/hint.ts` with the AI it explains) into `games/skat/assets/hint.js` for the phone; `tests/skat-hint.test.ts` fails while the committed bundle is stale (E-068) |
 | `scripts/skat-cards.py` | Rebuilds Skat's English-pattern card faces from skaat-deck, with the tournament colours (E-056) |
 | `scripts/bg-ladder.ts` | Backgammon strength check: AI-only matches between two levels, half with each colour |
-| `scripts/e2e/` | Browser checks (Playwright): Liar's Dice with a board and three phones, Chess with a board and two phones (moves by tapping and dragging on the board, a bad drop sliding back, clocks, a draw offer, mate), Backgammon with a board and two phones (moves by tapping and dragging on the board and from a phone, Undo, a double from the cube withdrawn, a double and a take, a whole game, Next game) and with a remote player and an AI (which board may drag whose checkers and tap the cube), Mexican Train with a board, three phones and an AI player (two rounds by tapping, the scores between them), Last Card with a board, two phones and an AI player (cards slung off the phones, a wild card's colour, a whole game), Skat with a board, two phones and an AI player (bidding, the skat, announcing, cards slung, the board turned, the looks), Copper Pipes with a board, two phones and two AI players (fittings turned by tap and swipe, the preview, a whole game), each opening the rules; uses games-service's e2e helpers from `.games-service/` |
+| `scripts/e2e/` | Browser checks (Playwright): Liar's Dice with a board and three phones, Chess with a board and two phones (moves by tapping and dragging on the board, a bad drop sliding back, clocks, a draw offer, mate), Backgammon with a board and two phones (moves by tapping and dragging on the board and from a phone, Undo, a double from the cube withdrawn, a double and a take, a whole game, Next game) and with a remote player and an AI (which board may drag whose checkers and tap the cube), Mexican Train with a board, three phones and an AI player (two rounds by tapping, the scores between them), Last Card with a board, two phones and an AI player (cards slung off the phones, a wild card's colour, a whole game), Skat with a board, two phones and an AI player (bidding, the skat, announcing, cards slung, the board turned, the looks), Copper Pipes with a board, two phones and two AI players (fittings turned by tap and swipe, the preview, the map panned by one finger and two and switched by a tap, a chosen colour, a whole game, the ranking, the brass Awards and Results button and the platform's again in the next game), then eight people with a time per turn (the pressure gauge at every seat) and two players without the Boiler, each opening the rules; uses games-service's e2e helpers from `.games-service/` |
 | `docs/decisions.md` | Decisions for this repo |
 
 ## Writing a game
@@ -148,6 +149,8 @@ the real rules and each seat's own view (no shortcuts), and prints a summary (E-
 | `--games N` | how many games (default 200); seeds `--seed`, `--seed`+1, … (default 1) |
 | `--mode scoring\|survival` | *Longest pipe* (default) or *Last front running* |
 | `--teams` | teams of two, partners half the table apart (4, 6 or 8 players) |
+| `--no-boiler` | the setting *Boiler in the middle* off: the middle is an ordinary cell (E-094) |
+| `--hand 2` | two fittings in each hand instead of three (E-094) |
 | `--ai LIST` | the AI players around the table, `level:character` (levels `easy`, `normal`, `hard`; characters `cautious`, `longpipe`, `boiler`, `saboteur`; either alone takes Normal or Cautious for the other), repeated to fill the seats and turned one seat further every game. With `--teams`, `hard,easy` is a Hard team against an Easy one (at six seats `hard,easy,easy`) |
 | `--replay SEED` | play the game with that seed again (with the same options) and print every fitting placed and where every front went |
 | `--json FILE` | every game's facts, for further analysis |
@@ -158,6 +161,11 @@ burst, sealed in the Boiler); fittings placed per game; how often each award cam
 problem (a move the rules refused, an AI with no move on its turn, a game that did not end or does not replay to the
 same state, a crash). It exits with 1 on any problem. `tests/copper-pipes-ai.test.ts` runs a short version in
 `npm test` (about 200 games over 2, 4 and 8 players, team mode and survival) and checks that Hard beats Easy clearly.
+
+`npm run sim:characters -- [--games 3000] [--jobs 4] [--levels …] [--players 2,4,8] [--modes scoring,survival]
+[--boiler on,off] [--json FILE]` (`scripts/pipes-characters.ts`, E-096) runs that tool over a matrix of tables, in
+parallel jobs, with the four characters at one level around the table, and prints each character's win rate with its
+95 % interval; the results of 13 Dec 2026 are in `docs/copper-pipes-characters.md`.
 
 ### Last Card's simulations
 
