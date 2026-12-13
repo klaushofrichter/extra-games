@@ -19,7 +19,7 @@ players of such a table see them too, because their board and phone pages come f
 
 **Writing a game?** The contract between games and the platform is games-service's developer guide,
 [`docs/developers/game-development.md`](https://github.com/klaushofrichter/games-service/blob/main/docs/developers/game-development.md)
-(for language models: `https://games.skylar.technology/llms.txt`). This repository shows it at work: six complete
+(for language models: `https://games.skylar.technology/llms.txt`). This repository shows it at work: seven complete
 games with board and phone UIs, rules for players, AI players, tests against a real Table Host, browser checks and CI
 against games-service. To start a repository of your own, copy its layout (below).
 
@@ -50,6 +50,11 @@ Games here:
   pushed off the phone onto the board with the sling; Berlin or English pattern cards, classic or tournament suit
   colours, two backs; a seed for the deals; AI players in three styles, a strong one (Monte Carlo with a double-dummy
   solver, E-057), an expert one that thinks longer (E-064) and a basic one (E-056).
+- **Copper Pipes** (1–8 players, an original path-tile game, E-085): lay copper fittings from the three hidden on your
+  phone on the cell your steam front faces, and every front at that cell follows the pipes; stay off the rim, don't
+  burst into another front, and reach the Boiler in the middle, which doubles your pipe. Scoring or *Last front
+  running*, teams of two partners opposite, AI players with four characters at three levels (E-087) and a simulation
+  tool to compare them (`npm run sim`).
 
 ## How a game gets onto a table
 
@@ -77,15 +82,16 @@ D-097 and D-098.
 | `games/<id>/` | One folder per game, exactly like games-service's `games/`: `manifest.json`, `rules.ts`, `board.js`, `deck.js`, optional `board.css`/`deck.css`, `how-to-play.md` (rules for players) and `assets/`. Only this folder goes to tables. |
 | `games-service.ref` | The games-service commit (a production release) these games are tested against; a daily pull request from `games-service-pin.yml` moves it to a newer release (E-084) |
 | `scripts/games-service.sh` | Brings games-service into `.games-service/` (git-ignored) for the tests; `npm run setup` runs it |
-| `tests/` | Vitest: rules (`liars-dice.test.ts`, `chess.test.ts`, `backgammon.test.ts`, `mexican-train.test.ts` with the board's layout, `last-card.test.ts`, `skat.test.ts`, `skat-ai.test.ts`, `skat-dds.test.ts`), seats changing hands at any moment in Liar's Dice, Chess and Backgammon (`seats.test.ts`), Chess awards (`chess-stats.test.ts`), a real Table Host with fake phones (`host.test.ts`, `chess-host.test.ts`, `backgammon-host.test.ts`, sharing `host-kit.ts`), and the bundle path the console and tables take (`bundle.test.ts`) |
+| `tests/` | Vitest: rules (`liars-dice.test.ts`, `chess.test.ts`, `backgammon.test.ts`, `mexican-train.test.ts` with the board's layout, `last-card.test.ts`, `skat.test.ts`, `skat-ai.test.ts`, `skat-dds.test.ts`, `copper-pipes.test.ts`, `copper-pipes-ai.test.ts` with a short simulation run, `copper-pipes-board.test.ts` for colour contrast and badge clearance), seats changing hands at any moment in Liar's Dice, Chess and Backgammon (`seats.test.ts`), Chess awards (`chess-stats.test.ts`), a real Table Host with fake phones (`host.test.ts`, `chess-host.test.ts`, `backgammon-host.test.ts`, sharing `host-kit.ts`), and the bundle path the console and tables take (`bundle.test.ts`) |
 | `scripts/soak.ts` | Many AI-only games per player count and style, through the host's simulation loop (Chess: its two weakest levels, plus a few games at club strength) |
 | `scripts/train-lengths.ts` | Mexican Train: how long trains get, by player count, from AI-only games; the board's layout is sized from it (E-020) |
 | `scripts/chess-ladder.ts` | Chess strength check: matches between Elo levels, or against Stockfish limited to an Elo (Stockfish installed separately) |
+| `scripts/pipes-sim.ts` | Copper Pipes simulations (`npm run sim`, E-087): whole AI-only games on the table's runtime, through the rules and each seat's view; win rate per AI player (level and character) with a 95 % interval, scores, pipe lengths, how fronts end, game length, the awards given, and any refused move, deadlock, crash or replay mismatch; `--replay SEED` plays one game again move by move |
 | `scripts/skat-bench.ts` | Skat AI benchmark: AI-only hands with an agent per seat, rotated over the same deals, in parallel jobs; Seeger-Fabian points per agent, win rates per game type, pass-ins, bids, time and search nodes per decision (E-056, E-057, E-064) |
 | `scripts/build-skat-hint.ts` | Bundles Skat's bid hint (`games/skat/ai/hint.ts` with the AI it explains) into `games/skat/assets/hint.js` for the phone; `tests/skat-hint.test.ts` fails while the committed bundle is stale (E-068) |
 | `scripts/skat-cards.py` | Rebuilds Skat's English-pattern card faces from skaat-deck, with the tournament colours (E-056) |
 | `scripts/bg-ladder.ts` | Backgammon strength check: AI-only matches between two levels, half with each colour |
-| `scripts/e2e/` | Browser checks (Playwright): Liar's Dice with a board and three phones, Chess with a board and two phones (moves by tapping and dragging on the board, a bad drop sliding back, clocks, a draw offer, mate), Backgammon with a board and two phones (moves by tapping and dragging on the board and from a phone, Undo, a double from the cube withdrawn, a double and a take, a whole game, Next game) and with a remote player and an AI (which board may drag whose checkers and tap the cube), Mexican Train with a board, three phones and an AI player (two rounds by tapping, the scores between them), Last Card with a board, two phones and an AI player (cards slung off the phones, a wild card's colour, a whole game), Skat with a board, two phones and an AI player (bidding, the skat, announcing, cards slung, the board turned, the looks), each opening the rules; uses games-service's e2e helpers from `.games-service/` |
+| `scripts/e2e/` | Browser checks (Playwright): Liar's Dice with a board and three phones, Chess with a board and two phones (moves by tapping and dragging on the board, a bad drop sliding back, clocks, a draw offer, mate), Backgammon with a board and two phones (moves by tapping and dragging on the board and from a phone, Undo, a double from the cube withdrawn, a double and a take, a whole game, Next game) and with a remote player and an AI (which board may drag whose checkers and tap the cube), Mexican Train with a board, three phones and an AI player (two rounds by tapping, the scores between them), Last Card with a board, two phones and an AI player (cards slung off the phones, a wild card's colour, a whole game), Skat with a board, two phones and an AI player (bidding, the skat, announcing, cards slung, the board turned, the looks), Copper Pipes with a board, two phones and two AI players (fittings turned by tap and swipe, the preview, a whole game), each opening the rules; uses games-service's e2e helpers from `.games-service/` |
 | `docs/decisions.md` | Decisions for this repo |
 
 ## Writing a game
@@ -121,10 +127,34 @@ npm run setup                         # = scripts/games-service.sh; GAMES_SERVIC
 npm test                              # rules, host, bundle, rules for players
 npm run typecheck
 npm run soak -- 200                   # 200 AI-only games per game, player count and play style
+npm run sim -- --players 4 --games 2000 --ai hard:cautious,easy:saboteur   # Copper Pipes' AI players compared
+npm run sim -- --players 4 --replay 17                                     # one game of that run, move by move
 pip install -r scripts/e2e/requirements.txt && python -m playwright install chromium
 scripts/e2e/run-all.sh out/           # board + phones in a real browser; screenshots in out/
 E2E_SHARD=1 scripts/e2e/run-all.sh out/   # only shard 1 of scripts/e2e/shards.txt, as one of CI's parallel jobs
 ```
+
+### Copper Pipes' simulations
+
+`npm run sim -- [options]` plays whole games of AI players on games-service's runtime, the one a table runs, through
+the real rules and each seat's own view (no shortcuts), and prints a summary (E-087):
+
+| Option | Meaning |
+| --- | --- |
+| `--players N` | 1 to 8 (default 4) |
+| `--games N` | how many games (default 200); seeds `--seed`, `--seed`+1, … (default 1) |
+| `--mode scoring\|survival` | *Longest pipe* (default) or *Last front running* |
+| `--teams` | teams of two, partners half the table apart (4, 6 or 8 players) |
+| `--ai LIST` | the AI players around the table, `level:character` (levels `easy`, `normal`, `hard`; characters `cautious`, `longpipe`, `boiler`, `saboteur`; either alone takes Normal or Cautious for the other), repeated to fill the seats and turned one seat further every game. With `--teams`, `hard,easy` is a Hard team against an Easy one (at six seats `hard,easy,easy`) |
+| `--replay SEED` | play the game with that seed again (with the same options) and print every fitting placed and where every front went |
+| `--json FILE` | every game's facts, for further analysis |
+
+The summary: per AI player, seats played, win rate (a shared win counts as a share) with a 95 % Wilson interval
+against the par of one win per side, average score and pipe length, how its fronts ended (still running, vented,
+burst, sealed in the Boiler); fittings placed per game; how often each award came out; how games ended; and every
+problem (a move the rules refused, an AI with no move on its turn, a game that did not end or does not replay to the
+same state, a crash). It exits with 1 on any problem. `tests/copper-pipes-ai.test.ts` runs a short version in
+`npm test` (about 200 games over 2, 4 and 8 players, team mode and survival) and checks that Hard beats Easy clearly.
 
 ## Playing them locally
 

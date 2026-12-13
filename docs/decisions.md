@@ -1602,3 +1602,266 @@ Records are history: an older record is not edited when a newer one changes it. 
   games-service's `main` had not moved in between. With one pinned commit that no longer depends on timing. A pin pull
   request changes `games-service.ref`, so `changed-games.sh` checks every game on it, which is the release's scope
   (`E2E_SCOPE=all`). No game change, so no new version.
+- **E-085 · 2026-12-12 · Klaus** — **Copper Pipes, an original path-tile game.** Asked about porting a path-tile game
+  from another project (an archived MIT repository), Klaus decided against porting or recreating it: no other game's
+  name, rules text, tile set, board, art or look, and no code from it. Copper Pipes is a game of its own in the general
+  path-tile genre: "Up to 8 players is good, and it seems to have "hidden" tiles per player. We can rename or retheme
+  it. How about calling it "pipes" and go with a steampunk copper baroque style to place and construct a pipe
+  network? The theme is not too important, if we can port the engine and do good AI agents." On the plan: "1: let's
+  make it an option 2: Center is good 3: team mode is appreciated 4: copper pipes is ok. You can use Higgsfield for
+  graphics. We could put some energy into the theme, including sound effects and the board itself. Go for it". So:
+  the id `copper-pipes`; 1 to 8 players; a hex board of radius 4 (61 cells) with the **Boiler** in the centre, every
+  front starting at an inlet on the rim; 60 fittings (all 15 ways of joining a hex's six sides in three pipes, four
+  of each), three in each hand, seen only on that player's phone; on a turn a player places one on the cell their
+  front faces, in any of six positions, and every front at that cell follows the pipes until it waits at an empty cell,
+  vents at the rim, bursts against another front or is sealed in the Boiler; then they draw. **How to win** is a setting
+  (1): *Longest pipe* (points, the default) or *Last front running*. Teams of two (3) are a setting. The AI players
+  are the heart of it: characters Cautious, Long-pipe, Boiler-runner and Saboteur, levels Easy, Normal and Hard, tuned
+  by simulation. Later, also binding: "Make sure you can run simulated games to test the automatic player" (a
+  simulation tool, not a one-off: E-087), and "Don't forget the awards, at least 8, better more" (E-086). Higgsfield
+  may be used for raster art and sounds, preapproved, spent sensibly (the board and phone come in a second pull
+  request, with their own decision).
+- **E-086 · 2026-12-12 · Claude** — **Copper Pipes: the rules in detail**, with the refinements simulations asked for.
+  Klaus can overrule any of them.
+  - *The board:* pointy-top hexes in axial coordinates; a cell's sides are numbered clockwise on the board's picture
+    from the east (0 E, 1 SE, 2 SW, 3 W, 4 NW, 5 NE). The board does not turn with the table's facing: the inlets sit by
+    their players. Playing order is the repository's usual one (seats along the south edge, then east, north, west).
+    The inlets are spread evenly over the rim's 54 ports, the first at the first player's edge, then around the board
+    in playing order, so each player's inlet is near their seat; partners' inlets are opposite.
+  - *A turn:* the player must place on the cell their front faces, in any position, even one that puts their own front
+    out (the phone shows what each position would do before **Place**). All fronts at that cell move together, a pipe at
+    a time: two fronts that enter the same pipe from both ends, or arrive at the same port in the same step, burst,
+    and neither counts the pipe they met in. A placement moves only the fronts at its cell. A phone sends the move
+    number it saw; a placement for an earlier board is refused.
+  - *Drawing:* the player draws one; a front that goes out returns its player's fittings to the pile, at random
+    places (the game's random numbers), and every running player with fewer than three then draws up, in playing order
+    from the player who placed. When the pile is empty, hands shrink.
+  - *No fitting:* a running player with none left is passed over (counted for the record). The game ends as soon as no
+    running player holds a fitting (ending `noFittings`): the fronts still running keep their length, and in *Last
+    front running* they share the win. No deadlock is possible: a running player who holds a fitting always has a cell
+    to place it on, and every placement fills a cell.
+  - *Scoring:* a front's score is the number of pipes its steam passed through; **the Boiler doubles it** (the bonus is
+    the pipe's own length); a burst loses half, rounded down; a vent keeps it. Simulations (300 games each, Normal AI
+    players of all four characters, 2, 4 and 8 players) chose doubling over a fixed bonus: with +8 the Boiler hardly
+    mattered against pipes of 20 to 50, and the Boiler-runner won 0 % of 4-player games; with +15 an early seal at
+    length 4 or 5 was worth as much as a long pipe, and the Saboteur won 1 %; 1.5 times plus 4 and doubling both
+    balanced the characters, and doubling is the one to say in four words. A burst is rare (about 1 to 10 % of fronts)
+    and the half Klaus suggested stays. The game ends when no front is running. The highest score wins; a tie goes to
+    the side that stayed in play longer (a running front counts as last), then it is shared. With teams a side's score
+    is both partners' together.
+  - *Last front running:* the Boiler takes a front out of play like the rim and a burst (a sealed front is not "on the
+    board"); the game ends when one front is left (with teams: when only one team's fronts run), which wins; if the
+    last fronts go out in the same move, they share the win.
+  - *Teams:* games-service has no team support, so teams are the rules' own: the setting *Teams of two, partners
+    opposite (4, 6 or 8 players)* pairs each player with the one half the table away in playing order; with another
+    number of players it is left out.
+  - *One player:* the game is always for points (a solo *Last front running* would end at once): lay as long a pipe as
+    possible before it vents, bursts or is sealed. A best score is not kept yet.
+  - *Time:* *Seconds per turn (0 = no limit)*, off by default; when it runs out the table places for the player as a
+    Normal, Cautious AI player would.
+  - *Awards* (Klaus, "at least 8, better more"; games-service asks for 12): Master Plumber (longest pipe), Short Circuit
+    (shortest), Boiler Hero (sealed first), Pressure Valve (sealed with the longest pipe), Steam Vent (vented first),
+    Burst Pipe, Saboteur (opponents sent to the rim or into a burst by your fittings), Bridge Builder (fittings with
+    crossing pipes), Long Haul (most pipes in one move), Survivor (in play longest), Lucky Escape (pushed along by others'
+    fittings and stayed in play), Close Shave (turns with only one safe choice), Rivet Counter (fittings placed), Full
+    Steam (pipes others were pushed along), Hitchhiker (pipes carried by others' fittings), Near Miss (ended next to the
+    Boiler), and with teams Team Spirit (carried the partner along, who stayed in play) and Grand Network (the team with
+    the most pipe): 18, none with the platform's `quick-draw` or `deep-thinker` ids; each backed by statistics in the
+    state from the first move. The result table: player, team points (with teams), points, pipe, how the front ended.
+- **E-087 · 2026-12-12 · Klaus** — **Copper Pipes' AI players, and a simulation tool to test them.** Klaus: the AI
+  players are what matters most ("if we can port the engine and do good AI agents"), and "Make sure you can run
+  simulated games to test the automatic player": a tool in the repository, not a one-off. *Implementation (Claude):*
+  - *The agent* (`games/copper-pipes/ai/agent.ts`, behind the rules' `ai()`): it reads only its seat's view (the board,
+    the fronts, its own three fittings and how many the others hold and the pile has), never the state; its random
+    numbers come from the AI's own stream. Each turn it tries every fitting in its hand in all six positions (at most
+    18, fewer when positions give the same pipes) and runs the rules' own path following (`pipes.ts`) for each. It
+    values the result for its side less, by character, the other sides' (a mix of their average and the strongest
+    one): a front that is out is worth its final score (in *Last front running* nothing); a running one its length,
+    plus what it may still gain (its chance to keep moving times the pipes left per front), plus the chance it reaches
+    the Boiler (by distance, from simulations) times what sealing adds, less a penalty on the rim and for sharing a
+    cell with another front. "Chance to keep moving": the share of the unseen fittings (60 less the board and its own
+    hand: the pile and the others' hands together) of which some position keeps that front in play where it waits;
+    for an opponent, that none of the fittings it holds would (as many as it holds); for its own front, from the
+    fittings it keeps and the one it draws.
+  - *Levels:* **Easy** values only its own front now (in play, pipes gained) with noise, and a quarter of its moves are
+    careless (any position that keeps its front in play). **Normal** adds every front's chances as above. **Hard** adds
+    one round ahead for itself: for Longest pipe the best it can make of its next turn (the fittings it keeps, and on
+    average the one it draws, each in its best position), for Last front running the chance it lives through its next
+    turn and still has a way on after it; and when an opponent facing the same cell places before it, their likely move
+    (on average over what they may hold, in a position that keeps them in play) instead.
+  - *Characters* (weights in `CHARACTERS`): **Cautious** (mobility first, off the rim, away from other fronts),
+    **Long-pipe** (every pipe now, the Boiler late), **Boiler-runner** (counts most on reaching the Boiler), **Saboteur**
+    (the others' losses count most, the leader's above all). The manifest offers them as the AI option *Character*
+    (`random: true`, so a table's AI players differ) and *Level* (Normal by default). The table's turn timer and
+    `aiFallback` play Normal, Cautious.
+  - *The simulation tool* (`scripts/pipes-sim.ts`, `npm run sim`; README, *Copper Pipes' simulations*): whole games of
+    AI players on games-service's runtime (`GameRuntime`, the one a table runs), each move asked of the rules' `ai()`
+    with the seat's view and the AI's own random stream, submitted as an intent and checked by the rules; every other
+    seat must answer null. Options: players, games, mode, teams, the AI players around the table (`level:character`,
+    turned one seat further each game), seed. It reports per AI player the win rate (shared wins as shares) with a 95 %
+    Wilson interval against par, average score and pipe length and how fronts ended; game length; the awards given;
+    and every problem (a refused move, a move out of turn, no move on its turn, no end within 200 moves, a crash, a
+    log that does not replay to the same state), exiting 1 on any. `--replay SEED` plays one game again and prints its
+    moves; `--json` writes every game's facts. Game seed S is the same game with the same options. Pattern: the
+    tournament script of another games repository here, with the platform's runtime and `aiIntent`.
+  - *Tests:* `tests/copper-pipes-ai.test.ts` runs a short version in `npm test` (200 games: 2 players Hard against
+    Easy, 4 players Long-pipe, 8 players Saboteur, teams of Boiler-runners, survival; about 3 s), fails on any problem,
+    and checks Hard's win rate is at least 0.6, 0.3, 0.15, 0.6 and 0.3 and more than Easy's by 10 points; also that AI
+    players answer null off turn, never peek (the same move whatever the others hold), beat random placement (Easy
+    above 70 %), and replay a game from its seed; and that every one of the 18 awards comes out.
+  - *Results* (13 Dec 2026, `npm run sim`, 3000 games for 2 and 4 players and 1500 for 8, seeds from 1; no problem
+    in any of the 85,500 games; ± is the 95 % interval, about ±2 points at 2 and 4 players, ±1 at 8):
+
+    | Longest pipe, by level (Cautious) | 2 players | 4 players | 8 players |
+    | --- | --- | --- | --- |
+    | Hard | 66.2 % | 34.5 % | 21.8 % |
+    | Normal | 51.3 % | 23.6 % | 9.0 % |
+    | Easy | 32.5 % | 16.9 % | 6.7 % |
+
+    | Characters at Hard, Longest pipe | 2 players (par 50) | 4 players (par 25) | 8 players (par 12.5) |
+    | --- | --- | --- | --- |
+    | Long-pipe | 61.5 % | 28.7 % | 14.4 % |
+    | Saboteur | 52.2 % | 25.6 % | 12.8 % |
+    | Cautious | 46.8 % | 24.8 % | 11.0 % |
+    | Boiler-runner | 39.5 % | 20.9 % | 11.8 % |
+
+    Teams (Hard team against Easy teams, Longest pipe): 4 players 78.7 % (par 50), 6 players 64.8 % (par 33), 8 players
+    41.4 % (par 25). A Hard Saboteur team against a Hard Long-pipe team: 49.4 to 50.6 %. Twelve AI players mixed, four
+    at a time: every Hard character above every Normal one (31.0 to 40.8 % against 18.5 to 27.3 %), every Normal one
+    above or level with Easy (12.8 to 18.4 %). Alone, a front reaches the Boiler in 96 % (Easy) to 99 % (Hard) of
+    games, for 54 to 71 points. Games last 31 fittings with 2 players, 42 with 4, 53 with 8; at 8 players about half the
+    fronts vent, and 4 to 13 % burst. *Last front running* (Hard's lookahead for it was added after a first run
+    showed Hard no better than Normal there): Hard 70.4 %, Normal 52.0 %, Easy 27.5 % at 2 players, 36.5/25.3/13.2 % at
+    4, 18.6/13.0/5.9 % at 8; the characters at Hard are level there (49.4 to 50.7 % at 2 players, 24.3 to 26.0 % at 4,
+    11.6 to 13.3 % at 8); a Hard team beats an Easy one in 75.0 %. No character is useless: every one wins at least 79 %
+    of par (the Boiler-runner at 2 players); the Long-pipe character leads, as long pipes are what Longest pipe pays.
+- **E-088 · 2026-12-12 · Claude** — **Copper Pipes' first board and phone**, plain but complete, so that the game is
+  whole on `main` from its first pull request (the bundle test asks every game for `board.js`, `deck.js` and rules for
+  players with a picture). The board draws the hex board in SVG with the Boiler, an inlet valve in each player's colour,
+  the fittings (copper pipes; the later of two crossing pipes bridges the earlier one), each front's pipe in its colour
+  and the fronts; the phone shows the board around the player's front and the three fittings, with turning, a preview
+  from the view's `previews` (what each fitting in each position would do, computed by the rules from public facts and
+  the player's own hand) and **Place**. Shared geometry in `assets/geometry.js`, kept equal to `pipes.ts` by a test.
+  The themed board, art, animation and sounds follow in the next pull request (E-089).
+- **E-089 · 2026-12-13 · Klaus** — **Copper Pipes: its look and its sounds**, with art and sound effects made with
+  Higgsfield (Klaus: "You can use Higgsfield for graphics, I preapprove", spent sensibly; "put some energy into the
+  theme, including sound effects and the board itself"). *Implementation (Claude):*
+  - *Generated* (Higgsfield, 13 Dec 2026; no text or trademarks in any of them; 7 images and 7 sounds generated,
+    13.25 credits): with **GPT Image 2.6** (Higgsfield's default image model, medium quality), two board plates
+    (a dark riveted iron plate with a baroque brass frame; the hammered one is used, `assets/plate.webp`, 1920 × 1080,
+    185 KB), two boilers seen from above (the brass one with a gauge is used, its printed needle painted out so the
+    board draws its own, `assets/boiler.webp`, 320 px, 30 KB), two cover pictures (the hex board with coloured steam
+    and the Boiler is used at the top of the rules, `assets/cover.webp`, 1280 × 720, 164 KB) and a brass texture for
+    the fittings' plates (`assets/brass.webp`, 256 px). With **Mirelo text-to-audio** (through Higgsfield), seven
+    sound effects of 1 to 3 s: a fitting set down (clank), a ratchet click, steam through a pipe, a whistle (vent), a
+    pipe bursting, a pressure release with a bell (Boiler), and a factory whistle (the end); trimmed, loudness
+    normalised and saved as mono MP3 of 8 to 25 KB (`assets/sounds/`, 107 KB in all). The rejected pictures are not in
+    the repository. The game's folder is about 0.6 MB.
+  - *The board* (`board.js`, `board.css`): the plate fills the board; the hex board sits in a brass rim; fittings are
+    SVG (brass plates, copper pipes drawn as a dark under-stroke, copper and a highlight, so that the later of two
+    crossing pipes bridges the earlier one; flanges at the ports); the Boiler picture with an SVG needle that rises with
+    the share of the board laid and with every front sealed; inlet valve wheels in the players' colours, the one on turn
+    turning. A placement turns the fitting into place (up to half a turn, a ratchet click per sixth), lands with the
+    clank, then every front it moves travels at once, a pipe at a time as the rules move them, as a glowing puff in its
+    player's colour with its trail growing behind it and the hiss of steam; a vent puffs and whistles, a burst flashes
+    and bangs, a seal glows the Boiler and rings. `whenIdle()` waits for all of it, so AI players' moves play one
+    after another. The status (whose turn, the pile, how to win) sits at the reader's top left on a brass plaque and
+    turns with the board; the seat plates show points, fittings in hand and how a front ended, and the winners'
+    plates the Winner badge (games-service D-235). Sounds go through the board kit's `playSound`, so the table's sound
+    setting and volume apply; a cue whose file has not loaded plays a small synthesised stand-in. The browser's
+    *reduced motion* setting shortens every animation to a moment (the platform has no setting of its own).
+  - *The phone* (`deck.js`): the board around the player's front, turned so their own edge is at the bottom, or the
+    whole board; the three fittings on a brass tray, each drawn as it would be placed. Tap a fitting to pick it, tap it
+    again, swipe across it (a sixth for every 40 px) or use the arrow buttons to turn it; the map shows it on the cell
+    the front faces with the route the steam would take, the routes of other fronts it would move, and a sentence on how
+    each would end. **Place** sends it, with the move number seen (E-086).
+  - *Checks:* `scripts/e2e/copper_pipes.py` (shard 3) plays a whole game with a board, two phones (one at 320 × 568)
+    and two AI players: the board's parts, privacy of the hands, the phone layout rules, the rules sheet with both
+    pictures, turning by tap and swipe, the preview, the sounds asked for, the Winner badge and the summary.
+- **E-090 · 2026-12-13 · Klaus** — **Copper Pipes after Klaus played it.** His words: "The Yellow pipe is difficult to
+  see vs. the unused pipes. Perhaps make the unused pipes darker? / when rotating a tile on the deck (phone), I would
+  like this to be animated, so that it's better visible how it changes. / On the phone we see a enlarged version of
+  the play area. Can we do a two-finger drag of the whole map in that resolution, i.e. with two fingers I could move
+  the viewpoint? We do not need pinch or squeeze, i.e. it does not need to scale. If we can do that, we would need also
+  a "refocus" to put the current tile back into the middle. / At the end of the game, the winning pipe should somehow
+  be highlighted, e.g. with a pulsing line, or an animation of steam bubbles going through the willing pipe / When a
+  player is vented or connected to the boiler and does not play anymore, the nameplate should show that. We can either
+  do steam animation in all active nameplates and stop animating with the player cant move anymore, or use a different
+  color when the animation is too complicated." *Implementation (Claude):*
+  - *Unused pipes* are a dull, dark copper (`--cp-pipe` #3a2619, a dim highlight, darker flanges), on the board and on
+    the phone's map; the fittings in your hand stay bright. Every platform player colour has at least 3:1 contrast
+    (WCAG's for graphics) against the unused pipes and the empty cells: `tests/copper-pipes-board.test.ts` computes it
+    from `board.css` for all eight colours (yellow over 8:1, red the lowest at about 3:1), and the browser check
+    measures it as drawn (yellow 9.6, sky 6.4, red 3.6, green 7.7 against the pipes). Trails are a little wider.
+  - *Turning on the phone* is animated: a fitting is drawn unturned and turned by a CSS transform about its centre,
+    0.18 s, eased, counting on past a full turn so it always turns the short way; on the tray and on the map together.
+    The preview (route and sentence) is redrawn once the turn has finished. Turning sends nothing to the table.
+  - *Two fingers move the phone's map* at its scale, without zooming (pointer events; `touch-action: none` on the map,
+    so the browser neither scrolls nor zooms it; one-finger taps still work); the middle stays within the board.
+    **Refocus** glides back to your front's cell (and to the close-up). *When it re-centres by itself:* while you have
+    not moved the map, it always shows your front (so also when your turn comes); once you have moved it, it stays
+    where you put it, also across turns, until Refocus or the Whole board / Close up button.
+  - *The end:* every winning pipe (all of them on a tie or with a team) glows and pulses in its player's colour, with
+    five puffs of steam travelling along it (SVG `animateMotion`), drawn once the last move has played and kept while
+    the board shows the final screen, until Awards and Results. Reduced motion: a steady glow without the puffs.
+  - *Seat plates:* by games-service's badge convention (developer guide, *Badges on seat plates*; D-235), with the
+    platform's `seatPlates(…, extra)`: every plate carries one badge on its top edge. A running front's badge is
+    **Steam** in the player's colour, its little steam cloud puffing; a front that is out gets a quiet brass badge with
+    an icon, **Vented**, **Burst** or **Boiler**, and its plate is dimmed and desaturated (the game's CSS, `:has`);
+    **Winner** in gold replaces it at the end. No platform change was needed. To keep the inlet valves clear of the
+    badges (at least 6 px, as the convention asks; checked for every layout and number of players in the test above,
+    and as drawn in the browser check), the board's cells are a little smaller (circumradius 52 instead of 54) and the
+    valves smaller and closer to the rim.
+- **E-091 · 2026-12-13 · Klaus** — **Copper Pipes, second round, after an 8-player game on the table and an iPhone.**
+  His words: "we should move the status box to the free space to avoid overlap in the 8 player game, see screenshot.
+  The orange rect shows a possible place / I can see the badges that show steam/boiler/vent, but I can not see animated
+  steam / on the phone the playing field display clips the border of the area where it should be inside. See
+  screenshot 2 / The "Refocus" and "whole board" should get a semitransparent background so that the words are better
+  to see, / The frame around the winners nameplate should the thicker and pulsing". *Implementation (Claude):*
+  - *The status box* moved from the corner (where it covered the north-west plate with 8 players) to the free space
+    left of the hex board, below the north plates (400 × at most 156 px, middle at 320, 250); with the board facing
+    north it sits at the mirrored place, turned, and a remote board turned to an east or west seat gets its own place
+    beside the board (`STATUS` in `assets/geometry.js`). `tests/copper-pipes-board.test.ts` keeps it at least 6 px from
+    every plate, badge, inlet valve, the board's rim and the platform's Lobby and tool buttons, in every facing and
+    every layout and player count; the browser check measures it as drawn.
+  - *Steam on the badges:* the steam was an SVG cloud whose three circles moved by 1 to 3 px and changed size a little
+    within a 15 px icon, too little to see at the table (the animation did run: the browser reports it running; the
+    platform has no reduced-motion setting of its own, only the browser's). Now three small puffs (HTML elements, which
+    every browser animates) rise one after another from the cloud and fade, 2.7 s each. Badges of fronts that are out
+    have none; with the browser's reduced motion there are none either. The browser check asserts the puffs' animation
+    runs on every running badge and is absent on Vented, Burst, Boiler and Winner badges.
+  - *The phone's map in Safari:* the map was placed by a CSS transform on an SVG group, which Safari most likely
+    turns and moves about another origin than Chromium (the board sat off centre and outside its rounded frame). The map is now placed by
+    an SVG `transform` attribute (the glide to Refocus is animated in script); the map's box clips to its rounded
+    inside (overflow hidden, with the mask Safari needs to clip a transformed SVG), and the brass frame is drawn on top
+    of it. The browser check checks the clipping, the frame on top and that the front is in the middle of the map; it
+    runs the phones in Chromium in CI, and in WebKit with `E2E_PHONE_BROWSER=webkit` where WebKit is installed (it
+    passed here). CI does not install WebKit: that would change every shard's browser setup (E-080), so it is left out.
+  - *Refocus and Whole board:* a translucent dark background (the plate at 72 %, a slight blur) and a light border,
+    44 px high.
+  - *The winners' plates:* a 5 px gold frame (#ffd23f, the guide's Winner gold) that pulses with a gold glow, 1.3 s;
+    steady with reduced motion. Gold rather than the winner's colour, so the frame reads as "Winner" whatever the
+    colour, matching the badge. Restyling a plate's frame from the game's stylesheet is how this repository's other
+    games restyle the platform's plates (E-020); nothing of the platform changed.
+- **E-092 · 2026-12-13 · Klaus** — **Copper Pipes: seeing your partner, and no uneven teams.** Klaus asked: "in the
+  copper pipes game, when selecting "team", how do I see who is my team mate? And what happens when the number of
+  players when starting the game is odd, e.g. 7". To four proposed changes he answered: "yes, add all four, no uneven
+  teams". *Implementation (Claude):*
+  - *The partner on the phone:* the status line reads "Team with Ann · 17 points · you 9" (the partner's name, the
+    team's points, your own). The seat's view carries `partner` (public facts: who sits where and plays with whom).
+  - *Team marks on the board:* the board view carries `teamMark` (A to D by team, the same for both partners); each
+    plate's badge (games-service's badge convention, D-235, as for Steam, Vented, Burst, Boiler and Winner) begins with
+    a small dark chip with the letter. The badge clearance test assumes the wider badge (130 px), and the inlet valves
+    keep their 6 px. The result table's columns are Player, Team (the letter), Team points, Points, Pipe, End.
+  - *The partner's pipe on the phone's map:* drawn under its trail with a wide dashed outline in the partner's colour,
+    only with teams; nothing beyond the view (every pipe is public).
+  - *No uneven teams:* with Teams ticked and 1, 2, 3, 5 or 7 players everyone plays alone (as since E-086), and now the
+    game says so: the board's status box carries "Teams need 4, 6 or 8 players: everyone plays alone." for the whole
+    game; each phone shows it once as a toast at the start and in its status until everyone has placed a fitting; the
+    setting's label is now "Teams of two, partners opposite (4, 6 or 8 players; otherwise everyone plays alone)", and
+    the rules for players say it too. The platform cannot grey out or explain a setting by the number of players (a
+    setting's `when` depends only on other settings), so nothing of the platform changed. The views carry it as
+    `notice`. Tests: the partner's name in every seat's view and equal marks for partners, different across teams, at
+    4, 6 and 8 players; no partner and no marks without teams; the notice at 1, 2, 3, 5 and 7 players with Teams ticked
+    and none without; the result table's team letters. The browser check now plays its game in teams (two marks, each
+    twice; "Team with" on both phones; the partner's dashed pipe).

@@ -1,0 +1,106 @@
+/* Copper Pipes board (E-088, E-089): an iron plate with brass ornament, copper pipes, steam in the players' colours. */
+.cp-root { position: absolute; inset: 0; overflow: hidden; background: #14100c var(--plate) center / cover no-repeat; }
+.cp-root .kit-plates { position: absolute; inset: 0; z-index: 4; }
+.cp-root .kit-plate { background: linear-gradient(180deg, rgba(40, 26, 14, .92), rgba(18, 12, 8, .92)); box-shadow: 0 0 0 3px rgba(201, 150, 72, .35), 0 10px 26px rgba(0, 0, 0, .55); }
+.cp-root .kit-plate .kit-name { color: #f6e3bd; }
+.cp-root .kit-plate .kit-extra { color: #e7c98f; }
+.cp-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* The board in its brass rim. */
+.cp-rim { fill: url(#cp-rim); stroke: #3d260c; stroke-width: 3; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .7)); }
+.cp-bed { fill: #17130f; stroke: #2a1a0b; stroke-width: 4; }
+.cp-cell { fill: var(--cp-cell); stroke: #4c3a26; stroke-width: 2; }
+
+/* A fitting: brass plate, copper pipes (dark under-stroke, copper, highlight), flanges at the ports. Pipes no steam has
+   passed through are a dull, dark copper, so that every player's colour stands out on them (E-090; a test measures the
+   contrast of every platform colour against --cp-pipe and the cells). */
+.cp-root { --cp-pipe: #3a2619; --cp-cell: #221c17; }
+.cp-plate { fill: #6e5330; stroke: #2c1d0d; stroke-width: 2.5; }
+.cp-pipe-under { fill: none; stroke: #120a05; stroke-linecap: round; }
+.cp-pipe { fill: none; stroke: var(--cp-pipe); stroke-linecap: round; }
+.cp-pipe-hi { fill: none; stroke: #8b5a36; stroke-linecap: round; opacity: .55; }
+.cp-flange { fill: #8f7444; stroke: #2a1b0c; stroke-width: 1.5; }
+.cp-drop { transform-box: fill-box; transform-origin: center; animation: cp-drop .42s cubic-bezier(.25, 1.4, .5, 1) both; }
+@keyframes cp-drop { from { transform: rotate(var(--turn)) scale(1.35); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+
+/* Steam: every front's pipe glows in its player's colour. */
+.cp-trail { fill: none; stroke: var(--c); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: .95; filter: drop-shadow(0 0 5px var(--c)); }
+
+/* The Boiler, its gauge needle and the lamps of the fronts sealed in it. */
+.cp-heat { fill: #ff8a2a; opacity: .25; filter: blur(8px); }
+.cp-boiler.sealing .cp-heat { animation: cp-heat 1.6s ease-out; }
+@keyframes cp-heat { 0% { opacity: .25; } 25% { opacity: .95; transform: scale(1.25); } 100% { opacity: .25; transform: none; } }
+.cp-needle { transition: transform 1.1s cubic-bezier(.3, 1.6, .5, 1); }
+.cp-needle path { fill: #a3170f; stroke: #4a0a06; stroke-width: .8; }
+.cp-needle circle { fill: #3b2a16; }
+.cp-lamp { fill: var(--c); stroke: #fff8e6; stroke-width: 2; filter: drop-shadow(0 0 4px var(--c)); }
+
+/* Inlet valves in the players' colours; the one whose player is on turn turns slowly. */
+.cp-valve-ring { fill: #241a12; stroke: var(--c); stroke-width: 4.5; }
+.cp-valve path { stroke: var(--c); stroke-width: 4; stroke-linecap: round; }
+.cp-valve-hub { fill: var(--c); stroke: #1b1407; stroke-width: 2; }
+.cp-valve.turn { animation: cp-spin 4s linear infinite; filter: drop-shadow(0 0 6px var(--c)); }
+@keyframes cp-spin { to { transform: rotate(360deg); } }
+
+/* The fronts: a glowing puff of steam with a bright core. */
+.cp-front .cp-core { fill: var(--c); stroke: #fffaf0; stroke-width: 3; }
+.cp-front .cp-halo { opacity: .75; }
+.cp-front.turn .cp-halo { animation: cp-pulse 1.4s ease-in-out infinite alternate; }
+@keyframes cp-pulse { from { opacity: .45; } to { opacity: 1; } }
+.cp-out circle { fill: #241a12; stroke: var(--c); stroke-width: 3; }
+.cp-out path { stroke: var(--c); stroke-width: 3; stroke-linecap: round; }
+
+/* Vent and burst. */
+.cp-puff circle { fill: #f4efe6; opacity: 0; animation: cp-puff 1.3s ease-out forwards; }
+.cp-puff.burst circle { fill: var(--c); }
+@keyframes cp-puff { 0% { opacity: .9; transform: translate(0, 0) scale(.4); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(2.2); } }
+.cp-star { fill: #ffd36b; stroke: #a3170f; stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: cp-star .9s ease-out forwards; }
+@keyframes cp-star { 0% { transform: scale(.2); opacity: 1; } 60% { opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+
+/* The status, on a brass plaque beside the board (E-091; placed and turned by board.js from STATUS in geometry.js). */
+.cp-status { position: absolute; left: 320px; top: 250px; z-index: 5; box-sizing: border-box; overflow: hidden; padding: 12px 20px; border-radius: 14px; display: grid; gap: 4px; align-content: center;
+  background: linear-gradient(180deg, rgba(48, 32, 16, .92), rgba(20, 13, 8, .92)); box-shadow: 0 0 0 2px #a77a36, 0 10px 24px rgba(0, 0, 0, .6);
+  color: #f6e3bd; font: 600 22px Georgia, "Times New Roman", serif; transform-origin: 50% 50%; }
+.cp-status span { font: 500 15px system-ui, sans-serif; color: #e2c48b; }
+
+/* Badges on the plates (games-service's badge convention, D-235; E-090): one per plate, on its top edge near the right
+   end. Winner in gold; a running front's badge in its player's colour with steam puffing; a front that is out in quiet
+   brass, its plate dimmed. */
+.cp-badge { position: absolute; top: -18px; right: 22px; display: flex; align-items: center; gap: 5px; padding: 3px 10px 2px; border-radius: 10px 10px 4px 4px;
+  background: #ffd23f; color: #1b1407; font: 700 13px system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .5); white-space: nowrap; }
+.cp-badge svg { width: 15px; height: 15px; }
+.cp-badge.run { background: var(--c); overflow: visible; }
+/* A team's mark (E-092): a dark chip with the letter, the same on both partners' badges. */
+.cp-team { display: inline-grid; place-items: center; min-width: 15px; height: 15px; padding: 0 2px; border-radius: 4px; background: #1b1407; color: #ffe9b0; font: 800 12px system-ui, sans-serif; }
+.cp-notice { font: 600 15px system-ui, sans-serif; color: #ffcf7a; }
+/* Steam rising from a running front's badge: three small puffs, one after another, calm but plain to see (E-091). */
+.cp-puffs { position: absolute; left: 12px; top: -2px; width: 0; height: 0; pointer-events: none; }
+.cp-puffs b { position: absolute; left: -4px; top: -4px; width: 9px; height: 9px; border-radius: 50%; background: #fffaf0; opacity: 0;
+  box-shadow: 0 0 6px rgba(255, 250, 240, .8); animation: cp-rise 2.7s ease-out infinite; }
+.cp-puffs b:nth-child(2) { animation-delay: .9s; }
+.cp-puffs b:nth-child(3) { animation-delay: 1.8s; }
+@keyframes cp-rise { 0% { transform: translate(0, 0) scale(.5); opacity: 0; } 15% { opacity: .95; } 100% { transform: translate(6px, -22px) scale(1.7); opacity: 0; } }
+.cp-badge.run .cp-steam-icon circle { fill: #fffaf0; opacity: .9; transform-box: fill-box; transform-origin: center; animation: cp-steam 2.4s ease-in-out infinite; }
+.cp-badge.run .cp-steam-icon circle:nth-child(2) { animation-delay: .8s; }
+.cp-badge.run .cp-steam-icon circle:nth-child(3) { animation-delay: 1.6s; }
+@keyframes cp-steam { 0%, 100% { transform: translateY(1px) scale(.85); opacity: .55; } 50% { transform: translateY(-2px) scale(1.1); opacity: 1; } }
+.cp-badge.out { background: #b9a37a; color: #3a2a14; box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
+.cp-badge.out.burst { background: #c99a86; }
+.cp-badge.out.sealed { background: #d2b66e; }
+.cp-root .kit-plate:has(.cp-badge.out) { opacity: .72; filter: saturate(.4); }
+/* The winners' plates at the end: a thick gold frame that pulses (E-091). */
+.cp-root .kit-plate:has(.cp-badge.won) { border: 5px solid #ffd23f; animation: cp-winplate 1.3s ease-in-out infinite alternate; }
+@keyframes cp-winplate { from { box-shadow: 0 0 0 2px rgba(255, 210, 63, .5), 0 0 12px rgba(255, 210, 63, .45); } to { box-shadow: 0 0 0 7px rgba(255, 210, 63, .85), 0 0 42px rgba(255, 210, 63, .9); } }
+
+/* The winning pipes at the end: a pulsing glow, with puffs of steam travelling along them. */
+.cp-win-line { fill: none; stroke: var(--c); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 10px var(--c)); animation: cp-win 1.6s ease-in-out infinite alternate; }
+@keyframes cp-win { from { opacity: .45; stroke-width: 8; } to { opacity: 1; stroke-width: 13; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-drop, .cp-valve.turn, .cp-front.turn .cp-halo, .cp-boiler.sealing .cp-heat, .cp-badge.run .cp-steam-icon circle { animation: none; }
+  .cp-win-line { animation: none; opacity: .95; stroke-width: 11; }
+  .cp-puffs { display: none; }
+  .cp-root .kit-plate:has(.cp-badge.won) { animation: none; box-shadow: 0 0 0 4px rgba(255, 210, 63, .8), 0 0 26px rgba(255, 210, 63, .7); }
+  .cp-puff circle, .cp-star { animation-duration: .01s; }
+  .cp-needle { transition: none; }
+}
