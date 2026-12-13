@@ -24,8 +24,15 @@ const gaugeSVG = (asset) => `<svg class="cp-g-mount" aria-hidden="true"><path cl
 </svg>`;
 /** How long a player may think before the pressure gauge shows (E-095), and when it starts to shake. */
 const GAUGE_AFTER_MS = 2000, GAUGE_SHAKE_MS = 2000;
-/** How much longer an AI player seems to think, once the board has shown everything (E-102). */
-const AI_THINK_MS = 1000;
+/** How much longer an AI player seems to think, once the board has shown everything: 0.5 to 1.5 s, different from move
+ * to move (E-102, E-104). It comes from the move number and the seat, not from a random draw, so every board and a
+ * replay wait the same; the spread is what makes it look like thinking. */
+export const aiThinkMs = (moveNo, seat) => {
+  let h = (Math.imul((moveNo | 0) + 1, 2654435761) ^ Math.imul((seat | 0) + 7, 40503)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
+  h = (h ^ (h >>> 13)) >>> 0;
+  return 500 + (h % 1001);
+};
 
 export function mount(root, ctx) {
   useStyles("/games/copper-pipes/board.css");
@@ -592,7 +599,7 @@ export function mount(root, ctx) {
       }
     },
     // The platform waits for this before an AI player moves and before Awards and Results: moves play one by one.
-    // An AI player on turn waits one second more once everything has been shown, as if it thought (E-102): the
+    // An AI player on turn waits 0.5 to 1.5 s more once everything has been shown, as if it thought (E-102, E-104): the
     // platform asks the board before an AI player moves, so only the table's pace changes; the rules, simulations
     // (no board) and people's times are untouched.
     whenIdle: () =>
@@ -604,7 +611,7 @@ export function mount(root, ctx) {
           if (gone || Date.now() - t0 > 10000) return resolve();
           if (anims === 0 && !queue.length) {
             idleAt ||= Date.now();
-            if (!aiOnTurn() || Date.now() - idleAt >= AI_THINK_MS) return resolve();
+            if (!aiOnTurn() || Date.now() - idleAt >= aiThinkMs(view.moveNo, view.turn)) return resolve();
           } else idleAt = 0;
           setTimeout(check, 40);
         };
