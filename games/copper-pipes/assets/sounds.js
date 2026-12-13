@@ -54,54 +54,63 @@ const STAND_IN = {
 export function cue(info, name, { volume = 1, delay = 0 } = {}) {
   playSound(info, name, (ac, t, out) => {
     const buf = buffers.get(name);
-    if (!buf) return STAND_IN[name]?.(ac, t + delay, out);
-    const src = ac.createBufferSource();
     const g = ac.createGain();
-    src.buffer = buf;
     g.gain.value = volume;
-    src.connect(g).connect(out);
+    g.connect(out);
+    // A stand-in plays at the cue's volume too (E-105).
+    if (!buf) return STAND_IN[name]?.(ac, t + delay, g);
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    src.connect(g);
     src.start(t + delay);
   });
 }
 
 /**
- * The gauge's rising hiss (E-102): the steam sound looped, its pitch and volume ramping up for `ms` until the burst.
- * Returns a function that stops it early (a placement in time, or the burst). Only when the table's sound is on.
+ * The gauge's rising hiss (E-102, E-105): steam that rises steadily for `ms` to the burst, at most `gain`. The steam
+ * recording (flow.mp3, 2.04 s) fades in and out, so the hiss starts in its steady middle and loops only that (0.72 s to
+ * 1.68 s): a loop over the whole clip dipped about 10 dB each time it wrapped. Its pitch (0.8 to 1.7 times) and volume
+ * ramp up together. A filtered-noise stand-in while the file loads. Returns a function that stops it early.
  */
-export function hiss(info, ms) {
+export const HISS_LOOP = { start: 0.72, end: 1.68 };
+export function buildHiss(ac, out, t, secs, gain, buf) {
+  const g = ac.createGain();
+  g.gain.setValueAtTime(gain * 0.07, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + secs);
+  let src;
+  if (buf) {
+    src = ac.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.loopStart = HISS_LOOP.start;
+    src.loopEnd = HISS_LOOP.end;
+    src.playbackRate.setValueAtTime(0.8, t);
+    src.playbackRate.linearRampToValueAtTime(1.7, t + secs);
+    src.connect(g);
+  } else {
+    const n = Math.floor(ac.sampleRate * secs);
+    const b = ac.createBuffer(1, n, ac.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    src = ac.createBufferSource();
+    src.buffer = b;
+    const bp = ac.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(900, t);
+    bp.frequency.exponentialRampToValueAtTime(4000, t + secs);
+    src.connect(bp);
+    bp.connect(g);
+  }
+  g.connect(out);
+  src.start(t, buf ? HISS_LOOP.start : 0);
+  src.stop(t + secs + 0.05);
+  return { src, g };
+}
+export function hiss(info, ms, gain = 0.45) {
   let stop = () => {};
   const secs = Math.max(0.2, ms / 1000);
   playSound(info, "hiss", (ac, t, out) => {
-    const g = ac.createGain();
-    g.gain.setValueAtTime(0.04, t);
-    g.gain.exponentialRampToValueAtTime(0.55, t + secs);
-    const buf = buffers.get("flow");
-    let src;
-    if (buf) {
-      src = ac.createBufferSource();
-      src.buffer = buf;
-      src.loop = true;
-      src.playbackRate.setValueAtTime(0.8, t);
-      src.playbackRate.linearRampToValueAtTime(1.7, t + secs);
-    } else {
-      // The stand-in: noise through a band-pass rising from 900 Hz to 4 kHz.
-      const n = Math.floor(ac.sampleRate * secs);
-      const b = ac.createBuffer(1, n, ac.sampleRate);
-      const d = b.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-      src = ac.createBufferSource();
-      src.buffer = b;
-      const bp = ac.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.setValueAtTime(900, t);
-      bp.frequency.exponentialRampToValueAtTime(4000, t + secs);
-      src.connect(bp);
-      bp.connect(g);
-    }
-    if (buf) src.connect(g);
-    g.connect(out);
-    src.start(t);
-    src.stop(t + secs + 0.05);
+    const { src, g } = buildHiss(ac, out, t, secs, gain, buffers.get("flow"));
     stop = () => {
       try {
         g.gain.cancelScheduledValues(ac.currentTime);
