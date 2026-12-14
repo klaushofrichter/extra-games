@@ -42,6 +42,8 @@ export function mount(root, ctx) {
   </div>`;
   const $ = (s) => root.querySelector(s);
   let view = null, info = null, picked = null, sending = false, whole = false, gone = false, told = false, tapped = false;
+  /** Whether the player could choose at the last drawing (the game played, their front running, a fitting held). */
+  let couldChoose = false;
   /** The number of your last placement seen, and whether the map glides back to your front at the next drawing. */
   let lastOwn = null, recentre = false;
   /** Sixths each fitting has been turned, counted on (so 5 → 6 turns forward, not back): its position is this mod 6. */
@@ -117,20 +119,21 @@ export function mount(root, ctx) {
     if (picked !== null && !v.hand.includes(picked)) picked = null;
     // Choosing and turning work before your turn too (E-102): a fitting is picked as soon as the hand is shown, and
     // the pick and its turn are kept when the turn comes.
-    const mayChoose = v.phase === "playing" && me.status === "running" && v.hand.length > 0;
+    const mayChoose = mayChooseIn(v);
+    // What the rules would place now (E-113): their selection for this seat, else the first fitting, unturned.
+    const own = v.selected && v.hand.includes(v.selected.id) ? v.selected : null;
+    // When choosing begins, or the phone picks by itself, the rules are told if the phone shows something else. A pick
+    // or turn on the tray while the table still chose who starts was shown but could not be sent (E-115).
+    let check = mayChoose && !couldChoose;
+    couldChoose = mayChoose;
     if (picked === null && mayChoose) {
-      const own = v.selected;
-      if (own && v.hand.includes(own.id)) {
-        // The rules hold a selection this phone no longer knows (it was reloaded): show it as the rules will place it.
-        picked = own.id;
-        if (rotOf(own.id) !== own.rot) turned.set(own.id, own.rot);
-      } else {
-        // The default: the first fitting, as far as this phone has turned it (unturned unless turned before). The rules
-        // place the first fitting unturned when they hold no selection (E-113): tell them only if this differs.
-        picked = v.hand[0];
-        if (rotOf(picked) !== 0) tellSelection();
-      }
+      check = true;
+      // The rules hold a selection this phone no longer knows (it was reloaded): show it as the rules will place it.
+      // Else the default: the first fitting, as far as this phone has turned it (unturned unless turned before).
+      picked = own ? own.id : v.hand[0];
+      if (own && rotOf(own.id) !== own.rot) turned.set(own.id, own.rot);
     }
+    if (check && picked !== null && !(picked === (own ? own.id : v.hand[0]) && rotOf(picked) === (own ? own.rot : 0))) tellSelection();
     // After your own placement the map goes back to the close-up on your front's next cell (E-102).
     if (v.last && v.last.seat === v.seat && v.last.no !== lastOwn) {
       if (lastOwn !== null && me.status === "running") {
@@ -263,7 +266,9 @@ export function mount(root, ctx) {
   }
 
   // Swipe across the picked fitting to turn it: a sixth for every 40 px, to the right clockwise.
-  let swipe = null;
+  // It ends when the pointer goes up: a mouse moving on afterwards turns nothing (E-115). A click after a swipe that
+  // turned it (also one that came back to where it began) is no tap.
+  let swipe = null, swiped = false;
   // One finger or two on the map move it (no zoom): the board follows the fingers' middle (E-090, E-094). A finger
   // that comes down and up again without moving more than TAP_SLOP is a tap, which never moves the map; once it has
   // moved that far it pans, and lifting it is no tap. A second finger also makes it no tap.
@@ -272,7 +277,8 @@ export function mount(root, ctx) {
   const map = $(".cpd-map");
   root.addEventListener("pointerdown", (e) => {
     const fit = e.target.closest(".cpd-fit");
-    swipe = fit ? { id: Number(fit.dataset.id), x: e.clientX, done: 0 } : null;
+    swipe = fit ? { id: Number(fit.dataset.id), x: e.clientX, done: 0, moved: false } : null;
+    swiped = false;
     if (e.target.closest(".cpd-map") && (e.pointerType !== "mouse" || e.button === 0)) {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { map.setPointerCapture?.(e.pointerId); } catch {}
@@ -298,9 +304,12 @@ export function mount(root, ctx) {
     if (steps !== swipe.done) {
       turnPicked(steps - swipe.done);
       swipe.done = steps;
+      swipe.moved = true;
     }
   }, { signal: off.signal });
   const lift = (e) => {
+    swiped = !!swipe?.moved;
+    swipe = null;
     if (!touches.delete(e.pointerId)) return;
     // The fingers left on the map go on moving it from where they are.
     pan = touches.size && gesture?.moved ? { at: middle(), from: frame() } : null;
@@ -363,9 +372,7 @@ export function mount(root, ctx) {
   root.addEventListener("click", async (e) => {
     const fit = e.target.closest(".cpd-fit");
     if (fit) {
-      const swiped = swipe?.done;
-      swipe = null;
-      if (swiped) return; // the swipe turned it already
+      if (swiped) return void (swiped = false); // the swipe turned it already
       const id = Number(fit.dataset.id);
       if (id === picked) turnPicked(1);
       else {

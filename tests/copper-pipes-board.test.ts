@@ -7,7 +7,7 @@ import { PLAYER_COLORS, seatEdges, type SeatLayout } from "../.games-service/pac
 // @ts-ignore: a plain browser module of the platform, with no types
 import { seatPositions } from "../.games-service/apps/table-host/public/shared/board-kit.js";
 // @ts-ignore: a plain browser module of the game, with no types
-import { GAUGE, gaugeXY, hexPoints, inletXY, listOf, RANK, RANK_TEAMS, STATUS, STATUS_STARTER, VALVE, winnersText } from "../games/copper-pipes/assets/geometry.js";
+import { dropTurn, GAUGE, gaugeXY, hexPoints, inletXY, listOf, RANK, RANK_TEAMS, STATUS, STATUS_STARTER, VALVE, winnersText } from "../games/copper-pipes/assets/geometry.js";
 // @ts-ignore: a plain browser module of the game, with no types
 import { elbowOf, instrumentBoxes, JOIN_CLEAR, JOINS, labelStep, lampLit, MAIN_Y, mute, PIPE_W, rowsOf, scaleFor, scalesLayout, scalesSVG, SCALE, thermoLayout } from "../games/copper-pipes/assets/instruments.js";
 import { tableInlets } from "../games/copper-pipes/pipes.ts";
@@ -251,6 +251,16 @@ describe("the pressure gauge (E-095, larger and mounted since E-102)", () => {
           if (at.rot % 180 === 0 && Math.abs(at.x - 960) < 10)
             for (const d of ORNAMENTS) expect(Math.hypot(Math.max(d.x0 - gx, 0, gx - d.x1), Math.max(d.y0 - gy, 0, gy - d.y1)) - GAUGE.r, `${where}: ornament`).toBeGreaterThanOrEqual(6);
         }
+    }
+  });
+});
+
+describe("a placed fitting turning into place (E-089, E-115)", () => {
+  it("starts unturned, as on the phone, and turns the short way: at most half a turn, a click per sixth", () => {
+    for (let rot = 0; rot < 6; rot++) {
+      const t = dropTurn(rot);
+      expect((((rot + t) % 6) + 6) % 6, `rot ${rot}: starts unturned`).toBe(0);
+      expect(Math.abs(t), `rot ${rot}: the short way`).toBe(Math.min(rot, 6 - rot));
     }
   });
 });
