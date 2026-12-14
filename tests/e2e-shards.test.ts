@@ -55,6 +55,8 @@ describe("the browser checks' setup from apt (E-080)", () => {
     expect(wf).toContain('DPkg::Lock::Timeout "120"');
     expect(wf).toContain("$SUDO timeout -k 5 90 sh -c 'export DEBIAN_FRONTEND=noninteractive; dpkg --configure -a; apt-get -f install -y' || true");
     expect(wf).toMatch(/\n\s+timeout -k 10 270 python -m playwright install-deps chromium && exit 0\n/);
+    // The apt-get an ended try started as root is ended before the retry, so it cannot hold dpkg's lock (E-114).
+    expect(wf).toMatch(/sleep \$\(\(\(i - 1\) \* 15\)\)\n\s+\$SUDO pkill -TERM -x apt-get \|\| true\n[^\n]*pgrep -x apt-get[^\n]*\n\s+\$SUDO pkill -KILL -x apt-get \|\| true\n\s+\$SUDO timeout -k 5 90 sh -c/);
     expect(wf).not.toMatch(/for i in [^\n]*\n[^\n]*run-all\.sh/); // never a check
   });
 });

@@ -36,6 +36,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-086, E-098 | E-109 | Copper Pipes: play goes clockwise round the table as the board shows it (south, west, north, east), no longer counter-clockwise |
 | E-103 | E-109 | Copper Pipes: on the phone's whole-board view a single tap brings the close-up back (a double tap still does) |
 | E-095, E-102 | E-110 | Copper Pipes: Time per turn is a choice (No limit, 5 to 120 seconds), no longer a typed number that played 1 to 4 as 5 |
+| E-081 | E-114 | The browser checks' apt retry ends the apt-get an ended try left running before it retries |
 | E-095, E-110 | E-113 | Copper Pipes: when a person's time runs out the table places their own selection (or the first fitting, unturned), no longer a careful AI choice |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
@@ -2452,3 +2453,14 @@ Records are history: an older record is not edited when a newer one changes it. 
     Awards and Results count only the real moves (her Place taps and the AI player's), equal to the move list's. To read
     what was placed, the board's fittings carry `data-cell`, `data-seat` and `data-fit` (`id.rot`), public as the
     fittings themselves. The check runs as the last part of `scripts/e2e/copper_pipes.py` (`--select` alone).
+- **E-114 · 2026-12-14 · Claude** — **The apt retry ends the apt-get an ended try left running.** On this change's pull
+  request (#208, run 49337113165, `e2e-shard (2)`) the step "Chromium's system dependencies" failed all three tries
+  before any check ran: Azure's Ubuntu mirror served 36 MB at a few packages a minute, slow but never silent for 30 s,
+  so apt's time-outs (E-081) did not end it; the first try's 270 s ran out, and the `apt-get` it had started as root
+  (through `sudo`, which `timeout` cannot end) went on downloading and held dpkg's lock through the second and third
+  tries ("dpkg frontend lock was locked by /usr/bin/apt-get process with pid 2784"). E-081 assumed apt's own
+  time-outs bound that apt-get; on a slow mirror they don't. Now before each retry the step ends it: `pkill -TERM -x
+  apt-get`, up to 10 s for it to go, then `pkill -KILL -x apt-get` (as root, failures ignored), then dpkg finishes its
+  work as before. The packages it had downloaded stay in apt's cache, so a retry goes on from there. The worst case
+  grows by 2 × 10 s, within the step's 20 minutes. `tests/e2e-shards.test.ts` keeps the order. games-service's step
+  (D-363, D-375) is the same and has the same gap (noted for games-service). No game change, so no new version.
