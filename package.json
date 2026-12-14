@@ -18,8 +18,8 @@
     "sim:scale": "node scripts/pipes-scale.ts"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "rolldown": "1.4.0",
+    "@types/node": "^26.6.12",
+    "rolldown": "1.5.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
