@@ -308,17 +308,25 @@ export function mount(root, ctx) {
       return `<li class="${won(side) ? "won" : ""}"><span class="cp-place">${place}.</span><span class="cp-who">${names}</span><span class="cp-pts">${pts}</span></li>`;
     });
     box.querySelector("b").textContent = survival ? "Ranking · lasted" : v.teams ? "Ranking · team points" : "Ranking · points";
-    const html = rows.join("");
-    if (box.dataset.html !== html) {
-      box.dataset.html = html;
-      box.querySelector("ol").innerHTML = html;
-    }
     const r = info?.rotation ?? 0;
     // With teams (at most four lines of two names) further south on the west side, where it is wider (E-110).
     const K = v.teams && (r === 0 || r === 180) ? RANK_TEAMS : RANK;
     const [x, y] = K.at[r] ?? K.at[0];
     box.classList.toggle("teams", !!v.teams);
     box.style.cssText = `left:${x}px;top:${y}px;width:${K.w}px;max-height:${K.h}px;transform:translate(-50%, -50%) rotate(${r}deg)`;
+    // Placed before its lines are filled, so that they are measured at the box's width.
+    const html = rows.join("") + `|${K.w}`;
+    if (box.dataset.html !== html) {
+      box.dataset.html = html;
+      box.querySelector("ol").innerHTML = rows.join("");
+      // A team line that does not fit at 16 px is set a little smaller, down to 13 px, before a name is cut (E-110):
+      // fonts differ from screen to screen.
+      if (v.teams)
+        for (const li of box.querySelectorAll("li")) {
+          const cut = () => [...li.querySelectorAll(".cp-nm")].some((e) => e.scrollWidth > e.clientWidth + 0.5);
+          for (let px = 16; px > 13 && cut(); px -= 0.5) li.style.fontSize = `${px - 0.5}px`;
+        }
+    }
   }
 
   // The pressure gauge (E-095): only with a time per turn. Beside the plate of the player on turn, it fades in once they
