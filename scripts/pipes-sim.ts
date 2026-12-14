@@ -74,8 +74,9 @@ export function parseAgent(s: string): { level: string; character: string; label
 }
 
 /** Seats in playing order, as the rules order them (rules.ts tableOrder; the rules import the SDK, so not imported here). */
-const EDGE_ORDER = ["south", "east", "north", "west"];
-const tableOrder = (seats: SeatInfo[]) => [...seats].sort((a, b) => EDGE_ORDER.indexOf(a.edge ?? "south") - EDGE_ORDER.indexOf(b.edge ?? "south") || a.seat - b.seat).map((s) => s.seat);
+// Clockwise on the board (E-109): south, west, north, east, the higher seat number first along an edge.
+const EDGE_ORDER = ["south", "west", "north", "east"];
+const tableOrder = (seats: SeatInfo[]) => [...seats].sort((a, b) => EDGE_ORDER.indexOf(a.edge ?? "south") - EDGE_ORDER.indexOf(b.edge ?? "south") || b.seat - a.seat).map((s) => s.seat);
 
 const NAMES = ["Ann", "Ben", "Cleo", "Dev", "Eli", "Fay", "Gus", "Hal"];
 function tableSeats(n: number): SeatInfo[] {

@@ -6,9 +6,9 @@
 // gauge swings). The board's geometry stays as the table sees it (each inlet sits by its player); words turn to the
 // board's front. Reduced motion (the browser's setting) shortens every animation to a moment.
 import { esc, playerColor, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
-import { BOILER, CELLS, cellXY, fittingSVG, GAUGE, gaugeXY, hexPoints, inletXY, matchingFor, portXY, RANK, routePath, STATUS, STATUS_STARTER, VALVE, winnersText, drawSteps } from "/games/copper-pipes/assets/geometry.js";
+import { BOILER, CELLS, cellXY, fittingSVG, GAUGE, gaugeXY, hexPoints, inletXY, matchingFor, portXY, RANK, RANK_TEAMS, routePath, STATUS, STATUS_STARTER, VALVE, winnersText, drawSteps } from "/games/copper-pipes/assets/geometry.js";
 import { cue, hiss, loadSounds } from "/games/copper-pipes/assets/sounds.js";
-import { copperPattern, DEFS as INSTR_DEFS, feedSVG, joinFor, labelStep, LEVER, leverSVG, leverY, linkScalesSVG, linkThermoSVG, pileStart, rowsOf, scaleFor, scalesLayout, scalesSVG, thermoLayout, thermoSVG, UNION } from "/games/copper-pipes/assets/instruments.js";
+import { copperPattern, DEFS as INSTR_DEFS, feedSVG, joinFor, labelStep, leaders, LEVER, leverSVG, leverY, linkScalesSVG, linkThermoSVG, pileStart, rowsOf, scaleFor, scalesLayout, scalesSVG, thermoLayout, thermoSVG, UNION } from "/games/copper-pipes/assets/instruments.js";
 
 const CX = 960, CY = 540, R = 52;
 const ENDS = { vented: "vented", burst: "burst", sealed: "in the Boiler", running: "" };
@@ -41,6 +41,7 @@ export const GAINS = {
   vent: 0.4, // a front vents at the rim
   steam: 0.4, // steam through the pipes
   hiss: 0.45, // the gauge's rising hiss, at its loudest
+  ping: 0.3, // the gauge's ping when its last 2 s begin (E-109)
   place: 0.3, // a fitting set down
   turn: 0.2, // the clicks of a fitting turning into place
   chime: 0.25, // the light show's chime on the player drawn
@@ -82,7 +83,7 @@ export function mount(root, ctx) {
       </g>
     </svg>
     <svg class="cp-instr-svg" viewBox="0 0 1920 1080" aria-hidden="true"><defs>${INSTR_DEFS}${copperPattern(asset("copper.webp"))}</defs><g class="cpi" hidden></g></svg>
-    <div class="cp-status"><b class="cp-what"></b><span class="cp-how"></span><span class="cp-notice" hidden></span><button type="button" class="cp-start" hidden>Start</button></div>
+    <div class="cp-status"><b class="cp-what"></b><span class="cp-how"></span><span class="cp-notice" hidden></span><span class="cp-util" hidden></span><button type="button" class="cp-start" hidden>Start</button></div>
     <div class="cp-rank" hidden><b>Ranking</b><ol></ol></div>
     <div class="cp-gauge" hidden aria-hidden="true">${gaugeSVG(asset)}</div></div>`;
   const box = root.querySelector(".cp-root");
@@ -133,7 +134,8 @@ export function mount(root, ctx) {
       if (!p) return;
       const [x, y] = cellXY(c, R);
       // A new fitting turns into place from where it started on the phone (at most half a turn), dropping in.
-      s += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="${c === fresh ? "cp-drop" : ""}" style="--turn:${-60 * Math.min(p.rot, 3)}deg">${fittingSVG(matchingFor(p.id, p.rot), R, { fill: "url(#cp-brass)" })}</g></g>`;
+      // data-fit: the fitting and its turn, as placed (public: the board shows it), for the browser check (E-113).
+      s += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" data-cell="${c}" data-seat="${p.seat}" data-fit="${p.id}.${p.rot}"><g class="${c === fresh ? "cp-drop" : ""}" style="--turn:${-60 * Math.min(p.rot, 3)}deg">${fittingSVG(matchingFor(p.id, p.rot), R, { fill: "url(#cp-brass)" })}</g></g>`;
     });
     $(".cp-tiles").innerHTML = s;
   }
@@ -209,6 +211,10 @@ export function mount(root, ctx) {
     $(".cp-status").classList.toggle("starter", starter);
     // The plates take taps only now, on a board that may act (the platform's plates take none otherwise).
     box.classList.toggle("cp-choosing", starter && control);
+    // At the end, how much of the laid pipe the steam used (E-111).
+    const util = v.phase === "over" && typeof v.utilization === "number" ? `Utilization ${v.utilization.toFixed(1)}%` : "";
+    $(".cp-util").hidden = !util;
+    $(".cp-util").textContent = util;
     // Teams ticked with 2, 3, 5 or 7 players: said for the whole game (E-092).
     $(".cp-notice").hidden = !v.notice;
     $(".cp-notice").textContent = v.notice ? `${v.notice}.` : "";
@@ -297,20 +303,35 @@ export function mount(root, ctx) {
     const rows = sides.map((side, i) => {
       const k = key(side), prev = i ? key(sides[i - 1]) : null;
       if (!prev || prev[0] !== k[0] || prev[1] !== k[1]) place = i + 1;
-      const names = side.seats.map((x) => `<i class="cp-dot" style="--c:${color(x)}"></i>${esc(v.names[x] ?? "?")}`).join(" & ");
+      // With teams (E-110): the team's letter, then both partners on one line, each name cut with an ellipsis only if
+      // it truly does not fit.
+      const names = v.teams
+        ? `${v.teamMark?.[side.seats[0]] ? `<b class="cp-team">${v.teamMark[side.seats[0]]}</b>` : ""}${side.seats.map((x) => `<span class="cp-nm"><i class="cp-dot" style="--c:${color(x)}"></i>${esc(v.names[x] ?? "?")}</span>`).join('<span class="cp-amp">&amp;</span>')}`
+        : side.seats.map((x) => `<i class="cp-dot" style="--c:${color(x)}"></i>${esc(v.names[x] ?? "?")}`).join(" & ");
       const out = lasted(side);
       const pts = survival ? (out === Infinity ? "running" : `out at ${out}`) : `${v.sideScores[side.seats[0]]}`;
       return `<li class="${won(side) ? "won" : ""}"><span class="cp-place">${place}.</span><span class="cp-who">${names}</span><span class="cp-pts">${pts}</span></li>`;
     });
     box.querySelector("b").textContent = survival ? "Ranking · lasted" : v.teams ? "Ranking · team points" : "Ranking · points";
-    const html = rows.join("");
+    const r = info?.rotation ?? 0;
+    // With teams (at most four lines of two names) further south on the west side, where it is wider (E-110).
+    const K = v.teams && (r === 0 || r === 180) ? RANK_TEAMS : RANK;
+    const [x, y] = K.at[r] ?? K.at[0];
+    box.classList.toggle("teams", !!v.teams);
+    box.style.cssText = `left:${x}px;top:${y}px;width:${K.w}px;max-height:${K.h}px;transform:translate(-50%, -50%) rotate(${r}deg)`;
+    // Placed before its lines are filled, so that they are measured at the box's width.
+    const html = rows.join("") + `|${K.w}`;
     if (box.dataset.html !== html) {
       box.dataset.html = html;
-      box.querySelector("ol").innerHTML = html;
+      box.querySelector("ol").innerHTML = rows.join("");
+      // A team line that does not fit at 16 px is set a little smaller, down to 13 px, before a name is cut (E-110):
+      // fonts differ from screen to screen.
+      if (v.teams)
+        for (const li of box.querySelectorAll("li")) {
+          const cut = () => [...li.querySelectorAll(".cp-nm")].some((e) => e.scrollWidth > e.clientWidth + 0.5);
+          for (let px = 16; px > 13 && cut(); px -= 0.5) li.style.fontSize = `${px - 0.5}px`;
+        }
     }
-    const r = info?.rotation ?? 0;
-    const [x, y] = RANK.at[r] ?? RANK.at[0];
-    box.style.cssText = `left:${x}px;top:${y}px;width:${RANK.w}px;max-height:${RANK.h}px;transform:translate(-50%, -50%) rotate(${r}deg)`;
   }
 
   // The pressure gauge (E-095): only with a time per turn. Beside the plate of the player on turn, it fades in once they
@@ -336,7 +357,7 @@ export function mount(root, ctx) {
     stopHiss = null;
     cue(info, "burst", { volume: GAINS.gaugeBurst });
   }
-  let hissFor = "", stopHiss = null;
+  let hissFor = "", stopHiss = null, pingFor = "";
   /** The mount: a brass pipe from the plate's right end (in the plate's frame) into the gauge, `up` px above its middle. */
   let mountedFor = "";
   function mountGauge(g, up) {
@@ -393,6 +414,8 @@ export function mount(root, ctx) {
     g.classList.toggle("shake", hot);
     if (hot && hissFor !== key) {
       hissFor = key;
+      // A short, clear ping as the last 2 s begin (E-109), once per turn's countdown, then the rising hiss.
+      if (pingFor !== key) (pingFor = key), cue(info, "ping", { volume: GAINS.ping });
       stopHiss?.();
       stopHiss = hiss(info, left, GAINS.hiss);
     }
@@ -500,12 +523,16 @@ export function mount(root, ctx) {
     if (!L) return;
     const len = L.tx1 - L.tx0 - 8;
     const tubes = g.querySelectorAll(".cpi-tube");
+    // The numbers the dials show now; the highest ones get the leader's frame as they glide (E-109).
+    const shown = [...tubes].map((_, i) => Math.round(Math.max(0, st.vals[i] ?? 0)));
+    const lead = leaders(shown);
     tubes.forEach((t, i) => {
       const v = Math.max(0, st.vals[i] ?? 0);
       t.querySelector(".cpi-level").setAttribute("width", (Math.min(1, v / st.max) * len).toFixed(1));
-      const n = String(Math.round(v));
+      const n = String(shown[i]);
       const num = t.querySelector(".cpi-num");
       if (num.textContent !== n) num.textContent = n;
+      if (t.classList.contains("lead") !== lead[i]) t.classList.toggle("lead", lead[i]);
     });
     // The scale: numbers on the frame's band, ticks under every tube (redrawn only when the scale changes).
     const mk = `${st.max.toFixed(2)}:${info?.rotation ?? 0}`;
@@ -771,7 +798,8 @@ export function mount(root, ctx) {
       // with AI players alone, who begin at once); every screen derives the same show from the state's seed.
       const started = events.find((e) => e.name === "started")?.data;
       const d = v.starter?.draw;
-      if (d && (started || (first && (v.phase === "drawing" || (v.phase === "playing" && v.moveNo === 0))))) showDraw(d);
+      // One player (E-111): no choice and no show; the game begins at once.
+      if (d && v.order.length > 1 && (started || (first && (v.phase === "drawing" || (v.phase === "playing" && v.moveNo === 0))))) showDraw(d);
       if (move) pump();
       else if (!playing) {
         renderTrails();

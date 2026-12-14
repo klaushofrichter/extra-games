@@ -2,9 +2,10 @@
 // three fittings on a brass tray (seen by nobody else). Tap a fitting to pick it; tap it again, swipe across it, or
 // use the arrows to turn it: it turns visibly, a sixth at a time, and the preview follows. The map shows the fitting
 // on the cell your front faces, where your steam would go and how it would end, and what it does to other fronts
-// there. One finger or two move the map (no zoom); a tap on the map switches between the whole board and the close-up
-// around your front, which it centres again (E-094). Place puts the fitting on the board. Turning and panning stay on
-// the phone: nothing about the hand reaches the table until Place. Every colour is the player's chosen one (E-095).
+// there. One finger or two move the map (no zoom); a double tap switches to the whole board, and a tap there (or a
+// double tap) back to the close-up around your front, which it centres again (E-094, E-103, E-109). Place puts the fitting on the board. Panning stays on
+// the phone; every pick and turn tells the rules the selection (`select { id, rot }`, a quiet intent: no move), so
+// that the table places it when the time runs out (E-113). Every colour is the player's chosen one (E-095).
 import { esc, playerColor, useStyles } from "/shared/board-kit.js";
 import { BOILER, CELLS, cellXY, fittingSVG, hexPoints, listOf, matchingFor, portXY, routePath } from "/games/copper-pipes/assets/geometry.js";
 
@@ -56,6 +57,17 @@ export function mount(root, ctx) {
   const mapTurn = () => -(ROT[info?.viewEdge] ?? 0); // as the player sees the board: their own edge at the bottom
   const spin = (id) => `transform:rotate(${60 * (turned.get(id) ?? 0)}deg)`;
 
+  /** May the player pick and turn now (E-102): the game is played, their front runs, they hold a fitting. */
+  const mayChooseIn = (v) => !!v && v.phase === "playing" && v.fronts[v.seat]?.status === "running" && v.hand.length > 0;
+  /**
+   * Tell the rules the selection (E-113): the whole of it, every time (the platform sends the newest one only, at most
+   * every 100 ms). Shown on the phone at once, without waiting for the answer. Never on a mere redraw.
+   */
+  function tellSelection() {
+    if (picked === null || !mayChooseIn(view)) return;
+    ctx.send("select", { id: picked, rot: rotOf(picked) });
+  }
+
   const preview = () => (picked === null || !view?.previews ? null : view.previews.find((p) => p.id === picked && p.rot === rotOf(picked)) ?? null);
 
   /** The map's middle and scale now. */
@@ -106,7 +118,19 @@ export function mount(root, ctx) {
     // Choosing and turning work before your turn too (E-102): a fitting is picked as soon as the hand is shown, and
     // the pick and its turn are kept when the turn comes.
     const mayChoose = v.phase === "playing" && me.status === "running" && v.hand.length > 0;
-    if (picked === null && mayChoose) picked = v.hand[0];
+    if (picked === null && mayChoose) {
+      const own = v.selected;
+      if (own && v.hand.includes(own.id)) {
+        // The rules hold a selection this phone no longer knows (it was reloaded): show it as the rules will place it.
+        picked = own.id;
+        if (rotOf(own.id) !== own.rot) turned.set(own.id, own.rot);
+      } else {
+        // The default: the first fitting, as far as this phone has turned it (unturned unless turned before). The rules
+        // place the first fitting unturned when they hold no selection (E-113): tell them only if this differs.
+        picked = v.hand[0];
+        if (rotOf(picked) !== 0) tellSelection();
+      }
+    }
     // After your own placement the map goes back to the close-up on your front's next cell (E-102).
     if (v.last && v.last.seat === v.seat && v.last.no !== lastOwn) {
       if (lastOwn !== null && me.status === "running") {
@@ -183,7 +207,7 @@ export function mount(root, ctx) {
     let ghost = "";
     if (mayChoose && picked !== null) {
       const [x, y] = cellXY(me.cell, R);
-      ghost += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="cpd-held cpd-spin" style="${spin(picked)}">${fittingSVG(matchingFor(picked, 0), R)}</g></g>`;
+      ghost += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="cpd-held cpd-spin" style="${spin(picked)};--c:${colorOf(v.seat)}">${fittingSVG(matchingFor(picked, 0), R)}</g></g>`;
       // Your route in your colour; an outline says how it ends (red: out at the rim or in a burst, green: the Boiler).
       if (mine?.path.length) ghost += `<path class="cpd-route-end ${mine.end}" d="${routePath(mine.path, R)}"/><path class="cpd-route mine ${mine.end}" d="${routePath(mine.path, R)}" style="--c:${colorOf(v.seat)}"/>`;
       for (const m of pushed) if (m.path.length) ghost += `<path class="cpd-route other" d="${routePath(m.path, R)}" style="--c:${colorOf(m.seat)}"/>`;
@@ -198,7 +222,7 @@ export function mount(root, ctx) {
     }
     $(".cpd-marks").innerHTML = marks;
     // What a tap on the map does now, until the player has tried it once.
-    $(".cpd-hint").textContent = me.status !== "running" ? "" : whole ? "Double-tap for the close-up" : "Double-tap for the whole board";
+    $(".cpd-hint").textContent = me.status !== "running" ? "" : whole ? "Tap for the close-up" : "Double-tap for the whole board";
     $(".cpd-hint").hidden = tapped || me.status !== "running";
     $(".cpd-mapbox").dataset.whole = whole || me.status !== "running" ? "yes" : "no";
     placeMap(recentre);
@@ -228,6 +252,7 @@ export function mount(root, ctx) {
   function turnPicked(by) {
     if (picked === null) return;
     turned.set(picked, (turned.get(picked) ?? 0) + by);
+    tellSelection();
     ctx.vibrate?.(8);
     for (const el of root.querySelectorAll(`.cpd-fit[data-id="${picked}"] .cpd-spin, .cpd-held`)) el.style.transform = `rotate(${60 * turned.get(picked)}deg)`;
     const fit = root.querySelector(`.cpd-fit[data-id="${picked}"]`);
@@ -243,7 +268,7 @@ export function mount(root, ctx) {
   // that comes down and up again without moving more than TAP_SLOP is a tap, which never moves the map; once it has
   // moved that far it pans, and lifting it is no tap. A second finger also makes it no tap.
   const touches = new Map();
-  let pan = null, gesture = null, lastTap = null;
+  let pan = null, gesture = null, lastTap = null, swallow = null;
   const map = $(".cpd-map");
   root.addEventListener("pointerdown", (e) => {
     const fit = e.target.closest(".cpd-fit");
@@ -284,9 +309,20 @@ export function mount(root, ctx) {
     const at = gesture;
     gesture = null;
     if (!tap) return void (lastTap = null);
-    // A double tap switches the view (E-103): two taps within 300 ms, close together; a single tap does nothing.
     const now = performance.now();
-    if (lastTap && now - lastTap.t <= DOUBLE_TAP_MS && Math.hypot(at.x - lastTap.x, at.y - lastTap.y) <= DOUBLE_TAP_PX) {
+    const near = (p) => p && now - p.t <= DOUBLE_TAP_MS && Math.hypot(at.x - p.x, at.y - p.y) <= DOUBLE_TAP_PX;
+    // The second tap of a double tap whose first tap already brought the close-up back: nothing more.
+    if (near(swallow)) return void ((swallow = null), (lastTap = null));
+    swallow = null;
+    // From the whole board a single tap brings the close-up back (E-109); the second tap of a double tap is then
+    // swallowed, so a double tap does the same.
+    if (whole && view?.fronts?.[view.seat]?.status === "running") {
+      lastTap = null;
+      swallow = { t: now, x: at.x, y: at.y };
+      return void tapMap();
+    }
+    // From the close-up only a double tap switches (E-103): two taps within 300 ms, close together.
+    if (near(lastTap)) {
       lastTap = null;
       tapMap();
     } else lastTap = { t: now, x: at.x, y: at.y };
@@ -334,6 +370,7 @@ export function mount(root, ctx) {
       if (id === picked) turnPicked(1);
       else {
         picked = id;
+        tellSelection();
         render();
       }
       return;

@@ -12,7 +12,7 @@ import {
   CELL_COUNT,
   crossings,
   distance,
-  inlets,
+  tableInlets,
   isStraight,
   kindOf,
   matchingOf,
@@ -78,6 +78,10 @@ export interface LastMove {
   rot: number;
   moves: (Omit<FrontMove, "front" | "with"> & { seat: number; with?: number })[];
 }
+export interface Selection {
+  id: number;
+  rot: number;
+}
 export interface State {
   mode: Mode;
   /** Teams of two (partners opposite) are on. */
@@ -108,6 +112,13 @@ export interface State {
    */
   starter: { pick: number | null; draw: { seat: number; seed: number; random: boolean } | null };
   last: LastMove | null;
+  /**
+   * Each player's selection on the phone (E-113): the fitting picked and how far it is turned, sent as the quiet intent
+   * `select` (games-service D-403) on every pick and turn, also before the turn (E-102). Only seats with a selection
+   * are here; it goes when they place, when the fitting leaves their hand or their front goes out. When their time runs
+   * out the table places it. Private: only the player's own view carries it.
+   */
+  selected: Record<number, Selection>;
   /** How the game ended: no front running, one left, or no fitting left to place. */
   ending: "" | "allOut" | "lastRunning" | "noFittings";
   winners: number[];
@@ -116,21 +127,29 @@ export interface State {
 type Events = { name: string; data?: unknown }[];
 type Result = { state: State; events?: Events } | { reject: string };
 
-const EDGE_ORDER = ["south", "east", "north", "west"] as const;
-/** Seats in playing order around the table, as in the repository's other games. */
+/**
+ * Seats in playing order: clockwise round the table as the board shows it (E-109), from the south edge's right end:
+ * south, west, north, east. Along each edge the platform numbers its seats from left to right as that edge sees them
+ * (games-service's seatPositions), so clockwise is the higher seat number first. A rotation of the board (facing north)
+ * turns the picture and keeps clockwise clockwise. The order is kept in the state at setup.
+ */
+const EDGE_ORDER = ["south", "west", "north", "east"] as const;
 export function tableOrder(seats: SeatInfo[]): number[] {
   const rank = (s: SeatInfo) => (s.edge ? EDGE_ORDER.indexOf(s.edge) : 0);
-  return [...seats].sort((a, b) => rank(a) - rank(b) || a.seat - b.seat).map((s) => s.seat);
+  return [...seats].sort((a, b) => rank(a) - rank(b) || b.seat - a.seat).map((s) => s.seat);
 }
 
 /**
- * The time per turn in ms (E-102): 0 for no limit, else at least 5 s, so the board's animations, the gauge's 2 s
- * heat-up and its burst fit. A value of 1 to 4 (a table that remembers one from before, or typed) plays as 5 s.
+ * The time per turn in ms: 0 for no limit, else one of the setting's choices (E-110; a typed number before), so at
+ * least 5 s for the board's animations, the gauge's 2 s heat-up and its burst (E-102). Any other number (an old
+ * table's or a test's) plays as the nearest choice at or above it, 1 to 4 as 5, above 120 as 120.
  */
-export const MIN_TURN_SECONDS = 5;
+export const TURN_SECONDS = [5, 10, 15, 20, 30, 45, 60, 90, 120] as const;
+export const MIN_TURN_SECONDS = TURN_SECONDS[0];
 export function turnMsOf(v: unknown): number {
   const n = Math.max(0, Math.round(Number(v ?? 0)) || 0);
-  return n === 0 ? 0 : Math.max(MIN_TURN_SECONDS, n) * 1000;
+  if (n === 0) return 0;
+  return (TURN_SECONDS.find((c) => c >= n) ?? TURN_SECONDS.at(-1)!) * 1000;
 }
 
 /** Teams apply with 4, 6 or 8 players; partners sit opposite (half the table apart in playing order). */
@@ -144,6 +163,19 @@ export const teamMark = (team: number) => "ABCD"[team] ?? "?";
 export function frontScore(f: Pick<Front, "len" | "status">): number {
   if (f.status === "burst") return f.len - Math.floor(f.len / 2);
   return f.status === "sealed" ? sealScore(f.len) : f.len;
+}
+
+/**
+ * Utilization at the end (E-111): of the pipes in the placed fittings (three each), the share steam has passed
+ * through, from any front, each pipe counted once, as a percentage with one decimal (47.3); null with no fitting placed.
+ * Read from the fronts' trails; it changes no score, win or award.
+ */
+export function utilization(s: Pick<State, "board" | "fronts" | "order">): number | null {
+  const placed = s.board.filter(Boolean).length;
+  if (!placed) return null;
+  const used = new Set<string>();
+  for (const x of s.order) for (const [cell, a, b] of s.fronts[x].trail) if (s.board[cell]) used.add(`${cell}:${Math.min(a, b)}-${Math.max(a, b)}`);
+  return Math.round((1000 * used.size) / (3 * placed)) / 10;
 }
 
 /** The score of a seat's side: its own front, or with teams the sum of both partners'. */
@@ -331,6 +363,7 @@ export function place(s0: State, seat: number, id: unknown, rot: unknown, ctx: G
     events.push({ name: "returned", data: { n: back.length } });
   }
   refill(s, seat, events);
+  s.selected = keptSelections(s, seat);
   const done = finish(s, events);
   if (done.phase === "over") {
     ctx.clearTimer("turn");
@@ -349,6 +382,49 @@ export function place(s0: State, seat: number, id: unknown, rot: unknown, ctx: G
   done.turn = next;
   armTurn(done, ctx);
   return { state: done, events };
+}
+
+// ---------- the selection on the phone (E-113) ----------
+
+const isRot = (rot: unknown): rot is number => typeof rot === "number" && Number.isInteger(rot) && rot >= 0 && rot <= 5;
+
+/** Is this selection one the seat could place now: a fitting in their hand, one of six positions, their front running? */
+function validSelection(s: State, seat: number, sel: Partial<Selection> | null | undefined): sel is Selection {
+  return !!sel && typeof sel.id === "number" && !!s.players[seat]?.hand.includes(sel.id) && isRot(sel.rot) && s.fronts[seat]?.status === "running";
+}
+
+/** The selections still valid after a placement by `placer`: theirs goes, and any whose fitting left the hand. */
+function keptSelections(s: State, placer: number): Record<number, Selection> {
+  const out: Record<number, Selection> = {};
+  for (const [k, sel] of Object.entries(s.selected ?? {})) if (Number(k) !== placer && validSelection(s, Number(k), sel)) out[Number(k)] = sel;
+  return out;
+}
+
+/**
+ * The quiet intent `select { id, rot }` (E-113): the fitting the player picked on the phone and how far it is turned.
+ * Any time while the game is played, also before their turn (E-102); refused (and nothing changes) unless the seat
+ * plays, its front runs, the fitting is in its hand and `rot` is 0 to 5.
+ */
+export function select(s: State, seat: number, id: unknown, rot: unknown): Result {
+  if (s.phase !== "playing") return { reject: s.phase === "over" ? "The game is over" : "The game has not begun" };
+  if (!s.players[seat]) return { reject: "You have no seat in this game" };
+  if (s.fronts[seat].status !== "running") return { reject: "Your front is out of play" };
+  if (typeof id !== "number" || !s.players[seat].hand.includes(id)) return { reject: "That fitting is not in your hand" };
+  if (!isRot(rot)) return { reject: "Turn the fitting to one of its six positions" };
+  const cur = s.selected?.[seat];
+  if (cur && cur.id === id && cur.rot === rot) return { state: s };
+  return { state: { ...s, selected: { ...s.selected, [seat]: { id, rot } } } };
+}
+
+/**
+ * What the table places when a person's time runs out (E-113): their selection if it is still valid, else what their
+ * phone shows picked by default: the first fitting in their hand (the phone's tray shows the hand in this order and
+ * picks the first), unturned.
+ */
+export function timeoutChoice(s: State, seat: number): Selection {
+  const own = s.selected?.[seat];
+  if (validSelection(s, seat, own)) return { id: own.id, rot: own.rot };
+  return { id: s.players[seat].hand[0], rot: 0 };
 }
 
 /** How many distinct choices (fitting kind and position) would keep the player's own front in play. */
@@ -433,6 +509,8 @@ function publicView(s: State) {
     last: s.last,
     ending: s.ending,
     winners: s.winners,
+    /** At the end, the share of the placed fittings' pipes steam has passed through (E-111). */
+    utilization: s.phase === "over" ? utilization(s) : null,
     seal: SEAL,
   };
 }
@@ -450,6 +528,8 @@ function seatView(s: State, seat: number): SeatView {
     partner: s.teams && s.players[seat] ? (mates(s, seat).find((x) => x !== seat) ?? null) : null,
     myTurn,
     previews: previews(s, seat),
+    /** This player's own selection as the rules hold it (E-113), or null: never anyone else's. */
+    selected: s.selected?.[seat] ?? null,
   };
 }
 
@@ -460,8 +540,7 @@ export default defineGame<State>({
     const mode: Mode = settings.mode === "survival" && n > 1 ? "survival" : "scoring";
     const teams = settings.teams === true && teamsApply(n);
     // The first inlet faces the first player's edge; the rest follow evenly around the rim (pipes.ts).
-    const south = ctx.seats.filter((x) => x.edge === "south").length || 1;
-    const ports = inlets(n, 90 + ((360 / n) * (south - 1)) / 2);
+    const ports = tableInlets(n, ctx.seats.filter((x) => x.edge === "south").length);
     const players: Record<number, Player> = {};
     const fronts: Record<number, Front> = {};
     order.forEach((seat, i) => {
@@ -492,12 +571,14 @@ export default defineGame<State>({
       phase: "starter",
       starter: { pick: null, draw: null },
       last: null,
+      selected: {},
       ending: "",
       winners: [],
     };
     refill(s, order[0], []);
     // Who starts (E-098): the table picks a player on the board or leaves it on Random, then presses Start. AI players
-    // alone don't wait: the draw is at once.
+    // alone don't wait: the draw is at once. One player (E-111): nothing to choose, no draw, the game begins at once.
+    if (order.length === 1) return begin({ ...s, starter: { pick: order[0], draw: null } }, ctx, []);
     if (allAi(s)) return begin(s, ctx, []);
     ctx.setTimer("start", AUTO_START_MS);
     for (const x of order) ctx.setTimer(pickTimer(x), PICK_MS);
@@ -510,6 +591,11 @@ export default defineGame<State>({
       // A phone sends the move number it saw: a placement meant for an earlier board is refused.
       if (p.move !== undefined && p.move !== s.moveNo) return { reject: "The board changed: look again before you place" };
       return place(s, seat, p.id, p.rot, ctx);
+    }
+    // Quiet (games-service D-403): the phone's pick and turn, not a move (E-113).
+    if (intent.name === "select") {
+      const p = (intent.payload ?? {}) as { id?: unknown; rot?: unknown };
+      return select(s, seat, p.id, p.rot);
     }
     return { reject: `Unknown move ${intent.name}` };
   },
@@ -539,9 +625,12 @@ export default defineGame<State>({
       return { state: t, events: [{ name: "go", data: { seat: t.turn } }] };
     }
     if (id !== "turn" || s.phase !== "playing") return { state: s };
-    // Out of time: the table places for the player as a Normal, Cautious AI player would.
-    const m = quickAgent().choose(seatView(s, s.turn), { random: createRng(s.moveNo + 1) });
-    const p = (m?.payload ?? {}) as { id?: number; rot?: number };
+    // Out of time (E-113): for a person, the table places their own selection (the fitting picked and turned on the
+    // phone), or the phone's default (the first fitting, unturned); a burst they chose is theirs. An AI player whose
+    // time runs out gets a quick choice, as a Normal, Cautious AI player would (E-095).
+    let p: { id?: number; rot?: number };
+    if (s.players[s.turn].ai) p = (quickAgent().choose(seatView(s, s.turn), { random: createRng(s.moveNo + 1) })?.payload ?? {}) as typeof p;
+    else p = timeoutChoice(s, s.turn);
     const r = place(s, s.turn, p.id, p.rot, ctx, true);
     return "state" in r ? r : { state: s };
   },
@@ -650,6 +739,8 @@ export default defineGame<State>({
   describe(step: StepInfo<State>) {
     const a = step.after;
     if (step.kind === "intent" && !step.accepted) return { text: `${step.intent?.name} refused: ${step.reason ?? "?"}` };
+    // A selection (quiet, E-113): which fitting and how far turned stays private, also in the move list.
+    if (step.kind === "intent" && step.intent?.name === "select") return { text: "picks or turns a fitting on the phone" };
     // Who starts (E-098): the start, and the board's picks.
     if (step.before.phase === "starter" && a.phase !== "starter" && a.starter?.draw) {
       const d = a.starter.draw;

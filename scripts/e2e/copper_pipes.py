@@ -63,6 +63,19 @@ T = TableCheck(BASE, KEY, OUT, "copper-pipes", layout_check(".cpd .card", skip_s
 a, shot, check, phone, problems = T.a, T.shot, T.check, T.phone, T.problems
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
 PHONE_BROWSER = os.environ.get("E2E_PHONE_BROWSER", "chromium")
+# Screenshots for Klaus's fifth round (E-109, E-110), when asked for.
+ROUND5 = os.environ.get("E2E_ROUND5_SHOTS")
+if ROUND5:
+    os.makedirs(ROUND5, exist_ok=True)
+ROUND6 = os.environ.get("E2E_ROUND6_SHOTS")  # the preview's plate (E-112)
+if ROUND6:
+    os.makedirs(ROUND6, exist_ok=True)
+
+# The fitting about to be placed, on the phone's map (E-112): its plate's look against a placed fitting's.
+HELD = """() => { const p = document.querySelector('.cpd-held .cp-plate'); if (!p) return null; const cs = getComputedStyle(p);
+  const q = document.querySelector('.cpd-tiles .cp-plate'), base = q ? getComputedStyle(q).fill : 'rgb(110, 83, 48)';
+  return { fill: cs.fill, stroke: cs.stroke, width: parseFloat(cs.strokeWidth), anim: cs.animationName, base,
+    onTarget: !!document.querySelector('.cpd-cell.target') }; }"""
 
 OVERLAPS = """() => {
   const s = document.querySelector('.cp-status').getBoundingClientRect(), out = [];
@@ -383,6 +396,10 @@ def main():
             wait(lambda: k.inner_text(".cpd-say").startswith("Now:"), 5, "Klaus's preview before his turn")
             assert k.locator(".cpd-place").is_disabled() and k.inner_text(".cpd-place").strip() == "Wait for your turn", k.inner_text(".cpd-place")
             assert k.locator(".cpd-held").count() == 1, "the picked fitting on Klaus's map"
+            # Its plate stands apart from placed fittings (E-112): tinted with Klaus's green, outlined in it, pulsing.
+            held = k.evaluate(HELD)
+            assert held and held["onTarget"] and held["fill"] != held["base"], held
+            assert held["stroke"] == "rgb(127, 209, 139)" and held["width"] >= 3 and held["anim"] == "cpd-held", held
             shot(k, "deck-before-turn-Klaus")
             time.sleep(1.0)
             shot(board, "board-start")
@@ -495,20 +512,42 @@ def main():
             between = sorted({round(x, 3) for x in scales if 0.44 < x < 0.99})
             assert len(between) >= 3, f"the zoom to the whole board jumped: {sorted(set(scales))}"
             assert first.locator(".cpd-mapbox").get_attribute("data-pinned") == "no"
-            assert "Double-tap for the close-up" in first.inner_text(".cpd-mapbox") or first.locator(".cpd-hint[hidden]").count()
+            assert "Tap for the close-up" in first.inner_text(".cpd-mapbox") or first.locator(".cpd-hint[hidden]").count()
             shot(first, f"deck-whole-{first.label}")
-            # ... a drag is no tap (one finger, then quickly another single tap: no switch) ...
+            if ROUND5:
+                first.screenshot(path=os.path.join(ROUND5, "phone-whole-map.png"))
+            if first.locator(".cpd-held").count():
+                held = first.evaluate(HELD)
+                assert held["fill"] != held["base"] and held["anim"] == "cpd-held", f"the preview's plate on the whole board: {held}"
+            if ROUND6:
+                first.screenshot(path=os.path.join(ROUND6, "phone-preview-whole-board.png"))
+            # ... a drag on the whole board is no tap: it stays (E-109) ...
             touch(first, [(cx, cy)] + [(cx + 12 * k, cy) for k in range(1, 5)])
-            touch(first, [(cx, cy)])
-            time.sleep(0.5)
-            assert whole_of() == "yes", "a drag and a tap counted as a double tap"
-            # ... and the next double tap the close-up, centred on the front's cell again.
-            time.sleep(0.4)
-            double_tap(first, cx, cy)
-            wait(lambda: whole_of() == "no", 5, "a double tap shows the close-up")
             time.sleep(0.6)
+            assert whole_of() == "yes", "a drag counted as a tap on the whole board"
+            # ... a single tap there brings the close-up back, centred on the front's cell, gliding (E-109) ...
+            time.sleep(0.4)
+            first.evaluate("""() => { window.__scales = []; const g = document.querySelector('.cpd-turn'), t0 = performance.now();
+              const look = () => { const m = /scale\\(([\\d.]+)\\)/.exec(g.getAttribute('transform') || ''); if (m) window.__scales.push(Number(m[1]));
+                if (performance.now() - t0 < 1500) requestAnimationFrame(look); }; requestAnimationFrame(look); }""")
+            touch(first, [(cx, cy), (cx + 2, cy + 1)])
+            wait(lambda: whole_of() == "no", 5, "a single tap on the whole board shows the close-up")
+            time.sleep(0.8)
+            scales = first.evaluate("window.__scales")
+            assert len(sorted({round(x, 3) for x in scales if 0.44 < x < 0.99})) >= 3, f"the zoom to the close-up jumped: {sorted(set(scales))}"
             assert view_of() == start_view, f"the close-up centres the front's cell again ({view_of()} after {panned}, at first {start_view})"
             assert first.evaluate(MAP)["off"] < 0.2, "the front in the middle again"
+            if ROUND6:
+                first.screenshot(path=os.path.join(ROUND6, "phone-preview-close-up.png"))
+            # ... and a double tap from the whole board ends in the close-up too (its second tap is no second switch).
+            double_tap(first, cx, cy)
+            wait(lambda: whole_of() == "yes", 5, "a double tap shows the whole board again")
+            time.sleep(0.8)
+            double_tap(first, cx, cy)
+            wait(lambda: whole_of() == "no", 5, "a double tap from the whole board shows the close-up")
+            time.sleep(0.8)
+            assert whole_of() == "no", "the second tap of a double tap switched back to the whole board"
+            assert view_of() == start_view
             shot(first, f"deck-refocused-{first.label}")
             # Without a time per turn there is never a pressure gauge (E-095), however long a turn takes.
             assert board.locator(".cp-gauge:not([hidden])").count() == 0, "a pressure gauge without a time limit"
@@ -791,6 +830,9 @@ def gauge_part():
             sounds = board.evaluate("[...(window.gameTableSounds || []), ...(window.gameTableSoundsDropped || []).map((s) => s.split(':')[0])]")
             assert sounds.count("burst") >= 6, f"the gauge's burst was heard: {sounds}"
             assert sounds.count("hiss") >= 6, f"the rising hiss before the burst: {sounds}"
+            # A short ping as the last 2 s begin (E-109): once per turn's countdown, before the hiss.
+            assert sounds.count("ping") >= 6, f"the ping as the heat-up begins: {sounds}"
+            assert sounds.count("ping") <= sounds.count("hiss"), f"more pings than countdowns: {sounds}"
             # The hiss rises steadily to the burst (E-105): rendered offline as the board plays it, its level every
             # 100 ms never falls by more than 1 dB, and it rises by more than 15 dB in all.
             env = board.evaluate("""async () => {
@@ -910,11 +952,139 @@ def gauge_part():
     print("ok: the pressure gauge at every seat of eight, the ranking at two and eight")
 
 
+def select_part():
+    """The player's own selection when the time runs out (E-113): Jo (a phone) and an AI player, 5 s a turn. On her first
+    turn Jo picks her second fitting and turns it twice, then lets the time run out: exactly that fitting, turned twice,
+    is on the board at her cell. On her next turn she touches nothing: the first fitting of her hand, unturned, is
+    placed (if that first selection took her front out of play, as it may, a new game's first turn is used). She places
+    at once to the end, and Awards and Results count only real moves (her Place taps and the AI player's moves):
+    neither her selections nor the table's placements for her."""
+    port = PORT + 3
+    base = f"http://127.0.0.1:{port}"
+    S = TableCheck(base, KEY, OUT, "copper-pipes-select", layout_check(".cpd .card", skip_svg_parts=True))
+    proc = start_table(port, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="150", PUBLIC_URL=base)
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(**({"executable_path": CHROMIUM} if CHROMIUM else {}))
+            board = browser.new_context(viewport={"width": 1920, "height": 1080}, device_scale_factor=SCALE).new_page()
+            watch(board, "selection board")
+            board.goto(base + "/board/")
+            board.wait_for_selector("button.tile")
+            S.a("POST", "/layout", {"seats": 2})
+            d = S.phone(browser, "Jo", 390, 844)
+            S.a("POST", "/ai", {})
+            jo = None
+
+            def new_game():
+                nonlocal jo
+                S.start_game(board, "copper-pipes", [d], {"turnSeconds": 5})
+                board.wait_for_selector(".cp-start:not([hidden])", timeout=20000)
+                jo = next(x["seat"] for x in S.a("GET", "/state")["players"] if x["name"] == "Jo")
+                plate_of(board, "Jo").click()
+                wait(lambda: "Jo" in board.inner_text(".cp-status .cp-how"), 10, "Jo picked to start")
+                board.locator(".cp-start").click()
+                d.wait_for_selector(".cpd-status.go", timeout=20000)
+
+            fits = lambda: {g.get_attribute("data-cell"): (g.get_attribute("data-seat"), g.get_attribute("data-fit")) for g in board.locator(".cp-tiles > g").all()}
+            mine = lambda: {c: f for c, (seat, f) in fits().items() if seat == str(jo)}
+
+            def untouched_turn():
+                """Jo's turn with no touch: the phone shows the first fitting picked, unturned; that is placed."""
+                wait(lambda: d.locator(".cpd-fit.on").count() == 1, 5, "Jo's tray")
+                first = d.locator(".cpd-fit").first.get_attribute("data-id")
+                assert d.locator(".cpd-fit.on").get_attribute("data-id") == first, "the phone shows the first fitting picked"
+                assert "turned 0" in d.locator(".cpd-fit.on").get_attribute("aria-label"), d.locator(".cpd-fit.on").get_attribute("aria-label")
+                before = set(mine())
+                wait(lambda: set(mine()) - before, 12, "the table placing for Jo")
+                new = [mine()[c] for c in set(mine()) - before]
+                print(f"untouched turn: placed {new}, the first fitting was {first}")
+                assert new == [f"{first}.0"], f"placed {new}, not the first fitting {first} unturned"
+                time.sleep(1.0)
+                S.shot(board, "timeout-default")
+
+            # 1. Jo's turn: the second fitting, turned twice (⟳ ⟳); then nothing until the time runs out.
+            new_game()
+            t_turn = time.time()
+            d.locator(".cpd-fit").nth(1).click()
+            pick = d.locator(".cpd-fit.on").get_attribute("data-id")
+            assert pick == d.locator(".cpd-fit").nth(1).get_attribute("data-id"), "the second fitting picked"
+            d.locator(".cpd-right").click()
+            d.locator(".cpd-right").click()
+            assert "turned 2" in d.locator(".cpd-fit.on").get_attribute("aria-label"), d.locator(".cpd-fit.on").get_attribute("aria-label")
+            S.shot(d, "picked-second-turned-twice")
+            assert not mine(), "nothing placed before the time ran out"
+            wait(lambda: mine(), 12, "the table placing Jo's fitting when her time ran out")
+            took = time.time() - t_turn
+            placed = mine()
+            print(f"Jo's time ran out after {took:.1f} s; placed {placed}, picked {pick} turned 2")
+            assert 4.0 <= took <= 8.0, f"the time ran out after {took:.1f} s, not about 5 s"
+            assert list(placed.values()) == [f"{pick}.2"], f"placed {placed}, not fitting {pick} turned twice"
+            time.sleep(1.0)
+            S.shot(board, "timeout-own-selection")
+
+            # 2. Her next turn, untouched, if her front still runs (her own selection may have vented or burst it).
+            nxt = wait(lambda: "turn" if d.locator(".cpd-status.go").count() else "out" if d.locator(".cpd-tray.line").count() or S.a("GET", "/state")["phase"] == "finished" else None, 30, "Jo's next turn or her front out")
+            default_done = nxt == "turn"
+            if default_done:
+                untouched_turn()
+            else:
+                print("Jo's own selection took her front out of play: the untouched turn follows in a new game")
+
+            # 3. Jo places at once from now on, to the end.
+            end = time.time() + 400
+            while time.time() < end and S.a("GET", "/state")["phase"] != "finished":
+                if d.locator(".cpd-status.go").count() and not d.locator(".cpd-place").is_disabled():
+                    try:
+                        d.locator(".cpd-place").click(timeout=1500)
+                    except Exception:
+                        pass
+                time.sleep(0.15)
+            st = S.a("GET", "/state")
+            assert st["phase"] == "finished", f"the game did not finish ({st['phase']})"
+            # Awards and Results: moves per player are the accepted moves only (the move list's numbered rows).
+            log = wait(lambda: S.a("GET", "/history"), 10, "the game's log")[0]
+            rows = S.a("GET", f"/history/{log['id']}/1/moves?limit=1000")["rows"]
+            moves = [r for r in rows if r["kind"] == "move"]
+            quiet = [r for r in rows if r["kind"] == "quiet"]
+            per = {}
+            for r in moves:
+                per[r["player"]] = per.get(r["player"], 0) + 1
+            play = {r[0]: r[1] for r in st["summary"]["play"]["rows"]}
+            print("Awards and Results moves:", play, "; the move list's moves:", per, "; quiet rows:", len(quiet), "; counts:", log.get("counts"))
+            jo_name = next(k for k in play if k.startswith("Jo"))
+            placed_by_jo = len(mine())
+            timeouts = 2 if default_done else 1
+            assert quiet and all(r["n"] is None for r in quiet), f"Jo's selections as unnumbered quiet rows: {quiet[:3]}"
+            assert log["counts"]["quiet"] >= 1 and log["counts"]["intents"] == len(moves), log["counts"]
+            assert play == per, f"moves in Awards and Results {play}, in the move list {per}"
+            # The turns that ran out are the table's placements, not moves of hers; her selections are none either.
+            assert play[jo_name] == placed_by_jo - timeouts, f"Jo placed {placed_by_jo} fittings, {timeouts} by the table, yet {play[jo_name]} moves"
+            S.shot(board, "end")
+
+            if not default_done:
+                board.wait_for_selector("#stats-button:not([hidden])", timeout=30000)
+                S.a("POST", "/game/close")
+                board.wait_for_selector("button.tile", timeout=20000)
+                new_game()
+                untouched_turn()
+                S.a("POST", "/game/end")
+            browser.close()
+    finally:
+        proc.terminate()
+    if errors or S.problems:
+        print("BROWSER ERRORS:\n" + "\n".join(errors) if errors else "", "\nLAYOUT PROBLEMS:\n" + "\n".join(S.problems) if S.problems else "")
+        sys.exit(1)
+    print("ok: the player's own selection placed when the time ran out, else the first fitting unturned; statistics count moves only")
+
 if __name__ == "__main__":
     try:
+        if "--select" in sys.argv:
+            select_part()
+            sys.exit(0)
         if "--gauge" not in sys.argv:
             main()
         gauge_part()
+        select_part()
     except Exception as e:
         if errors:
             print("BROWSER ERRORS:\n" + "\n".join(errors))

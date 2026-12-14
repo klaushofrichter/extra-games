@@ -22,7 +22,7 @@ The board is a hex grid of 61 cells; every player's steam front starts at an inl
 
 ## Who starts
 
-Before the first fitting the board asks who starts. It is a **random draw** unless someone at the table taps a player's plate on the board (tap it again for the draw again); **Start** on the board begins. With the draw, the plates light up one after another, slower and slower, and stop on the player who starts. Play then goes round the table from them. With teams you pick a player, and so their team. If nobody presses Start, the table draws after five minutes; AI players alone begin at once.
+Before the first fitting the board asks who starts. It is a **random draw** unless someone at the table taps a player's plate on the board (tap it again for the draw again); **Start** on the board begins. With the draw, the plates light up one after another, slower and slower, and stop on the player who starts. Play then goes clockwise round the table (as the board shows it) from them. With teams you pick a player, and so their team. If nobody presses Start, the table draws after five minutes; AI players alone begin at once.
 
 ## Your turn
 
@@ -30,7 +30,7 @@ Before the first fitting the board asks who starts. It is a **random draw** unle
 2. **Place** puts it on the board. Your front, and every other front facing the same cell, follows the pipes.
 3. You draw a fitting from the pile. When the pile is empty, hands shrink: you may hold two or one until a front goes out, its fittings go back to the pile, and everyone still in play draws up again. A player with no fitting left misses their turns.
 
-The map on your phone: drag it with one finger or two to look around. Double-tap it to see the whole board; double-tap again for the close-up, centred on your front again. After you place, it glides back to your front's next cell. You can pick and turn your fittings before your turn and see what they would do now; **Place** waits for your turn.
+The map on your phone: drag it with one finger or two to look around. Double-tap it to see the whole board; tap it once there (or double-tap) for the close-up, centred on your front again. After you place, it glides back to your front's next cell. You can pick and turn your fittings before your turn and see what they would do now; **Place** waits for your turn.
 
 A front stops:
 
@@ -53,7 +53,7 @@ The setting **How to win** chooses:
 
 On the board, beside the hex, a pipe from the rim feeds a **scale for every player** (with teams, for every team), in table order: a glass tube filled to the points (in *Last front running*, to the pipe's length), the number on its dial, and a lamp in the player's colour (a team's in both partners' colours) that is lit while that player can still place. Tap it for the **pile thermometer**, which shows the fittings left in the pile; tap again for the scales. With one player both stand side by side.
 
-At the end the board shows the ranking beside the board: names and points (in *Last front running*, how long each front lasted).
+At the end the board shows the ranking beside the board: names and points (in *Last front running*, how long each front lasted). At the end the board also shows the **utilization**: of all the pipes in the fittings laid (three in each), the share that steam has passed through, from any front. It counts for nothing; fittings at the rim can never be used fully, so 100 % is out of reach.
 
 With one player, the game is always for points: how long a pipe can you lay before it vents or bursts?
 
@@ -63,7 +63,7 @@ With one player, the game is always for points: how long a pipe can you lay befo
 
 ## Time (if enabled in the game settings)
 
-**Seconds per turn (0 = no limit, else at least 5)**: a number from 1 to 4 plays as 5. When the time runs out, the table places a fitting for you, as a careful AI player would. After 2 seconds a pressure gauge rises beside the plate of the player on turn; its needle shows the time used; in the last 2 seconds it heats up, shakes and hisses louder and louder, and it bursts when the time is up.
+**Time per turn**: *No limit*, or from 5 seconds to 2 minutes. When your time runs out, the table places the fitting you picked, turned as you left it (or your first fitting, unturned). After 2 seconds a pressure gauge rises beside the plate of the player on turn; its needle shows the time used; in the last 2 seconds it pings, heats up, shakes and hisses louder and louder, and it bursts when the time is up.
 
 ## AI players
 
