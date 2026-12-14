@@ -57,14 +57,14 @@ function ended(n: number, settings: Record<string, unknown>, fronts: [number, Fr
 describe("a tie: everyone with the highest score wins (E-094)", () => {
   it("two or three players level at the top all win, and the result says so", () => {
     const s = ended(4, {}, [[12, "vented"], [12, "running"], [9, "vented"], [5, "burst"]]);
-    s.winners = winnersOf(s, [], "allOut");
+    s.winners = winnersOf(s, []);
     expect(s.winners).toEqual([s.order[0], s.order[1]]);
     const sum: any = game.def.isOver({ ...s, phase: "over" });
     const nm = (x: number) => s.players[x].name;
     expect(sum.text).toMatch(new RegExp(`^${nm(s.order[0])} and ${nm(s.order[1])} win with 12 points after`));
     expect(sum.highlights.winners).toEqual([nm(s.order[0]), nm(s.order[1])]);
     const t = ended(4, {}, [[8, "sealed"], [16, "vented"], [16, "running"], [3, "vented"]]);
-    t.winners = winnersOf(t, [], "allOut");
+    t.winners = winnersOf(t, []);
     expect(t.winners).toEqual(t.order.slice(0, 3));
     const [a, b, c] = t.order.map((x) => t.players[x].name);
     expect((game.def.isOver({ ...t, phase: "over" }) as any).text).toMatch(new RegExp(`^${a}, ${b} and ${c} win with 16 points`));
@@ -73,13 +73,13 @@ describe("a tie: everyone with the highest score wins (E-094)", () => {
   it("before E-094 a tie went to who stayed in play longer; now the front that went out first shares the win", () => {
     const s = ended(2, {}, [[10, "vented"], [10, "running"]]);
     expect(frontScore(s.fronts[s.order[0]])).toBe(frontScore(s.fronts[s.order[1]]));
-    expect(winnersOf(s, [s.order[1]], "noFittings")).toEqual(s.order);
+    expect(winnersOf(s, [s.order[1]])).toEqual(s.order);
   });
 
   it("with teams, two teams level at the top both win (all four partners)", () => {
     const s = ended(4, { teams: true }, [[10, "vented"], [6, "vented"], [4, "vented"], [8, "vented"]]);
     expect(sideScore(s, s.order[0])).toBe(sideScore(s, s.order[1]));
-    s.winners = winnersOf(s, [], "allOut");
+    s.winners = winnersOf(s, []);
     expect(s.winners.sort()).toEqual([...s.order].sort());
     expect((game.def.isOver({ ...s, phase: "over" }) as any).text).toMatch(/^\w+, \w+, \w+ and \w+ win with 14 points/);
   });
@@ -87,8 +87,8 @@ describe("a tie: everyone with the highest score wins (E-094)", () => {
   it("in Last front running, fronts that go out together last share the win (with and without teams)", () => {
     const s = ended(3, { mode: "survival" }, [[3, "vented"], [5, "burst"], [5, "burst"]]);
     s.fronts[s.order[1]].outAt = s.fronts[s.order[2]].outAt = 30;
-    expect(winnersOf(s, [], "allOut")).toEqual([s.order[1], s.order[2]]);
-    s.winners = winnersOf(s, [], "allOut");
+    expect(winnersOf(s, [])).toEqual([s.order[1], s.order[2]]);
+    s.winners = winnersOf(s, []);
     const [b, c] = [s.order[1], s.order[2]].map((x) => s.players[x].name);
     expect((game.def.isOver({ ...s, phase: "over", ending: "allOut" }) as any).text).toMatch(new RegExp(`${b} and ${c} lasted longest and win`));
   });

@@ -1,7 +1,7 @@
 {
   "id": "copper-pipes",
   "name": "Copper Pipes",
-  "version": "2026.12.14.4",
+  "version": "2026.12.14.5",
   "sdk": "^0.1",
   "description": "Lay copper fittings on a brass-riveted hex board and lead your steam front through the pipes, for 1 to 8 players. Your fittings are on your phone; every fitting you place carries every front at that cell along. Stay off the rim, don't burst into another front, and reach the Boiler in the middle.",
   "players": { "min": 1, "max": 8 },
@@ -19,7 +19,7 @@
       "label": "How to win",
       "labels": { "scoring": "Longest pipe (points)", "survival": "Last front running" },
       "hints": {
-        "scoring": "Score the length of your pipe; a burst loses half. The highest score wins, and a tie shares the win. The game ends when no front is running.",
+        "scoring": "Score the length of your pipe; a burst loses half. The highest score wins, and a tie shares the win. The game ends when no front is running, or nobody running holds a fitting.",
         "survival": "The last front still on the board wins. The rim, a burst and the middle's Boiler (when it is on) take a front out."
       }
     },

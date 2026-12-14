@@ -2,7 +2,7 @@
 
 Which of the four characters (Cautious, Long-pipe, Boiler-runner, Saboteur) wins most when all play at the same level? Run on 13 Dec 2026 with `npm run sim:characters -- --games 3000` (`scripts/pipes-characters.ts`, decision E-096): 108,000 AI-only games on games-service's runtime, through the rules and each seat's view, with no problem (every move legal, every game ended and replayed exactly).
 
-Each line is 3000 games with the four characters at one level around the table, turned one seat further every game (so every character plays from every seat and turn position; at 8 players each character has two seats; at 2 players two line-ups alternate so every pair meets equally often). Win rate in %, a shared win counted as a share, with the 95 % Wilson interval; par is one win in the number of players. **Bold**: the interval lies wholly above par; *italic*: wholly below.
+Each line is 3000 games with the four characters at one level around the table, turned one seat further every game (so every character plays from every seat and turn position; at 8 players each character has two seats; at 2 players two line-ups alternate, which, as E-115 found, seats two pairs (Long-pipe and Boiler-runner, Cautious and Saboteur) against each other twice as often as the other four; the tool now uses three line-ups, so every pair meets equally often, and the 2-player lines below are from before that). Win rate in %, a shared win counted as a share, with the 95 % Wilson interval; par is one win in the number of players. **Bold**: the interval lies wholly above par; *italic*: wholly below.
 
 ## Longest pipe, Boiler on
 

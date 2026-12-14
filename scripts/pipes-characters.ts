@@ -7,10 +7,12 @@
 //   npm run sim:characters -- --games 500
 //
 // Seating: every game turns the line-up one seat further (pipes-sim), so each character plays from every seat and
-// turn position. With two players, two line-ups (Cautious, Long-pipe, Boiler-runner, Saboteur and Cautious,
-// Boiler-runner, Long-pipe, Saboteur) take turns, so every pair of characters meets equally often.
+// turn position. With two players, the three line-ups that go round the four characters in different orders take turns
+// (Cautious, Long-pipe, Boiler-runner, Saboteur; Cautious, Boiler-runner, Long-pipe, Saboteur; Cautious, Long-pipe,
+// Saboteur, Boiler-runner): together they seat every pair of characters next to each other twice, so every pair meets
+// equally often (two line-ups, until E-115, met two pairs twice as often as the other four).
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { summarise, type SimResult } from "./pipes-sim.ts";
@@ -27,7 +29,7 @@ const players = arg("--players", "2,4,8").split(",").map(Number);
 const modes = arg("--modes", "scoring,survival").split(",");
 const boilers = arg("--boiler", "on,off").split(",");
 const CHARS = ["cautious", "longpipe", "boiler", "saboteur"];
-const LINEUPS = [CHARS, ["cautious", "boiler", "longpipe", "saboteur"]];
+const LINEUPS = [CHARS, ["cautious", "boiler", "longpipe", "saboteur"], ["cautious", "longpipe", "saboteur", "boiler"]];
 
 interface Run {
   level: string;
@@ -58,7 +60,8 @@ function go(r: Run): Promise<void> {
   if (r.boiler === "off") a.push("--no-boiler");
   return new Promise((resolve, reject) => {
     const p = spawn(process.execPath, a, { stdio: ["ignore", "ignore", "inherit"] });
-    p.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`${r.file}: exit ${code}`))));
+    // pipes-sim exits 1 when a game had a problem, after writing its results: they are counted below, with the rest.
+    p.on("exit", (code) => (code === 0 || (code === 1 && existsSync(r.file)) ? resolve() : reject(new Error(`${r.file}: exit ${code}`))));
   });
 }
 const t0 = Date.now();
