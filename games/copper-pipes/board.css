@@ -116,6 +116,15 @@
 .cp-rank .cp-who { overflow: hidden; text-overflow: ellipsis; }
 .cp-rank .cp-pts { font: 700 18px system-ui, sans-serif; }
 .cp-rank .cp-place { font: 600 16px system-ui, sans-serif; color: #c9a56a; }
+/* A team game's lines (E-110): the team's letter, both partners on one line in a smaller face; a name is cut with an
+   ellipsis only when it truly does not fit. */
+.cp-rank.teams { padding: 10px 14px; }
+.cp-rank.teams li { font: 500 16px system-ui, sans-serif; grid-template-columns: 24px 1fr auto; gap: 5px; }
+.cp-rank.teams .cp-who { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.cp-rank.teams .cp-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+.cp-rank.teams .cp-amp { flex: none; color: #c9a56a; }
+.cp-rank.teams .cp-team { flex: none; margin-right: 2px; }
+.cp-rank.teams .cp-dot { margin-right: 4px; }
 .cp-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); margin-right: 6px; box-shadow: 0 0 0 2px rgba(0, 0, 0, .45); vertical-align: 1px; }
 
 /* The pressure gauge (E-095, E-102): beside the plate of the player on turn, with a time per turn, mounted on it by a
@@ -195,6 +204,11 @@ body:has(.cp-root[data-copper-pipes]) :is(#stats-button, #result-button):hover {
 .cpi-thermo .cpi-tick { font-size: 13px; }
 .cpi-chip { font: 800 13px system-ui, sans-serif; fill: #ffe9b0; }
 .cpi-pile { font: 900 29px Georgia, "Times New Roman", serif; letter-spacing: .14em; }
+/* The leader's frame (E-109): a gold ring round the highest dials, gently pulsing; steady with reduced motion. */
+.cpi-lead { opacity: 0; transform-box: fill-box; transform-origin: center; transition: opacity .3s ease; }
+.cpi-tube.lead .cpi-lead { opacity: 1; animation: cpi-lead 1.6s ease-in-out infinite alternate; }
+@keyframes cpi-lead { from { stroke-opacity: .55; transform: scale(.97); filter: drop-shadow(0 0 1px rgba(255, 210, 63, .4)); } to { stroke-opacity: 1; transform: scale(1.04); filter: drop-shadow(0 0 5px rgba(255, 210, 63, .95)); } }
 @media (prefers-reduced-motion: reduce) {
+  .cpi-tube.lead .cpi-lead { animation: none; stroke-opacity: 1; filter: drop-shadow(0 0 3px rgba(255, 210, 63, .8)); }
   .cpi-scales, .cpi-thermo, .cpi-lamp, .cpi-leverplate, .cpi-lever, .cpi-w-pile, .cpi-w-players { transition: none; }
 }

@@ -12,7 +12,7 @@ import {
   CELL_COUNT,
   crossings,
   distance,
-  inlets,
+  tableInlets,
   isStraight,
   kindOf,
   matchingOf,
@@ -116,21 +116,29 @@ export interface State {
 type Events = { name: string; data?: unknown }[];
 type Result = { state: State; events?: Events } | { reject: string };
 
-const EDGE_ORDER = ["south", "east", "north", "west"] as const;
-/** Seats in playing order around the table, as in the repository's other games. */
+/**
+ * Seats in playing order: clockwise round the table as the board shows it (E-109), from the south edge's right end:
+ * south, west, north, east. Along each edge the platform numbers its seats from left to right as that edge sees them
+ * (games-service's seatPositions), so clockwise is the higher seat number first. A rotation of the board (facing north)
+ * turns the picture and keeps clockwise clockwise. The order is kept in the state at setup.
+ */
+const EDGE_ORDER = ["south", "west", "north", "east"] as const;
 export function tableOrder(seats: SeatInfo[]): number[] {
   const rank = (s: SeatInfo) => (s.edge ? EDGE_ORDER.indexOf(s.edge) : 0);
-  return [...seats].sort((a, b) => rank(a) - rank(b) || a.seat - b.seat).map((s) => s.seat);
+  return [...seats].sort((a, b) => rank(a) - rank(b) || b.seat - a.seat).map((s) => s.seat);
 }
 
 /**
- * The time per turn in ms (E-102): 0 for no limit, else at least 5 s, so the board's animations, the gauge's 2 s
- * heat-up and its burst fit. A value of 1 to 4 (a table that remembers one from before, or typed) plays as 5 s.
+ * The time per turn in ms: 0 for no limit, else one of the setting's choices (E-110; a typed number before), so at
+ * least 5 s for the board's animations, the gauge's 2 s heat-up and its burst (E-102). Any other number (an old
+ * table's or a test's) plays as the nearest choice at or above it, 1 to 4 as 5, above 120 as 120.
  */
-export const MIN_TURN_SECONDS = 5;
+export const TURN_SECONDS = [5, 10, 15, 20, 30, 45, 60, 90, 120] as const;
+export const MIN_TURN_SECONDS = TURN_SECONDS[0];
 export function turnMsOf(v: unknown): number {
   const n = Math.max(0, Math.round(Number(v ?? 0)) || 0);
-  return n === 0 ? 0 : Math.max(MIN_TURN_SECONDS, n) * 1000;
+  if (n === 0) return 0;
+  return (TURN_SECONDS.find((c) => c >= n) ?? TURN_SECONDS.at(-1)!) * 1000;
 }
 
 /** Teams apply with 4, 6 or 8 players; partners sit opposite (half the table apart in playing order). */
@@ -460,8 +468,7 @@ export default defineGame<State>({
     const mode: Mode = settings.mode === "survival" && n > 1 ? "survival" : "scoring";
     const teams = settings.teams === true && teamsApply(n);
     // The first inlet faces the first player's edge; the rest follow evenly around the rim (pipes.ts).
-    const south = ctx.seats.filter((x) => x.edge === "south").length || 1;
-    const ports = inlets(n, 90 + ((360 / n) * (south - 1)) / 2);
+    const ports = tableInlets(n, ctx.seats.filter((x) => x.edge === "south").length);
     const players: Record<number, Player> = {};
     const fronts: Record<number, Front> = {};
     order.forEach((seat, i) => {

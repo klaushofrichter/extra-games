@@ -24,6 +24,9 @@ import {
   type FrontPos,
 } from "../games/copper-pipes/pipes.ts";
 import { loadGame, replaysExactly, start as startGame, type Game } from "./harness.ts";
+import { seatEdges } from "../.games-service/packages/protocol/src/index.ts";
+// @ts-ignore: a plain browser module of the platform, with no types
+import { seatPositions } from "../.games-service/apps/table-host/public/shared/board-kit.js";
 // @ts-ignore: a plain browser module of the game, with no types
 import * as ui from "../games/copper-pipes/assets/geometry.js";
 
@@ -243,6 +246,32 @@ describe("setting up", () => {
       expect(new Set(s.order.map((x) => s.players[x].team)).size).toBe(n / 2);
     }
     for (const n of [2, 3, 5]) expect(start(game, n, { ...quiet, teams: true }).state().teams).toBe(false);
+  });
+
+  it("plays clockwise round the table as the board shows it, each front's inlet by its player, partners opposite (E-109)", () => {
+    // The seat plates' places (games-service's seatPositions): clockwise on the picture is increasing angle (y down).
+    const angleOf = (x: number, y: number) => ((Math.atan2(y - 540, x - 960) * 180) / Math.PI + 360) % 360;
+    const gap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+    expect(start(game, 4, quiet).state().order).toEqual([0, 1, 2, 3]); // south, west, north, east
+    expect(start(game, 8, quiet).state().order).toEqual([2, 1, 0, 7, 5, 4, 3, 6]); // the south edge right to left first
+    expect(start(game, 6, quiet).state().order).toEqual([1, 0, 5, 3, 2, 4]);
+    for (const n of [2, 3, 4, 5, 6, 7, 8])
+      for (const teams of [false, true]) {
+        const layout = (n <= 2 ? 2 : n <= 4 ? 4 : n <= 6 ? 6 : 8) as 2 | 4 | 6 | 8;
+        const pos = seatPositions(seatEdges(layout));
+        const s: State = start(game, n, { ...quiet, teams }).state();
+        const ang = s.order.map((x) => angleOf(pos[x].x, pos[x].y));
+        // Each next player is further round clockwise (less than a full turn in all).
+        let total = 0;
+        for (let i = 1; i < n; i++) total += (ang[i] - ang[i - 1] + 360) % 360;
+        expect(total, `${n} players`).toBeLessThan(360);
+        // Each front's inlet sits on the rim towards its player.
+        s.order.forEach((x, i) => {
+          const [cx, cy] = ui.cellXY(s.fronts[x].cell, 52), [px, py] = ui.portXY(s.fronts[x].side, 52);
+          expect(gap(angleOf(960 + cx + px, 540 + cy + py), ang[i]), `${n} players, seat ${x}`).toBeLessThan(60);
+        });
+        if (s.teams) s.order.forEach((x, i) => expect(gap(ang[i], ang[(i + n / 2) % n]), `${n} players: partners opposite`).toBeGreaterThan(100));
+      }
   });
 
   it("plays one player always for points", () => {

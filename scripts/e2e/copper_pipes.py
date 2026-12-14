@@ -63,6 +63,10 @@ T = TableCheck(BASE, KEY, OUT, "copper-pipes", layout_check(".cpd .card", skip_s
 a, shot, check, phone, problems = T.a, T.shot, T.check, T.phone, T.problems
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
 PHONE_BROWSER = os.environ.get("E2E_PHONE_BROWSER", "chromium")
+# Screenshots for Klaus's fifth round (E-109, E-110), when asked for.
+ROUND5 = os.environ.get("E2E_ROUND5_SHOTS")
+if ROUND5:
+    os.makedirs(ROUND5, exist_ok=True)
 
 OVERLAPS = """() => {
   const s = document.querySelector('.cp-status').getBoundingClientRect(), out = [];
@@ -495,20 +499,35 @@ def main():
             between = sorted({round(x, 3) for x in scales if 0.44 < x < 0.99})
             assert len(between) >= 3, f"the zoom to the whole board jumped: {sorted(set(scales))}"
             assert first.locator(".cpd-mapbox").get_attribute("data-pinned") == "no"
-            assert "Double-tap for the close-up" in first.inner_text(".cpd-mapbox") or first.locator(".cpd-hint[hidden]").count()
+            assert "Tap for the close-up" in first.inner_text(".cpd-mapbox") or first.locator(".cpd-hint[hidden]").count()
             shot(first, f"deck-whole-{first.label}")
-            # ... a drag is no tap (one finger, then quickly another single tap: no switch) ...
+            if ROUND5:
+                first.screenshot(path=os.path.join(ROUND5, "phone-whole-map.png"))
+            # ... a drag on the whole board is no tap: it stays (E-109) ...
             touch(first, [(cx, cy)] + [(cx + 12 * k, cy) for k in range(1, 5)])
-            touch(first, [(cx, cy)])
-            time.sleep(0.5)
-            assert whole_of() == "yes", "a drag and a tap counted as a double tap"
-            # ... and the next double tap the close-up, centred on the front's cell again.
-            time.sleep(0.4)
-            double_tap(first, cx, cy)
-            wait(lambda: whole_of() == "no", 5, "a double tap shows the close-up")
             time.sleep(0.6)
+            assert whole_of() == "yes", "a drag counted as a tap on the whole board"
+            # ... a single tap there brings the close-up back, centred on the front's cell, gliding (E-109) ...
+            time.sleep(0.4)
+            first.evaluate("""() => { window.__scales = []; const g = document.querySelector('.cpd-turn'), t0 = performance.now();
+              const look = () => { const m = /scale\\(([\\d.]+)\\)/.exec(g.getAttribute('transform') || ''); if (m) window.__scales.push(Number(m[1]));
+                if (performance.now() - t0 < 1500) requestAnimationFrame(look); }; requestAnimationFrame(look); }""")
+            touch(first, [(cx, cy), (cx + 2, cy + 1)])
+            wait(lambda: whole_of() == "no", 5, "a single tap on the whole board shows the close-up")
+            time.sleep(0.8)
+            scales = first.evaluate("window.__scales")
+            assert len(sorted({round(x, 3) for x in scales if 0.44 < x < 0.99})) >= 3, f"the zoom to the close-up jumped: {sorted(set(scales))}"
             assert view_of() == start_view, f"the close-up centres the front's cell again ({view_of()} after {panned}, at first {start_view})"
             assert first.evaluate(MAP)["off"] < 0.2, "the front in the middle again"
+            # ... and a double tap from the whole board ends in the close-up too (its second tap is no second switch).
+            double_tap(first, cx, cy)
+            wait(lambda: whole_of() == "yes", 5, "a double tap shows the whole board again")
+            time.sleep(0.8)
+            double_tap(first, cx, cy)
+            wait(lambda: whole_of() == "no", 5, "a double tap from the whole board shows the close-up")
+            time.sleep(0.8)
+            assert whole_of() == "no", "the second tap of a double tap switched back to the whole board"
+            assert view_of() == start_view
             shot(first, f"deck-refocused-{first.label}")
             # Without a time per turn there is never a pressure gauge (E-095), however long a turn takes.
             assert board.locator(".cp-gauge:not([hidden])").count() == 0, "a pressure gauge without a time limit"
@@ -791,6 +810,9 @@ def gauge_part():
             sounds = board.evaluate("[...(window.gameTableSounds || []), ...(window.gameTableSoundsDropped || []).map((s) => s.split(':')[0])]")
             assert sounds.count("burst") >= 6, f"the gauge's burst was heard: {sounds}"
             assert sounds.count("hiss") >= 6, f"the rising hiss before the burst: {sounds}"
+            # A short ping as the last 2 s begin (E-109): once per turn's countdown, before the hiss.
+            assert sounds.count("ping") >= 6, f"the ping as the heat-up begins: {sounds}"
+            assert sounds.count("ping") <= sounds.count("hiss"), f"more pings than countdowns: {sounds}"
             # The hiss rises steadily to the burst (E-105): rendered offline as the board plays it, its level every
             # 100 ms never falls by more than 1 dB, and it rises by more than 15 dB in all.
             env = board.evaluate("""async () => {

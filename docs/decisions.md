@@ -33,6 +33,9 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-086 | E-094 | Copper Pipes: a tie for the highest score is a shared win (no longer to who stayed in play longer) |
 | E-090, E-091 | E-094 | Copper Pipes: the phone's Refocus and Whole board buttons give way to a tap on the map; one finger pans too; the status box moved right |
 | E-091, E-094 | E-107 | Copper Pipes: facing north the status box, its starter version and the ranking stay on the west side, turned in place, no longer mirrored to the east |
+| E-086, E-098 | E-109 | Copper Pipes: play goes clockwise round the table as the board shows it (south, west, north, east), no longer counter-clockwise |
+| E-103 | E-109 | Copper Pipes: on the phone's whole-board view a single tap brings the close-up back (a double tap still does) |
+| E-095, E-102 | E-110 | Copper Pipes: Time per turn is a choice (No limit, 5 to 120 seconds), no longer a typed number that played 1 to 4 as 5 |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -2307,3 +2310,77 @@ Records are history: an older record is not edited when a newer one changes it. 
   the player colour instead of amber (E-107). Each tube's lamp is lit glass in the player's own colour (not muted like
   the liquid, so a lit lamp stands out), with a glow of that colour; a team's lamp is split in two halves, one per
   partner. When a lamp is lit is unchanged (E-107).
+- **E-109 · 2026-12-14 · Klaus** — **Copper Pipes, fifth round: a leader's frame on the scales, a single tap back to
+  the close-up, play clockwise, a ping before the gauge bursts; the timeout's placement left for games-service.**
+  Klaus's points, each binding. *Implementation (Claude):*
+  - *The leader's frame:* the dial (or dials) showing the highest number on the player scales (E-107) wears a gold
+    ring (#ffd23f) that pulses gently (1.6 s, its opacity, a slight swell and a gold glow); all of them on a tie;
+    with teams the highest team value, in Last front running the longest pipe (what the tubes show); none while every
+    number is 0. It is decided from the numbers the dials show at that moment, so it follows the values as they glide
+    (two tubes passing each other share the frame for the frames where they show the same number). Reduced motion:
+    a steady ring. `leaders()` in `assets/instruments.js`.
+  - *The phone's map:* on the whole board a **single tap** brings the close-up back, centred on the front's cell, with
+    the usual 0.45 s glide; a double tap there does the same (its second tap is swallowed, so it does not switch back).
+    From the close-up to the whole board stays a double tap; a drag never counts as a tap. The hint reads "Tap for
+    the close-up" on the whole board. With the front out of play the map stays on the whole board as before.
+  - *Clockwise:* the playing order (`s.order`, `tableOrder` in `rules.ts`) is clockwise round the table as the board
+    shows it: south, west, north, east (4 players: south, west, north, east; 8: the south edge from right to left, the
+    west, the north edge from left to right, the east). The platform numbers each edge's seats from left to right as
+    that edge sees them (`seatPositions`), so along an edge the higher seat number comes first. The inlets follow
+    clockwise too (`tableInlets` in `pipes.ts`: the first faces the south edge's right end, `inlets` now steps
+    clockwise), so each front still starts beside its player. *Facing:* Copper Pipes draws the board as the table sees
+    it in both facings and only turns it 180° for a board facing north, a rotation, not a mirror, so clockwise stays
+    clockwise on screen and at the table; remote boards turned ±90° likewise. *Teams* stay partners opposite
+    (`team = i % (n/2)` on the clockwise order: half the table apart). *Who starts* (E-098): play goes on clockwise from
+    the starter; the light show keeps its random sequence (it is a draw, not the order). The AI players read only the
+    view and do not depend on the order; the simulation tool (`scripts/pipes-sim.ts`) orders seats the same way.
+    *Replays:* the order is computed once in `setup` and kept in the state, so a running game keeps its order. A
+    finished game's log is replayed (the Game Viewer, the moves list) only with the game version it was written with
+    (games-service compares the log's `gameVersion` with the installed one and otherwise shows the log without
+    replaying it), so old logs are never replayed with the new order; the logs this version writes replay with it.
+    Tests: the order at 4, 6 and 8 seats, every next player further round clockwise, each inlet within 60° of its
+    player's plate, partners opposite, for 2 to 8 players.
+  - *The ping:* when the pressure gauge's last 2 s begin (the heat-up and the hiss), a short, clear bell ping plays on
+    the board, once per turn's countdown (`ping` in `GAINS`, 0.3). The sound is synthesised for this (a 0.7 s bell,
+    1760 Hz with partials at 2.76, 5.4 and 8.93 times, decaying; `assets/sounds/ping.mp3`, 6 KB; a Web Audio stand-in
+    while it loads). Measured with ffmpeg: true peak -3.2 dBFS, loudest moment -12.8 LUFS, so -13.7 dBFS and -23.3
+    LUFS at its gain, more than 7 dB below the burst by both; `tests/copper-pipes-sounds.test.ts` checks it. The
+    browser check hears it at every seat's countdown, never more often than the hiss.
+  - *The timeout uses the phone's choice (not done, needs games-service):* when the time runs out the table places
+    by `onTimer` (a careful AI choice, E-095), because the rules cannot know what the phone has picked and turned. The
+    platform has no way for a phone to tell the rules something that is not a move: every accepted intent is a move in
+    the statistics (`paceOf` in `apps/table-host/src/stats.ts` counts each accepted `intent` record for its seat and
+    restarts the next move's time from it, D-140/D-395), and a refused intent may not change the state; `ctx.gesture`
+    reaches only the boards, carries only the sling's fields (D-202), and is not logged; `ctx.store` is table data the
+    rules never see. What is missing, for games-service: **intents that are logged and replayed like any other but are
+    not moves**, e.g. a manifest list `"draftIntents": ["select"]` (or a flag on `ctx.send`): `stats.ts` skips them
+    (neither a move nor the end of the time before a move), the table's pacing and AI scheduling ignore them, the Game
+    Viewer shows them quietly or not at all, and the developer guide documents them (sections 5, 8 and 10). With it,
+    Copper Pipes would send `select { id, rot }` on every pick or turn (also before the turn, E-102), keep the last one
+    per seat in the state, and play it at the deadline (else the phone's default: its first fitting, unturned).
+- **E-110 · 2026-12-14 · Klaus** — **Copper Pipes: Time per turn is a choice; the team ranking fits long names.**
+  - *Time per turn:* the window that chooses the game showed a typed 2 while the rules played it as 5 (E-102). The
+    setting (`turnSeconds`) is now a choice, as Fittings in each hand became one (E-100): **No limit** (the default),
+    5, 10, 15, 20, 30, 45, 60, 90 or 120 seconds; the platform shows a choice as a drop-down, so nothing under 5 can
+    be picked and the window shows what the table plays. The label is "Time per turn". *A remembered old number:*
+    the platform keeps a game's last settings per table (D-325) and checks them when the game is chosen; a remembered
+    number that is one of the choices (0, 5, 10, 15, 20, 30, 45, 60, 90, 120) stays as it was; any other (2, 7, 25)
+    no longer passes that check, and the table then lets go of the game's remembered settings and opens the window
+    with the defaults (No limit, the Boiler on, three fittings), which the people at the table see before they start.
+    The game cannot map it itself (it sees the settings only once the game starts). The rules still play any other
+    number as the nearest choice at or above it (1 to 4 as 5, 7 as 10, 25 as 30, above 120 as 120: `turnMsOf`), for
+    a test or a table that passes one directly. The browser check reads the drop-down (ten choices, No limit first and
+    chosen) and takes a picture of the window.
+  - *The team ranking:* with long names ("Maximilian Bartholomew", AI players' "(AI)") a team line did not fit the
+    ranking's 340 px. A team game's ranking (at most four lines) now sits lower on the west side, where it is wider
+    (`RANK_TEAMS`, 464 × up to 168 px, middle at 408, 826: below the west plate, right of that player's turn gauge,
+    left of the hex's rim, above the south-west plate; the same place facing north, turned in place; turned east or
+    west it keeps the ranking's place). Each line is the place, the team's letter on its chip, both partners with
+    their colour dots and "&" on one line in a 16 px sans-serif, and the team's points. A line that does not fit is set
+    smaller, down to 13 px (fonts differ: CI's sans-serif is about 10 % wider than this machine's), and only then is a
+    name cut with an ellipsis (each name on its own). `tests/copper-pipes-board.test.ts` keeps it 6 px
+    from every plate and badge, every turn gauge (plates 240 to 300 px), the valves, the rim, the status box (both
+    sizes), the tools buttons and the ornaments in both facings. The browser check draws 4 teams of 2 with
+    "Maximilian Bartholomew", "Alexandra Montgomery", "Bartholomew (AI)", "Konstantin (AI)" and others, facing south
+    and north: four lines, none wrapped, no name cut, clear of plates, badges, valves, cells and the status box; a
+    name of 60 letters is cut with an ellipsis and still does not wrap.

@@ -91,6 +91,12 @@ export const STATUS_STARTER = { w: 400, h: 240, at: { 0: [374, 292], 180: [374, 
  */
 export const RANK = { w: 340, h: 300, at: { 0: [344, 496], 180: [344, 496], 90: [1577, 750], "-90": [343, 330] } };
 /**
+ * The ranking of a team game (E-110): at most four lines, each with both partners' names, so wider and lower: on the
+ * west side below the west plate, between its turn gauge and the hex's rim, above the south-west plate (facing south
+ * or north, turned in place; turned east or west, a team game uses RANK). The same test keeps it clear.
+ */
+export const RANK_TEAMS = { w: 464, h: 168, at: { 0: [408, 826], 180: [408, 826] } };
+/**
  * The plate picture's ornaments (assets/plate.webp as drawn on the 1920 × 1080 board): the four corners' scrolls and
  * gears and the fleurs in the middle of each edge, as boxes measured from the picture (E-094). The straight rails
  * between them carry the seat plates.
