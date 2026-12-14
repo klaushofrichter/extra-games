@@ -63,7 +63,7 @@ With one player, the game is always for points: how long a pipe can you lay befo
 
 ## Time (if enabled in the game settings)
 
-**Time per turn**: *No limit*, or from 5 seconds to 2 minutes. When the time runs out, the table places a fitting for you, as a careful AI player would. After 2 seconds a pressure gauge rises beside the plate of the player on turn; its needle shows the time used; in the last 2 seconds it pings, heats up, shakes and hisses louder and louder, and it bursts when the time is up.
+**Time per turn**: *No limit*, or from 5 seconds to 2 minutes. When your time runs out, the table places the fitting you picked, turned as you left it (or your first fitting, unturned). After 2 seconds a pressure gauge rises beside the plate of the player on turn; its needle shows the time used; in the last 2 seconds it pings, heats up, shakes and hisses louder and louder, and it bursts when the time is up.
 
 ## AI players
 
