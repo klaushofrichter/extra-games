@@ -477,6 +477,14 @@ def main():
             wait(lambda: board.evaluate(READ)["shown"] and not any(t["lit"] or t["lamp"] > 0.01 for t in board.evaluate(READ)["tubes"]), 30, "every lamp dark at the end")
             assert [t["names"] for t in board.evaluate(READ)["tubes"]] == order, "the tubes changed order at the end"
             board.screenshot(path=os.path.join(SHOTS, "instruments-8-players-end.png"))
+            # Utilization at the end (E-111): a line in the status box, fitting it.
+            util = board.evaluate("""() => { const u = document.querySelector('.cp-status .cp-util'), b = document.querySelector('.cp-status');
+              return { text: u && !u.hidden ? u.textContent : '', fits: b.scrollHeight <= b.clientHeight + 1 && u.scrollWidth <= u.clientWidth + 1 }; }""")
+            assert re.fullmatch(r"Utilization \d{1,2}\.\d%", util["text"]), util
+            assert util["fits"], util
+            print("end status:", board.inner_text(".cp-status").replace("\n", " / "))
+            board.screenshot(path=os.path.join(ROUND5, "end-status-utilization.png"))
+            board.screenshot(path=os.path.join(ROUND5, "end-status-utilization-close.png"), clip={"x": 150, "y": 150, "width": 460, "height": 220})
             board.close()
             browser.close()
     finally:
@@ -502,6 +510,33 @@ def main():
                 browser.close()
         finally:
             proc.terminate()
+    # One person alone (E-111): no "Who starts?", no Start, no light show: their turn at once.
+    T.base = f"http://127.0.0.1:{PORT + 4}"
+    proc = start_table(PORT + 4, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="150", PUBLIC_URL=T.base)
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(**({"executable_path": CHROMIUM} if CHROMIUM else {}))
+            board = browser.new_context(viewport={"width": 1920, "height": 1080}).new_page()
+            watch(board, "solo board")
+            board.goto(T.base + "/board/")
+            board.wait_for_selector("button.tile")
+            T.a("POST", "/layout", {"seats": 1})
+            d = T.phone(browser, "Klaus", 390, 844)
+            board.evaluate("() => { window.__lit = 0; new MutationObserver(() => { if (document.querySelector('.kit-plate.cp-lit')) window.__lit++; }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] }); }")
+            T.start_game(board, "copper-pipes", [d])
+            board.wait_for_selector(".cp-root .kit-plate")
+            wait(lambda: d.locator(".cpd-status.go").count() == 1, 10, "the solo player's turn at once")
+            time.sleep(1.0)
+            words = board.inner_text(".cp-status")
+            assert "Who starts" not in words and "Drawing" not in words, words
+            assert board.locator(".cp-start:not([hidden])").count() == 0, "a Start button for one player"
+            assert board.evaluate("window.__lit") == 0, "a light show for one player"
+            d.locator(".cpd-place").click()
+            wait(lambda: board.locator(".cp-tiles > g").count() == 1, 10, "the solo player's first fitting")
+            board.screenshot(path=os.path.join(ROUND5, "solo-begins-at-once.png"))
+            browser.close()
+    finally:
+        proc.terminate()
     if errors or T.problems:
         print("BROWSER ERRORS:\n" + "\n".join(errors))
         sys.exit(1)

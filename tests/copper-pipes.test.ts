@@ -4,7 +4,7 @@
 // exactly. Everything runs on games-service's own runtime (tests/harness.ts).
 import { beforeAll, describe, expect, it } from "vitest";
 import { createRng } from "../.games-service/packages/sdk/src/index.ts";
-import { frontScore, sideScore, TEAMS_OFF, type State } from "../games/copper-pipes/rules.ts";
+import { frontScore, sideScore, TEAMS_OFF, utilization, type State } from "../games/copper-pipes/rules.ts";
 import {
   BOILER,
   CELLS,
@@ -561,5 +561,65 @@ describe("teams on the phone and the board (E-092)", () => {
     const t: any = (game.def.isOver(state()) as any).table;
     expect(t.columns.slice(0, 3)).toEqual(["Player", "Team", "Team points"]);
     for (const row of t.rows) expect(["A", "B"]).toContain(row[1]);
+  });
+});
+
+describe("utilization at the end (E-111)", () => {
+  it("counts each used pipe of the placed fittings once, from every front, over three pipes per fitting", () => {
+    const fit = { id: 0, rot: 0 };
+    const board: any[] = Array.from({ length: 61 }, () => null);
+    for (const c of [5, 6, 7, 8]) board[c] = fit; // four fittings: twelve pipes
+    const s = {
+      board,
+      order: [0, 1],
+      fronts: {
+        // Front 0 passes two pipes of cell 5 and one of cell 6; front 1 passes cell 6's pipe again (the other way round)
+        // and one of cell 7; cell 3 has no fitting (a stray segment is not counted).
+        0: { trail: [[5, 0, 3], [5, 1, 4], [6, 2, 5]] },
+        1: { trail: [[6, 5, 2], [7, 0, 1], [3, 0, 3]] },
+      },
+    } as any;
+    expect(utilization(s)).toBe(33.3); // 4 of 12
+    s.fronts[1].trail.push([8, 0, 3], [8, 1, 2], [8, 4, 5], [7, 2, 3]);
+    expect(utilization(s)).toBe(66.7); // 8 of 12
+    expect(utilization({ ...s, board: Array(61).fill(null) })).toBeNull();
+  });
+
+  it("is in the board view at the end only, the same after replay, and changes no score or winner", () => {
+    const { rt, state } = start(game, 4, quiet, 9, { aiOptions: aiOpts(4, "normal") });
+    expect((rt.boardView() as any).utilization).toBeNull();
+    playOut(rt, 4);
+    const v: any = rt.boardView();
+    expect(v.utilization).toBeGreaterThan(0);
+    expect(v.utilization).toBeLessThan(100);
+    expect(v.utilization).toBe(utilization(state()));
+    expect(Math.round(v.utilization * 10)).toBe(v.utilization * 10);
+    // Replayed from the log: the same final state, so the same value.
+    expect(replaysExactly(game, rt)).toBe(true);
+    const again = start(game, 4, quiet, 9, { aiOptions: aiOpts(4, "normal") });
+    playOut(again.rt, 4);
+    expect((again.rt.boardView() as any).utilization).toBe(v.utilization);
+  });
+
+  it("stays between 0 and 100 over simulated games: used pipes over three per fitting placed, one decimal", () => {
+    let games = 0;
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8])
+      for (const mode of ["scoring", "survival"])
+        for (const boiler of [true, false])
+          for (const seed of [1, 2, 3]) {
+            const { rt, state } = start(game, n, { ...quiet, mode, boiler }, seed * 101 + n, { aiOptions: aiOpts(n, ["easy", "normal", "hard"][seed % 3]) });
+            playOut(rt, seed + n);
+            const s: State = state();
+            const u = (rt.boardView() as any).utilization;
+            const placed = s.board.filter(Boolean).length;
+            expect(u, `${n} ${mode} ${boiler} ${seed}`).toBeGreaterThanOrEqual(0);
+            expect(u).toBeLessThanOrEqual(100);
+            expect(Math.round(u * 10)).toBe(u * 10);
+            // The formula itself: distinct used pipes of placed fittings ÷ (placed × 3) × 100.
+            const used = new Set(s.order.flatMap((x) => s.fronts[x].trail.filter(([c]) => s.board[c]).map(([c, a, b]) => `${c}:${Math.min(a, b)}-${Math.max(a, b)}`)));
+            expect(u).toBe(Math.round((1000 * used.size) / (3 * placed)) / 10);
+            games++;
+          }
+    expect(games).toBe(96);
   });
 });

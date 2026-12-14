@@ -2384,3 +2384,22 @@ Records are history: an older record is not edited when a newer one changes it. 
     "Maximilian Bartholomew", "Alexandra Montgomery", "Bartholomew (AI)", "Konstantin (AI)" and others, facing south
     and north: four lines, none wrapped, no name cut, clear of plates, badges, valves, cells and the status box; a
     name of 60 letters is cut with an ellipsis and still does not wrap.
+- **E-111 · 2026-12-14 · Klaus** — **Copper Pipes: one player begins at once; utilization at the end.**
+  - *One player:* no "Who starts?" phase and no light show (E-098, E-101): with a single seat, person or AI player,
+    `setup` begins the game at once with that player (the draw recorded as a pick, `{ seat, seed: 0, random: false }`;
+    no random number drawn), sets the turn timer, and sets no Start or pick timers; the board shows no draw for one
+    player. Tests: `tests/copper-pipes-starter.test.ts` (a person and an AI player alone: playing at once, their turn,
+    the turn's time running out into a placement). The browser check plays a person alone: their turn at once, no
+    Start, no lit plate. games-service's `scripts/site-screenshots.py` presses Start for the solo game; it no longer
+    needs to (noted for games-service).
+  - *Utilization:* when the game is over the status box adds a line "Utilization 47.3%": of the pipes in the
+    fittings laid (three each), the share steam has passed through, from every front of every player, each pipe
+    counted once (`utilization` in `rules.ts`, from the fronts' trails, which record every pipe passed; rounded to one
+    decimal with whole numbers, so it is deterministic). It is in the board view only once the game is over and has
+    no effect on scores, winners or awards. Fittings at the rim can never carry steam through all their pipes, so
+    100 % is out of reach. The rules for players say it. Tests: a hand-made board (four fittings, 4 and then 8 of 12
+    pipes used, a pipe passed twice counted once, a segment without a fitting not counted, none laid gives none), a
+    whole game's value between 0 and 100 and the same when the game is played again from its seed and replayed from
+    its log, and 96 simulated games (1 to 8 players, both ways to win, the Boiler on and off) where it stays from 0 to
+    100 with one decimal and equals used pipes ÷ (fittings placed × 3) × 100 (Klaus confirmed the formula). The browser
+    check reads the line at the end of an 8-player game ("Utilization 68.4%") and that it fits the box.
