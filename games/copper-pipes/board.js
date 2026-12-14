@@ -134,7 +134,8 @@ export function mount(root, ctx) {
       if (!p) return;
       const [x, y] = cellXY(c, R);
       // A new fitting turns into place from where it started on the phone (at most half a turn), dropping in.
-      s += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="${c === fresh ? "cp-drop" : ""}" style="--turn:${-60 * Math.min(p.rot, 3)}deg">${fittingSVG(matchingFor(p.id, p.rot), R, { fill: "url(#cp-brass)" })}</g></g>`;
+      // data-fit: the fitting and its turn, as placed (public: the board shows it), for the browser check (E-113).
+      s += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" data-cell="${c}" data-seat="${p.seat}" data-fit="${p.id}.${p.rot}"><g class="${c === fresh ? "cp-drop" : ""}" style="--turn:${-60 * Math.min(p.rot, 3)}deg">${fittingSVG(matchingFor(p.id, p.rot), R, { fill: "url(#cp-brass)" })}</g></g>`;
     });
     $(".cp-tiles").innerHTML = s;
   }
