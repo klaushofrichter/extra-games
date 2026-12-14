@@ -67,6 +67,15 @@ PHONE_BROWSER = os.environ.get("E2E_PHONE_BROWSER", "chromium")
 ROUND5 = os.environ.get("E2E_ROUND5_SHOTS")
 if ROUND5:
     os.makedirs(ROUND5, exist_ok=True)
+ROUND6 = os.environ.get("E2E_ROUND6_SHOTS")  # the preview's plate (E-112)
+if ROUND6:
+    os.makedirs(ROUND6, exist_ok=True)
+
+# The fitting about to be placed, on the phone's map (E-112): its plate's look against a placed fitting's.
+HELD = """() => { const p = document.querySelector('.cpd-held .cp-plate'); if (!p) return null; const cs = getComputedStyle(p);
+  const q = document.querySelector('.cpd-tiles .cp-plate'), base = q ? getComputedStyle(q).fill : 'rgb(110, 83, 48)';
+  return { fill: cs.fill, stroke: cs.stroke, width: parseFloat(cs.strokeWidth), anim: cs.animationName, base,
+    onTarget: !!document.querySelector('.cpd-cell.target') }; }"""
 
 OVERLAPS = """() => {
   const s = document.querySelector('.cp-status').getBoundingClientRect(), out = [];
@@ -387,6 +396,10 @@ def main():
             wait(lambda: k.inner_text(".cpd-say").startswith("Now:"), 5, "Klaus's preview before his turn")
             assert k.locator(".cpd-place").is_disabled() and k.inner_text(".cpd-place").strip() == "Wait for your turn", k.inner_text(".cpd-place")
             assert k.locator(".cpd-held").count() == 1, "the picked fitting on Klaus's map"
+            # Its plate stands apart from placed fittings (E-112): tinted with Klaus's green, outlined in it, pulsing.
+            held = k.evaluate(HELD)
+            assert held and held["onTarget"] and held["fill"] != held["base"], held
+            assert held["stroke"] == "rgb(127, 209, 139)" and held["width"] >= 3 and held["anim"] == "cpd-held", held
             shot(k, "deck-before-turn-Klaus")
             time.sleep(1.0)
             shot(board, "board-start")
@@ -503,6 +516,11 @@ def main():
             shot(first, f"deck-whole-{first.label}")
             if ROUND5:
                 first.screenshot(path=os.path.join(ROUND5, "phone-whole-map.png"))
+            if first.locator(".cpd-held").count():
+                held = first.evaluate(HELD)
+                assert held["fill"] != held["base"] and held["anim"] == "cpd-held", f"the preview's plate on the whole board: {held}"
+            if ROUND6:
+                first.screenshot(path=os.path.join(ROUND6, "phone-preview-whole-board.png"))
             # ... a drag on the whole board is no tap: it stays (E-109) ...
             touch(first, [(cx, cy)] + [(cx + 12 * k, cy) for k in range(1, 5)])
             time.sleep(0.6)
@@ -519,6 +537,8 @@ def main():
             assert len(sorted({round(x, 3) for x in scales if 0.44 < x < 0.99})) >= 3, f"the zoom to the close-up jumped: {sorted(set(scales))}"
             assert view_of() == start_view, f"the close-up centres the front's cell again ({view_of()} after {panned}, at first {start_view})"
             assert first.evaluate(MAP)["off"] < 0.2, "the front in the middle again"
+            if ROUND6:
+                first.screenshot(path=os.path.join(ROUND6, "phone-preview-close-up.png"))
             # ... and a double tap from the whole board ends in the close-up too (its second tap is no second switch).
             double_tap(first, cx, cy)
             wait(lambda: whole_of() == "yes", 5, "a double tap shows the whole board again")

@@ -2403,3 +2403,13 @@ Records are history: an older record is not edited when a newer one changes it. 
     its log, and 96 simulated games (1 to 8 players, both ways to win, the Boiler on and off) where it stays from 0 to
     100 with one decimal and equals used pipes ÷ (fittings placed × 3) × 100 (Klaus confirmed the formula). The browser
     check reads the line at the end of an 8-player game ("Utilization 68.4%") and that it fits the box.
+- **E-112 · 2026-12-14 · Klaus** — **Copper Pipes: the fitting about to be placed stands apart on the phone's map.**
+  Klaus: the preview on the target cell (picked and turned, not yet placed) needs a different background, one more cue
+  besides the route in the player's colour. *Implementation (Claude):* its hex plate is a lighter, warmer brass mixed
+  with the player's colour (`color-mix`, 34 % of the colour into #d9a94e), outlined in the player's colour (3.5 px),
+  with a soft glow in that colour that pulses gently (1.4 s); with reduced motion the glow is steady. Chosen over a
+  translucent "ghost": the plate keeps its pipes fully readable at phone size, and the colour ties it to the player's
+  route and front; placed fittings keep the dull brass plate (#6e5330), so the two never look alike, in the close-up
+  and on the whole board. The board has no preview of its own (E-088, E-095): nothing to match there. The browser
+  check reads the preview's plate on Klaus's phone (his chosen green): a fill other than a placed plate's, an outline
+  in his colour at least 3 px wide, the pulse running, on the target cell; and the same on the whole board.

@@ -183,7 +183,7 @@ export function mount(root, ctx) {
     let ghost = "";
     if (mayChoose && picked !== null) {
       const [x, y] = cellXY(me.cell, R);
-      ghost += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="cpd-held cpd-spin" style="${spin(picked)}">${fittingSVG(matchingFor(picked, 0), R)}</g></g>`;
+      ghost += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="cpd-held cpd-spin" style="${spin(picked)};--c:${colorOf(v.seat)}">${fittingSVG(matchingFor(picked, 0), R)}</g></g>`;
       // Your route in your colour; an outline says how it ends (red: out at the rim or in a burst, green: the Boiler).
       if (mine?.path.length) ghost += `<path class="cpd-route-end ${mine.end}" d="${routePath(mine.path, R)}"/><path class="cpd-route mine ${mine.end}" d="${routePath(mine.path, R)}" style="--c:${colorOf(v.seat)}"/>`;
       for (const m of pushed) if (m.path.length) ghost += `<path class="cpd-route other" d="${routePath(m.path, R)}" style="--c:${colorOf(m.seat)}"/>`;

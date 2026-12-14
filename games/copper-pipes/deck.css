@@ -30,6 +30,11 @@
 .cpd-boiler { fill: #b8893c; stroke: #5a3d18; stroke-width: 3; }
 .cpd-dial { fill: #efd9a8; stroke: #5a3d18; stroke-width: 2; }
 .cpd-held { opacity: .92; }
+/* The fitting you are about to place (E-112): its plate a warmer, lighter brass tinted with your colour, and a soft
+   outline in your colour that pulses gently (steady with reduced motion), so it never looks like a placed one. */
+.cpd .cpd-held .cp-plate { fill: color-mix(in srgb, var(--c) 34%, #d9a94e); stroke: var(--c); stroke-width: 3.5;
+  animation: cpd-held 1.4s ease-in-out infinite alternate; }
+@keyframes cpd-held { from { filter: drop-shadow(0 0 1px var(--c)); stroke-opacity: .6; } to { filter: drop-shadow(0 0 7px var(--c)); stroke-opacity: 1; } }
 .cpd-partner { fill: none; stroke: var(--c); stroke-width: 12; stroke-linecap: round; stroke-dasharray: 7 7; opacity: .75; }
 .cpd-notice { margin-top: 4px; font-size: 14px; color: #ffcf7a; }
 .cpd-trail { fill: none; stroke: var(--c); stroke-width: 5; stroke-linecap: round; opacity: .9; }
@@ -67,7 +72,7 @@
 .cpd.cpd-out .cpd-map { max-height: 55vh; }
 .cpd-actions { display: grid; grid-template-columns: 64px 1fr 64px; gap: 10px; }
 .cpd-actions button { min-height: 52px; font-size: 22px; }
-@media (prefers-reduced-motion: reduce) { .cpd-route { animation: none; } .cpd-spin { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .cpd-route { animation: none; } .cpd-spin { transition: none; } .cpd .cpd-held .cp-plate { animation: none; filter: drop-shadow(0 0 4px var(--c)); } }
 /* Place waits for your turn, on one line (E-102). */
 .cpd-place { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cpd-place:disabled { font-size: 17px; }
