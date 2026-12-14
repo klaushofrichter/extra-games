@@ -2376,8 +2376,9 @@ Records are history: an older record is not edited when a newer one changes it. 
     (`RANK_TEAMS`, 464 × up to 168 px, middle at 408, 826: below the west plate, right of that player's turn gauge,
     left of the hex's rim, above the south-west plate; the same place facing north, turned in place; turned east or
     west it keeps the ranking's place). Each line is the place, the team's letter on its chip, both partners with
-    their colour dots and "&" on one line in a 16 px sans-serif, and the team's points; a name is cut with an
-    ellipsis only when it truly does not fit (each name on its own). `tests/copper-pipes-board.test.ts` keeps it 6 px
+    their colour dots and "&" on one line in a 16 px sans-serif, and the team's points. A line that does not fit is set
+    smaller, down to 13 px (fonts differ: CI's sans-serif is about 10 % wider than this machine's), and only then is a
+    name cut with an ellipsis (each name on its own). `tests/copper-pipes-board.test.ts` keeps it 6 px
     from every plate and badge, every turn gauge (plates 240 to 300 px), the valves, the rim, the status box (both
     sizes), the tools buttons and the ornaments in both facings. The browser check draws 4 teams of 2 with
     "Maximilian Bartholomew", "Alexandra Montgomery", "Bartholomew (AI)", "Konstantin (AI)" and others, facing south
