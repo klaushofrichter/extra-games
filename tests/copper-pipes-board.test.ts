@@ -7,10 +7,10 @@ import { PLAYER_COLORS, seatEdges, type SeatLayout } from "../.games-service/pac
 // @ts-ignore: a plain browser module of the platform, with no types
 import { seatPositions } from "../.games-service/apps/table-host/public/shared/board-kit.js";
 // @ts-ignore: a plain browser module of the game, with no types
-import { GAUGE, gaugeXY, hexPoints, inletXY, listOf, RANK, STATUS, STATUS_STARTER, VALVE, winnersText } from "../games/copper-pipes/assets/geometry.js";
+import { GAUGE, gaugeXY, hexPoints, inletXY, listOf, RANK, RANK_TEAMS, STATUS, STATUS_STARTER, VALVE, winnersText } from "../games/copper-pipes/assets/geometry.js";
 // @ts-ignore: a plain browser module of the game, with no types
 import { elbowOf, instrumentBoxes, JOIN_CLEAR, JOINS, labelStep, lampLit, MAIN_Y, mute, PIPE_W, rowsOf, scaleFor, scalesLayout, scalesSVG, SCALE, thermoLayout } from "../games/copper-pipes/assets/instruments.js";
-import { inlets } from "../games/copper-pipes/pipes.ts";
+import { tableInlets } from "../games/copper-pipes/pipes.ts";
 
 /** WCAG relative luminance and contrast ratio. */
 function luminance(hex: string): number {
@@ -59,8 +59,7 @@ describe("the inlet valves and the seat plates", () => {
       for (let n = 1; n <= layout; n++) {
         // As the rules place them: playing order south, east, north, west; the first inlet at the first player's edge.
         const seats = edges.slice(0, n).map((edge, seat) => ({ seat, edge }));
-        const south = seats.filter((s) => s.edge === "south").length || 1;
-        const ports = inlets(n, 90 + ((360 / n) * (south - 1)) / 2);
+        const ports = tableInlets(n, seats.filter((s) => s.edge === "south").length);
         for (const p of ports) {
           const [x, y] = inletXY(p.cell, p.side, 52);
           const at: [number, number] = [960 + x, 540 + y];
@@ -131,7 +130,7 @@ describe("the status box (E-091)", () => {
         }
         for (let n = 1; n <= layout; n++) {
           const south = edges.slice(0, n).filter((e) => e === "south").length || 1;
-          for (const p of inlets(n, 90 + ((360 / n) * (south - 1)) / 2)) {
+          for (const p of tableInlets(n, south)) {
             const [x, y] = inletXY(p.cell, p.side, R);
             expect(gapPoint(box, [960 + x, 540 + y]) - VALVE.r, `${where}, ${n} players: a valve`).toBeGreaterThanOrEqual(6);
           }
@@ -165,7 +164,7 @@ describe("the ranking at the end (E-094)", () => {
         }
         for (let n = 1; n <= layout; n++) {
           const south = edges.slice(0, n).filter((e) => e === "south").length || 1;
-          for (const p of inlets(n, 90 + ((360 / n) * (south - 1)) / 2)) {
+          for (const p of tableInlets(n, south)) {
             const [x, y] = inletXY(p.cell, p.side, 52);
             const v = { x0: 960 + x - VALVE.r, y0: 540 + y - VALVE.r, x1: 960 + x + VALVE.r, y1: 540 + y + VALVE.r };
             expect(gap(box, v), `facing ${rot}, ${n} players: a valve`).toBeGreaterThanOrEqual(6);
@@ -222,7 +221,7 @@ describe("the pressure gauge (E-095, larger and mounted since E-102)", () => {
           for (let n = 1; n <= layout; n++) {
             const edges = seatEdges(layout);
             const south = edges.slice(0, n).filter((e) => e === "south").length || 1;
-            for (const p of inlets(n, 90 + ((360 / n) * (south - 1)) / 2)) {
+            for (const p of tableInlets(n, south)) {
               const [x, y] = inletXY(p.cell, p.side, 52);
               expect(Math.hypot(960 + x - gx, 540 + y - gy) - VALVE.r - GAUGE.r, `${where}: a valve`).toBeGreaterThanOrEqual(6);
             }
@@ -321,7 +320,7 @@ describe("the instruments east of the hex (E-107)", () => {
       // Facing north nothing moves (E-107): the same boxes stand for both facings.
       for (let n = 1; n <= layout; n++)
         for (let south = 1; south <= Math.min(n, edges.filter((e) => e === "south").length || 1); south++) {
-          const valves = inlets(n, 90 + ((360 / n) * (south - 1)) / 2).map((p) => {
+          const valves = tableInlets(n, south).map((p) => {
             const [x, y] = inletXY(p.cell, p.side, 52);
             return [960 + x, 540 + y];
           });
@@ -352,7 +351,7 @@ describe("the instruments east of the hex (E-107)", () => {
       expect(segGap(j, [1386.4, 540], [1173.2, 909.3])).toBeLessThan(0.5);
       expect(elbowOf(j)[1]).toBe(MAIN_Y);
     }
-    const valvesOf = (n: number, south: number) => inlets(n, 90 + ((360 / n) * (south - 1)) / 2).map((p) => { const [x, y] = inletXY(p.cell, p.side, 52); return [960 + x, 540 + y]; });
+    const valvesOf = (n: number, south: number) => tableInlets(n, south).map((p) => { const [x, y] = inletXY(p.cell, p.side, 52); return [960 + x, 540 + y]; });
     expect(instrumentBoxes(8, { valves: valvesOf(8, 3) }).join).toEqual(JOINS[0]);
     expect(instrumentBoxes(7, { valves: valvesOf(7, 3) }).join).toEqual(JOINS[1]);
     expect(JOINS[1][1]).toBeLessThan(JOINS[0][1] - 30); // one port gap (about 39 px) up
@@ -427,5 +426,55 @@ describe("the scales' lamps glow in the side's own colours (E-108)", () => {
     expect(two).toContain('stop-color="#3cb371"');
     expect(two).toContain('stop-color="#e05050"');
     expect(two.match(/class="cpi-lamp"/g)).toHaveLength(1);
+  });
+});
+
+describe("the team ranking, lower on the west side (E-110)", () => {
+  it("keeps 6 px from every plate and badge, the turn gauges, the valves, the rim, the status box, the buttons and the ornaments, in both facings", () => {
+    type Box = { x0: number; y0: number; x1: number; y1: number };
+    const gap = (a: Box, b: Box) => Math.hypot(Math.max(b.x0 - a.x1, a.x0 - b.x1, 0), Math.max(b.y0 - a.y1, a.y0 - b.y1, 0));
+    const inPlate = (at: { x: number; y: number; rot: number }, r: Box): Box => {
+      const a = (at.rot * Math.PI) / 180;
+      const pts = [[r.x0, r.y0], [r.x1, r.y0], [r.x0, r.y1], [r.x1, r.y1]].map(([x, y]) => [at.x + x * Math.cos(a) - y * Math.sin(a), at.y + x * Math.sin(a) + y * Math.cos(a)]);
+      return { x0: Math.min(...pts.map((p) => p[0])), y0: Math.min(...pts.map((p) => p[1])), x1: Math.max(...pts.map((p) => p[0])), y1: Math.max(...pts.map((p) => p[1])) };
+    };
+    expect(Object.keys(RANK_TEAMS.at).sort()).toEqual(["0", "180"]);
+    for (const [rot, [cx, cy]] of Object.entries(RANK_TEAMS.at) as [string, number[]][]) {
+      // Turned 0 or 180 in place: the same footprint.
+      const box = { x0: cx - RANK_TEAMS.w / 2, y0: cy - RANK_TEAMS.h / 2, x1: cx + RANK_TEAMS.w / 2, y1: cy + RANK_TEAMS.h / 2 };
+      const where = `facing ${rot}`;
+      expect(box.x0 >= 0 && box.y0 >= 0 && box.x1 <= 1920 && box.y1 <= 1080).toBe(true);
+      expect(RANK_TEAMS.w, "wider than the ranking of players").toBeGreaterThan(RANK.w + 80);
+      for (const S of [STATUS, STATUS_STARTER]) {
+        const [sx, sy] = S.at[0];
+        expect(gap(box, { x0: sx - S.w / 2, y0: sy - S.h / 2, x1: sx + S.w / 2, y1: sy + S.h / 2 }), `${where}: the status box`).toBeGreaterThanOrEqual(6);
+      }
+      expect(gap(box, { x0: 0, y0: 970, x1: 330, y1: 1080 }), `${where}: the tools buttons`).toBeGreaterThanOrEqual(6);
+      for (const d of ORNAMENTS) expect(gap(box, d), `${where}: the ornament ${JSON.stringify(d)}`).toBeGreaterThanOrEqual(6);
+      for (let i = 0; i < 6; i++)
+        for (let k = 0; k <= 60; k++) {
+          const t = k / 60, a0 = (i * Math.PI) / 3, a1 = ((i + 1) * Math.PI) / 3;
+          const px = 960 + 426.4 * ((1 - t) * Math.cos(a0) + t * Math.cos(a1)), py = 540 + 426.4 * ((1 - t) * Math.sin(a0) + t * Math.sin(a1));
+          expect(Math.hypot(Math.max(box.x0 - px, 0, px - box.x1), Math.max(box.y0 - py, 0, py - box.y1)), `${where}: the rim`).toBeGreaterThanOrEqual(6);
+        }
+      for (const layout of [4, 6, 8] as SeatLayout[]) {
+        const edges = seatEdges(layout);
+        for (const at of seatPositions(edges).filter(Boolean)) {
+          const w = `${where}, layout ${layout}, plate at ${Math.round(at.x)},${at.y}`;
+          expect(gap(box, inPlate(at, { x0: -150, y0: -42, x1: 150, y1: 42 })), `${w}: the plate`).toBeGreaterThanOrEqual(6);
+          expect(gap(box, inPlate(at, { x0: 150 - 22 - 130, y0: -60, x1: 150 - 22, y1: -38 })), `${w}: the badge`).toBeGreaterThanOrEqual(6);
+          for (const pw of [240, 270, 300]) {
+            const [gx, gy] = gaugeXY(at, pw);
+            expect(gap(box, { x0: gx - GAUGE.r, y0: gy - GAUGE.r, x1: gx + GAUGE.r, y1: gy + GAUGE.r }), `${w}: its turn gauge (${pw} px)`).toBeGreaterThanOrEqual(6);
+          }
+        }
+        for (let n = 4; n <= layout; n += 2)
+          for (let south = 1; south <= Math.min(n, edges.filter((e) => e === "south").length); south++)
+            for (const p of tableInlets(n, south)) {
+              const [x, y] = inletXY(p.cell, p.side, 52);
+              expect(gap(box, { x0: 960 + x - VALVE.r, y0: 540 + y - VALVE.r, x1: 960 + x + VALVE.r, y1: 540 + y + VALVE.r }), `${where}, ${n} players: a valve`).toBeGreaterThanOrEqual(6);
+            }
+      }
+    }
   });
 });

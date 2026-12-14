@@ -2,8 +2,8 @@
 // three fittings on a brass tray (seen by nobody else). Tap a fitting to pick it; tap it again, swipe across it, or
 // use the arrows to turn it: it turns visibly, a sixth at a time, and the preview follows. The map shows the fitting
 // on the cell your front faces, where your steam would go and how it would end, and what it does to other fronts
-// there. One finger or two move the map (no zoom); a tap on the map switches between the whole board and the close-up
-// around your front, which it centres again (E-094). Place puts the fitting on the board. Turning and panning stay on
+// there. One finger or two move the map (no zoom); a double tap switches to the whole board, and a tap there (or a
+// double tap) back to the close-up around your front, which it centres again (E-094, E-103, E-109). Place puts the fitting on the board. Turning and panning stay on
 // the phone: nothing about the hand reaches the table until Place. Every colour is the player's chosen one (E-095).
 import { esc, playerColor, useStyles } from "/shared/board-kit.js";
 import { BOILER, CELLS, cellXY, fittingSVG, hexPoints, listOf, matchingFor, portXY, routePath } from "/games/copper-pipes/assets/geometry.js";
@@ -198,7 +198,7 @@ export function mount(root, ctx) {
     }
     $(".cpd-marks").innerHTML = marks;
     // What a tap on the map does now, until the player has tried it once.
-    $(".cpd-hint").textContent = me.status !== "running" ? "" : whole ? "Double-tap for the close-up" : "Double-tap for the whole board";
+    $(".cpd-hint").textContent = me.status !== "running" ? "" : whole ? "Tap for the close-up" : "Double-tap for the whole board";
     $(".cpd-hint").hidden = tapped || me.status !== "running";
     $(".cpd-mapbox").dataset.whole = whole || me.status !== "running" ? "yes" : "no";
     placeMap(recentre);
@@ -243,7 +243,7 @@ export function mount(root, ctx) {
   // that comes down and up again without moving more than TAP_SLOP is a tap, which never moves the map; once it has
   // moved that far it pans, and lifting it is no tap. A second finger also makes it no tap.
   const touches = new Map();
-  let pan = null, gesture = null, lastTap = null;
+  let pan = null, gesture = null, lastTap = null, swallow = null;
   const map = $(".cpd-map");
   root.addEventListener("pointerdown", (e) => {
     const fit = e.target.closest(".cpd-fit");
@@ -284,9 +284,20 @@ export function mount(root, ctx) {
     const at = gesture;
     gesture = null;
     if (!tap) return void (lastTap = null);
-    // A double tap switches the view (E-103): two taps within 300 ms, close together; a single tap does nothing.
     const now = performance.now();
-    if (lastTap && now - lastTap.t <= DOUBLE_TAP_MS && Math.hypot(at.x - lastTap.x, at.y - lastTap.y) <= DOUBLE_TAP_PX) {
+    const near = (p) => p && now - p.t <= DOUBLE_TAP_MS && Math.hypot(at.x - p.x, at.y - p.y) <= DOUBLE_TAP_PX;
+    // The second tap of a double tap whose first tap already brought the close-up back: nothing more.
+    if (near(swallow)) return void ((swallow = null), (lastTap = null));
+    swallow = null;
+    // From the whole board a single tap brings the close-up back (E-109); the second tap of a double tap is then
+    // swallowed, so a double tap does the same.
+    if (whole && view?.fronts?.[view.seat]?.status === "running") {
+      lastTap = null;
+      swallow = { t: now, x: at.x, y: at.y };
+      return void tapMap();
+    }
+    // From the close-up only a double tap switches (E-103): two taps within 300 ms, close together.
+    if (near(lastTap)) {
       lastTap = null;
       tapMap();
     } else lastTap = { t: now, x: at.x, y: at.y };

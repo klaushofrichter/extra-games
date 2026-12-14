@@ -166,6 +166,11 @@ export function rowsOf(v, color) {
   }
   return rows;
 }
+/** Which tubes lead (E-109): those showing the highest number, none while every number is 0. */
+export function leaders(shown) {
+  const top = Math.max(0, ...shown);
+  return shown.map((v) => top > 0 && v === top);
+}
 /** The pile at the first deal: every fitting but the hands (60 fittings, E-086). */
 export const pileStart = (v) => Math.max(1, 60 - v.order.length * (v.handSize ?? 3));
 
@@ -307,6 +312,8 @@ export function scalesSVG(L, rows) {
     s += `<circle cx="${L.lx}" cy="${cy}" r="12.5" fill="url(#cpi-brass)" stroke="#3b2508" stroke-width="1.4"/><circle cx="${L.lx}" cy="${cy}" r="${R}" fill="url(#cpi-lampOff)" stroke="#1b1006" stroke-width="1"/>
       <g class="cpi-lamp" filter="url(#cpi-lampGlow-${i})" opacity="0">${glass}</g>
       <ellipse cx="${L.lx - 3}" cy="${f(y - 3.4)}" rx="3" ry="1.9" fill="#fff" opacity=".45"/>`;
+    // The leader's frame (E-109): a gold ring round the dial, shown (and pulsing) on the highest value's dials.
+    s += `<circle class="cpi-lead" cx="${L.nx}" cy="${f(y)}" r="21.5" fill="none" stroke="#ffd23f" stroke-width="2.6"/>`;
     s += `<circle cx="${L.nx}" cy="${f(y)}" r="19" fill="url(#cpi-brass)" stroke="#3b2508" stroke-width="1.5"/><circle cx="${L.nx}" cy="${f(y)}" r="15" fill="url(#cpi-enamel)"/>`;
     s += text("cpi-num", L.nx, y + 7, "0", 20);
     s += `</g>`;

@@ -256,13 +256,13 @@ export const RIM_PORTS: readonly { cell: number; side: number; angle: number }[]
 
 /**
  * The inlets for n fronts: evenly spaced around the rim, the first at `start` degrees (clockwise from the east on the
- * picture; 90 is the bottom), going counterclockwise on the picture, as the players sit around the table.
+ * picture; 90 is the bottom), going clockwise on the picture, as the players take turns round the table (E-109).
  */
 export function inlets(n: number, start: number): { cell: number; side: number }[] {
   const used = new Set<number>();
   const out: { cell: number; side: number }[] = [];
   for (let k = 0; k < n; k++) {
-    const want = (((start - (k * 360) / n) % 360) + 360) % 360;
+    const want = (((start + (k * 360) / n) % 360) + 360) % 360;
     let best = -1,
       bestD = Infinity;
     RIM_PORTS.forEach((p, i) => {
@@ -277,4 +277,12 @@ export function inlets(n: number, start: number): { cell: number; side: number }
     out.push({ cell: RIM_PORTS[best].cell, side: RIM_PORTS[best].side });
   }
   return out;
+}
+
+/**
+ * The inlets of a table in playing order (E-109): the first faces the first player, the right end of the south edge
+ * (the `south` players at the south edge share the bottom, centred on it), the rest follow clockwise.
+ */
+export function tableInlets(n: number, south: number): { cell: number; side: number }[] {
+  return inlets(n, 90 - ((360 / n) * (Math.max(1, south) - 1)) / 2);
 }

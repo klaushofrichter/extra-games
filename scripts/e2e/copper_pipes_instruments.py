@@ -18,13 +18,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 from playwright.sync_api import sync_playwright  # noqa: E402
-from common import errors, start_table, watch, wait  # noqa: E402
+from common import errors, pick_game, start_table, watch, wait  # noqa: E402
 from game_check import TableCheck  # noqa: E402
 
 OUT = next((x for x in sys.argv[1:] if not x.startswith("--")), "e2e-out")
 os.makedirs(OUT, exist_ok=True)
 SHOTS = os.environ.get("E2E_INSTR_SHOTS", OUT)
 os.makedirs(SHOTS, exist_ok=True)
+ROUND5 = os.environ.get("E2E_ROUND5_SHOTS", OUT)  # Klaus's fifth round (E-109, E-110)
+os.makedirs(ROUND5, exist_ok=True)
 PORT = int(os.environ.get("PORT", "8140"))
 BASE = f"http://127.0.0.1:{PORT}"
 KEY = "e2ekey"
@@ -45,13 +47,13 @@ GALLERY = """async ([n, teams, rot, mode, values, outs, pile, extra]) => {
   const layout = n <= 1 ? 1 : n <= 2 ? 2 : n <= 4 ? 4 : n <= 6 ? 6 : 8;
   const edges = { 1: ['south'], 2: ['south', 'north'], 4: ['south', 'west', 'north', 'east'], 6: ['south', 'south', 'north', 'north', 'east', 'west'], 8: ['south', 'south', 'south', 'north', 'north', 'north', 'east', 'west'] }[layout];
   const seats = edges.slice(0, n).map((edge, seat) => ({ seat, edge }));
-  const RANK = ['south', 'east', 'north', 'west'];
-  const order = [...seats].sort((a, b) => RANK.indexOf(a.edge) - RANK.indexOf(b.edge) || a.seat - b.seat).map((s) => s.seat);
-  // The rules' inlets (pipes.ts), from the rim ports.
-  const south = seats.filter((s) => s.edge === 'south').length || 1, start = 90 + ((360 / n) * (south - 1)) / 2;
+  // The rules' playing order (clockwise, E-109) and inlets (pipes.ts), from the rim ports.
+  const RANK = ['south', 'west', 'north', 'east'];
+  const order = [...seats].sort((a, b) => RANK.indexOf(a.edge) - RANK.indexOf(b.edge) || b.seat - a.seat).map((s) => s.seat);
+  const south = seats.filter((s) => s.edge === 'south').length || 1, start = 90 - ((360 / n) * (south - 1)) / 2;
   const used = new Set(), ports = [];
   for (let k = 0; k < n; k++) {
-    const want = (((start - (k * 360) / n) % 360) + 360) % 360;
+    const want = (((start + (k * 360) / n) % 360) + 360) % 360;
     let best = -1, bd = Infinity;
     ins.RIM_PORTS.forEach((p, i) => { if (used.has(i)) return; const d = Math.min(Math.abs(p.angle - want), 360 - Math.abs(p.angle - want)); if (d < bd - 1e-9) { bd = d; best = i; } });
     used.add(best); ports.push(ins.RIM_PORTS[best]);
@@ -109,7 +111,8 @@ READ = """() => {
   const tubes = [...g.querySelectorAll('.cpi-tube')].map((t) => ({ value: Number(t.dataset.value), names: t.dataset.names, lit: t.dataset.lit === '1',
     lamp: Number(getComputedStyle(t.querySelector('.cpi-lamp')).opacity), dial: t.querySelector('.cpi-num').textContent,
     level: Number(t.querySelector('.cpi-level').getAttribute('width')), layers: t.querySelectorAll('[clip-path] rect:not([fill^="url"])').length,
-    chip: (t.querySelector('.cpi-chip') || {}).textContent || '', y: t.getBoundingClientRect().top }));
+    chip: (t.querySelector('.cpi-chip') || {}).textContent || '', y: Number(t.querySelector('.cpi-level').getAttribute('y')),
+    lead: t.classList.contains('lead'), ring: Number(getComputedStyle(t.querySelector('.cpi-lead')).opacity), pulse: getComputedStyle(t.querySelector('.cpi-lead')).animationName }));
   const turned = [...g.querySelectorAll('.cp-t')].filter((t) => /rotate\\(180/.test(t.getAttribute('transform') || '')).length;
   return { shown: true, show, scales: vis('.cpi-scales'), thermo: vis('.cpi-thermo'), tubes, near, full: Number(g.dataset.full), pile: g.querySelector('.cpi-pile-n').textContent,
     turned, texts: g.querySelectorAll('.cp-t').length, box: parts.map(([n, b]) => [n, Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)]),
@@ -249,10 +252,90 @@ def gallery(page):
     time.sleep(0.5)
     r = page.evaluate(READ)
     assert r["show"] == "both" and r["scales"] > 0.99 and r["thermo"] > 0.99, r
+    leaders_and_ranking(page)
     # Turned east or west (a remote board): no instrument.
     page.evaluate(GALLERY, [4, False, 90, "scoring", [1, 2, 3, 4], [], 9, None])
     assert not page.evaluate(READ)["shown"], "an instrument on a board turned east"
     page.evaluate("window.__gal?.destroy(); document.querySelector('#cp-gallery')?.remove()")
+
+
+# The ranking at the end, as drawn: each line's height, whether any name is cut, and anything within 6 px of the box.
+RANKING = """() => {
+  const root = document.querySelector('#cp-gallery') || document, k = root.querySelector('.cp-rank');
+  if (!k || k.hidden) return { shown: false };
+  const s = k.getBoundingClientRect(), near = [];
+  const test = (r, what) => { const d = Math.hypot(Math.max(r.left - s.right, s.left - r.right, 0), Math.max(r.top - s.bottom, s.top - r.bottom, 0)); if (d < 6) near.push(`${what} ${Math.round(d)} px from the ranking`); };
+  root.querySelectorAll('.kit-plate').forEach((e) => test(e.getBoundingClientRect(), 'a plate'));
+  root.querySelectorAll('.cp-badge').forEach((e) => test(e.getBoundingClientRect(), 'a badge'));
+  root.querySelectorAll('.cp-valve').forEach((e) => test(e.getBoundingClientRect(), 'a valve'));
+  root.querySelectorAll('.cp-cell').forEach((e) => test(e.getBoundingClientRect(), 'a cell'));
+  test(root.querySelector('.cp-status').getBoundingClientRect(), 'the status box');
+  const lines = [...k.querySelectorAll('li')].map((li) => ({ text: li.textContent.trim(), h: li.getBoundingClientRect().height,
+    cut: [...li.querySelectorAll('.cp-nm, .cp-who')].some((e) => e.scrollWidth > e.clientWidth + 1) }));
+  return { shown: true, lines, near, box: [s.left, s.top, s.right, s.bottom].map(Math.round), inside: k.scrollHeight <= k.clientHeight + 1 };
+}"""
+
+
+def leaders_and_ranking(page):
+    """The leader's frame (E-109): the highest dial pulses, ties all pulse, nothing at 0; it follows the glide. The team
+    ranking with long names (E-110) fits without wrapping, clear of everything, in both facings."""
+    page.evaluate(GALLERY, [8, False, 0, "scoring", [27, 27, 18, 14, 14, 13, 7, 6], [], 9, None])
+    r = page.evaluate(READ)
+    assert [t["lead"] for t in r["tubes"]] == [True, True] + [False] * 6, r["tubes"]
+    assert all(t["ring"] > 0.9 and t["pulse"] == "cpi-lead" for t in r["tubes"][:2]) and all(t["ring"] < 0.05 for t in r["tubes"][2:]), r["tubes"]
+    time.sleep(0.4)
+    page.screenshot(path=os.path.join(ROUND5, "leader-frames-tie.png"))
+    page.screenshot(path=os.path.join(ROUND5, "leader-frames-tie-close.png"), clip={"x": 1380, "y": 200, "width": 400, "height": 700})
+    # One leader, as the third tube's value glides past the others: it takes the frame on the way.
+    order = page.evaluate(GALLERY, [4, False, 0, "scoring", [12, 9, 15, 4], [], 9, None])
+    assert [t["lead"] for t in page.evaluate(READ)["tubes"]] == [False, False, True, False]
+    page.evaluate(UPDATE, [{"scores": {str(order[1]): 20}, "fronts": {str(order[1]): {"len": 20}}}])
+    seen = page.evaluate("""() => new Promise((res) => { const root = document.querySelector('#cp-gallery'), out = [], t0 = performance.now();
+      const f = (now) => { const ts = [...root.querySelectorAll('.cpi-tube')]; out.push([ts[1].querySelector('.cpi-num').textContent, ts.map((t) => t.classList.contains('lead'))]);
+        if (now - t0 < 1000) requestAnimationFrame(f); else res(out); }; requestAnimationFrame(f); })""")
+    ties = [x for x in seen if x[0] == "15"]
+    assert ties and all(x[1][1] and x[1][2] for x in ties), f"no shared frame as the values met: {seen}"
+    assert seen[-1][1] == [False, True, False, False], seen[-1]
+    page.screenshot(path=os.path.join(ROUND5, "leader-frame-one.png"), clip={"x": 1380, "y": 300, "width": 400, "height": 500})
+    # Nothing pulses while every value is 0.
+    page.evaluate(GALLERY, [4, False, 0, "scoring", [0, 0, 0, 0], [], 48, None])
+    assert not any(t["lead"] for t in page.evaluate(READ)["tubes"])
+    # Teams: the highest team value; Last front running: the longest pipe.
+    page.evaluate(GALLERY, [8, True, 0, "scoring", [27, 20, 18, 14, 14, 13, 7, 6], [], 9, None])
+    tubes = page.evaluate(READ)["tubes"]
+    top = max(t["value"] for t in tubes)
+    assert [t["lead"] for t in tubes] == [t["value"] == top for t in tubes], tubes
+    page.evaluate(GALLERY, [4, False, 0, "survival", [12, 9, 15, 4], ["running", "burst"], 9, None])
+    assert [t["lead"] for t in page.evaluate(READ)["tubes"]] == [False, False, True, False]
+    # Reduced motion: a steady frame.
+    page.emulate_media(reduced_motion="reduce")
+    page.evaluate(GALLERY, [4, False, 0, "scoring", [12, 9, 15, 4], [], 9, None])
+    t = page.evaluate(READ)["tubes"][2]
+    assert t["lead"] and t["ring"] > 0.9 and t["pulse"] == "none", t
+    page.emulate_media(reduced_motion="no-preference")
+
+    # The team ranking at the end with long names: 4 teams of 2, one line each, no name cut, clear of everything.
+    long = {"names": {"0": "Maximilian Bartholomew", "1": "Rosa (AI)", "2": "Bartholomew (AI)", "3": "Konstantin (AI)",
+                      "4": "Alexandra Montgomery", "5": "Theodora (AI)", "6": "Leo (AI)", "7": "Bea"}}
+    for rot in (0, 180):
+        order = page.evaluate(GALLERY, [8, True, rot, "scoring", [27, 20, 18, 14, 14, 13, 7, 6], [], 0, None])
+        page.evaluate(UPDATE, [{"names": long["names"], "phase": {"v": "over"}}])
+        page.evaluate("([w]) => { const v = structuredClone(window.__galView); v.winners = w; window.__galView = v; window.__gal.update(v, [], window.__galInfo); }", [[order[0], order[4]]])
+        wait(lambda: page.evaluate(RANKING)["shown"], 5, "the team ranking")
+        time.sleep(0.4)
+        rk = page.evaluate(RANKING)
+        print(f"team ranking facing {rot}:", [l["text"] for l in rk["lines"]], rk["box"])
+        assert len(rk["lines"]) == 4, rk
+        assert not any(l["cut"] for l in rk["lines"]), f"a name cut: {rk['lines']}"
+        assert all(l["h"] <= 32 for l in rk["lines"]), f"a line wraps: {rk['lines']}"
+        assert rk["inside"] and not rk["near"], rk
+        assert rk["box"][2] < 700 and rk["box"][1] > 600, f"not low on the west side: {rk['box']}"
+        page.screenshot(path=os.path.join(ROUND5, f"team-ranking-long-names{'-north' if rot else ''}.png"))
+    # An absurdly long name is cut with an ellipsis, not wrapped.
+    page.evaluate(UPDATE, [{"names": {"0": "Maximilian Bartholomew von Hohenzollern-Sigmaringen der Dritte"}}])
+    time.sleep(0.3)
+    rk = page.evaluate(RANKING)
+    assert any(l["cut"] for l in rk["lines"]) and all(l["h"] <= 32 for l in rk["lines"]), rk["lines"]
 
 
 def plates(board):
@@ -277,7 +360,26 @@ def real_game(browser, n, settings, moves, shots, teams=False):
     T.a("POST", "/layout", {"seats": n if n in (1, 2, 4, 6, 8) else 8})
     for _ in range(n):
         T.a("POST", "/ai", {})
-    T.start_game(board, "copper-pipes", [], settings)
+    if shots == "4-players":
+        # The settings window (E-110): Time per turn is a choice, No limit by default, nothing under 5 seconds.
+        pick_game(board, "copper-pipes")
+        sel = board.locator(".dialog select[name=turnSeconds]")
+        sel.wait_for()
+        opts = sel.evaluate("s => [...s.options].map((o) => o.textContent)")
+        assert opts[0] == "No limit" and opts[1] == "5 seconds" and len(opts) == 10, opts
+        assert sel.evaluate("s => s.options[s.selectedIndex].textContent") == "No limit"
+        board.screenshot(path=os.path.join(ROUND5, "settings-window.png"))
+        sel.select_option("30")
+        time.sleep(0.3)
+        board.screenshot(path=os.path.join(ROUND5, "settings-window-30-seconds.png"))
+        board.locator(".dialog [data-x=yes]").click()
+        time.sleep(0.4)
+        if settings:
+            T.a("POST", "/game/settings", {"settings": settings})
+        time.sleep(0.4)
+        T.a("POST", "/game/start")
+    else:
+        T.start_game(board, "copper-pipes", [], settings)
     board.wait_for_selector(".cp-root .kit-plate")
     wait(lambda: board.evaluate("(() => { const g = document.querySelector('.cpi'); return !!g && !g.hasAttribute('hidden'); })()"), 20, "the instrument")
     start_pile = int(board.evaluate("document.querySelector('.cpi').dataset.pile"))
