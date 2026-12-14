@@ -53,7 +53,7 @@ The setting **How to win** chooses:
 
 On the board, beside the hex, a pipe from the rim feeds a **scale for every player** (with teams, for every team), in table order: a glass tube filled to the points (in *Last front running*, to the pipe's length), the number on its dial, and a lamp in the player's colour (a team's in both partners' colours) that is lit while that player can still place. Tap it for the **pile thermometer**, which shows the fittings left in the pile; tap again for the scales. With one player both stand side by side.
 
-At the end the board shows the ranking beside the board: names and points (in *Last front running*, how long each front lasted).
+At the end the board shows the ranking beside the board: names and points (in *Last front running*, how long each front lasted). At the end the board also shows the **utilization**: of all the pipes in the fittings laid (three in each), the share that steam has passed through, from any front. It counts for nothing; fittings at the rim can never be used fully, so 100 % is out of reach.
 
 With one player, the game is always for points: how long a pipe can you lay before it vents or bursts?
 

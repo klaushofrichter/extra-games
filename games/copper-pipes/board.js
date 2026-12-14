@@ -83,7 +83,7 @@ export function mount(root, ctx) {
       </g>
     </svg>
     <svg class="cp-instr-svg" viewBox="0 0 1920 1080" aria-hidden="true"><defs>${INSTR_DEFS}${copperPattern(asset("copper.webp"))}</defs><g class="cpi" hidden></g></svg>
-    <div class="cp-status"><b class="cp-what"></b><span class="cp-how"></span><span class="cp-notice" hidden></span><button type="button" class="cp-start" hidden>Start</button></div>
+    <div class="cp-status"><b class="cp-what"></b><span class="cp-how"></span><span class="cp-notice" hidden></span><span class="cp-util" hidden></span><button type="button" class="cp-start" hidden>Start</button></div>
     <div class="cp-rank" hidden><b>Ranking</b><ol></ol></div>
     <div class="cp-gauge" hidden aria-hidden="true">${gaugeSVG(asset)}</div></div>`;
   const box = root.querySelector(".cp-root");
@@ -210,6 +210,10 @@ export function mount(root, ctx) {
     $(".cp-status").classList.toggle("starter", starter);
     // The plates take taps only now, on a board that may act (the platform's plates take none otherwise).
     box.classList.toggle("cp-choosing", starter && control);
+    // At the end, how much of the laid pipe the steam used (E-111).
+    const util = v.phase === "over" && typeof v.utilization === "number" ? `Utilization ${v.utilization.toFixed(1)}%` : "";
+    $(".cp-util").hidden = !util;
+    $(".cp-util").textContent = util;
     // Teams ticked with 2, 3, 5 or 7 players: said for the whole game (E-092).
     $(".cp-notice").hidden = !v.notice;
     $(".cp-notice").textContent = v.notice ? `${v.notice}.` : "";
@@ -793,7 +797,8 @@ export function mount(root, ctx) {
       // with AI players alone, who begin at once); every screen derives the same show from the state's seed.
       const started = events.find((e) => e.name === "started")?.data;
       const d = v.starter?.draw;
-      if (d && (started || (first && (v.phase === "drawing" || (v.phase === "playing" && v.moveNo === 0))))) showDraw(d);
+      // One player (E-111): no choice and no show; the game begins at once.
+      if (d && v.order.length > 1 && (started || (first && (v.phase === "drawing" || (v.phase === "playing" && v.moveNo === 0))))) showDraw(d);
       if (move) pump();
       else if (!playing) {
         renderTrails();

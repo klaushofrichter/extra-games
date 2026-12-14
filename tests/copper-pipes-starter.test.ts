@@ -237,3 +237,19 @@ describe("the draw plays on the board before anyone learns who starts (E-101)", 
     expect(sum.play.rows).toEqual([[s.players[s.turn].name, 1, "2.0 s", "2.0 s"]]);
   });
 });
+
+describe("one player (E-111)", () => {
+  it("begins at once: no Who starts?, no draw and no light show, the player's turn, the turn timer running", () => {
+    for (const kind of ["human", "ai"] as const) {
+      const { rt, clock, state } = table(1, { turnSeconds: 10 }, 3, [kind]);
+      const s = state();
+      expect(s.phase).toBe("playing");
+      expect(s.turn).toBe(s.order[0]);
+      expect(s.starter.draw).toEqual({ seat: s.order[0], seed: 0, random: false });
+      expect((rt.view(s.order[0]) as any).myTurn).toBe(true);
+      // No Start or pick timers to wait for; the turn's time runs out into a placement.
+      clock.advance();
+      expect(state().moveNo).toBe(1);
+    }
+  });
+});

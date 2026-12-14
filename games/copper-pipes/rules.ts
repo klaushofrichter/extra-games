@@ -154,6 +154,19 @@ export function frontScore(f: Pick<Front, "len" | "status">): number {
   return f.status === "sealed" ? sealScore(f.len) : f.len;
 }
 
+/**
+ * Utilization at the end (E-111): of the pipes in the placed fittings (three each), the share steam has passed
+ * through, from any front, each pipe counted once, as a percentage with one decimal (47.3); null with no fitting placed.
+ * Read from the fronts' trails; it changes no score, win or award.
+ */
+export function utilization(s: Pick<State, "board" | "fronts" | "order">): number | null {
+  const placed = s.board.filter(Boolean).length;
+  if (!placed) return null;
+  const used = new Set<string>();
+  for (const x of s.order) for (const [cell, a, b] of s.fronts[x].trail) if (s.board[cell]) used.add(`${cell}:${Math.min(a, b)}-${Math.max(a, b)}`);
+  return Math.round((1000 * used.size) / (3 * placed)) / 10;
+}
+
 /** The score of a seat's side: its own front, or with teams the sum of both partners'. */
 export function sideScore(s: Pick<State, "players" | "fronts" | "order" | "teams">, seat: number): number {
   return mates(s, seat).reduce((n, x) => n + frontScore(s.fronts[x]), 0);
@@ -441,6 +454,8 @@ function publicView(s: State) {
     last: s.last,
     ending: s.ending,
     winners: s.winners,
+    /** At the end, the share of the placed fittings' pipes steam has passed through (E-111). */
+    utilization: s.phase === "over" ? utilization(s) : null,
     seal: SEAL,
   };
 }
@@ -504,7 +519,8 @@ export default defineGame<State>({
     };
     refill(s, order[0], []);
     // Who starts (E-098): the table picks a player on the board or leaves it on Random, then presses Start. AI players
-    // alone don't wait: the draw is at once.
+    // alone don't wait: the draw is at once. One player (E-111): nothing to choose, no draw, the game begins at once.
+    if (order.length === 1) return begin({ ...s, starter: { pick: order[0], draw: null } }, ctx, []);
     if (allAi(s)) return begin(s, ctx, []);
     ctx.setTimer("start", AUTO_START_MS);
     for (const x of order) ctx.setTimer(pickTimer(x), PICK_MS);

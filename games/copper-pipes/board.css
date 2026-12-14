@@ -73,6 +73,7 @@
 /* A team's mark (E-092): a dark chip with the letter, the same on both partners' badges. */
 .cp-team { display: inline-grid; place-items: center; min-width: 15px; height: 15px; padding: 0 2px; border-radius: 4px; background: #1b1407; color: #ffe9b0; font: 800 12px system-ui, sans-serif; }
 .cp-notice { font: 600 15px system-ui, sans-serif; color: #ffcf7a; }
+.cp-status .cp-util { font: 600 15px system-ui, sans-serif; color: #f3d28b; }
 /* Steam rising from a running front's badge: three small puffs, one after another, calm but plain to see (E-091). */
 .cp-puffs { position: absolute; left: 12px; top: -2px; width: 0; height: 0; pointer-events: none; }
 .cp-puffs b { position: absolute; left: -4px; top: -4px; width: 9px; height: 9px; border-radius: 50%; background: #fffaf0; opacity: 0;
