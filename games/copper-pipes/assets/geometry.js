@@ -166,6 +166,12 @@ export function pipePath(a, b, R, cx = 0, cy = 0, join = false) {
   const k = sep === 1 ? 0.55 : 0.25;
   return `${start}C${f(cx + x0 * k)} ${f(cy + y0 * k)} ${f(cx + x1 * k)} ${f(cy + y1 * k)} ${f(cx + x1)} ${f(cy + y1)}`;
 }
+/**
+ * How a fitting placed at `rot` turns into place on the board (E-089): from unturned, as the phone shows it at first,
+ * the short way round, at most half a turn. In sixths, clockwise positive: it starts turned by this from where it lands
+ * (0 to -3 for 0 to 3, +2 and +1 for 4 and 5, E-115), and a ratchet click sounds for each sixth.
+ */
+export const dropTurn = (rot) => (rot <= 3 ? -rot : 6 - rot);
 /** A front's route through the given pipes ([cell, from, to], …) as one path, cells of circumradius R. */
 export function routePath(segments, R) {
   return segments.map(([cell, a, b], i) => {
@@ -242,7 +248,6 @@ export function drawSteps(draw, order) {
   }
   // It ends on the player drawn (one more step when the last light was someone else).
   if (steps.at(-1).seat !== draw.seat) steps.push({ seat: draw.seat, at });
-  else steps.at(-1).final = true;
   steps.at(-1).final = true;
   return steps;
 }

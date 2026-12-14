@@ -149,6 +149,36 @@ function stuckChance(safe: boolean[], pool: number[], h: number): number {
   return Math.pow(bad / total, Math.max(1, h));
 }
 
+/**
+ * Another running front that waits at the same cell as front `i` and places before this seat's next turn (all of them
+ * when it is this seat's turn now): its index, or -1. It decides what happens at that cell first.
+ */
+function rivalFirst(view: SeatView, p: Pos, i: number): number {
+  const order = view.order;
+  const myIdx = order.indexOf(view.seat);
+  const turnIdx = order.indexOf(view.turn);
+  const dist = (x: number) => (order.indexOf(x) - turnIdx + order.length) % order.length;
+  return order.findIndex((x, j) => j !== i && x !== view.seat && p.fronts[j].status === "running" && p.fronts[j].cell === p.fronts[i].cell && (myIdx === turnIdx || dist(x) < dist(view.seat)));
+}
+
+/**
+ * What `byM` (a value per matching placed at the rival's cell) comes to when rival front `j` places there first: their
+ * fittings are unknown, so every kind weighs by how many are unseen, at its rotations that keep them in play (all of
+ * them when none does).
+ */
+function rivalAverage(p: Pos, j: number, pool: number[], byM: number[], sealOk: boolean): number {
+  const total = pool.reduce((a, b) => a + b, 0) || 1;
+  let sum = 0;
+  for (let k = 0; k < KINDS; k++) {
+    if (!pool[k]) continue;
+    const theirs = ROTATED[k].map((m) => ({ m, ok: aliveWith(p, j, m, sealOk).alive }));
+    const ok = theirs.filter((t) => t.ok);
+    const opts = ok.length ? ok : theirs;
+    sum += (pool[k] * opts.reduce((a, t) => a + byM[t.m], 0)) / opts.length;
+  }
+  return sum / total;
+}
+
 export class PipeAgent implements Agent {
   id: string;
   character: Character;
@@ -180,7 +210,7 @@ export class PipeAgent implements Agent {
       const lens = base.lens.map((l, i) => l + (r.moves.find((x) => x.front === i)?.path.length ?? 0));
       const keep = [...view.hand];
       keep.splice(keep.indexOf(mv.id), 1);
-      const value = this.value(view, { boiler, board, fronts: r.fronts, lens }, base, me, keep, pool, m);
+      const value = this.value(view, { boiler, board, fronts: r.fronts, lens }, base, me, keep, pool);
       return { ...mv, value, ownEnd: r.fronts[me].status };
     });
     // A careless moment (Easy): any move that keeps its own front in play.
@@ -202,7 +232,7 @@ export class PipeAgent implements Agent {
   }
 
   /** How good a position is for this seat's side, less (by character) how good it is for the others. */
-  value(view: SeatView, p: Pos, before: Pos, me: number, keep: number[], pool: number[], _placed: number): number {
+  value(view: SeatView, p: Pos, before: Pos, me: number, keep: number[], pool: number[]): number {
     const order = view.order;
     const survival = view.mode === "survival" && order.length > 1;
     const c = this.character;
@@ -284,7 +314,6 @@ export class PipeAgent implements Agent {
    * places first decides instead: on average over what they may hold, at a position that keeps them in play.
    */
   survivalAhead(view: SeatView, p: Pos, i: number, keep: number[], pool: number[]): number {
-    const order = view.order;
     const total = pool.reduce((a, b) => a + b, 0) || 1;
     const after = (m: number) => {
       const f = p.fronts[i];
@@ -299,23 +328,8 @@ export class PipeAgent implements Agent {
     };
     const byM = Array.from({ length: KINDS }, (_, m) => after(m));
     const kindBest = ROTATED.map((rots) => Math.max(...rots.map((m) => byM[m])));
-    const f = p.fronts[i];
-    const myIdx = order.indexOf(view.seat);
-    const turnIdx = order.indexOf(view.turn);
-    const dist = (x: number) => (order.indexOf(x) - turnIdx + order.length) % order.length;
-    const rival = order.find((x, j) => j !== i && x !== view.seat && p.fronts[j].status === "running" && p.fronts[j].cell === f.cell && (myIdx === turnIdx || dist(x) < dist(view.seat)));
-    if (rival !== undefined) {
-      const j = order.indexOf(rival);
-      let sum = 0;
-      for (let k = 0; k < KINDS; k++) {
-        if (!pool[k]) continue;
-        const theirs = ROTATED[k].map((m) => ({ m, ok: aliveWith(p, j, m, false).alive }));
-        const ok = theirs.filter((t) => t.ok);
-        const opts = ok.length ? ok : theirs;
-        sum += (pool[k] * opts.reduce((a, t) => a + byM[t.m], 0)) / opts.length;
-      }
-      return sum / total;
-    }
+    const rival = rivalFirst(view, p, i);
+    if (rival >= 0) return rivalAverage(p, rival, pool, byM, false);
     const known = keep.length ? Math.max(...keep.map((id) => kindBest[kindOf(id)])) : 0;
     if (view.pile <= 0) return known;
     let sum = 0;
@@ -330,9 +344,7 @@ export class PipeAgent implements Agent {
    */
   lookahead(view: SeatView, p: Pos, i: number, keep: number[], pool: number[], horizon: number): number {
     const c = this.character;
-    const order = view.order;
     const len = p.lens[i];
-    const f = p.fronts[i];
     const sealed = (l: number) => l + (Math.floor(l * view.seal.factor) + view.seal.bonus - l) * c.seal;
     const outcome = (m: number) => {
       const o = aliveWith(p, i, m, true);
@@ -345,24 +357,9 @@ export class PipeAgent implements Agent {
     const byM = Array.from({ length: KINDS }, (_, m) => outcome(m));
     const kindBest = ROTATED.map((rots) => Math.max(...rots.map((m) => byM[m])));
     // Someone else at the same cell who comes first places there: on average over what they might hold.
-    const myIdx = order.indexOf(view.seat);
-    const turnIdx = order.indexOf(view.turn);
-    const before = (x: number) => ((order.indexOf(x) - turnIdx + order.length) % order.length) < ((myIdx - turnIdx + order.length) % order.length) || myIdx === turnIdx;
-    const rival = order.find((x, j) => j !== i && p.fronts[j].status === "running" && p.fronts[j].cell === f.cell && x !== view.seat && before(x));
+    const rival = rivalFirst(view, p, i);
+    if (rival >= 0) return rivalAverage(p, rival, pool, byM, true);
     const total = pool.reduce((a, b) => a + b, 0) || 1;
-    if (rival !== undefined) {
-      // Their fittings are unknown: weigh every kind by how many are unseen, at its rotation that keeps them in play.
-      let sum = 0;
-      for (let k = 0; k < KINDS; k++) {
-        if (!pool[k]) continue;
-        const j = order.indexOf(rival);
-        const theirs = ROTATED[k].map((m) => ({ m, ok: aliveWith(p, j, m, true).alive }));
-        const ok = theirs.filter((t) => t.ok);
-        const opts = ok.length ? ok : theirs;
-        sum += (pool[k] * opts.reduce((a, t) => a + byM[t.m], 0)) / opts.length;
-      }
-      return sum / total;
-    }
     const known = keep.length ? Math.max(...keep.map((id) => kindBest[kindOf(id)])) : -Infinity;
     if (view.pile <= 0) return Number.isFinite(known) ? known : len;
     let sum = 0;

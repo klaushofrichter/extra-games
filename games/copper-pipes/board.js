@@ -6,7 +6,7 @@
 // gauge swings). The board's geometry stays as the table sees it (each inlet sits by its player); words turn to the
 // board's front. Reduced motion (the browser's setting) shortens every animation to a moment.
 import { esc, playerColor, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
-import { BOILER, CELLS, cellXY, fittingSVG, GAUGE, gaugeXY, hexPoints, inletXY, matchingFor, portXY, RANK, RANK_TEAMS, routePath, STATUS, STATUS_STARTER, VALVE, winnersText, drawSteps } from "/games/copper-pipes/assets/geometry.js";
+import { BOILER, CELLS, cellXY, dropTurn, fittingSVG, GAUGE, gaugeXY, hexPoints, inletXY, matchingFor, portXY, RANK, RANK_TEAMS, routePath, STATUS, STATUS_STARTER, VALVE, winnersText, drawSteps } from "/games/copper-pipes/assets/geometry.js";
 import { cue, hiss, loadSounds } from "/games/copper-pipes/assets/sounds.js";
 import { copperPattern, DEFS as INSTR_DEFS, feedSVG, joinFor, labelStep, leaders, LEVER, leverSVG, leverY, linkScalesSVG, linkThermoSVG, pileStart, rowsOf, scaleFor, scalesLayout, scalesSVG, thermoLayout, thermoSVG, UNION } from "/games/copper-pipes/assets/instruments.js";
 
@@ -133,9 +133,9 @@ export function mount(root, ctx) {
     view.board.forEach((p, c) => {
       if (!p) return;
       const [x, y] = cellXY(c, R);
-      // A new fitting turns into place from where it started on the phone (at most half a turn), dropping in.
+      // A new fitting turns into place from where it started on the phone (unturned), the short way, dropping in.
       // data-fit: the fitting and its turn, as placed (public: the board shows it), for the browser check (E-113).
-      s += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" data-cell="${c}" data-seat="${p.seat}" data-fit="${p.id}.${p.rot}"><g class="${c === fresh ? "cp-drop" : ""}" style="--turn:${-60 * Math.min(p.rot, 3)}deg">${fittingSVG(matchingFor(p.id, p.rot), R, { fill: "url(#cp-brass)" })}</g></g>`;
+      s += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" data-cell="${c}" data-seat="${p.seat}" data-fit="${p.id}.${p.rot}"><g class="${c === fresh ? "cp-drop" : ""}" style="--turn:${60 * dropTurn(p.rot)}deg">${fittingSVG(matchingFor(p.id, p.rot), R, { fill: "url(#cp-brass)" })}</g></g>`;
     });
     $(".cp-tiles").innerHTML = s;
   }
@@ -236,11 +236,10 @@ export function mount(root, ctx) {
     if (e.target.closest(".cp-start")) return void ctx.skipTimer?.("start");
     const plate = e.target.closest(".kit-plates > .kit-plate");
     if (!plate) return;
-    const seated = (info.players ?? []).filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
-    const i = [...box.querySelectorAll(".kit-plates > .kit-plate")].indexOf(plate);
-    if (seated[i]) {
+    const p = seated()[[...box.querySelectorAll(".kit-plates > .kit-plate")].indexOf(plate)];
+    if (p) {
       cue(info, "rotate", { volume: GAINS.plateTap });
-      ctx.skipTimer?.(`pick${seated[i].seat}`);
+      ctx.skipTimer?.(`pick${p.seat}`);
     }
   });
 
@@ -338,9 +337,10 @@ export function mount(root, ctx) {
   // have thought for 2 s (by the platform's turn timer, info.timers.turn); the needle shows the time used, it shakes in
   // the last second and bursts when the time is up. The browser's clock only draws it between the table's messages.
   let gaugeKey = "", gaugeBurst = "", gaugeFrame = 0;
+  /** The seated players in the order of the platform's plates (seatPlates draws one per seated player). */
+  const seated = () => (info?.players ?? []).filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
   function plateOf(seat) {
-    const seated = (info?.players ?? []).filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
-    const i = seated.findIndex((p) => p.seat === seat);
+    const i = seated().findIndex((p) => p.seat === seat);
     return i < 0 ? null : box.querySelectorAll(".kit-plates > .kit-plate")[i] ?? null;
   }
   /** The gauge bursts: a copy of it flies apart where it stood (so the next turn's gauge starts afresh), with the burst's bang. */
@@ -683,8 +683,7 @@ export function mount(root, ctx) {
   /** One front along its new pipes: its trail grows behind a glowing puff of steam. */
   function travel(seat, mv, stepMs) {
     if (!mv.path.length) return Promise.resolve();
-    const t = view.fronts[seat].trail;
-    const path = el("path", { class: "cp-trail", d: routePath(t.slice(t.length - mv.path.length), R), style: `--c:${color(seat)}` }, $(".cp-trails"));
+    const path = el("path", { class: "cp-trail", d: routePath(mv.path, R), style: `--c:${color(seat)}` }, $(".cp-trails"));
     const len = path.getTotalLength();
     path.style.strokeDasharray = `${len} ${len}`;
     path.style.strokeDashoffset = `${len}`;
@@ -716,7 +715,7 @@ export function mount(root, ctx) {
     renderTrails(new Map(moves.map((m) => [m.seat, m.path.length])));
     renderFronts();
     // The fitting turns into place, ratchet clicks, and lands with a clank.
-    const turns = Math.min(placed.rot, 3);
+    const turns = Math.abs(dropTurn(placed.rot));
     for (let i = 0; i < turns; i++) cue(info, "rotate", { volume: GAINS.turn, delay: i * 0.08 });
     renderTiles(placed.cell);
     await wait(fast ? 0 : 120 + turns * 80);
@@ -830,6 +829,8 @@ export function mount(root, ctx) {
       gone = true;
       queue.length = 0;
       cancelAnimationFrame(gaugeFrame);
+      // A rising hiss would otherwise play on to its end (up to 2 s) after the board has gone (E-115).
+      stopHiss?.();
       document.body.style.removeProperty("--cp-button");
     },
   };

@@ -38,6 +38,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-095, E-102 | E-110 | Copper Pipes: Time per turn is a choice (No limit, 5 to 120 seconds), no longer a typed number that played 1 to 4 as 5 |
 | E-081 | E-114 | The browser checks' apt retry ends the apt-get an ended try left running before it retries |
 | E-095, E-110 | E-113 | Copper Pipes: when a person's time runs out the table places their own selection (or the first fitting, unturned), no longer a careful AI choice |
+| E-096 | E-115 | Copper Pipes' character comparison seats three line-ups at 2 players, so every pair of characters meets equally often (two line-ups met two pairs twice as often) |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -2464,3 +2465,46 @@ Records are history: an older record is not edited when a newer one changes it. 
   work as before. The packages it had downloaded stay in apt's cache, so a retry goes on from there. The worst case
   grows by 2 × 10 s, within the step's 20 minutes. `tests/e2e-shards.test.ts` keeps the order. games-service's step
   (D-363, D-375) is the same and has the same gap (noted for games-service). No game change, so no new version.
+- **E-115 · 2026-12-14 · Claude** — **A code review and a simplify pass of Copper Pipes**, as Klaus asked, over the game
+  (`games/copper-pipes/`), its tests, its scripts and its browser checks, after its many small pull requests (#177 to
+  #208). Read clean: determinism (the rules draw only from `ctx`; the views and the board's light show draw nothing),
+  refused intents (every refusal returns before anything is copied or changed), replays (also with selections and
+  timeouts), clockwise order and teams, survival and scoring, the starter phase and its `drawing` hold, the timeout's
+  placement of the player's own selection, utilization, hand sizes and the empty pile; privacy (a hand, the previews
+  and the selection only in the player's own view; the board view has none); the AI players read only the view.
+  *Found and fixed* (each with a check that fails without the fix):
+  - *A pick before the game began was lost (important).* The phone's tray takes taps while the table still chooses
+    who starts, but the rules accept `select` only once the game is played (E-113), so the pick and its turns were
+    shown but never sent, and nothing sent them once the game began: when that player's time ran out the table placed
+    the first fitting, unturned, not the one the phone showed. Now, when choosing becomes possible (the game begins,
+    or the phone picks by itself on a new hand), the phone tells the rules its selection if it differs from what they
+    would place (their selection, else the first fitting unturned). The browser check (`--select`) picks and turns a
+    fitting before Start and finds it placed when the time runs out.
+  - *A swipe that came back added a turn; a mouse kept turning after a swipe (minor).* A click after a swipe that
+    ended where it began counted as a tap (one more sixth); and a swipe ended only on a click on the fitting, so when the
+    tray was drawn again under the pointer (0.2 s after a turn) the click missed it and a mouse moving on afterwards
+    went on turning it. The swipe now ends when the pointer goes up, and the click after any swipe that turned is no
+    tap. The browser check swipes there and back, and swipes slowly and moves on.
+  - *A fitting placed at position 4 or 5 dropped in turned the long way (minor).* It started from position 1 or 2
+    instead of unturned (as the phone shows it at first) and played three clicks; now it turns the short way from
+    unturned (`dropTurn` in `assets/geometry.js`, at most half a turn, a click per sixth; tested).
+  - *The rising hiss outlived the board (minor):* `destroy` now stops it (it would play on for up to 2 s).
+  - *The character comparison's 2-player pairs (E-096; minor, a script):* two alternating line-ups, each turned a seat
+    every game, seated Long-pipe against Boiler-runner and Cautious against Saboteur twice as often as the other four
+    pairs. Three line-ups (the three ways round four characters) seat every pair equally often; the 2-player rows of
+    `docs/copper-pipes-characters.md` are from before and were not run again (noted there). A run with a problem in
+    one simulation no longer throws away every other run's results: the problems are counted and reported as meant.
+  - *Words:* the "How to win" hint says the game also ends when nobody running holds a fitting; the rules for players
+    say a player alone begins at once (E-111) and that a solo pipe can also end in the Boiler; the rules' header said
+    "a bonus" for the Boiler, which doubles a pipe.
+  *Not changed:* when several moves wait to be shown, the board draws the earlier ones' fittings, trails and puffs
+  from the newest view (a later fitting can show before its turn); the platform shows a player their turn only after
+  the board has shown the move before (games-service D-143), so this can only follow a timeout placing while the board
+  is still behind, and a fix would mean keeping a view per waiting move; the moving puff's trail now comes from the
+  move itself. An AI player whose time runs out plays the quick AI choice with a stream seeded from the move number
+  (deterministic and replayed exactly; drawing from `ctx` instead would change games, for nothing).
+  *Simplified* (no change of behaviour; the same simulated games move for move): the AI players' two look-aheads share
+  the "a rival on the same cell places first" logic (`rivalFirst`, `rivalAverage`) and an unused parameter is gone;
+  Close Shave counts from the rules' own `previews`; `winnersOf` lost its unused `ending`; the board finds the seated
+  players for its plates in one place and draws a travelling front from the move's own path; a doubled line in the
+  light show's steps and a doubled comment on `phase` went. The game takes a new version.

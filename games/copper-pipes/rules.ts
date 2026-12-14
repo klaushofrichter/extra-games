@@ -2,7 +2,7 @@
 // inlet on the rim of a hex board; on their turn a player places one of the three fittings in their hand (seen only on
 // their phone) on the empty cell their front faces, and every front at that cell follows the pipes until it waits at
 // an empty cell, vents at the rim, bursts against another front, or is sealed in the Boiler in the middle. Scoring
-// (the default): the length of your pipe, a bonus for the Boiler, half lost in a burst. Last front running: survival.
+// (the default): the length of your pipe, doubled in the Boiler, half lost in a burst. Last front running: survival.
 // Teams of two sit opposite and play together. The board, fittings and path following are in pipes.ts; the AI players
 // in ai/agent.ts.
 import { count, createRng, defineGame, leastAward, list, mostAward, type GameAward, type GameContext, type SeatInfo, type StepInfo } from "@game-table/sdk";
@@ -102,9 +102,11 @@ export interface State {
   turn: number;
   /** Fittings placed so far; the number of the move being made is moveNo + 1. */
   moveNo: number;
-  /** "starter": before the first move, while the table chooses who starts (E-098). */
-  /** "drawing": Start drew the first player and the boards show the draw; nobody places, and the phones and AI players
-   * are not told who it is, until it has played (E-101). */
+  /**
+   * "starter": before the first move, while the table chooses who starts (E-098). "drawing": Start drew the first
+   * player and the boards show the draw; nobody places, and the phones and AI players are not told who it is, until it
+   * has played (E-101).
+   */
   phase: "starter" | "drawing" | "playing" | "over";
   /**
    * Who starts (E-098): the player picked on the board (null: Random), and once the game began, the draw: the first
@@ -218,13 +220,13 @@ function finish(s: State, events: Events): State {
   else if (s.mode === "survival" && (s.teams ? sides.size <= 1 : live.length <= 1) && s.order.length > 1) ending = "lastRunning";
   else if (!live.some((x) => s.players[x].hand.length)) ending = "noFittings";
   if (!ending) return s;
-  const winners = winnersOf(s, live, ending);
+  const winners = winnersOf(s, live);
   events.push({ name: "over", data: { ending, winners } });
   return { ...s, phase: "over", ending, winners };
 }
 
 /** The winners (E-086). */
-export function winnersOf(s: State, live: number[], ending: State["ending"]): number[] {
+export function winnersOf(s: State, live: number[]): number[] {
   const side = (seats: number[]) => [...new Set(seats.flatMap((x) => mates(s, x)))].sort((a, b) => s.order.indexOf(a) - s.order.indexOf(b));
   if (s.mode === "survival" && s.order.length > 1) {
     if (live.length) return side(live);
@@ -235,7 +237,6 @@ export function winnersOf(s: State, live: number[], ending: State["ending"]): nu
   // Scoring: the highest score wins; every side that shares it wins with it (E-094, replacing E-086's tie-break by
   // who stayed in play longer).
   const best = Math.max(...s.order.map((x) => sideScore(s, x)));
-  void ending;
   return side(s.order.filter((x) => sideScore(s, x) === best));
 }
 
@@ -429,20 +430,15 @@ export function timeoutChoice(s: State, seat: number): Selection {
 
 /** How many distinct choices (fitting kind and position) would keep the player's own front in play. */
 function choicesKeepingIn(s: State, seat: number): number {
-  const cell = s.fronts[seat].cell;
-  const i = s.order.indexOf(seat);
   const tried = new Set<string>();
   let n = 0;
-  for (const id of s.players[seat].hand)
-    for (let rot = 0; rot < 6; rot++) {
-      const board = [...s.board];
-      board[cell] = { id, rot, seat };
-      const key = matchingOf(board[cell]!).join("");
-      if (tried.has(key)) continue;
-      tried.add(key);
-      const st = resolve(board, s.order.map((x) => s.fronts[x]), cell, s.boiler !== false).fronts[i].status;
-      if (st === "running" || (st === "sealed" && s.mode === "scoring")) n++;
-    }
+  for (const p of previews(s, seat)) {
+    const key = matchingOf({ ...p, seat }).join("");
+    if (tried.has(key)) continue;
+    tried.add(key);
+    const st = p.moves.find((m) => m.seat === seat)!.end;
+    if (st === "running" || (st === "sealed" && s.mode === "scoring")) n++;
+  }
   return n;
 }
 

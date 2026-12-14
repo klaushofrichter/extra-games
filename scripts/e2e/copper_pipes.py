@@ -451,6 +451,7 @@ def main():
             assert "turned 0" in label(), label()
             first.locator(".cpd-fit.on").click()
             assert "turned 1" in label(), f"a tap turns it: {label()}"
+            time.sleep(0.3)  # the tray is drawn again once the turn has played (0.2 s): measure it after that
             box = first.locator(".cpd-fit.on").bounding_box()
             y = box["y"] + box["height"] / 2
             first.mouse.move(box["x"] + 10, y)
@@ -464,6 +465,25 @@ def main():
             spin = first.locator(".cpd-fit.on .cpd-spin")
             assert "180deg" in (spin.get_attribute("style") or ""), spin.get_attribute("style")
             assert first.evaluate("getComputedStyle(document.querySelector('.cpd-fit.on .cpd-spin')).transitionDuration") == "0.18s"
+            # A swipe ends when the button goes up (E-115): one slow enough that the tray is drawn again under it, so
+            # that its click misses the fitting, turns it once, and the mouse moving on afterwards turns nothing.
+            time.sleep(0.3)
+            first.mouse.move(box["x"] + 10, y)
+            first.mouse.down()
+            first.mouse.move(box["x"] + 60, y, steps=3)
+            time.sleep(0.4)
+            first.mouse.up()
+            first.mouse.move(box["x"] + 10, y, steps=3)
+            first.mouse.move(box["x"] + 100, y, steps=3)
+            assert "turned 4" in label(), f"a swipe of 50 px turns it once, and nothing after it: {label()}"
+            # A quick swipe that comes back to where it began turns it there and back, and its click is no tap.
+            time.sleep(0.3)
+            first.mouse.move(box["x"] + 10, y)
+            first.mouse.down()
+            first.mouse.move(box["x"] + 60, y, steps=3)
+            first.mouse.move(box["x"] + 10, y, steps=3)
+            first.mouse.up()
+            assert "turned 4" in label(), f"a swipe there and back leaves it as it was: {label()}"
             shot(first, f"deck-preview-{first.label}")
             # The map is clipped to its rounded frame, drawn on top, and shows the front in its middle (E-091).
             m = first.evaluate(MAP)
@@ -958,7 +978,8 @@ def select_part():
     is on the board at her cell. On her next turn she touches nothing: the first fitting of her hand, unturned, is
     placed (if that first selection took her front out of play, as it may, a new game's first turn is used). She places
     at once to the end, and Awards and Results count only real moves (her Place taps and the AI player's moves):
-    neither her selections nor the table's placements for her."""
+    neither her selections nor the table's placements for her. Then a new game: Jo picks and turns a fitting on the tray
+    while the table still chooses who starts, and that is what the table places when her first turn runs out (E-115)."""
     port = PORT + 3
     base = f"http://127.0.0.1:{port}"
     S = TableCheck(base, KEY, OUT, "copper-pipes-select", layout_check(".cpd .card", skip_svg_parts=True))
@@ -975,13 +996,15 @@ def select_part():
             S.a("POST", "/ai", {})
             jo = None
 
-            def new_game():
+            def new_game(before_start=None):
                 nonlocal jo
                 S.start_game(board, "copper-pipes", [d], {"turnSeconds": 5})
                 board.wait_for_selector(".cp-start:not([hidden])", timeout=20000)
                 jo = next(x["seat"] for x in S.a("GET", "/state")["players"] if x["name"] == "Jo")
                 plate_of(board, "Jo").click()
                 wait(lambda: "Jo" in board.inner_text(".cp-status .cp-how"), 10, "Jo picked to start")
+                if before_start:
+                    before_start()
                 board.locator(".cp-start").click()
                 d.wait_for_selector(".cpd-status.go", timeout=20000)
 
@@ -1068,13 +1091,39 @@ def select_part():
                 new_game()
                 untouched_turn()
                 S.a("POST", "/game/end")
+
+            # 4. A pick made while the table still chooses who starts (E-115): Jo taps her second fitting and taps it
+            # twice more (the arrows wait for the game), then Start; she touches nothing on her turn. The phone told
+            # the rules once the game began: that fitting, turned twice, is placed when her time runs out.
+            wait(lambda: S.a("GET", "/state")["phase"] == "finished", 30, "the game over")
+            S.a("POST", "/game/close")
+            board.wait_for_selector("button.tile", timeout=20000)
+            early = {}
+
+            def pick_early():
+                wait(lambda: d.locator(".cpd-fit").count() == 3, 10, "Jo's tray before the start")
+                assert "Who starts" in d.inner_text(".cpd-big"), d.inner_text(".cpd-big")
+                for _ in range(3):
+                    d.locator(".cpd-fit").nth(1).click()
+                    time.sleep(0.3)
+                early["id"] = d.locator(".cpd-fit.on").get_attribute("data-id")
+                assert early["id"] == d.locator(".cpd-fit").nth(1).get_attribute("data-id"), "the second fitting picked before the start"
+                assert "turned 2" in d.locator(".cpd-fit.on").get_attribute("aria-label"), d.locator(".cpd-fit.on").get_attribute("aria-label")
+
+            new_game(before_start=pick_early)
+            assert "turned 2" in d.locator(".cpd-fit.on").get_attribute("aria-label"), "the pick kept when the game began"
+            wait(lambda: mine(), 12, "the table placing Jo's early pick when her time ran out")
+            placed = mine()
+            print(f"a pick before the start: placed {placed}, picked {early['id']} turned 2")
+            assert list(placed.values()) == [f"{early['id']}.2"], f"placed {placed}, not the early pick {early['id']} turned twice"
+            S.a("POST", "/game/end")
             browser.close()
     finally:
         proc.terminate()
     if errors or S.problems:
         print("BROWSER ERRORS:\n" + "\n".join(errors) if errors else "", "\nLAYOUT PROBLEMS:\n" + "\n".join(S.problems) if S.problems else "")
         sys.exit(1)
-    print("ok: the player's own selection placed when the time ran out, else the first fitting unturned; statistics count moves only")
+    print("ok: the player's own selection placed when the time ran out (also one made before the start), else the first fitting unturned; statistics count moves only")
 
 if __name__ == "__main__":
     try:

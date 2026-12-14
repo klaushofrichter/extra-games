@@ -22,7 +22,7 @@ The board is a hex grid of 61 cells; every player's steam front starts at an inl
 
 ## Who starts
 
-Before the first fitting the board asks who starts. It is a **random draw** unless someone at the table taps a player's plate on the board (tap it again for the draw again); **Start** on the board begins. With the draw, the plates light up one after another, slower and slower, and stop on the player who starts. Play then goes clockwise round the table (as the board shows it) from them. With teams you pick a player, and so their team. If nobody presses Start, the table draws after five minutes; AI players alone begin at once.
+Before the first fitting the board asks who starts. It is a **random draw** unless someone at the table taps a player's plate on the board (tap it again for the draw again); **Start** on the board begins. With the draw, the plates light up one after another, slower and slower, and stop on the player who starts. Play then goes clockwise round the table (as the board shows it) from them. With teams you pick a player, and so their team. If nobody presses Start, the table draws after five minutes; AI players alone begin at once, and so does a player alone.
 
 ## Your turn
 
@@ -55,7 +55,7 @@ On the board, beside the hex, a pipe from the rim feeds a **scale for every play
 
 At the end the board shows the ranking beside the board: names and points (in *Last front running*, how long each front lasted). At the end the board also shows the **utilization**: of all the pipes in the fittings laid (three in each), the share that steam has passed through, from any front. It counts for nothing; fittings at the rim can never be used fully, so 100 % is out of reach.
 
-With one player, the game is always for points: how long a pipe can you lay before it vents or bursts?
+With one player, the game is always for points: how long a pipe can you lay before it vents, bursts or reaches the Boiler?
 
 ## Teams (if enabled in the game settings)
 
