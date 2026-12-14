@@ -2400,5 +2400,6 @@ Records are history: an older record is not edited when a newer one changes it. 
     100 % is out of reach. The rules for players say it. Tests: a hand-made board (four fittings, 4 and then 8 of 12
     pipes used, a pipe passed twice counted once, a segment without a fitting not counted, none laid gives none), a
     whole game's value between 0 and 100 and the same when the game is played again from its seed and replayed from
-    its log. The browser check reads the line at the end of an 8-player game ("Utilization 68.4%") and that it fits
-    the box.
+    its log, and 96 simulated games (1 to 8 players, both ways to win, the Boiler on and off) where it stays from 0 to
+    100 with one decimal and equals used pipes ÷ (fittings placed × 3) × 100 (Klaus confirmed the formula). The browser
+    check reads the line at the end of an 8-player game ("Utilization 68.4%") and that it fits the box.

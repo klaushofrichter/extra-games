@@ -600,4 +600,26 @@ describe("utilization at the end (E-111)", () => {
     playOut(again.rt, 4);
     expect((again.rt.boardView() as any).utilization).toBe(v.utilization);
   });
+
+  it("stays between 0 and 100 over simulated games: used pipes over three per fitting placed, one decimal", () => {
+    let games = 0;
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8])
+      for (const mode of ["scoring", "survival"])
+        for (const boiler of [true, false])
+          for (const seed of [1, 2, 3]) {
+            const { rt, state } = start(game, n, { ...quiet, mode, boiler }, seed * 101 + n, { aiOptions: aiOpts(n, ["easy", "normal", "hard"][seed % 3]) });
+            playOut(rt, seed + n);
+            const s: State = state();
+            const u = (rt.boardView() as any).utilization;
+            const placed = s.board.filter(Boolean).length;
+            expect(u, `${n} ${mode} ${boiler} ${seed}`).toBeGreaterThanOrEqual(0);
+            expect(u).toBeLessThanOrEqual(100);
+            expect(Math.round(u * 10)).toBe(u * 10);
+            // The formula itself: distinct used pipes of placed fittings ÷ (placed × 3) × 100.
+            const used = new Set(s.order.flatMap((x) => s.fronts[x].trail.filter(([c]) => s.board[c]).map(([c, a, b]) => `${c}:${Math.min(a, b)}-${Math.max(a, b)}`)));
+            expect(u).toBe(Math.round((1000 * used.size) / (3 * placed)) / 10);
+            games++;
+          }
+    expect(games).toBe(96);
+  });
 });
