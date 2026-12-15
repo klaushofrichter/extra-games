@@ -26,7 +26,7 @@ const gaugeSVG = (asset) => `<svg class="cp-g-mount" aria-hidden="true"><path cl
   <g class="cp-g-shards">${Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return `<path d="M0 -6 L5 0 L0 6 L-4 0 Z" fill="#b88638" style="--dx:${(70 * Math.cos(a)).toFixed(0)}px;--dy:${(70 * Math.sin(a)).toFixed(0)}px"/>`; }).join("")}</g>
 </svg>`;
 /** How long a player may think before the pressure gauge shows (E-095), and when it starts to shake. */
-const GAUGE_AFTER_MS = 2000, GAUGE_SHAKE_MS = 2000;
+const GAUGE_AFTER_MS = 2000, GAUGE_SHAKE_MS = 2000, PING_MS = 3000;
 /**
  * Every sound's gain, in one place (E-105): the burst is the loudest sound of the game (its peak about -12 dBFS after
  * the platform's own 0.5), the Boiler's seal and the end's jingle about 5 dB below it, everything else lower still.
@@ -41,7 +41,7 @@ export const GAINS = {
   vent: 0.4, // a front vents at the rim
   steam: 0.4, // steam through the pipes
   hiss: 0.45, // the gauge's rising hiss, at its loudest
-  ping: 0.3, // the gauge's ping when its last 2 s begin (E-109)
+  ping: 0.4, // the gauge's bell when 3 s are left (E-109, E-116)
   place: 0.3, // a fitting set down
   turn: 0.2, // the clicks of a fitting turning into place
   chime: 0.25, // the light show's chime on the player drawn
@@ -410,12 +410,12 @@ export function mount(root, ctx) {
       g.classList.add("shown");
     }
     // The last 2 s: it heats up and shakes, and a hiss rises to the burst (E-102).
+    // A small bell as an early warning when 3 s are left (E-116), once per turn's countdown; the heat-up follows at 2 s.
+    if (!g.hidden && left <= PING_MS && left > 0 && pingFor !== key) (pingFor = key), cue(info, "ping", { volume: GAINS.ping });
     const hot = !g.hidden && left <= GAUGE_SHAKE_MS && left > 0;
     g.classList.toggle("shake", hot);
     if (hot && hissFor !== key) {
       hissFor = key;
-      // A short, clear ping as the last 2 s begin (E-109), once per turn's countdown, then the rising hiss.
-      if (pingFor !== key) (pingFor = key), cue(info, "ping", { volume: GAINS.ping });
       stopHiss?.();
       stopHiss = hiss(info, left, GAINS.hiss);
     }
