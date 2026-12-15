@@ -172,6 +172,12 @@ characters at one level around the table; `--study levels`: one character agains
 against level, half the table each. `--out DIR` keeps each job's results and resumes an interrupted run. The results
 of 15 Dec 2026 (E-118), with the command lines, are in `docs/copper-pipes-characters.md`.
 
+[![Copper Pipes: which AI character wins? The study of 15 Dec 2026 at a glance; click for the results](docs/copper-pipes-ai-study.webp)](docs/copper-pipes-characters.md)
+
+The infographic above (click it for the results page, with every table and how they were made): Long-pipe is the
+strongest character in *Longest pipe* with the Boiler, Saboteur without it, and a higher level wins clearly more often
+than a lower one. The rules for players say which character suits which game (E-119).
+
 ### Last Card's simulations
 
 `npm run sim:last-card -- [options]` does the same for Last Card's AI levels (E-093): `--players N` (2 to 8, default

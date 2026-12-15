@@ -2629,3 +2629,17 @@ Records are history: an older record is not edited when a newer one changes it. 
     1.1 and 0.9, or its `gain` (0.2) up, so it stops sealing short pipes in the default game; Long-pipe's lead is
     Normal's more than the character's (near par at Hard in Last front running), so a level-specific change if any;
     Hard's look ahead could weigh survival more in Last front running. No game folder changed; no new version.
+
+- **E-119 · 2026-12-15 · Klaus** — **Copper Pipes: the AI players stay as they are; the rules for players say what
+  the levels and characters do, and the study's infographic is on GitHub and on the website.** Klaus, on E-118's
+  results: the level has a consistent meaning, each character favours certain games (the Boiler on or off turns the
+  best and the worst), and none is a losing strategy (none below 70 % of par), so no retuning and no character chosen
+  per game, which would add complexity for little.
+  - *The rules for players* (`how-to-play.md`, AI players): the level is how well it plays, with the level-against-level
+    shares in round numbers (Hard only a little ahead of Normal in *Last front running*); the character is a style, none
+    far ahead and none always losing; a table of the strongest and weakest character per game (*Longest pipe* with the
+    Boiler: Long-pipe and Boiler-runner; without: Saboteur and Long-pipe; *Last front running*: Cautious at Easy and
+    Long-pipe at Normal, all even at Hard, Saboteur weakest at Easy and Normal). New version of Copper Pipes.
+  - *GitHub:* the README's simulation section shows the infographic, which links to `docs/copper-pipes-characters.md`.
+  - *The website:* games-service shows the infographic on Copper Pipes' page itself, not as a link to GitHub (its own
+    decision there).
