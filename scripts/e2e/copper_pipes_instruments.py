@@ -361,12 +361,12 @@ def real_game(browser, n, settings, moves, shots, teams=False):
     for _ in range(n):
         T.a("POST", "/ai", {})
     if shots == "4-players":
-        # The settings window (E-110): Time per turn is a choice, No limit by default, nothing under 5 seconds.
+        # The settings window (E-110): Time per turn is a choice, No limit by default, nothing under 7 seconds (E-117).
         pick_game(board, "copper-pipes")
         sel = board.locator(".dialog select[name=turnSeconds]")
         sel.wait_for()
         opts = sel.evaluate("s => [...s.options].map((o) => o.textContent)")
-        assert opts[0] == "No limit" and opts[1] == "5 seconds" and len(opts) == 10, opts
+        assert opts[0] == "No limit" and opts[1] == "7 seconds" and len(opts) == 10, opts
         assert sel.evaluate("s => s.options[s.selectedIndex].textContent") == "No limit"
         board.screenshot(path=os.path.join(ROUND5, "settings-window.png"))
         sel.select_option("30")

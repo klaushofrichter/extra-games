@@ -40,6 +40,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-095, E-110 | E-113 | Copper Pipes: when a person's time runs out the table places their own selection (or the first fitting, unturned), no longer a careful AI choice |
 | E-096 | E-115 | Copper Pipes' character comparison seats three line-ups at 2 players, so every pair of characters meets equally often (two line-ups met two pairs twice as often) |
 | E-109 | E-116 | Copper Pipes: the gauge's ping is a lower bell (620 Hz, 1.0 s, gain 0.4) and rings when 3 s are left, no longer as the last 2 s begin; the heat-up and the hiss stay at 2 s |
+| E-102, E-110 | E-117 | Copper Pipes: the shortest time per turn is 7 s (No limit, 7 to 120 seconds), no longer 5; 1 to 7 and an old 5 play as 7 |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -2538,3 +2539,53 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *A flaky check fixed at its cause:* the selection part (`--select`, E-113) looked up Jo's row in Awards and
     Results, which has none when her own selection took her front out on her first turn (the table's placement, no
     move of hers) and she made no move at all; it then failed with `StopIteration`. It now counts no row as no moves.
+- **E-117 · 2026-12-15 · Klaus** — **Copper Pipes: at least 7 s a turn, so AI players rarely ring the bell; AI players
+  are forced at the timeout as people are.** With 5 s turns the gauge appears after 2 s, which is exactly 3 s left, so
+  the bell (E-116) rang on nearly every turn the gauge showed, the AI players' too: a recorded game with 5 s turns had
+  12 bells. Klaus decided:
+  - *AI players' turns keep the gauge and the bell*, the same as people's.
+  - *AI players are forced at the timeout*, as people are. Checked (Claude): they already were, and nothing lets an AI
+    player overrun its time. The rules arm the same turn timer for every player (`armTurn`), and when it fires for an AI
+    player `onTimer` places the quick AI choice (E-113, E-115) at the deadline. On the table Copper Pipes' AI players
+    answer at once (no worker), so they are never paused for being late (games-service D-112); any change, the timer's
+    placement too, replaces an AI player's move in the making, so an answer for the old turn never comes. The clock
+    only stands still while the board shows an AI player's move (games-service D-396): that is the board's time, not
+    the next player's. No change; a new test, `tests/copper-pipes-timeout.test.ts`: in the rules an AI player is placed
+    for at exactly 7000 ms with the quick AI choice and the next turn gets 7 s from then; on a real Table Host two AI
+    players that would wait 60 s before answering are placed for by the table's `turn` timer at game time 7.0 to 7.5 s,
+    with no AI move at all.
+  - *The shortest time per turn is 7 s.* Measured first (Claude) on a local Table Host from games-service v2026.12.14.1
+    with a real board in Chromium (1920 × 1080, board pacing on, the default 0.8 s AI delay), one game at a time: AI
+    players alone, 4 seats (5 games) and 8 seats (3 games), and one person who places at once with AI players, 4 seats (5
+    games) and 8 seats (3 games); 633 AI turns. A turn's duration is the game time (`gt`, which leaves out the board's
+    showing of an AI player's move, D-396) from the input that gave the turn to the AI player's placement, as the turn
+    timer counts it:
+
+    | AI turns | n | median | 95th | 99th | max | over 2 s | over 3 s | over 4 s |
+    | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+    | after an AI player's move | 591 | 3 ms | 8 ms | 11 ms | 15 ms | 0 | 0 | 0 |
+    | after a person's move | 37 | 2.28 s | 3.04 s | 3.10 s | 3.10 s | 33 | 4 | 0 |
+    | first turn after the draw | 5 | 0.94 s | | | 1.54 s | 0 | 0 | 0 |
+    | all | 633 | 3 ms | 2.01 s | 2.94 s | 3.10 s | 33 | 4 | 0 |
+
+    After an AI player's move its timer waits while the board shows that move, and the board's 0.35 to 1.05 s of
+    "thinking" (E-104) is part of that showing, so the next AI player places at once. After a person's move nothing is
+    held: the board shows the move (about 1 to 2 s) while the AI player's time runs, then it thinks. Those are the turns
+    that showed the gauge (over 2 s) and, with 5 s, rang the bell. With 6 s the bell (3 s left, 3 s in) would still ring
+    on 4 of 37 such turns (11 %); with 7 s (4 s in) on none, with 0.9 s to spare over the slowest. So 7, as Klaus
+    leaned. The choices are now **No limit**, 7, 10, 15, 20, 30, 45, 60, 90 and 120 seconds (`TURN_SECONDS`,
+    `MIN_TURN_SECONDS`); the label stays "Time per turn". `turnMsOf` plays 1 to 7 as 7 (also an old table's 5), other
+    numbers as the nearest choice at or above as before. *A remembered 5:* the platform keeps a game's last settings per
+    table (D-325) and refuses a remembered value that is no longer a choice; the table then opens the window with the
+    defaults (No limit, the Boiler on, three fittings), as with E-110's old typed numbers. Accepted.
+  - *The gauge and the bell are unchanged* (E-102, E-116): with 7 s the gauge shows at 2 s, the bell rings at 4 s (3 s
+    left, now with the gauge already up) and the heat-up starts at 5 s. The rules for players say "from 7 seconds".
+  - *Checks:* the settings test (the ten choices, "7 seconds", a "5" refused, `turnMsOf` from 1 to 7 and a "5" as 7);
+    the browser check's gauge part plays 7 s turns: the gauge shows at about 2/7 of the sweep or later (-58°), the bell
+    at 3 s left (19°, within about 0.25 s: 6° to 33°) once per countdown (more than 6 s apart), at least six bells, and
+    the heat-up 2 s before the burst (58°, 40° to 85°); the selection part (`--select`) waits 7 s (6 to 10 s) for the
+    table's placement; the instruments check reads "7 seconds" as the first time in the settings window. No script here
+    passes 5 (`scripts/pipes-sim.ts` plays without a limit). *For games-service:* its published rules page for Copper
+    Pipes (`apps/cloud/public/site-games/copper-pipes.json`, from `how-to-play.md`) still says "from 5 seconds"; it
+    is renewed with `scripts/site-games.ts`. Its screenshots play 30 s or no limit, which stay choices. The game takes a
+    new version.
