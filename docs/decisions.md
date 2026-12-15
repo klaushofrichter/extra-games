@@ -2643,3 +2643,9 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *GitHub:* the README's simulation section shows the infographic, which links to `docs/copper-pipes-characters.md`.
   - *The website:* games-service shows the infographic on Copper Pipes' page itself, not as a link to GitHub (its own
     decision there).
+
+- **E-120 · 2026-12-15 · Klaus** — **Copper Pipes: the board's status line says the time per turn.** Klaus: the status
+  box shows the way to play ("longest pipe wins"); it should also show whether there is a time limit. The second line
+  of the status box, during the game and at its end, ends with "no time limit" or "N seconds timeout" (the game
+  setting, from the board's view's `turnMs`), after the pile, the way to play and "teams". While the board asks who
+  starts, that line keeps saying who starts.
