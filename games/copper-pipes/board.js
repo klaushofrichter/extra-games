@@ -192,6 +192,11 @@ export function mount(root, ctx) {
     $(".cp-needle").style.transform = `rotate(${(-135 + 270 * p).toFixed(1)}deg)`;
   }
 
+  /** The time per turn, in the status line (E-120, Klaus): "no time limit" or "30 seconds timeout". */
+  function timeText(ms) {
+    return ms > 0 ? `${Math.round(ms / 1000)} seconds timeout` : "no time limit";
+  }
+
   function renderStatus() {
     const v = view;
     const name = (x) => esc(v.names[x] ?? "?");
@@ -205,7 +210,7 @@ export function mount(root, ctx) {
     const control = !!info?.boardControl;
     $(".cp-how").innerHTML = starter
       ? `${pick != null ? `<b>${name(pick)}</b> starts` : "<b>Random draw</b>"} · ${control ? (pick != null ? "tap the plate again for Random, or another player's" : "or tap a player's plate to choose") : "chosen on the table's board"}`
-      : esc(`${v.pile} ${v.pile === 1 ? "fitting" : "fittings"} in the pile · ${how}${v.teams ? " · teams" : ""}`);
+      : esc(`${v.pile} ${v.pile === 1 ? "fitting" : "fittings"} in the pile · ${how}${v.teams ? " · teams" : ""} · ${timeText(v.turnMs)}`);
     $(".cp-start").hidden = !starter || !control;
     $(".cp-start").textContent = pick != null ? `Start with ${v.names[pick] ?? "?"}` : "Start: draw who starts";
     $(".cp-status").classList.toggle("starter", starter);
