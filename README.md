@@ -152,20 +152,31 @@ the real rules and each seat's own view (no shortcuts), and prints a summary (E-
 | `--no-boiler` | the setting *Boiler in the middle* off: the middle is an ordinary cell (E-094) |
 | `--hand 2` | two fittings in each hand instead of three (E-094) |
 | `--ai LIST` | the AI players around the table, `level:character` (levels `easy`, `normal`, `hard`; characters `cautious`, `longpipe`, `boiler`, `saboteur`; either alone takes Normal or Cautious for the other), repeated to fill the seats and turned one seat further every game. With `--teams`, `hard,easy` is a Hard team against an Easy one (at six seats `hard,easy,easy`) |
+| `--orders` | take `--ai` as a pool (repeated to fill the seats) and seat it in all its distinct orders, one per seed: the game with seed S plays the ((S − 1) mod P)-th of the P orders, so any P games in a row play each once (E-118; four players: the 24 permutations) |
 | `--replay SEED` | play the game with that seed again (with the same options) and print every fitting placed and where every front went |
 | `--json FILE` | every game's facts, for further analysis |
 
 The summary: per AI player, seats played, win rate (a shared win counts as a share) with a 95 % Wilson interval
-against the par of one win per side, average score and pipe length, how its fronts ended (still running, vented,
+against the par of one win per side, average score, average finishing place (ties share their places) and pipe length, how its fronts ended (still running, vented,
 burst, sealed in the Boiler); fittings placed per game; how often each award came out; how games ended; and every
 problem (a move the rules refused, an AI with no move on its turn, a game that did not end or does not replay to the
 same state, a crash). It exits with 1 on any problem. `tests/copper-pipes-ai.test.ts` runs a short version in
 `npm test` (about 200 games over 2, 4 and 8 players, team mode and survival) and checks that Hard beats Easy clearly.
 
-`npm run sim:characters -- [--games 3000] [--jobs 4] [--levels …] [--players 2,4,8] [--modes scoring,survival]
-[--boiler on,off] [--json FILE]` (`scripts/pipes-characters.ts`, E-096) runs that tool over a matrix of tables, in
-parallel jobs, with the four characters at one level around the table, and prints each character's win rate with its
-95 % interval; the results of 13 Dec 2026 are in `docs/copper-pipes-characters.md`.
+`npm run sim:characters -- [--study characters|levels] [--games 3000 | 4=24000,8=25200] [--jobs 4] [--levels …]
+[--players 2,4,8] [--variants scoring:on,scoring:off,survival:on,survival:off] [--character longpipe] [--chunk 1200]
+[--out DIR] [--json FILE]` (`scripts/pipes-characters.ts`, E-096, E-118) runs that tool over a matrix of tables, in
+parallel jobs, every table seated in all its orders equally often (`--orders`), and prints each AI player's win rate
+with its 95 % interval, as a percentage of par, its average score and finishing place. `--study characters`: the four
+characters at one level around the table; `--study levels`: one character against itself at mixed levels and level
+against level, half the table each. `--out DIR` keeps each job's results and resumes an interrupted run. The results
+of 15 Dec 2026 (E-118), with the command lines, are in `docs/copper-pipes-characters.md`.
+
+[![Copper Pipes: which AI character wins? The study of 15 Dec 2026 at a glance; click for the results](docs/copper-pipes-ai-study.webp)](docs/copper-pipes-characters.md)
+
+The infographic above (click it for the results page, with every table and how they were made): Long-pipe is the
+strongest character in *Longest pipe* with the Boiler, Saboteur without it, and a higher level wins clearly more often
+than a lower one. The rules for players say which character suits which game (E-119).
 
 ### Last Card's simulations
 
