@@ -37,8 +37,8 @@ Checks on the way:
   - at the end the ranking shows below the status box, a line per side with names and points, clear of the hexes,
     plates, badges and the status box.
   The second part (`--gauge`, also run by default after the game) plays a short game with 8 seats and a time per turn
-  of 5 s: the pressure gauge is absent with no limit, appears beside the plate on turn only after 2 s, shakes in the
-  last second and bursts when the time is up; screenshots at 2, 4 and 8 players of the ranking.
+  of 5 s: the pressure gauge is absent with no limit, appears beside the plate on turn only after 2 s, rings its bell
+  once at 3 s left, shakes in the last 2 s and bursts when the time is up; screenshots at 2, 4 and 8 players of the ranking.
   E2E_PHONE_BROWSER=webkit runs the phones in WebKit (Safari's engine) instead of Chromium, where it is installed
   (`python -m playwright install webkit`); the two-finger pan then goes in as pointer events, as CDP is Chromium's.
 
@@ -748,8 +748,8 @@ GAUGE = """() => {
 def gauge_part():
     """Eight seats, all people, a time per turn of 5 s (E-095). For the first rounds nobody moves: at every seat the
     gauge must stay away for 2 s, then show beside the plate on turn (the rotated ones at the top and sides too), clear
-    of plates, badges, cells and the status box, shake in the last second and burst when the table places for the
-    player. Then the phones play the game out and the board shows the ranking for eight. Then a two-player game (one
+    of plates, badges, cells and the status box, ring its bell at 3 s left, shake in the last 2 s and burst when the
+    table places for the player. Then the phones play the game out and the board shows the ranking for eight. Then a two-player game (one
     phone, one AI player) for the ranking at two."""
     port = PORT + 1
     base = f"http://127.0.0.1:{port}"
@@ -774,6 +774,16 @@ def gauge_part():
             board.evaluate("""() => { window.__lit = []; const r = document.querySelector('.cp-root');
               new MutationObserver(() => { const v = r.dataset.lit; if (v !== undefined && window.__lit.at(-1) !== v) window.__lit.push(v); })
                 .observe(r, { attributes: true, attributeFilter: ['data-lit'] }); }""")
+            # Every ping as it plays (or is dropped), with the gauge's needle at that moment (E-116).
+            board.evaluate("""() => { window.__pings = [];
+              const note = (arr) => { const push = arr.push; arr.push = function (...xs) {
+                for (const x of xs) if (String(x).split(':')[0] === 'ping') { const g = document.querySelector('.cp-gauge:not(.burst)');
+                  const m = /rotate\\((-?[\\d.]+)\\)/.exec(g?.querySelector('.cp-g-needle')?.getAttribute('transform') || '');
+                  window.__pings.push({ t: performance.now(), seat: g?.dataset.seat ?? null, angle: m ? Number(m[1]) : null,
+                    shown: !!g && !g.hidden, shake: !!g && g.classList.contains('shake') }); }
+                return push.apply(this, xs); }; return arr; };
+              window.gameTableSounds = note(window.gameTableSounds || []);
+              window.gameTableSoundsDropped = note(window.gameTableSoundsDropped || []); }""")
             board.locator(".cp-start").click()
             # While the board's show runs, the phones say the draw is running and name nobody (E-101).
             time.sleep(0.8)
@@ -847,12 +857,23 @@ def gauge_part():
             for seat, ang in shake_angle.items():
                 assert 10 <= ang <= 55, f"seat {seat}: the heat-up started at {ang}°, not 2 s before the end"
             assert not problems_seen, problems_seen
+            # The bell rings once per countdown when 3 s are left (E-116): 2 s into a 5 s turn, as the gauge shows,
+            # the needle at 0.4 of its sweep (-27°); within about 0.25 s (-41° to -14°), before the heat-up (27°).
+            pings = board.evaluate("window.__pings")
+            print("pings at needle angles", [(p["seat"], p["angle"]) for p in pings])
+            assert len(pings) >= 6, f"the bell at the countdowns: {pings}"
+            for p in pings:
+                assert p["shown"] and not p["shake"], f"the bell rang without the gauge, or in the heat-up: {p}"
+                assert p["angle"] is not None and -41 <= p["angle"] <= -14, f"seat {p['seat']}: the bell at {p['angle']}°, not 3 s before the end"
+            gaps = [b["t"] - a["t"] for a, b in zip(pings, pings[1:])]
+            assert all(gap > 4000 for gap in gaps), f"the bell rang twice in a countdown: gaps {gaps} ms"
             sounds = board.evaluate("[...(window.gameTableSounds || []), ...(window.gameTableSoundsDropped || []).map((s) => s.split(':')[0])]")
             assert sounds.count("burst") >= 6, f"the gauge's burst was heard: {sounds}"
             assert sounds.count("hiss") >= 6, f"the rising hiss before the burst: {sounds}"
-            # A short ping as the last 2 s begin (E-109): once per turn's countdown, before the hiss.
-            assert sounds.count("ping") >= 6, f"the ping as the heat-up begins: {sounds}"
-            assert sounds.count("ping") <= sounds.count("hiss"), f"more pings than countdowns: {sounds}"
+            # The bell once per turn's countdown (E-109, E-116), a second before the hiss.
+            assert sounds.count("ping") >= 6, f"the bell before the heat-up: {sounds}"
+            # The countdown still running may have rung its bell and not yet begun to hiss.
+            assert sounds.count("ping") <= sounds.count("hiss") + 1, f"more bells than countdowns: {sounds}"
             # The hiss rises steadily to the burst (E-105): rendered offline as the board plays it, its level every
             # 100 ms never falls by more than 1 dB, and it rises by more than 15 dB in all.
             env = board.evaluate("""async () => {
@@ -1074,14 +1095,15 @@ def select_part():
                 per[r["player"]] = per.get(r["player"], 0) + 1
             play = {r[0]: r[1] for r in st["summary"]["play"]["rows"]}
             print("Awards and Results moves:", play, "; the move list's moves:", per, "; quiet rows:", len(quiet), "; counts:", log.get("counts"))
-            jo_name = next(k for k in play if k.startswith("Jo"))
+            # With her front out on her first turn (the table's placement), Jo made no move and has no row there.
+            jo_moves = next((n for k, n in play.items() if k.startswith("Jo")), 0)
             placed_by_jo = len(mine())
             timeouts = 2 if default_done else 1
             assert quiet and all(r["n"] is None for r in quiet), f"Jo's selections as unnumbered quiet rows: {quiet[:3]}"
             assert log["counts"]["quiet"] >= 1 and log["counts"]["intents"] == len(moves), log["counts"]
             assert play == per, f"moves in Awards and Results {play}, in the move list {per}"
             # The turns that ran out are the table's placements, not moves of hers; her selections are none either.
-            assert play[jo_name] == placed_by_jo - timeouts, f"Jo placed {placed_by_jo} fittings, {timeouts} by the table, yet {play[jo_name]} moves"
+            assert jo_moves == placed_by_jo - timeouts, f"Jo placed {placed_by_jo} fittings, {timeouts} by the table, yet {jo_moves} moves"
             S.shot(board, "end")
 
             if not default_done:

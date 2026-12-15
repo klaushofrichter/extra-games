@@ -39,6 +39,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-081 | E-114 | The browser checks' apt retry ends the apt-get an ended try left running before it retries |
 | E-095, E-110 | E-113 | Copper Pipes: when a person's time runs out the table places their own selection (or the first fitting, unturned), no longer a careful AI choice |
 | E-096 | E-115 | Copper Pipes' character comparison seats three line-ups at 2 players, so every pair of characters meets equally often (two line-ups met two pairs twice as often) |
+| E-109 | E-116 | Copper Pipes: the gauge's ping is a lower bell (620 Hz, 1.0 s, gain 0.4) and rings when 3 s are left, no longer as the last 2 s begin; the heat-up and the hiss stay at 2 s |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -2508,3 +2509,32 @@ Records are history: an older record is not edited when a newer one changes it. 
   Close Shave counts from the rules' own `previews`; `winnersOf` lost its unused `ending`; the board finds the seated
   players for its plates in one place and draws a travelling front from the move's own path; a doubled line in the
   light show's steps and a doubled comment on `phase` went. The game takes a new version.
+- **E-116 · 2026-12-15 · Klaus** — **Copper Pipes: a lower bell, 3 s before the time runs out.** Klaus: the ping
+  (E-109) should be a lower bell, warm and clear, around 500 to 700 Hz with a few inharmonic partials like a real small
+  bell and a short decay, and it should ring 3 s before the timeout instead of 2 s. He asked only about the bell, so
+  only the bell moves (option a); the gauge's red heat-up, its shaking and the rising hiss stay at the last 2 s (E-102,
+  E-105). The bell is now an early warning a second before the heat-up. *Implementation (Claude):*
+  - *The sound:* synthesised like E-109's with ffmpeg 6.1 (`aevalsrc`, 44.1 kHz mono, then `libmp3lame` at 64 kb/s;
+    the same command gives the same file): a 620 Hz strike tone with inharmonic partials at 1.19 (a minor-third tierce,
+    the warm beat of a bell), 2.01, 2.74 and 4.07 times, each decaying faster the higher it is (0.30, 0.24, 0.17, 0.09
+    and 0.045 s), a 3 ms attack and a fade over its last 0.2 s; 1.0 s long, 8.6 KB (`assets/sounds/ping.mp3`). It sits
+    between the placement clank (420 Hz) and the steam's hiss and rings longer than either. The Web Audio stand-in
+    (while the file loads) plays the same partials. Measured with ffmpeg (`ebur128=peak=true`): true peak -3.1 dBFS,
+    loudest moment -15.4 LUFS. A lower bell is less loud for its peak, so its gain rises from 0.3 to 0.4 to be as loud
+    as the old ping: -23.4 LUFS at its gain (the old one -23.3), peak -11.1 dBFS (was -13.7). Below the burst (-6.2
+    dBFS, -17.7 LUFS at its gain) by 4.9 dB in peak and 5.7 dB in loudness; `tests/copper-pipes-sounds.test.ts` asks
+    4 dB of both and keeps the new file's hash and measurement.
+  - *The timing* (`PING_MS` in `board.js`): the bell rings once per turn's countdown when 3 s are left, and only while
+    the gauge shows. The gauge still appears only after 2 s of the turn, so with the shortest time per turn, 5 s, the
+    bell rings in the frame the gauge fades in (2 s in, 3 s left); with longer turns the gauge is up earlier and the
+    bell comes as the needle passes 3 s left. Should the gauge appear late (the board still showing the move before),
+    the bell rings as it appears, still once, never after the burst. The hiss no longer starts the bell, so a hiss
+    that stops and starts again never rings it twice.
+  - *Checks:* the browser check (eight seats, 5 s turns) records every bell with the gauge's needle at that moment:
+    at least six, each with the gauge shown and not yet hot, at -41° to -14° (3 s left is -27°, the moment the gauge
+    shows; the range is about 0.25 s), more than 4 s apart (never twice in one countdown), and no more bells than
+    hisses, but one (the countdown still running when the sounds are read has rung its bell and not yet hissed). The
+    rules for players say the bell rings with 3 s left. The game takes a new version.
+  - *A flaky check fixed at its cause:* the selection part (`--select`, E-113) looked up Jo's row in Awards and
+    Results, which has none when her own selection took her front out on her first turn (the table's placement, no
+    move of hers) and she made no move at all; it then failed with `StopIteration`. It now counts no row as no moves.
