@@ -41,6 +41,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-096 | E-115 | Copper Pipes' character comparison seats three line-ups at 2 players, so every pair of characters meets equally often (two line-ups met two pairs twice as often) |
 | E-109 | E-116 | Copper Pipes: the gauge's ping is a lower bell (620 Hz, 1.0 s, gain 0.4) and rings when 3 s are left, no longer as the last 2 s begin; the heat-up and the hiss stay at 2 s |
 | E-102, E-110 | E-117 | Copper Pipes: the shortest time per turn is 7 s (No limit, 7 to 120 seconds), no longer 5; 1 to 7 and an old 5 play as 7 |
+| E-096, E-115 | E-118 | Copper Pipes' character comparison seats every table in all its orders equally often (all permutations), no longer one line-up turned a seat every game (or three at 2 players); `docs/copper-pipes-characters.md` holds the new results |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -2589,3 +2590,42 @@ Records are history: an older record is not edited when a newer one changes it. 
     Pipes (`apps/cloud/public/site-games/copper-pipes.json`, from `how-to-play.md`) still says "from 5 seconds"; it
     is renewed with `scripts/site-games.ts`. Its screenshots play 30 s or no limit, which stay choices. The game takes a
     new version.
+- **E-118 · 2026-12-15 · Claude** — **Copper Pipes: the AI comparison run again, with balanced seating, and what a
+  level is worth.** Klaus asked for E-096's comparison again on the current game (2026.12.15.1: clockwise play, E-109;
+  E-110, E-111, E-113, E-117), at 4 and 8 players, Longest pipe with the Boiler on and off and Last front running,
+  enough games for about ±1 point on each win rate, then the strongest character against itself at different levels,
+  and an infographic; no retuning. *Implementation:*
+  - *Seating:* `scripts/pipes-sim.ts --orders` takes the `--ai` list as a pool and gives the game with seed S the
+    ((S − 1) mod P)-th of all P distinct orders of it around the table, so any P games in a row play every order once
+    (4 players, one of each character: the 24 permutations; 8 players, two of each: 2,520). Every character sits in
+    every seat, and every pair at every distance, equally often; the rules draw the first player (E-098). E-096's single
+    line-up turned a seat every game kept each character's neighbours the same; E-115's three 2-player line-ups are now
+    the 12 ordered pairs.
+  - *The tool* (`scripts/pipes-characters.ts`): `--study characters|levels`, games per player count
+    (`--games 4=24000,8=25200`, rounded up to a multiple of P), `--variants mode:boiler`, `--out DIR` (keeps every
+    job's results and resumes), progress on stderr; per AI player the win rate (a shared win counted as 1/k to each of
+    k winners) with its 95 % Wilson interval, % of par, mean score and mean finishing place (new in pipes-sim: tied
+    seats share their places; Last front running places by how long a front lasted), and the share of tied games.
+    Tested in `tests/copper-pipes-ai.test.ts` (the orders and their balance, places, the planned tables). Commands in
+    `docs/copper-pipes-characters.md` and the README.
+  - *Size:* 1,033,200 games, no problem in any (every move legal, every game ended and replayed): Study 1 442,800
+    (24,000 per 4-player table, 25,200 per 8-player table; intervals about ±0.5 and ±0.3 points), Study 2 590,400.
+  - *Study 1, the default game (Longest pipe, Boiler on), win rate (% of par):* **Long-pipe the strongest** at every
+    level and size: 4 players Easy 29.2 (117), Normal 31.0 (124), Hard 30.7 (123); 8 players 13.7 (110), 16.0 (128),
+    14.4 (115). **The Boiler-runner the weakest** at 4 players: 21.2 (85), 19.4 (78), 20.5 (82); at 8 players Normal
+    10.0 (80), Easy and Hard near par (96, 97). Cautious and Saboteur 87 to 106 %. *Boiler off:* the order turns:
+    Long-pipe 84 to 91 %, Saboteur 105 to 114 %. *Last front running:* even (Hard all within 2 %), except Normal's
+    Long-pipe, 116 % at 4 players and 125 % at 8.
+  - *Since E-096:* nothing beyond chance: the 72 comparable values differ by 0.5 points on average (at most 1.6), one
+    lies outside E-096's interval, by 0.2 points.
+  - *Study 2, Long-pipe against itself (default game):* a mixed table (4 players: Easy, Normal, Hard, Normal; 8: three
+    Easy, three Normal, two Hard): Easy 58 % / 51 % of par, Normal 96 % / 83 %, Hard 149 % / 198 %. Half the table at
+    each level, the higher level's share of the games won (4 / 8 players): Normal over Easy 63 / 62 %, Hard over Easy
+    73 / 81 %, Hard over Normal 61 / 71 %. A level is worth far more than a character. In Last front running Hard is
+    barely ahead of Normal (56 / 52 %).
+  - *The infographic:* `docs/copper-pipes-ai-study.webp` (1600 px, 240 KB), linked from the results page; made from
+    an HTML page with inline SVG, light and dark, outside the repository.
+  - *Not retuned.* Suggested, for Klaus to decide: the Boiler-runner's `boiler` (1.3) and `seal` (1.1) towards 1.0 to
+    1.1 and 0.9, or its `gain` (0.2) up, so it stops sealing short pipes in the default game; Long-pipe's lead is
+    Normal's more than the character's (near par at Hard in Last front running), so a level-specific change if any;
+    Hard's look ahead could weigh survival more in Last front running. No game folder changed; no new version.

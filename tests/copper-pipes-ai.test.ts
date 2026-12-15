@@ -6,7 +6,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createRng } from "../.games-service/packages/sdk/src/index.ts";
 import { agentFor, CHARACTER_NAMES, LEVEL_NAMES, unseen } from "../games/copper-pipes/ai/agent.ts";
 import type { State } from "../games/copper-pipes/rules.ts";
-import { parseAgent, playGame, report, simulate, summarise, type SimOptions } from "../scripts/pipes-sim.ts";
+import { configs, gamesFor, rowsOf } from "../scripts/pipes-characters.ts";
+import { allOrders, orderFor, parseAgent, placesOf, playGame, report, simulate, summarise, type SimOptions } from "../scripts/pipes-sim.ts";
 import { loadGame, start as startGame, type Game } from "./harness.ts";
 /** A game begun as the table begins it (E-098): the board picks the first player in playing order and presses Start. */
 function start(...a: Parameters<typeof startGame>) {
@@ -153,5 +154,61 @@ describe("the simulation tool", () => {
       }
     const all = ["master-plumber", "short-circuit", "boiler-hero", "pressure-valve", "steam-vent", "burst-pipe", "saboteur", "bridge-builder", "long-haul", "survivor", "lucky-escape", "close-shave", "rivet-counter", "full-steam", "hitchhiker", "near-miss", "team-spirit", "grand-network"];
     expect([...seen.keys()].sort()).toEqual([...all].sort());
+  });
+
+  it("seats a pool in all its distinct orders, one per seed (E-118)", () => {
+    const four = allOrders(["a", "b", "c", "d"], 4);
+    expect(four).toHaveLength(24);
+    expect(new Set(four.map((x) => x.join())).size).toBe(24);
+    const eight = allOrders(["a", "b", "c", "d"], 8);
+    expect(eight).toHaveLength(2520);
+    for (const o of eight) for (const k of "abcd") expect(o.filter((x) => x === k)).toHaveLength(2);
+    // Every character equally often in every seat, and every ordered pair equally often side by side.
+    const seat = new Map<string, number>(),
+      next = new Map<string, number>();
+    for (const o of eight)
+      o.forEach((x, i) => {
+        seat.set(`${i}${x}`, (seat.get(`${i}${x}`) ?? 0) + 1);
+        if (x !== o[(i + 1) % 8]) next.set(`${x}${o[(i + 1) % 8]}`, (next.get(`${x}${o[(i + 1) % 8]}`) ?? 0) + 1);
+      });
+    expect(new Set(seat.values())).toEqual(new Set([630]));
+    expect(next.size).toBe(12);
+    expect(new Set(next.values()).size).toBe(1);
+    expect(allOrders(["a", "b", "c", "d"], 2)).toHaveLength(12);
+    expect(allOrders(["e", "n", "h", "n"], 4)).toHaveLength(12);
+    // Any P seeds in a row play every order once.
+    const seen = new Set(Array.from({ length: 24 }, (_, k) => orderFor(["a", "b", "c", "d"], 4, 101 + k).join()));
+    expect(seen.size).toBe(24);
+  });
+
+  it("gives finishing places, ties sharing theirs, and seats the order the seed chose", () => {
+    expect(placesOf([10, 30, 20, 30])).toEqual([4, 1.5, 3, 1.5]);
+    const o: SimOptions = { players: 4, games: 8, ai: ["hard:cautious", "hard:longpipe", "easy:boiler", "easy:saboteur"], orders: true, seed: 5 };
+    const r = simulate(game, o);
+    expect(r.problems).toEqual([]);
+    for (const g of r.games) {
+      expect(g.place.reduce((a, b) => a + b, 0)).toBe(10);
+      expect(new Set(g.agents).size).toBe(4);
+      const winners = g.share.map((x, i) => (x > 0 ? i : -1)).filter((i) => i >= 0);
+      for (const w of winners) expect(g.place[w]).toBe((1 + winners.length) / 2);
+    }
+    const surv = simulate(game, { ...o, mode: "survival", games: 4 });
+    for (const g of surv.games) g.share.forEach((x, i) => x > 0 && expect(g.place[i]).toBeLessThanOrEqual(g.place.filter((p, j) => g.share[j] === 0).reduce((a, b) => Math.min(a, b), 9)));
+    const rows = rowsOf({ study: "characters", table: "hard", players: 4, mode: "scoring", boiler: "on", pool: o.ai!, games: 8 }, r);
+    expect(rows.reduce((a, x) => a + x.rate, 0)).toBeCloseTo(1, 9);
+    for (const x of rows) expect(x.ofPar).toBeCloseTo(x.rate * 4, 9);
+  });
+
+  it("plans the comparison's tables: every order equally often, the levels study's mixes and pairs", () => {
+    const c = configs({ study: "characters", games: "4=1000,8=3000", players: [4, 8], levels: ["easy", "hard"], variants: ["scoring:on", "survival:on"], character: "" });
+    expect(c).toHaveLength(8);
+    expect(c.find((x) => x.players === 4)!.games).toBe(1008);
+    expect(c.find((x) => x.players === 8)!.games).toBe(5040);
+    expect(gamesFor("700", 8)).toBe(700);
+    const l = configs({ study: "levels", games: "100", players: [4, 8], levels: ["easy", "normal", "hard"], variants: ["scoring:on"], character: "longpipe" });
+    expect(l.map((x) => `${x.players}${x.table}`)).toEqual(["4mix", "4easy-normal", "4easy-hard", "4normal-hard", "8mix", "8easy-normal", "8easy-hard", "8normal-hard"]);
+    expect(l[0].pool).toEqual(["easy:longpipe", "normal:longpipe", "hard:longpipe", "normal:longpipe"]);
+    expect(l[4].pool.filter((x) => x.startsWith("hard"))).toHaveLength(2);
+    expect(l[2].pool).toEqual(["easy:longpipe", "easy:longpipe", "hard:longpipe", "hard:longpipe"]);
   });
 });

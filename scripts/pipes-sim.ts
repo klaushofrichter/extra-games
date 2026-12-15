@@ -3,16 +3,19 @@
 // comparing the AI players' characters and levels, and for finding odd games.
 //
 //   npm run sim -- --players 4 --games 2000 [--mode scoring|survival] [--teams] [--no-boiler] [--hand 2]
-//                  [--ai hard:cautious,easy:saboteur,…] [--seed 1] [--json out.json]
+//                  [--ai hard:cautious,easy:saboteur,…] [--orders] [--seed 1] [--json out.json]
 //   npm run sim -- --players 4 --replay 1234 [same options]      one game by its seed, move by move
 //
 // --ai lists the AI players around the table (level:character, or just a level or a character; the list repeats to
 // fill the seats). Each game turns the list one seat further, so every AI plays from every seat and turn position.
+// With --orders the list is a pool instead (repeated to fill the seats when shorter): the game with seed S seats it in
+// the ((S - 1) mod P)-th of all P distinct orders of the pool around the table, so P games in a row (any P seeds in a
+// row) play every order once: every AI in every seat, every pair of AI players at every distance (E-118).
 // With --teams, partners sit half the table apart: "hard,easy" at four seats is a Hard team against an Easy team.
 // The game with seed S is the same game whenever it is played with the same options (--replay S plays it again).
 //
 // Prints, per AI player (level:character): games, win rate with a 95 % interval (a shared win counts as a share), the
-// par (one in the number of sides), average score and pipe length, how its fronts ended (running at the end, vented,
+// par (one in the number of sides), average score, finishing place and pipe length, how its fronts ended (running at the end, vented,
 // burst, sealed); game length in fittings; and every problem: a move the rules refused, an AI with no move on its
 // turn, a game that stalled or ran too long, a crash, or a game that does not replay to the same state. Exits 1 on
 // any problem.
@@ -37,6 +40,8 @@ export interface SimOptions {
   hand?: number;
   /** AI players around the table, "level:character"; repeated to fill the seats. */
   ai?: string[];
+  /** Seat the `ai` pool in all its distinct orders, one per seed (E-118), instead of turning one line-up. */
+  orders?: boolean;
   seed?: number;
   /** Called after every move with the runtime (for statistics during play, e.g. scripts/pipes-scale.ts). */
   onStep?: (rt: GameRuntime) => void;
@@ -48,6 +53,9 @@ export interface GameFacts {
   /** Each seat's share of the win (1 / winning sides, 0 for a loss). */
   share: number[];
   score: number[];
+  /** Finishing place, 1 the best; seats that tie share the places they cover (two tied first: 1.5 each). Longest pipe:
+   * by (side) score; Last front running: by how long the front lasted, a front still running at the end the longest. */
+  place: number[];
   len: number[];
   end: string[];
   fittings: number;
@@ -85,13 +93,55 @@ function tableSeats(n: number): SeatInfo[] {
   return Array.from({ length: n }, (_, i) => ({ seat: i, playerId: `p${i}`, name: NAMES[i], kind: "ai" as const, edge: edges[i] }));
 }
 
+/** Every distinct sequence of n items drawn from the pool (a multiset; repeated to fill n when shorter), in a fixed
+ * order: [a, b, c, d] at 4 gives the 24 permutations, two of each of them at 8 the 2520 distinct orders. */
+export function allOrders(pool: string[], n: number): string[][] {
+  const full = [...pool];
+  while (full.length < n) full.push(...pool);
+  const kinds = [...new Set(full)];
+  const left = kinds.map((k) => full.filter((x) => x === k).length);
+  const out: string[][] = [];
+  const seq: string[] = [];
+  const step = () => {
+    if (seq.length === n) return void out.push([...seq]);
+    kinds.forEach((k, i) => {
+      if (!left[i]) return;
+      left[i]--;
+      seq.push(k);
+      step();
+      seq.pop();
+      left[i]++;
+    });
+  };
+  step();
+  return out;
+}
+const ordersCache = new Map<string, string[][]>();
+/** The order of the pool that the game with this seed seats (with --orders). */
+export function orderFor(pool: string[], n: number, seed: number): string[] {
+  const key = `${n}|${pool.join(",")}`;
+  if (!ordersCache.has(key)) ordersCache.set(key, allOrders(pool, n));
+  const all = ordersCache.get(key)!;
+  return all[(((seed - 1) % all.length) + all.length) % all.length];
+}
+
+/** Places from values where more is better; ties share the places they cover. */
+export function placesOf(values: number[]): number[] {
+  return values.map((v) => {
+    const better = values.filter((w) => w > v).length;
+    const same = values.filter((w) => w === v).length;
+    return better + (same + 1) / 2;
+  });
+}
+
 /** One game: its runtime (for its log and moves) and its facts, or a problem. */
 export function playGame(game: { manifest: Manifest; def: GameDefinition<any> }, o: SimOptions, seed: number, rotate: number) {
   const seats = tableSeats(o.players);
   const order = tableOrder(seats);
-  const lineup = (o.ai?.length ? o.ai : ["normal:cautious"]).map(parseAgent);
-  // By position in playing order, turned by `rotate`.
-  const agentAt = (pos: number) => lineup[(pos + rotate) % lineup.length];
+  const pool = o.ai?.length ? o.ai : ["normal:cautious"];
+  const lineup = (o.orders ? orderFor(pool, o.players, seed) : pool).map(parseAgent);
+  // By position in playing order, turned by `rotate` (with --orders the seed chose the order: not turned).
+  const agentAt = (pos: number) => lineup[(pos + (o.orders ? 0 : rotate)) % lineup.length];
   const aiOptions: Record<number, Record<string, unknown>> = {};
   const agents: string[] = [];
   order.forEach((seat, pos) => {
@@ -136,11 +186,16 @@ export function playGame(game: { manifest: Manifest; def: GameDefinition<any> },
   const sideOf = (x: number) => s.players[x].team;
   const winningSides = new Set((s.winners as number[]).map(sideOf));
   const sides = new Set(order.map(sideOf)).size;
+  const score = seats.map((x) => (rt.boardView() as any).scores[x.seat] as number);
+  const sideScore = (x: number) => seats.filter((y) => sideOf(y.seat) === sideOf(x)).reduce((a, y) => a + score[y.seat], 0);
+  const lasted = (x: number) => s.fronts[x].outAt ?? Number.MAX_SAFE_INTEGER;
+  const place = placesOf(seats.map((x) => (s.mode === "survival" && o.players > 1 ? lasted(x.seat) : sideScore(x.seat))));
   const facts: GameFacts = {
     seed,
     agents,
     share: seats.map((x) => (winningSides.has(sideOf(x.seat)) ? 1 / winningSides.size : 0)),
-    score: seats.map((x) => (rt.boardView() as any).scores[x.seat]),
+    score,
+    place,
     len: seats.map((x) => s.fronts[x.seat].len),
     end: seats.map((x) => s.fronts[x.seat].status),
     fittings: s.moveNo,
@@ -170,18 +225,21 @@ export interface AgentRow {
   low: number;
   high: number;
   score: number;
+  /** Average finishing place (1 the best). */
+  place: number;
   len: number;
   ends: Record<string, number>;
 }
 /** Per AI player: seats played, wins (shares), win rate with a 95 % Wilson interval, averages and how fronts ended. */
 export function summarise(r: SimResult): AgentRow[] {
-  const by = new Map<string, { n: number; w: number; score: number; len: number; ends: Record<string, number> }>();
+  const by = new Map<string, { n: number; w: number; score: number; place: number; len: number; ends: Record<string, number> }>();
   for (const g of r.games)
     g.agents.forEach((a, seat) => {
-      const e = by.get(a) ?? { n: 0, w: 0, score: 0, len: 0, ends: {} };
+      const e = by.get(a) ?? { n: 0, w: 0, score: 0, place: 0, len: 0, ends: {} };
       e.n++;
       e.w += g.share[seat];
       e.score += g.score[seat];
+      e.place += g.place[seat];
       e.len += g.len[seat];
       e.ends[g.end[seat]] = (e.ends[g.end[seat]] ?? 0) + 1;
       by.set(a, e);
@@ -193,7 +251,7 @@ export function summarise(r: SimResult): AgentRow[] {
         d = 1 + (z * z) / e.n;
       const mid = (p + (z * z) / (2 * e.n)) / d;
       const half = (z * Math.sqrt((p * (1 - p)) / e.n + (z * z) / (4 * e.n * e.n))) / d;
-      return { agent, seats: e.n, wins: e.w, rate: p, low: Math.max(0, mid - half), high: Math.min(1, mid + half), score: e.score / e.n, len: e.len / e.n, ends: e.ends };
+      return { agent, seats: e.n, wins: e.w, rate: p, low: Math.max(0, mid - half), high: Math.min(1, mid + half), score: e.score / e.n, place: e.place / e.n, len: e.len / e.n, ends: e.ends };
     })
     .sort((a, b) => b.rate - a.rate);
 }
@@ -206,11 +264,11 @@ export function report(o: SimOptions, r: SimResult, ms: number): string {
   lines.push(`${g.length} games, ${o.players} players, ${o.mode ?? "scoring"}${o.teams ? ", teams" : ""}${o.boiler === false ? ", no Boiler" : ""}${o.hand === 2 ? ", hands of 2" : ""}, seeds ${o.seed ?? 1}–${(o.seed ?? 1) + o.games - 1}, ${(ms / 1000).toFixed(1)} s`);
   lines.push(`par (one win in ${sides} sides): ${pct(1 / sides)}`);
   lines.push("");
-  lines.push(`${"AI player".padEnd(18)}${"seats".padStart(7)}${"win rate".padStart(10)}${"95 % interval".padStart(17)}${"score".padStart(8)}${"pipe".padStart(7)}   ends: running / vented / burst / sealed`);
+  lines.push(`${"AI player".padEnd(18)}${"seats".padStart(7)}${"win rate".padStart(10)}${"95 % interval".padStart(17)}${"score".padStart(8)}${"place".padStart(7)}${"pipe".padStart(7)}   ends: running / vented / burst / sealed`);
   for (const row of summarise(r)) {
     const e = (k: string) => pct((row.ends[k] ?? 0) / row.seats).padStart(7);
     lines.push(
-      `${row.agent.padEnd(18)}${String(row.seats).padStart(7)}${pct(row.rate).padStart(10)}${`${pct(row.low)}–${pct(row.high)}`.padStart(17)}${row.score.toFixed(1).padStart(8)}${row.len.toFixed(1).padStart(7)}   ${e("running")} ${e("vented")} ${e("burst")} ${e("sealed")}`,
+      `${row.agent.padEnd(18)}${String(row.seats).padStart(7)}${pct(row.rate).padStart(10)}${`${pct(row.low)}–${pct(row.high)}`.padStart(17)}${row.score.toFixed(1).padStart(8)}${row.place.toFixed(2).padStart(7)}${row.len.toFixed(1).padStart(7)}   ${e("running")} ${e("vented")} ${e("burst")} ${e("sealed")}`,
     );
   }
   const fit = g.map((x) => x.fittings);
@@ -261,13 +319,14 @@ if (import.meta.main) {
     boiler: !args.includes("--no-boiler"),
     hand: Number(arg(args, "--hand") ?? 3),
     ai: (arg(args, "--ai") ?? "normal:cautious,normal:longpipe,normal:boiler,normal:saboteur").split(","),
+    orders: args.includes("--orders"),
     seed: Number(arg(args, "--seed") ?? 1),
   };
   const one = arg(args, "--replay");
   if (one !== undefined) {
     const seed = Number(one);
     // The same seat order the run gave this seed.
-    const k = seed - (o.seed ?? 1);
+    const k = seed - (o.seed ?? 1); // (with --orders the seed alone chooses the order)
     const { rt, facts, problems } = playGame(game, o, seed, ((k % o.ai!.length) + o.ai!.length) % o.ai!.length);
     console.log(`game ${seed}: ${facts?.agents.map((a, i) => `${NAMES[i]} ${a}`).join(", ")}`);
     console.log(movesOf(rt, facts?.agents ?? []));
