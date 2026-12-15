@@ -142,11 +142,12 @@ export function tableOrder(seats: SeatInfo[]): number[] {
 }
 
 /**
- * The time per turn in ms: 0 for no limit, else one of the setting's choices (E-110; a typed number before), so at
- * least 5 s for the board's animations, the gauge's 2 s heat-up and its burst (E-102). Any other number (an old
- * table's or a test's) plays as the nearest choice at or above it, 1 to 4 as 5, above 120 as 120.
+ * The time per turn in ms: 0 for no limit, else one of the setting's choices (E-110; a typed number before), at least
+ * 7 s (E-117): the board's animations, the gauge that shows after 2 s, its bell at 3 s left and its 2 s heat-up and
+ * burst (E-102, E-116), and AI players who rarely see the bell. Any other number (an old table's 5, or a test's) plays
+ * as the nearest choice at or above it, 1 to 7 as 7, above 120 as 120.
  */
-export const TURN_SECONDS = [5, 10, 15, 20, 30, 45, 60, 90, 120] as const;
+export const TURN_SECONDS = [7, 10, 15, 20, 30, 45, 60, 90, 120] as const;
 export const MIN_TURN_SECONDS = TURN_SECONDS[0];
 export function turnMsOf(v: unknown): number {
   const n = Math.max(0, Math.round(Number(v ?? 0)) || 0);

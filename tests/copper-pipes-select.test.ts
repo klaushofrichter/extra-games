@@ -132,7 +132,7 @@ describe("when the time runs out (E-113)", () => {
 
   it("places the phone's default with no selection: the first fitting in the hand, unturned", () => {
     for (const seed of [1, 2, 3, 4, 5]) {
-      const { clock, state } = start(game, 3, { turnSeconds: 5 }, seed);
+      const { clock, state } = start(game, 3, { turnSeconds: 7 }, seed);
       const s: State = state();
       while (state().moveNo === 0 && clock.advance());
       expect(state().board[s.fronts[s.turn].cell]).toEqual({ id: s.players[s.turn].hand[0], rot: 0, seat: s.turn });
@@ -174,7 +174,7 @@ describe("when the time runs out (E-113)", () => {
   });
 
   it("an AI player whose time runs out still gets the quick AI choice", () => {
-    const { rt, clock, state } = startGame(game, 2, { turnSeconds: 5 }, 8, { seats: seats(2, "ai") });
+    const { rt, clock, state } = startGame(game, 2, { turnSeconds: 7 }, 8, { seats: seats(2, "ai") });
     expect(state().phase).toBe("playing");
     const s: State = state();
     const m = quickAgent().choose(rt.view(s.turn) as any, { random: createRng(1) })!.payload as { id: number; rot: number };
@@ -213,7 +213,7 @@ describe("selections are no moves (games-service D-403, through Copper Pipes)", 
 
   it("a game with selections and timeouts replays exactly", () => {
     for (const seed of [3, 9]) {
-      const { rt, clock, state } = start(game, 3, { turnSeconds: 5 }, seed);
+      const { rt, clock, state } = start(game, 3, { turnSeconds: 7 }, seed);
       const rng = createRng(seed);
       for (let guard = 0; !rt.over && guard < 2000; guard++) {
         const s: State = state();

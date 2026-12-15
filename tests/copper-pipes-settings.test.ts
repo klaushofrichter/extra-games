@@ -241,16 +241,24 @@ describe("the players' chosen colours (E-095)", () => {
   });
 });
 
-describe("Seconds per turn: 0, or at least 5 (E-102)", () => {
-  it("plays 0 as no limit and anything from 1 to 4 (typed, or remembered from before) as 5 s; the AI's time is not the rules'", async () => {
-    const { turnMsOf } = await import("../games/copper-pipes/rules.ts");
-    expect([0, 1, 3, 4, 5, 7, 25, 30, "45", 120, 200, -2, "x", undefined].map(turnMsOf)).toEqual([0, 5000, 5000, 5000, 5000, 10000, 30000, 30000, 45000, 120000, 120000, 0, 0, 0]);
+describe("Seconds per turn: 0, or at least 7 (E-102, E-110, E-117)", () => {
+  it("plays 0 as no limit and anything from 1 to 7 (typed, or a remembered 5 from before) as 7 s; the AI's time is not the rules'", async () => {
+    const { turnMsOf, MIN_TURN_SECONDS } = await import("../games/copper-pipes/rules.ts");
+    expect(MIN_TURN_SECONDS).toBe(7);
+    expect([0, 1, 3, 4, 5, "5", 6, 7, 8, 10, 25, 30, "45", 120, 200, -2, "x", undefined].map(turnMsOf)).toEqual([
+      0, 7000, 7000, 7000, 7000, 7000, 7000, 7000, 10000, 10000, 30000, 30000, 45000, 120000, 120000, 0, 0, 0,
+    ]);
     expect(start(game, 2, { turnSeconds: "10" }).state().turnMs).toBe(10000);
-    // A choice since E-110: nothing under 5 s can be picked, "No limit" by default.
+    expect(start(game, 2, { turnSeconds: "7" }).state().turnMs).toBe(7000);
+    // A choice since E-110: nothing under 7 s can be picked (E-117), "No limit" by default.
     const t = game.manifest.settings.find((x) => x.key === "turnSeconds")!;
     expect(t).toMatchObject({ type: "enum", default: "0", label: "Time per turn" });
-    expect(t.values).toEqual(["0", "5", "10", "15", "20", "30", "45", "60", "90", "120"]);
+    expect(t.values).toEqual(["0", "7", "10", "15", "20", "30", "45", "60", "90", "120"]);
     expect((t as any).labels["0"]).toBe("No limit");
+    expect((t as any).labels["7"]).toBe("7 seconds");
+    expect((t as any).labels["5"]).toBeUndefined();
+    // A remembered 5 is no longer a choice: the platform refuses it (and the table opens the window with the defaults).
     expect(() => start(game, 2, { turnSeconds: 2 })).toThrow(/Time per turn must be one of/);
+    expect(() => start(game, 2, { turnSeconds: "5" })).toThrow(/Time per turn must be one of/);
   });
 });
