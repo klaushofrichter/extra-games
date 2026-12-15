@@ -37,8 +37,8 @@ Checks on the way:
   - at the end the ranking shows below the status box, a line per side with names and points, clear of the hexes,
     plates, badges and the status box.
   The second part (`--gauge`, also run by default after the game) plays a short game with 8 seats and a time per turn
-  of 5 s: the pressure gauge is absent with no limit, appears beside the plate on turn only after 2 s, rings its bell
-  once at 3 s left, shakes in the last 2 s and bursts when the time is up; screenshots at 2, 4 and 8 players of the ranking.
+  of 7 s, the shortest (E-117): the pressure gauge is absent with no limit, appears beside the plate on turn only after
+  2 s, rings its bell once at 3 s left (4 s in, with the gauge already up), shakes in the last 2 s and bursts when the time is up; screenshots at 2, 4 and 8 players of the ranking.
   E2E_PHONE_BROWSER=webkit runs the phones in WebKit (Safari's engine) instead of Chromium, where it is installed
   (`python -m playwright install webkit`); the two-finger pan then goes in as pointer events, as CDP is Chromium's.
 
@@ -746,7 +746,7 @@ GAUGE = """() => {
 
 
 def gauge_part():
-    """Eight seats, all people, a time per turn of 5 s (E-095). For the first rounds nobody moves: at every seat the
+    """Eight seats, all people, a time per turn of 7 s (E-095, E-117). For the first rounds nobody moves: at every seat the
     gauge must stay away for 2 s, then show beside the plate on turn (the rotated ones at the top and sides too), clear
     of plates, badges, cells and the status box, ring its bell at 3 s left, shake in the last 2 s and burst when the
     table places for the player. Then the phones play the game out and the board shows the ranking for eight. Then a two-player game (one
@@ -765,7 +765,7 @@ def gauge_part():
             G.a("POST", "/layout", {"seats": 8})
             names = ["Ann", "Ben", "Cleo", "Dev", "Eli", "Fay", "Gus", "Hal"]
             decks = [G.phone(browser, n, 360, 740) for n in names]
-            G.start_game(board, "copper-pipes", decks, {"turnSeconds": 5})
+            G.start_game(board, "copper-pipes", decks, {"turnSeconds": 7})
             board.wait_for_selector(".cp-root .kit-plate")
             # Who starts: left on Random, Start plays the light show, which ends on the player the table drew (E-098).
             wait(lambda: board.locator(".cp-start:not([hidden])").count() == 1, 10, "Start on the board")
@@ -807,7 +807,7 @@ def gauge_part():
             assert chosen == first_phone.label, f"the light show ended on {chosen}, but {first_phone.label} places first"
             seen, first_angle, shaken, problems_seen, shake_angle = {}, {}, set(), [], {}
             bursts_before = 0
-            end = time.time() + 75
+            end = time.time() + 100
             # Nobody moves: every turn runs out. Watch the gauge go round the table.
             while time.time() < end and len(seen) < 8:
                 g = board.evaluate(GAUGE)
@@ -847,26 +847,26 @@ def gauge_part():
             st = G.a("GET", "/state")
             print("gauge: first seen at needle angles", first_angle, "shaking at", sorted(shaken))
             assert len(seen) == 8, f"the gauge showed at {len(seen)} of 8 seats: {seen}"
-            # Not before 2 s of a 5 s turn: the needle (-135° empty, 135° full) shows at least 0.4 of the time used.
+            # Not before 2 s of a 7 s turn: the needle (-135° empty, 135° full) shows at least 2/7 of the time used (-58°).
             for seat, ang in first_angle.items():
-                assert ang >= -135 + 270 * 0.38, f"seat {seat}: the gauge showed at {ang}°, before 2 s"
+                assert ang >= -135 + 270 * 0.27, f"seat {seat}: the gauge showed at {ang}°, before 2 s"
             assert len(shaken) >= 6, f"the gauge shook in the last seconds at {sorted(shaken)}"
-            # The heat-up starts 2 s before the burst (E-102): 3 s into a 5 s turn, the needle at 0.6 of its sweep (27°);
-            # 1 s before would be 81°.
+            # The heat-up starts 2 s before the burst (E-102): 5 s into a 7 s turn, the needle at 5/7 of its sweep (58°);
+            # 1 s earlier would be 19°, 1 s later 96°.
             print("heat-up from needle angles", shake_angle)
             for seat, ang in shake_angle.items():
-                assert 10 <= ang <= 55, f"seat {seat}: the heat-up started at {ang}°, not 2 s before the end"
+                assert 40 <= ang <= 85, f"seat {seat}: the heat-up started at {ang}°, not 2 s before the end"
             assert not problems_seen, problems_seen
-            # The bell rings once per countdown when 3 s are left (E-116): 2 s into a 5 s turn, as the gauge shows,
-            # the needle at 0.4 of its sweep (-27°); within about 0.25 s (-41° to -14°), before the heat-up (27°).
+            # The bell rings once per countdown when 3 s are left (E-116): 4 s into a 7 s turn, 2 s after the gauge showed,
+            # the needle at 4/7 of its sweep (19°); within about 0.25 s (6° to 33°), before the heat-up (58°).
             pings = board.evaluate("window.__pings")
             print("pings at needle angles", [(p["seat"], p["angle"]) for p in pings])
             assert len(pings) >= 6, f"the bell at the countdowns: {pings}"
             for p in pings:
                 assert p["shown"] and not p["shake"], f"the bell rang without the gauge, or in the heat-up: {p}"
-                assert p["angle"] is not None and -41 <= p["angle"] <= -14, f"seat {p['seat']}: the bell at {p['angle']}°, not 3 s before the end"
+                assert p["angle"] is not None and 6 <= p["angle"] <= 33, f"seat {p['seat']}: the bell at {p['angle']}°, not 3 s before the end"
             gaps = [b["t"] - a["t"] for a, b in zip(pings, pings[1:])]
-            assert all(gap > 4000 for gap in gaps), f"the bell rang twice in a countdown: gaps {gaps} ms"
+            assert all(gap > 6000 for gap in gaps), f"the bell rang twice in a countdown: gaps {gaps} ms"
             sounds = board.evaluate("[...(window.gameTableSounds || []), ...(window.gameTableSoundsDropped || []).map((s) => s.split(':')[0])]")
             assert sounds.count("burst") >= 6, f"the gauge's burst was heard: {sounds}"
             assert sounds.count("hiss") >= 6, f"the rising hiss before the burst: {sounds}"
@@ -994,7 +994,7 @@ def gauge_part():
 
 
 def select_part():
-    """The player's own selection when the time runs out (E-113): Jo (a phone) and an AI player, 5 s a turn. On her first
+    """The player's own selection when the time runs out (E-113): Jo (a phone) and an AI player, 7 s a turn. On her first
     turn Jo picks her second fitting and turns it twice, then lets the time run out: exactly that fitting, turned twice,
     is on the board at her cell. On her next turn she touches nothing: the first fitting of her hand, unturned, is
     placed (if that first selection took her front out of play, as it may, a new game's first turn is used). She places
@@ -1019,7 +1019,7 @@ def select_part():
 
             def new_game(before_start=None):
                 nonlocal jo
-                S.start_game(board, "copper-pipes", [d], {"turnSeconds": 5})
+                S.start_game(board, "copper-pipes", [d], {"turnSeconds": 7})
                 board.wait_for_selector(".cp-start:not([hidden])", timeout=20000)
                 jo = next(x["seat"] for x in S.a("GET", "/state")["players"] if x["name"] == "Jo")
                 plate_of(board, "Jo").click()
@@ -1039,7 +1039,7 @@ def select_part():
                 assert d.locator(".cpd-fit.on").get_attribute("data-id") == first, "the phone shows the first fitting picked"
                 assert "turned 0" in d.locator(".cpd-fit.on").get_attribute("aria-label"), d.locator(".cpd-fit.on").get_attribute("aria-label")
                 before = set(mine())
-                wait(lambda: set(mine()) - before, 12, "the table placing for Jo")
+                wait(lambda: set(mine()) - before, 15, "the table placing for Jo")
                 new = [mine()[c] for c in set(mine()) - before]
                 print(f"untouched turn: placed {new}, the first fitting was {first}")
                 assert new == [f"{first}.0"], f"placed {new}, not the first fitting {first} unturned"
@@ -1057,11 +1057,11 @@ def select_part():
             assert "turned 2" in d.locator(".cpd-fit.on").get_attribute("aria-label"), d.locator(".cpd-fit.on").get_attribute("aria-label")
             S.shot(d, "picked-second-turned-twice")
             assert not mine(), "nothing placed before the time ran out"
-            wait(lambda: mine(), 12, "the table placing Jo's fitting when her time ran out")
+            wait(lambda: mine(), 15, "the table placing Jo's fitting when her time ran out")
             took = time.time() - t_turn
             placed = mine()
             print(f"Jo's time ran out after {took:.1f} s; placed {placed}, picked {pick} turned 2")
-            assert 4.0 <= took <= 8.0, f"the time ran out after {took:.1f} s, not about 5 s"
+            assert 6.0 <= took <= 10.0, f"the time ran out after {took:.1f} s, not about 7 s"
             assert list(placed.values()) == [f"{pick}.2"], f"placed {placed}, not fitting {pick} turned twice"
             time.sleep(1.0)
             S.shot(board, "timeout-own-selection")
@@ -1134,7 +1134,7 @@ def select_part():
 
             new_game(before_start=pick_early)
             assert "turned 2" in d.locator(".cpd-fit.on").get_attribute("aria-label"), "the pick kept when the game began"
-            wait(lambda: mine(), 12, "the table placing Jo's early pick when her time ran out")
+            wait(lambda: mine(), 15, "the table placing Jo's early pick when her time ran out")
             placed = mine()
             print(f"a pick before the start: placed {placed}, picked {early['id']} turned 2")
             assert list(placed.values()) == [f"{early['id']}.2"], f"placed {placed}, not the early pick {early['id']} turned twice"
