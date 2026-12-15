@@ -47,7 +47,7 @@ const STAND_IN = {
   vent: (ac, t, out) => ping(ac, out, t, { freq: 1180, partials: [1, 1.5], decay: 0.7, gain: 0.2 }),
   burst: (ac, t, out) => noise(ac, out, t, 0.7, { from: 600, to: 3000, gain: 0.5 }),
   seal: (ac, t, out) => (noise(ac, out, t, 0.8, { from: 1800, to: 500, gain: 0.2 }), ping(ac, out, t + 0.7, { freq: 2600, decay: 0.6 })),
-  ping: (ac, t, out) => ping(ac, out, t, { freq: 1760, partials: [1, 2.76, 5.4], decay: 0.3, gain: 0.3 }),
+  ping: (ac, t, out) => ping(ac, out, t, { freq: 620, partials: [1, 1.19, 2.01, 2.74], decay: 0.9, gain: 0.3 }),
   end: (ac, t, out) => [0, 0.18, 0.36].forEach((d, i) => ping(ac, out, t + d, { freq: [880, 1108, 1320][i], decay: 0.5 })),
 };
 

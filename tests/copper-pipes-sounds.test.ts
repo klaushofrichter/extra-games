@@ -18,8 +18,9 @@ const FILES: Record<string, { sha: string; peak: number; loud: number }> = {
   rotate: { sha: "e29aeb8292c298da", peak: -1.8, loud: -28.2 },
   seal: { sha: "f4c31a2a39da2f74", peak: -2.0, loud: -18.9 },
   vent: { sha: "902594587a457016", peak: -10.4, loud: -17.8 },
-  // A small bell synthesised for E-109 (1760 Hz with partials at 2.76, 5.4 and 8.93 times, 0.7 s), measured 14 Dec 2026.
-  ping: { sha: "b23052f568b995ba", peak: -3.2, loud: -12.8 },
+  // A lower small bell synthesised for E-116 (620 Hz with inharmonic partials at 1.19, 2.01, 2.74 and 4.07 times, 1.0 s),
+  // measured 15 Dec 2026.
+  ping: { sha: "07b3838c31bf3e85", peak: -3.1, loud: -15.4 },
 };
 /** Which file each use of a sound plays. */
 const USES: Record<string, string> = {
