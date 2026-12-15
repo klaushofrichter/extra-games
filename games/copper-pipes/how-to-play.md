@@ -67,4 +67,14 @@ With one player, the game is always for points: how long a pipe can you lay befo
 
 ## AI players
 
-Each AI player has a **Character** (Cautious, Long-pipe, Boiler-runner, Saboteur) and a **Level** (Easy, Normal, Hard). At the same level none is far ahead; in *Longest pipe* with the Boiler the Long-pipe character wins most and the Boiler-runner least. They see only what their seat may see: the board and their own fittings.
+Each AI player has a **Character** (Cautious, Long-pipe, Boiler-runner, Saboteur) and a **Level** (Easy, Normal, Hard). They see only what their seat may see: the board and their own fittings.
+
+**The level is how well it plays.** In a million simulated games a higher level won clearly more often than a lower one, whatever the game: with half the table Normal and half Easy, the Normal players won about 6 games in 10; with Hard against Easy, 7 to 8 in 10; with Hard against Normal, 6 to 7 in 10. In *Last front running* Hard is only a little ahead of Normal.
+
+**The character is its style, and each suits another game.** At the same level none is far ahead and none always loses: the strongest wins up to a quarter more often than an even share, the weakest about a fifth less.
+
+| Game | Strongest character | Weakest character |
+| --- | --- | --- |
+| *Longest pipe* with the Boiler | Long-pipe | Boiler-runner |
+| *Longest pipe* without the Boiler | Saboteur | Long-pipe |
+| *Last front running* | Cautious at Easy, Long-pipe at Normal; at Hard all four are even | Saboteur at Easy and Normal |
