@@ -1,0 +1,2033 @@
+[
+ {
+  "id": "pocket",
+  "name": "Pocket Cluster",
+  "players": "2–4",
+  "character": "Three tight clusters nudging each other: little room, quick clashes, every lane counts.",
+  "clusters": [
+   {
+    "name": "Sugar Pocket",
+    "tint": "#FF7AC6",
+    "x": 960,
+    "y": 715,
+    "r": 175,
+    "sx": 1.25
+   },
+   {
+    "name": "Fizzy Fields",
+    "tint": "#5FE3C0",
+    "x": 743.4936490538903,
+    "y": 452.5,
+    "r": 175,
+    "sx": 1.25
+   },
+   {
+    "name": "Pebble Patch",
+    "tint": "#FFE45C",
+    "x": 1176.5063509461097,
+    "y": 452.49999999999994,
+    "r": 175,
+    "sx": 1.25
+   }
+  ],
+  "hole": null,
+  "stars": [
+   {
+    "id": 0,
+    "x": 961,
+    "y": 726,
+    "cluster": 0,
+    "colour": "red",
+    "name": "Sorbet"
+   },
+   {
+    "id": 1,
+    "x": 1140,
+    "y": 682,
+    "cluster": 0,
+    "colour": "green",
+    "name": "Tango"
+   },
+   {
+    "id": 2,
+    "x": 990,
+    "y": 827,
+    "cluster": 0,
+    "colour": "red",
+    "name": "Yuzu"
+   },
+   {
+    "id": 3,
+    "x": 1014,
+    "y": 640,
+    "cluster": 0,
+    "colour": "yellow",
+    "name": "Tinsel"
+   },
+   {
+    "id": 4,
+    "x": 975,
+    "y": 557,
+    "cluster": 0,
+    "colour": "green",
+    "name": "Comet"
+   },
+   {
+    "id": 5,
+    "x": 1068,
+    "y": 739,
+    "cluster": 0,
+    "colour": "red",
+    "name": "Mango"
+   },
+   {
+    "id": 6,
+    "x": 839,
+    "y": 821,
+    "cluster": 0,
+    "colour": "red",
+    "name": "Taffy"
+   },
+   {
+    "id": 7,
+    "x": 725,
+    "y": 422,
+    "cluster": 1,
+    "colour": "green",
+    "name": "Pudding"
+   },
+   {
+    "id": 8,
+    "x": 811,
+    "y": 415,
+    "cluster": 1,
+    "colour": "yellow",
+    "name": "Gumdrop"
+   },
+   {
+    "id": 9,
+    "x": 709,
+    "y": 513,
+    "cluster": 1,
+    "colour": "blue",
+    "name": "Juno"
+   },
+   {
+    "id": 10,
+    "x": 651,
+    "y": 368,
+    "cluster": 1,
+    "colour": "green",
+    "name": "Zest"
+   },
+   {
+    "id": 11,
+    "x": 839,
+    "y": 610,
+    "cluster": 1,
+    "colour": "green",
+    "name": "Bongo"
+   },
+   {
+    "id": 12,
+    "x": 573,
+    "y": 496,
+    "cluster": 1,
+    "colour": "green",
+    "name": "Pip"
+   },
+   {
+    "id": 13,
+    "x": 899,
+    "y": 419,
+    "cluster": 1,
+    "colour": "blue",
+    "name": "Vega"
+   },
+   {
+    "id": 14,
+    "x": 1047,
+    "y": 510,
+    "cluster": 2,
+    "colour": "blue",
+    "name": "Fizz"
+   },
+   {
+    "id": 15,
+    "x": 1242,
+    "y": 527,
+    "cluster": 2,
+    "colour": "blue",
+    "name": "Orbo"
+   },
+   {
+    "id": 16,
+    "x": 1193,
+    "y": 455,
+    "cluster": 2,
+    "colour": "blue",
+    "name": "Bubbles"
+   },
+   {
+    "id": 17,
+    "x": 1382,
+    "y": 392,
+    "cluster": 2,
+    "colour": "blue",
+    "name": "Jelly"
+   },
+   {
+    "id": 18,
+    "x": 1076,
+    "y": 348,
+    "cluster": 2,
+    "colour": "yellow",
+    "name": "Dandy"
+   },
+   {
+    "id": 19,
+    "x": 1121,
+    "y": 565,
+    "cluster": 2,
+    "colour": "green",
+    "name": "Nim"
+   },
+   {
+    "id": 20,
+    "x": 1289,
+    "y": 429,
+    "cluster": 2,
+    "colour": "red",
+    "name": "Lumo"
+   },
+   {
+    "id": 21,
+    "x": 960,
+    "y": 540,
+    "cluster": 0,
+    "colour": "blue",
+    "name": "Nova"
+   }
+  ],
+  "lanes": [
+   {
+    "id": 0,
+    "a": 0,
+    "b": 2,
+    "length": 1
+   },
+   {
+    "id": 1,
+    "a": 0,
+    "b": 3,
+    "length": 1
+   },
+   {
+    "id": 2,
+    "a": 0,
+    "b": 5,
+    "length": 1
+   },
+   {
+    "id": 3,
+    "a": 0,
+    "b": 6,
+    "length": 2
+   },
+   {
+    "id": 4,
+    "a": 0,
+    "b": 11,
+    "length": 2
+   },
+   {
+    "id": 5,
+    "a": 1,
+    "b": 3,
+    "length": 2
+   },
+   {
+    "id": 6,
+    "a": 1,
+    "b": 5,
+    "length": 1
+   },
+   {
+    "id": 7,
+    "a": 1,
+    "b": 19,
+    "length": 1
+   },
+   {
+    "id": 8,
+    "a": 2,
+    "b": 5,
+    "length": 1
+   },
+   {
+    "id": 9,
+    "a": 2,
+    "b": 6,
+    "length": 2
+   },
+   {
+    "id": 10,
+    "a": 3,
+    "b": 4,
+    "length": 1
+   },
+   {
+    "id": 11,
+    "a": 3,
+    "b": 5,
+    "length": 1
+   },
+   {
+    "id": 12,
+    "a": 3,
+    "b": 19,
+    "length": 2
+   },
+   {
+    "id": 13,
+    "a": 4,
+    "b": 14,
+    "length": 1
+   },
+   {
+    "id": 14,
+    "a": 4,
+    "b": 21,
+    "length": 1
+   },
+   {
+    "id": 15,
+    "a": 6,
+    "b": 11,
+    "length": 3
+   },
+   {
+    "id": 16,
+    "a": 7,
+    "b": 8,
+    "length": 1
+   },
+   {
+    "id": 17,
+    "a": 7,
+    "b": 9,
+    "length": 1
+   },
+   {
+    "id": 18,
+    "a": 7,
+    "b": 10,
+    "length": 1
+   },
+   {
+    "id": 19,
+    "a": 8,
+    "b": 11,
+    "length": 3
+   },
+   {
+    "id": 20,
+    "a": 8,
+    "b": 13,
+    "length": 1
+   },
+   {
+    "id": 21,
+    "a": 9,
+    "b": 11,
+    "length": 2
+   },
+   {
+    "id": 22,
+    "a": 9,
+    "b": 12,
+    "length": 2
+   },
+   {
+    "id": 23,
+    "a": 10,
+    "b": 12,
+    "length": 2
+   },
+   {
+    "id": 24,
+    "a": 11,
+    "b": 21,
+    "length": 2
+   },
+   {
+    "id": 25,
+    "a": 13,
+    "b": 18,
+    "length": 3
+   },
+   {
+    "id": 26,
+    "a": 13,
+    "b": 21,
+    "length": 2
+   },
+   {
+    "id": 27,
+    "a": 14,
+    "b": 16,
+    "length": 2
+   },
+   {
+    "id": 28,
+    "a": 14,
+    "b": 18,
+    "length": 2
+   },
+   {
+    "id": 29,
+    "a": 14,
+    "b": 19,
+    "length": 1
+   },
+   {
+    "id": 30,
+    "a": 15,
+    "b": 16,
+    "length": 1
+   },
+   {
+    "id": 31,
+    "a": 15,
+    "b": 19,
+    "length": 2
+   },
+   {
+    "id": 32,
+    "a": 15,
+    "b": 20,
+    "length": 1
+   },
+   {
+    "id": 33,
+    "a": 16,
+    "b": 18,
+    "length": 2
+   },
+   {
+    "id": 34,
+    "a": 16,
+    "b": 19,
+    "length": 2
+   },
+   {
+    "id": 35,
+    "a": 16,
+    "b": 20,
+    "length": 1
+   },
+   {
+    "id": 36,
+    "a": 17,
+    "b": 20,
+    "length": 1
+   }
+  ],
+  "homes": {
+   "south": 2,
+   "north": 18,
+   "east": 17,
+   "west": 12,
+   "southwest": 6,
+   "southeast": 1,
+   "northwest": 10,
+   "northeast": 20
+  },
+  "sights": [
+   {
+    "star": 0,
+    "name": "Cosmic Café"
+   },
+   {
+    "star": 7,
+    "name": "Crystal Geysers"
+   },
+   {
+    "star": 16,
+    "name": "Moon Zoo"
+   }
+  ]
+ },
+ {
+  "id": "ring",
+  "name": "Donut Ring",
+  "players": "3–6",
+  "character": "Six clusters on a ring around the Big Donut; short lanes inside a cluster, longer ones between, and no way through the middle.",
+  "clusters": [
+   {
+    "name": "Cobalt Cove",
+    "tint": "#4FC3FF",
+    "x": 1360,
+    "y": 540,
+    "r": 105,
+    "sx": 1
+   },
+   {
+    "name": "Bubblegum Reach",
+    "tint": "#FF7AC6",
+    "x": 1160,
+    "y": 760.8364779650318,
+    "r": 105,
+    "sx": 1
+   },
+   {
+    "name": "Minty Shoals",
+    "tint": "#5FE3C0",
+    "x": 760.0000000000001,
+    "y": 760.8364779650319,
+    "r": 105,
+    "sx": 1
+   },
+   {
+    "name": "Tangerine Isles",
+    "tint": "#FF9F43",
+    "x": 560,
+    "y": 540,
+    "r": 105,
+    "sx": 1
+   },
+   {
+    "name": "Lemon Drift",
+    "tint": "#FFE45C",
+    "x": 759.9999999999998,
+    "y": 319.1635220349682,
+    "r": 105,
+    "sx": 1
+   },
+   {
+    "name": "Lavender Loop",
+    "tint": "#B79CFF",
+    "x": 1160,
+    "y": 319.1635220349682,
+    "r": 105,
+    "sx": 1
+   }
+  ],
+  "hole": {
+   "x": 960,
+   "y": 540,
+   "r": 120
+  },
+  "stars": [
+   {
+    "id": 0,
+    "x": 1363,
+    "y": 595,
+    "cluster": 0,
+    "colour": "blue",
+    "name": "Pudding"
+   },
+   {
+    "id": 1,
+    "x": 1353,
+    "y": 507,
+    "cluster": 0,
+    "colour": "blue",
+    "name": "Gumdrop"
+   },
+   {
+    "id": 2,
+    "x": 1281,
+    "y": 559,
+    "cluster": 0,
+    "colour": "yellow",
+    "name": "Juno"
+   },
+   {
+    "id": 3,
+    "x": 1445,
+    "y": 559,
+    "cluster": 0,
+    "colour": "blue",
+    "name": "Zest"
+   },
+   {
+    "id": 4,
+    "x": 1431,
+    "y": 471,
+    "cluster": 0,
+    "colour": "blue",
+    "name": "Bongo"
+   },
+   {
+    "id": 5,
+    "x": 1124,
+    "y": 807,
+    "cluster": 1,
+    "colour": "yellow",
+    "name": "Pip"
+   },
+   {
+    "id": 6,
+    "x": 1128,
+    "y": 670,
+    "cluster": 1,
+    "colour": "green",
+    "name": "Vega"
+   },
+   {
+    "id": 7,
+    "x": 1249,
+    "y": 816,
+    "cluster": 1,
+    "colour": "red",
+    "name": "Fizz"
+   },
+   {
+    "id": 8,
+    "x": 1208,
+    "y": 718,
+    "cluster": 1,
+    "colour": "red",
+    "name": "Orbo"
+   },
+   {
+    "id": 9,
+    "x": 1059,
+    "y": 738,
+    "cluster": 1,
+    "colour": "yellow",
+    "name": "Bubbles"
+   },
+   {
+    "id": 10,
+    "x": 694,
+    "y": 699,
+    "cluster": 2,
+    "colour": "green",
+    "name": "Jelly"
+   },
+   {
+    "id": 11,
+    "x": 775,
+    "y": 683,
+    "cluster": 2,
+    "colour": "green",
+    "name": "Dandy"
+   },
+   {
+    "id": 12,
+    "x": 753,
+    "y": 766,
+    "cluster": 2,
+    "colour": "green",
+    "name": "Nim"
+   },
+   {
+    "id": 13,
+    "x": 854,
+    "y": 737,
+    "cluster": 2,
+    "colour": "red",
+    "name": "Lumo"
+   },
+   {
+    "id": 14,
+    "x": 675,
+    "y": 823,
+    "cluster": 2,
+    "colour": "green",
+    "name": "Nova"
+   },
+   {
+    "id": 15,
+    "x": 593,
+    "y": 599,
+    "cluster": 3,
+    "colour": "red",
+    "name": "Pixel"
+   },
+   {
+    "id": 16,
+    "x": 500,
+    "y": 588,
+    "cluster": 3,
+    "colour": "yellow",
+    "name": "Noodle"
+   },
+   {
+    "id": 17,
+    "x": 526,
+    "y": 478,
+    "cluster": 3,
+    "colour": "green",
+    "name": "Saffron"
+   },
+   {
+    "id": 18,
+    "x": 645,
+    "y": 518,
+    "cluster": 3,
+    "colour": "yellow",
+    "name": "Ripple"
+   },
+   {
+    "id": 19,
+    "x": 602,
+    "y": 444,
+    "cluster": 3,
+    "colour": "yellow",
+    "name": "Bloop"
+   },
+   {
+    "id": 20,
+    "x": 742,
+    "y": 391,
+    "cluster": 4,
+    "colour": "green",
+    "name": "Kiwi"
+   },
+   {
+    "id": 21,
+    "x": 722,
+    "y": 251,
+    "cluster": 4,
+    "colour": "yellow",
+    "name": "Biscuit"
+   },
+   {
+    "id": 22,
+    "x": 839,
+    "y": 295,
+    "cluster": 4,
+    "colour": "yellow",
+    "name": "Cosmo"
+   },
+   {
+    "id": 23,
+    "x": 671,
+    "y": 336,
+    "cluster": 4,
+    "colour": "green",
+    "name": "Echo"
+   },
+   {
+    "id": 24,
+    "x": 828,
+    "y": 393,
+    "cluster": 4,
+    "colour": "red",
+    "name": "Twix"
+   },
+   {
+    "id": 25,
+    "x": 1248,
+    "y": 295,
+    "cluster": 5,
+    "colour": "blue",
+    "name": "Zorb"
+   },
+   {
+    "id": 26,
+    "x": 1094,
+    "y": 237,
+    "cluster": 5,
+    "colour": "green",
+    "name": "Ziggy"
+   },
+   {
+    "id": 27,
+    "x": 1170,
+    "y": 369,
+    "cluster": 5,
+    "colour": "blue",
+    "name": "Doodle"
+   },
+   {
+    "id": 28,
+    "x": 1075,
+    "y": 373,
+    "cluster": 5,
+    "colour": "blue",
+    "name": "Mallow"
+   },
+   {
+    "id": 29,
+    "x": 1178,
+    "y": 222,
+    "cluster": 5,
+    "colour": "yellow",
+    "name": "Pebble"
+   },
+   {
+    "id": 30,
+    "x": 960,
+    "y": 830,
+    "cluster": 1,
+    "colour": "green",
+    "name": "Puck"
+   },
+   {
+    "id": 31,
+    "x": 960,
+    "y": 250,
+    "cluster": 4,
+    "colour": "blue",
+    "name": "Pluto"
+   }
+  ],
+  "lanes": [
+   {
+    "id": 0,
+    "a": 0,
+    "b": 1,
+    "length": 1
+   },
+   {
+    "id": 1,
+    "a": 0,
+    "b": 2,
+    "length": 1
+   },
+   {
+    "id": 2,
+    "a": 0,
+    "b": 3,
+    "length": 1
+   },
+   {
+    "id": 3,
+    "a": 1,
+    "b": 2,
+    "length": 1
+   },
+   {
+    "id": 4,
+    "a": 1,
+    "b": 3,
+    "length": 1
+   },
+   {
+    "id": 5,
+    "a": 1,
+    "b": 4,
+    "length": 1
+   },
+   {
+    "id": 6,
+    "a": 1,
+    "b": 25,
+    "length": 3
+   },
+   {
+    "id": 7,
+    "a": 1,
+    "b": 27,
+    "length": 3
+   },
+   {
+    "id": 8,
+    "a": 2,
+    "b": 6,
+    "length": 3
+   },
+   {
+    "id": 9,
+    "a": 2,
+    "b": 8,
+    "length": 2
+   },
+   {
+    "id": 10,
+    "a": 2,
+    "b": 27,
+    "length": 3
+   },
+   {
+    "id": 11,
+    "a": 3,
+    "b": 4,
+    "length": 1
+   },
+   {
+    "id": 12,
+    "a": 5,
+    "b": 7,
+    "length": 2
+   },
+   {
+    "id": 13,
+    "a": 5,
+    "b": 8,
+    "length": 1
+   },
+   {
+    "id": 14,
+    "a": 5,
+    "b": 9,
+    "length": 1
+   },
+   {
+    "id": 15,
+    "a": 6,
+    "b": 8,
+    "length": 1
+   },
+   {
+    "id": 16,
+    "a": 6,
+    "b": 9,
+    "length": 1
+   },
+   {
+    "id": 17,
+    "a": 7,
+    "b": 8,
+    "length": 1
+   },
+   {
+    "id": 18,
+    "a": 9,
+    "b": 30,
+    "length": 2
+   },
+   {
+    "id": 19,
+    "a": 10,
+    "b": 11,
+    "length": 1
+   },
+   {
+    "id": 20,
+    "a": 10,
+    "b": 12,
+    "length": 1
+   },
+   {
+    "id": 21,
+    "a": 10,
+    "b": 14,
+    "length": 2
+   },
+   {
+    "id": 22,
+    "a": 10,
+    "b": 15,
+    "length": 2
+   },
+   {
+    "id": 23,
+    "a": 11,
+    "b": 12,
+    "length": 1
+   },
+   {
+    "id": 24,
+    "a": 11,
+    "b": 13,
+    "length": 1
+   },
+   {
+    "id": 25,
+    "a": 12,
+    "b": 13,
+    "length": 1
+   },
+   {
+    "id": 26,
+    "a": 12,
+    "b": 14,
+    "length": 1
+   },
+   {
+    "id": 27,
+    "a": 13,
+    "b": 30,
+    "length": 2
+   },
+   {
+    "id": 28,
+    "a": 15,
+    "b": 16,
+    "length": 1
+   },
+   {
+    "id": 29,
+    "a": 15,
+    "b": 17,
+    "length": 2
+   },
+   {
+    "id": 30,
+    "a": 15,
+    "b": 18,
+    "length": 1
+   },
+   {
+    "id": 31,
+    "a": 16,
+    "b": 17,
+    "length": 1
+   },
+   {
+    "id": 32,
+    "a": 17,
+    "b": 19,
+    "length": 1
+   },
+   {
+    "id": 33,
+    "a": 18,
+    "b": 19,
+    "length": 1
+   },
+   {
+    "id": 34,
+    "a": 18,
+    "b": 20,
+    "length": 2
+   },
+   {
+    "id": 35,
+    "a": 19,
+    "b": 20,
+    "length": 2
+   },
+   {
+    "id": 36,
+    "a": 19,
+    "b": 23,
+    "length": 2
+   },
+   {
+    "id": 37,
+    "a": 20,
+    "b": 23,
+    "length": 1
+   },
+   {
+    "id": 38,
+    "a": 20,
+    "b": 24,
+    "length": 1
+   },
+   {
+    "id": 39,
+    "a": 21,
+    "b": 22,
+    "length": 2
+   },
+   {
+    "id": 40,
+    "a": 21,
+    "b": 23,
+    "length": 1
+   },
+   {
+    "id": 41,
+    "a": 22,
+    "b": 24,
+    "length": 1
+   },
+   {
+    "id": 42,
+    "a": 22,
+    "b": 31,
+    "length": 2
+   },
+   {
+    "id": 43,
+    "a": 24,
+    "b": 28,
+    "length": 3
+   },
+   {
+    "id": 44,
+    "a": 25,
+    "b": 27,
+    "length": 1
+   },
+   {
+    "id": 45,
+    "a": 25,
+    "b": 29,
+    "length": 1
+   },
+   {
+    "id": 46,
+    "a": 26,
+    "b": 27,
+    "length": 2
+   },
+   {
+    "id": 47,
+    "a": 26,
+    "b": 28,
+    "length": 2
+   },
+   {
+    "id": 48,
+    "a": 26,
+    "b": 29,
+    "length": 1
+   },
+   {
+    "id": 49,
+    "a": 26,
+    "b": 31,
+    "length": 2
+   },
+   {
+    "id": 50,
+    "a": 27,
+    "b": 28,
+    "length": 1
+   },
+   {
+    "id": 51,
+    "a": 27,
+    "b": 29,
+    "length": 2
+   },
+   {
+    "id": 52,
+    "a": 28,
+    "b": 31,
+    "length": 2
+   }
+  ],
+  "homes": {
+   "south": 30,
+   "north": 29,
+   "east": 3,
+   "west": 16,
+   "southwest": 14,
+   "southeast": 7,
+   "northwest": 21,
+   "northeast": 25
+  },
+  "sights": [
+   {
+    "star": 1,
+    "name": "Cosmic Café"
+   },
+   {
+    "star": 5,
+    "name": "Crystal Geysers"
+   },
+   {
+    "star": 12,
+    "name": "Moon Zoo"
+   },
+   {
+    "star": 15,
+    "name": "Rainbow Falls"
+   },
+   {
+    "star": 20,
+    "name": "Star Fair"
+   }
+  ]
+ },
+ {
+  "id": "spiral",
+  "name": "Pinwheel Spiral",
+  "players": "5–8",
+  "character": "Two long arms wound round a bright core: the core is the crossroads, the arm tips are far-away resorts.",
+  "clusters": [
+   {
+    "name": "Candy Core",
+    "tint": "#FFE45C",
+    "x": 960,
+    "y": 540,
+    "r": 80,
+    "sx": 1
+   },
+   {
+    "name": "Rosy Spur",
+    "tint": "#FF7AC6",
+    "x": 1165,
+    "y": 600,
+    "r": 100,
+    "sx": 1
+   },
+   {
+    "name": "Bubble Bend",
+    "tint": "#FF9F43",
+    "x": 1095,
+    "y": 805,
+    "r": 100,
+    "sx": 1
+   },
+   {
+    "name": "Peach Fringe",
+    "tint": "#FF7AC6",
+    "x": 770,
+    "y": 815,
+    "r": 100,
+    "sx": 1
+   },
+   {
+    "name": "Glitter Tip",
+    "tint": "#FFE45C",
+    "x": 560,
+    "y": 650,
+    "r": 100,
+    "sx": 1
+   },
+   {
+    "name": "Mint Spur",
+    "tint": "#5FE3C0",
+    "x": 755,
+    "y": 480,
+    "r": 100,
+    "sx": 1
+   },
+   {
+    "name": "Cyan Bend",
+    "tint": "#4FC3FF",
+    "x": 825,
+    "y": 275,
+    "r": 100,
+    "sx": 1
+   },
+   {
+    "name": "Lilac Fringe",
+    "tint": "#B79CFF",
+    "x": 1150,
+    "y": 265,
+    "r": 100,
+    "sx": 1
+   },
+   {
+    "name": "Frost Tip",
+    "tint": "#4FC3FF",
+    "x": 1360,
+    "y": 430,
+    "r": 100,
+    "sx": 1
+   }
+  ],
+  "hole": null,
+  "stars": [
+   {
+    "id": 0,
+    "x": 962,
+    "y": 588,
+    "cluster": 0,
+    "colour": "red",
+    "name": "Mallow"
+   },
+   {
+    "id": 1,
+    "x": 943,
+    "y": 470,
+    "cluster": 0,
+    "colour": "yellow",
+    "name": "Pebble"
+   },
+   {
+    "id": 2,
+    "x": 888,
+    "y": 546,
+    "cluster": 0,
+    "colour": "red",
+    "name": "Puck"
+   },
+   {
+    "id": 3,
+    "x": 1020,
+    "y": 517,
+    "cluster": 0,
+    "colour": "blue",
+    "name": "Pluto"
+   },
+   {
+    "id": 4,
+    "x": 1227,
+    "y": 585,
+    "cluster": 1,
+    "colour": "red",
+    "name": "Quark"
+   },
+   {
+    "id": 5,
+    "x": 1132,
+    "y": 688,
+    "cluster": 1,
+    "colour": "yellow",
+    "name": "Rho"
+   },
+   {
+    "id": 6,
+    "x": 1132,
+    "y": 534,
+    "cluster": 1,
+    "colour": "red",
+    "name": "Wisp"
+   },
+   {
+    "id": 7,
+    "x": 1080,
+    "y": 609,
+    "cluster": 1,
+    "colour": "yellow",
+    "name": "Sprout"
+   },
+   {
+    "id": 8,
+    "x": 1218,
+    "y": 676,
+    "cluster": 1,
+    "colour": "blue",
+    "name": "Waffle"
+   },
+   {
+    "id": 9,
+    "x": 1166,
+    "y": 843,
+    "cluster": 2,
+    "colour": "yellow",
+    "name": "Hoot"
+   },
+   {
+    "id": 10,
+    "x": 1180,
+    "y": 762,
+    "cluster": 2,
+    "colour": "red",
+    "name": "Mochi"
+   },
+   {
+    "id": 11,
+    "x": 1023,
+    "y": 775,
+    "cluster": 2,
+    "colour": "yellow",
+    "name": "Sorbet"
+   },
+   {
+    "id": 12,
+    "x": 1068,
+    "y": 871,
+    "cluster": 2,
+    "colour": "yellow",
+    "name": "Tango"
+   },
+   {
+    "id": 13,
+    "x": 845,
+    "y": 786,
+    "cluster": 3,
+    "colour": "red",
+    "name": "Yuzu"
+   },
+   {
+    "id": 14,
+    "x": 704,
+    "y": 766,
+    "cluster": 3,
+    "colour": "red",
+    "name": "Tinsel"
+   },
+   {
+    "id": 15,
+    "x": 706,
+    "y": 882,
+    "cluster": 3,
+    "colour": "red",
+    "name": "Comet"
+   },
+   {
+    "id": 16,
+    "x": 782,
+    "y": 728,
+    "cluster": 3,
+    "colour": "red",
+    "name": "Mango"
+   },
+   {
+    "id": 17,
+    "x": 844,
+    "y": 882,
+    "cluster": 3,
+    "colour": "yellow",
+    "name": "Taffy"
+   },
+   {
+    "id": 18,
+    "x": 535,
+    "y": 556,
+    "cluster": 4,
+    "colour": "green",
+    "name": "Pudding"
+   },
+   {
+    "id": 19,
+    "x": 636,
+    "y": 708,
+    "cluster": 4,
+    "colour": "red",
+    "name": "Gumdrop"
+   },
+   {
+    "id": 20,
+    "x": 476,
+    "y": 621,
+    "cluster": 4,
+    "colour": "green",
+    "name": "Juno"
+   },
+   {
+    "id": 21,
+    "x": 624,
+    "y": 608,
+    "cluster": 4,
+    "colour": "green",
+    "name": "Zest"
+   },
+   {
+    "id": 22,
+    "x": 483,
+    "y": 707,
+    "cluster": 4,
+    "colour": "green",
+    "name": "Bongo"
+   },
+   {
+    "id": 23,
+    "x": 811,
+    "y": 425,
+    "cluster": 5,
+    "colour": "green",
+    "name": "Pip"
+   },
+   {
+    "id": 24,
+    "x": 709,
+    "y": 512,
+    "cluster": 5,
+    "colour": "green",
+    "name": "Vega"
+   },
+   {
+    "id": 25,
+    "x": 793,
+    "y": 538,
+    "cluster": 5,
+    "colour": "green",
+    "name": "Fizz"
+   },
+   {
+    "id": 26,
+    "x": 717,
+    "y": 430,
+    "cluster": 5,
+    "colour": "green",
+    "name": "Orbo"
+   },
+   {
+    "id": 27,
+    "x": 859,
+    "y": 226,
+    "cluster": 6,
+    "colour": "blue",
+    "name": "Bubbles"
+   },
+   {
+    "id": 28,
+    "x": 914,
+    "y": 311,
+    "cluster": 6,
+    "colour": "red",
+    "name": "Jelly"
+   },
+   {
+    "id": 29,
+    "x": 751,
+    "y": 340,
+    "cluster": 6,
+    "colour": "blue",
+    "name": "Dandy"
+   },
+   {
+    "id": 30,
+    "x": 774,
+    "y": 254,
+    "cluster": 6,
+    "colour": "blue",
+    "name": "Nim"
+   },
+   {
+    "id": 31,
+    "x": 831,
+    "y": 322,
+    "cluster": 6,
+    "colour": "blue",
+    "name": "Lumo"
+   },
+   {
+    "id": 32,
+    "x": 1236,
+    "y": 226,
+    "cluster": 7,
+    "colour": "blue",
+    "name": "Nova"
+   },
+   {
+    "id": 33,
+    "x": 1138,
+    "y": 217,
+    "cluster": 7,
+    "colour": "blue",
+    "name": "Pixel"
+   },
+   {
+    "id": 34,
+    "x": 1096,
+    "y": 318,
+    "cluster": 7,
+    "colour": "green",
+    "name": "Noodle"
+   },
+   {
+    "id": 35,
+    "x": 1236,
+    "y": 311,
+    "cluster": 7,
+    "colour": "blue",
+    "name": "Saffron"
+   },
+   {
+    "id": 36,
+    "x": 1053,
+    "y": 248,
+    "cluster": 7,
+    "colour": "red",
+    "name": "Ripple"
+   },
+   {
+    "id": 37,
+    "x": 1313,
+    "y": 441,
+    "cluster": 8,
+    "colour": "blue",
+    "name": "Bloop"
+   },
+   {
+    "id": 38,
+    "x": 1450,
+    "y": 443,
+    "cluster": 8,
+    "colour": "blue",
+    "name": "Kiwi"
+   },
+   {
+    "id": 39,
+    "x": 1358,
+    "y": 517,
+    "cluster": 8,
+    "colour": "green",
+    "name": "Biscuit"
+   },
+   {
+    "id": 40,
+    "x": 1369,
+    "y": 352,
+    "cluster": 8,
+    "colour": "blue",
+    "name": "Cosmo"
+   }
+  ],
+  "lanes": [
+   {
+    "id": 0,
+    "a": 0,
+    "b": 1,
+    "length": 1
+   },
+   {
+    "id": 1,
+    "a": 0,
+    "b": 2,
+    "length": 1
+   },
+   {
+    "id": 2,
+    "a": 0,
+    "b": 3,
+    "length": 1
+   },
+   {
+    "id": 3,
+    "a": 0,
+    "b": 7,
+    "length": 1
+   },
+   {
+    "id": 4,
+    "a": 0,
+    "b": 11,
+    "length": 3
+   },
+   {
+    "id": 5,
+    "a": 0,
+    "b": 13,
+    "length": 3
+   },
+   {
+    "id": 6,
+    "a": 1,
+    "b": 2,
+    "length": 1
+   },
+   {
+    "id": 7,
+    "a": 1,
+    "b": 3,
+    "length": 1
+   },
+   {
+    "id": 8,
+    "a": 1,
+    "b": 23,
+    "length": 2
+   },
+   {
+    "id": 9,
+    "a": 1,
+    "b": 28,
+    "length": 2
+   },
+   {
+    "id": 10,
+    "a": 1,
+    "b": 34,
+    "length": 3
+   },
+   {
+    "id": 11,
+    "a": 2,
+    "b": 16,
+    "length": 3
+   },
+   {
+    "id": 12,
+    "a": 2,
+    "b": 23,
+    "length": 2
+   },
+   {
+    "id": 13,
+    "a": 2,
+    "b": 25,
+    "length": 1
+   },
+   {
+    "id": 14,
+    "a": 3,
+    "b": 6,
+    "length": 1
+   },
+   {
+    "id": 15,
+    "a": 3,
+    "b": 7,
+    "length": 1
+   },
+   {
+    "id": 16,
+    "a": 3,
+    "b": 34,
+    "length": 3
+   },
+   {
+    "id": 17,
+    "a": 4,
+    "b": 6,
+    "length": 1
+   },
+   {
+    "id": 18,
+    "a": 4,
+    "b": 8,
+    "length": 1
+   },
+   {
+    "id": 19,
+    "a": 4,
+    "b": 37,
+    "length": 2
+   },
+   {
+    "id": 20,
+    "a": 4,
+    "b": 39,
+    "length": 2
+   },
+   {
+    "id": 21,
+    "a": 5,
+    "b": 7,
+    "length": 1
+   },
+   {
+    "id": 22,
+    "a": 5,
+    "b": 8,
+    "length": 1
+   },
+   {
+    "id": 23,
+    "a": 5,
+    "b": 10,
+    "length": 1
+   },
+   {
+    "id": 24,
+    "a": 5,
+    "b": 11,
+    "length": 2
+   },
+   {
+    "id": 25,
+    "a": 6,
+    "b": 7,
+    "length": 1
+   },
+   {
+    "id": 26,
+    "a": 6,
+    "b": 34,
+    "length": 3
+   },
+   {
+    "id": 27,
+    "a": 6,
+    "b": 35,
+    "length": 3
+   },
+   {
+    "id": 28,
+    "a": 8,
+    "b": 10,
+    "length": 1
+   },
+   {
+    "id": 29,
+    "a": 9,
+    "b": 10,
+    "length": 1
+   },
+   {
+    "id": 30,
+    "a": 9,
+    "b": 12,
+    "length": 1
+   },
+   {
+    "id": 31,
+    "a": 10,
+    "b": 11,
+    "length": 2
+   },
+   {
+    "id": 32,
+    "a": 11,
+    "b": 12,
+    "length": 1
+   },
+   {
+    "id": 33,
+    "a": 11,
+    "b": 13,
+    "length": 2
+   },
+   {
+    "id": 34,
+    "a": 12,
+    "b": 17,
+    "length": 3
+   },
+   {
+    "id": 35,
+    "a": 13,
+    "b": 16,
+    "length": 1
+   },
+   {
+    "id": 36,
+    "a": 13,
+    "b": 17,
+    "length": 1
+   },
+   {
+    "id": 37,
+    "a": 14,
+    "b": 15,
+    "length": 1
+   },
+   {
+    "id": 38,
+    "a": 14,
+    "b": 16,
+    "length": 1
+   },
+   {
+    "id": 39,
+    "a": 14,
+    "b": 19,
+    "length": 1
+   },
+   {
+    "id": 40,
+    "a": 15,
+    "b": 17,
+    "length": 2
+   },
+   {
+    "id": 41,
+    "a": 16,
+    "b": 25,
+    "length": 3
+   },
+   {
+    "id": 42,
+    "a": 18,
+    "b": 20,
+    "length": 1
+   },
+   {
+    "id": 43,
+    "a": 18,
+    "b": 21,
+    "length": 1
+   },
+   {
+    "id": 44,
+    "a": 19,
+    "b": 21,
+    "length": 1
+   },
+   {
+    "id": 45,
+    "a": 19,
+    "b": 22,
+    "length": 2
+   },
+   {
+    "id": 46,
+    "a": 20,
+    "b": 22,
+    "length": 1
+   },
+   {
+    "id": 47,
+    "a": 21,
+    "b": 24,
+    "length": 2
+   },
+   {
+    "id": 48,
+    "a": 23,
+    "b": 25,
+    "length": 1
+   },
+   {
+    "id": 49,
+    "a": 23,
+    "b": 26,
+    "length": 1
+   },
+   {
+    "id": 50,
+    "a": 23,
+    "b": 29,
+    "length": 1
+   },
+   {
+    "id": 51,
+    "a": 23,
+    "b": 31,
+    "length": 1
+   },
+   {
+    "id": 52,
+    "a": 24,
+    "b": 25,
+    "length": 1
+   },
+   {
+    "id": 53,
+    "a": 24,
+    "b": 26,
+    "length": 1
+   },
+   {
+    "id": 54,
+    "a": 26,
+    "b": 29,
+    "length": 1
+   },
+   {
+    "id": 55,
+    "a": 27,
+    "b": 28,
+    "length": 1
+   },
+   {
+    "id": 56,
+    "a": 27,
+    "b": 30,
+    "length": 1
+   },
+   {
+    "id": 57,
+    "a": 27,
+    "b": 31,
+    "length": 1
+   },
+   {
+    "id": 58,
+    "a": 28,
+    "b": 31,
+    "length": 1
+   },
+   {
+    "id": 59,
+    "a": 28,
+    "b": 36,
+    "length": 2
+   },
+   {
+    "id": 60,
+    "a": 29,
+    "b": 30,
+    "length": 1
+   },
+   {
+    "id": 61,
+    "a": 29,
+    "b": 31,
+    "length": 1
+   },
+   {
+    "id": 62,
+    "a": 30,
+    "b": 31,
+    "length": 1
+   },
+   {
+    "id": 63,
+    "a": 32,
+    "b": 33,
+    "length": 1
+   },
+   {
+    "id": 64,
+    "a": 32,
+    "b": 35,
+    "length": 1
+   },
+   {
+    "id": 65,
+    "a": 33,
+    "b": 34,
+    "length": 1
+   },
+   {
+    "id": 66,
+    "a": 33,
+    "b": 36,
+    "length": 1
+   },
+   {
+    "id": 67,
+    "a": 34,
+    "b": 35,
+    "length": 2
+   },
+   {
+    "id": 68,
+    "a": 34,
+    "b": 36,
+    "length": 1
+   },
+   {
+    "id": 69,
+    "a": 35,
+    "b": 37,
+    "length": 2
+   },
+   {
+    "id": 70,
+    "a": 35,
+    "b": 40,
+    "length": 2
+   },
+   {
+    "id": 71,
+    "a": 37,
+    "b": 38,
+    "length": 2
+   },
+   {
+    "id": 72,
+    "a": 37,
+    "b": 39,
+    "length": 1
+   },
+   {
+    "id": 73,
+    "a": 37,
+    "b": 40,
+    "length": 1
+   },
+   {
+    "id": 74,
+    "a": 38,
+    "b": 39,
+    "length": 1
+   },
+   {
+    "id": 75,
+    "a": 38,
+    "b": 40,
+    "length": 1
+   }
+  ],
+  "homes": {
+   "south": 15,
+   "north": 33,
+   "east": 38,
+   "west": 20,
+   "southwest": 22,
+   "southeast": 9,
+   "northwest": 30,
+   "northeast": 32
+  },
+  "sights": [
+   {
+    "star": 0,
+    "name": "Cosmic Café"
+   },
+   {
+    "star": 4,
+    "name": "Crystal Geysers"
+   },
+   {
+    "star": 12,
+    "name": "Moon Zoo"
+   },
+   {
+    "star": 13,
+    "name": "Rainbow Falls"
+   },
+   {
+    "star": 21,
+    "name": "Star Fair"
+   }
+  ]
+ }
+]

@@ -2649,3 +2649,31 @@ Records are history: an older record is not edited when a newer one changes it. 
   of the status box, during the game and at its end, ends with "no time limit" or "N seconds timeout" (the game
   setting, from the board's view's `turnMs`), after the pile, the way to play and "teams". While the board asks who
   starts, that line keeps saying who starts.
+
+## Nebula Express: a new original game, designed (17 Dec 2026)
+
+- **E-121 · 2026-12-17 · Klaus** — **Nebula Express: a new original game, design.** After Copper Pipes, Klaus looked
+  for more games for the table (up to 8 players, a board with things that move, a private hand on the phone) and
+  chose a route-building game with secret goals, at first as a space retheme of a published one. He then decided on a
+  game of its own: "Nebula Express is great. Go ahead and create a design doc that includes the board look and other
+  graphic elements, such as cards and phone screens. We should take advantage of the option to have different boards,
+  perhaps suitable for different number of players, or just for variation. That can be selected in the game settings.
+  Make sure that we can use the orientation feature of the board, at least north/south, but possibly all four
+  directions. The phone screen design should remain easily readable, and we can have sound effects fitting to the
+  theme." Also binding from the discussion: public, in this repository; colourful comic visuals, "not dark or
+  depressed"; "as much customization as for Copper Pipes, which has a great consistent theme"; graphics with
+  Higgsfield (preapproved, also for concept art now); turn-based in the sense of rounds, not real time. So: the id
+  `nebula-express`; 2 to 8 players run passenger-liner companies on a star map; aliens with secret trips are the cards
+  on the phone; lanes are claimed and stay, others fly them for a toll; every round all players choose one order at
+  the same time in secret (Build, Fly, Recruit, Refit; `turnModel: "simultaneous"`, an optional time per round), the
+  board reveals them together and carries them out in a dispatch order that moves a seat each round, the earlier
+  company winning a clash; ship modules as choices, not a ladder; space events announced a round ahead; the end after
+  a set number of rounds or when the last lane is claimed, a tie shares the win; three maps chosen in the settings
+  (Pocket Cluster, Donut Ring, Pinwheel Spiral, and *Suited to the players*); the board faces any of the four edges;
+  AI players with four characters and three levels, compared by a simulation tool like Copper Pipes'. It must not be a
+  retheme of any published game: genre mechanics only, no other game's names, rules text, art or structure (the
+  design lists the differences). The design is `docs/nebula-express-design.md`, with wireframes, map schematics and
+  draft map data in `docs/nebula-express/`; nothing in `games/` yet. *Implementation (Claude):* the concept art (14
+  images, about 12 credits; the two aliens that came out as anime-style humans were made again and the first tries are
+  not kept) is in `docs/nebula-express/concept/`. The numbers in the design (fares, costs, modules, events, map sizes)
+  are starting values for the simulations to tune; the design's open questions wait for Klaus.
