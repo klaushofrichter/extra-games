@@ -142,7 +142,7 @@ def info_check(d, face):
     d.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
     assert d.locator(".ned-info .ned-portrait img").count() == 1, "the portrait"
     assert d.locator(".ned-info .ned-looks").inner_text().strip(), "who it is"
-    assert len(d.locator(".ned-info .ned-wish p").inner_text()) > 30, "the wish explained"
+    assert len(d.locator(".ned-info .ned-wishtext").inner_text()) > 30, "the wish explained"
     assert d.locator(".ned-info .ned-kinds svg").count() == 4, "the four star kinds"
     keep(d, "phone-info")
     d.locator(".ned-info [data-infoclose]").click()
@@ -396,8 +396,11 @@ def main():
                 j.locator(".ned-lanerow").first.click()
                 # The picked lane pulses in Jo's colour (E-127); the list's gaps are as thin as the one above it.
                 assert "--c" in (j.locator("[data-buildmap] .nm-l.pick").first.get_attribute("style") or ""), "the picked lane in the player's colour"
-                boxes = [j.locator(".ned-mapcard").bounding_box()] + [j.locator(".ned-lanerow").nth(i).bounding_box() for i in range(j.locator(".ned-lanerow").count())]
-                gaps = [round(boxes[i + 1]["y"] - boxes[i]["y"] - boxes[i]["height"]) for i in range(len(boxes) - 1)]
+                gaps = j.evaluate("""() => {
+                    const els = [document.querySelector('.ned-mapcard'), ...document.querySelectorAll('.ned-main .ned-lanerow'), document.querySelector('.ned-main .ned-sum')];
+                    const r = els.map((e) => e.getBoundingClientRect());
+                    return r.slice(1).map((b, i) => Math.round(b.top - r[i].bottom));
+                }""")
                 assert max(gaps) - min(gaps) <= 1, f"uneven gaps in the Build list: {gaps}"
                 check(j, "Jo building")
                 keep(j, "phone-build")

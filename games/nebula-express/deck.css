@@ -156,7 +156,7 @@ svg.nm[data-detail] .nm-l.route { stroke-width: 7; }
 .ned-looks, .ned-manner { margin: 0; }
 .ned-manner { font-style: italic; color: var(--soft); }
 .ned-wish { background: #E2D6FF; border-radius: 14px; padding: 8px 10px; }
-.ned-wish p { margin: 4px 0 0; }
+.ned-wishtext { margin-top: 4px; }
 .ned-kind { width: 1.5em; height: 1.5em; vertical-align: -0.4em; }
 .ned-kinds { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-weight: 700; }
 .ned-kinds b { width: 100%; }

@@ -232,7 +232,7 @@ export function mount(root, ctx) {
     el.innerHTML = `<div class="ned-card ned-infocard" role="dialog" aria-label="${esc(sp.name)}"><div class="ned-row"><b class="ned-title">${esc(sp.name)}</b><button type="button" class="ned-infox" data-infoclose aria-label="Close">✕</button></div>
       <div class="ned-portrait" style="--c:${sp.tint}">${ART.has(f) ? `<img src="${asset(f)}" alt="">` : ""}</div>
       <p class="ned-looks">${esc(ab.looks)}</p><p class="ned-manner">“${esc(ab.manner)}”</p>
-      <div class="ned-wish"><b>${esc(sp.traitShort)}</b><p>${wishText(sp)}</p></div>
+      <div class="ned-wish"><b>${esc(sp.traitShort)}</b><div class="ned-wishtext">${wishText(sp)}</div></div>
       <div class="ned-kinds"><b>Star kinds</b>${Object.entries(KIND_NAME).map(([k, name]) => `<span>${kindIcon(k)} ${name}</span>`).join("")}</div>
       <p class="ned-small">Just for fun: who travels with you.</p></div>`;
     lockScroll();
@@ -510,6 +510,8 @@ export function mount(root, ctx) {
       if (t.dataset.rstep) return stepRoute(Number(t.dataset.rstep));
       if (t.classList.contains("ned-close")) return void ((sheet = null), (zoom = zoom?.key === "sheet" ? null : zoom), renderSheet());
       if (t.closest("[data-buildmap]") && t.dataset.star !== undefined) return void ((sel.star = Number(t.dataset.star)), render());
+      // A star named on a passenger's card: the card gives way to the star's map.
+      if (t.dataset.star !== undefined && t.closest(".ned-info")) (about = null), renderInfo();
       if (t.dataset.star !== undefined && t.classList.contains("ned-star")) return showStars([Number(t.dataset.star)], starName(map, Number(t.dataset.star)));
       if (t.dataset.allstars !== undefined) return void ((sel.star = null), render());
       if (t.dataset.screen) {
