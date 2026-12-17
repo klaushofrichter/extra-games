@@ -12,6 +12,11 @@ Checks on the way:
   - finding stars (Klaus, E-122): tapping a star's name on the phone opens the phone's own map with that star pulsing,
     and nothing shows on the board (browsing never points); "Point at it on the board" makes it pulse on the board in
     the player's colour, with their name; a second point at once is refused (at most every 3 s);
+  - after Klaus's first game (E-126): a double tap on a big map (a star's, the Build screen's) shows the detail around
+    that spot with every star named, a tap there brings the whole map back, and a tap on a star in the Build map still
+    picks it; a tap on a passenger shows its trip with START and END told apart, and "Point at start and end" shows
+    both on the board in the player's colour; a passenger with several routes steps through them in the trip's map
+    (its sides and a swipe, "Route k of n", wrapping round) and Fly this route keeps the one shown;
   - Lock in, then Change my order before the reveal: the board's badge goes back to Choosing…, and locking in again
     works; when everyone is in, the round is revealed and carried out;
   - the board turns to all four edges (the map stays, star names turn to the reader);
@@ -71,8 +76,116 @@ def rules_sheet(d):
         d.locator("#tab-game").click()
 
 
+def zoom_check(d, sel, name, at=None):
+    """A double tap on a big map (on the star `at`, else near its top left) shows the detail (a smaller viewBox, every
+    star named); a tap brings it back (E-126)."""
+    svg = d.locator(sel)
+    full = [float(x) for x in svg.get_attribute("viewBox").split()]
+    named = d.locator(sel + " .nm-n").count()
+    pos = {"x": 120, "y": 90}
+    if at:
+        b, s = d.locator(at).first.bounding_box(), svg.bounding_box()
+        pos = {"x": b["x"] + b["width"] / 2 - s["x"], "y": b["y"] + b["height"] / 2 - s["y"]}
+    svg.dblclick(position=pos)
+    d.wait_for_selector(sel + "[data-detail]")
+    time.sleep(0.6)  # the glide
+    box = [float(x) for x in d.locator(sel).get_attribute("viewBox").split()]
+    assert box[2] < full[2] / 2 and box[3] < full[3] / 2, f"{name}: the detail is no closer ({box} of {full})"
+    assert d.locator(sel + " .nm-n").count() > named, f"{name}: the detail names every star"
+    keep(d, f"phone-zoom-{name}")
+    time.sleep(0.4)  # not a double tap with the last one
+    d.locator(sel).click(position={"x": 60, "y": 60})
+    d.wait_for_selector(sel + ":not([data-detail])")
+    time.sleep(0.6)
+    back = [float(x) for x in d.locator(sel).get_attribute("viewBox").split()]
+    assert all(abs(a - b) < 0.5 for a, b in zip(back, full)), f"{name}: the whole map is not back ({back})"
+    time.sleep(0.4)
+
+
+def carousel_check(d):
+    """A passenger with several routes: the trip's map steps through them (its sides, a swipe), wrapping round, and
+    Fly this route keeps the one shown (E-126). False while no passenger has two routes."""
+    if d.locator(".ned-change").count() or not d.locator(".ned-tile").count():
+        return False
+    many = d.locator(".ned-main .ned-pass:not([data-routes='0']):not([data-routes='1'])")
+    if not many.count():
+        return False
+    card = many.first
+    cid, n = card.get_attribute("data-card"), int(card.get_attribute("data-routes"))
+    card.locator(".ned-trait").click()
+    d.wait_for_selector(".ned-sheet:not([hidden]) .ned-carousel.many")
+    of = lambda: d.locator(".ned-routeof").inner_text()
+    assert of() == f"Route 1 of {n}", of()
+    d.locator(".ned-rstep.next").click()
+    assert of() == f"Route 2 of {n}", of()
+    d.locator(".ned-rstep.prev").click()
+    d.locator(".ned-rstep.prev").click()
+    assert of() == f"Route {n} of {n}", f"wrapping round: {of()}"
+    box = d.locator(".ned-carousel svg").bounding_box()
+    y = box["y"] + box["height"] / 2
+    d.mouse.move(box["x"] + box["width"] * 0.75, y)
+    d.mouse.down()
+    d.mouse.move(box["x"] + box["width"] * 0.25, y, steps=6)
+    d.mouse.up()
+    assert of() == f"Route 1 of {n}", f"a swipe to the left: {of()}"
+    assert not d.locator(".ned-carousel svg[data-detail]").count(), "a swipe is no tap"
+    d.locator(".ned-rstep.next").click()
+    keep(d, "phone-carousel")
+    d.locator(".ned-tripfly").click()
+    assert "Flying" in d.locator(".ned-tripfly").inner_text()
+    d.locator(".ned-close").click()
+    picked = d.locator(f".ned-main .ned-pass.picked[data-card='{cid}']")
+    assert picked.count() == 1, "Fly this route picks the passenger"
+    assert f"(2/{n})" in picked.locator(".ned-other").inner_text(), "the route shown is the one kept"
+    if d.locator(".ned-lock").is_enabled():
+        d.locator(".ned-lock").click()
+    else:
+        d.locator(".ned-back").click()
+    return True
+
+
+def try_carousel(d):
+    """carousel_check, but a round that moves on under it only leaves the phone as it found it: try again later."""
+    try:
+        return carousel_check(d)
+    except AssertionError:
+        raise
+    except Exception:
+        if d.locator(".ned-sheet:not([hidden]) .ned-close").count():
+            d.locator(".ned-close").click()
+        if d.locator(".ned-back").count():
+            d.locator(".ned-back").click()
+        return False
+
+
+def refit_warp(d):
+    """Fit the Warp drive (a jump over one unclaimed lane gives trips more routes); False if it cannot."""
+    tile = d.locator(".ned-tile.t-refit")
+    if not tile.count() or not tile.is_enabled():
+        return False
+    tile.click()
+    mod = d.locator(".ned-mod[data-module='warp']")
+    if mod.is_enabled():
+        mod.click()
+        d.locator(".ned-lock").click()
+        return True
+    d.locator(".ned-back").click()
+    return False
+
+
+def recruit(d):
+    """Recruit (more passengers, more trips with several routes)."""
+    if d.locator(".ned-change").count() or not d.locator(".ned-tile").count():
+        return
+    d.locator(".ned-tile.t-recruit").click()
+    d.locator(".ned-lock").click()
+
+
 def play_round(d):
     """A person's order on the phone: Fly the ready passengers if any, else claim the first lane, else Recruit."""
+    # A lock the rules refused (a route's tolls above the credits) leaves the phone on its order: back to the tiles.
+    if not d.locator(".ned-change").count() and d.locator(".ned-back").count():
+        d.locator(".ned-back").click()
     if d.locator(".ned-change").count() or not d.locator(".ned-tile").count():
         return False
     fly = d.locator(".ned-tile.t-fly")
@@ -145,6 +258,8 @@ def main():
             k.locator(".ned-pass .ned-star").first.click()
             k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse")
             keep(k, "phone-star")
+            # The detail of the star's map: a double tap, and a tap back (E-126).
+            zoom_check(k, ".ned-sheet svg.nm", "star", at=".ned-sheet .nm-s.hot")
             time.sleep(0.5)
             assert board.locator(".ne-point").count() == 0, "browsing the phone's map showed something on the board"
             k.locator(".ned-point").click()
@@ -158,6 +273,19 @@ def main():
             k.locator(".ned-mini").first.click()
             k.wait_for_selector(".ned-sheet:not([hidden])")
             assert k.locator(".ned-sheet .nm-pulse").count() == 2, "both ends of the trip pulse"
+            k.locator(".ned-close").click()
+            # A tap on a passenger card: its trip, START and END told apart; pointing shows both on the board (E-126).
+            time.sleep(3.2)  # pointing again only after 3 s
+            k.locator(".ned-main .ned-pass .ned-trait").first.click()
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
+            assert k.locator(".ned-sheet .nm-tag.end").count() == 1 and k.locator(".ned-sheet .nm-pulse.start").count() == 1 and k.locator(".ned-sheet .nm-pulse.end").count() == 1, "start and end told apart"
+            assert board.locator(".ne-point").count() == 0, "showing a trip on the phone showed something on the board"
+            keep(k, "phone-trip")
+            k.locator(".ned-point").click()
+            board.wait_for_selector(".ne-point.trip", timeout=5000)
+            texts = board.locator(".ne-point.trip text").all_text_contents()
+            assert len(texts) == 2 and "Klaus" in texts[0] and "from" in texts[0] and texts[1].startswith("to "), texts
+            keep(board, "board-trip")
             k.locator(".ned-close").click()
 
             # Lock in, then Change: the badge goes back to Choosing…, and locking in again works.
@@ -179,6 +307,12 @@ def main():
             j = decks[1]
             if j.locator(".ned-tile.t-build").is_enabled():
                 j.locator(".ned-tile.t-build").click()
+                # A tap on a star in the Build map still picks it; a double tap shows the detail (E-126).
+                j.locator("[data-buildmap] .nm-s").nth(3).click()
+                j.wait_for_selector("[data-allstars]")
+                time.sleep(0.4)
+                zoom_check(j, "[data-buildmap] svg.nm", "build")
+                j.locator("[data-allstars]").click()
                 j.locator(".ned-lanerow").first.click()
                 check(j, "Jo building")
                 keep(j, "phone-build")
@@ -205,18 +339,26 @@ def main():
                     assert f"rotate({deg}" in board.locator(".ne-name").first.get_attribute("transform"), f"names facing {edge}"
                 keep(board, f"board-facing-{edge}")
 
-            # Play to the end.
+            # Play to the end; on the way, a passenger with several routes steps through them (E-126).
+            routes_seen = False
             for _ in range(400):
                 over = board.locator("#stats-button:not([hidden])").count() or board.locator(".ne-badge.win").count()
                 if over:
                     break
+                if not routes_seen:
+                    routes_seen = try_carousel(k)
                 for d in decks:
                     try:
                         play_round(d)
                     except Exception:
                         pass
                 time.sleep(0.4)
-            wait(lambda: board.locator(".ne-badge.win").count() >= 1, 60, "a Winner badge")
+            print("route carousel at 4 players:", "checked" if routes_seen else "no passenger with two routes in this game")
+            try:
+                wait(lambda: board.locator(".ne-badge.win").count() >= 1, 60, "a Winner badge")
+            except AssertionError:
+                keep(k, "stuck-klaus"); keep(decks[1], "stuck-jo"); keep(board, "stuck-board")
+                raise
             keep(board, "board-end")
             keep(k, "phone-end")
             summary = a("GET", "/state").get("lastResult") or {}
@@ -236,7 +378,7 @@ def main():
 
 def eight():
     """Eight seats (one phone and seven AI players) on the Pinwheel Spiral: the board in all four facings while the
-    game runs, a liner in flight, and the phone at its smallest size."""
+    game runs, a liner in flight, the phone at its smallest size, and the route carousel (E-126)."""
     port = PORT + 1
     base = f"http://127.0.0.1:{port}"
     t8 = TableCheck(base, KEY, OUT, "nebula-express-8", layout_check(".ned .ned-card", skip_svg_parts=True))
@@ -252,7 +394,7 @@ def eight():
             d = t8.phone(browser, "Klaus", 320, 568)
             for _ in range(7):
                 t8.a("POST", "/ai", {})
-            t8.start_game(board, "nebula-express", [d], {"length": "short", "map": "spiral"})
+            t8.start_game(board, "nebula-express", [d], {"length": "long", "map": "spiral"})  # long: rounds enough for the routes
             d.wait_for_selector(".ned-tile")
             board.wait_for_selector(".ne-root .kit-plate")
             assert board.locator(".ne-root .kit-plate").count() == 8, "eight plates"
@@ -271,7 +413,38 @@ def eight():
                 wait(lambda: board.locator(".ne-root").get_attribute("data-facing") == str(deg), 10, f"facing {edge}")
                 time.sleep(0.6)
                 shot8(f"board-facing-{edge}")
-                play_round(d)
+                # Fit the Warp drive early on: more ways to fly a trip, for the route carousel below.
+                if edge != "east" or not refit_warp(d):
+                    play_round(d)
+            # Seven AI players claim many lanes: Klaus (with the Warp drive) builds and recruits until a passenger has
+            # several routes, then steps through them (E-126).
+            seen = False
+            until = time.time() + 300
+            while time.time() < until:
+                if board.locator(".ne-badge.win").count():
+                    break
+                if d.locator(".ned-change").count() or not d.locator(".ned-tile").count():
+                    time.sleep(0.4)  # locked in: the round is still being shown
+                    continue
+                seen = try_carousel(d)
+                if seen:
+                    break
+                # Build to reach more stars (a trip needs one of its ends served), else recruit.
+                build = d.locator(".ned-tile.t-build")
+                if not d.locator(".ned-change").count() and build.count() and build.is_enabled():
+                    build.click()
+                    rows = d.locator(".ned-lanerow")
+                    for i in range(min(2, rows.count())):
+                        rows.nth(i).click()
+                    if d.locator(".ned-lock").is_enabled():
+                        d.locator(".ned-lock").click()
+                    else:
+                        d.locator(".ned-back").click()
+                        recruit(d)
+                else:
+                    recruit(d)
+                time.sleep(0.5)
+            assert seen, "no passenger with several routes at eight players: the route carousel was not checked"
             t8.check(d, "Klaus at 8, later")
             problems.extend(t8.problems)
             browser.close()

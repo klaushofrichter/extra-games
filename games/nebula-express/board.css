@@ -29,6 +29,8 @@
 .ne-new { stroke: var(--c); stroke-width: 16; stroke-linecap: round; opacity: .5; animation: ne-glow .8s ease-in-out 3 alternate; }
 .ne-point circle { fill: none; stroke: var(--c); stroke-width: 7; transform-box: fill-box; transform-origin: center; animation: ne-ping 1.2s ease-out infinite; }
 .ne-point circle.ring2 { animation-delay: .6s; }
+.ne-point circle.end { stroke-dasharray: 14 9; stroke-width: 8; }
+.ne-point .ne-tripline { stroke: var(--c); stroke-width: 6; stroke-dasharray: 4 14; stroke-linecap: round; opacity: .85; }
 .ne-point text { font: 800 20px system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; fill: #fff; stroke: var(--c); stroke-width: 6px; paint-order: stroke; }
 @keyframes ne-ping { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ne-hl.now, .ne-new, .ne-point circle { animation: none; } }

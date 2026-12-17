@@ -103,3 +103,32 @@
 .ned-port .ned-face { width: 40px; height: 40px; }
 .ned-face:has(img) { background: #FFF6E0; }
 .ned-port .ned-face { grid-row: 1 / span 3; align-self: start; }
+
+/* After Klaus's first game (E-126): the detail of a big map, a passenger's trip, its routes one after another. */
+.ned-mapcard svg.nm, .ned-sheetcard svg.nm { touch-action: manipulation; cursor: zoom-in; }
+.ned-mapcard svg.nm[data-detail], .ned-sheetcard svg.nm[data-detail] { cursor: zoom-out; outline: 4px solid #FFE45C; outline-offset: -4px; }
+.ned-pass { cursor: pointer; }
+.ned-carousel { position: relative; touch-action: pan-y; }
+.ned-rstep { position: absolute; top: 0; bottom: 0; width: 52px; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 12px !important; background: rgba(20, 16, 46, .35) !important; color: #FFF6E0 !important; font-size: 40px !important; font-weight: 800; box-shadow: none !important; }
+.ned-rstep.prev { left: 0; border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+.ned-rstep.next { right: 0; border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
+.ned-routeof { color: var(--ink); font-size: 18px; }
+.ned-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-weight: 800; }
+.ned-tagdot { font-size: 14px; font-weight: 800; border-radius: 999px; padding: 2px 10px; color: #1F1A3D; }
+.ned-tagdot.start { background: #5FE3C0; }
+.ned-tagdot.end { background: #FF7AC6; }
+.ned-tripfly { width: 100%; min-height: 56px; }
+.nm-pulse.start { stroke: #5FE3C0; }
+.nm-pulse.end { stroke: #FF7AC6; }
+.nm-tag { font: 900 30px system-ui, sans-serif; text-anchor: middle; stroke: #1F1A3D; stroke-width: 8px; paint-order: stroke; letter-spacing: 2px; }
+.nm-tag.start, .nm-n.start { fill: #5FE3C0; }
+.nm-tag.end, .nm-n.end { fill: #FF7AC6; }
+.nm-n.start, .nm-n.end { font-size: 42px; }
+/* The detail is ZOOM times closer: its names are drawn smaller so that they keep a readable size and stay apart. */
+svg.nm[data-detail] .nm-n { font-size: 22px; stroke-width: 6px; }
+svg.nm[data-detail] .nm-n.start, svg.nm[data-detail] .nm-n.end { font-size: 26px; }
+svg.nm[data-detail] .nm-tag { font-size: 18px; stroke-width: 5px; }
+.nm-l.casing { stroke: #1F1A3D; stroke-width: 26; stroke-linecap: round; }
+.ned-sheetcard .nm-l.route { stroke: #FFF6E0; stroke-width: 14; stroke-linecap: round; opacity: 1; }
+svg.nm[data-detail] .nm-l.casing { stroke-width: 14; }
+svg.nm[data-detail] .nm-l.route { stroke-width: 7; }

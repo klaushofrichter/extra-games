@@ -21,7 +21,7 @@ function awards(s: State): GameAward[] {
     mostAward({ id: "toll-baron", icon: "🪙", title: "Toll Baron", blurb: "Earned the most tolls." }, st((c) => c.stats.tollsIn), (v) => `${v}¢`),
     mostAward({ id: "frequent-flyer", icon: "🎫", title: "Frequent Flyer", blurb: "Paid the most tolls on others' lanes." }, st((c) => c.stats.tollsOut), (v) => `${v}¢`),
     mostAward({ id: "long-hauler", icon: "🛸", title: "Long Hauler", blurb: "The longest single trip." }, st((c) => c.stats.longest), (v) => `${v} jumps`),
-    mostAward({ id: "grand-tour", icon: "🗺️", title: "Grand Tour", blurb: "Served the most clusters." }, st((c) => clustersServed(s, c.seat)), (v) => count(v, "cluster")),
+    mostAward({ id: "grand-tour", icon: "🌌", title: "Grand Tour", blurb: "Served the most clusters." }, st((c) => clustersServed(s, c.seat)), (v) => count(v, "cluster")),
     mostAward({ id: "busy-builder", icon: "🛠️", title: "Busy Builder", blurb: "Claimed the most lanes." }, st((c) => c.stats.lanes), (v) => count(v, "lane")),
     mostAward({ id: "hyperlane-hero", icon: "⚡", title: "Hyperlane Hero", blurb: "Claimed the most hyperlanes." }, st((c) => c.stats.hyper), (v) => count(v, "hyperlane")),
     mostAward({ id: "tour-guide", icon: "📸", title: "Tour Guide", blurb: "The most Smiles from passengers' wishes." }, st((c) => c.stats.traits), (v) => `${v} Smiles`),
@@ -121,7 +121,7 @@ export default defineGame<State>({
     if (step.kind !== "intent" || !step.intent) return null;
     if (step.intent.name === "lock") return say("Locked in");
     if (step.intent.name === "unlock") return say("Changed the order");
-    if (step.intent.name === "point") return say("Pointed at a star");
+    if (step.intent.name === "point") return say((step.intent.payload as { to?: number } | undefined)?.to !== undefined ? "Pointed at a trip" : "Pointed at a star");
     return null;
   },
 });
