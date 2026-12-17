@@ -31,6 +31,8 @@ export const GAINS = {
   hiss: 0.3,
   /** A Spaceport passenger tapped on the board (E-127): an airport's two-tone announcement chime, not loud. */
   chime: 0.22,
+  /** A company's network lights up (E-128: the phone's banner, a plate on the board): a soft rising shimmer. */
+  glow: 0.2,
 };
 export const CUES = Object.keys(GAINS).filter((k) => k !== "voice");
 const buffers = new Map();
@@ -101,6 +103,7 @@ const STAND_IN = {
   flight: (ac, t, out) => sweep(ac, out, t, 0.8, 120, 160, 0.1, "sawtooth"),
   ready: (ac, t, out) => ping(ac, out, t, { freq: 880, decay: 0.1, gain: 0.15 }),
   hiss: (ac, t, out) => noise(ac, out, t, 1.1, { from: 520, to: 140, gain: 0.55, q: 0.7 }),
+  glow: (ac, t, out) => [659, 880, 1175].forEach((f, i) => ping(ac, out, t + i * 0.09, { freq: f, partials: [1, 2.5], decay: 0.7, gain: 0.22 })),
   chime: (ac, t, out) => [784, 622].forEach((f, i) => ping(ac, out, t + i * 0.55, { freq: f, partials: [1, 2, 3.01], decay: 1.5, gain: 0.35 })),
 };
 

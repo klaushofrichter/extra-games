@@ -13,7 +13,21 @@ import { MAPS } from "../games/nebula-express/assets/maps.js";
 import * as shared from "../games/nebula-express/assets/shared.js";
 import { graphOf, hops, MODULES, RULES, SPECIES, traitText, wishPossible } from "../games/nebula-express/engine/core.ts";
 import { checkOrder, dealCards, onPoint, publicView, seatNameOf, seatView, type State } from "../games/nebula-express/engine/game.ts";
-import { loadGame, replaysExactly, ROOT, seats, start, type Game } from "./harness.ts";
+import { loadGame, replaysExactly, ROOT, seats, start as startGame, type Game } from "./harness.ts";
+
+/**
+ * A game as the table starts it (E-128): people at the table choose who goes first on the board; these tests pick the
+ * first company in playing order and press Start (the pick and start timers fired early, as the board does).
+ */
+function start(...a: Parameters<typeof startGame>) {
+  const r = startGame(...a);
+  const s = r.rt.state as State;
+  if (s.phase === "starter") {
+    r.rt.skipTimer(`pick${s.order[0]}`);
+    r.rt.skipTimer("start");
+  }
+  return r;
+}
 
 let game: Game;
 beforeAll(async () => {
@@ -104,7 +118,7 @@ describe("orders", () => {
     const { rt } = start(game, 4, { map: "ring" });
     const s = rt.state as State;
     const other = s.companies[1].hand[0];
-    refused(rt, 0, { name: "lock", payload: { round: 99, order: { kind: "recruit", take: [] } } }, /another round/);
+    refused(rt, 0, { name: "lock", payload: { round: 99, order: { kind: "pass" } } }, /another round/);
     refused(rt, 0, { name: "lock", payload: { round: 1, order: { kind: "dance" } } });
     refused(rt, 0, { name: "lock", payload: { round: 1, order: { kind: "fly", trips: [{ card: other, lanes: [] }] } } }, /not on your phone/);
     const g = graphOf(s.map);
@@ -126,7 +140,7 @@ describe("orders", () => {
     expect(rt.submit(0, { name: "unlock", payload: { round: 1 } }, "human").ok).toBe(true);
     expect((rt.state as State).locked[0]).toBeNull();
     expect(lock(rt, 0, { kind: "refit", module: "sails" }).ok).toBe(true);
-    expect(lock(rt, 1, { kind: "recruit", take: [] }).ok).toBe(true);
+    expect(lock(rt, 1, { kind: "pass" }).ok).toBe(true);
     const s = rt.state as State;
     // The next round's orders open at once; the board shows the last one meanwhile.
     expect(s.phase).toBe("orders");
@@ -135,7 +149,7 @@ describe("orders", () => {
     expect(s.companies[0].modules).toEqual(["sails"]);
     // After the reveal nothing of that round can be changed.
     refused(rt, 0, { name: "unlock", payload: { round: 1 } });
-    refused(rt, 0, { name: "lock", payload: { round: 1, order: { kind: "recruit", take: [] } } }, /another round/);
+    refused(rt, 0, { name: "lock", payload: { round: 1, order: { kind: "pass" } } }, /another round/);
   });
 
   it("a lane claimed by two: the earlier company in dispatch order gets it, the later its ¢ back and 1¢ more", () => {
@@ -163,7 +177,7 @@ describe("orders", () => {
         const toward = seat === a ? s.companies[b].home : s.companies[a].home;
         const cands = g.lanes.map((_, id) => id).filter((id) => !checkOrder(s, seat, { kind: "build", lanes: [id] }));
         cands.sort((x, y) => Math.min(...g.lanes[x].slice(0, 2).map((p) => g.dist[p][toward])) - Math.min(...g.lanes[y].slice(0, 2).map((p) => g.dist[p][toward])));
-        expect(lock(rt, seat, cands.length ? { kind: "build", lanes: [cands[0]] } : { kind: "recruit", take: [] }).ok).toBe(true);
+        expect(lock(rt, seat, cands.length ? { kind: "build", lanes: [cands[0]] } : { kind: "pass" }).ok).toBe(true);
       }
       clock.advance();
     }
@@ -242,7 +256,7 @@ describe("orders", () => {
     (rt as any).state = s;
     const before = { a: s.companies[a].credits, b: s.companies[b].credits };
     expect(lock(rt, a, { kind: "fly", trips: [{ card: s.companies[a].hand[0], lanes: [l1, l2] }] }).ok).toBe(true);
-    expect(lock(rt, b, { kind: "recruit", take: [] }).ok).toBe(true);
+    expect(lock(rt, b, { kind: "pass" }).ok).toBe(true);
     const t = rt.state as State;
     expect(t.companies[a].credits).toBe(before.a - 1 + 1); // toll 1, income 1
     expect(t.companies[b].credits).toBe(before.b + 1 + 1 + 1); // toll 1, recruit 1, income 1
@@ -301,6 +315,87 @@ describe("orders", () => {
     const r = onPoint(rt.state as State, 0, { star: a, to: n2, lanes: [l1, l2] }, 1_000_000);
     expect("events" in r && r.events).toEqual([{ name: "point", data: { seat: 0, star: a, to: n2, lanes: [l1, l2] } }]);
     expect(rt.submit(0, { name: "point", payload: { star: a, to: n2, lanes: [l1, l2] } }, "human").ok).toBe(true);
+  });
+});
+
+describe("who goes first, the order of the round, Pass (E-128)", () => {
+  it("the table chooses who goes first on the board: no order before Start, a plate's tap picks, again Random", () => {
+    const { rt } = startGame(game, 3, { map: "pocket" });
+    const s = rt.state as State;
+    expect(s.phase).toBe("starter");
+    refused(rt, s.order[0], { name: "lock", payload: { round: 0, order: { kind: "pass" } } }, /chooses who goes first/);
+    refused(rt, s.order[0], { name: "select", payload: { order: { kind: "pass" } } }, /chooses who goes first/);
+    rt.skipTimer(`pick${s.order[2]}`);
+    expect((rt.state as State).starter.pick).toBe(s.order[2]);
+    rt.skipTimer(`pick${s.order[2]}`);
+    expect((rt.state as State).starter.pick).toBe(null);
+    rt.skipTimer(`pick${s.order[1]}`);
+    rt.skipTimer("start");
+    const t = rt.state as State;
+    expect(t.phase).toBe("orders");
+    expect(t.round).toBe(1);
+    expect(t.firstBeacon).toBe(s.order[1]);
+    expect(t.order[t.beacon]).toBe(s.order[1]);
+  });
+
+  it("AI players alone start at once; the first company's marker moves one seat clockwise every round", () => {
+    const { rt, clock } = startGame(game, 4, { map: "ring", roundSeconds: "10" }, 3, { seats: seats(4, "ai") });
+    const s = rt.state as State;
+    expect(s.phase).toBe("orders");
+    const first = s.beacon;
+    for (let r = 1; r <= 3; r++) {
+      expect((rt.state as State).beacon).toBe((first + r - 1) % 4);
+      clock.advance();
+    }
+  });
+
+  it("orders are carried out by kind: Fly, then Recruit and Pass, then Build, then Refit; a clash goes to the earlier company", () => {
+    const { rt } = start(game, 4, { map: "pocket", events: false });
+    const s = structuredClone(rt.state as State);
+    const g = graphOf(s.map);
+    const d = [0, 1, 2, 3].map((i) => s.order[(s.beacon + i) % 4]);
+    // The first company builds, the second passes, the third refits, the fourth builds the same lane as the first.
+    const home = s.companies[d[0]].home;
+    const lane = g.adj[home][0][0];
+    const other = s.companies[d[3]];
+    const [a, b] = g.lanes[lane];
+    other.home = a === home ? b : a; // so the lane touches its network too
+    (rt as any).state = s;
+    expect(lock(rt, d[0], { kind: "build", lanes: [lane] }).ok).toBe(true);
+    expect(lock(rt, d[1], { kind: "pass" }).ok).toBe(true);
+    expect(lock(rt, d[2], { kind: "refit", module: "sails" }).ok).toBe(true);
+    expect(lock(rt, d[3], { kind: "build", lanes: [lane] }).ok).toBe(true);
+    const t = rt.state as State;
+    expect(t.last!.steps.map((x) => [x.seat, x.kind])).toEqual([[d[1], "pass"], [d[0], "build"], [d[3], "build"], [d[2], "refit"]]);
+    expect(t.owner[lane]).toBe(d[0]);
+    expect(t.last!.steps[2].lost).toEqual([lane]);
+  });
+
+  it("Pass is always legal (+1¢); Recruit needs a pick and room: booked out, Pass instead, also when the time runs out", () => {
+    const { rt, clock } = start(game, 2, { map: "pocket", roundSeconds: "10", events: false });
+    const s = structuredClone(rt.state as State);
+    const [a, b] = s.order;
+    refused(rt, a, { name: "lock", payload: { round: 1, order: { kind: "recruit", take: [] } } }, /Pick a passenger/);
+    s.companies[a].hand = [...s.companies[a].hand, ...s.deck.slice(0, 2)];
+    s.deck = s.deck.slice(2);
+    (rt as any).state = s;
+    refused(rt, a, { name: "lock", payload: { round: 1, order: { kind: "recruit", take: ["deck"] } } }, /Booked out \(5 of 5 passengers\)/);
+    const credits = s.companies[b].credits;
+    expect(lock(rt, b, { kind: "pass" }).ok).toBe(true);
+    clock.advance(); // a's time runs out: booked out, it passes
+    const t = rt.state as State;
+    expect(t.last!.orders[a]).toBe("pass");
+    expect(t.companies[b].credits).toBe(credits + 1 + 1); // Pass 1, income 1
+  });
+
+  it("showing the company's network is a point: nothing else changes, at most every 3 s, nothing more in it", () => {
+    const { rt } = start(game, 2, { map: "pocket" });
+    refused(rt, 0, { name: "point", payload: { network: true, star: 2 } }, /No such point/);
+    refused(rt, 0, { name: "point", payload: { network: "yes" } }, /No such point/);
+    const r = onPoint(rt.state as State, 0, { network: true }, 1_000_000);
+    expect("events" in r && r.events).toEqual([{ name: "point", data: { seat: 0, network: true } }]);
+    expect(rt.submit(0, { name: "point", payload: { network: true } }, "human").ok).toBe(true);
+    refused(rt, 0, { name: "point", payload: { network: true } }, /Wait a moment/);
   });
 });
 
@@ -366,7 +461,7 @@ describe("whole games", () => {
     s.owner = s.owner.map((_, id) => (id === last ? -1 : b));
     (rt as any).state = s;
     expect(lock(rt, a, { kind: "build", lanes: [last] }).ok).toBe(true);
-    expect(lock(rt, b, { kind: "recruit", take: [] }).ok).toBe(true);
+    expect(lock(rt, b, { kind: "pass" }).ok).toBe(true);
     const t = rt.state as State;
     expect(t.phase).toBe("over");
     expect(t.ending).toBe("lanes");

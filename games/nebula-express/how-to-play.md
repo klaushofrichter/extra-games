@@ -8,8 +8,8 @@ Run a little passenger line in a friendly galaxy: claim space lanes, pick up ali
 
 ## In short
 
-- Every round everyone chooses one order on their phone at the same time: **Build**, **Fly**, **Recruit** or **Refit**, then taps **Lock in**.
-- When everyone is ready the board shows all orders at once and carries them out one company after another.
+- Every round everyone chooses one order on their phone at the same time: **Build**, **Fly**, **Recruit** or **Refit** (or **Pass** when you are booked out), then taps **Lock in**.
+- When everyone is ready the board shows all orders at once and carries them out by kind: every Fly first, then Recruit and Pass, then Build, then Refit.
 - Lanes you claim stay yours; others may fly them and pay you a toll. Delivered passengers give Smiles.
 
 ## Game settings
@@ -27,20 +27,27 @@ Some parts of the game are game settings, chosen in the window that chooses the 
 
 You start at your **home star**, near your seat, with 8 credits (¢) and three passengers on your phone. Nobody else sees your passengers. Your company **serves** your home star and both ends of every lane you own.
 
+## Who goes first
+
+Before round 1 the board asks **Who goes first?** Tap a player's box on the board to choose (tap it again for a random pick), then **Start**. The first company has a marker on its box; it moves one seat clockwise every round.
+
 ## A round
 
 1. **The event** announced last round takes effect; the next one is shown.
-2. **Orders:** everyone chooses one order on their phone and taps **Lock in**. Until the last company has locked in you may tap **Change my order**. With a time limit, a company that has not locked in plays what it last picked, or else Recruit.
+2. **Orders:** everyone chooses one order on their phone and taps **Lock in**. Until the last company has locked in you may tap **Change my order**. With a time limit, a company that has not locked in plays what it last picked, or else Recruit (Pass when booked out).
 3. **Reveal:** the board shows all orders at once.
-4. **Dispatch:** the orders are carried out one company at a time, starting with the company named first under *Dispatch*; the first place moves one seat every round from round 3 on (the first company also goes first in round 2).
+4. **Dispatch:** the orders are carried out by kind: every **Fly** first, then **Recruit** and **Pass**, then **Build**, then **Refit**. Within a kind, companies go in turn from the first company, clockwise; so when two claim the same lane or the same Spaceport passenger, the earlier one gets it. Lanes and modules new this round can't be used before next round anyway. The board's left box keeps a log of the last two rounds.
 5. **Income:** every company gets 1¢.
 
 ### The orders
 
 - **Build:** claim 1 or 2 free lanes that touch your network, paying their length (1, 2 or 3¢). If an earlier company claimed the same lane this round, you keep your ¢ and get 1¢ more.
 - **Fly:** deliver passengers, as many as your cabins (2). A route uses claimed lanes, anyone's, and starts or ends at a star you serve. Pay each other company 1¢ for each of its lanes you use. You score the passenger's fare, +1 Smile for each of your own lanes on the route, and the passenger's wish if you meet it. Routes are flown on the lanes as they were when the round began.
-- **Recruit:** take 2 passengers, face up from the Spaceport or blind from the deck, and 1¢. You hold at most 5. If an earlier company took the same Spaceport passenger, you get one from the deck.
+- **Recruit:** take 2 passengers, face up from the Spaceport or blind from the deck, and 1¢. Pick at least one. You hold at most 5. If an earlier company took the same Spaceport passenger, you get one from the deck.
+- **Pass:** when you are **booked out** (5 of 5 passengers), Recruit becomes Pass: you take 1¢ and nothing else. Pass is always possible, so a company is never stuck.
 - **Refit** (*if enabled in the game settings*): fit one ship module, at most three: Extra cabin, Warp drive, Lounge, Ticket office, Toll pass, Construction drone, Solar sails, Comet shield.
+
+**Your network:** tap your company's banner at the top of your phone: your lanes and their stars (your home star before you have a lane) light up on the board in your colour for a second, and on any map open on your phone. A tap on a player's box on the board lights that company's network on the board.
 
 ## Passengers
 
@@ -52,7 +59,7 @@ Every passenger is an alien with a wish: a group needs two cabins and pays doubl
 
 **Finding stars:** tap any star's name on your phone to see it on your phone's own map. Nobody else sees that. If you want the table to see it, tap **Point at it on the board**: it pulses on the board in your colour.
 
-**A passenger's trip:** tap a passenger on your phone to see its trip on your map, the **start** in mint and the **end** in pink. **Point at start and end on the board** shows both to the table, with the route your phone shows (and a soft hiss on the board). On **Recruit** the Spaceport's passengers show the same: their trip, and the routes you could fly them on. On the board, a tap on a Spaceport passenger shows its start and end for 2 seconds. If the passenger has several routes, swipe the map or tap its left or right side to see the next one (*Route 2 of 3*); **Fly this route** chooses the one shown.
+**A passenger's trip:** tap a passenger on your phone to see its trip on your map, the **start** in mint and the **end** in pink. In a passenger's window, swipe below the map (or use the arrows) for the next passenger of the list, wrapping round. **Point at start and end on the board** shows both to the table, with the route your phone shows (and a soft hiss on the board). On **Recruit** the Spaceport's passengers show the same: their trip, and the routes you could fly them on. On the board, a tap on a Spaceport passenger shows its start and end for 2 seconds. If the passenger has several routes, swipe the map or tap its left or right side to see the next one (*Route 2 of 3*); **Fly this route** chooses the one shown.
 
 **A closer look:** double tap a big map on your phone to see the part around that spot, with every star named; drag it with one finger to look around; a tap brings the whole map back.
 

@@ -29,7 +29,9 @@ export type Order =
   | { kind: "fly"; trips: { card: number; lanes: number[] }[] }
   | { kind: "build"; lanes: number[] }
   | { kind: "recruit"; take: ("deck" | number)[] }
-  | { kind: "refit"; module: string };
+  | { kind: "refit"; module: string }
+  /** Pass (Klaus, E-128): skip the round for 1¢; always legal, so a company is never stuck. */
+  | { kind: "pass" };
 
 export interface Stats {
   fares: number;
@@ -94,7 +96,10 @@ export interface State {
   map: string;
   rounds: number;
   round: number;
-  phase: "orders" | "over";
+  /** starter: the table chooses who goes first (E-128, as Copper Pipes' E-098); then the rounds' orders */
+  phase: "starter" | "orders" | "over";
+  /** who goes first, while the table chooses: a player picked on the board, or null for a random draw at Start */
+  starter: { pick: number | null };
   toll: number;
   eventsOn: boolean;
   modulesOn: boolean;
@@ -115,6 +120,8 @@ export interface State {
   selection: Record<number, Order | null>;
   locked: Record<number, Order | null>;
   last: RoundLog | null;
+  /** the round before `last` (E-128: the board's round log shows two) */
+  prev: RoundLog | null;
   lastPoint: Record<number, number>;
   /** lane → how often it was flown (Busiest Lane) */
   traffic: number[];
@@ -232,7 +239,6 @@ export function setup(seatsIn: SeatIn[], settings: Settings, ctx: Ctx): State {
     const kinds = EVENT_BAG.filter((k) => modulesOn || k !== "sale");
     while (bag.length < rounds) bag = bag.concat(shuffle(kinds, ctx.random));
   }
-  const beacon = Math.floor(ctx.random() * order.length);
   const s: State = {
     map,
     rounds,
@@ -243,8 +249,9 @@ export function setup(seatsIn: SeatIn[], settings: Settings, ctx: Ctx): State {
     modulesOn,
     roundMs: Math.max(0, Number(settings.roundSeconds ?? 0)) * 1000,
     order,
-    beacon,
-    firstBeacon: order[beacon],
+    beacon: 0,
+    firstBeacon: order[0],
+    starter: { pick: null },
     companies,
     owner: g.lanes.map(() => -1),
     cards,
@@ -256,12 +263,69 @@ export function setup(seatsIn: SeatIn[], settings: Settings, ctx: Ctx): State {
     selection: {},
     locked: {},
     last: null,
+    prev: null,
     lastPoint: {},
     traffic: g.lanes.map(() => 0),
     ending: null,
     winners: [],
   };
+  // AI players alone don't wait for the table: the first company is drawn at once (as Copper Pipes, E-098).
+  if (seatsIn.every((x) => x.kind === "ai")) return begin(s, ctx, []);
+  s.phase = "starter";
+  s.round = 0;
+  ctx.setTimer?.("start", AUTO_START_MS);
+  for (const x of order) ctx.setTimer?.(pickTimer(x), PICK_MS);
+  return s;
+}
+
+// ---------- who goes first (Klaus, E-128; the mechanism of Copper Pipes' E-098) ----------
+
+/** If nobody presses Start on the board, the table draws who goes first after this long. */
+export const AUTO_START_MS = 5 * 60 * 1000;
+/** The pick timers never run out by themselves in practice: the board fires them early (skipTimers) on a plate's tap. */
+export const PICK_MS = 24 * 60 * 60 * 1000;
+export const pickTimer = (seat: number) => `pick${seat}`;
+
+/** Start: the player picked on the board goes first, or one drawn now (the game's random numbers); round 1 opens. */
+export function begin(s0: State, ctx: Ctx, events: Ev2[]): State {
+  for (const x of s0.order) ctx.clearTimer?.(pickTimer(x));
+  ctx.clearTimer?.("start");
+  const pick = s0.starter.pick;
+  const random = pick === null || !s0.companies[pick];
+  const first = random ? s0.order[Math.floor(ctx.random() * s0.order.length)] : pick!;
+  const s = clone(s0);
+  s.beacon = s.order.indexOf(first);
+  s.firstBeacon = first;
+  s.starter = { pick: random ? null : pick };
+  events.push({ name: "started", data: { seat: first, random } });
   return startRound(s, ctx, true);
+}
+
+/** The table's timers while it chooses: Start, and a plate tapped on the board (it picks that player; again, Random). */
+export function onStarterTimer(s: State, id: string, ctx: Ctx): Result {
+  if (s.phase !== "starter") return { state: s };
+  if (id === "start") {
+    const events: Ev2[] = [];
+    const t = begin(s, ctx, events);
+    events.push({ name: "round", data: { round: t.round, event: t.event, next: t.next } });
+    return { state: t, events };
+  }
+  const m = /^pick(\d+)$/.exec(id);
+  if (!m || !s.companies[Number(m[1])]) return { state: s };
+  const seat = Number(m[1]);
+  ctx.setTimer?.(id, PICK_MS);
+  const n = clone(s);
+  n.starter = { pick: s.starter.pick === seat ? null : seat };
+  return { state: n, events: [{ name: "picked", data: { seat: n.starter.pick } }] };
+}
+
+/** The last person at the table became an AI player while the table chooses: the game starts at once (the pick stands). */
+export function startIfAllAi(s: State, ctx: Ctx): Result {
+  if (s.phase !== "starter" || !Object.values(s.companies).every((c) => c.ai)) return { state: s };
+  const events: Ev2[] = [];
+  const t = begin(s, ctx, events);
+  events.push({ name: "round", data: { round: t.round, event: t.event, next: t.next } });
+  return { state: t, events };
 }
 
 /** Draw the next event and its target (announced a round ahead). */
@@ -373,8 +437,13 @@ export function checkOrder(s: State, seat: number, o: unknown): string | null {
       if (cost > c.credits) return `That costs ${cost}¢; you have ${c.credits}¢`;
       return null;
     }
+    case "pass":
+      return null;
     case "recruit": {
+      const room = Math.min(recruitTakeOf(s, c), handLimitOf(c) - c.hand.length);
+      if (room <= 0) return `Booked out (${c.hand.length} of ${handLimitOf(c)} passengers): Pass instead`;
       if (!Array.isArray(order.take) || order.take.length > recruitTakeOf(s, c)) return `Take up to ${recruitTakeOf(s, c)} passengers`;
+      if (!order.take.length) return "Pick a passenger, or one from the deck";
       const idx = new Set<number>();
       for (const t of order.take) {
         if (t === "deck") continue;
@@ -395,16 +464,27 @@ export function checkOrder(s: State, seat: number, o: unknown): string | null {
   return "Choose an order";
 }
 
-/** The order a company gets when the time runs out: its own selection if legal, else Recruit from the deck. */
+/** Booked out (E-128): the company holds as many passengers as it may. */
+export const bookedOut = (s: State, c: Company) => c.hand.length >= handLimitOf(c);
+/** The order a company gets when the time runs out: its own selection if legal, else Recruit from the deck, or Pass when booked out. */
 export function fallbackOrder(s: State, seat: number): Order {
   const sel = s.selection[seat];
   if (sel && !checkOrder(s, seat, sel)) return sel;
-  return { kind: "recruit", take: ["deck", "deck"] };
+  const c = s.companies[seat];
+  if (bookedOut(s, c)) return { kind: "pass" };
+  return { kind: "recruit", take: Array.from({ length: Math.min(recruitTakeOf(s, c), handLimitOf(c) - c.hand.length) }, () => "deck" as const) };
+}
+/** The orders are carried out by kind (Klaus, E-128): every Fly, then Recruit and Pass, then Build, then Refit; within
+ * a kind in the round's order from the first company, so a clash goes to the earlier one. */
+export const DISPATCH_KINDS: Order["kind"][][] = [["fly"], ["recruit", "pass"], ["build"], ["refit"]];
+export function dispatchSteps(s: State, orders: Record<number, Order>): number[] {
+  const round = dispatchOrder(s);
+  return DISPATCH_KINDS.flatMap((kinds) => round.filter((seat) => kinds.includes(orders[seat].kind)));
 }
 
 export type Ev2 = { name: string; data?: unknown };
 
-/** All orders are in: reveal them and carry them out in dispatch order, then end the round. */
+/** All orders are in: reveal them and carry them out by kind (Fly, Recruit and Pass, Build, Refit), then end the round. */
 export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { state: State; events: Ev2[] } {
   const s = clone(s0);
   const g = graphOf(s.map);
@@ -415,7 +495,7 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
   const log: RoundLog = { round: s.round, event: s.event, orders: Object.fromEntries(s.order.map((x) => [x, orders[x].kind])), steps: [], timedOut };
   events.push({ name: "reveal", data: { round: s.round, orders: log.orders, timedOut } });
   const startOwner = [...s.owner];
-  for (const seat of dispatchOrder(s)) {
+  for (const seat of dispatchSteps(s, orders)) {
     const c = s.companies[seat];
     const o = orders[seat];
     c.stats.orders[o.kind] = (c.stats.orders[o.kind] ?? 0) + 1;
@@ -427,7 +507,7 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
       for (const t of o.trips) {
         const card = s.cards[t.card];
         const r = judgeTrip(fc, card, { lanes: t.lanes });
-        if (!r.ok || r.cost > c.credits) continue; // cannot happen for a checked order (¢ only grow before a company's turn)
+        if (!r.ok || r.cost > c.credits) continue; // cannot happen for a checked order (Fly goes first: ¢ are as checked)
         c.credits -= r.cost;
         for (const [o2, amt] of Object.entries(r.tolls)) {
           s.companies[+o2].credits += amt;
@@ -508,6 +588,9 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
       }
       c.credits += RULES.recruitBonus;
       c.stats.earned += RULES.recruitBonus;
+    } else if (o.kind === "pass") {
+      c.credits += RULES.recruitBonus;
+      c.stats.earned += RULES.recruitBonus;
     } else if (o.kind === "refit") {
       c.credits -= moduleCostOf(s, o.module);
       c.modules.push(o.module);
@@ -530,9 +613,9 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
       s.port[i] = s.deck[0];
       s.deck = s.deck.slice(1);
     }
-  // The beacon stays for round 2 (E-122): round 1's place in the dispatch is worth little (no networks touch yet), and
-  // moving on at once left the first holder last in round 2, when claims start to clash.
-  if (s.round !== 1) s.beacon = (s.beacon + 1) % s.order.length;
+  // The first company's marker moves one seat clockwise every round (Klaus, E-128; E-122's stay for round 2 is gone).
+  s.beacon = (s.beacon + 1) % s.order.length;
+  s.prev = s.last;
   s.last = log;
   for (const seat of s.order) s.locked[seat] = null;
   events.push({ name: "roundEnd", data: { round: s.round, beacon: s.order[s.beacon] } });
@@ -573,7 +656,9 @@ function finalScore(s: State) {
 
 export type Result = { state: State; events?: Ev2[] } | { reject: string };
 
+const CHOOSING = "Wait: the board chooses who goes first";
 export function onLock(s: State, seat: number, payload: any, ctx: Ctx): Result {
+  if (s.phase === "starter") return { reject: CHOOSING };
   if (s.phase !== "orders") return { reject: "Wait for the next round" };
   if (!(seat in s.companies)) return { reject: "You have no company in this game" };
   if (payload?.round !== s.round) return { reject: "That was for another round" };
@@ -598,10 +683,11 @@ export function onUnlock(s: State, seat: number, payload: any): Result {
   return { state: n, events: [{ name: "unlocked", data: { seat } }] };
 }
 export function onSelect(s: State, seat: number, payload: any): Result {
+  if (s.phase === "starter") return { reject: CHOOSING };
   if (s.phase !== "orders") return { reject: "Wait for the next round" };
   if (!(seat in s.companies)) return { reject: "You have no company in this game" };
   const o = payload?.order ?? null;
-  if (o !== null && (typeof o !== "object" || !["fly", "build", "recruit", "refit"].includes(o.kind) || JSON.stringify(o).length > 2000)) return { reject: "Choose an order" };
+  if (o !== null && (typeof o !== "object" || !["fly", "build", "recruit", "refit", "pass"].includes(o.kind) || JSON.stringify(o).length > 2000)) return { reject: "Choose an order" };
   if (JSON.stringify(s.selection[seat] ?? null) === JSON.stringify(o)) return { state: s };
   const n = clone(s);
   n.selection[seat] = o;
@@ -614,6 +700,15 @@ export function onSelect(s: State, seat: number, payload: any): Result {
 export const POINT_GAP_MS = 3000;
 export function onPoint(s: State, seat: number, payload: any, now: number): Result {
   const g = graphOf(s.map);
+  // The company's network (Klaus, E-128: a tap on the phone's banner): its lanes and their stars, or its home.
+  if (payload?.network !== undefined) {
+    if (payload.network !== true || payload.star !== undefined || payload.to !== undefined || payload.lanes !== undefined) return { reject: "No such point" };
+    if (!(seat in s.companies)) return { reject: "You have no company in this game" };
+    if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject: "Wait a moment before pointing again" };
+    const n = clone(s);
+    n.lastPoint[seat] = now;
+    return { state: n, events: [{ name: "point", data: { seat, network: true } }] };
+  }
   const star = payload?.star;
   if (!Number.isInteger(star) || star < 0 || star >= g.n) return { reject: "No such star" };
   // A passenger's trip (Klaus, E-126): its start (star) and its end (to), shown together and told apart.
@@ -673,6 +768,8 @@ export function publicView(s: State) {
     event: s.event,
     next: s.next,
     last: s.last,
+    prev: s.prev,
+    starter: s.phase === "starter" ? s.starter : null,
     lanesLeft: s.owner.filter((o) => o < 0).length,
     wormLane: wormId(g),
     winners: s.winners,
