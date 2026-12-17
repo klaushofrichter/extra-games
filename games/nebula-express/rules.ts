@@ -31,6 +31,8 @@ function awards(s: State): GameAward[] {
     leastAward({ id: "gadgeteer", icon: "🔧", title: "Gadgeteer", blurb: "First to fit three modules." }, st((c) => c.stats.gadgetRound || 999), (v) => `round ${v}`),
     mostAward({ id: "claim-jumper", icon: "🏁", title: "Claim Jumper", blurb: "Won the most lanes others wanted too." }, st((c) => c.stats.clashWon), (v) => count(v, "clash", "clashes")),
     mostAward({ id: "unlucky-dispatch", icon: "🙈", title: "Unlucky Dispatch", blurb: "Lost the most lanes to an earlier company." }, st((c) => c.stats.clashLost), (v) => count(v, "lane")),
+    mostAward({ id: "thrifty", icon: "🐷", title: "Thrifty", blurb: "Kept the most credits to the end." }, st((c) => c.credits), (v) => `${v}¢`),
+    mostAward({ id: "delivered", icon: "👽", title: "Most Aliens Delivered", blurb: "Flew the most passengers." }, st((c) => c.delivered.length), (v) => count(v, "passenger")),
     mostAward({ id: "homebody", icon: "🏠", title: "Homebody", blurb: "The most trips from or to the home star." }, st((c) => c.stats.home), (v) => count(v, "trip")),
     busyOwner >= 0 && s.traffic[busiest] > 0
       ? { id: "busiest-lane", icon: "🚦", title: "Busiest Lane", blurb: `Owns the lane flown most often (${g.map.stars[g.lanes[busiest][0]].n}–${g.map.stars[g.lanes[busiest][1]].n}).`, seats: [busyOwner], value: count(s.traffic[busiest], "flight") }

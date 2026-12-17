@@ -1,0 +1,59 @@
+// Nebula Express's board layout (E-123): in every seat layout (2, 4, 6, 8) the side panels, the map's stars with their
+// names, the seat plates with their badges and the platform's buttons (the corner arrows of `facing: "any"`, the Lobby
+// button, the buttons along the bottom) keep at least 6 px apart. The map and the panels' boxes never move with the
+// facing (the panels turn their content inside the box), so one check covers all four facings.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { seatEdges, type SeatLayout } from "../.games-service/packages/protocol/src/index.ts";
+// @ts-ignore: a plain browser module of the platform, with no types
+import { seatPositions } from "../.games-service/apps/table-host/public/shared/board-kit.js";
+import { MAPS } from "../games/nebula-express/assets/maps.js";
+import { ROOT } from "./harness.ts";
+
+/** board.js's MAP_SCALE (a browser module importing the platform's kit, so read from its text). */
+const MAP_SCALE = Number(readFileSync(join(ROOT, "games", "nebula-express", "board.js"), "utf8").match(/export const MAP_SCALE = ([\d.]+)/)![1]);
+
+type Box = { x0: number; y0: number; x1: number; y1: number; what: string };
+const gap = (a: Box, b: Box) => Math.hypot(Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.y0 - b.y1, b.y0 - a.y1));
+/** A plate with its badge band toward the middle: 300 × 110 (wider and taller than drawn), turned for its edge. */
+function plate(p: { x: number; y: number; edge: string }): Box {
+  const w = 300, h = 110, badge = 24;
+  if (p.edge === "south") return { x0: p.x - w / 2, y0: p.y - h / 2 - badge, x1: p.x + w / 2, y1: p.y + h / 2, what: "south plate" };
+  if (p.edge === "north") return { x0: p.x - w / 2, y0: p.y - h / 2, x1: p.x + w / 2, y1: p.y + h / 2 + badge, what: "north plate" };
+  if (p.edge === "east") return { x0: p.x - h / 2 - badge, y0: p.y - w / 2, x1: p.x + h / 2, y1: p.y + w / 2, what: "east plate" };
+  return { x0: p.x - h / 2, y0: p.y - w / 2, x1: p.x + h / 2 + badge, y1: p.y + w / 2, what: "west plate" };
+}
+const css = readFileSync(join(ROOT, "games", "nebula-express", "board.css"), "utf8");
+const px = (re: RegExp) => Number(css.match(re)![1]);
+const panelTop = px(/\.ne-panel \{[^}]*top: (\d+)px/), panelW = px(/\.ne-panel \{[^}]*width: (\d+)px/), panelH = px(/\.ne-panel \{[^}]*height: (\d+)px/);
+const left = px(/\.ne-left \{ left: (\d+)px/), right = px(/\.ne-right \{ left: (\d+)px/);
+const PANELS: Box[] = [
+  { x0: left, y0: panelTop, x1: left + panelW, y1: panelTop + panelH, what: "left panel" },
+  { x0: right, y0: panelTop, x1: right + panelW, y1: panelTop + panelH, what: "right panel" },
+];
+const PLATFORM: Box[] = [
+  ...[[32, 32], [1830, 32], [32, 990], [1830, 990]].map(([x, y]) => ({ x0: x, y0: y, x1: x + 58, y1: y + 58, what: "corner arrow" })),
+  { x0: 1700, y0: 20, x1: 1820, y1: 100, what: "Lobby button" },
+  { x0: 20, y0: 980, x1: 330, y1: 1070, what: "platform buttons" },
+];
+
+describe("Nebula Express board layout", () => {
+  for (const layout of [2, 4, 6, 8] as SeatLayout[])
+    it(`${layout} seats: panels, stars and names, plates and the platform's buttons keep 6 px apart`, () => {
+      const plates = (seatPositions(seatEdges(layout)) as { x: number; y: number; edge: string }[]).map(plate);
+      const problems: string[] = [];
+      const apart = (a: Box, b: Box) => gap(a, b) < 6 && problems.push(`${a.what} and ${b.what}: ${gap(a, b).toFixed(1)} px`);
+      for (const p of PANELS) {
+        for (const q of [...plates, ...PLATFORM]) apart(p, q);
+      }
+      for (const m of Object.values(MAPS))
+        for (const s of m.stars) {
+          // A star and its name below it (or turned to any edge): a disc of 48 px around the star.
+          const x = 960 + (s.x - 960) * MAP_SCALE, y = 540 + (s.y - 540) * MAP_SCALE;
+          const star: Box = { x0: x - 48, y0: y - 48, x1: x + 48, y1: y + 48, what: `${m.id} ${s.n}` };
+          for (const q of [...plates, ...PANELS, ...PLATFORM]) apart(star, q);
+        }
+      expect(problems).toEqual([]);
+    });
+});

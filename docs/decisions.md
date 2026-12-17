@@ -2765,3 +2765,43 @@ Records are history: an older record is not edited when a newer one changes it. 
     the Pocket Cluster and 58 % on the Donut Ring at 8 players** (target 60 %, open: eight companies on a small map
     undo most of a plan that Hard imagines from its own view); the first beacon holder 102 % of par at 4 players and
     110 % at 8 (target 95–110 %); tolls 18–28 % of credits earned at Normal and Hard tables (target 10–30 %).
+- **E-123 · 2026-12-17 · Claude** — **Nebula Express, phase 2: the look, the sounds, the board in four facings.** Klaus,
+  through the coordinating session, asked for a Nebula Express he can play himself in the morning, as customised as
+  Copper Pipes ("when in doubt, do it like Copper Pipes"), with sound effects, animations and continuity of play, a good
+  number of awards, and Higgsfield art (preapproved, up to 150 credits overnight). The art and sounds were made by
+  another session into a staging folder (74 images, 16 sounds; image and audio generation through Higgsfield, the
+  design's style block in every prompt); this change takes what the game uses. *Implementation:*
+  - *Assets* (`games/nebula-express/assets/`, 84 files, about 1.7 MB with the maps): the three map backgrounds
+    (`bg-<map>.webp`, starfields with the map's centre feature), the black hole of the Donut Ring, six nebula sprites
+    (drawn per cluster from the map data at 38 % opacity, so stars and lanes stay readable), the four star kinds, the
+    five sights, the home station, the liner seen from above with its livery mask (the board fills the mask with the
+    player's colour and multiplies it over the liner), the 16 alien portraits (resized to 256 px), the 12 event
+    pictures, the 8 modules, the 4 orders, coin, Smile, beacon, the Awards and Results button and the cover picture;
+    and 16 sounds. Pictures were resized for their use (aliens 256 px, events 384 px, modules and orders 160 px).
+    `assets/art.js` (`npm run nebula:art`) lists them, so the board and phone ask only for files that exist; a
+    missing one falls back to the drawn stand-in. Not taken: card frames and backs, the plate's nine-slice and the
+    side view of the liner (the phone's cards and the plates read better as plain cream panels), the desktop picture
+    (`docs/nebula-express/desktop-1920.webp`, a suggested desktop background, outside the game).
+  - *The board:* the map drawn at 94 % of its data about the middle (`MAP_SCALE`), so every star and its name keeps
+    6 px from every plate, badge, side panel and platform button in the 2-, 4-, 6- and 8-seat layouts
+    (`tests/nebula-express-board.test.ts`; the panels' boxes and the map don't move with the facing, their content
+    turns, so one check covers all four facings). Event pictures in the panel, alien portraits at the Spaceport and in
+    each company's dock on its plate, the Smile and coin icons, the modules fitted as small pictures on the plate, the
+    order tokens as pictures at the reveal (beside the plate, never over the map). The platform's Awards and Results
+    button takes the game's mint button while the game is on the board (`body:has(.ne-root)`, as Copper Pipes, E-097).
+  - *Sounds* (`assets/sounds.js`): the recordings through the board kit's `playSound` with a synthesised stand-in per
+    cue; the gains as the design's table, set from ffmpeg's `ebur128` (all files about −18 LUFS, peaks −2 to −6 dBFS;
+    reveal, recruit and nebula are quieter recordings and get 0.45, 0.38 and 0.32): the end (0.7) and the comet (0.6)
+    loudest, everything in a round below. The flight's hum loops under a liner's flight; the aliens' voices stay
+    synthesised (a pitch, pace and timbre per species, the syllables from the round, so every board says the same).
+  - *The phone:* alien portraits on the passenger cards, event pictures in the event strip, order pictures on the four
+    tiles, module pictures in Refit, the Smile icon for points. Type sizes, contrast and touch targets as phase 1.
+  - *Awards:* 18 (Thrifty, most credits kept, and Most Aliens Delivered added to phase 1's 16).
+  - *Rules for players:* the cover picture at the top, the drawn picture below it.
+  - *Checks:* the browser check plays a 4-player game (two phones, one at 320 × 568, two AI players) with screenshots
+    of the reveal and a flight, and an 8-player table (one phone, seven AI players) on the Pinwheel Spiral with the
+    board in all four facings and a flight; both rules pictures load; no console error.
+- **E-124 · 2026-12-17 · Claude** — **Nebula Express shows in the lobby.** Klaus wants to play the game himself on his
+  table in the morning (E-123). `test: true` hides a game unless the table was started with `SHOW_TEST_GAMES=1`, so
+  the manifest drops it and Nebula Express is listed with the other games. There is no News post until Klaus has
+  played it; tables that update see it as a new game in the lobby.

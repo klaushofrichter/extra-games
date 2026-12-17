@@ -10,7 +10,7 @@
 import { esc, playerColor, seatPlates, useStyles } from "/shared/board-kit.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
 import { describeEvent, eventStars, kindGlyph, MODULE_INFO, SPECIES_ID, SPECIES_INFO, starLabel } from "/games/nebula-express/assets/shared.js";
-import { cue, loadSounds, voice } from "/games/nebula-express/assets/sounds.js";
+import { cue, hum, loadSounds, voice } from "/games/nebula-express/assets/sounds.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 
 const ROT = { south: 0, west: 90, north: 180, east: -90 };
@@ -19,6 +19,12 @@ const LANE_MS = 380;
 const KIND_FILE = { blue: "star-ice", yellow: "star-sun", red: "star-ember", green: "star-garden" };
 const TINT_FILE = { "#FF7AC6": "pink", "#FFE45C": "lemon", "#5FE3C0": "mint", "#FF9F43": "tangerine", "#4FC3FF": "cyan", "#B79CFF": "lavender" };
 const SVGNS = "http://www.w3.org/2000/svg";
+/** The map is drawn a little smaller than its data about the board's middle, so every star and its name keeps 6 px
+ * from the plates and the side panels in every layout and facing (tests/nebula-express-board.test.ts). */
+export const MAP_SCALE = 0.94;
+/** A point on the board (the plates') in the map's own coordinates. */
+const toMap = (p) => ({ x: 960 + (p.x - 960) / MAP_SCALE, y: 540 + (p.y - 540) / MAP_SCALE });
+const SIGHT_FILE = { "Cosmic Café": "cafe", "Crystal Geysers": "geysers", "Moon Zoo": "zoo", "Rainbow Falls": "falls", "Star Fair": "fair" };
 
 export function mount(root, ctx) {
   useStyles("/games/nebula-express/board.css");
@@ -28,7 +34,7 @@ export function mount(root, ctx) {
     <svg class="ne-svg" viewBox="0 0 1920 1080" aria-hidden="true">
       <defs><radialGradient id="ne-donut"><stop offset=".42" stop-color="#1a1240"/><stop offset=".5" stop-color="#FF7AC6"/><stop offset=".75" stop-color="#FFE45C"/><stop offset="1" stop-color="#FF7AC6" stop-opacity="0"/></radialGradient>
       <radialGradient id="ne-core"><stop offset="0" stop-color="#FFF6E0"/><stop offset=".5" stop-color="#FFE45C" stop-opacity=".6"/><stop offset="1" stop-color="#FFE45C" stop-opacity="0"/></radialGradient></defs>
-      <g class="ne-bg"></g><g class="ne-fx-under"></g><g class="ne-lanes"></g><g class="ne-stars"></g><g class="ne-names"></g><g class="ne-anim"></g><g class="ne-fx"></g>
+      <g class="ne-world" transform="translate(960 540) scale(${MAP_SCALE}) translate(-960 -540)"><g class="ne-bg"></g><g class="ne-fx-under"></g><g class="ne-lanes"></g><g class="ne-stars"></g><g class="ne-names"></g><g class="ne-anim"></g><g class="ne-fx"></g></g>
     </svg>
     <div class="ne-panel ne-left"><div class="ne-inner"></div></div>
     <div class="ne-panel ne-right"><div class="ne-inner"></div></div>
@@ -72,17 +78,20 @@ export function mount(root, ctx) {
     let s = "";
     for (const c of m.clusters) {
       const neb = want(`nebula-${TINT_FILE[c.tint] ?? "pink"}.webp`);
-      s += neb ? `<image href="${neb}" x="${c.x - c.rx}" y="${c.y - c.ry}" width="${2 * c.rx}" height="${2 * c.ry}" opacity=".8" preserveAspectRatio="none"/>` : `<ellipse cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}" fill="${c.tint}" opacity=".16"/>`;
+      s += neb ? `<image href="${neb}" x="${c.x - c.rx}" y="${c.y - c.ry}" width="${2 * c.rx}" height="${2 * c.ry}" opacity=".38" preserveAspectRatio="xMidYMid meet"/>` : `<ellipse cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}" fill="${c.tint}" opacity=".16"/>`;
     }
-    if (m.hole && !bg) s += `<circle cx="${m.hole.x}" cy="${m.hole.y}" r="${m.hole.r * 1.25}" fill="url(#ne-donut)"/>`;
-    if (m.core && !bg) s += `<circle cx="${m.core.x}" cy="${m.core.y}" r="${m.core.r * 1.6}" fill="url(#ne-core)"/>`;
+    const hole = want("blackhole.webp");
+    if (m.hole) s += hole ? `<image class="ne-hole" href="${hole}" x="${m.hole.x - m.hole.r * 1.15}" y="${m.hole.y - m.hole.r * 1.15}" width="${m.hole.r * 2.3}" height="${m.hole.r * 2.3}"/>` : `<circle cx="${m.hole.x}" cy="${m.hole.y}" r="${m.hole.r * 1.25}" fill="url(#ne-donut)"/>`;
+    if (m.core) s += `<circle cx="${m.core.x}" cy="${m.core.y}" r="${m.core.r * 1.6}" fill="url(#ne-core)"/>`;
     $(".ne-bg").innerHTML = s;
     let stars = "", names = "";
     const a = (rot * Math.PI) / 180;
     m.stars.forEach((st, i) => {
       const pic = want(`${KIND_FILE[st.c]}.webp`);
       stars += `<g class="ne-star" data-star="${i}" transform="translate(${st.x} ${st.y})">${pic ? `<image href="${pic}" x="-24" y="-24" width="48" height="48"/>` : kindGlyph(st.c, 13)}</g>`;
-      if (m.sights.some((x) => x.star === i)) stars += `<g class="ne-sight" transform="translate(${st.x + 14} ${st.y - 30})"><line x1="0" y1="0" x2="0" y2="18"/><path d="M0,0 L14,4 L0,9Z"/></g>`;
+      const sight = m.sights.find((x) => x.star === i);
+      const sightPic = sight && want(`sight-${SIGHT_FILE[sight.name] ?? "cafe"}.webp`);
+      if (sight) stars += sightPic ? `<image class="ne-sightpic" href="${sightPic}" x="${st.x + 6}" y="${st.y - 52}" width="40" height="40"><title>${esc(sight.name)}</title></image>` : `<g class="ne-sight" transform="translate(${st.x + 14} ${st.y - 30})"><line x1="0" y1="0" x2="0" y2="18"/><path d="M0,0 L14,4 L0,9Z"/></g>`;
       const lx = st.x - Math.sin(a) * 30, ly = st.y + Math.cos(a) * 30;
       names += `<text class="ne-name" data-star="${i}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" transform="rotate(${rot} ${lx.toFixed(1)} ${ly.toFixed(1)})">${esc(st.n)}</text>`;
     });
@@ -146,19 +155,23 @@ export function mount(root, ctx) {
     return pic ? `<img class="${cls} pic" src="${pic}" alt="">` : `<span class="${cls}" style="--c:${SPECIES_INFO[species].tint}"></span>`;
   };
 
+  const evPic = (kind) => {
+    const pic = want(`event-${kind}.webp`);
+    return pic ? `<img class="ne-evpic" src="${pic}" alt="">` : "";
+  };
   function renderPanels() {
     const m = MAPS[view.map];
     const wide = rot === 90 || rot === -90;
     const dispatch = view.dispatch.map((s, i) => `<li style="--c:${color(s)}"><b>${i + 1}.</b> ${esc(nameOf(s))}</li>`).join("");
     const ev = describeEvent(m, view.event), nx = describeEvent(m, view.next);
     const left = `<h2>Round ${view.round} of ${view.rounds}</h2>
-      <div class="ne-ev now"><small>Now</small><b>${esc(ev.title)}</b><span>${esc(ev.text)}</span></div>
-      <div class="ne-ev next"><small>Next round</small><b>${esc(nx.title)}</b><span>${esc(nx.text)}</span></div>
+      <div class="ne-ev now">${evPic(view.event.kind)}<small>Now</small><b>${esc(ev.title)}</b><span>${esc(ev.text)}</span></div>
+      <div class="ne-ev next">${evPic(view.next.kind)}<small>Next round</small><b>${esc(nx.title)}</b><span>${esc(nx.text)}</span></div>
       <div class="ne-dispatch"><small>Dispatch</small><ol>${dispatch}</ol></div>
       <div class="ne-caption">${captionText()}</div>`;
     panelBox($(".ne-left"), wide, left);
     const cards = view.port
-      .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starLabel(m, c.from))} → ${esc(starLabel(m, c.to))}</span><span class="ne-fare">☺ ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : `<div class="ne-card empty">—</div>`))
+      .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starLabel(m, c.from))} → ${esc(starLabel(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : `<div class="ne-card empty">—</div>`))
       .join("");
     panelBox($(".ne-right"), wide, `<h2>Spaceport</h2><div class="ne-cards">${cards}</div><p class="ne-deck">Deck: ${view.deck} passengers · ${view.lanesLeft} free lanes</p>`);
   }
@@ -177,15 +190,15 @@ export function mount(root, ctx) {
     if (view.phase === "over" && view.winners.includes(seat)) badge = `<span class="ne-badge win">Winner</span>`;
     else badge = `<span class="ne-badge ${c.locked ? "ready" : "choosing"}">${c.locked ? "Ready" : "Choosing…"}</span>`;
     const dock = c.delivered.slice(-8).map((d) => {
-      const pic = art[`alien-${SPECIES_ID[d.species]}.webp`];
+      const pic = want(`alien-${SPECIES_ID[d.species]}.webp`);
       return pic ? `<img src="${pic}" alt="">` : `<i style="--c:${SPECIES_INFO[d.species].tint}"></i>`;
     });
-    return `${badge}<span class="ne-stat smiles">☺ ${c.smiles}</span> <span class="ne-stat">${c.credits}¢</span> <span class="ne-stat">${c.hand} 🎫</span>${c.modules.length ? ` <span class="ne-stat">⚙${c.modules.length}</span>` : ""}<span class="ne-dock">${dock.join("")}${c.delivered.length > 8 ? `<em>+${c.delivered.length - 8}</em>` : ""}</span>`;
+    return `${badge}<span class="ne-stat smiles"><i class="ne-smile"></i> ${c.smiles}</span> <span class="ne-stat"><i class="ne-coinicon"></i> ${c.credits}</span> <span class="ne-stat"><i class="ne-ticket"></i> ${c.hand}</span>${c.modules.map((mo) => `<i class="ne-mod" style="--m:url(${want(`module-${mo}.webp`) ?? ""})" title="${esc(MODULE_INFO[mo]?.name ?? "")}"></i>`).join("")}<span class="ne-dock">${dock.join("")}${c.delivered.length > 8 ? `<em>+${c.delivered.length - 8}</em>` : ""}</span>`;
   }
 
   // ---------- animations ----------
 
-  const plateAt = (seat) => info?.seatPositions?.[seat] ?? { x: 960, y: 540 };
+  const plateAt = (seat) => toMap(info?.seatPositions?.[seat] ?? { x: 960, y: 540 });
   function el(tag, attrs, parent = $(".ne-anim")) {
     const e = document.createElementNS(SVGNS, tag);
     for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
@@ -195,9 +208,10 @@ export function mount(root, ctx) {
   function liner(seat) {
     const g = el("g", { class: "ne-liner" });
     g.style.setProperty("--c", color(seat));
-    const pic = art["liner-top.webp"];
+    const pic = art["liner-top.webp"], livery = art["liner-livery.webp"];
+    const id = `ne-livery-${seat}`;
     g.innerHTML = pic
-      ? `<image href="${pic}" x="-26" y="-26" width="52" height="52"/><circle r="7" fill="${color(seat)}" stroke="#1F1A3D" stroke-width="2"/>`
+      ? `<defs><mask id="${id}" maskContentUnits="userSpaceOnUse"><image href="${livery}" x="-32" y="-32" width="64" height="64"/></mask></defs><image href="${pic}" x="-32" y="-32" width="64" height="64"/>${livery ? `<rect x="-32" y="-32" width="64" height="64" fill="${color(seat)}" mask="url(#${id})" style="mix-blend-mode:multiply"/>` : ""}`
       : `<path d="M0,-24 C13,-12 13,10 8,18 L-8,18 C-13,10 -13,-12 0,-24Z" fill="${color(seat)}" stroke="#1F1A3D" stroke-width="3.5"/><circle cy="-6" r="5" fill="#4FC3FF" stroke="#1F1A3D" stroke-width="2.5"/><path d="M-5,19 Q0,34 5,19Z" fill="#4FC3FF"/>`;
     return g;
   }
@@ -254,6 +268,7 @@ export function mount(root, ctx) {
     });
     cue(info, "launch");
     const dur = ms(LANE_MS * t.lanes.length + 200);
+    hum(info, dur);
     trail.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: dur, fill: "forwards", easing: "linear" });
     // Tolls: a coin from each foreign lane to its owner, as the liner passes it.
     const owners = Object.entries(t.tolls ?? {});

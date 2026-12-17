@@ -32,6 +32,7 @@ export function mount(root, ctx) {
   const star = (i) => `<button type="button" class="ned-star" data-star="${i}">${esc(starName(m(), i))}</button>`;
   const asset = (p) => ctx.assetUrl?.(p) ?? `/games/nebula-express/assets/${p}`;
   /** An alien's face: its portrait once phase 2's art is there, a coloured disc until then. */
+  const pic = (f, cls) => (ART.has(f) ? `<img class="${cls}" src="${asset(f)}" alt="">` : "");
   const face = (species) => {
     const f = `alien-${SPECIES_ID[species]}.webp`;
     return `<span class="ned-face" style="--c:${SPECIES_INFO[species].tint}">${ART.has(f) ? `<img src="${asset(f)}" alt="">` : ""}</span>`;
@@ -111,14 +112,14 @@ export function mount(root, ctx) {
     const left = remainingMs(info, "round");
     const time = left !== null && view.phase === "orders" ? `<span class="ned-time">${Math.ceil(left / 1000)} s</span>` : "";
     return `<div class="ned-card ned-company" style="--c:${color(view.me)}"><div class="ned-row"><b class="ned-name">${esc(nameOf(view.me))}'s Starliner</b>${time}</div>
-      <div class="ned-row ned-nums"><span>☺ <b>${c.smiles}</b></span><span><b>${c.credits}</b>¢</span><span>Round ${view.round} of ${view.rounds}</span></div></div>`;
+      <div class="ned-row ned-nums"><span><i class="ned-smile"></i> <b>${c.smiles}</b></span><span><b>${c.credits}</b>¢</span><span>Round ${view.round} of ${view.rounds}</span></div></div>`;
   }
   function events() {
     const map = m();
     const ev = (e, label, cls) => {
       const d = describeEvent(map, e);
       const stars = eventStars(map, e);
-      return `<div class="ned-ev ${cls}"><b>${label}: ${esc(d.title)}</b> ${stars.map(star).join(" ")}<span>${esc(d.text)}</span></div>`;
+      return `<div class="ned-ev ${cls}">${pic(`event-${e.kind}.webp`, "ned-evpic")}<b>${label}: ${esc(d.title)}</b> ${stars.map(star).join(" ")}<span>${esc(d.text)}</span></div>`;
     };
     return ev(view.event, "Now", "now") + ev(view.next, "Next", "next");
   }
@@ -128,10 +129,10 @@ export function mount(root, ctx) {
     const ready = h.routes?.length > 0;
     return `<div class="ned-card ned-pass${picked ? " picked" : ""}${pick && !ready ? " off" : ""}" data-card="${h.id}">
       <div class="ned-mini" data-mini="${h.id}">${mapSVG({ w: 96, h: 64, from: h.from, to: h.to, lanes: route ? route.lanes : [], tiny: true })}</div>
-      <div class="ned-pbody"><div class="ned-row">${face(h.species)}<span class="ned-sp">${esc(sp.name)}</span><b class="ned-fare">☺ ${h.fare}</b></div>
+      <div class="ned-pbody"><div class="ned-row">${face(h.species)}<span class="ned-sp">${esc(sp.name)}</span><b class="ned-fare"><i class="ned-smile"></i> ${h.fare}</b></div>
       <div class="ned-trip">${star(h.from)} → ${star(h.to)}</div>
       <div class="ned-trait">${esc(sp.trait)}</div>
-      <div class="ned-status ${ready ? "ok" : ""}">${ready ? `Route ready${route ? ` · ${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢` : "no toll"} · ☺ ${route.smiles}` : ""}` : "No route yet"}</div>
+      <div class="ned-status ${ready ? "ok" : ""}">${ready ? `Route ready${route ? ` · ${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : ""}` : "No route yet"}</div>
       ${pick && ready ? `<div class="ned-row"><button type="button" class="ned-pickbtn" data-pick="${h.id}">${picked ? "✓ Flying" : "Fly this one"}</button>${picked && h.routes.length > 1 ? `<button type="button" class="ned-other" data-other="${h.id}">Other route (${((sel.routes[h.id] ?? 0) % h.routes.length) + 1}/${h.routes.length})</button>` : ""}</div>` : ""}</div></div>`;
   }
   function home() {
@@ -144,7 +145,7 @@ export function mount(root, ctx) {
       ["recruit", room > 0 ? `${Math.min(view.recruitTake, room)} passengers, +1¢` : "hand full: +1¢", true],
       ["refit", !view.modulesOn ? "off in this game" : mine().modules.length >= 3 ? "3 fitted" : "add a module", view.modulesOn && mine().modules.length < 3],
     ];
-    return `${view.last && view.last.round === view.round - 1 ? `<details class="ned-card ned-last" ${round !== shownLast ? "open" : ""}><summary>Round ${view.last.round}: what happened to you</summary>${results(true)}</details>` : ""}<h2 class="ned-h">Choose this round's order</h2><div class="ned-tiles">${tiles.map(([k, hint, ok]) => `<button type="button" class="ned-tile t-${k}" data-screen="${k}" ${ok ? "" : "disabled"}><b>${ORDERS[k]}</b><span>${esc(hint)}</span></button>`).join("")}</div>
+    return `${view.last && view.last.round === view.round - 1 ? `<details class="ned-card ned-last" ${round !== shownLast ? "open" : ""}><summary>Round ${view.last.round}: what happened to you</summary>${results(true)}</details>` : ""}<h2 class="ned-h">Choose this round's order</h2><div class="ned-tiles">${tiles.map(([k, hint, ok]) => `<button type="button" class="ned-tile t-${k}" data-screen="${k}" ${ok ? "" : "disabled"}>${pic(`order-${k}.webp`, "ned-tilepic")}<b>${ORDERS[k]}</b><span>${esc(hint)}</span></button>`).join("")}</div>
       <h3 class="ned-h3">Your passengers (${view.hand.length} of ${view.handLimit})</h3>${view.hand.map((h) => passenger(h)).join("") || `<p class="ned-small">None: Recruit some.</p>`}`;
   }
   function fly() {
@@ -153,7 +154,7 @@ export function mount(root, ctx) {
     const smiles = routes.reduce((a, r) => a + r.smiles, 0), cost = routes.reduce((a, r) => a + r.cost, 0);
     return `<h2 class="ned-h">Fly: pick passengers</h2><p class="ned-sub">${view.capacity} cabins · a group takes 2</p>
       ${view.hand.map((h) => passenger(h, { pick: true, picked: sel.fly.includes(h.id) })).join("")}
-      <div class="ned-card ned-sum">Cabins ${cab} of ${view.capacity} · ☺ ${smiles} · ${cost}¢</div>${actions("Lock in: Fly", sel.fly.length > 0 && cab <= view.capacity)}`;
+      <div class="ned-card ned-sum">Cabins ${cab} of ${view.capacity} · <i class="ned-smile"></i> ${smiles} · ${cost}¢</div>${actions("Lock in: Fly", sel.fly.length > 0 && cab <= view.capacity)}`;
   }
   function build() {
     const map = m();
@@ -176,7 +177,7 @@ export function mount(root, ctx) {
       if (!c) return "";
       const sp = SPECIES_INFO[c.species];
       const n = sel.recruit.filter((x) => x === i).length;
-      return `<button type="button" class="ned-port${n ? " on" : ""}" data-port="${i}">${face(c.species)}<b>${esc(sp.name)}</b><span>${esc(starName(map, c.from))} → ${esc(starName(map, c.to))} · ☺ ${c.fare}</span><small>${esc(sp.trait)}</small></button>`;
+      return `<button type="button" class="ned-port${n ? " on" : ""}" data-port="${i}">${face(c.species)}<b>${esc(sp.name)}</b><span>${esc(starName(map, c.from))} → ${esc(starName(map, c.to))} · <i class="ned-smile"></i> ${c.fare}</span><small>${esc(sp.trait)}</small></button>`;
     };
     const deckN = sel.recruit.filter((x) => x === "deck").length;
     return `<h2 class="ned-h">Recruit: take ${room} (+1¢)</h2><p class="ned-sub">${room ? "Pick from the Spaceport or the deck." : "Your phone is full: you only get 1¢."}</p>
@@ -188,7 +189,7 @@ export function mount(root, ctx) {
       const owned = mine().modules.includes(k);
       const cost = view.moduleCosts[k];
       const ok = !owned && cost <= mine().credits;
-      return `<button type="button" class="ned-mod${sel.refit === k ? " on" : ""}" data-module="${k}" ${ok ? "" : "disabled"}><b>${esc(mod.name)}</b><span>${esc(mod.text)}</span><em>${owned ? "fitted" : `${cost}¢`}</em></button>`;
+      return `<button type="button" class="ned-mod${sel.refit === k ? " on" : ""}" data-module="${k}" ${ok ? "" : "disabled"}>${pic(`module-${k}.webp`, "ned-modpic")}<b>${esc(mod.name)}</b><span>${esc(mod.text)}</span><em>${owned ? "fitted" : `${cost}¢`}</em></button>`;
     });
     return `<h2 class="ned-h">Refit: one module (${mine().modules.length} of 3)</h2>${rows.join("")}${actions("Lock in: Refit", !!sel.refit)}`;
   }
@@ -213,7 +214,7 @@ export function mount(root, ctx) {
     const lane = (id) => `${star(map.lanes[id][0])}–${star(map.lanes[id][1])}`;
     const lines = [];
     if (st) {
-      if (st.kind === "fly") for (const t of st.trips ?? []) lines.push(`Delivered ${esc(SPECIES_INFO[mine().delivered.find((d) => d.id === t.card)?.species]?.name ?? "a passenger")}: +${t.smiles} ☺${t.tips ? `, +${t.tips}¢ tip` : ""}${t.cost ? `, −${t.cost}¢ tolls` : ""}`);
+      if (st.kind === "fly") for (const t of st.trips ?? []) lines.push(`Delivered ${esc(SPECIES_INFO[mine().delivered.find((d) => d.id === t.card)?.species]?.name ?? "a passenger")}: +${t.smiles} <i class="ned-smile"></i>${t.tips ? `, +${t.tips}¢ tip` : ""}${t.cost ? `, −${t.cost}¢ tolls` : ""}`);
       for (const id of st.won ?? []) lines.push(`Claimed ${lane(id)}`);
       for (const id of st.lost ?? []) lines.push(`Sorry: ${lane(id)} went to an earlier company (+1¢)`);
       if (st.kind === "recruit") lines.push(`Recruited ${(st.took?.length ?? 0) + (st.blind ?? 0)} passengers, +1¢`);
@@ -226,7 +227,7 @@ export function mount(root, ctx) {
       const c = mine();
       const win = view.winners.includes(view.me);
       return `<div class="ned-card ned-locked"><b class="ned-big">${win ? "You win!" : `${esc(view.winners.map(nameOf).join(" and "))} ${view.winners.length > 1 ? "win" : "wins"}`}</b>
-        <p>☺ ${c.smiles}${c.final ? ` (${c.final.credits} from ¢, ${c.final.grand} for clusters, −${c.final.penalty} for passengers left)` : ""}</p></div>`;
+        <p><i class="ned-smile"></i> ${c.smiles}${c.final ? ` (${c.final.credits} from ¢, ${c.final.grand} for clusters, −${c.final.penalty} for passengers left)` : ""}</p></div>`;
     }
     if (inline) return `<div class="ned-results">${lines.map((l) => `<p>${l}</p>`).join("")}</div>`;
     return `<h2 class="ned-h">Round ${view.last?.round ?? ""}</h2><div class="ned-card ned-results">${lines.map((l) => `<p>${l}</p>`).join("")}</div>`;

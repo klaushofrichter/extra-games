@@ -2,6 +2,8 @@
 
 Run a little passenger line in a friendly galaxy: claim space lanes, pick up alien passengers and fly them where they want to go. Most Smiles wins.
 
+![A chubby passenger liner full of waving aliens zooms through a pastel nebula](assets/cover.webp)
+
 ![A small star map: two companies' lanes, a passenger's trip from one star to another](assets/how-to-play.svg)
 
 ## In short
