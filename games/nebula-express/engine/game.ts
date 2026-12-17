@@ -100,9 +100,14 @@ export interface State {
   rounds: number;
   round: number;
   /** starter: the table chooses who goes first (E-128, as Copper Pipes' E-098); then the rounds' orders */
-  phase: "starter" | "orders" | "over";
+  /** drawing (E-133): a random pick is shown on the board (Copper Pipes' light show) before round 1 opens */
+  phase: "starter" | "drawing" | "orders" | "over";
   /** who goes first, while the table chooses: a player picked on the board, or null for a random draw at Start */
   starter: { pick: number | null };
+  /** who went first and how (E-133): the board's light show plays it from `seed`; null before Start */
+  draw: { seat: number; seed: number; random: boolean } | null;
+  /** the passenger card flung onto the board (E-133: one at a time), and whose it is */
+  shown: { seat: number; card: number } | null;
   toll: number;
   eventsOn: boolean;
   modulesOn: boolean;
@@ -276,6 +281,8 @@ export function setup(seatsIn: SeatIn[], settings: Settings, ctx: Ctx): State {
     beacon: 0,
     firstBeacon: order[0],
     starter: { pick: null },
+    draw: null,
+    shown: null,
     companies,
     owner: g.lanes.map(() => -1),
     cards,
@@ -311,27 +318,54 @@ export const PICK_MS = 24 * 60 * 60 * 1000;
 export const pickTimer = (seat: number) => `pick${seat}`;
 
 /** Start: the player picked on the board goes first, or one drawn now (the game's random numbers); round 1 opens. */
-export function begin(s0: State, ctx: Ctx, events: Ev2[]): State {
+/**
+ * How long the board's light show of a random pick runs (E-133, Copper Pipes' E-101): with people at the table the
+ * rules hold round 1 this long (the timer `go`), so no phone chooses before the show has ended on the board. The show
+ * (drawSteps in assets/shared.js) ends by 2.3 s; a test keeps it inside this.
+ */
+export const DRAW_SHOW_MS = 2600;
+
+/**
+ * Start: the player picked on the board goes first, or one drawn now (the game's random numbers). With `hold` (people
+ * pressed Start, or the table started itself) a random pick first plays on the board for DRAW_SHOW_MS (phase
+ * `drawing`); otherwise (AI players alone) round 1 opens at once and the board plays the show while the AI players
+ * wait for it (`whenIdle`).
+ */
+export function begin(s0: State, ctx: Ctx, events: Ev2[], hold = false): State {
   for (const x of s0.order) ctx.clearTimer?.(pickTimer(x));
   ctx.clearTimer?.("start");
   const pick = s0.starter.pick;
   const random = pick === null || !s0.companies[pick];
   const first = random ? s0.order[Math.floor(ctx.random() * s0.order.length)] : pick!;
+  // The show's sequence comes from this seed, so every board shows the same one, ending on `first`.
+  const seed = random ? 1 + Math.floor(ctx.random() * 2147483646) : 0;
   const s = clone(s0);
   s.beacon = s.order.indexOf(first);
   s.firstBeacon = first;
   s.starter = { pick: random ? null : pick };
-  events.push({ name: "started", data: { seat: first, random } });
+  s.draw = { seat: first, seed, random };
+  events.push({ name: "started", data: { seat: first, random, seed } });
+  if (hold && random) {
+    s.phase = "drawing";
+    ctx.setTimer?.("go", DRAW_SHOW_MS);
+    return s;
+  }
   return startRound(s, ctx, true);
 }
 
 /** The table's timers while it chooses: Start, and a plate tapped on the board (it picks that player; again, Random). */
 export function onStarterTimer(s: State, id: string, ctx: Ctx): Result {
+  // The show has played on the board: round 1 opens (E-133).
+  if (s.phase === "drawing") {
+    if (id !== "go") return { state: s };
+    const t = startRound(s, ctx, true);
+    return { state: t, events: [{ name: "round", data: { round: t.round, event: t.event, next: t.next } }] };
+  }
   if (s.phase !== "starter") return { state: s };
   if (id === "start") {
     const events: Ev2[] = [];
-    const t = begin(s, ctx, events);
-    events.push({ name: "round", data: { round: t.round, event: t.event, next: t.next } });
+    const t = begin(s, ctx, events, true);
+    if (t.phase === "orders") events.push({ name: "round", data: { round: t.round, event: t.event, next: t.next } });
     return { state: t, events };
   }
   const m = /^pick(\d+)$/.exec(id);
@@ -696,8 +730,10 @@ function finalScore(s: State) {
 export type Result = { state: State; events?: Ev2[] } | { reject: string };
 
 const CHOOSING = "Wait: the board chooses who goes first";
+const DRAWING = "Wait: the board is drawing who goes first";
 export function onLock(s: State, seat: number, payload: any, ctx: Ctx): Result {
   if (s.phase === "starter") return { reject: CHOOSING };
+  if (s.phase === "drawing") return { reject: DRAWING };
   if (s.phase !== "orders") return { reject: "Wait for the next round" };
   if (!(seat in s.companies)) return { reject: "You have no company in this game" };
   if (payload?.round !== s.round) return { reject: "That was for another round" };
@@ -723,6 +759,7 @@ export function onUnlock(s: State, seat: number, payload: any): Result {
 }
 export function onSelect(s: State, seat: number, payload: any): Result {
   if (s.phase === "starter") return { reject: CHOOSING };
+  if (s.phase === "drawing") return { reject: DRAWING };
   if (s.phase !== "orders") return { reject: "Wait for the next round" };
   if (!(seat in s.companies)) return { reject: "You have no company in this game" };
   const o = payload?.order ?? null;
@@ -789,8 +826,19 @@ export function onShow(s: State, seat: number, payload: any, now: number): Resul
   if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject: "Wait a moment before showing again" };
   const n = clone(s);
   n.lastPoint[seat] = now;
+  n.shown = { seat, card }; // one card on the board at a time: a new one replaces any (E-133)
   const c = s.cards[card];
   return { state: n, events: [{ name: "show", data: { seat, card, species: c.species, from: c.from, to: c.to, fare: c.fare, turn } }] };
+}
+/** Take your flung card off the board (E-133: a tap on its portrait on your phone): only the company that flung it. */
+export function onHide(s: State, seat: number, now: number): Result {
+  if (!(seat in s.companies)) return { reject: "You have no company in this game" };
+  if (s.shown?.seat !== seat) return { reject: "No card of yours is on the board" };
+  if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject: "Wait a moment" };
+  const n = clone(s);
+  n.lastPoint[seat] = now;
+  n.shown = null;
+  return { state: n, events: [{ name: "hide", data: { seat } }] };
 }
 
 export function onRoundTimer(s: State, ctx: Ctx): Result {
@@ -826,6 +874,8 @@ export function publicView(s: State) {
     last: s.last,
     prev: s.prev,
     starter: s.phase === "starter" ? s.starter : null,
+    draw: s.draw,
+    shown: s.shown,
     lanesLeft: s.owner.filter((o) => o < 0).length,
     wormLane: wormId(g),
     winners: s.winners,

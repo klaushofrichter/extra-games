@@ -199,5 +199,12 @@ svg.nm[data-detail] .nm-l.route { stroke-width: 7; }
 .ned-backrow em { font-style: normal; font-weight: 800; font-size: 15px; }
 .ned-backrow.on { background: #FFD0EC; border-width: 5px; }
 .ned-pair { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.ned-portrait[data-sling] { touch-action: none; cursor: grab; }
+/* E-133: the whole card is pushed to the board; your card on the board says so on its portrait and face. */
+.ned-infocard { cursor: grab; }
+.ned-infocard.ned-pulling { user-select: none; -webkit-user-select: none; cursor: grabbing; will-change: transform; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+button.ned-portrait { position: relative; padding: 0; font: inherit; cursor: pointer; display: block; }
+.ned-onboard { position: relative; overflow: visible; box-shadow: 0 0 0 4px #FFE45C, 0 0 16px 4px rgba(255, 228, 92, .7); }
+.ned-onboard img { opacity: .85; border-radius: 50%; }
+.ned-boardbadge { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); white-space: nowrap; padding: 3px 10px; border-radius: 999px; background: #FFE45C; border: 2px solid var(--ink); color: var(--ink); font: 800 13px system-ui, sans-serif; }
+.ned-face .ned-boardbadge { bottom: -7px; padding: 0 3px; font-size: 8px; border-width: 1px; }
 .ned-flinghint { text-align: center; }

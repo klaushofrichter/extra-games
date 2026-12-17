@@ -22,8 +22,9 @@ describe("Nebula Express AI players", () => {
 
   it("never peek: the same order whatever the others hold and however the deck lies", () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const { rt } = start(game, 4, {}, seed);
+      const { rt, clock } = start(game, 4, {}, seed);
       rt.skipTimer("start");
+      clock.advance(); // the board's light show (E-133)
       const s = rt.state as State;
       expect(s.phase).toBe("orders");
       for (const level of LEVEL_NAMES)
@@ -41,11 +42,14 @@ describe("Nebula Express AI players", () => {
     }
   });
 
-  it("answer nothing while the table chooses who goes first, once locked in, or between rounds", () => {
-    const { rt } = start(game, 2);
+  it("answer nothing while the table chooses who goes first or the board draws it, once locked in, or between rounds", () => {
+    const { rt, clock } = start(game, 2);
     expect((rt.state as State).phase).toBe("starter");
     expect(rt.aiIntent(0, () => 0.5)).toBeNull();
     rt.skipTimer("start");
+    expect((rt.state as State).phase).toBe("drawing");
+    expect(rt.aiIntent(0, () => 0.5)).toBeNull();
+    clock.advance();
     const m = rt.aiIntent(0, () => 0.5)!;
     expect(rt.submit(0, m, "ai").ok).toBe(true);
     expect(rt.aiIntent(0, () => 0.5)).toBeNull();

@@ -3111,3 +3111,47 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Checks:* the browser check reads the footer and the legend, taps the event cards (and waits for their light when
     they name stars), opens and closes a company's details with a double tap, and flings a passenger from Klaus's phone,
     drags it (it moves and turns) and pops it.
+- **E-133 · 2026-12-17 · Klaus** — **Nebula Express: the first pick's light show, and the whole card flung.** Klaus:
+  "when picking the first randomly, I would like to see the 'lightshow' just as Copper Pipes. It might be in this
+  game, but it's very very fast without effects"; "When flinging a card from the phone, the whole card should be on the
+  board, not only a small subset. The card on the board should be larger. When another card is pushed, the existing
+  should puff away. The whole card can be grabbed on the phone, not only the icon"; and "When the card is on the
+  board, and the player taps the icon, it should puff away on the board". *Implementation (Claude):*
+  - *The light show (Copper Pipes' E-098, E-101):* the rules still draw who goes first with `ctx.random()` when Start is
+    pressed on Random; they keep a seed for the show (from the same draw) and, with people at the table, hold the game
+    in a new phase `drawing` for `DRAW_SHOW_MS` (2.6 s, a timer `go`): round 1 starts after the show, so nobody orders
+    before it ends (orders and selections are refused meanwhile). The board plays `drawSteps` (shared.js, Copper Pipes'
+    sequence: a jump every 70 ms, slowing by ×1.28 after the first second, stopping by 2.3 s on the company drawn), the
+    same on every board from the seed: each plate lights in its player's colour with a soft tick (a 2.2 kHz ping, gain
+    0.15), the last one gets a yellow border, a sparkle and a three-note chime (G, B, E; gain 0.3); then the marker
+    lands on that plate. Reduced motion: only the plate drawn, fading in. AI players alone wait for the show through
+    the board's `whenIdle`. The phones show "Drawing who goes first…" meanwhile, then the round. A first company chosen
+    by a tap on its plate gets the sparkle, no show.
+  - *The whole card on the board:* 320 × 460 board pixels (the side panels are 220 wide): the portrait in the
+    passenger's colour, its name, the trip as one chip ("A → B"), the fare, its wish in full and the trip on a small map
+    of all the stars (both ends ringed, a dotted line between them). It lands in the open middle on the flinger's side,
+    clear of the side panels and the plates in every facing: south (960, 660), north (960, 420), east (1250, 540), west
+    (670, 540), turned by the plate and the fling as before.
+  - *One card at a time:* the rules keep the card on the board (`shown { seat, card }`, public; a new `show` replaces
+    it). When anyone flings another, the one there goes up in a puff: nine soft smoke clouds and twelve yellow sparkles
+    fly out over 0.9 s while the card swells and fades, with a soft pop (gain 0.21). A tap on the card on the board
+    pops it the same way, on that board only.
+  - *Grabbing the whole card:* the phone no longer uses the platform's `slingDeck` (it captures the finger on the
+    element at once, so the buttons on the card would stop working and the card would not scroll). Our own gesture on
+    the card sends the platform's live gestures the same way (`ctx.gesture`, D-189), so the board's `slingBoard` shows
+    the card coming off the phone's top and flies it in from there. The push starts only with a clear move up (16 px,
+    more up than sideways) once the card cannot scroll further down; the card's `touch-action` gives the browser every
+    move while the card can still scroll, only the move back up at its end, and none when it all fits. Let go with 35 %
+    out, pushed a quarter of the screen up (a tall card), or flicked up (0.8 px/ms), and it is shown; otherwise it settles back. Taps on the card's buttons, chips and
+    faces work as before, and the click after a push does nothing.
+  - *Taking it back:* while your card is on the board, its portrait on your card and its face in your list wear a
+    yellow ring and a badge, "On the board · tap to take back" (on the small face "board"); a tap there sends the quiet
+    intent `hide` and the card on the board puffs away; it opens nothing. Only the company that flung the card may take
+    it back (others push their own over it), within the same 3 s limit as pointing and showing; tested. Without a card
+    on the board the portrait and the face open the card as before. A Spaceport passenger flung by you shows the badge
+    on its card's portrait too.
+  - *Checks:* the browser check screenshots the light show mid-way and waits for it (the phone waits too), scrolls
+    Jo's tall card with a finger (no fling), steps to the next passenger with the arrow, pushes the card from its text
+    and checks the whole card on the board (portrait, trip, wish, map; at least 300 px; clear of the panels), pushes
+    Klaus's over it (a puff, one card), takes it back from the badge, and pushes one from the picture, drags and pops
+    it.

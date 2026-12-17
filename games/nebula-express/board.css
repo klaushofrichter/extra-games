@@ -194,16 +194,28 @@ body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url(
 .ne-evtap .arch.light { stroke: #fff; stroke-dasharray: 18 22; animation: ne-shimmer .5s linear infinite; }
 @keyframes ne-shimmer { to { stroke-dashoffset: -40; } }
 /* A passenger flung onto the board. */
-.ne-shown { width: 150px; height: 210px; box-sizing: border-box; border-radius: 16px; border: 4px solid #1F1A3D; background: #FFF6E0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 8px; font: 15px system-ui, sans-serif; line-height: 1.15; color: #1F1A3D; text-align: center; box-shadow: 0 10px 24px rgba(0, 0, 0, .45); }
-.ne-shown img { width: 92px; height: 92px; border-radius: 50%; border: 3px solid #1F1A3D; object-fit: cover; background: #FFF6E0; }
-.ne-shown b { font-size: 16px; }
-.ne-shown span { font-weight: 800; }
-.ne-shown em { font-style: normal; font-weight: 800; }
-.ne-shown small { font: 800 11px system-ui, sans-serif; text-transform: uppercase; color: #5A5480; }
+.ne-shown { width: 320px; height: 460px; box-sizing: border-box; border-radius: 26px; border: 5px solid #1F1A3D; background: #FFF6E0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 14px 12px; font: 18px system-ui, sans-serif; line-height: 1.15; color: #1F1A3D; text-align: center; box-shadow: 0 14px 32px rgba(0, 0, 0, .5); overflow: hidden; }
+.ne-shownpic { width: 132px; height: 132px; flex: none; border-radius: 50%; border: 4px solid #1F1A3D; background: var(--c); overflow: hidden; }
+.ne-shownpic img { width: 100%; height: 100%; object-fit: cover; display: block; background: #FFF6E0; }
+.ne-shown > b { font-size: 26px; }
+.ne-showntrip { display: flex; align-items: center; gap: 10px; }
+.ne-showntrip span { font-weight: 800; padding: 3px 12px; border-radius: 999px; background: #E9E3FF; border: 2px solid #1F1A3D; white-space: nowrap; }
+.ne-showntrip em { font-style: normal; font-weight: 900; font-size: 22px; white-space: nowrap; }
+.ne-shownwish { margin: 0; font: 700 16px/1.2 system-ui, sans-serif; color: #3B3566; }
+.ne-shownmap { width: 100%; flex: 1; min-height: 0; border-radius: 14px; background: #2A2160; }
+.ne-shownmap .l line { stroke: rgba(255, 255, 255, .25); stroke-width: 5; }
+.ne-shownmap .s circle { fill: rgba(255, 255, 255, .7); }
+.ne-shownmap .trip { stroke: var(--c); stroke-width: 14; stroke-linecap: round; stroke-dasharray: 1 26; }
+.ne-shownmap .end { fill: none; stroke: var(--c); stroke-width: 10; }
 .ne-shown.back { background: #3B2C85; justify-content: center; }
-.ne-shown.back .ne-smile { width: 64px; height: 64px; }
-.ne-shownwrap { position: absolute; z-index: 25; touch-action: none; cursor: grab; transition: opacity .2s; }
-.ne-shownwrap.popping { opacity: 0; transform-origin: center; }
+.ne-shown.back .ne-smile { width: 120px; height: 120px; }
+.ne-shownwrap { position: absolute; z-index: 25; touch-action: none; cursor: grab; transition: opacity .3s, scale .3s; }
+.ne-shownwrap.popping { opacity: 0; scale: 1.25; }
+.ne-puff { position: absolute; z-index: 27; width: 0; height: 0; pointer-events: none; }
+.ne-puff .smoke { position: absolute; left: -70px; top: -70px; width: 140px; height: 140px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .85), rgba(220, 210, 255, .35) 55%, transparent 72%); animation: ne-smoke .9s var(--d) ease-out both; }
+.ne-puff .spark { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; background: #FFE45C; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: ne-spark .8s var(--d) ease-out both; }
+@keyframes ne-smoke { from { transform: translate(0, 0) scale(.5); opacity: .9; } to { transform: translate(var(--dx), var(--dy)) scale(1.6); opacity: 0; } }
+@keyframes ne-spark { from { transform: translate(0, 0) scale(.4) rotate(0); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(180deg); opacity: 0; } }
 /* A company's details in the middle of the board. */
 .ne-details { position: absolute; left: 960px; top: 540px; width: 560px; height: 560px; z-index: 26; box-sizing: border-box; padding: 22px 26px; border-radius: 28px; background: #FFF6E0; border: 6px solid var(--c); box-shadow: 0 18px 48px rgba(0, 0, 0, .55); font: 18px system-ui, sans-serif; line-height: 1.25; color: #1F1A3D; display: flex; flex-direction: column; gap: 10px; cursor: pointer; overflow: hidden; }
 .ne-dhead { display: flex; align-items: center; gap: 12px; border-left: 10px solid var(--c); padding-left: 10px; }
@@ -219,3 +231,10 @@ body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url(
 .ne-dhint { margin: 0; text-align: center; color: #5A5480; font-size: 14px; }
 .ne-root .kit-plate.ne-detailed { opacity: .35; }
 @media (prefers-reduced-motion: reduce) { .ne-evtap circle, .ne-evtap .lane, .ne-evtap .haze, .ne-evtap .arch.light { animation: none; } }
+
+/* E-133: the light show of a random first pick (as Copper Pipes' E-098): the plate lit in its player's colour. */
+.ne-root .kit-plates > .kit-plate.ne-lit { box-shadow: 0 0 0 6px var(--seat), 0 0 46px var(--seat), 0 0 90px var(--seat); filter: brightness(1.2); transition: none; }
+.ne-root .kit-plates > .kit-plate.ne-chosen { border: 6px solid #FFE45C; animation: ne-chosen .9s ease-out; }
+@keyframes ne-chosen { from { filter: brightness(1.9); } }
+@media (prefers-reduced-motion: reduce) { .ne-root .kit-plates > .kit-plate.ne-chosen { animation: ne-fadein .4s ease-out; } }
+@keyframes ne-fadein { from { opacity: .3; } }

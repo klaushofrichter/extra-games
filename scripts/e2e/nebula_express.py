@@ -29,6 +29,10 @@ Checks on the way:
     a passenger's window steps through its list (a swipe below the map, the arrows, wrapping round), also the
     Spaceport's; Recruit locks in only with a pick; booked out, the Recruit tile is Pass: +1¢, and no screen speaks of
     the phone or a hand; the last round's card on the phone and the board's round log (in every facing);
+  - after his fourth game (E-133): the whole passenger card is pushed off the phone (a finger scrolls a tall card;
+    its arrows still work) and shows in full on the board, clear of the panels; a second card puffs the first away;
+    the badge on the flinger's passenger takes it back; at eight players a random first pick runs the light show
+    (screenshot mid-show) and the phone waits for it;
   - Lock in, then Change my order before the reveal: the board's badge goes back to Choosing…, and locking in again
     works; when everyone is in, the round is revealed and carried out;
   - the board turns to all four edges (the map stays, star names turn to the reader);
@@ -160,7 +164,7 @@ def info_check(d, face):
     d.wait_for_selector(".ned-info", state="hidden")
 
 
-def board_taps(board, k):
+def board_taps(board, k, j):
     """E-129 on the board: the Spaceport's footer, the rings' legend, event cards, a plate's details (double tap), and a
     passenger flung from Klaus's phone (glides in, turns when dragged, pops on a tap)."""
     foot = board.locator(".ne-deck").inner_text()
@@ -184,21 +188,101 @@ def board_taps(board, k):
     keep(board, "board-details")
     board.locator(".ne-details").click()
     wait(lambda: board.locator(".ne-details").count() == 0, 5, "the details closing")
-    # Fling the first passenger's card from Klaus's phone: up and off the top.
+    fling_check(board, k, j)
+
+
+def touch(d, points, gap=0.016):
+    """A finger on a phone (Chromium's touch input: the browser scrolls as on a phone, touch-action and all)."""
+    cdp = d.context.new_cdp_session(d)
+    (x, y), rest = points[0], points[1:]
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for x, y in rest:
+        time.sleep(gap)
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y}]})
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    cdp.detach()
+
+
+def push_up(d, x, y, steps=8, sideways=4):
+    """Push a card up and off the top of the phone, quickly."""
+    touch(d, [(x + i * sideways, y - i * (y + 150) / steps) for i in range(steps + 1)])
+
+
+def info_end(d):
+    """Scroll a passenger's card to its end, as a finger would before pushing it."""
+    d.evaluate("() => { const o = document.querySelector('.ned-info'); o.scrollTop = o.scrollHeight; o.dispatchEvent(new Event('scroll')); }")
+    time.sleep(0.2)
+
+
+def fling_check(board, k, j):
+    """E-133: the whole passenger card is pushed off the phone (not only its picture) and shows in full on the board;
+    a tap on the card's buttons still works and the card still scrolls; a second card puffs the first away; the
+    passenger's portrait on the flinger's phone says it is on the board, and a tap there takes it back."""
+    # Jo's small phone: the card is taller than the screen. A finger moving up scrolls it; nothing is flung.
+    j.locator(".ned-main .ned-pass .ned-face").first.click()
+    j.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
+    o = j.locator(".ned-info")
+    assert o.evaluate("e => e.scrollHeight > e.clientHeight + 20"), "Jo's card is taller than the phone"
+    assert j.locator(".ned-infocard").evaluate("e => e.style.touchAction") == "pan-y"
+    bb = j.locator(".ned-info .ned-looks").bounding_box()
+    x, y = bb["x"] + bb["width"] / 2, bb["y"] + 20
+    touch(j, [(x, y - i * 30) for i in range(8)], gap=0.03)
+    time.sleep(0.5)
+    assert o.evaluate("e => e.scrollTop") > 40, "the card scrolled"
+    assert j.locator(".ned-info:not([hidden])").count() == 1 and board.locator(".ne-shownwrap").count() == 0, "a scroll is no fling"
+    # A tap on the card's arrows still steps to the next passenger.
+    name = j.locator(".ned-info .ned-title").inner_text()
+    j.locator(".ned-info .ned-pstep[data-pstep='1']").click()
+    wait(lambda: j.locator(".ned-info .ned-title").inner_text() != name, 3, "the next passenger")
+    # At the end, the move up is the card's: pushed off the top from its text, not its picture.
+    info_end(j)
+    assert j.locator(".ned-infocard").evaluate("e => e.style.touchAction") == "pan-up"
+    bb = j.locator(".ned-info .ned-kinds").bounding_box()
+    push_up(j, bb["x"] + bb["width"] / 2, bb["y"] + 10)
+    board.wait_for_selector(".ne-shownwrap", timeout=6000)
+    j.wait_for_selector(".ned-info", state="hidden")
+    time.sleep(0.6)
+    card = board.locator(".ne-shownwrap")
+    assert card.locator(".ne-shownpic img").count() == 1 and card.locator(".ne-showntrip span").inner_text().count("→") == 1
+    assert card.locator(".ne-shownwish").inner_text().strip() and card.locator("svg.ne-shownmap .end").count() == 2, "the whole card"
+    cb = card.bounding_box()
+    assert cb["width"] >= 300 and cb["height"] >= 300, f"a big card: {cb}"
+    for sel in (".ne-left", ".ne-right"):
+        pb = board.locator(sel).bounding_box()
+        assert cb["x"] >= pb["x"] + pb["width"] or cb["x"] + cb["width"] <= pb["x"], f"the card clear of {sel}"
+    keep(board, "fling-board")
+    # Klaus flings his: Jo's puffs away (smoke and sparkles), Klaus's lands; one card on the board.
+    k.locator(".ned-main .ned-pass .ned-face").first.click()
+    k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
+    info_end(k)
+    bb = k.locator(".ned-info .ned-wish").bounding_box()
+    push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + 10)
+    board.wait_for_selector(".ne-puff", state="attached", timeout=6000)
+    time.sleep(0.15)
+    keep(board, "fling-puff")
+    wait(lambda: board.locator(".ne-shownwrap:not(.popping)").count() == 1 and board.locator(".ne-shownwrap").count() == 1, 6, "Klaus's card alone on the board")
+    assert board.locator(".ne-shownwrap").get_attribute("data-seat") != None
+    # Klaus's phone: the passenger's face says it is on the board; a tap takes it back (after the 3 s between taps).
+    k.wait_for_selector(".ned-main .ned-face.ned-onboard")
+    assert k.locator(".ned-main .ned-face.ned-onboard").count() == 1
+    k.locator(".ned-main .ned-face.ned-onboard").scroll_into_view_if_needed()
+    keep(k, "fling-badge")
+    time.sleep(3.1)
+    k.locator(".ned-main .ned-face.ned-onboard").click()
+    board.wait_for_selector(".ne-puff", state="attached", timeout=4000)
+    wait(lambda: board.locator(".ne-shownwrap").count() == 0, 4, "the card taken back")
+    wait(lambda: k.locator(".ned-onboard").count() == 0, 4, "the badge gone")
+    assert k.locator(".ned-info:not([hidden])").count() == 0, "taking back opens no card"
+    # Without a card on the board the face opens the card again; push it from its picture, then drag and tap it on the board.
     time.sleep(3.1)
     k.locator(".ned-main .ned-pass .ned-face").first.click()
-    k.wait_for_selector(".ned-info:not([hidden]) .ned-portrait[data-sling]")
-    b = k.locator(".ned-info .ned-portrait").bounding_box()
-    x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
-    k.mouse.move(x, y)
-    k.mouse.down()
-    for i in range(1, 7):
-        k.mouse.move(x + i * 6, y - i * (y - 4) / 6)
-        time.sleep(0.016)
-    k.mouse.up()
+    k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
+    keep(k, "fling-phone")
+    info_end(k)
+    bb = k.locator(".ned-info .ned-portrait").bounding_box()
+    push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2, sideways=10)
     board.wait_for_selector(".ne-shownwrap", timeout=6000)
-    time.sleep(0.3)
-    keep(board, "board-fling")
+    time.sleep(0.6)
     card = board.locator(".ne-shownwrap")
     before = card.get_attribute("style")
     cb = card.bounding_box()
@@ -492,7 +576,7 @@ def main():
             board.wait_for_selector(".ne-net circle", timeout=3000)
             wait(lambda: board.locator(".ne-net").count() == 0, 5, "the plate's network fading")
             time.sleep(0.4)
-            board_taps(board, k)
+            board_taps(board, k, decks[1])
 
             # Lock in, then Change: the badge goes back to Choosing…, and locking in again works.
             k.locator(".ned-tile.t-recruit").click()
@@ -664,8 +748,18 @@ def eight():
             t8.start_game(board, "nebula-express", [d], {"length": "long", "map": "spiral"})  # long: rounds enough for the routes
             board.wait_for_selector(".ne-start")
             board.locator(".ne-start").click()  # Random: the table draws who goes first
-            d.wait_for_selector(".ned-tile")
+            # The light show (E-133): the plates light up in turn, slowing down; the phones wait until it ends on the pick.
+            board.wait_for_selector(".kit-plate.ne-lit", timeout=5000)
+            time.sleep(0.5)
+            t8.shot(board, "first-show")
+            if SHOTS:
+                shutil.copy(os.path.join(OUT, "nebula-express-8-first-show.png"), os.path.join(SHOTS, f"{PREFIX}first-show.png"))
+            assert board.locator(".ne-firstmark").count() == 0, "no marker during the show"
+            assert d.locator(".ned-tile").count() == 0 and "Drawing who goes first" in d.locator(".ned-main").inner_text(), "the phone waits for the show"
+            board.wait_for_selector(".kit-plate.ne-chosen", timeout=5000)
+            d.wait_for_selector(".ned-tile", timeout=8000)
             wait(lambda: board.locator(".ne-firstmark").count() == 1, 10, "the first company's marker")
+            assert board.locator(".kit-plate.ne-chosen .ne-firstmark").count() == 1 or board.locator(".kit-plate.ne-chosen").count() == 0, "the marker on the picked plate"
             board.wait_for_selector(".ne-root .kit-plate")
             assert board.locator(".ne-root .kit-plate").count() == 8, "eight plates"
             assert board.locator(".ne-star").count() == 41, "the Pinwheel Spiral's 41 stars"
