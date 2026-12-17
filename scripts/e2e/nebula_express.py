@@ -106,7 +106,11 @@ def zoom_check(d, sel, name, at=None):
     assert d.locator(sel + " .nm-n").count() > named, f"{name}: the detail names every star"
     keep(d, f"phone-zoom-{name}")
     time.sleep(0.4)  # not a double tap with the last one
+    # A single tap in the detail only selects (E-129): the detail stays; a double tap zooms back out.
     d.locator(sel).click(position={"x": 60, "y": 60})
+    time.sleep(0.5)
+    assert d.locator(sel + "[data-detail]").count() == 1, f"{name}: a single tap zoomed out"
+    d.locator(sel).dblclick(position={"x": 60, "y": 60})
     d.wait_for_selector(sel + ":not([data-detail])")
     time.sleep(0.6)
     back = [float(x) for x in d.locator(sel).get_attribute("viewBox").split()]
@@ -137,7 +141,7 @@ def drag_check(d, sel, name):
         assert now == scroll, f"{name}: the page scrolled under the window ({scroll} → {now})"
     keep(d, f"phone-drag-{name}")
     time.sleep(0.4)
-    d.locator(sel).click(position={"x": 60, "y": 60})
+    d.locator(sel).dblclick(position={"x": 60, "y": 60})
     d.wait_for_selector(sel + ":not([data-detail])")
     time.sleep(0.6)
 
@@ -151,8 +155,63 @@ def info_check(d, face):
     assert len(d.locator(".ned-info .ned-wishtext").inner_text()) > 30, "the wish explained"
     assert d.locator(".ned-info .ned-kinds svg").count() == 4, "the four star kinds"
     keep(d, "phone-info")
+    assert "Just for fun" not in d.locator(".ned-info").inner_text()
     d.locator(".ned-info [data-infoclose]").click()
     d.wait_for_selector(".ned-info", state="hidden")
+
+
+def board_taps(board, k):
+    """E-129 on the board: the Spaceport's footer, the rings' legend, event cards, a plate's details (double tap), and a
+    passenger flung from Klaus's phone (glides in, turns when dragged, pops on a tap)."""
+    foot = board.locator(".ne-deck").inner_text()
+    assert "Deck" not in foot and "passengers" in foot and "free lanes" in foot and len(board.locator(".ne-deck span").all()) == 2, foot
+    assert board.locator(".ne-legend svg").count() == 3, "the rings' legend"
+    for which in ("now", "next"):
+        card = board.locator(f".ne-left [data-ev='{which}']")
+        title = card.locator("b").inner_text()
+        card.click()
+        if any(w in title for w in ("Comet", "Festival", "Nebula", "Wormhole")):
+            board.wait_for_selector(".ne-evtap", timeout=2000)
+            keep(board, "board-event-tap")
+            wait(lambda: board.locator(".ne-evtap").count() == 0, 5, "the event's stars fading")
+    # A double tap on Jo's plate: the company's details in the middle; a tap closes them.
+    plate = board.locator(".ne-root .kit-plates > .kit-plate", has_text="Jo").first
+    plate.dblclick()
+    board.wait_for_selector(".ne-details", timeout=3000)
+    time.sleep(1.1)
+    text = board.locator(".ne-details").text_content()
+    assert "Jo" in text and "Smiles" in text and "Home" in text and "Modules" in text, text
+    keep(board, "board-details")
+    board.locator(".ne-details").click()
+    wait(lambda: board.locator(".ne-details").count() == 0, 5, "the details closing")
+    # Fling the first passenger's card from Klaus's phone: up and off the top.
+    time.sleep(3.1)
+    k.locator(".ned-main .ned-pass .ned-face").first.click()
+    k.wait_for_selector(".ned-info:not([hidden]) .ned-portrait[data-sling]")
+    b = k.locator(".ned-info .ned-portrait").bounding_box()
+    x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    k.mouse.move(x, y)
+    k.mouse.down()
+    for i in range(1, 7):
+        k.mouse.move(x + i * 6, y - i * (y - 4) / 6)
+        time.sleep(0.016)
+    k.mouse.up()
+    board.wait_for_selector(".ne-shownwrap", timeout=6000)
+    time.sleep(0.3)
+    keep(board, "board-fling")
+    card = board.locator(".ne-shownwrap")
+    before = card.get_attribute("style")
+    cb = card.bounding_box()
+    board.mouse.move(cb["x"] + cb["width"] / 2, cb["y"] + cb["height"] / 2)
+    board.mouse.down()
+    board.mouse.move(cb["x"] + cb["width"] / 2 - 200, cb["y"] + cb["height"] / 2 - 40, steps=8)
+    board.mouse.up()
+    assert card.get_attribute("style") != before, "the drag moved and turned the card"
+    keep(board, "board-fling-dragged")
+    card.click()
+    wait(lambda: board.locator(".ne-shownwrap").count() == 0, 3, "the card popping")
+    if k.locator(".ned-info:not([hidden])").count():
+        k.locator(".ned-info [data-infoclose]").click()
 
 
 def carousel_check(d):
@@ -344,7 +403,12 @@ def main():
 
             # Finding a star: the phone's own map, private; then pointing at it on the board.
             k = decks[0]
-            k.locator(".ned-pass .ned-star").first.click()
+            # A passenger's trip is one chip, "A → B", never broken over two lines (E-129); it opens the trip window.
+            chip = k.locator(".ned-main .ned-pass .ned-pair").first
+            assert "→" in chip.inner_text() and chip.evaluate("e => e.getClientRects().length") == 1, "one chip, one line"
+            chip.click()
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
+            k.locator(".ned-sheet .ned-legend .ned-star").first.click()
             k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse")
             keep(k, "phone-star")
             # The detail of the star's map: a double tap, and a tap back (E-126).
@@ -365,6 +429,17 @@ def main():
             k.locator(".ned-close").click()
             # A tap on a passenger card: its trip, START and END told apart; pointing shows both on the board (E-126).
             time.sleep(3.2)  # pointing again only after 3 s
+            # Scrolled down to the last passenger, a window opened and closed keeps the page where it was (E-129).
+            last = k.locator(".ned-main .ned-pass .ned-trait").last
+            last.scroll_into_view_if_needed()
+            where = lambda: k.evaluate("() => [...document.querySelectorAll('*'), document.scrollingElement].map(e => e.scrollTop).reduce((a, b) => a + b, 0)")
+            before = where()
+            assert before > 0, "the page scrolled down"
+            last.click()
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
+            k.locator(".ned-close").click()
+            time.sleep(0.3)
+            assert where() == before, f"closing the window scrolled the page ({before} → {where()})"
             k.locator(".ned-main .ned-pass .ned-trait").first.click()
             k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
             assert k.locator(".ned-sheet .nm-tag.end").count() == 1 and k.locator(".ned-sheet .nm-pulse.start").count() == 1 and k.locator(".ned-sheet .nm-pulse.end").count() == 1, "start and end told apart"
@@ -416,6 +491,8 @@ def main():
             board.locator(".ne-root .kit-plates > .kit-plate", has_text="Jo").first.click()
             board.wait_for_selector(".ne-net circle", timeout=3000)
             wait(lambda: board.locator(".ne-net").count() == 0, 5, "the plate's network fading")
+            time.sleep(0.4)
+            board_taps(board, k)
 
             # Lock in, then Change: the badge goes back to Choosing…, and locking in again works.
             k.locator(".ned-tile.t-recruit").click()
@@ -434,6 +511,12 @@ def main():
             keep(k, "phone-recruit-trip")
             k.locator(".ned-close").click()
             info_check(k, k.locator(".ned-main .ned-portcard .ned-face").nth(2))
+            # Sending back first (E-129): a toggle on each of Klaus's passengers; it makes room, and comes off again.
+            assert k.locator(".ned-backrow").count() == 3, "Klaus's passengers to send back"
+            k.locator(".ned-backrow").first.click()
+            assert "Sending back" in k.locator(".ned-backrow").first.inner_text() and "(1 of 3)" in k.locator(".ned-main").inner_text()
+            keep(k, "phone-send-back")
+            k.locator(".ned-backrow").first.click()
             k.locator(".ned-port.deck").click()  # and one from the deck: Klaus is booked out next round
             assert k.locator(".ned-lock").is_enabled()
             check(k, "Klaus recruiting")
@@ -499,6 +582,13 @@ def main():
             k.locator(".ned-tile.t-pass").click()
             assert "Booked out (5 of 5 passengers)" in k.locator(".ned-main").inner_text()
             keep(k, "phone-pass")
+            # Booked out, Klaus may still send some back and recruit (E-129).
+            k.locator(".ned-main .ned-linkbtn[data-screen='recruit']").click()
+            assert not k.locator(".ned-lock").is_enabled() and "take 0" in k.locator(".ned-h").inner_text()
+            k.locator(".ned-backrow").first.click()
+            assert "take 1" in k.locator(".ned-h").inner_text(), k.locator(".ned-h").inner_text()
+            k.locator(".ned-port.deck").click()
+            assert k.locator(".ned-lock").is_enabled()
             k.locator(".ned-back").click()
 
             # The board turned to every edge: the map stays, names turn.

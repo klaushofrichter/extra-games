@@ -15,7 +15,12 @@
 // Pipes' E-098), a marker on the first company's plate moves one seat clockwise every round; the orders are shown by
 // kind (Fly, Recruit and Pass, Build, Refit); the left panel keeps a log of the last two rounds; a company's network
 // lights up when its player taps the phone's banner, or anyone taps its plate here.
+// E-129: taps on the event cards (the wormhole's arch with a drain, a star or a lane or a cluster lit) and on passengers'
+// faces (plates, log) light their stars; a legend for the rings; a cheerful "aah" when a passenger arrives; a passenger
+// flung from a phone (the platform's sling) glides onto the board, can be dragged (it turns to read along the drag) and
+// popped with a tap; a double tap on a plate opens that company's details in the middle of the board.
 import { esc, playerColor, seatPlates, useStyles } from "/shared/board-kit.js";
+import { slingBoard } from "/shared/sling.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
 import { describeEvent, eventStars, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ID, SPECIES_INFO, starLabel } from "/games/nebula-express/assets/shared.js";
 import { cue, hum, loadSounds, voice } from "/games/nebula-express/assets/sounds.js";
@@ -27,6 +32,14 @@ const POINT_MS = 4000;
 const SPOT_MS = 2000;
 /** How long a company's network lights up (a banner tap on the phone, a plate tap here; Klaus, E-128). */
 const NET_MS = 1200;
+/** How long an event card's or a passenger's stars light up after a tap on the board (Klaus, E-129). */
+const TAP_LIGHT_MS = 2000;
+/** Two taps this close in time (ms) and place (px) are a double tap (Copper Pipes' E-103): a plate's details. */
+const DOUBLE_TAP_MS = 300, DOUBLE_TAP_PX = 30;
+/** How long a company's details take to open from its plate, and to close back into it. */
+const DETAILS_MS = 900;
+/** A passenger card flung from a phone (E-129): its size on the board, and how far from the flinger's edge it lands. */
+const SHOWN = { w: 150, h: 210, ns: 270, ew: 480 };
 /** The Donut Ring's outer swirl in its background picture: a disc about the middle (E-127), turned on its own. */
 const SWIRL = { ring: 262 };
 const LANE_MS = 380;
@@ -192,16 +205,17 @@ export function mount(root, ctx) {
           ${info.boardControl ? `<button type="button" class="ne-start">Start</button>` : `<p>The table starts the game.</p>`}
           <p class="ne-small">After that the first company's marker moves one seat clockwise every round.</p></div>`
         : `<h2>Round ${view.round} of ${view.rounds}</h2>
-      <div class="ne-ev now">${evPic(view.event.kind)}<small>Now</small><b>${esc(ev.title)}</b><span>${esc(ev.text)}</span></div>
-      <div class="ne-ev next">${evPic(view.next.kind)}<small>Next round</small><b>${esc(nx.title)}</b><span>${esc(nx.text)}</span></div>
-      <div class="ne-first" style="--c:${color(first)}"><i class="ne-firsticon"></i> <b>${esc(nameOf(first))}</b> goes first<span>then clockwise · Fly, Recruit, Build, Refit</span></div>
+      <div class="ne-ev now" data-ev="now">${evPic(view.event.kind)}<small>Now</small><b>${esc(ev.title)}</b><span>${esc(ev.text)}</span></div>
+      <div class="ne-ev next" data-ev="next">${evPic(view.next.kind)}<small>Next round</small><b>${esc(nx.title)}</b><span>${esc(nx.text)}</span></div>
+      <p class="ne-legend"><svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="now"/></svg>this round's event <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="next"/></svg>next round's <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="home"/></svg>a home</p>
+      <div class="ne-first" style="--c:${color(first)}"><i class="ne-firsticon"></i> <b>${esc(nameOf(first))}</b> goes first${view.round === 2 ? " again" : ""}<span>then clockwise · Fly, Recruit, Build, Refit</span></div>
       <div class="ne-log">${logHTML()}</div>
       <div class="ne-caption">${captionText()}</div>`;
     panelBox($(".ne-left"), wide, left);
     const cards = view.port
       .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starLabel(m, c.from))} → ${esc(starLabel(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : `<div class="ne-card empty">—</div>`))
       .join("");
-    panelBox($(".ne-right"), wide, `<h2>Spaceport</h2><div class="ne-cards">${cards}</div><p class="ne-deck">Deck: ${view.deck} passengers · ${view.lanesLeft} free lanes</p>`);
+    panelBox($(".ne-right"), wide, `<h2>Spaceport</h2><div class="ne-cards">${cards}</div><p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span></p>`);
   }
 
   /**
@@ -225,7 +239,11 @@ export function mount(root, ctx) {
         const line = (t) => lines.push(`<li style="--c:${color(st.seat)}">${who} ${t}</li>`);
         if (st.kind === "fly") {
           if (!st.trips?.length) line("flew nobody");
-          for (const t of st.trips ?? []) line(`flew ${esc(SPECIES_INFO[speciesOf(st.seat, t.card)]?.name ?? "a passenger")} +${t.smiles} <i class="ne-smile"></i>`);
+          for (const t of st.trips ?? []) {
+            const d = view.companies.find((c) => c.seat === st.seat)?.delivered.find((x) => x.id === t.card);
+            const pic = d && want(`alien-${SPECIES_ID[d.species]}.webp`);
+            line(`flew ${pic ? `<img class="ne-logface" src="${pic}" alt="" data-trip="${d.from},${d.to},${d.species}">` : ""}${esc(SPECIES_INFO[speciesOf(st.seat, t.card)]?.name ?? "a passenger")} +${t.smiles} <i class="ne-smile"></i>`);
+          }
         } else if (st.kind === "recruit") line(`recruited ${(st.took?.length ?? 0) + (st.blind ?? 0)}`);
         else if (st.kind === "pass") line("passed +1¢");
         else if (st.kind === "build") {
@@ -259,7 +277,7 @@ export function mount(root, ctx) {
     const marker = firstSeat === seat ? `<i class="ne-firstmark" title="Goes first"></i>` : "";
     const dock = c.delivered.slice(-8).map((d) => {
       const pic = want(`alien-${SPECIES_ID[d.species]}.webp`);
-      return pic ? `<img src="${pic}" alt="">` : `<i style="--c:${SPECIES_INFO[d.species].tint}"></i>`;
+      return pic ? `<img src="${pic}" alt="" data-trip="${d.from},${d.to},${d.species}">` : `<i style="--c:${SPECIES_INFO[d.species].tint}" data-trip="${d.from},${d.to},${d.species}"></i>`;
     });
     return `${badge}${marker}<span class="ne-stat smiles"><i class="ne-smile"></i> ${c.smiles}</span> <span class="ne-stat"><i class="ne-coinicon"></i> ${c.credits}</span> <span class="ne-stat"><i class="ne-ticket"></i> ${c.hand}</span>${c.modules.map((mo) => `<i class="ne-mod" style="--m:url(${want(`module-${mo}.webp`) ?? ""})" title="${esc(MODULE_INFO[mo]?.name ?? "")}"></i>`).join("")}<span class="ne-dock">${dock.join("")}${c.delivered.length > 8 ? `<em>+${c.delivered.length - 8}</em>` : ""}</span>`;
   }
@@ -354,7 +372,7 @@ export function mount(root, ctx) {
     });
     await ship.animate(frames, { duration: dur, easing: "ease-in-out", fill: "forwards" }).finished.catch(() => {});
     const end = pts[pts.length - 1];
-    cue(info, "dock");
+    cue(info, "smile"); // a happy "aah" (Klaus, E-129)
     voice(info, card.species, view.round * 31 + k);
     sparkle(end, step.seat);
     pop(end, `+${t.smiles} ☺`, step.seat);
@@ -515,8 +533,8 @@ export function mount(root, ctx) {
    * airport chime, for 2 s. Only this board shows it; nothing is sent.
    */
   let spotted = null;
-  function spot(i) {
-    const c = view?.port?.[i];
+  function spot(i, given = null, sound = "chime") {
+    const c = given ?? view?.port?.[i];
     if (!c) return;
     const m = MAPS[view.map];
     const A = m.stars[c.from], B = m.stars[c.to];
@@ -533,7 +551,7 @@ export function mount(root, ctx) {
     $(".ne-fx").appendChild(g);
     spotted = g;
     $(`.ne-right .ne-card[data-port="${i}"]`)?.classList.add("spotted");
-    cue(info, "chime");
+    cue(info, sound);
     setTimeout(() => {
       g.remove();
       if (spotted === g) spotted = null;
@@ -580,12 +598,204 @@ export function mount(root, ctx) {
       if (seat !== undefined && seat !== null) (cue(info, "ready"), ctx.skipTimer?.(`pick${seat}`));
       return;
     }
+    if (details) return void closeDetails();
     const card = e.target.closest(".ne-right .ne-card[data-port]");
     if (card) return spot(Number(card.dataset.port));
+    // A passenger's face on a plate or in the log: its trip's start and end (E-129).
+    const face = e.target.closest("[data-trip]");
+    if (face) {
+      const [from, to, species] = face.dataset.trip.split(",").map(Number);
+      return spot(-1, { from, to, species }, "smile");
+    }
+    const evCard = e.target.closest("[data-ev]");
+    if (evCard) return eventTap(evCard.dataset.ev === "now" ? view.event : view.next);
     const plate = e.target.closest(".kit-plates > .kit-plate");
     const seat = plate && plateSeat(plate);
-    if (seat !== undefined && seat !== null) network(seat);
+    if (seat === undefined || seat === null) return;
+    // A single tap lights the network at once; a second within 300 ms and 30 px opens the company's details.
+    const t = performance.now();
+    if (lastPlateTap && lastPlateTap.seat === seat && t - lastPlateTap.t <= DOUBLE_TAP_MS && Math.hypot(e.clientX - lastPlateTap.x, e.clientY - lastPlateTap.y) <= DOUBLE_TAP_PX) {
+      lastPlateTap = null;
+      return openDetails(seat, plate);
+    }
+    lastPlateTap = { seat, t, x: e.clientX, y: e.clientY };
+    network(seat);
   });
+  let lastPlateTap = null;
+
+  // ---------- an event card tapped (Klaus, E-129): its stars, its lane, its cluster or the wormhole, 2 s ----------
+  function eventTap(ev) {
+    const m = MAPS[view.map];
+    if (!ev || !m) return;
+    const g = document.createElementNS(SVGNS, "g");
+    g.setAttribute("class", `ne-evtap k-${ev.kind}`);
+    const ring = (i) => `<circle cx="${m.stars[i].x}" cy="${m.stars[i].y}" r="30"/>`;
+    let sound;
+    if (ev.kind === "wormhole") {
+      // A gentle arch between its two ends, shimmering black and white, and water down a drain.
+      const A = m.stars[ev.a], B = m.stars[ev.b];
+      const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, dx = B.x - A.x, dy = B.y - A.y;
+      const d = `M${A.x},${A.y} Q${mx - dy * 0.3},${my + dx * 0.3} ${B.x},${B.y}`;
+      g.innerHTML = `<path class="arch dark" d="${d}"/><path class="arch light" d="${d}"/>${ring(ev.a)}${ring(ev.b)}`;
+      sound = "drain";
+    } else if (ev.kind === "comet") {
+      const [a, b] = m.lanes[ev.lane];
+      g.innerHTML = `<line class="lane" x1="${m.stars[a].x}" y1="${m.stars[a].y}" x2="${m.stars[b].x}" y2="${m.stars[b].y}"/>${ring(a)}${ring(b)}`;
+      sound = "comet";
+    } else if (ev.kind === "festival") {
+      g.innerHTML = ring(ev.star);
+      sound = "festival";
+    } else if (ev.kind === "nebula") {
+      const c = m.clusters[ev.cluster];
+      g.innerHTML = `<ellipse class="haze" cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}"/>`;
+      sound = "nebula";
+    } else return;
+    $(".ne-fx").appendChild(g);
+    cue(info, sound, { volume: sound === "comet" ? 0.6 : 1 });
+    setTimeout(() => g.remove(), TAP_LIGHT_MS);
+  }
+
+  // ---------- a passenger flung from a phone (Klaus, E-129; the platform's sling, games-service D-189) ----------
+  const shownCard = (c, { back } = {}) => {
+    if (back || !c) return `<div class="ne-shown back"><i class="ne-smile"></i></div>`;
+    const m = MAPS[view.map];
+    const pic = want(`alien-${SPECIES_ID[c.species]}.webp`);
+    return `<div class="ne-shown">${pic ? `<img src="${pic}" alt="">` : ""}<b>${esc(SPECIES_INFO[c.species]?.name ?? "")}</b><span>${esc(m.stars[c.from]?.n ?? "")} → ${esc(m.stars[c.to]?.n ?? "")}</span><em><i class="ne-smile"></i> ${c.fare}</em><small>${esc(SPECIES_INFO[c.species]?.traitShort ?? "")}</small></div>`;
+  };
+  const sling = slingBoard(box, { render: (item, o) => shownCard(item, o), size: { w: SHOWN.w, h: SHOWN.h } });
+  const shown = new Map(); // seat → its card on the board
+  /** Where a flung card lands: in the middle, a quarter of the board's height (the sides: inside the panels) from the flinger's edge, turned by the fling. */
+  function landing(seat, turn) {
+    const p = plates()[seat];
+    if (!p) return null;
+    const at = p.edge === "south" ? { x: 960, y: 1080 - SHOWN.ns } : p.edge === "north" ? { x: 960, y: SHOWN.ns } : p.edge === "east" ? { x: 1920 - SHOWN.ew, y: 540 } : { x: SHOWN.ew, y: 540 };
+    return { ...at, angle: (p.rot ?? 0) + turn };
+  }
+  async function showPassenger(d) {
+    const to = landing(d.seat, d.turn ?? 0);
+    if (!to) return;
+    shown.get(d.seat)?.remove();
+    shown.delete(d.seat);
+    const item = { species: d.species, from: d.from, to: d.to, fare: d.fare };
+    await sling.fly(d.seat, { id: String(d.card), item, to });
+    if (gone) return;
+    const el = document.createElement("div");
+    el.className = "ne-shownwrap";
+    el.dataset.seat = String(d.seat);
+    el.innerHTML = shownCard(item);
+    placeCard(el, to);
+    box.appendChild(el);
+    shown.set(d.seat, el);
+    draggable(el, { ...to }, d.seat);
+  }
+  const placeCard = (el, p) => (el.style.cssText = `left:${p.x}px;top:${p.y}px;transform:translate(-50%, -50%) rotate(${p.angle}deg)`);
+  /** A shown card: a tap pops it; a drag moves it and turns it to read along the drag (its foot toward where it goes). */
+  function draggable(el, pose, seat) {
+    let down = null;
+    el.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      down = { id: e.pointerId, x: e.clientX, y: e.clientY, from: { ...pose }, moved: false, last: { x: e.clientX, y: e.clientY } };
+      try { el.setPointerCapture(e.pointerId); } catch {}
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (!down || down.id !== e.pointerId) return;
+      // Pointer moves are in screen pixels; the board is scaled to the screen.
+      const k = 1920 / (box.getBoundingClientRect().width || 1920);
+      const dx = (e.clientX - down.x) * k, dy = (e.clientY - down.y) * k;
+      if (!down.moved && Math.hypot(dx, dy) < 10) return;
+      down.moved = true;
+      pose.x = Math.max(80, Math.min(1840, down.from.x + dx));
+      pose.y = Math.max(80, Math.min(1000, down.from.y + dy));
+      const sx = (e.clientX - down.last.x) * k, sy = (e.clientY - down.last.y) * k;
+      if (Math.hypot(sx, sy) > 24) {
+        // Readable for whoever it is pushed to: its foot points along the drag.
+        const aim = (Math.atan2(-sx, sy) * 180) / Math.PI;
+        pose.angle += ((((aim - pose.angle) % 360) + 540) % 360) - 180;
+        down.last = { x: e.clientX, y: e.clientY };
+      }
+      placeCard(el, pose);
+    });
+    const up = (e) => {
+      if (!down || down.id !== e.pointerId) return;
+      const tap = !down.moved && e.type === "pointerup";
+      down = null;
+      if (!tap) return;
+      cue(info, "pop");
+      el.classList.add("popping");
+      setTimeout(() => (el.remove(), shown.get(seat) === el && shown.delete(seat)), reduced() ? 0 : 220);
+    };
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("click", (e) => e.stopPropagation());
+  }
+
+  // ---------- a company's details (Klaus, E-129): a double tap on its plate; a tap on the window closes it ----------
+  let details = null; // { seat, el, plate }
+  function detailsHTML(seat) {
+    const c = view.companies.find((x) => x.seat === seat);
+    if (!c) return "";
+    const m = MAPS[view.map];
+    const lanes = view.owner.flatMap((o, id) => (o === seat ? [id] : []));
+    const served = new Set([c.home, ...lanes.flatMap((id) => m.lanes[id].slice(0, 2))]);
+    const clusters = new Set([...served].map((i) => m.stars[i].k));
+    const first = view.phase === "orders" && view.dispatch[0] === seat;
+    const mods = c.modules.map((mo) => `<li><i class="ne-mod" style="--m:url(${want(`module-${mo}.webp`) ?? ""})"></i> ${esc(MODULE_INFO[mo]?.name ?? mo)}</li>`).join("") || "<li>none yet</li>";
+    const faces = c.delivered.map((d) => {
+      const pic = want(`alien-${SPECIES_ID[d.species]}.webp`);
+      return pic ? `<img src="${pic}" alt="" title="${esc(SPECIES_INFO[d.species].name)}">` : "";
+    }).join("");
+    const lane = (id) => `${esc(m.stars[m.lanes[id][0]].n)}–${esc(m.stars[m.lanes[id][1]].n)}`;
+    const lines = (view.last?.steps ?? []).filter((x) => x.seat === seat).flatMap((x) =>
+      x.kind === "fly" ? (x.trips ?? []).map((t) => `flew ${esc(SPECIES_INFO[c.delivered.find((d) => d.id === t.card)?.species]?.name ?? "a passenger")}, +${t.smiles} Smiles`)
+      : x.kind === "build" ? [x.won?.length ? `built ${x.won.map(lane).join(", ")}` : "built nothing", ...(x.lost ?? []).map((id) => `lost ${lane(id)}`)]
+      : x.kind === "recruit" ? [`recruited ${(x.took?.length ?? 0) + (x.blind ?? 0)}${x.back ? `, sent ${x.back} back` : ""}`]
+      : x.kind === "pass" ? ["passed, +1¢"] : [`fitted ${esc(MODULE_INFO[x.module]?.name ?? "a module")}`],
+    );
+    const status = view.phase === "orders" ? (c.locked ? "Ready" : "Choosing…") : view.phase === "over" ? (view.winners.includes(seat) ? "Winner" : "") : "";
+    return `<div class="ne-dhead"><b>${esc(nameOf(seat))}</b>${first ? `<span><i class="ne-firsticon"></i> goes first</span>` : ""}${status ? `<em>${status}</em>` : ""}</div>
+      <div class="ne-dnums"><span><i class="ne-smile"></i> ${c.smiles} Smiles</span><span><i class="ne-coinicon"></i> ${c.credits}¢</span><span><i class="ne-ticket"></i> ${c.hand} passengers</span></div>
+      <div class="ne-dgrid"><div><small>Network</small><p>Home: <b>${esc(m.stars[c.home].n)}</b><br>${lanes.length} lanes · ${served.size} stars · ${clusters.size} ${clusters.size === 1 ? "cluster" : "clusters"}</p>
+        <small>Modules</small><ul>${mods}</ul></div>
+        <div><small>Delivered (${c.delivered.length})</small><div class="ne-dfaces">${faces || "<p>nobody yet</p>"}</div>
+        ${view.last ? `<small>Round ${view.last.round}</small><ul>${lines.map((l) => `<li>${l}</li>`).join("") || "<li>—</li>"}</ul>` : ""}</div></div>
+      <p class="ne-dhint">Tap to close</p>`;
+  }
+  /** The plate's place and turn as a transform for the window (centred on the board) to grow from and shrink to. */
+  function plateTransform(seat, plate) {
+    const p = plates()[seat];
+    if (!p) return null;
+    const pw = plate?.offsetWidth || 260, ph = plate?.offsetHeight || 100;
+    return `translate(calc(-50% + ${p.x - 960}px), calc(-50% + ${p.y - 540}px)) rotate(${p.rot}deg) scale(${(pw / 560).toFixed(3)}, ${(ph / 560).toFixed(3)})`;
+  }
+  function openDetails(seat, plate) {
+    if (details) closeDetails(true);
+    const el = document.createElement("div");
+    el.className = "ne-details";
+    el.dataset.seat = String(seat);
+    el.style.setProperty("--c", color(seat));
+    el.innerHTML = detailsHTML(seat);
+    const final = `translate(-50%, -50%) rotate(${rot}deg)`;
+    el.style.transform = final;
+    box.appendChild(el);
+    details = { seat, el, plate };
+    plate.classList.add("ne-detailed");
+    cue(info, "swish");
+    const from = plateTransform(seat, plate);
+    if (reduced() || !from) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+    else el.animate([{ transform: from, opacity: 0.5 }, { transform: final, opacity: 1 }], { duration: DETAILS_MS, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+  function closeDetails(now = false) {
+    if (!details) return;
+    const { el, seat, plate } = details;
+    details = null;
+    const done = () => (el.remove(), plate?.classList.remove("ne-detailed"));
+    if (now) return done();
+    cue(info, "swishBack");
+    const to = plateTransform(seat, plate);
+    if (reduced() || !to) return void el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 }).finished.then(done, done);
+    el.animate([{ transform: el.style.transform, opacity: 1 }, { transform: to, opacity: 0.4 }], { duration: DETAILS_MS * 0.8, easing: "cubic-bezier(.6,0,.8,.4)" }).finished.then(done, done);
+  }
+
 
   function render(full = true) {
     if (!view || !info) return;
@@ -610,6 +820,7 @@ export function mount(root, ctx) {
       info = i;
       for (const e of events ?? []) {
         if (e.name === "point") e.data.network ? network(e.data.seat) : point(e.data.seat, e.data.star, e.data.to, e.data.lanes);
+        else if (e.name === "show") showPassenger(e.data);
         else if (e.name === "started") setTimeout(() => sparkle(plateAt(e.data.seat), e.data.seat, 9), 50);
         else if (e.name === "locked") cue(info, "ready");
         else if (["reveal", "dispatch", "roundEnd", "round", "final"].includes(e.name)) {
@@ -618,12 +829,17 @@ export function mount(root, ctx) {
           queue.push(e);
         }
       }
+      sling.info(info);
       render(!running);
+      if (details) details.el.innerHTML = detailsHTML(details.seat);
       if (queue.length) pump();
     },
+    /** The platform's live sling gestures (a passenger being flung from a phone, E-129). */
+    gesture: (seat, data) => sling.gesture(seat, data),
     whenIdle: () => (running || queue.length ? new Promise((r) => idleWaiters.push(r)) : Promise.resolve()),
     destroy() {
       gone = true;
+      sling.destroy();
       while (idleWaiters.length) idleWaiters.shift()();
       root.innerHTML = "";
     },

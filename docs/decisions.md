@@ -44,6 +44,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-096, E-115 | E-118 | Copper Pipes' character comparison seats every table in all its orders equally often (all permutations), no longer one line-up turned a seat every game (or three at 2 players); `docs/copper-pipes-characters.md` holds the new results |
 | E-122 | E-128 | Nebula Express: the table chooses who goes first (no longer drawn), and the first company's marker moves every round (no longer staying for round 2) |
 | E-121, E-122 | E-128 | Nebula Express: the orders are carried out by kind (Fly, Recruit and Pass, Build, Refit), no longer company by company; Pass is an order; Recruit needs a pick |
+| E-128 | E-129 | Nebula Express: the first company goes first again in round 2 (E-122's rule back); the marker moves from round 3 |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -2993,3 +2994,120 @@ Records are history: an older record is not edited when a newer one changes it. 
     (the home star lit on the board, the phone lit) and a plate, steps through passengers (a swipe, the arrows,
     wrapping, the Spaceport's), books Klaus out and finds Pass and no talk of a phone or a hand, and reads the round log
     in all four facings.
+- **E-129 · 2026-12-17 · Klaus** — **Nebula Express after Klaus's fourth game: passengers, perks and rules.** Klaus
+  found the same passenger twice in play and chose "Never two at once", with more passengers if needed ("8 players,
+  five passengers each, plus four in the spaceport, and one random: that's 45"): "We can generate 29 new. I am OK to
+  reuse species, but need different individuals of the same species. We can come up with a few more different perks";
+  then "Add all three perks". Also: "When I don't have enough credits to fly a passenger because of the tolls, it should
+  not be possible to select that passenger … there are 'tollfree' events"; "should I be able to sell or give up a
+  passenger, e.g. when I have no chance to actually fly them ever in the game?" (the coordinating session proposed
+  sending passengers back as part of Recruit; Klaus didn't object); and later, for the first company going first in
+  round 2 again: "ok … if that evens out the statistics". *Implementation (Claude):*
+  - *45 passengers:* the 29 new ones (`/home/user/nebula-art/new-passengers.json`, made by another session: 16 of an
+    existing passenger's family, 13 new; Higgsfield portraits, 256 px, `assets/alien-<id>.webp`) join `SPECIES`,
+    `SPECIES_INFO` and `SPECIES_ABOUT` with their looks and manner, and show on the passenger card like the others. New
+    traits among them: avoids Ice (Bosun Blip) and avoids Sun (Yorvi) beside avoids Ember. Each passenger has 2 trips in
+    the deck (90 cards; was 16 × 4 = 64); at 8 players 28 are dealt, 62 left; the game's length is its rounds as before.
+  - *Never two at once:* every draw (the deal, the Spaceport's refill, a blind Recruit) takes the first card of the deck
+    whose passenger is not in a hand or at the Spaceport; the cards skipped keep their places; deterministic from the
+    shuffle (`ctx.random()`). A delivered passenger, or one sent back, can come again with its other trip or the same
+    one. 45 passengers cover 8 × 5 in hand, 4 at the Spaceport and 1 being drawn; only Ticket offices (7 in hand) could
+    use them all up, and then a draw finds none and gives nothing. Tested at 8 players over 40 seeds, 6 of them whole
+    games checked after every step.
+  - *Three perks*, from the traits most represented (Group 6 → 4, Loves 10 → 9, Easygoing 3 → 2):
+    **Homebody** (Snoozle, was Easygoing): +3 Smiles when the trip ends at a star of the company's network (its home or
+    an end of one of its own lanes, as the round began); **Chatterbox** (the Honkadoodles and the Podlings, were Group):
+    +1 Smile for each other passenger delivered in the same Fly; **Collector** (Frostine, "collects snowflakes", was
+    Loves Ice): +3 Smiles when the route passes three kinds of star (the ends count). The deal checks them as the others
+    (`wishPossible`: Collector needs a route through a third kind, or a lane of two more kinds; the others are always
+    possible). The passenger card explains each with its icons (your home's ring, the four kinds). The AI players value
+    them: the Chatterbox's Smiles for every Fly with others, the other two through the trip's judged Smiles.
+  - *Tolls above your credits:* in Fly a passenger whose route (the one shown) costs more than the company's credits,
+    with those already picked, can't be picked: its card and trip window say "Tolls 6¢, you have 4¢" (or with the
+    others); a toll holiday makes the route's tolls 0, and it can be picked again; another of its routes may be cheaper;
+    Lock in waits until the total fits. The rules' own refusal stays.
+  - *Sending back:* a Recruit order may carry `back`: passengers of the company's hand, each once, that go to the bottom
+    of the deck before it takes new ones; they make room (a booked-out company may send some back and recruit), and
+    taking stays at most what fits. It costs the order and nothing else. On the phone, Recruit lists your passengers
+    with a "Send back" toggle, and Pass offers "send some back and recruit". AI players send back, late in the game (4
+    rounds or fewer left), the passengers they can't fly in time (no route now, and building and saving up for one
+    would take longer than the rounds left), each worth a Smile not lost at the end.
+  - *The first company twice:* E-122's rule is back: the first company goes first in round 1 and round 2, then the
+    marker moves one seat clockwise every round; the board's box says "goes first again" in round 2. Measured with
+    3,200 games each: without it the first company won 108 % of par at 4 players and 91 % at 8, with it 110 % and 101 %
+    (target 95–110 %), so it stays.
+  - *Studies* (`docs/nebula-express-ai.md`): characters 75–122 % of par (before 74–125 %); Normal beats Easy 88–97 % by
+    map; **Hard's half beats Normal's 54 % on the 8-player Pocket Cluster and 56–59 % on the Donut Ring, under the
+    60 % target** (before 62 %, 59–63 %); a run without sending back gave the same, so the cause is open and nothing
+    was retuned.
+  - *Checks:* tests for never two at once, the perks, sending back, the round-2 rule; the browser check sends a
+    passenger back and undoes it, and sends one back to recruit when booked out.
+- **E-130 · 2026-12-17 · Klaus** — **Nebula Express after Klaus's fourth game: the phone.** Klaus: two stars named
+  together broke over two lines ("Comet! Deneb / Rigel"); "remove the words 'just for fun: who travels with you'";
+  "When I scroll down on the phone and tap a passenger, the passenger window shows up. When closing that window, the
+  screen is scrolled up to the top. I would like to NOT scroll"; "the star 'moss' at the bottom is clipped"; and "the
+  single tap is 'overbooked': it goes back to the full view, and selects the star to filter for lanes from that star …
+  double-tap for change of scale of maps, either larger or smaller." On the phone's round lines, "claimed Bluebell and
+  Dubhe": tapping either should highlight both. *Implementation (Claude):*
+  - *Pair chips:* two stars named together are one chip that never breaks: "Deneb – Rigel" for an event's lane (the
+    comet), "Sirius ↔ Vega" for the wormhole, "Mirfak → Regulus" for a passenger's trip, and every lane in the phone's
+    round lines ("Claimed Bluebell – Dubhe"). A tap shows both stars on the phone's map (an event's lane drawn too); on
+    a passenger card the trip chip opens the passenger's trip window.
+  - *Passenger card:* "Just for fun: who travels with you" is gone.
+  - *Closing a window* gives the page back where it was: the scroll position of every scrolling ancestor held while the
+    window is open is put back when it closes (some browsers reset it when `overflow` changes).
+  - *Margins:* the whole map's view on the phone has a margin round the stars (about 40 map units on every side), and
+    the detail is kept inside it, so no star or name at the edge is cut off.
+  - *Double tap for scale, both ways:* a double tap zooms a big map in, and a double tap zooms it back out; a single tap
+    in the detail only selects (a star in the Build map filters its lanes) and keeps the detail. The hints say "Double
+    tap to zoom in or out". Copper Pipes keeps its own single tap back (E-109).
+  - *Checks:* the browser check finds a trip chip on one line, zooms out only with a double tap (a single tap keeps the
+    detail), scrolls to the last passenger and finds the page there again after closing its window.
+- **E-131 · 2026-12-17 · Klaus** — **Nebula Express after Klaus's fourth game: the board.** Klaus: the Spaceport's
+  footer without "Deck", on two lines; a tap on the Wormhole card plays "a wormhole like sound (e.g. water going down a
+  drain, 2 seconds)" and shows "a direct connection in a gentle arch between the two ends … slightly animated with a
+  black and white effect for about 2 seconds"; a card with a star lights it for 2 s "with a sound suitable for that
+  card", cards with more stars "some kind of related animation and sound"; a tap on a passenger lights its start and
+  end, the Spaceport's "with a airline announcement type of jingle"; the yellow rings round some stars ("Why is
+  that?"); the arrival sound "should be somehow cheerful, related to the 'smile'. Perhaps a 'ahhhhh' or 'Mmmm'"; and
+  "I would like to fling that card to the board … glide over the board and stop in the middle, about 1/4 height …
+  land in an angle that is determined by the angle it is flinged out … when the card is tapped, it fades quickly with
+  a pop sound. if the card is dragged on the board, it orients itself so that it is readable for the direction of the
+  drag." Later: "doubletap would show that players details on a square window in the middle of the board … the player
+  box moves to the middle and enlarged, and shrinks back when closed … like one second, with a swish sound", and the
+  event texts' line spacing "is too wide". *Implementation (Claude):*
+  - *Spaceport footer:* "74 passengers" and "53 free lanes" on two lines.
+  - *Event cards* (Now, Next) take taps, on that board only: the Wormhole draws a gentle arch between its two ends, a
+    black line under a white dashed one running along it (a black-and-white shimmer), with water down a drain (a
+    synthesised falling rush and gurgle, 2 s); a Festival rings its star with the festival's sound; a Comet lights its
+    lane and both stars with the comet (quieter); a Nebula pulses its cluster's haze with the nebula's sound; 2 s each.
+    Cards without stars do nothing.
+  - *Passengers' faces* on the plates' docks and in the round log (a small face before each flight) light their trip's
+    start and end for 2 s with the arrival sound; a Spaceport card does so with an airport jingle, now four soft bells
+    up and down (C, E, G, E; gain 0.22) instead of two.
+  - *The rings:* a one-line legend under the event cards: a solid ring is this round's event star, a dashed one next
+    round's, a dashed ring in a player's colour that player's home.
+  - *Arrival:* a passenger arriving plays a happy "aah" closing to an "mm": four voices on a major chord (G, B, D, G),
+    sawtooth through the vowel's two formants (750 and 1,200 Hz, closing to 320 and 900), a little rise and vibrato,
+    1.1 s, gain 0.34 (the recorded dock sound is no longer used for it).
+  - *Fling (the platform's sling, games-service D-189):* games-service has the mechanism: `slingDeck` on the phone,
+    `slingBoard` on the board, the live gestures through `gesture(seat, data)`. On a passenger's card (from your list
+    or the Spaceport's) the portrait can be pushed up and off the top of the phone, without the line; the direction of
+    the last 90 ms of the fling turns the card: straight up keeps it facing the flinger, sideways up to half a turn
+    (±90° of fling → ±180° of turn). The move is a quiet intent `show { card, turn }` (your passenger or the Spaceport's,
+    a turn of −180…180°, at most every 3 s with pointing; tested; it shows that passenger's trip to the table). The
+    board flies the card from where the drag left it to the middle, 270 px from the flinger's edge (north, south; east
+    and west 480 px, inside the side panels), turned by the plate's facing plus the turn. On the board a tap pops it
+    (a quick fade and a pop); a drag moves it and turns it so its foot points along the drag, readable for whoever it
+    is pushed to; one card per company.
+  - *A company's details:* a double tap on a plate (300 ms, 30 px, Copper Pipes' numbers) opens a square window in the
+    middle: name and colour, order status, whether it goes first, Smiles, credits, how many passengers (their trips are
+    private), home star, lanes, stars served and clusters, modules with their pictures and names, the passengers it
+    delivered (portraits), and its lines of the last round. The plate grows into the window in 0.9 s with a swish, and a
+    tap anywhere shrinks it back into the plate with the swish reversed (reduced motion: a fade); the plate fades while
+    it is open; one window at a time; it turns with the board's facing and is redrawn as the game goes on; this board
+    only. The first tap of the double tap still lights the network at once.
+  - *Line spacing:* the event texts at 1.22, the Spaceport cards and the log at 1.2, the "goes first" line at 1.22.
+  - *Checks:* the browser check reads the footer and the legend, taps the event cards (and waits for their light when
+    they name stars), opens and closes a company's details with a double tap, and flings a passenger from Klaus's phone,
+    drags it (it moves and turns) and pops it.

@@ -15,7 +15,11 @@
 // After his third game (E-128): the board chooses who goes first (the phone waits); a tap on your banner lights your
 // network on the board and on any map open here; booked out, Recruit becomes Pass (+1¢); Recruit locks in only with a
 // pick; a passenger's window steps to the next passenger of its list with a swipe below the map (wrapping round).
+// E-129: two stars named together are one chip ("Deneb – Rigel", "Mirfak → Regulus") that never breaks, and shows both;
+// a double tap zooms a map in and out again (a single tap only selects); the zoom keeps the stars' names inside; closing
+// a window keeps the page where it was.
 import { esc, playerColor, remainingMs, useStyles } from "/shared/board-kit.js";
+import { slingDeck } from "/shared/sling.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
 import { clusterOf, describeEvent, eventStars, KIND_NAME, kindGlyph, MODULE_INFO, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName } from "/games/nebula-express/assets/shared.js";
@@ -38,7 +42,7 @@ export function mount(root, ctx) {
   const $ = (s) => root.querySelector(s);
   let view = null, info = null;
   let screen = "home";
-  let sel = { fly: [], routes: {}, build: [], star: null, recruit: [], refit: null };
+  let sel = { fly: [], routes: {}, build: [], star: null, recruit: [], back: [], refit: null };
   let sheet = null; // { stars: [..], lanes: [..], title } or a passenger's trip: { card } (in your hand or the Spaceport)
   let about = null; // the species whose card is open (E-127)
   let aboutCard = null; // the passenger it was opened from, if any (E-128: its card steps through the same list)
@@ -54,6 +58,9 @@ export function mount(root, ctx) {
   const nameOf = (seat) => info?.players?.find((p) => p.seat === seat)?.name ?? view.companies.find((c) => c.seat === seat)?.name ?? "";
   const turn = () => -(ROT[info?.viewEdge] ?? 0);
   const star = (i) => `<button type="button" class="ned-star" data-star="${i}">${esc(starName(m(), i))}</button>`;
+  /** Two stars named together, one chip (E-129): a lane "A – B" (with the lane shown), a trip "A → B"; it shows both. */
+  const pair = (a, b, { sep = "–", lane = null } = {}) =>
+    `<button type="button" class="ned-star ned-pair" data-stars="${a},${b}"${lane !== null ? ` data-lane-of="${lane}"` : ""}>${esc(starName(m(), a))} ${sep} ${esc(starName(m(), b))}</button>`;
   const asset = (p) => ctx.assetUrl?.(p) ?? `/games/nebula-express/assets/${p}`;
   /** An alien's face: its portrait once phase 2's art is there, a coloured disc until then. */
   const pic = (f, cls) => (ART.has(f) ? `<img class="${cls}" src="${asset(f)}" alt="">` : "");
@@ -70,7 +77,8 @@ export function mount(root, ctx) {
   // ---------- the phone's own map (private) ----------
   const FLAG = `<line x1="0" y1="0" x2="0" y2="26" stroke="#1F1A3D" stroke-width="4"/><path d="M0,0 L20,6 L0,13Z" fill="#FF7AC6" stroke="#1F1A3D" stroke-width="3"/>`;
   /** The whole map's viewBox, turned the way the player sits. */
-  const fullBox = () => (Math.abs(turn()) === 90 ? [600, 10, 720, 1060] : [430, 190, 1060, 700]);
+  // A margin round the map (E-129: the names below the lowest stars were cut off in the detail).
+  const fullBox = () => (Math.abs(turn()) === 90 ? [560, -40, 800, 1160] : [390, 150, 1140, 790]);
   /** The detail's viewBox: ZOOM times closer around (x, y), kept inside the whole map. */
   function detailBox(x, y) {
     const [fx, fy, fw, fh] = fullBox();
@@ -166,7 +174,7 @@ export function mount(root, ctx) {
       const steps = n > 1 ? `<button type="button" class="ned-rstep prev" data-rstep="-1" aria-label="Previous route">‹</button><button type="button" class="ned-rstep next" data-rstep="1" aria-label="Next route">›</button>` : "";
       const taking = sel.recruit.includes(port);
       const choose = mineToo
-        ? n && canChoose() ? `<button type="button" class="ned-pickbtn ned-tripfly" data-pick="${h.id}">${picked ? "✓ Flying this route" : "Fly this route"}</button>` : ""
+        ? n && canChoose() ? `${!picked && tooDear(h) ? `<p class="ned-status dear">${esc(tooDear(h))}</p>` : ""}<button type="button" class="ned-pickbtn ned-tripfly" data-pick="${h.id}" ${!picked && tooDear(h) ? "disabled" : ""}>${picked ? "✓ Flying this route" : "Fly this route"}</button>` : ""
         : port >= 0 && view.phase === "orders" && !view.myLocked && screen === "recruit" ? `<button type="button" class="ned-pickbtn ned-take" data-port="${port}">${taking ? "✓ Taking this one" : "Take this one"}</button>` : "";
       el.innerHTML = `<div class="ned-card ned-sheetcard ned-tripcard"><div class="ned-row">${face(h.species, h.id)}${who(h.species, "ned-title", h.id)}<button type="button" class="ned-close" aria-label="Close">✕</button></div>
         <p class="ned-legend"><span class="ned-tagdot start">Start</span> ${star(h.from)} <span class="ned-tagdot end">End</span> ${star(h.to)}</p>
@@ -174,7 +182,7 @@ export function mount(root, ctx) {
         <p class="ned-sub ned-routeinfo">${n ? `${n > 1 ? `<b class="ned-routeof">Route ${routeIndex(h) + 1} of ${n}</b> · ` : ""}${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢ tolls` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : esc(whyNoRoute(h))}</p>
         <div class="ned-swipe" data-swipe="sheet">${passengerNav(h.id, "sheet")}
         ${!mineToo ? `<p class="ned-small">At the Spaceport: ${n ? "you could fly it now" : "you could not fly it yet"}.</p>` : ""}
-        <p class="ned-small">${n > 1 ? "Swipe the map or tap its sides for the other routes. " : ""}Double tap the map for a closer look, then drag it about.</p>
+        <p class="ned-small">${n > 1 ? "Swipe the map or tap its sides for the other routes. " : ""}Double tap the map to zoom in or out; drag it when zoomed.</p>
         ${choose}
         ${view.phase !== "over" ? `<button type="button" class="ned-point" data-point="${h.from}" data-to="${h.to}"${route ? ` data-lanes="${route.lanes.join(",")}"` : ""}>Point at start and end on the board</button><p class="ned-small">Everyone sees both${route ? " and this route" : ""} in your colour.</p>` : ""}</div></div>`;
       return lockScroll();
@@ -184,7 +192,7 @@ export function mount(root, ctx) {
     el.innerHTML = `<div class="ned-card ned-sheetcard"><div class="ned-row"><b class="ned-title">${esc(sheet.title)}</b><button type="button" class="ned-close" aria-label="Close">✕</button></div>
       ${mapSVG({ w: 340, h: 300, stars: sheet.stars, lanes: sheet.lanes, zkey: "sheet" })}
       <p class="ned-sub">${sheet.stars.map((i) => `<b>${esc(starName(map, i))}</b> in ${esc(clusterOf(map, i))}`).join(" · ")}</p>
-      <p class="ned-small">Double tap the map for a closer look, then drag it about.</p>
+      <p class="ned-small">Double tap the map to zoom in or out; drag it when zoomed.</p>
       ${one !== null && view.phase !== "over" ? `<button type="button" class="ned-point" data-point="${one}">Point at ${esc(starName(map, one))} on the board</button><p class="ned-small">Everyone sees it pulse in your colour.</p>` : ""}</div>`;
     lockScroll();
   }
@@ -226,6 +234,10 @@ export function mount(root, ctx) {
     if (t === "Shy") return `Flies only on your own lanes (no tolls, no warp jump, no wormhole), and gives +${n} Smiles for it.`;
     if (t === "Thrill-seeker") return `+${n} Smiles when the route uses a hyperlane: a long lane of length 3, marked with a 3 on the board.`;
     if (t === "Penny-pincher") return `+${n} Smiles when the route uses no other company's lane, so it pays no tolls.`;
+    // The perks of E-129.
+    if (t === "Homebody") return `+${n} Smiles when the trip ends at a star of your network: your home <svg class="ned-kind" viewBox="-26 -26 52 52" aria-hidden="true"><circle r="20" fill="none" stroke="${color(view.me)}" stroke-width="6" stroke-dasharray="6 5"/></svg> or an end of one of your own lanes.`;
+    if (t === "Chatterbox") return `+${n} Smile for each other passenger you deliver in the same Fly: fly it with company.`;
+    if (t === "Collector") return `+${n} Smiles when the route passes at least three kinds of star (the start and the end count): ${Object.keys(KIND_NAME).map((k) => kindIcon(k)).join(" ")}`;
     if (t === "Big tipper") return `Tips you ${(sp.trait.match(/\+(\d+)¢/) ?? [])[1]}¢ when you deliver it.`;
     return `Happy with any route: +${n} Smile when you deliver it.`;
   }
@@ -264,14 +276,39 @@ export function mount(root, ctx) {
     const f = `alien-${SPECIES_ID[about]}.webp`;
     el.hidden = false;
     el.innerHTML = `<div class="ned-card ned-infocard ned-swipe" data-swipe="info" role="dialog" aria-label="${esc(sp.name)}"><div class="ned-row"><b class="ned-title">${esc(sp.name)}</b><button type="button" class="ned-infox" data-infoclose aria-label="Close">✕</button></div>
-      <div class="ned-portrait" style="--c:${sp.tint}">${ART.has(f) ? `<img src="${asset(f)}" alt="">` : ""}</div>
+      <div class="ned-portrait" style="--c:${sp.tint}"${flingable() ? ` data-sling="${aboutCard}"` : ""}>${ART.has(f) ? `<img src="${asset(f)}" alt="" draggable="false">` : ""}</div>
+      ${flingable() ? `<p class="ned-small ned-flinghint">Push the picture up and off the top: it shows this passenger and its trip on the board.</p>` : ""}
       <p class="ned-looks">${esc(ab.looks)}</p><p class="ned-manner">“${esc(ab.manner)}”</p>
       <div class="ned-wish"><b>${esc(sp.traitShort)}</b><div class="ned-wishtext">${wishText(sp)}</div></div>
       <div class="ned-kinds"><b>Star kinds</b>${Object.entries(KIND_NAME).map(([k, name]) => `<span>${kindIcon(k)} ${name}</span>`).join("")}</div>
       ${aboutCard !== null && cardOf(aboutCard) ? passengerNav(aboutCard, "info") : ""}
-      <p class="ned-small">Just for fun: who travels with you.</p></div>`;
+</div>`;
     lockScroll();
   }
+
+  // ---------- fling a passenger to the board (Klaus, E-129; the platform's sling, games-service D-189) ----------
+  /** A passenger's card can be flung when it is yours or at the Spaceport (its trip then shows on the board). */
+  const flingable = () => aboutCard !== null && view?.phase !== "over" && !!cardOf(aboutCard);
+  // The fling's direction turns the card on the board: straight up keeps it facing you, sideways up to half a turn.
+  let trail = [];
+  root.addEventListener("pointerdown", (e) => (trail = e.target.closest("[data-sling]") ? [{ t: performance.now(), x: e.clientX, y: e.clientY }] : []), { signal: off.signal });
+  root.addEventListener("pointermove", (e) => trail.length && (trail.push({ t: performance.now(), x: e.clientX, y: e.clientY }), trail.length > 30 && trail.shift()), { signal: off.signal });
+  function flingTurn() {
+    const end = trail[trail.length - 1];
+    const start = [...trail].reverse().find((p) => end && end.t - p.t >= 90) ?? trail[0];
+    if (!end || !start || (end.x === start.x && end.y === start.y)) return 0;
+    const deg = (Math.atan2(end.x - start.x, start.y - end.y) * 180) / Math.PI; // 0: straight up
+    return Math.round(Math.max(-180, Math.min(180, Math.max(-90, Math.min(90, deg)) * 2)));
+  }
+  const fling = slingDeck($(".ned-info"), ctx, {
+    canSling: (id) => (cardOf(Number(id)) ? true : "That passenger has gone"),
+    onSling: async (id) => {
+      const r = await ctx.send("show", { card: Number(id), turn: flingTurn() });
+      if (r?.ok === false) ctx.toast?.(r.reason);
+      if (r?.ok !== false) setTimeout(() => ((about = null), renderInfo()), 350);
+      return r?.ok !== false;
+    },
+  });
 
   // ---------- your network (E-128) ----------
   let flashTimer = 0;
@@ -293,35 +330,35 @@ export function mount(root, ctx) {
       for (let el = root.parentElement; el; el = el.parentElement) {
         const st = getComputedStyle(el);
         if (/(auto|scroll)/.test(st.overflowY) || el === document.scrollingElement || el === document.body) {
-          lockedEls.push([el, el.style.overflow]);
+          lockedEls.push([el, el.style.overflow, el.scrollTop]);
           el.style.overflow = "hidden";
         }
       }
     } else if (!on) while (lockedEls.length) {
-      const [el, was] = lockedEls.pop();
+      // Closing a window keeps the page where it was (E-129): some browsers reset the scroll when overflow changes.
+      const [el, was, top] = lockedEls.pop();
       el.style.overflow = was;
+      el.scrollTop = top;
     }
   }
 
   // ---------- double tap: the detail of a big map (E-126, as Copper Pipes' E-103 and E-109) ----------
-  /** A tap on a big map: from the whole map a double tap shows the detail around it; in the detail any tap goes back. */
+  /**
+   * A tap on a big map: a double tap changes the scale, both ways (Klaus, E-129): from the whole map to the detail around
+   * it, and from the detail back to the whole map. A single tap only selects (a star in the Build map).
+   */
   function tapMap(svg, e) {
     const key = svg.dataset.zkey;
     const now = performance.now();
     const at = { t: now, x: e.clientX, y: e.clientY };
     const near = (p) => p && now - p.t <= DOUBLE_TAP_MS && Math.hypot(at.x - p.x, at.y - p.y) <= DOUBLE_TAP_PX;
-    // The second tap of a double tap whose first tap already brought the whole map back: nothing more.
-    if (near(swallow)) return void ((swallow = null), (lastTap = null));
-    swallow = null;
+    if (!near(lastTap)) return void (lastTap = at);
+    lastTap = null;
     if (zoom?.key === key) {
       glide = { key, from: boxOf(key) };
       zoom = null;
-      lastTap = null;
-      swallow = at;
       return void render();
     }
-    if (!near(lastTap)) return void (lastTap = at);
-    lastTap = null;
     const ctm = svg.getScreenCTM?.();
     if (!ctm) return;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
@@ -355,7 +392,7 @@ export function mount(root, ctx) {
     if (screen === "fly" && sel.fly.length) return { kind: "fly", trips: sel.fly.map((id) => ({ card: id, lanes: routeOf(id)?.lanes ?? [] })) };
     if (screen === "build" && sel.build.length) return { kind: "build", lanes: sel.build };
     // Recruit needs a pick (E-128): Lock in waits for one; booked out, the order is Pass.
-    if (screen === "recruit" && sel.recruit.length) return { kind: "recruit", take: sel.recruit };
+    if (screen === "recruit" && sel.recruit.length) return { kind: "recruit", take: sel.recruit, ...(sel.back.length ? { back: sel.back } : {}) };
     if (screen === "pass") return { kind: "pass" };
     if (screen === "refit" && sel.refit) return { kind: "refit", module: sel.refit };
     return null;
@@ -384,7 +421,8 @@ export function mount(root, ctx) {
     const ev = (e, label, cls) => {
       const d = describeEvent(map, e);
       const stars = eventStars(map, e);
-      return `<div class="ned-ev ${cls}">${pic(`event-${e.kind}.webp`, "ned-evpic")}<b>${label}: ${esc(d.title)}</b> ${stars.map(star).join(" ")}<span>${esc(d.text)}</span></div>`;
+      const chips = stars.length === 2 ? pair(stars[0], stars[1], { sep: e.kind === "wormhole" ? "↔" : "–", lane: e.kind === "comet" ? e.lane : null }) : stars.map(star).join(" ");
+      return `<div class="ned-ev ${cls}">${pic(`event-${e.kind}.webp`, "ned-evpic")}<b>${label}: ${esc(d.title)}</b> ${chips}<span>${esc(d.text)}</span></div>`;
     };
     return ev(view.event, "Now", "now") + ev(view.next, "Next", "next");
   }
@@ -397,11 +435,12 @@ export function mount(root, ctx) {
     return `<div class="ned-card ned-pass${picked || taking ? " picked" : ""}${pick && !ready ? " off" : ""}${port >= 0 ? " ned-portcard" : ""}" data-card="${h.id}" data-routes="${h.routes.length}"${port >= 0 ? ` data-portcard="${port}"` : ""}>
       <div class="ned-mini" data-mini="${h.id}" role="button" aria-label="Show the trip on the map">${mapSVG({ w: 96, h: 64, from: h.from, to: h.to, lanes: route ? route.lanes : [], tiny: true })}</div>
       <div class="ned-pbody"><div class="ned-row ned-whorow">${face(h.species, h.id)}${who(h.species, "ned-sp", h.id)}<b class="ned-fare"><i class="ned-smile"></i> ${h.fare}</b></div>
-      <div class="ned-trip">${star(h.from)} → ${star(h.to)}</div>
+      <div class="ned-trip">${pair(h.from, h.to, { sep: "→" })}</div>
       <div class="ned-trait">${esc(sp.trait)}</div>
       <div class="ned-status ${ready ? "ok" : ""}">${ready ? `${port >= 0 ? "You could fly it" : "Route ready"}${route ? ` · ${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : ""}` : esc(whyNoRoute(h, true))}</div>
       ${port >= 0 ? `<button type="button" class="ned-pickbtn ned-take" data-port="${port}">${taking ? "✓ Taking" : "Take this one"}</button>` : ""}
-      ${pick && ready ? `<div class="ned-row"><button type="button" class="ned-pickbtn" data-pick="${h.id}">${picked ? "✓ Flying" : "Fly this one"}</button>${picked && h.routes.length > 1 ? `<button type="button" class="ned-other" data-other="${h.id}">Other route (${((sel.routes[h.id] ?? 0) % h.routes.length) + 1}/${h.routes.length})</button>` : ""}</div>` : ""}</div></div>`;
+      ${pick && ready && !picked && tooDear(h) ? `<div class="ned-status dear">${esc(tooDear(h))}</div>` : ""}
+      ${pick && ready ? `<div class="ned-row"><button type="button" class="ned-pickbtn" data-pick="${h.id}" ${!picked && tooDear(h) ? "disabled" : ""}>${picked ? "✓ Flying" : "Fly this one"}</button>${picked && h.routes.length > 1 ? `<button type="button" class="ned-other" data-other="${h.id}">Other route (${((sel.routes[h.id] ?? 0) % h.routes.length) + 1}/${h.routes.length})</button>` : ""}</div>` : ""}</div></div>`;
   }
   function home() {
     const ready = view.hand.filter((h) => h.routes.length).length;
@@ -419,13 +458,25 @@ export function mount(root, ctx) {
     return `${last ? `<div class="ned-card ned-last"><b>Round ${view.last.round}: what happened to you</b>${last}</div>` : ""}<h2 class="ned-h">Choose this round's order</h2><div class="ned-tiles">${tiles.map(([k, hint, ok]) => `<button type="button" class="ned-tile t-${k}" data-screen="${k}" ${ok ? "" : "disabled"}>${pic(k === "pass" ? "coin.webp" : `order-${k}.webp`, "ned-tilepic")}<b>${k === "pass" ? "Pass: +1¢" : ORDERS[k]}</b><span>${esc(hint)}</span></button>`).join("")}</div>
       <h3 class="ned-h3">Your passengers (${view.hand.length} of ${view.handLimit})</h3>${view.hand.map((h) => passenger(h)).join("") || `<p class="ned-small">None: Recruit some.</p>`}`;
   }
+  /**
+   * Can this passenger join the Fly with the credits the rules will check (E-129)? Its route's tolls and warp jump,
+   * with those already picked, against your credits now; a toll holiday makes the tolls 0. Null when it can, else why.
+   */
+  function tooDear(h) {
+    const r = routeOf(h.id);
+    if (!r) return null;
+    const others = sel.fly.filter((id) => id !== h.id).map(routeOf).filter(Boolean).reduce((a, x) => a + x.cost, 0);
+    const have = mine().credits;
+    if (r.cost + others <= have) return null;
+    return others ? `Tolls ${r.cost}¢ more (${r.cost + others}¢ with the others), you have ${have}¢` : `Tolls ${r.cost}¢, you have ${have}¢`;
+  }
   function fly() {
     const cab = sel.fly.reduce((a, id) => a + (SPECIES_INFO[view.hand.find((h) => h.id === id)?.species]?.traitShort === "Group" ? 2 : 1), 0);
     const routes = sel.fly.map(routeOf).filter(Boolean);
     const smiles = routes.reduce((a, r) => a + r.smiles, 0), cost = routes.reduce((a, r) => a + r.cost, 0);
     return `<h2 class="ned-h">Fly: pick passengers</h2><p class="ned-sub">${view.capacity} cabins · a group takes 2</p>
       ${view.hand.map((h) => passenger(h, { pick: true, picked: sel.fly.includes(h.id) })).join("")}
-      <div class="ned-card ned-sum">Cabins ${cab} of ${view.capacity} · <i class="ned-smile"></i> ${smiles} · ${cost}¢</div>${actions("Lock in: Fly", sel.fly.length > 0 && cab <= view.capacity)}`;
+      <div class="ned-card ned-sum">Cabins ${cab} of ${view.capacity} · <i class="ned-smile"></i> ${smiles} · ${cost}¢</div>${cost > mine().credits ? `<p class="ned-status dear">Tolls ${cost}¢, you have ${mine().credits}¢: choose another route or fewer passengers.</p>` : ""}${actions("Lock in: Fly", sel.fly.length > 0 && cab <= view.capacity && cost <= mine().credits)}`;
   }
   function build() {
     const map = m();
@@ -437,25 +488,30 @@ export function mount(root, ctx) {
       return `<button type="button" class="ned-lanerow${on ? " on" : ""}" data-lane="${b.id}"><span>${on ? `${sel.build.indexOf(b.id) + 1}. ` : ""}${esc(starName(map, a))} – ${esc(starName(map, c))}${len === 3 ? " (hyperlane)" : ""}</span><b>${b.cost}¢</b></button>`;
     };
     return `<h2 class="ned-h">Build: claim up to ${view.buildMax} lanes</h2>
-      <div class="ned-card ned-mapcard" data-buildmap>${mapSVG({ w: 340, h: 230, buildable: view.buildable.map((b) => b.id), picked: sel.build, stars: sel.star === null ? [] : [sel.star], labels: [...new Set(view.buildable.flatMap((b) => map.lanes[b.id].slice(0, 2)))], zkey: "build" })}<p class="ned-small">${sel.star === null ? "Tap a star to see its lanes, or pick from the list. Double tap for a closer look." : `Lanes at ${esc(starName(map, sel.star))} · <button type="button" class="ned-linkbtn" data-allstars>all lanes</button>`}</p></div>
+      <div class="ned-card ned-mapcard" data-buildmap>${mapSVG({ w: 340, h: 230, buildable: view.buildable.map((b) => b.id), picked: sel.build, stars: sel.star === null ? [] : [sel.star], labels: [...new Set(view.buildable.flatMap((b) => map.lanes[b.id].slice(0, 2)))], zkey: "build" })}<p class="ned-small">${sel.star === null ? "Tap a star to see its lanes, or pick from the list. Double tap to zoom in or out." : `Lanes at ${esc(starName(map, sel.star))} · <button type="button" class="ned-linkbtn" data-allstars>all lanes</button>`}</p></div>
       <div class="ned-lanes">${lanes.map(row).join("") || `<p class="ned-small">No lane to claim here.</p>`}</div>
       <div class="ned-card ned-sum">Cost ${cost}¢ of your ${mine().credits}¢</div>${actions("Lock in: Build", sel.build.length > 0 && cost <= mine().credits)}`;
   }
+  /** Room for new passengers this Recruit: the passengers sent back first make room (E-129). */
+  const roomNow = () => Math.min(view.recruitTake, Math.max(0, view.handLimit - view.hand.length + sel.back.length));
   function recruit() {
     const map = m();
-    const room = Math.min(view.recruitTake, Math.max(0, view.handLimit - view.hand.length));
+    const room = roomNow();
     // The Spaceport's passengers like your own (E-127): a mini-map, the trip, the routes you could fly them on.
     const card = (c, i) => (c ? passenger(c, { port: i }) : "");
     void map;
     const deckN = sel.recruit.filter((x) => x === "deck").length;
     return `<h2 class="ned-h">Recruit: take ${room} (+1¢)</h2><p class="ned-sub">Pick from the Spaceport or the deck; recruiting also brings 1¢.</p>
       <div class="ned-ports">${view.port.map(card).join("")}<button type="button" class="ned-port deck${deckN ? " on" : ""}" data-deck><b>Mystery passenger</b><span>from the deck${deckN ? ` ×${deckN}` : ""}</span></button></div>
+      ${view.hand.length ? `<h3 class="ned-h3">Send back first? (${sel.back.length} of ${view.hand.length})</h3><p class="ned-sub">A passenger you can't fly goes back to the deck and makes room; it costs nothing more than this Recruit.</p>
+      <div class="ned-backs">${view.hand.map((h) => `<button type="button" class="ned-backrow${sel.back.includes(h.id) ? " on" : ""}" data-back="${h.id}"><span class="ned-face" style="--c:${SPECIES_INFO[h.species].tint}">${pic(`alien-${SPECIES_ID[h.species]}.webp`, "")}</span><span><b>${esc(SPECIES_INFO[h.species].name)}</b> ${esc(starName(map, h.from))} → ${esc(starName(map, h.to))}${h.routes.length ? " · route ready" : ""}</span><em>${sel.back.includes(h.id) ? "✓ Sending back" : "Send back"}</em></button>`).join("")}</div>` : ""}
       ${actions("Lock in: Recruit", sel.recruit.length > 0)}`;
   }
   /** Pass (Klaus, E-128): booked out, a company can only take its 1¢ this round. */
   function pass() {
     return `<h2 class="ned-h">Pass: +1¢</h2><div class="ned-card"><p><b>Booked out (${view.hand.length} of ${view.handLimit} passengers).</b> Your liner can take no more passengers until some are delivered.</p>
-      <p>Pass skips this round's order and brings 1¢ (as Recruit does). Fly, Build or Refit, if you can, are other ways on.</p></div>${actions("Lock in: Pass", true)}`;
+      <p>Pass skips this round's order and brings 1¢ (as Recruit does). Fly, Build or Refit, if you can, are other ways on.</p>
+      <p>Or <button type="button" class="ned-linkbtn" data-screen="recruit">send some back and recruit</button>: passengers you can't fly go back to the deck.</p></div>${actions("Lock in: Pass", true)}`;
   }
   function refit() {
     const rows = Object.entries(MODULE_INFO).map(([k, mod]) => {
@@ -485,7 +541,7 @@ export function mount(root, ctx) {
   function results(inline = false) {
     const st = view.last?.steps.find((s) => s.seat === view.me);
     const map = m();
-    const lane = (id) => `${star(map.lanes[id][0])}–${star(map.lanes[id][1])}`;
+    const lane = (id) => pair(map.lanes[id][0], map.lanes[id][1], { lane: id });
     const lines = [];
     if (st) {
       if (st.kind === "fly") for (const t of st.trips ?? []) lines.push(`Delivered ${esc(SPECIES_INFO[mine().delivered.find((d) => d.id === t.card)?.species]?.name ?? "a passenger")}: +${t.smiles} <i class="ned-smile"></i>${t.tips ? `, +${t.tips}¢ tip` : ""}${t.cost ? `, −${t.cost}¢ tolls` : ""}`);
@@ -516,7 +572,7 @@ export function mount(root, ctx) {
     if (view.round !== round) {
       round = view.round;
       screen = "home";
-      sel = { fly: [], routes: {}, build: [], star: null, recruit: [], refit: null };
+      sel = { fly: [], routes: {}, build: [], star: null, recruit: [], back: [], refit: null };
       if (zoom?.key === "build") zoom = null;
     }
     $(".ned-head").innerHTML = head();
@@ -574,6 +630,14 @@ export function mount(root, ctx) {
       if (t.closest("[data-buildmap]") && t.dataset.star !== undefined) return void ((sel.star = Number(t.dataset.star)), render());
       // A star named on a passenger's card: the card gives way to the star's map.
       if (t.dataset.star !== undefined && t.closest(".ned-info")) (about = null), renderInfo();
+      if (t.dataset.stars) {
+        const [a, b] = t.dataset.stars.split(",").map(Number);
+        if (t.closest(".ned-info")) (about = null), renderInfo();
+        // A passenger's trip chip on its card opens its trip window; any other pair shows both stars (and the lane).
+        const card = t.closest(".ned-main .ned-pass");
+        if (card) return showTrip(Number(card.dataset.card));
+        return showStars([a, b], `${starName(map, a)} ${t.dataset.laneOf !== undefined ? "–" : "and"} ${starName(map, b)}`, t.dataset.laneOf !== undefined ? [Number(t.dataset.laneOf)] : []);
+      }
       if (t.dataset.star !== undefined && t.classList.contains("ned-star")) return showStars([Number(t.dataset.star)], starName(map, Number(t.dataset.star)));
       if (t.dataset.allstars !== undefined) return void ((sel.star = null), render());
       if (t.dataset.screen) {
@@ -594,13 +658,17 @@ export function mount(root, ctx) {
         const id = Number(t.dataset.lane);
         if (sel.build.includes(id)) sel.build = sel.build.filter((x) => x !== id);
         else if (sel.build.length < view.buildMax) sel.build = [...sel.build, id];
+      } else if (t.dataset.back !== undefined) {
+        const id = Number(t.dataset.back);
+        sel.back = sel.back.includes(id) ? sel.back.filter((x) => x !== id) : [...sel.back, id];
+        sel.recruit = sel.recruit.slice(0, roomNow());
       } else if (t.dataset.port !== undefined) {
         const i = Number(t.dataset.port);
-        const room = Math.min(view.recruitTake, Math.max(0, view.handLimit - view.hand.length));
+        const room = roomNow();
         if (sel.recruit.includes(i)) sel.recruit = sel.recruit.filter((x) => x !== i);
         else if (sel.recruit.length < room) sel.recruit = [...sel.recruit, i];
       } else if (t.dataset.deck !== undefined) {
-        const room = Math.min(view.recruitTake, Math.max(0, view.handLimit - view.hand.length));
+        const room = roomNow();
         if (sel.recruit.length < room) sel.recruit = [...sel.recruit, "deck"];
         else sel.recruit = sel.recruit.filter((x) => x !== "deck");
       } else if (t.dataset.module) sel.refit = sel.refit === t.dataset.module ? null : t.dataset.module;
@@ -623,7 +691,7 @@ export function mount(root, ctx) {
     dragged = false;
     // Below a window's map, a sideways swipe goes to the next or previous passenger (E-128).
     const zone = e.target.closest("[data-swipe]");
-    pswipe = zone && !e.target.closest("svg.nm") ? { id: e.pointerId, x: e.clientX, y: e.clientY, kind: zone.dataset.swipe } : null;
+    pswipe = zone && !e.target.closest("svg.nm") && !e.target.closest("[data-sling]") ? { id: e.pointerId, x: e.clientX, y: e.clientY, kind: zone.dataset.swipe } : null;
     const svg = e.target.closest("svg.nm[data-zkey]");
     if (!svg || (e.pointerType === "mouse" && e.button !== 0)) return void (drag = null);
     const key = svg.dataset.zkey;
@@ -682,6 +750,7 @@ export function mount(root, ctx) {
     },
     destroy() {
       off.abort();
+      fling.destroy();
       sheet = null;
       $(".ned-sheet").hidden = $(".ned-info").hidden = true;
       lockScroll();

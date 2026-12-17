@@ -191,3 +191,13 @@ svg.nm[data-detail] .nm-l.route { stroke-width: 7; }
 .ned-pnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #E2D6FF; border-radius: 14px; padding: 2px; }
 .ned .ned-pstep { min-width: 52px; min-height: 44px; font-size: 28px; font-weight: 800; padding: 0; border-radius: 12px; }
 .ned-pof { flex: 1; text-align: center; font-weight: 800; font-size: 16px; }
+
+/* E-129: tolls above your credits; sending passengers back on Recruit. */
+.ned-status.dear { color: #B3261E; font-weight: 800; margin: 0; }
+.ned-backs { display: flex; flex-direction: column; gap: 4px; }
+.ned-backrow { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; text-align: left; min-height: 56px; }
+.ned-backrow em { font-style: normal; font-weight: 800; font-size: 15px; }
+.ned-backrow.on { background: #FFD0EC; border-width: 5px; }
+.ned-pair { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ned-portrait[data-sling] { touch-action: none; cursor: grab; }
+.ned-flinghint { text-align: center; }

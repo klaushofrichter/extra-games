@@ -28,7 +28,8 @@ import {
 export type Order =
   | { kind: "fly"; trips: { card: number; lanes: number[] }[] }
   | { kind: "build"; lanes: number[] }
-  | { kind: "recruit"; take: ("deck" | number)[] }
+  /** back (E-129): passengers sent back to the bottom of the deck before taking new ones */
+  | { kind: "recruit"; take: ("deck" | number)[]; back?: number[] }
   | { kind: "refit"; module: string }
   /** Pass (Klaus, E-128): skip the round for 1¢; always legal, so a company is never stuck. */
   | { kind: "pass" };
@@ -80,6 +81,8 @@ export interface Step {
   /** recruit: face-up cards taken (public), cards drawn blind, port cards lost to an earlier company */
   took?: number[];
   blind?: number;
+  /** recruit: passengers sent back to the deck first (E-129) */
+  back?: number;
   missed?: number;
   module?: string;
   credits: number;
@@ -214,6 +217,23 @@ export function dealCards(g: Graph, random: () => number): Card[] {
   return cards;
 }
 
+/**
+ * Draw the first card of the deck whose passenger is not in play (in a hand or at the Spaceport): never two of the same
+ * at once (Klaus, E-129). The cards skipped keep their places. Null when every card left is of a passenger in play (only
+ * possible with Ticket offices: more than 45 passengers held).
+ */
+export function drawCard(p: { cards: Card[]; deck: number[]; hands: () => number[][]; port: (number | null)[] }): number | null {
+  const busy = new Set<number>();
+  for (const h of p.hands()) for (const id of h) busy.add(p.cards[id].species);
+  for (const id of p.port) if (id !== null) busy.add(p.cards[id].species);
+  const i = p.deck.findIndex((id) => !busy.has(p.cards[id].species));
+  if (i < 0) return null;
+  const id = p.deck[i];
+  p.deck = [...p.deck.slice(0, i), ...p.deck.slice(i + 1)];
+  return id;
+}
+const poolOf = (s: State) => ({ cards: s.cards, deck: s.deck, hands: () => Object.values(s.companies).map((c) => c.hand), port: s.port });
+
 export function setup(seatsIn: SeatIn[], settings: Settings, ctx: Ctx): State {
   const map = mapFor(settings.map, seatsIn.length);
   const g = graphOf(map);
@@ -226,12 +246,16 @@ export function setup(seatsIn: SeatIn[], settings: Settings, ctx: Ctx): State {
     const home = g.map.homes[seatNameOf(seatsIn, s.seat)] ?? 0;
     companies[s.seat] = { seat: s.seat, name: s.name, ai: s.kind === "ai", home, smiles: 0, credits: RULES.startCredits, modules: [], hand: [], delivered: [], stats: newStats(), final: null };
   }
-  for (const seat of order) {
-    companies[seat].hand = deck.slice(0, RULES.startHand);
-    deck = deck.slice(RULES.startHand);
+  // Never two of the same passenger in play at once (Klaus, E-129): each draw skips a card whose passenger is in a hand
+  // or at the Spaceport.
+  const pool = { cards, deck, hands: () => Object.values(companies).map((c) => c.hand), port: [] as (number | null)[] };
+  for (const seat of order) for (let k = 0; k < RULES.startHand; k++) {
+    const id = drawCard(pool);
+    if (id !== null) companies[seat].hand.push(id);
   }
-  const port = deck.slice(0, RULES.port);
-  deck = deck.slice(RULES.port);
+  for (let i = 0; i < RULES.port; i++) pool.port.push(drawCard(pool));
+  deck = pool.deck;
+  const port = pool.port;
   const eventsOn = settings.events !== false;
   const modulesOn = settings.modules !== false;
   let bag: EventKind[] = [];
@@ -408,7 +432,7 @@ export function checkOrder(s: State, seat: number, o: unknown): string | null {
         seen.add(t.card);
         const card = s.cards[t.card];
         cabins += SPECIES[card.species].trait.t === "group" ? 2 : 1;
-        const r = judgeTrip(fc, card, { lanes: t.lanes });
+        const r = judgeTrip(fc, card, { lanes: t.lanes }, order.trips.length - 1);
         if (!r.ok) return `${SPECIES[card.species].name}: ${r.reason}`;
         cost += r.cost;
         warp += r.warp;
@@ -440,9 +464,12 @@ export function checkOrder(s: State, seat: number, o: unknown): string | null {
     case "pass":
       return null;
     case "recruit": {
-      const room = Math.min(recruitTakeOf(s, c), handLimitOf(c) - c.hand.length);
-      if (room <= 0) return `Booked out (${c.hand.length} of ${handLimitOf(c)} passengers): Pass instead`;
-      if (!Array.isArray(order.take) || order.take.length > recruitTakeOf(s, c)) return `Take up to ${recruitTakeOf(s, c)} passengers`;
+      // Passengers sent back first (E-129): from your hand, each once; they make room.
+      const back = order.back ?? [];
+      if (!Array.isArray(back) || back.length > c.hand.length || new Set(back).size !== back.length || back.some((id) => !c.hand.includes(id))) return "You can only send back your own passengers";
+      const room = Math.min(recruitTakeOf(s, c), handLimitOf(c) - c.hand.length + back.length);
+      if (room <= 0) return `Booked out (${c.hand.length} of ${handLimitOf(c)} passengers): Pass instead, or send some back`;
+      if (!Array.isArray(order.take) || order.take.length > room) return `Take up to ${room} passengers`;
       if (!order.take.length) return "Pick a passenger, or one from the deck";
       const idx = new Set<number>();
       for (const t of order.take) {
@@ -506,7 +533,7 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
       step.trips = [];
       for (const t of o.trips) {
         const card = s.cards[t.card];
-        const r = judgeTrip(fc, card, { lanes: t.lanes });
+        const r = judgeTrip(fc, card, { lanes: t.lanes }, o.trips.length - 1);
         if (!r.ok || r.cost > c.credits) continue; // cannot happen for a checked order (Fly goes first: ¢ are as checked)
         c.credits -= r.cost;
         for (const [o2, amt] of Object.entries(r.tolls)) {
@@ -570,6 +597,13 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
       step.took = [];
       step.blind = 0;
       step.missed = 0;
+      // First the passengers sent back go to the bottom of the deck (E-129), then the new ones come.
+      const back = (o.back ?? []).filter((id) => c.hand.includes(id));
+      if (back.length) {
+        c.hand = c.hand.filter((id) => !back.includes(id));
+        s.deck = [...s.deck, ...back];
+        step.back = back.length;
+      }
       let room = handLimitOf(c) - c.hand.length;
       for (const t of o.take) {
         if (room <= 0) break;
@@ -579,9 +613,11 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
           s.port[t] = null;
         } else {
           if (t !== "deck") step.missed++;
-          if (!s.deck.length) continue;
-          c.hand.push(s.deck[0]);
-          s.deck = s.deck.slice(1);
+          const pool = poolOf(s);
+          const id = drawCard(pool);
+          s.deck = pool.deck;
+          if (id === null) continue;
+          c.hand.push(id);
           step.blind++;
         }
         room--;
@@ -610,11 +646,14 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
   }
   for (let i = 0; i < RULES.port; i++)
     if (s.port[i] === null && s.deck.length) {
-      s.port[i] = s.deck[0];
-      s.deck = s.deck.slice(1);
+      const pool = poolOf(s);
+      s.port[i] = drawCard(pool);
+      s.deck = pool.deck;
     }
-  // The first company's marker moves one seat clockwise every round (Klaus, E-128; E-122's stay for round 2 is gone).
-  s.beacon = (s.beacon + 1) % s.order.length;
+  // The first company's marker moves one seat clockwise every round from round 3 on: the first company also goes first
+  // in round 2 (E-122's rule, back by Klaus's word, E-129: at 8 players going first was worth 91 % of par without it,
+  // 101 % with it, 3,200 games each; at 4 players 108 % and 110 %).
+  if (s.round !== 1) s.beacon = (s.beacon + 1) % s.order.length;
   s.prev = s.last;
   s.last = log;
   for (const seat of s.order) s.locked[seat] = null;
@@ -737,6 +776,23 @@ export function onPoint(s: State, seat: number, payload: any, now: number): Resu
   n.lastPoint[seat] = now;
   return { state: n, events: [{ name: "point", data: to === undefined ? { seat, star } : lanes === undefined ? { seat, star, to } : { seat, star, to, lanes: [...lanes] } }] };
 }
+/**
+ * Show a passenger on the board (Klaus, E-129: flung from the phone). Its card, from your hand or the Spaceport, lands
+ * on the board turned by `turn` degrees (the fling's direction); a quiet intent at most every 3 s, sharing pointing's
+ * pace; nothing else changes. It shows the passenger's trip to the table.
+ */
+export function onShow(s: State, seat: number, payload: any, now: number): Result {
+  const card = payload?.card, turn = payload?.turn ?? 0;
+  if (!(seat in s.companies)) return { reject: "You have no company in this game" };
+  if (!Number.isInteger(card) || !(s.companies[seat].hand.includes(card) || s.port.includes(card))) return { reject: "That passenger is not yours or at the Spaceport" };
+  if (!Number.isInteger(turn) || turn < -180 || turn > 180) return { reject: "No such turn" };
+  if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject: "Wait a moment before showing again" };
+  const n = clone(s);
+  n.lastPoint[seat] = now;
+  const c = s.cards[card];
+  return { state: n, events: [{ name: "show", data: { seat, card, species: c.species, from: c.from, to: c.to, fare: c.fare, turn } }] };
+}
+
 export function onRoundTimer(s: State, ctx: Ctx): Result {
   if (s.phase !== "orders") return { state: s };
   const timedOut = s.order.filter((x) => !s.locked[x]);

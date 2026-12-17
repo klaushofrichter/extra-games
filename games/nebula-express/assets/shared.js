@@ -5,7 +5,7 @@
 export const KIND_NAME = { blue: "Ice", yellow: "Sun", red: "Ember", green: "Garden" };
 export const KIND_FILL = { blue: "#5BC0FF", yellow: "#FFD93D", red: "#FF6B6B", green: "#6BE38A" };
 
-/** The 16 species in the order of engine/core.ts SPECIES: name, a tint for their face, and their trait in words. */
+/** The 45 passengers in the order of engine/core.ts SPECIES: name, a tint for their face, and their trait in words. */
 export const SPECIES_INFO = [
   { name: "The Blorbs", tint: "#5FE3C0", traitShort: "Group", trait: "Group: 2 cabins, fare ×2" },
   { name: "Zippa", tint: "#FFE45C", traitShort: "In a hurry", trait: "In a hurry: at most 3 lanes, +3 Smiles" },
@@ -23,6 +23,35 @@ export const SPECIES_INFO = [
   { name: "Queen Zyx", tint: "#9D6BF0", traitShort: "Big tipper", trait: "Big tipper: +4¢" },
   { name: "The Honkettes", tint: "#FFF6E0", traitShort: "Group", trait: "Group: 2 cabins, fare ×2" },
   { name: "Squidge", tint: "#8FE3E0", traitShort: "Easygoing", trait: "Easygoing: +1 Smile" },
+  { name: "The Glorps", tint: "#FFB38A", traitShort: "Group", trait: "Group: 2 cabins, fare ×2" },
+  { name: "Zappo", tint: "#FFE45C", traitShort: "In a hurry", trait: "In a hurry: at most 3 lanes, +3 Smiles" },
+  { name: "Frostine", tint: "#C9B8FF", traitShort: "Collector", trait: "Collector: three star kinds, +3 Smiles" },
+  { name: "Duchess Dimple", tint: "#FFC6E6", traitShort: "Big tipper", trait: "Big tipper: +3¢" },
+  { name: "Bosun Blip", tint: "#8FC8FF", traitShort: "Avoids Ice", trait: "Avoids Ice stars: +2 Smiles" },
+  { name: "Grandpa Cumulo", tint: "#D6E0FF", traitShort: "Sightseer", trait: "Sightseer: past a sight, +3 Smiles" },
+  { name: "Pixxi", tint: "#B79CFF", traitShort: "Shy", trait: "Shy: only your own lanes, +3 Smiles" },
+  { name: "Fizzlette", tint: "#FFC6E6", traitShort: "Loves Sun", trait: "Loves Sun stars: +1 Smile each" },
+  { name: "Nibbleton", tint: "#FFB067", traitShort: "Loves Garden", trait: "Loves Garden stars: +1 Smile each" },
+  { name: "Sizzle", tint: "#FF7A5C", traitShort: "Loves Ember", trait: "Loves Ember stars: +1 Smile each" },
+  { name: "Dot Quasar", tint: "#C9D3E0", traitShort: "In a hurry", trait: "In a hurry: at most 3 lanes, +3 Smiles" },
+  { name: "Glowbert", tint: "#9BE07A", traitShort: "Thrill-seeker", trait: "Thrill-seeker: a hyperlane, +3 Smiles" },
+  { name: "Gravella", tint: "#C8C2B8", traitShort: "Penny-pincher", trait: "Penny-pincher: no tolls, +2 Smiles" },
+  { name: "Princess Zeeva", tint: "#E879C8", traitShort: "Big tipper", trait: "Big tipper: +4¢" },
+  { name: "The Honkadoodles", tint: "#C9B8FF", traitShort: "Chatterbox", trait: "Chatterbox: +1 Smile for each other passenger" },
+  { name: "Snoozle", tint: "#FFC6E6", traitShort: "Homebody", trait: "Homebody: ends on your network, +3 Smiles" },
+  { name: "The Podlings", tint: "#9BE07A", traitShort: "Chatterbox", trait: "Chatterbox: +1 Smile for each other passenger" },
+  { name: "Big Bluma", tint: "#4FC3FF", traitShort: "Loves Ice", trait: "Loves Ice stars: +1 Smile each" },
+  { name: "Turbo Shellby", tint: "#9BE07A", traitShort: "Thrill-seeker", trait: "Thrill-seeker: a hyperlane, +3 Smiles" },
+  { name: "Prickla", tint: "#6BE38A", traitShort: "Loves Sun", trait: "Loves Sun stars: +1 Smile each" },
+  { name: "Trundle", tint: "#FFD3A0", traitShort: "Easygoing", trait: "Easygoing: +1 Smile" },
+  { name: "Volta", tint: "#FFE45C", traitShort: "In a hurry", trait: "In a hurry: at most 3 lanes, +3 Smiles" },
+  { name: "Yorvi", tint: "#E8F4FF", traitShort: "Avoids Sun", trait: "Avoids Sun stars: +2 Smiles" },
+  { name: "Shroomella", tint: "#FF9F9F", traitShort: "Shy", trait: "Shy: only your own lanes, +3 Smiles" },
+  { name: "Baron Puffington", tint: "#FFD93D", traitShort: "Big tipper", trait: "Big tipper: +3¢" },
+  { name: "Scrimpy", tint: "#FFB38A", traitShort: "Penny-pincher", trait: "Penny-pincher: no tolls, +2 Smiles" },
+  { name: "Peeka", tint: "#B79CFF", traitShort: "Sightseer", trait: "Sightseer: past a sight, +3 Smiles" },
+  { name: "The Fluffpuffs", tint: "#FFF6E0", traitShort: "Group", trait: "Group: 2 cabins, fare ×2" },
+  { name: "Whizz", tint: "#5FE3C0", traitShort: "In a hurry", trait: "In a hurry: at most 3 lanes, +3 Smiles" },
 ];
 
 /** Who each species is (the design's cast, section 7): what they look like and their manner, for the passenger's card. */
@@ -43,13 +72,42 @@ export const SPECIES_ABOUT = [
   { looks: "A regal violet insect queen with a small crown and a lace collar.", manner: "Gracious, and tips royally." },
   { looks: "A three-headed cream goose choir in matching bow ties, singing.", manner: "Always together, always singing." },
   { looks: "A sleepy pale-teal sloth-squid with a travel pillow and a mug.", manner: "Goes wherever you go." },
+  { looks: "A family of tangerine jelly blobs: a wobbly grandpa blob with a walking cane and two tiny twins in swim rings.", manner: "Three generations, one big holiday." },
+  { looks: "A chubby sky-cyan lizard on roller skates, with a delivery satchel and a stopwatch.", manner: "Zippa's cousin: faster, and proud of it." },
+  { looks: "A small see-through lavender jellyfish with long ribbon tentacles, sky-cyan earmuffs and a snow globe.", manner: "Glimmerine's niece; collects snowflakes." },
+  { looks: "A lavender mole socialite with a pearl necklace, a feathered fan and a purse of coins.", manner: "Tips first, asks questions later." },
+  { looks: "A tiny mint octopus sailor with a striped shirt and a spyglass.", manner: "Captain Wobble's nephew; finds Ice stars far too chilly." },
+  { looks: "A fluffy sky-blue cloud grandpa with a bow tie, binoculars and a straw sun hat.", manner: "Nana's husband; has a photo of every sight." },
+  { looks: "A small mint space cat with three eyes, a bobble hat and a huge scarf to hide in.", manner: "Moxxi's little sister, even shyer." },
+  { looks: "A creature of fizzing pink soda bubbles with a straw and a little sun-shaped hair clip.", manner: "Fizzwick's apprentice; bubbles over in sunshine." },
+  { looks: "A plump orange caterpillar chef with a tall chef's hat and a wooden spoon.", manner: "Grubbins' cousin; cooks with whatever grows." },
+  { looks: "A little red fire salamander with a flame crest, a sweatband and a skateboard.", manner: "Kai's kid brother; the hotter the better." },
+  { looks: "A small round pink robot with a propeller cap and a stopwatch.", manner: "Dr. Quasar's apprentice; counts down everything." },
+  { looks: "A chubby tangerine firefly beetle with a glowing cyan lantern tail, a striped crash helmet and a ukulele.", manner: "Lulu's bandmate; plays loudest on the steep bits." },
+  { looks: "A sandy-pink rock golem with a piggy bank and reading glasses.", manner: "Bonk's aunt; never pays a toll she can walk around." },
+  { looks: "A teal insect princess with a tiara, a parasol and a lace collar.", manner: "Queen Zyx's daughter; just as generous." },
+  { looks: "A three-headed lavender goose band with a drum, a trumpet and a tambourine.", manner: "The Honkettes' rival band; louder, not better." },
+  { looks: "A sleepy pink sloth-squid with a sleep mask and a cosy blanket.", manner: "Squidge's twin; asleep before take-off." },
+  { looks: "Three round green peas with faces, peeking out of one floating pea pod.", manner: "Share everything, even the window seat." },
+  { looks: "A baby space whale in ocean blue, with a little propeller beanie and a water spout of stars.", manner: "Gentle, huge, happiest near ice." },
+  { looks: "A mossy green tortoise with a crash helmet and racing goggles.", manner: "Slow on the ground, wild in the sky." },
+  { looks: "A round cactus creature with a pink flower on top and a sun visor.", manner: "Soaks up every sunbeam." },
+  { looks: "A slow, smiling snail with a teapot-shaped shell and a cup of tea.", manner: "Never in a rush; any route will do." },
+  { looks: "A lemon electric eel creature with lightning-bolt fins and a sparking tail.", manner: "Can't sit still; wants to be there yesterday." },
+  { looks: "A fluffy white snow yeti creature with blue horns, a long scarf and an ice lolly.", manner: "Melts at the thought of a Sun star." },
+  { looks: "A small mushroom creature hiding under its big spotted cap.", manner: "Peeks out only for friends." },
+  { looks: "A pufferfish aristocrat in a fishbowl helmet, with a top hat and a gold pocket watch.", manner: "Puffs up with pride, pays in gold." },
+  { looks: "A tiny hamster-like critter with bulging cheeks full of coins and a coupon book.", manner: "Saves every cent for later." },
+  { looks: "A violet creature with five curious eyestalks and a fold-out guidebook.", manner: "Five eyes, and none of them closed." },
+  { looks: "A drifting bunch of tiny dandelion-puff creatures holding hands.", manner: "Wherever one floats, all float." },
+  { looks: "A tiny round hummingbird alien with four wings, a ticket in its beak.", manner: "Arrives before the ticket's printed." },
 ];
 
 /** The sights' pictures: assets/sight-<file>.webp (the board shows them by their star; the phone explains them). */
 export const SIGHT_FILE = { "Cosmic Café": "cafe", "Crystal Geysers": "geysers", "Moon Zoo": "zoo", "Rainbow Falls": "falls", "Star Fair": "fair" };
 
 /** The species' ids (engine/core.ts SPECIES), the file names of their portraits: assets/alien-<id>.webp (phase 2). */
-export const SPECIES_ID = ["blorbs", "zippa", "glimmerine", "rumblebelly", "wobble", "nana", "moxxi", "fizzwick", "grubbins", "kai", "quasar", "lulu", "bonk", "zyx", "honkettes", "squidge"];
+export const SPECIES_ID = ["blorbs",  "zippa",  "glimmerine",  "rumblebelly",  "wobble",  "nana",  "moxxi",  "fizzwick",  "grubbins",  "kai",  "quasar",  "lulu",  "bonk",  "zyx",  "honkettes",  "squidge",  "glorps",  "zappo",  "frostine",  "dimple",  "blip",  "cumulo",  "pixxi",  "fizzlette",  "nibbleton",  "sizzle",  "dot",  "glowbert",  "gravella",  "zeeva",  "honkadoodles",  "snoozle",  "podlings",  "bluma",  "shellby",  "prickla",  "trundle",  "volta",  "yorvi",  "shroomella",  "puffington",  "scrimpy",  "peeka",  "fluffpuffs",  "whizz"];
 
 export const MODULE_INFO = {
   cabin: { name: "Extra cabin", text: "Fly carries 3 cabins instead of 2." },

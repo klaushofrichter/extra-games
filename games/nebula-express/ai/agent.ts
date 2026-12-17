@@ -187,6 +187,11 @@ function flyCands(x: Ctx, hand: Card[]): Cand[] {
         val += list[i].val;
       }
     if (cab > capacity || warp > 1 || cost > x.credits) continue;
+    // Chatterboxes (E-129): a Smile for each other passenger in this Fly.
+    for (const p of pick) {
+      const tr = SPECIES[p.card.species].trait;
+      if (tr.t === "chatter") val += (pick.length - 1) * tr.each * x.w.trait;
+    }
     // Potential lost (the passengers no longer to fly later) and kept.
     const rest = keep.filter((c) => !pick.some((p) => p.card === c));
     const after = potential(x, rest, v.owner, x.credits - cost);
@@ -290,8 +295,24 @@ function crude(x: Ctx, hand: Card[], owner: number[]) {
   return s;
 }
 
+/** Passengers this company can't hope to fly before the end (E-129: worth sending back when recruiting). */
+function hopeless(x: Ctx, hand: Card[]): Card[] {
+  const served = servedSet(x.g, x.v.owner, x.seat, me(x.v, x.seat).home);
+  const conn = connection(x, x.v.owner, served);
+  return hand.filter((card) => {
+    if ((card as { routes?: unknown[] }).routes?.length) return false;
+    const { gap, free } = gapOf(x, x.v.owner, conn, card);
+    const shortage = Math.max(0, gap - x.credits);
+    const need = 1 + Math.ceil(free / x.v.buildMax) + Math.ceil(shortage / (RULES.income + 1.5));
+    return need > x.left;
+  });
+}
+
 function recruitCands(x: Ctx, hand: Card[]): Cand[] {
   const v = x.v;
+  // Late in the game, passengers it can't fly go back first (each would cost a Smile at the end).
+  const back = x.left <= 4 ? hopeless(x, hand) : [];
+  if (back.length) hand = hand.filter((c) => !back.includes(c));
   const room = v.handLimit - hand.length;
   const take = Math.min(v.recruitTake, Math.max(0, room));
   const base = potential(x, hand, v.owner, x.credits);
@@ -322,7 +343,8 @@ function recruitCands(x: Ctx, hand: Card[]): Cand[] {
   }
   // Near the end a passenger may never fly: it costs a Smile.
   if (x.left < 2) val -= take * RULES.penalty * 0.7;
-  out.push({ order: { kind: "recruit", take: picks }, value: val * x.w.recruit });
+  const sendBack = back.length ? { back: back.map((c) => (c as Card & { id: number }).id) } : {};
+  out.push({ order: { kind: "recruit", take: picks, ...sendBack }, value: val * x.w.recruit + back.length * RULES.penalty });
   out.push(pass);
   return out;
 }
@@ -400,7 +422,7 @@ export function imagine(v: PlayerView, seat: number, order: Order): PlayerView |
   if (order.kind === "fly") {
     for (const t of order.trips) {
       const card = v.hand.find((h) => h.id === t.card)!;
-      const r = judgeTrip(fc, card, { lanes: t.lanes });
+      const r = judgeTrip(fc, card, { lanes: t.lanes }, order.trips.length - 1);
       if (!r.ok) continue;
       c.smiles += r.smiles;
       c.credits += r.tips - r.cost;
@@ -412,6 +434,7 @@ export function imagine(v: PlayerView, seat: number, order: Order): PlayerView |
       n.owner[id] = seat;
     }
   } else if (order.kind === "recruit") {
+    if (order.back?.length) n.hand = n.hand.filter((h) => !order.back!.includes(h.id));
     for (const t of order.take) if (t !== "deck" && v.port[t]) n.hand.push({ ...(v.port[t] as Card & { id: number }), routes: [] });
     c.credits += RULES.recruitBonus;
   } else if (order.kind === "pass") {
