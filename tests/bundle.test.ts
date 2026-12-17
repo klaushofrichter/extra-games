@@ -30,6 +30,9 @@ async function repoFiles() {
 }
 
 /** The game folders under games/. */
+/** Games kept from tables' lobbies until Klaus approves them (the manifest's `test: true`; E-122). */
+const UNRELEASED = new Set<string>([]);
+
 async function gameIds() {
   return (await readdir(GAMES_DIR, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name);
 }
@@ -90,7 +93,7 @@ describe("as a bundle", () => {
     for (const id of ids) {
       const m = manifestSchema.parse(JSON.parse(await readFile(join(GAMES_DIR, id, "manifest.json"), "utf8")));
       expect(m.id).toBe(id);
-      expect(m.test).toBe(false);
+      expect(m.test, id).toBe(UNRELEASED.has(id));
       for (const f of ["rules.ts", "board.js", "deck.js"]) await stat(join(GAMES_DIR, id, f));
       // Rules import the SDK by name, never by a path into games-service.
       const rules = await readFile(join(GAMES_DIR, id, "rules.ts"), "utf8");

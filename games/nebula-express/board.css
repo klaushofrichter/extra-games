@@ -1,0 +1,117 @@
+/* Nebula Express board, phase 1 (E-122): plain, cheerful colours from the design's palette. Everything under
+   .ne-root, so the look applies only while the game is on the board. */
+.ne-root { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(135deg, #3B2C85, #1E4E9C); font-family: system-ui, sans-serif; color: #1F1A3D; }
+.ne-root .kit-plates { position: absolute; inset: 0; z-index: 4; }
+.ne-root .kit-plate { background: #FFF6E0; border: 4px solid var(--seat); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+.ne-root .kit-plate .kit-name { color: #1F1A3D; }
+.ne-root .kit-plate .kit-extra { color: #1F1A3D; font-weight: 700; }
+.ne-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.ne-lane.free { stroke: #E8E4FF; stroke-width: 3; stroke-dasharray: 2 9; stroke-linecap: round; opacity: .75; }
+.ne-lane.free.len3 { stroke-width: 4; stroke-dasharray: 2 6; }
+.ne-lane.own { stroke: var(--c); stroke-width: 8; stroke-linecap: round; filter: drop-shadow(0 0 2px #1F1A3D) drop-shadow(0 0 1px #1F1A3D); }
+.ne-len { fill: #FFF6E0; stroke: #1F1A3D; stroke-width: 2; }
+.ne-lentext { font: 800 13px system-ui, sans-serif; text-anchor: middle; fill: #1F1A3D; }
+.ne-comet { stroke: #FF9F43; stroke-width: 6; stroke-dasharray: 4 8; }
+.ne-worm { stroke: #FF7AC6; stroke-width: 5; stroke-dasharray: 10 8; fill: none; }
+.ne-name { font: 700 17px system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; fill: #FFF6E0; stroke: #1F1A3D; stroke-width: 4.5px; paint-order: stroke; stroke-linejoin: round; }
+.ne-sight line { stroke: #1F1A3D; stroke-width: 2.5; }
+.ne-sight path { fill: #FF7AC6; stroke: #1F1A3D; stroke-width: 2; }
+.ne-home { fill: none; stroke: var(--c); stroke-width: 5; stroke-dasharray: 6 5; }
+.ne-hl { fill: none; stroke-width: 5; }
+.ne-hl.now { stroke: #FFE45C; animation: ne-glow 1.6s ease-in-out infinite alternate; }
+.ne-hl.next { stroke: #FFE45C; stroke-dasharray: 5 6; opacity: .8; }
+.ne-haze { fill: #B79CFF; }
+.ne-haze.now { opacity: .28; }
+.ne-haze.next { opacity: .12; }
+@keyframes ne-glow { from { opacity: .5; } to { opacity: 1; } }
+.ne-flight { fill: none; stroke: var(--c); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.ne-new { stroke: var(--c); stroke-width: 16; stroke-linecap: round; opacity: .5; animation: ne-glow .8s ease-in-out 3 alternate; }
+.ne-point circle { fill: none; stroke: var(--c); stroke-width: 7; transform-box: fill-box; transform-origin: center; animation: ne-ping 1.2s ease-out infinite; }
+.ne-point circle.ring2 { animation-delay: .6s; }
+.ne-point text { font: 800 20px system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; fill: #fff; stroke: var(--c); stroke-width: 6px; paint-order: stroke; }
+@keyframes ne-ping { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ne-hl.now, .ne-new, .ne-point circle { animation: none; } }
+
+/* Side panels: a fixed box each; the content turns to the reader (tall facing north or south, wide facing east or west). */
+.ne-panel { position: absolute; top: 205px; width: 220px; height: 670px; z-index: 3; }
+.ne-left { left: 205px; }
+.ne-right { left: 1495px; }
+.ne-inner { position: absolute; left: 50%; top: 50%; box-sizing: border-box; padding: 14px; border-radius: 22px; background: rgba(255, 246, 224, .95); border: 4px solid #1F1A3D; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
+.ne-inner h2 { margin: 0; font: 800 24px system-ui, sans-serif; text-align: center; }
+.ne-inner small { display: block; font: 800 13px system-ui, sans-serif; text-transform: uppercase; color: #5A5480; letter-spacing: .04em; }
+.ne-ev { border-radius: 14px; padding: 8px 10px; border: 2px solid #1F1A3D; }
+.ne-ev.now { background: #FFD3A0; }
+.ne-ev.next { background: #FFD0EC; }
+.ne-ev b { display: block; font-size: 20px; }
+.ne-ev span { font-size: 16px; }
+.ne-dispatch ol { margin: 4px 0 0; padding: 0; list-style: none; font-size: 17px; }
+.ne-dispatch li { border-left: 6px solid var(--c); padding-left: 6px; margin: 2px 0; }
+.ne-caption { font-size: 15px; display: flex; flex-direction: column; gap: 3px; }
+.ne-caption span { border-left: 5px solid var(--c); padding-left: 5px; }
+.ne-cards { display: flex; flex-direction: column; gap: 8px; }
+.ne-card { position: relative; background: #fff; border: 3px solid #1F1A3D; border-radius: 12px; padding: 6px 8px 6px 50px; min-height: 108px; box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; font-size: 15px; }
+.ne-card.empty { padding: 6px; align-items: center; justify-content: center; color: #5A5480; }
+.ne-face { position: absolute; left: 8px; top: 10px; width: 34px; height: 34px; border-radius: 50%; background: var(--c); border: 3px solid #1F1A3D; }
+.ne-card .ne-trip { font-weight: 800; font-size: 17px; }
+.ne-card .ne-fare { font-weight: 800; }
+.ne-deck { margin: 0; text-align: center; font-weight: 700; font-size: 15px; }
+.ne-inner.wide { display: grid; grid-template-columns: 1fr 1fr 0.8fr; grid-template-rows: auto 1fr; gap: 8px; align-content: start; }
+.ne-inner.wide h2 { grid-column: 1 / -1; text-align: left; font-size: 20px; }
+.ne-inner.wide .ne-ev b { font-size: 17px; }
+.ne-inner.wide .ne-ev span, .ne-inner.wide .ne-dispatch ol { font-size: 14px; }
+.ne-inner.wide .ne-dispatch li { margin: 0; }
+.ne-inner.wide .ne-cards { grid-column: 1 / -1; }
+.ne-inner.wide .ne-deck { grid-column: 1 / -1; }
+.ne-inner.wide .ne-caption { display: none; }
+.ne-inner.wide .ne-cards { flex-direction: row; width: 100%; }
+.ne-inner.wide .ne-card { flex: 1; min-height: 130px; }
+
+/* Badges on the plates (games-service's convention, D-235) and the plate's numbers. */
+.ne-badge { position: absolute; top: -18px; right: 22px; padding: 3px 10px 2px; border-radius: 10px 10px 4px 4px; background: #5FE3C0; color: #1b1407; font: 700 13px system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .5); }
+.ne-badge.choosing { background: #E8E4FF; }
+.ne-badge.order { background: #4FC3FF; }
+.ne-badge.win { background: #ffd23f; }
+.ne-stat { white-space: nowrap; }
+.ne-dock { display: flex; gap: 2px; justify-content: center; margin-top: 2px; min-height: 14px; }
+.ne-dock i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); border: 2px solid #1F1A3D; }
+
+/* The round shown as it happens (E-122): order tokens at the plates, liners along their routes, coins, Smiles, beams. */
+.ne-tokens { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.ne-token { position: absolute; transform: translate(-50%, -50%) rotate(var(--r)) translate(-118px, -30px); background: #FFF6E0; border: 4px solid var(--c); border-radius: 16px; padding: 6px 14px; font: 800 22px system-ui, sans-serif; color: #1F1A3D; box-shadow: 0 6px 16px rgba(0, 0, 0, .4); animation: ne-flip .5s ease-out both; }
+.ne-token img { width: 56px; height: 56px; display: block; }
+.ne-token.k-fly { background: #B7E7FF; }
+.ne-token.k-build { background: #C6F5E8; }
+.ne-token.k-recruit { background: #FFD0EC; }
+.ne-token.k-refit { background: #E2D6FF; }
+@keyframes ne-flip { from { transform: translate(-50%, -50%) rotate(var(--r)) translate(-118px, -30px) rotateX(90deg); } to { transform: translate(-50%, -50%) rotate(var(--r)) translate(-118px, -30px); } }
+.ne-root .kit-plate.ne-acting { box-shadow: 0 0 0 5px var(--seat), 0 0 36px var(--seat); }
+.ne-liner { transform-box: view-box; transform-origin: 0 0; filter: drop-shadow(0 0 6px var(--c)); }
+.ne-trail { fill: none; stroke: var(--c); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; opacity: .6; }
+.ne-coin { transform-box: view-box; transform-origin: 0 0; }
+.ne-coin circle { fill: #FFE45C; stroke: #1F1A3D; stroke-width: 2.5; }
+.ne-coin text { font: 800 15px system-ui, sans-serif; text-anchor: middle; fill: #1F1A3D; }
+.ne-pop { font: 900 30px system-ui, sans-serif; text-anchor: middle; fill: #fff; stroke: var(--c); stroke-width: 7px; paint-order: stroke; }
+.ne-spark { fill: var(--c); stroke: #fff; stroke-width: 2; transform-box: view-box; }
+.ne-beam { stroke: var(--c); stroke-width: 12; stroke-linecap: round; filter: drop-shadow(0 0 8px var(--c)); }
+.ne-beam.lost { stroke-dasharray: 6 8; opacity: .8; }
+.ne-face.pic { object-fit: cover; padding: 0; background: #FFF6E0; }
+.ne-dock img { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #1F1A3D; object-fit: cover; background: #FFF6E0; }
+.ne-dock em { font: 700 13px system-ui, sans-serif; font-style: normal; }
+
+/* Phase 2's art (E-123). */
+.ne-root { background-size: cover; background-position: center; }
+.ne-smile { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.18em; background: url("assets/smile.webp") center / contain no-repeat; }
+.ne-coinicon { display: inline-block; width: 1em; height: 1em; vertical-align: -0.15em; background: url("assets/coin.webp") center / contain no-repeat; }
+.ne-ticket { display: inline-block; width: 1.1em; height: 1em; vertical-align: -0.15em; border-radius: 3px; background: #FF7AC6; border: 2px solid #1F1A3D; box-sizing: border-box; }
+.ne-mod { display: inline-block; width: 22px; height: 22px; vertical-align: -0.3em; background: var(--m) center / contain no-repeat; margin-left: 2px; }
+.ne-evpic { float: right; width: 64px; height: 48px; object-fit: cover; border-radius: 8px; border: 2px solid #1F1A3D; margin: 0 0 4px 6px; }
+.ne-inner.wide .ne-evpic { width: 56px; height: 42px; }
+.ne-hole { animation: ne-spin 40s linear infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes ne-spin { to { transform: rotate(360deg); } }
+.ne-face { width: 34px; height: 34px; }
+.ne-face.pic { border: 3px solid #1F1A3D; }
+.ne-sightpic { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
+@media (prefers-reduced-motion: reduce) { .ne-hole { animation: none; } }
+/* The platform's end-of-game button in the game's style while the game is on the board (as Copper Pipes, E-097). */
+body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url("assets/button.webp") center / 100% 100% no-repeat; color: #1F1A3D; border: 3px solid #1F1A3D; border-radius: 999px; font-weight: 800; text-shadow: 0 1px 0 rgba(255, 255, 255, .6); box-shadow: 0 8px 20px rgba(0, 0, 0, .5); }

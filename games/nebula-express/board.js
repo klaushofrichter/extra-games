@@ -1,0 +1,452 @@
+// Nebula Express board (E-121, E-122). The star map (it never turns: home stars sit by their seats), lanes in their
+// owners' colours, star names turned to the reader (facing any edge), the event and the forecast with the stars they
+// name highlighted, the Spaceport, and the platform's seat plates with Smiles, credits, passengers, modules, the
+// delivered aliens and a badge. Every round is shown as it happens: the orders flip up at every plate, then the
+// companies' orders one after another (a liner flies each route, tolls fly as coins to the lanes' owners, the alien
+// pops out with a chirp and its Smiles, new lanes are beamed in, lost claims fizzle), while the phones already choose
+// the next round (whenIdle holds the AI players until the board has shown everything). A player may point at a star from
+// the phone (Klaus, E-122): it pulses here in their colour. Art and sounds drop in by file name from assets/ (phase 2,
+// design section 7); until a file exists the board draws its own plain stand-in.
+import { esc, playerColor, seatPlates, useStyles } from "/shared/board-kit.js";
+import { MAPS } from "/games/nebula-express/assets/maps.js";
+import { describeEvent, eventStars, kindGlyph, MODULE_INFO, SPECIES_ID, SPECIES_INFO, starLabel } from "/games/nebula-express/assets/shared.js";
+import { cue, hum, loadSounds, voice } from "/games/nebula-express/assets/sounds.js";
+import { ART } from "/games/nebula-express/assets/art.js";
+
+const ROT = { south: 0, west: 90, north: 180, east: -90 };
+const POINT_MS = 4000;
+const LANE_MS = 380;
+const KIND_FILE = { blue: "star-ice", yellow: "star-sun", red: "star-ember", green: "star-garden" };
+const TINT_FILE = { "#FF7AC6": "pink", "#FFE45C": "lemon", "#5FE3C0": "mint", "#FF9F43": "tangerine", "#4FC3FF": "cyan", "#B79CFF": "lavender" };
+const SVGNS = "http://www.w3.org/2000/svg";
+/** The map is drawn a little smaller than its data about the board's middle, so every star and its name keeps 6 px
+ * from the plates and the side panels in every layout and facing (tests/nebula-express-board.test.ts). */
+export const MAP_SCALE = 0.94;
+/** A point on the board (the plates') in the map's own coordinates. */
+const toMap = (p) => ({ x: 960 + (p.x - 960) / MAP_SCALE, y: 540 + (p.y - 540) / MAP_SCALE });
+const SIGHT_FILE = { "Cosmic Café": "cafe", "Crystal Geysers": "geysers", "Moon Zoo": "zoo", "Rainbow Falls": "falls", "Star Fair": "fair" };
+
+export function mount(root, ctx) {
+  useStyles("/games/nebula-express/board.css");
+  const asset = (p) => ctx.assetUrl?.(p) ?? `/games/nebula-express/assets/${p}`;
+  loadSounds(asset);
+  root.innerHTML = `<div class="ne-root">
+    <svg class="ne-svg" viewBox="0 0 1920 1080" aria-hidden="true">
+      <defs><radialGradient id="ne-donut"><stop offset=".42" stop-color="#1a1240"/><stop offset=".5" stop-color="#FF7AC6"/><stop offset=".75" stop-color="#FFE45C"/><stop offset="1" stop-color="#FF7AC6" stop-opacity="0"/></radialGradient>
+      <radialGradient id="ne-core"><stop offset="0" stop-color="#FFF6E0"/><stop offset=".5" stop-color="#FFE45C" stop-opacity=".6"/><stop offset="1" stop-color="#FFE45C" stop-opacity="0"/></radialGradient></defs>
+      <g class="ne-world" transform="translate(960 540) scale(${MAP_SCALE}) translate(-960 -540)"><g class="ne-bg"></g><g class="ne-fx-under"></g><g class="ne-lanes"></g><g class="ne-stars"></g><g class="ne-names"></g><g class="ne-anim"></g><g class="ne-fx"></g></g>
+    </svg>
+    <div class="ne-panel ne-left"><div class="ne-inner"></div></div>
+    <div class="ne-panel ne-right"><div class="ne-inner"></div></div>
+    <div class="ne-tokens"></div>
+  </div>`;
+  const box = root.querySelector(".ne-root");
+  const $ = (s) => root.querySelector(s);
+  let view = null, info = null, drawnMap = null, rot = 0, gone = false;
+  let now = ""; // what the board is showing just now (the dispatch caption)
+  const queue = [];
+  let running = false;
+  const idleWaiters = [];
+  const art = {}; // asset name → url, once it has loaded
+  const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const ms = (x) => (reduced() ? 1 : x);
+  const wait = (x) => new Promise((r) => setTimeout(r, ms(x)));
+  const color = (seat) => playerColor(info, seat);
+  const nameOf = (seat) => info?.players?.find((p) => p.seat === seat)?.name ?? view?.companies.find((c) => c.seat === seat)?.name ?? "";
+
+  /** Use a picture when its file exists (phase 2's art); redraw when it arrives. */
+  function want(name) {
+    if (name in art) return art[name];
+    art[name] = null;
+    if (!ART.has(name)) return null;
+    const img = new Image();
+    img.onload = () => {
+      art[name] = asset(name);
+      drawnMap = null;
+      if (view) render();
+    };
+    img.src = asset(name);
+    return null;
+  }
+
+  function drawMap() {
+    const m = MAPS[view.map];
+    if (drawnMap === `${view.map}:${rot}`) return;
+    drawnMap = `${view.map}:${rot}`;
+    const bg = want(`bg-${view.map}.webp`);
+    box.style.backgroundImage = bg ? `url('${bg}')` : "";
+    let s = "";
+    for (const c of m.clusters) {
+      const neb = want(`nebula-${TINT_FILE[c.tint] ?? "pink"}.webp`);
+      s += neb ? `<image href="${neb}" x="${c.x - c.rx}" y="${c.y - c.ry}" width="${2 * c.rx}" height="${2 * c.ry}" opacity=".38" preserveAspectRatio="xMidYMid meet"/>` : `<ellipse cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}" fill="${c.tint}" opacity=".16"/>`;
+    }
+    const hole = want("blackhole.webp");
+    if (m.hole) s += hole ? `<image class="ne-hole" href="${hole}" x="${m.hole.x - m.hole.r * 1.15}" y="${m.hole.y - m.hole.r * 1.15}" width="${m.hole.r * 2.3}" height="${m.hole.r * 2.3}"/>` : `<circle cx="${m.hole.x}" cy="${m.hole.y}" r="${m.hole.r * 1.25}" fill="url(#ne-donut)"/>`;
+    if (m.core) s += `<circle cx="${m.core.x}" cy="${m.core.y}" r="${m.core.r * 1.6}" fill="url(#ne-core)"/>`;
+    $(".ne-bg").innerHTML = s;
+    let stars = "", names = "";
+    const a = (rot * Math.PI) / 180;
+    m.stars.forEach((st, i) => {
+      const pic = want(`${KIND_FILE[st.c]}.webp`);
+      stars += `<g class="ne-star" data-star="${i}" transform="translate(${st.x} ${st.y})">${pic ? `<image href="${pic}" x="-24" y="-24" width="48" height="48"/>` : kindGlyph(st.c, 13)}</g>`;
+      const sight = m.sights.find((x) => x.star === i);
+      const sightPic = sight && want(`sight-${SIGHT_FILE[sight.name] ?? "cafe"}.webp`);
+      if (sight) stars += sightPic ? `<image class="ne-sightpic" href="${sightPic}" x="${st.x + 6}" y="${st.y - 52}" width="40" height="40"><title>${esc(sight.name)}</title></image>` : `<g class="ne-sight" transform="translate(${st.x + 14} ${st.y - 30})"><line x1="0" y1="0" x2="0" y2="18"/><path d="M0,0 L14,4 L0,9Z"/></g>`;
+      const lx = st.x - Math.sin(a) * 30, ly = st.y + Math.cos(a) * 30;
+      names += `<text class="ne-name" data-star="${i}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" transform="rotate(${rot} ${lx.toFixed(1)} ${ly.toFixed(1)})">${esc(st.n)}</text>`;
+    });
+    $(".ne-stars").innerHTML = stars;
+    $(".ne-names").innerHTML = names;
+  }
+
+  /** Lanes claimed so far; a lane being beamed in is drawn by its animation, not here. */
+  const pending = new Set();
+  function drawLanes() {
+    const m = MAPS[view.map];
+    let s = "";
+    m.lanes.forEach(([a, b, len], id) => {
+      const A = m.stars[a], B = m.stars[b];
+      const o = pending.has(id) ? -1 : view.owner[id];
+      if (o >= 0) s += `<line class="ne-lane own" data-lane="${id}" data-owner="${o}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" style="--c:${color(o)}"/>`;
+      else s += `<line class="ne-lane free len${len}" data-lane="${id}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
+      if (view.event.kind === "comet" && view.event.lane === id) s += `<line class="ne-comet" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
+      if (o < 0 && len > 1) {
+        const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+        s += `<g transform="translate(${mx} ${my})"><circle class="ne-len" r="10"/><text class="ne-lentext" y="5" transform="rotate(${rot})">${len}</text></g>`;
+      }
+    });
+    if (view.event.kind === "wormhole") {
+      const A = m.stars[view.event.a], B = m.stars[view.event.b];
+      s += `<line class="ne-worm" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
+    }
+    $(".ne-lanes").innerHTML = s;
+  }
+
+  /** The event's and the forecast's stars glow (Klaus, E-122: whatever is named can be found on the board). */
+  function drawHighlights() {
+    const m = MAPS[view.map];
+    let s = "";
+    for (const [ev, cls] of [[view.event, "now"], [view.next, "next"]]) {
+      for (const i of eventStars(m, ev)) s += `<circle class="ne-hl ${cls}" cx="${m.stars[i].x}" cy="${m.stars[i].y}" r="26"/>`;
+      if (ev.kind === "nebula") {
+        const c = m.clusters[ev.cluster];
+        s += `<ellipse class="ne-haze ${cls}" cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}"/>`;
+      }
+    }
+    const station = want("home-station.webp");
+    for (const c of view.companies) {
+      const st = m.stars[c.home];
+      s += station ? `<image href="${station}" x="${st.x - 30}" y="${st.y - 30}" width="60" height="60"/>` : "";
+      s += `<circle class="ne-home" cx="${st.x}" cy="${st.y}" r="21" style="--c:${color(c.seat)}"/>`;
+    }
+    $(".ne-fx-under").innerHTML = s;
+  }
+
+  function panelBox(el, wide, html) {
+    const inner = el.querySelector(".ne-inner");
+    inner.style.width = `${wide ? 670 : 220}px`;
+    inner.style.height = `${wide ? 220 : 670}px`;
+    inner.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+    inner.classList.toggle("wide", wide);
+    if (inner.innerHTML !== html) inner.innerHTML = html;
+  }
+  const face = (species, cls = "ne-face") => {
+    const pic = want(`alien-${SPECIES_ID[species]}.webp`);
+    return pic ? `<img class="${cls} pic" src="${pic}" alt="">` : `<span class="${cls}" style="--c:${SPECIES_INFO[species].tint}"></span>`;
+  };
+
+  const evPic = (kind) => {
+    const pic = want(`event-${kind}.webp`);
+    return pic ? `<img class="ne-evpic" src="${pic}" alt="">` : "";
+  };
+  function renderPanels() {
+    const m = MAPS[view.map];
+    const wide = rot === 90 || rot === -90;
+    const dispatch = view.dispatch.map((s, i) => `<li style="--c:${color(s)}"><b>${i + 1}.</b> ${esc(nameOf(s))}</li>`).join("");
+    const ev = describeEvent(m, view.event), nx = describeEvent(m, view.next);
+    const left = `<h2>Round ${view.round} of ${view.rounds}</h2>
+      <div class="ne-ev now">${evPic(view.event.kind)}<small>Now</small><b>${esc(ev.title)}</b><span>${esc(ev.text)}</span></div>
+      <div class="ne-ev next">${evPic(view.next.kind)}<small>Next round</small><b>${esc(nx.title)}</b><span>${esc(nx.text)}</span></div>
+      <div class="ne-dispatch"><small>Dispatch</small><ol>${dispatch}</ol></div>
+      <div class="ne-caption">${captionText()}</div>`;
+    panelBox($(".ne-left"), wide, left);
+    const cards = view.port
+      .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starLabel(m, c.from))} → ${esc(starLabel(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : `<div class="ne-card empty">—</div>`))
+      .join("");
+    panelBox($(".ne-right"), wide, `<h2>Spaceport</h2><div class="ne-cards">${cards}</div><p class="ne-deck">Deck: ${view.deck} passengers · ${view.lanesLeft} free lanes</p>`);
+  }
+
+  function captionText() {
+    if (view.phase === "over") return `<b>${esc(view.winners.map(nameOf).join(" and "))}</b> ${view.winners.length > 1 ? "win" : "wins"}!`;
+    if (now) return now;
+    const waiting = view.companies.filter((c) => !c.locked).map((c) => esc(nameOf(c.seat)));
+    return waiting.length ? `Choosing: ${waiting.join(", ")}` : "Revealing…";
+  }
+
+  function plateText(seat) {
+    const c = view.companies.find((x) => x.seat === seat);
+    if (!c) return "";
+    let badge = "";
+    if (view.phase === "over" && view.winners.includes(seat)) badge = `<span class="ne-badge win">Winner</span>`;
+    else badge = `<span class="ne-badge ${c.locked ? "ready" : "choosing"}">${c.locked ? "Ready" : "Choosing…"}</span>`;
+    const dock = c.delivered.slice(-8).map((d) => {
+      const pic = want(`alien-${SPECIES_ID[d.species]}.webp`);
+      return pic ? `<img src="${pic}" alt="">` : `<i style="--c:${SPECIES_INFO[d.species].tint}"></i>`;
+    });
+    return `${badge}<span class="ne-stat smiles"><i class="ne-smile"></i> ${c.smiles}</span> <span class="ne-stat"><i class="ne-coinicon"></i> ${c.credits}</span> <span class="ne-stat"><i class="ne-ticket"></i> ${c.hand}</span>${c.modules.map((mo) => `<i class="ne-mod" style="--m:url(${want(`module-${mo}.webp`) ?? ""})" title="${esc(MODULE_INFO[mo]?.name ?? "")}"></i>`).join("")}<span class="ne-dock">${dock.join("")}${c.delivered.length > 8 ? `<em>+${c.delivered.length - 8}</em>` : ""}</span>`;
+  }
+
+  // ---------- animations ----------
+
+  const plateAt = (seat) => toMap(info?.seatPositions?.[seat] ?? { x: 960, y: 540 });
+  function el(tag, attrs, parent = $(".ne-anim")) {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+    parent.appendChild(e);
+    return e;
+  }
+  function liner(seat) {
+    const g = el("g", { class: "ne-liner" });
+    g.style.setProperty("--c", color(seat));
+    const pic = art["liner-top.webp"], livery = art["liner-livery.webp"];
+    const id = `ne-livery-${seat}`;
+    g.innerHTML = pic
+      ? `<defs><mask id="${id}" maskContentUnits="userSpaceOnUse"><image href="${livery}" x="-32" y="-32" width="64" height="64"/></mask></defs><image href="${pic}" x="-32" y="-32" width="64" height="64"/>${livery ? `<rect x="-32" y="-32" width="64" height="64" fill="${color(seat)}" mask="url(#${id})" style="mix-blend-mode:multiply"/>` : ""}`
+      : `<path d="M0,-24 C13,-12 13,10 8,18 L-8,18 C-13,10 -13,-12 0,-24Z" fill="${color(seat)}" stroke="#1F1A3D" stroke-width="3.5"/><circle cy="-6" r="5" fill="#4FC3FF" stroke="#1F1A3D" stroke-width="2.5"/><path d="M-5,19 Q0,34 5,19Z" fill="#4FC3FF"/>`;
+    return g;
+  }
+  const at = (p, angle) => `translate(${p.x}px, ${p.y}px) rotate(${angle}deg)`;
+  /** A coin flying from a point to a plate. */
+  async function coinTo(from, seat) {
+    const to = plateAt(seat);
+    const pic = art["coin.webp"];
+    const g = el("g", { class: "ne-coin" });
+    g.innerHTML = pic ? `<image href="${pic}" x="-14" y="-14" width="28" height="28"/>` : `<circle r="12"/><text y="5">¢</text>`;
+    await g.animate([{ transform: `translate(${from.x}px, ${from.y}px) scale(1.4)` }, { transform: `translate(${to.x}px, ${to.y}px) scale(.6)`, opacity: 0.2 }], { duration: ms(700), easing: "ease-in", fill: "forwards" }).finished.catch(() => {});
+    g.remove();
+  }
+  /** "+n ☺" rising at a point. */
+  function pop(p, text, seat) {
+    const t = el("text", { class: "ne-pop", x: p.x, y: p.y - 30, transform: `rotate(${rot} ${p.x} ${p.y - 30})` });
+    t.textContent = text;
+    t.style.setProperty("--c", color(seat));
+    t.animate([{ opacity: 0, translate: "0 10px" }, { opacity: 1, translate: "0 -10px", offset: 0.25 }, { opacity: 0, translate: "0 -40px" }], { duration: ms(1300), easing: "ease-out" }).finished.then(() => t.remove(), () => t.remove());
+  }
+  function sparkle(p, seat, n = 7) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const c = el("circle", { class: "ne-spark", cx: p.x, cy: p.y, r: 5 });
+      c.style.setProperty("--c", color(seat));
+      c.animate([{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${Math.cos(a) * 46}px, ${Math.sin(a) * 46}px)`, opacity: 0 }], { duration: ms(700), easing: "ease-out" }).finished.then(() => c.remove(), () => c.remove());
+    }
+  }
+
+  async function showFlight(step, t, k) {
+    const m = MAPS[view.map];
+    const card = view.companies.find((c) => c.seat === step.seat)?.delivered.find((d) => d.id === t.card);
+    if (!card) return;
+    let star = card.from;
+    const pts = [m.stars[star]];
+    for (const id of t.lanes) {
+      const [a, b] = id < m.lanes.length ? m.lanes[id] : [prevEvent?.a, prevEvent?.b];
+      star = a === star ? b : a;
+      pts.push(m.stars[star]);
+    }
+    now = `<span style="--c:${color(step.seat)}">${esc(nameOf(step.seat))} flies ${esc(SPECIES_INFO[card.species].name)}: ${esc(m.stars[card.from].n)} → ${esc(m.stars[card.to].n)}</span>`;
+    renderPanels();
+    const trail = el("polyline", { class: "ne-trail", points: pts.map((p) => `${p.x},${p.y}`).join(" ") });
+    trail.style.setProperty("--c", color(step.seat));
+    const len = pts.slice(1).reduce((a, p, i) => a + Math.hypot(p.x - pts[i].x, p.y - pts[i].y), 0);
+    trail.style.strokeDasharray = `${len}`;
+    trail.style.strokeDashoffset = `${len}`;
+    const ship = liner(step.seat);
+    const frames = [];
+    pts.forEach((p, i) => {
+      const q = pts[Math.min(i + 1, pts.length - 1)], r = pts[Math.max(0, i - 1)];
+      const ang = (Math.atan2((i < pts.length - 1 ? q.y - p.y : p.y - r.y), (i < pts.length - 1 ? q.x - p.x : p.x - r.x)) * 180) / Math.PI + 90;
+      frames.push({ transform: at(p, ang), offset: i / (pts.length - 1) });
+    });
+    cue(info, "launch");
+    const dur = ms(LANE_MS * t.lanes.length + 200);
+    hum(info, dur);
+    trail.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: dur, fill: "forwards", easing: "linear" });
+    // Tolls: a coin from each foreign lane to its owner, as the liner passes it.
+    const owners = Object.entries(t.tolls ?? {});
+    owners.forEach(([seat, amt], i) => {
+      setTimeout(() => {
+        if (gone) return;
+        const lane = t.lanes.find((id) => view.owner[id] === Number(seat)) ?? t.lanes[0];
+        const [a, b] = lane < m.lanes.length ? m.lanes[lane] : [card.from, card.to];
+        const mid = { x: (m.stars[a].x + m.stars[b].x) / 2, y: (m.stars[a].y + m.stars[b].y) / 2 };
+        for (let c = 0; c < Math.min(3, amt); c++) setTimeout(() => coinTo(mid, Number(seat)), ms(c * 120));
+        cue(info, "toll");
+      }, ms((dur * (i + 1)) / (owners.length + 1)));
+    });
+    await ship.animate(frames, { duration: dur, easing: "ease-in-out", fill: "forwards" }).finished.catch(() => {});
+    const end = pts[pts.length - 1];
+    cue(info, "dock");
+    voice(info, card.species, view.round * 31 + k);
+    sparkle(end, step.seat);
+    pop(end, `+${t.smiles} ☺`, step.seat);
+    if (t.tips) setTimeout(() => coinTo(end, step.seat), ms(200));
+    await wait(450);
+    ship.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms(300), fill: "forwards" }).finished.then(() => ship.remove(), () => ship.remove());
+    setTimeout(() => trail.remove(), ms(1500));
+  }
+
+  async function showBuild(step) {
+    const m = MAPS[view.map];
+    const lanes = [...(step.won ?? []).map((id) => [id, true]), ...(step.lost ?? []).map((id) => [id, false])];
+    now = `<span style="--c:${color(step.seat)}">${esc(nameOf(step.seat))} builds ${lanes.map(([id]) => `${esc(m.stars[m.lanes[id][0]].n)}–${esc(m.stars[m.lanes[id][1]].n)}`).join(", ")}</span>`;
+    renderPanels();
+    for (const [id, won] of lanes) {
+      const [a, b] = m.lanes[id];
+      const A = m.stars[a], B = m.stars[b];
+      const beam = el("line", { class: `ne-beam${won ? "" : " lost"}`, x1: A.x, y1: A.y, x2: B.x, y2: B.y });
+      beam.style.setProperty("--c", color(step.seat));
+      const len = Math.hypot(B.x - A.x, B.y - A.y);
+      beam.style.strokeDasharray = `${len}`;
+      cue(info, won ? "build" : "clash");
+      await beam.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: ms(won ? 550 : 400), fill: "forwards", easing: "ease-out" }).finished.catch(() => {});
+      if (won) {
+        pending.delete(id);
+        drawLanes();
+        sparkle(B, step.seat, 5);
+        beam.remove();
+      } else {
+        sparkle({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, step.seat, 9);
+        pop({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, "Taken!", step.seat);
+        coinTo({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, step.seat);
+        await beam.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms(350), fill: "forwards" }).finished.catch(() => {});
+        beam.remove();
+      }
+    }
+    for (const id of step.dropped ?? []) pending.delete(id);
+  }
+
+  async function showToPlate(step, text, sound) {
+    now = `<span style="--c:${color(step.seat)}">${esc(nameOf(step.seat))} ${esc(text)}</span>`;
+    renderPanels();
+    cue(info, sound);
+    const p = plateAt(step.seat);
+    sparkle(p, step.seat, 6);
+    await wait(650);
+  }
+
+  let prevEvent = null;
+  async function play(job) {
+    if (job.name === "reveal") {
+      const tokens = $(".ne-tokens");
+      tokens.innerHTML = "";
+      for (const [seat, kind] of Object.entries(job.data.orders)) {
+        const p = plateAt(Number(seat));
+        const pic = art[`order-${kind}.webp`];
+        const t = document.createElement("div");
+        t.className = `ne-token k-${kind}`;
+        t.style.left = `${p.x}px`;
+        t.style.top = `${p.y}px`;
+        t.style.setProperty("--r", `${p.rot ?? 0}deg`);
+        t.style.setProperty("--c", color(Number(seat)));
+        t.innerHTML = pic ? `<img src="${pic}" alt="">` : `<b>${{ fly: "Fly", build: "Build", recruit: "Recruit", refit: "Refit" }[kind]}</b>`;
+        tokens.appendChild(t);
+      }
+      cue(info, "reveal");
+      await wait(900);
+    } else if (job.name === "dispatch") {
+      const st = job.data;
+      const plate = box.querySelector(`.kit-plate[data-ne-seat="${st.seat}"]`);
+      plate?.classList.add("ne-acting");
+      if (st.kind === "fly") {
+        let k = 0;
+        for (const t of st.trips ?? []) await showFlight(st, t, k++);
+        if (!st.trips?.length) await showToPlate(st, "has nobody to fly", "ready");
+      } else if (st.kind === "build") await showBuild(st);
+      else if (st.kind === "recruit") await showToPlate(st, `recruits ${(st.took?.length ?? 0) + (st.blind ?? 0)} passengers`, "recruit");
+      else await showToPlate(st, `fits ${MODULE_INFO[st.module]?.name ?? "a module"}`, "module");
+      plate?.classList.remove("ne-acting");
+      await wait(250);
+    } else if (job.name === "roundEnd") {
+      $(".ne-tokens").innerHTML = "";
+      now = "";
+    } else if (job.name === "round") {
+      const ev = job.data.event?.kind;
+      cue(info, ev === "comet" ? "comet" : ev === "festival" ? "festival" : ev === "nebula" ? "nebula" : "round");
+      await wait(300);
+    } else if (job.name === "final") {
+      now = "";
+      cue(info, "end");
+    }
+  }
+  async function pump() {
+    if (running) return;
+    running = true;
+    while (queue.length && !gone) {
+      const job = queue.shift();
+      try {
+        await play(job);
+      } catch {}
+      render(false);
+    }
+    running = false;
+    pending.clear();
+    render();
+    while (idleWaiters.length) idleWaiters.shift()();
+  }
+
+  /** A player points at a star (the quiet intent point): it pulses in their colour with their name, then fades. */
+  function point(seat, star) {
+    const m = MAPS[view.map];
+    const st = m.stars[star];
+    if (!st) return;
+    const a = (rot * Math.PI) / 180;
+    const lx = st.x + Math.sin(a) * 52, ly = st.y - Math.cos(a) * 52;
+    const g = document.createElementNS(SVGNS, "g");
+    g.setAttribute("class", "ne-point");
+    g.dataset.seat = String(seat);
+    g.dataset.star = String(star);
+    g.style.setProperty("--c", color(seat));
+    g.innerHTML = `<circle cx="${st.x}" cy="${st.y}" r="30"/><circle class="ring2" cx="${st.x}" cy="${st.y}" r="30"/><text x="${lx}" y="${ly}" transform="rotate(${rot} ${lx} ${ly})">${esc(nameOf(seat))}: ${esc(st.n)}</text>`;
+    $(".ne-fx").appendChild(g);
+    setTimeout(() => g.remove(), POINT_MS);
+  }
+
+  function render(full = true) {
+    if (!view || !info) return;
+    rot = ROT[info.frontEdge] ?? info.rotation ?? 0;
+    box.dataset.facing = String(rot);
+    drawMap();
+    if (full || !running) drawLanes();
+    drawHighlights();
+    renderPanels();
+    seatPlates(box, info, (seat) => plateText(seat), { active: null });
+    for (const p of box.querySelectorAll(".kit-plate")) {
+      const pl = info.players.find((x) => x.name && p.textContent.includes(x.name));
+      if (pl) p.dataset.neSeat = String(pl.seat);
+    }
+  }
+
+  return {
+    update(v, events, i) {
+      const before = view;
+      view = v;
+      info = i;
+      for (const e of events ?? []) {
+        if (e.name === "point") point(e.data.seat, e.data.star);
+        else if (e.name === "locked") cue(info, "ready");
+        else if (["reveal", "dispatch", "roundEnd", "round", "final"].includes(e.name)) {
+          if (e.name === "reveal") prevEvent = before?.event ?? null;
+          if (e.name === "dispatch") for (const id of e.data.won ?? []) pending.add(id);
+          queue.push(e);
+        }
+      }
+      render(!running);
+      if (queue.length) pump();
+    },
+    whenIdle: () => (running || queue.length ? new Promise((r) => idleWaiters.push(r)) : Promise.resolve()),
+    destroy() {
+      gone = true;
+      while (idleWaiters.length) idleWaiters.shift()();
+      root.innerHTML = "";
+    },
+  };
+}

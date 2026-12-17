@@ -1,0 +1,692 @@
+// Nebula Express's rules on a plain-JSON state (E-121, E-122): setup, the orders of a round, their resolution in
+// dispatch order, the events, the end and the final scoring, and the views. Pure functions; randomness only from the
+// context the caller passes (ctx.random), nothing mutated that was passed in.
+import {
+  bestRoutes,
+  EVENT_BAG,
+  fareFor,
+  graphOf,
+  judgeTrip,
+  laneEnds,
+  MAX_MODULES,
+  MODULE_IDS,
+  MODULES,
+  RULES,
+  servedBy,
+  SPECIES,
+  tollOf,
+  wormId,
+  type Card,
+  type Ev,
+  type EventKind,
+  type FlyCtx,
+  type Graph,
+  type RouteOffer,
+} from "./core.ts";
+
+export type Order =
+  | { kind: "fly"; trips: { card: number; lanes: number[] }[] }
+  | { kind: "build"; lanes: number[] }
+  | { kind: "recruit"; take: ("deck" | number)[] }
+  | { kind: "refit"; module: string };
+
+export interface Stats {
+  fares: number;
+  tollsIn: number;
+  tollsOut: number;
+  longest: number;
+  lanes: number;
+  hyper: number;
+  traits: number;
+  festival: number;
+  fullHouse: number;
+  tips: number;
+  gadgetRound: number;
+  clashWon: number;
+  clashLost: number;
+  home: number;
+  delivered: number;
+  orders: Record<string, number>;
+  ownSmiles: number;
+  apology: number;
+  /** every ¢ that came in (income, tolls, tips, recruiting, subsidies, apologies) */
+  earned: number;
+}
+export interface Company {
+  seat: number;
+  name: string;
+  ai: boolean;
+  home: number;
+  smiles: number;
+  credits: number;
+  modules: string[];
+  hand: number[];
+  delivered: number[];
+  stats: Stats;
+  final: { credits: number; penalty: number; grand: number } | null;
+}
+export interface Step {
+  seat: number;
+  kind: Order["kind"];
+  /** fly */
+  trips?: { card: number; lanes: number[]; smiles: number; tips: number; tolls: Record<number, number>; cost: number }[];
+  /** build: lanes claimed, lost to an earlier company, dropped for want of a connection */
+  won?: number[];
+  lost?: number[];
+  dropped?: number[];
+  /** recruit: face-up cards taken (public), cards drawn blind, port cards lost to an earlier company */
+  took?: number[];
+  blind?: number;
+  missed?: number;
+  module?: string;
+  credits: number;
+  smiles: number;
+}
+export interface RoundLog {
+  round: number;
+  event: Ev;
+  orders: Record<number, Order["kind"]>;
+  steps: Step[];
+  timedOut: number[];
+}
+export interface State {
+  map: string;
+  rounds: number;
+  round: number;
+  phase: "orders" | "over";
+  toll: number;
+  eventsOn: boolean;
+  modulesOn: boolean;
+  roundMs: number;
+  /** seats in playing order (clockwise) */
+  order: number[];
+  /** index in `order` of the company that goes first this round */
+  beacon: number;
+  firstBeacon: number;
+  companies: Record<number, Company>;
+  owner: number[];
+  cards: Card[];
+  deck: number[];
+  port: (number | null)[];
+  event: Ev;
+  next: Ev;
+  bag: EventKind[];
+  selection: Record<number, Order | null>;
+  locked: Record<number, Order | null>;
+  last: RoundLog | null;
+  lastPoint: Record<number, number>;
+  /** lane → how often it was flown (Busiest Lane) */
+  traffic: number[];
+  ending: "rounds" | "lanes" | "passengers" | null;
+  winners: number[];
+}
+
+export interface Ctx {
+  random(): number;
+  setTimer?(id: string, ms: number): void;
+  clearTimer?(id: string): void;
+  now?(): number;
+}
+export interface SeatIn {
+  seat: number;
+  name: string;
+  kind: "human" | "ai";
+  edge?: string;
+}
+
+const EDGE_ORDER = ["south", "west", "north", "east"];
+/** Seats in playing order, clockwise on the board: south, west, north, east; along an edge the higher seat first (as Copper Pipes, E-109). */
+export const tableOrder = (seats: SeatIn[]) => [...seats].sort((a, b) => EDGE_ORDER.indexOf(a.edge ?? "south") - EDGE_ORDER.indexOf(b.edge ?? "south") || b.seat - a.seat).map((s) => s.seat);
+
+/** A seat's compass name (games-service's seatName for the seats at the table): south, southwest, northeast… */
+export function seatNameOf(seats: SeatIn[], seat: number): string {
+  const me = seats.find((s) => s.seat === seat)!;
+  const edge = me.edge ?? "south";
+  const mine = seats.filter((s) => (s.edge ?? "south") === edge).map((s) => s.seat).sort((a, b) => a - b);
+  if (mine.length < 2) return edge;
+  // South: low seat numbers to the west; north: low seat numbers to the east (games-service seatPositions).
+  const k = mine.indexOf(seat);
+  const westFirst = edge === "south" ? mine : [...mine].reverse();
+  if (edge === "south" || edge === "north") {
+    const i = westFirst.indexOf(seat);
+    return i === 0 ? `${edge}west` : i === mine.length - 1 ? `${edge}east` : edge;
+  }
+  return k === 0 ? `north${edge}` : `south${edge}`;
+}
+
+const shuffle = <T,>(xs: T[], random: () => number) => {
+  const a = [...xs];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+const clone = <T,>(x: T): T => structuredClone(x);
+const newStats = (): Stats => ({ fares: 0, tollsIn: 0, tollsOut: 0, longest: 0, lanes: 0, hyper: 0, traits: 0, festival: 0, fullHouse: 0, tips: 0, gadgetRound: 0, clashWon: 0, clashLost: 0, home: 0, delivered: 0, orders: {}, ownSmiles: 0, apology: 0, earned: 0 });
+
+export interface Settings {
+  map?: string;
+  length?: string;
+  roundSeconds?: string | number;
+  events?: boolean;
+  modules?: boolean;
+  toll?: string | number;
+}
+export function mapFor(setting: string | undefined, players: number) {
+  if (setting === "pocket" || setting === "ring" || setting === "spiral") return setting;
+  return players <= 3 ? "pocket" : players <= 6 ? "ring" : "spiral";
+}
+
+/** Deal the game's passenger cards from the map: 16 species × 4 trips, distances by RULES.trips. */
+export function dealCards(g: Graph, random: () => number): Card[] {
+  const pairs = RULES.trips.map((b) => {
+    const out: [number, number][] = [];
+    for (let a = 0; a < g.n; a++) for (let c = 0; c < g.n; c++) if (a !== c && g.dist[a][c] >= b.from && g.dist[a][c] <= b.to) out.push([a, c]);
+    return out;
+  });
+  const cards: Card[] = [];
+  for (let sp = 0; sp < SPECIES.length; sp++)
+    for (let k = 0; k < RULES.copies; k++) {
+      let x = random(),
+        bi = 0;
+      while (bi < RULES.trips.length - 1 && x >= RULES.trips[bi].share) (x -= RULES.trips[bi].share), bi++;
+      const list = pairs[bi].length ? pairs[bi] : pairs.find((p) => p.length)!;
+      const [from, to] = list[Math.floor(random() * list.length)];
+      const d = g.dist[from][to];
+      cards.push({ species: sp, from, to, d, fare: fareFor(d) });
+    }
+  return cards;
+}
+
+export function setup(seatsIn: SeatIn[], settings: Settings, ctx: Ctx): State {
+  const map = mapFor(settings.map, seatsIn.length);
+  const g = graphOf(map);
+  const rounds = RULES.rounds[settings.length ?? "standard"] ?? RULES.rounds.standard;
+  const order = tableOrder(seatsIn);
+  const cards = dealCards(g, ctx.random);
+  let deck = shuffle(cards.map((_, i) => i), ctx.random);
+  const companies: Record<number, Company> = {};
+  for (const s of seatsIn) {
+    const home = g.map.homes[seatNameOf(seatsIn, s.seat)] ?? 0;
+    companies[s.seat] = { seat: s.seat, name: s.name, ai: s.kind === "ai", home, smiles: 0, credits: RULES.startCredits, modules: [], hand: [], delivered: [], stats: newStats(), final: null };
+  }
+  for (const seat of order) {
+    companies[seat].hand = deck.slice(0, RULES.startHand);
+    deck = deck.slice(RULES.startHand);
+  }
+  const port = deck.slice(0, RULES.port);
+  deck = deck.slice(RULES.port);
+  const eventsOn = settings.events !== false;
+  const modulesOn = settings.modules !== false;
+  let bag: EventKind[] = [];
+  if (eventsOn) {
+    const kinds = EVENT_BAG.filter((k) => modulesOn || k !== "sale");
+    while (bag.length < rounds) bag = bag.concat(shuffle(kinds, ctx.random));
+  }
+  const beacon = Math.floor(ctx.random() * order.length);
+  const s: State = {
+    map,
+    rounds,
+    round: 0,
+    phase: "orders",
+    toll: Number(settings.toll) === 2 ? 2 : 1,
+    eventsOn,
+    modulesOn,
+    roundMs: Math.max(0, Number(settings.roundSeconds ?? 0)) * 1000,
+    order,
+    beacon,
+    firstBeacon: order[beacon],
+    companies,
+    owner: g.lanes.map(() => -1),
+    cards,
+    deck,
+    port,
+    event: { kind: "calm" },
+    next: { kind: "calm" },
+    bag,
+    selection: {},
+    locked: {},
+    last: null,
+    lastPoint: {},
+    traffic: g.lanes.map(() => 0),
+    ending: null,
+    winners: [],
+  };
+  return startRound(s, ctx, true);
+}
+
+/** Draw the next event and its target (announced a round ahead). */
+function announce(s: State, ctx: Ctx): { ev: Ev; bag: EventKind[] } {
+  if (!s.eventsOn || !s.bag.length) return { ev: { kind: "calm" }, bag: s.bag };
+  const [kind, ...bag] = s.bag;
+  const g = graphOf(s.map);
+  const r = (n: number) => Math.floor(ctx.random() * n);
+  const ev: Ev = { kind };
+  if (kind === "comet") ev.lane = r(g.lanes.length);
+  if (kind === "nebula") ev.cluster = r(g.map.clusters.length);
+  if (kind === "festival") ev.star = r(g.n);
+  if (kind === "wormhole") {
+    const far: [number, number][] = [];
+    for (let a = 0; a < g.n; a++) for (let b = a + 1; b < g.n; b++) if (g.dist[a][b] >= 5) far.push([a, b]);
+    const [a, b] = far[r(far.length)];
+    ev.a = a;
+    ev.b = b;
+  }
+  return { ev, bag };
+}
+
+/** A new round: last round's forecast takes effect, the next one is drawn; subsidies; the orders open. */
+function startRound(s0: State, ctx: Ctx, first = false): State {
+  const s = clone(s0);
+  s.round++;
+  if (first) {
+    s.event = { kind: "calm" };
+  } else s.event = s.next;
+  const nx = announce(s, ctx);
+  s.next = nx.ev;
+  s.bag = nx.bag;
+  if (s.event.kind === "subsidy") for (const c of Object.values(s.companies)) (c.credits += RULES.subsidy), (c.stats.earned += RULES.subsidy);
+  if (s.event.kind === "lucky") {
+    const least = Math.min(...Object.values(s.companies).map((c) => c.smiles));
+    for (const c of Object.values(s.companies)) if (c.smiles === least) (c.credits += RULES.lucky), (c.stats.earned += RULES.lucky);
+  }
+  s.phase = "orders";
+  s.selection = {};
+  s.locked = {};
+  for (const seat of s.order) (s.selection[seat] = null), (s.locked[seat] = null);
+  if (s.roundMs > 0) ctx.setTimer?.("round", s.roundMs);
+  return s;
+}
+
+export const dispatchOrder = (s: State) => s.order.map((_, i) => s.order[(s.beacon + i) % s.order.length]);
+export const capacityOf = (s: State, c: Company) => RULES.cabins + (c.modules.includes("cabin") ? 1 : 0) + (s.event.kind === "rush" ? 1 : 0);
+export const handLimitOf = (c: Company) => (c.modules.includes("office") ? RULES.officeLimit : RULES.handLimit);
+export const recruitTakeOf = (s: State, c: Company) => RULES.recruitTake + (c.modules.includes("office") ? 1 : 0) + (s.event.kind === "boom" ? 1 : 0);
+export const buildMaxOf = (c: Company) => (c.modules.includes("drone") ? RULES.droneBuild : RULES.build);
+export const moduleCostOf = (s: State, m: string) => Math.max(1, MODULES[m].cost - (s.event.kind === "sale" ? 1 : 0));
+export function laneCostOf(s: State, c: Company, id: number) {
+  const g = graphOf(s.map);
+  const nebula = s.event.kind === "nebula" && g.laneCluster[id] === s.event.cluster && !c.modules.includes("shield");
+  return g.lanes[id][2] + (nebula ? 1 : 0);
+}
+export function flyCtx(s: State, seat: number, owner = s.owner): FlyCtx {
+  const g = graphOf(s.map);
+  const c = s.companies[seat];
+  return { g, owner, seat, served: servedBy(g, owner, seat, c.home), ev: s.event, modules: c.modules, toll: s.toll };
+}
+
+/** Check an order for this seat now (as the round began). Returns a reason for people, or null when legal. */
+export function checkOrder(s: State, seat: number, o: unknown): string | null {
+  if (!o || typeof o !== "object") return "Choose an order";
+  const order = o as Order;
+  const c = s.companies[seat];
+  const g = graphOf(s.map);
+  switch (order.kind) {
+    case "fly": {
+      if (!Array.isArray(order.trips) || !order.trips.length) return "Pick at least one passenger";
+      const fc = flyCtx(s, seat);
+      let cabins = 0,
+        cost = 0,
+        warp = 0;
+      const seen = new Set<number>();
+      for (const t of order.trips) {
+        if (!t || !Number.isInteger(t.card) || !c.hand.includes(t.card) || seen.has(t.card)) return "That passenger is not on your phone";
+        if (!Array.isArray(t.lanes) || t.lanes.length > 60) return "Plan a route";
+        seen.add(t.card);
+        const card = s.cards[t.card];
+        cabins += SPECIES[card.species].trait.t === "group" ? 2 : 1;
+        const r = judgeTrip(fc, card, { lanes: t.lanes });
+        if (!r.ok) return `${SPECIES[card.species].name}: ${r.reason}`;
+        cost += r.cost;
+        warp += r.warp;
+      }
+      if (cabins > capacityOf(s, c)) return `Your liner has ${capacityOf(s, c)} cabins`;
+      if (warp > 1) return "The warp drive jumps one lane per Fly";
+      if (cost > c.credits) return `The tolls come to ${cost}¢; you have ${c.credits}¢`;
+      return null;
+    }
+    case "build": {
+      if (!Array.isArray(order.lanes) || !order.lanes.length) return "Pick a lane to claim";
+      if (order.lanes.length > buildMaxOf(c)) return `You may claim ${buildMaxOf(c)} lanes`;
+      const served = servedBy(g, s.owner, seat, c.home);
+      let cost = 0;
+      const seen = new Set<number>();
+      for (const id of order.lanes) {
+        if (!Number.isInteger(id) || id < 0 || id >= g.lanes.length || seen.has(id)) return "No such lane";
+        seen.add(id);
+        if (s.owner[id] >= 0) return "That lane is claimed already";
+        if (s.event.kind === "comet" && s.event.lane === id && !c.modules.includes("shield")) return "The comet closes that lane this round";
+        const [a, b] = g.lanes[id];
+        if (!served[a] && !served[b]) return "A lane must touch your network";
+        served[a] = served[b] = true;
+        cost += laneCostOf(s, c, id);
+      }
+      if (cost > c.credits) return `That costs ${cost}¢; you have ${c.credits}¢`;
+      return null;
+    }
+    case "recruit": {
+      if (!Array.isArray(order.take) || order.take.length > recruitTakeOf(s, c)) return `Take up to ${recruitTakeOf(s, c)} passengers`;
+      const idx = new Set<number>();
+      for (const t of order.take) {
+        if (t === "deck") continue;
+        if (!Number.isInteger(t) || (t as number) < 0 || (t as number) >= RULES.port || s.port[t as number] === null || idx.has(t as number)) return "That passenger is not at the Spaceport";
+        idx.add(t as number);
+      }
+      return null;
+    }
+    case "refit": {
+      if (!s.modulesOn) return "Ship modules are off in this game";
+      if (!MODULE_IDS.includes(order.module)) return "No such module";
+      if (c.modules.includes(order.module)) return "You have that module";
+      if (c.modules.length >= MAX_MODULES) return `At most ${MAX_MODULES} modules`;
+      if (moduleCostOf(s, order.module) > c.credits) return `It costs ${moduleCostOf(s, order.module)}¢`;
+      return null;
+    }
+  }
+  return "Choose an order";
+}
+
+/** The order a company gets when the time runs out: its own selection if legal, else Recruit from the deck. */
+export function fallbackOrder(s: State, seat: number): Order {
+  const sel = s.selection[seat];
+  if (sel && !checkOrder(s, seat, sel)) return sel;
+  return { kind: "recruit", take: ["deck", "deck"] };
+}
+
+export type Ev2 = { name: string; data?: unknown };
+
+/** All orders are in: reveal them and carry them out in dispatch order, then end the round. */
+export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { state: State; events: Ev2[] } {
+  const s = clone(s0);
+  const g = graphOf(s.map);
+  const events: Ev2[] = [];
+  ctx.clearTimer?.("round");
+  const orders: Record<number, Order> = {};
+  for (const seat of s.order) orders[seat] = s.locked[seat] ?? fallbackOrder(s, seat);
+  const log: RoundLog = { round: s.round, event: s.event, orders: Object.fromEntries(s.order.map((x) => [x, orders[x].kind])), steps: [], timedOut };
+  events.push({ name: "reveal", data: { round: s.round, orders: log.orders, timedOut } });
+  const startOwner = [...s.owner];
+  for (const seat of dispatchOrder(s)) {
+    const c = s.companies[seat];
+    const o = orders[seat];
+    c.stats.orders[o.kind] = (c.stats.orders[o.kind] ?? 0) + 1;
+    const before = { credits: c.credits, smiles: c.smiles };
+    const step: Step = { seat, kind: o.kind, credits: 0, smiles: 0 };
+    if (o.kind === "fly") {
+      const fc: FlyCtx = { g, owner: startOwner, seat, served: servedBy(g, startOwner, seat, c.home), ev: s.event, modules: c.modules, toll: s.toll };
+      step.trips = [];
+      for (const t of o.trips) {
+        const card = s.cards[t.card];
+        const r = judgeTrip(fc, card, { lanes: t.lanes });
+        if (!r.ok || r.cost > c.credits) continue; // cannot happen for a checked order (¢ only grow before a company's turn)
+        c.credits -= r.cost;
+        for (const [o2, amt] of Object.entries(r.tolls)) {
+          s.companies[+o2].credits += amt;
+          s.companies[+o2].stats.tollsIn += amt;
+          s.companies[+o2].stats.earned += amt;
+        }
+        if (!c.modules.includes("pass")) c.stats.tollsOut += Object.values(r.tolls).reduce((a, b) => a + b, 0);
+        c.smiles += r.smiles;
+        c.credits += r.tips;
+        c.stats.earned += r.tips;
+        c.hand = c.hand.filter((x) => x !== t.card);
+        c.delivered.push(t.card);
+        for (const id of t.lanes) if (id < g.lanes.length) s.traffic[id]++;
+        const st = c.stats;
+        st.fares += r.fareSmiles;
+        st.ownSmiles += r.ownSmiles;
+        st.traits += r.traitSmiles;
+        st.tips += r.tips;
+        st.longest = Math.max(st.longest, card.d);
+        st.delivered++;
+        if (s.event.kind === "festival" && (s.event.star === card.from || s.event.star === card.to)) st.festival++;
+        if (card.from === c.home || card.to === c.home) st.home++;
+        step.trips.push({ card: t.card, lanes: t.lanes, smiles: r.smiles, tips: r.tips, tolls: r.tolls, cost: r.cost });
+      }
+      c.stats.fullHouse = Math.max(c.stats.fullHouse, step.trips.length);
+    } else if (o.kind === "build") {
+      step.won = [];
+      step.lost = [];
+      step.dropped = [];
+      const served = servedBy(g, s.owner, seat, c.home);
+      for (const id of o.lanes) {
+        const cost = laneCostOf(s, c, id);
+        if (s.owner[id] >= 0) {
+          step.lost.push(id);
+          c.credits += RULES.apology; // the lane's ¢ were never taken; the apology coin is extra
+          c.stats.clashLost++;
+          c.stats.apology += RULES.apology;
+          c.stats.earned += RULES.apology;
+          const winner = s.companies[s.owner[id]];
+          if (winner && winner.seat !== seat) winner.stats.clashWon++;
+          continue;
+        }
+        const [a, b, len] = g.lanes[id];
+        if (!served[a] && !served[b]) {
+          step.dropped.push(id);
+          continue;
+        }
+        if (cost > c.credits) {
+          step.dropped.push(id);
+          continue;
+        }
+        c.credits -= cost;
+        s.owner[id] = seat;
+        served[a] = served[b] = true;
+        step.won.push(id);
+        c.stats.lanes++;
+        if (len === 3) c.stats.hyper++;
+      }
+    } else if (o.kind === "recruit") {
+      step.took = [];
+      step.blind = 0;
+      step.missed = 0;
+      let room = handLimitOf(c) - c.hand.length;
+      for (const t of o.take) {
+        if (room <= 0) break;
+        if (t !== "deck" && s.port[t] !== null) {
+          c.hand.push(s.port[t]!);
+          step.took.push(s.port[t]!);
+          s.port[t] = null;
+        } else {
+          if (t !== "deck") step.missed++;
+          if (!s.deck.length) continue;
+          c.hand.push(s.deck[0]);
+          s.deck = s.deck.slice(1);
+          step.blind++;
+        }
+        room--;
+      }
+      c.credits += RULES.recruitBonus;
+      c.stats.earned += RULES.recruitBonus;
+    } else if (o.kind === "refit") {
+      c.credits -= moduleCostOf(s, o.module);
+      c.modules.push(o.module);
+      step.module = o.module;
+      if (c.modules.length === MAX_MODULES && !c.stats.gadgetRound) c.stats.gadgetRound = s.round;
+    }
+    step.credits = c.credits - before.credits;
+    step.smiles = c.smiles - before.smiles;
+    log.steps.push(step);
+    events.push({ name: "dispatch", data: step });
+  }
+  // Round end: income, the Spaceport refills, the beacon moves.
+  for (const c of Object.values(s.companies)) {
+    const inc = RULES.income + (c.modules.includes("sails") ? 1 : 0);
+    c.credits += inc;
+    c.stats.earned += inc;
+  }
+  for (let i = 0; i < RULES.port; i++)
+    if (s.port[i] === null && s.deck.length) {
+      s.port[i] = s.deck[0];
+      s.deck = s.deck.slice(1);
+    }
+  // The beacon stays for round 2 (E-122): round 1's place in the dispatch is worth little (no networks touch yet), and
+  // moving on at once left the first holder last in round 2, when claims start to clash.
+  if (s.round !== 1) s.beacon = (s.beacon + 1) % s.order.length;
+  s.last = log;
+  for (const seat of s.order) s.locked[seat] = null;
+  events.push({ name: "roundEnd", data: { round: s.round, beacon: s.order[s.beacon] } });
+  const allClaimed = s.owner.every((o) => o >= 0);
+  const noPassengers = !s.deck.length && s.port.every((p) => p === null) && Object.values(s.companies).every((c) => !c.hand.length);
+  if (s.round >= s.rounds || allClaimed || noPassengers) {
+    s.ending = s.round >= s.rounds ? "rounds" : allClaimed ? "lanes" : "passengers";
+    finalScore(s);
+    s.phase = "over";
+    events.push({ name: "final", data: { winners: s.winners, ending: s.ending } });
+    return { state: s, events };
+  }
+  // The next round's orders open at once (continuity of play): the phones choose while the board shows this round.
+  const next = startRound(s, ctx);
+  events.push({ name: "round", data: { round: next.round, event: next.event, next: next.next } });
+  return { state: next, events };
+}
+
+export const clustersServed = (s: State, seat: number) => {
+  const g = graphOf(s.map);
+  const served = servedBy(g, s.owner, seat, s.companies[seat].home);
+  return new Set(served.flatMap((on, i) => (on ? [g.map.stars[i].k] : []))).size;
+};
+
+function finalScore(s: State) {
+  for (const c of Object.values(s.companies)) {
+    const credits = Math.floor(c.credits / RULES.convert);
+    const penalty = c.hand.length * RULES.penalty;
+    const grand = clustersServed(s, c.seat) * RULES.grand;
+    c.final = { credits, penalty, grand };
+    c.smiles += credits - penalty + grand;
+  }
+  const best = Math.max(...Object.values(s.companies).map((c) => c.smiles));
+  s.winners = s.order.filter((x) => s.companies[x].smiles === best);
+}
+
+// ---------- intents ----------
+
+export type Result = { state: State; events?: Ev2[] } | { reject: string };
+
+export function onLock(s: State, seat: number, payload: any, ctx: Ctx): Result {
+  if (s.phase !== "orders") return { reject: "Wait for the next round" };
+  if (!(seat in s.companies)) return { reject: "You have no company in this game" };
+  if (payload?.round !== s.round) return { reject: "That was for another round" };
+  const why = checkOrder(s, seat, payload?.order);
+  if (why) return { reject: why };
+  const n = clone(s);
+  n.locked[seat] = clone(payload.order);
+  n.selection[seat] = clone(payload.order);
+  const events: Ev2[] = [{ name: "locked", data: { seat } }];
+  if (n.order.every((x) => n.locked[x])) {
+    const r = resolveRound(n, ctx);
+    return { state: r.state, events: [...events, ...r.events] };
+  }
+  return { state: n, events };
+}
+export function onUnlock(s: State, seat: number, payload: any): Result {
+  if (s.phase !== "orders") return { reject: "The orders are revealed" };
+  if (payload?.round !== s.round) return { reject: "That was for another round" };
+  if (!s.locked[seat]) return { reject: "You have not locked in" };
+  const n = clone(s);
+  n.locked[seat] = null;
+  return { state: n, events: [{ name: "unlocked", data: { seat } }] };
+}
+export function onSelect(s: State, seat: number, payload: any): Result {
+  if (s.phase !== "orders") return { reject: "Wait for the next round" };
+  if (!(seat in s.companies)) return { reject: "You have no company in this game" };
+  const o = payload?.order ?? null;
+  if (o !== null && (typeof o !== "object" || !["fly", "build", "recruit", "refit"].includes(o.kind) || JSON.stringify(o).length > 2000)) return { reject: "Choose an order" };
+  if (JSON.stringify(s.selection[seat] ?? null) === JSON.stringify(o)) return { state: s };
+  const n = clone(s);
+  n.selection[seat] = o;
+  return { state: n };
+}
+/** Point at a star on the board for everyone (Klaus, E-122): a player's choice, at most every 3 s; nothing else changes. */
+export const POINT_GAP_MS = 3000;
+export function onPoint(s: State, seat: number, payload: any, now: number): Result {
+  const g = graphOf(s.map);
+  const star = payload?.star;
+  if (!Number.isInteger(star) || star < 0 || star >= g.n) return { reject: "No such star" };
+  if (!(seat in s.companies)) return { reject: "You have no company in this game" };
+  if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject: "Wait a moment before pointing again" };
+  const n = clone(s);
+  n.lastPoint[seat] = now;
+  return { state: n, events: [{ name: "point", data: { seat, star } }] };
+}
+export function onRoundTimer(s: State, ctx: Ctx): Result {
+  if (s.phase !== "orders") return { state: s };
+  const timedOut = s.order.filter((x) => !s.locked[x]);
+  return resolveRound(s, ctx, timedOut);
+}
+
+// ---------- views ----------
+
+export function publicView(s: State) {
+  const g = graphOf(s.map);
+  return {
+    map: s.map,
+    round: s.round,
+    rounds: s.rounds,
+    phase: s.phase,
+    toll: s.toll,
+    modulesOn: s.modulesOn,
+    roundMs: s.roundMs,
+    order: s.order,
+    beacon: s.order[s.beacon],
+    dispatch: dispatchOrder(s),
+    companies: s.order.map((x) => {
+      const c = s.companies[x];
+      return { seat: x, name: c.name, home: c.home, smiles: c.smiles, credits: c.credits, modules: c.modules, hand: c.hand.length, delivered: c.delivered.map((id) => ({ id, ...s.cards[id] })), locked: !!s.locked[x], final: c.final };
+    }),
+    owner: s.owner,
+    port: s.port.map((id) => (id === null ? null : { id, ...s.cards[id] })),
+    deck: s.deck.length,
+    event: s.event,
+    next: s.next,
+    last: s.last,
+    lanesLeft: s.owner.filter((o) => o < 0).length,
+    wormLane: wormId(g),
+    winners: s.winners,
+    ending: s.ending,
+  };
+}
+export type PublicView = ReturnType<typeof publicView>;
+
+export function seatView(s: State, seat: number) {
+  return s.companies[seat] ? playerView(s, seat) : { ...publicView(s), me: seat, watcher: true };
+}
+export function playerView(s: State, seat: number) {
+  const pub = publicView(s);
+  const c = s.companies[seat];
+  const g = graphOf(s.map);
+  const fc = flyCtx(s, seat);
+  const hand = c.hand.map((id) => {
+    const card = s.cards[id];
+    const routes: RouteOffer[] = s.phase === "orders" ? bestRoutes(fc, card) : [];
+    return { id, ...card, routes };
+  });
+  const served = fc.served.flatMap((on, i) => (on ? [i] : []));
+  const buildable =
+    s.phase === "orders"
+      ? g.lanes.flatMap(([a, b], id) => (s.owner[id] < 0 && (fc.served[a] || fc.served[b]) && !(s.event.kind === "comet" && s.event.lane === id && !c.modules.includes("shield")) ? [{ id, cost: laneCostOf(s, c, id) }] : []))
+      : [];
+  return {
+    ...pub,
+    me: seat,
+    hand,
+    served,
+    buildable,
+    capacity: capacityOf(s, c),
+    handLimit: handLimitOf(c),
+    recruitTake: recruitTakeOf(s, c),
+    buildMax: buildMaxOf(c),
+    moduleCosts: Object.fromEntries(MODULE_IDS.map((m) => [m, moduleCostOf(s, m)])),
+    selection: s.selection[seat] ?? null,
+    myLocked: s.locked[seat] ?? null,
+    myTurn: s.phase === "orders" && !s.locked[seat],
+    /** cards seen by everyone: delivered, or taken face up from the Spaceport (for the AI players' count of unseen trips) */
+    seenCards: [...new Set([...Object.values(s.companies).flatMap((x) => x.delivered), ...(s.last?.steps.flatMap((st) => st.took ?? []) ?? [])])],
+    cardsTotal: s.cards.length,
+  };
+}
+export type SeatView = ReturnType<typeof seatView>;
+export type PlayerView = ReturnType<typeof playerView>;
+export { tollOf, laneEnds };

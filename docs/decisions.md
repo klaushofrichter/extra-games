@@ -2649,3 +2649,159 @@ Records are history: an older record is not edited when a newer one changes it. 
   of the status box, during the game and at its end, ends with "no time limit" or "N seconds timeout" (the game
   setting, from the board's view's `turnMs`), after the pile, the way to play and "teams". While the board asks who
   starts, that line keeps saying who starts.
+
+## Nebula Express: a new original game, designed (17 Dec 2026)
+
+- **E-121 · 2026-12-17 · Klaus** — **Nebula Express: a new original game, design.** After Copper Pipes, Klaus looked
+  for more games for the table (up to 8 players, a board with things that move, a private hand on the phone) and
+  chose a route-building game with secret goals, at first as a space retheme of a published one. He then decided on a
+  game of its own: "Nebula Express is great. Go ahead and create a design doc that includes the board look and other
+  graphic elements, such as cards and phone screens. We should take advantage of the option to have different boards,
+  perhaps suitable for different number of players, or just for variation. That can be selected in the game settings.
+  Make sure that we can use the orientation feature of the board, at least north/south, but possibly all four
+  directions. The phone screen design should remain easily readable, and we can have sound effects fitting to the
+  theme." Also binding from the discussion: public, in this repository; colourful comic visuals, "not dark or
+  depressed"; "as much customization as for Copper Pipes, which has a great consistent theme"; graphics with
+  Higgsfield (preapproved, also for concept art now); turn-based in the sense of rounds, not real time. So: the id
+  `nebula-express`; 2 to 8 players run passenger-liner companies on a star map; aliens with secret trips are the cards
+  on the phone; lanes are claimed and stay, others fly them for a toll; every round all players choose one order at
+  the same time in secret (Build, Fly, Recruit, Refit; `turnModel: "simultaneous"`, an optional time per round), the
+  board reveals them together and carries them out in a dispatch order that moves a seat each round, the earlier
+  company winning a clash; ship modules as choices, not a ladder; space events announced a round ahead; the end after
+  a set number of rounds or when the last lane is claimed, a tie shares the win; three maps chosen in the settings
+  (Pocket Cluster, Donut Ring, Pinwheel Spiral, and *Suited to the players*); the board faces any of the four edges;
+  AI players with characters and levels, tuned by simulation like Copper Pipes'. It must not be a
+  retheme of any published game: genre mechanics only, no other game's names, rules text, art or structure (the
+  design lists the differences). The design is `docs/nebula-express-design.md`, with wireframes, map schematics and
+  draft map data in `docs/nebula-express/`; nothing in `games/` yet. *Implementation (Claude):* the concept art (14
+  images, about 12 credits; the two aliens that came out as anime-style humans were made again and the first tries are
+  not kept) is in `docs/nebula-express/concept/`. The numbers in the design (fares, costs, modules, events, map sizes)
+  are starting values for the simulations to tune.
+  - *Klaus's answers to the design's open questions* (binding): liners are shown during flights only, with no position
+    between flights; the time per round has no limit by default, with Copper Pipes' choices (7 to 120 s); a Lock in
+    can be changed until the last company locks in, when the reveal starts at once (a time limit ends the orders);
+    credits are public on the seat plates; the points are called **Smiles**, with their own icon (a bubblegum bubble
+    with a grin), never a star; −1 Smile for every undelivered passenger at the end stays; teams, a solo game and a
+    fourth map are later variants; the Fredoka font is bundled (SIL Open Font License 1.1, checked: bundling and
+    redistribution allowed with the licence and copyright notice, `assets/fonts/OFL.txt`); the final Higgsfield set
+    for the look is approved.
+  - *The AI players, expanded at Klaus's request* ("AI play styles (characters) and levels, tuned by simulation, as
+    for Copper Pipes"): five characters (Tycoon: long fares; Tour guide: traits and festivals; Toll baron: hubs others
+    must use; Explorer: clusters and events; Shuttle: many short trips) as weights on one shared evaluator; levels
+    Easy (greedy, one round, noise), Normal (plans its passengers' trips, the forecast) and Hard (also predicts the
+    others' orders and the clashes in dispatch order, looks two rounds ahead); all read only their seat's view. The
+    simulation tool `scripts/nebula-sim.ts` and the study script `scripts/nebula-characters.ts` are written with the
+    rules (phase 1, before the board and the art), with balanced seating (E-118), characters at one level, levels
+    against each other, 2 to 8 players, every map and setting, and tuning targets before the release: Hard's half
+    wins at least 60 % against Normal and Normal's at least 60 % against Easy at every player count and map; every
+    character between 75 % and 130 % of par at one level in the default setup and best somewhere; no refused
+    orders, deadlocks or replay mismatches; a small start player's edge. The game's own numbers (fares, tolls, module
+    costs, events, round counts) are tuned with the same simulations, and the design lists which are expected to
+    move.
+
+- **E-122 · 2026-12-17 · Claude** — **Nebula Express, phase 1: the rules, the AI players, the simulations and a plain
+  board and phone**, as the design (E-121) and Klaus's answers say, with the engine, the AI players and the simulations
+  first so that the rules were tuned before the look. Klaus's input during the work, binding: finding stars (below).
+  *Implementation:*
+  - *Rules* (`games/nebula-express/`): `engine/core.ts` (the numbers, the 16 species and their traits, the 8 modules,
+    the events, the map's graph, routes and trips), `engine/game.ts` (setup, orders and their checks, the round's
+    resolution in dispatch order, clashes, tolls, events, the end and final scoring, the views), `rules.ts` (the SDK
+    adapter, 18 awards counting phase 2's, `describe`). Pure functions on plain JSON; randomness only from
+    `ctx.random()` (the deck, the trips dealt from the map, the event targets, the first beacon holder); a refused intent
+    leaves the state as it was (tested). Intents: `lock` (a move), and the quiet intents (D-403) `select` (the whole
+    selection, played when the time runs out), `unlock` (Change, until the last company locks in) and `point`.
+  - *Continuity of play:* no phase waits for the board. When the last company locks in (or the time per round runs
+    out) the rules carry out the round and open the next one in the same step; the board shows the round that was
+    while the phones already choose; its `whenIdle` holds the AI players until it has shown everything.
+  - *Finding stars* (Klaus: players don't know where fantasy stars are): real star names in their real colours mixed
+    with fantasy ones, no two alike, clusters named after a real star in them (`scripts/nebula-maps.ts`, checked by a
+    test); on the phone, private, a mini-map on every passenger and every star name a button that opens the phone's own
+    map with the star pulsing; on the board every name shown and turned to the reader, the event's and the forecast's
+    stars ringed; **Point at *star* on the board** (the quiet intent `point`: the star pulses on the board in the
+    player's colour with their name for 4 s; refused within 3 s of the last; nothing else changes; browsing never
+    points, as the browser check asserts; AI players never point).
+  - *Maps* (`assets/maps.js`, written by `scripts/nebula-maps.ts`, with a picture of each for the setting): Pocket
+    Cluster 22 stars, 3 clusters, 42 lanes; Donut Ring 32, 6, 53; Pinwheel Spiral 41, 9, 83. The draft's Pocket Cluster
+    had 37 lanes: its middle star is now placed before the others, so none sits closer than 82 px.
+  - *Who starts:* drawn by the rules; **the beacon stays with its holder for round 2** and moves one seat a round from
+    round 3. Simulations showed the first holder, who was last in round 2 when claims start to clash, winning 85 % of
+    par at 8 players (3,600 games, 77.5–93.6 %); round 1's place is worth little, as no networks touch yet.
+  - *Hidden until Klaus approves:* the manifest's `test: true` keeps the game out of tables' lobbies (shown with
+    `SHOW_TEST_GAMES=1`); `tests/bundle.test.ts` allows it for this game only (`UNRELEASED`).
+  - *AI players* (`ai/agent.ts`, `ai/characters.ts`): only the seat's view; one evaluator valuing every legal order
+    in Smiles; five characters as weights on it; three levels. Easy: this round only, its first route, ±25 % noise, a
+    fifth of its orders one of its five best, its character half-way back to neutral and no favourite modules. Normal:
+    plans its passengers' trips (what each still needs in lanes, credits and rounds), the lanes' tolls to come (their
+    share of the map's shortest routes) and the clusters they reach. Hard: Normal, plus the risk of losing a lane or a
+    Spaceport passenger to a company earlier in this round's dispatch order (from their networks next to it), the
+    event forecast (a festival next round), tolls that would help the leader, and a look two rounds ahead: its six best
+    orders, each followed by the best orders it allows in the next two rounds, imagined from its own view (median
+    decision 6–41 ms at the table's sizes; Normal under 2 ms). AI players lock in once (no Change); `aiFallback` and
+    the time-out play Normal Tycoon.
+  - *Simulations from the start:* `scripts/nebula-sim.ts` (whole games on games-service's runtime through each seat's
+    view, balanced seating with a stride so that any run of seeds covers all orders, time-outs and Change played,
+    problems that fail the run) and `scripts/nebula-characters.ts` (the studies in parallel jobs, each job its own seeds:
+    jobs that shared seeds let a deal's luck stick to a position in the pool and so to a character, which made an Easy
+    Explorer look 36 % stronger than its identical neighbours). Results and command lines:
+    `docs/nebula-express-ai.md`.
+  - *What tuning moved* (the rules' numbers, fares, costs, tolls, income, modules and events, stayed at the design's
+    starting values: the simulations put tolls at 12–28 % of all credits earned for Normal and Hard tables, inside the
+    target, and the other measures gave no reason): the characters' weights (Tycoon fare 1.3 → 1.35, long 0.8 → 0,
+    lane future 1.0 → 1.2, hubs 0.6 → 1.1, reach 0.6 → 1.0, Lounge only; Tour guide trait 1.7 → 1.2, lane future
+    0.9 → 1.15, hubs 0.6 → 1.1, reach 0.8 → 1.0, Lounge only; Toll baron hubs 1.9 → 1.3, own lanes 1.2 → 1.1, credit
+    1.3 → 1.2, tolls paid 1.5 → 1.4; Explorer reach 1.9 → 1.5, lane future 1.2 → 1.15, hubs 0.8 → 1.0; Shuttle short
+    trips −0.5 → 0, per delivery 1.2 → 0.4, lane future 1.1 → 1.25, hubs 0.7 → 1.0); a favourite module's liking
+    1.5 → 1.15; Hard's look ahead (one round → two); Easy's blend; the beacon for round 2.
+  - *Tests:* `tests/nebula-express.test.ts` (maps and their files, names, setup by seat name, every refusal leaving the
+    state as it was, Change, clashes, tolls, the time-out, pointing, privacy, seat changes, whole games on every map
+    that replay exactly, the end by lanes), `tests/nebula-express-ai.test.ts` (options, never peeking, nothing once
+    locked in, balanced seating, a short simulation with time-outs and Change, the levels' order), the soak
+    (`npm run soak`), and the browser check `scripts/e2e/nebula_express.py` (shard 2).
+  - *Results* (`docs/nebula-express-ai.md`; 7,920 games for the characters, 5,310 for the levels, 2,880 for the
+    variants, no problem in any): every character 78–121 % of par at every level, map and player count (target
+    75–130 %); best somewhere: Tycoon, Toll baron, Explorer and Tour guide in default cells, the Shuttle with modules
+    off (129 % on the Pocket Cluster, 120 % on the Donut Ring); Normal's half beats Easy's 85–97 % of games and Hard's
+    beats Easy's 90–98 %; Hard's half beats Normal's 60–64 % at 4 players and on the spiral at 8, but **only 55 % on
+    the Pocket Cluster and 58 % on the Donut Ring at 8 players** (target 60 %, open: eight companies on a small map
+    undo most of a plan that Hard imagines from its own view); the first beacon holder 102 % of par at 4 players and
+    110 % at 8 (target 95–110 %); tolls 18–28 % of credits earned at Normal and Hard tables (target 10–30 %).
+- **E-123 · 2026-12-17 · Claude** — **Nebula Express, phase 2: the look, the sounds, the board in four facings.** Klaus,
+  through the coordinating session, asked for a Nebula Express he can play himself in the morning, as customised as
+  Copper Pipes ("when in doubt, do it like Copper Pipes"), with sound effects, animations and continuity of play, a good
+  number of awards, and Higgsfield art (preapproved, up to 150 credits overnight). The art and sounds were made by
+  another session into a staging folder (74 images, 16 sounds; image and audio generation through Higgsfield, the
+  design's style block in every prompt); this change takes what the game uses. *Implementation:*
+  - *Assets* (`games/nebula-express/assets/`, 84 files, about 1.7 MB with the maps): the three map backgrounds
+    (`bg-<map>.webp`, starfields with the map's centre feature), the black hole of the Donut Ring, six nebula sprites
+    (drawn per cluster from the map data at 38 % opacity, so stars and lanes stay readable), the four star kinds, the
+    five sights, the home station, the liner seen from above with its livery mask (the board fills the mask with the
+    player's colour and multiplies it over the liner), the 16 alien portraits (resized to 256 px), the 12 event
+    pictures, the 8 modules, the 4 orders, coin, Smile, beacon, the Awards and Results button and the cover picture;
+    and 16 sounds. Pictures were resized for their use (aliens 256 px, events 384 px, modules and orders 160 px).
+    `assets/art.js` (`npm run nebula:art`) lists them, so the board and phone ask only for files that exist; a
+    missing one falls back to the drawn stand-in. Not taken: card frames and backs, the plate's nine-slice and the
+    side view of the liner (the phone's cards and the plates read better as plain cream panels), the desktop picture
+    (`docs/nebula-express/desktop-1920.webp`, a suggested desktop background, outside the game).
+  - *The board:* the map drawn at 94 % of its data about the middle (`MAP_SCALE`), so every star and its name keeps
+    6 px from every plate, badge, side panel and platform button in the 2-, 4-, 6- and 8-seat layouts
+    (`tests/nebula-express-board.test.ts`; the panels' boxes and the map don't move with the facing, their content
+    turns, so one check covers all four facings). Event pictures in the panel, alien portraits at the Spaceport and in
+    each company's dock on its plate, the Smile and coin icons, the modules fitted as small pictures on the plate, the
+    order tokens as pictures at the reveal (beside the plate, never over the map). The platform's Awards and Results
+    button takes the game's mint button while the game is on the board (`body:has(.ne-root)`, as Copper Pipes, E-097).
+  - *Sounds* (`assets/sounds.js`): the recordings through the board kit's `playSound` with a synthesised stand-in per
+    cue; the gains as the design's table, set from ffmpeg's `ebur128` (all files about −18 LUFS, peaks −2 to −6 dBFS;
+    reveal, recruit and nebula are quieter recordings and get 0.45, 0.38 and 0.32): the end (0.7) and the comet (0.6)
+    loudest, everything in a round below. The flight's hum loops under a liner's flight; the aliens' voices stay
+    synthesised (a pitch, pace and timbre per species, the syllables from the round, so every board says the same).
+  - *The phone:* alien portraits on the passenger cards, event pictures in the event strip, order pictures on the four
+    tiles, module pictures in Refit, the Smile icon for points. Type sizes, contrast and touch targets as phase 1.
+  - *Awards:* 18 (Thrifty, most credits kept, and Most Aliens Delivered added to phase 1's 16).
+  - *Rules for players:* the cover picture at the top, the drawn picture below it.
+  - *Checks:* the browser check plays a 4-player game (two phones, one at 320 × 568, two AI players) with screenshots
+    of the reveal and a flight, and an 8-player table (one phone, seven AI players) on the Pinwheel Spiral with the
+    board in all four facings and a flight; both rules pictures load; no console error.
+- **E-124 · 2026-12-17 · Claude** — **Nebula Express shows in the lobby.** Klaus wants to play the game himself on his
+  table in the morning (E-123). `test: true` hides a game unless the table was started with `SHOW_TEST_GAMES=1`, so
+  the manifest drops it and Nebula Express is listed with the other games. There is no News post until Klaus has
+  played it; tables that update see it as a new game in the lobby.
