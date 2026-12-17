@@ -48,6 +48,10 @@ Every passenger is an alien with a wish: a group needs two cabins and pays doubl
 
 **Finding stars:** tap any star's name on your phone to see it on your phone's own map. Nobody else sees that. If you want the table to see it, tap **Point at it on the board**: it pulses on the board in your colour.
 
+**A passenger's trip:** tap a passenger on your phone to see its trip on your map, the **start** in mint and the **end** in pink. **Point at start and end on the board** shows both to the table. If the passenger has several routes, swipe the map or tap its left or right side to see the next one (*Route 2 of 3*); **Fly this route** chooses the one shown.
+
+**A closer look:** double tap a big map on your phone to see the part around that spot, with every star named; a tap brings the whole map back.
+
 ## Space events (*if enabled in the game settings*)
 
 Comet (a lane closed), Nebula (a cluster costs more and its tolls double), Festival (fares to or from a star double), Tourist boom, Subsidy day, Toll holiday, Shipyard sale, Wormhole, Solar flare (no route through Sun stars), Lucky stars, Rush hour. Each is announced a round ahead, and the board highlights the stars it names.

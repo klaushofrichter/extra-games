@@ -393,19 +393,32 @@ export function mount(root, ctx) {
     while (idleWaiters.length) idleWaiters.shift()();
   }
 
-  /** A player points at a star (the quiet intent point): it pulses in their colour with their name, then fades. */
-  function point(seat, star) {
+  /**
+   * A player points at a star (the quiet intent point): it pulses in their colour with their name, then fades. With
+   * `to`, a passenger's trip (E-126): the start pulses with a solid ring, the end with a dashed one, a dashed line
+   * between them, and the labels say "from" and "to".
+   */
+  function point(seat, star, to) {
     const m = MAPS[view.map];
     const st = m.stars[star];
     if (!st) return;
+    const end = to === undefined ? null : m.stars[to];
     const a = (rot * Math.PI) / 180;
-    const lx = st.x + Math.sin(a) * 52, ly = st.y - Math.cos(a) * 52;
+    const at = (p) => ({ x: p.x + Math.sin(a) * 52, y: p.y - Math.cos(a) * 52 });
+    const label = (p, text, cls = "") => {
+      const l = at(p);
+      return `<text class="${cls}" x="${l.x}" y="${l.y}" transform="rotate(${rot} ${l.x} ${l.y})">${text}</text>`;
+    };
     const g = document.createElementNS(SVGNS, "g");
-    g.setAttribute("class", "ne-point");
+    g.setAttribute("class", `ne-point${end ? " trip" : ""}`);
     g.dataset.seat = String(seat);
     g.dataset.star = String(star);
+    if (end) g.dataset.to = String(to);
     g.style.setProperty("--c", color(seat));
-    g.innerHTML = `<circle cx="${st.x}" cy="${st.y}" r="30"/><circle class="ring2" cx="${st.x}" cy="${st.y}" r="30"/><text x="${lx}" y="${ly}" transform="rotate(${rot} ${lx} ${ly})">${esc(nameOf(seat))}: ${esc(st.n)}</text>`;
+    const rings = (p, cls = "") => `<circle class="${cls}" cx="${p.x}" cy="${p.y}" r="30"/><circle class="ring2 ${cls}" cx="${p.x}" cy="${p.y}" r="30"/>`;
+    g.innerHTML = end
+      ? `<line class="ne-tripline" x1="${st.x}" y1="${st.y}" x2="${end.x}" y2="${end.y}"/>${rings(st, "start")}${rings(end, "end")}${label(st, `${esc(nameOf(seat))}: from ${esc(st.n)}`, "start")}${label(end, `to ${esc(end.n)}`, "end")}`
+      : `${rings(st)}${label(st, `${esc(nameOf(seat))}: ${esc(st.n)}`)}`;
     $(".ne-fx").appendChild(g);
     setTimeout(() => g.remove(), POINT_MS);
   }
@@ -431,7 +444,7 @@ export function mount(root, ctx) {
       view = v;
       info = i;
       for (const e of events ?? []) {
-        if (e.name === "point") point(e.data.seat, e.data.star);
+        if (e.name === "point") point(e.data.seat, e.data.star, e.data.to);
         else if (e.name === "locked") cue(info, "ready");
         else if (["reveal", "dispatch", "roundEnd", "round", "final"].includes(e.name)) {
           if (e.name === "reveal") prevEvent = before?.event ?? null;

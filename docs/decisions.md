@@ -2805,3 +2805,43 @@ Records are history: an older record is not edited when a newer one changes it. 
   table in the morning (E-123). `test: true` hides a game unless the table was started with `SHOW_TEST_GAMES=1`, so
   the manifest drops it and Nebula Express is listed with the other games. There is no News post until Klaus has
   played it; tables that update see it as a new game in the lobby.
+- **E-125 · 2026-12-17 · Klaus** — **Nebula Express: the desktop background leaves room for icons.** Klaus: desktop
+  icons sit along the left and the right edge, and the first picture had the liner at the far left. The picture was
+  made again from the first one as a style reference (GPT Image 2.6 via Higgsfield, 4K), with the liner, the stars and
+  the planets between about a quarter and three quarters of the width and calm starry sky on both sides.
+  `docs/nebula-express/desktop-1920.webp` is replaced; a second version with pink clouds in the bottom corners was
+  offered as an alternative, and Klaus chose the one with clear corners.
+- **E-126 · 2026-12-17 · Klaus** — **Nebula Express after Klaus's first game.** Klaus played a round on his table:
+  "the "Grand Tour" award should have a galaxy as image, not a Earth map"; on the phone, "When showing the full galaxy
+  map, I would like to use double tap to show a detail like we do in Copper Pipes, only from the full map to the
+  detail. Single or double tap to come back."; "When having a selection of routes, and we tap on the small map to
+  enlarge it, I would like to be able to swipe left/right or tap on the left or right side to see the next route
+  without leaving the enlarged map view."; "When looking at the passengers, they have a starting and and ending point.
+  I would like to be able to highlight both the start and end point on the map". *Implementation (Claude):*
+  - *Grand Tour:* the award's picture is 🌌 (the Milky Way) instead of 🗺️.
+  - *A closer look:* every big map on the phone (a star's or a trip's map, the Build screen's map) takes a double tap
+    (two taps within 300 ms and 30 px, Copper Pipes' numbers, E-103) and glides in 450 ms (at once with reduced motion)
+    to the detail around that spot, 2.5 times closer, with every star named (names and stars drawn smaller there, so
+    they stay readable and apart); in the detail a tap, or a double tap, glides back to the whole map (as Copper Pipes'
+    whole board, E-109). Only whole map → detail; no panning in the detail. A tap on a star does what it did before
+    (in the Build map it picks the star, also in the detail), so a double tap there picks it and zooms.
+  - *Routes one after another:* a tap on a passenger with several routes opens its trip's map with "Route *k* of *n*"
+    and ‹ › strips on the map's left and right side; a tap on a strip or a swipe across the map (40 px) shows the next
+    or previous route, wrapping round, without leaving the map; a swipe is no tap. A trip's route is drawn over the
+    other lanes with a dark casing, so it stands out from every company's colour. The route shown is the one the
+    passenger flies: **Fly this route** picks the passenger (and goes on to Fly from the home screen), and the Fly
+    screen's *Other route (k/n)* and the card's mini-map follow it; a picked passenger's new route is told to the rules
+    as before (`select`).
+  - *A passenger's trip:* a tap anywhere on a passenger card (its mini-map or its body; its buttons keep their jobs)
+    opens its trip on the phone's map, the start and the end told apart in colour and word (a mint ring and START, a
+    pink ring and END, with a legend above the map). **Point at start and end on the board** sends the quiet intent
+    `point` with `{ star, to }`: the board pulses both stars in the player's colour, the start with a solid ring and
+    "*Name*: from *star*", the end with a dashed ring and "to *star*", a dotted line between them, for 4 s. The rules
+    check `to` like `star` (a star of the map, not the start itself), keep the one point every 3 s, and change nothing
+    else; a refused point leaves the state as it was (tested).
+  - *Checks:* the browser check double taps the star's map and the Build map (a closer viewBox, more names, back on a
+    tap, a star in the Build map still picked), opens a trip (START and END, nothing on the board until Point, then
+    the trip on the board with both labels), and at eight players fits the Warp drive, builds and recruits until a
+    passenger has several routes and steps through them (sides, a swipe, wrapping, Fly this route kept). Its play
+    helper also goes back to the tiles after a lock the rules refused (a route's tolls above the credits), which could
+    leave a phone on its order and the game waiting.
