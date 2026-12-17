@@ -199,3 +199,5 @@ svg.nm[data-detail] .nm-l.route { stroke-width: 7; }
 .ned-backrow em { font-style: normal; font-weight: 800; font-size: 15px; }
 .ned-backrow.on { background: #FFD0EC; border-width: 5px; }
 .ned-pair { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ned-portrait[data-sling] { touch-action: none; cursor: grab; }
+.ned-flinghint { text-align: center; }

@@ -3063,3 +3063,51 @@ Records are history: an older record is not edited when a newer one changes it. 
     tap to zoom in or out". Copper Pipes keeps its own single tap back (E-109).
   - *Checks:* the browser check finds a trip chip on one line, zooms out only with a double tap (a single tap keeps the
     detail), scrolls to the last passenger and finds the page there again after closing its window.
+- **E-131 · 2026-12-17 · Klaus** — **Nebula Express after Klaus's fourth game: the board.** Klaus: the Spaceport's
+  footer without "Deck", on two lines; a tap on the Wormhole card plays "a wormhole like sound (e.g. water going down a
+  drain, 2 seconds)" and shows "a direct connection in a gentle arch between the two ends … slightly animated with a
+  black and white effect for about 2 seconds"; a card with a star lights it for 2 s "with a sound suitable for that
+  card", cards with more stars "some kind of related animation and sound"; a tap on a passenger lights its start and
+  end, the Spaceport's "with a airline announcement type of jingle"; the yellow rings round some stars ("Why is
+  that?"); the arrival sound "should be somehow cheerful, related to the 'smile'. Perhaps a 'ahhhhh' or 'Mmmm'"; and
+  "I would like to fling that card to the board … glide over the board and stop in the middle, about 1/4 height …
+  land in an angle that is determined by the angle it is flinged out … when the card is tapped, it fades quickly with
+  a pop sound. if the card is dragged on the board, it orients itself so that it is readable for the direction of the
+  drag." Later: "doubletap would show that players details on a square window in the middle of the board … the player
+  box moves to the middle and enlarged, and shrinks back when closed … like one second, with a swish sound", and the
+  event texts' line spacing "is too wide". *Implementation (Claude):*
+  - *Spaceport footer:* "74 passengers" and "53 free lanes" on two lines.
+  - *Event cards* (Now, Next) take taps, on that board only: the Wormhole draws a gentle arch between its two ends, a
+    black line under a white dashed one running along it (a black-and-white shimmer), with water down a drain (a
+    synthesised falling rush and gurgle, 2 s); a Festival rings its star with the festival's sound; a Comet lights its
+    lane and both stars with the comet (quieter); a Nebula pulses its cluster's haze with the nebula's sound; 2 s each.
+    Cards without stars do nothing.
+  - *Passengers' faces* on the plates' docks and in the round log (a small face before each flight) light their trip's
+    start and end for 2 s with the arrival sound; a Spaceport card does so with an airport jingle, now four soft bells
+    up and down (C, E, G, E; gain 0.22) instead of two.
+  - *The rings:* a one-line legend under the event cards: a solid ring is this round's event star, a dashed one next
+    round's, a dashed ring in a player's colour that player's home.
+  - *Arrival:* a passenger arriving plays a happy "aah" closing to an "mm": four voices on a major chord (G, B, D, G),
+    sawtooth through the vowel's two formants (750 and 1,200 Hz, closing to 320 and 900), a little rise and vibrato,
+    1.1 s, gain 0.34 (the recorded dock sound is no longer used for it).
+  - *Fling (the platform's sling, games-service D-189):* games-service has the mechanism: `slingDeck` on the phone,
+    `slingBoard` on the board, the live gestures through `gesture(seat, data)`. On a passenger's card (from your list
+    or the Spaceport's) the portrait can be pushed up and off the top of the phone, without the line; the direction of
+    the last 90 ms of the fling turns the card: straight up keeps it facing the flinger, sideways up to half a turn
+    (±90° of fling → ±180° of turn). The move is a quiet intent `show { card, turn }` (your passenger or the Spaceport's,
+    a turn of −180…180°, at most every 3 s with pointing; tested; it shows that passenger's trip to the table). The
+    board flies the card from where the drag left it to the middle, 270 px from the flinger's edge (north, south; east
+    and west 480 px, inside the side panels), turned by the plate's facing plus the turn. On the board a tap pops it
+    (a quick fade and a pop); a drag moves it and turns it so its foot points along the drag, readable for whoever it
+    is pushed to; one card per company.
+  - *A company's details:* a double tap on a plate (300 ms, 30 px, Copper Pipes' numbers) opens a square window in the
+    middle: name and colour, order status, whether it goes first, Smiles, credits, how many passengers (their trips are
+    private), home star, lanes, stars served and clusters, modules with their pictures and names, the passengers it
+    delivered (portraits), and its lines of the last round. The plate grows into the window in 0.9 s with a swish, and a
+    tap anywhere shrinks it back into the plate with the swish reversed (reduced motion: a fade); the plate fades while
+    it is open; one window at a time; it turns with the board's facing and is redrawn as the game goes on; this board
+    only. The first tap of the double tap still lights the network at once.
+  - *Line spacing:* the event texts at 1.22, the Spaceport cards and the log at 1.2, the "goes first" line at 1.22.
+  - *Checks:* the browser check reads the footer and the legend, taps the event cards (and waits for their light when
+    they name stars), opens and closes a company's details with a double tap, and flings a passenger from Klaus's phone,
+    drags it (it moves and turns) and pops it.

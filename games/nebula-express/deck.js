@@ -19,6 +19,7 @@
 // a double tap zooms a map in and out again (a single tap only selects); the zoom keeps the stars' names inside; closing
 // a window keeps the page where it was.
 import { esc, playerColor, remainingMs, useStyles } from "/shared/board-kit.js";
+import { slingDeck } from "/shared/sling.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
 import { clusterOf, describeEvent, eventStars, KIND_NAME, kindGlyph, MODULE_INFO, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName } from "/games/nebula-express/assets/shared.js";
@@ -275,7 +276,8 @@ export function mount(root, ctx) {
     const f = `alien-${SPECIES_ID[about]}.webp`;
     el.hidden = false;
     el.innerHTML = `<div class="ned-card ned-infocard ned-swipe" data-swipe="info" role="dialog" aria-label="${esc(sp.name)}"><div class="ned-row"><b class="ned-title">${esc(sp.name)}</b><button type="button" class="ned-infox" data-infoclose aria-label="Close">✕</button></div>
-      <div class="ned-portrait" style="--c:${sp.tint}">${ART.has(f) ? `<img src="${asset(f)}" alt="">` : ""}</div>
+      <div class="ned-portrait" style="--c:${sp.tint}"${flingable() ? ` data-sling="${aboutCard}"` : ""}>${ART.has(f) ? `<img src="${asset(f)}" alt="" draggable="false">` : ""}</div>
+      ${flingable() ? `<p class="ned-small ned-flinghint">Push the picture up and off the top: it shows this passenger and its trip on the board.</p>` : ""}
       <p class="ned-looks">${esc(ab.looks)}</p><p class="ned-manner">“${esc(ab.manner)}”</p>
       <div class="ned-wish"><b>${esc(sp.traitShort)}</b><div class="ned-wishtext">${wishText(sp)}</div></div>
       <div class="ned-kinds"><b>Star kinds</b>${Object.entries(KIND_NAME).map(([k, name]) => `<span>${kindIcon(k)} ${name}</span>`).join("")}</div>
@@ -283,6 +285,30 @@ export function mount(root, ctx) {
 </div>`;
     lockScroll();
   }
+
+  // ---------- fling a passenger to the board (Klaus, E-129; the platform's sling, games-service D-189) ----------
+  /** A passenger's card can be flung when it is yours or at the Spaceport (its trip then shows on the board). */
+  const flingable = () => aboutCard !== null && view?.phase !== "over" && !!cardOf(aboutCard);
+  // The fling's direction turns the card on the board: straight up keeps it facing you, sideways up to half a turn.
+  let trail = [];
+  root.addEventListener("pointerdown", (e) => (trail = e.target.closest("[data-sling]") ? [{ t: performance.now(), x: e.clientX, y: e.clientY }] : []), { signal: off.signal });
+  root.addEventListener("pointermove", (e) => trail.length && (trail.push({ t: performance.now(), x: e.clientX, y: e.clientY }), trail.length > 30 && trail.shift()), { signal: off.signal });
+  function flingTurn() {
+    const end = trail[trail.length - 1];
+    const start = [...trail].reverse().find((p) => end && end.t - p.t >= 90) ?? trail[0];
+    if (!end || !start || (end.x === start.x && end.y === start.y)) return 0;
+    const deg = (Math.atan2(end.x - start.x, start.y - end.y) * 180) / Math.PI; // 0: straight up
+    return Math.round(Math.max(-180, Math.min(180, Math.max(-90, Math.min(90, deg)) * 2)));
+  }
+  const fling = slingDeck($(".ned-info"), ctx, {
+    canSling: (id) => (cardOf(Number(id)) ? true : "That passenger has gone"),
+    onSling: async (id) => {
+      const r = await ctx.send("show", { card: Number(id), turn: flingTurn() });
+      if (r?.ok === false) ctx.toast?.(r.reason);
+      if (r?.ok !== false) setTimeout(() => ((about = null), renderInfo()), 350);
+      return r?.ok !== false;
+    },
+  });
 
   // ---------- your network (E-128) ----------
   let flashTimer = 0;
@@ -665,7 +691,7 @@ export function mount(root, ctx) {
     dragged = false;
     // Below a window's map, a sideways swipe goes to the next or previous passenger (E-128).
     const zone = e.target.closest("[data-swipe]");
-    pswipe = zone && !e.target.closest("svg.nm") ? { id: e.pointerId, x: e.clientX, y: e.clientY, kind: zone.dataset.swipe } : null;
+    pswipe = zone && !e.target.closest("svg.nm") && !e.target.closest("[data-sling]") ? { id: e.pointerId, x: e.clientX, y: e.clientY, kind: zone.dataset.swipe } : null;
     const svg = e.target.closest("svg.nm[data-zkey]");
     if (!svg || (e.pointerType === "mouse" && e.button !== 0)) return void (drag = null);
     const key = svg.dataset.zkey;
@@ -724,6 +750,7 @@ export function mount(root, ctx) {
     },
     destroy() {
       off.abort();
+      fling.destroy();
       sheet = null;
       $(".ned-sheet").hidden = $(".ned-info").hidden = true;
       lockScroll();

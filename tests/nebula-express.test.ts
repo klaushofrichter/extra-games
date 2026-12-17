@@ -12,7 +12,7 @@ import { MAPS } from "../games/nebula-express/assets/maps.js";
 // @ts-ignore: a plain browser module of the game, with no types
 import * as shared from "../games/nebula-express/assets/shared.js";
 import { graphOf, hops, judgeTrip, MODULES, RULES, SPECIES, traitText, wishPossible } from "../games/nebula-express/engine/core.ts";
-import { checkOrder, dealCards, onPoint, publicView, seatNameOf, seatView, type State } from "../games/nebula-express/engine/game.ts";
+import { checkOrder, dealCards, onPoint, onShow, publicView, seatNameOf, seatView, type State } from "../games/nebula-express/engine/game.ts";
 import { loadGame, replaysExactly, ROOT, seats, start as startGame, type Game } from "./harness.ts";
 
 /**
@@ -458,6 +458,21 @@ describe("45 passengers, never two at once, perks, sending back (E-129)", () => 
     expect(t.companies[a].hand).not.toContain(mine[0]);
     expect(t.deck.slice(-2)).toEqual([mine[0], mine[1]]);
     expect(t.last!.steps.find((x) => x.seat === a)!.back).toBe(2);
+  });
+});
+
+describe("a passenger shown on the board (E-129)", () => {
+  it("shows one of your passengers or the Spaceport's, turned by the fling; nobody else's; at most every 3 s", () => {
+    const { rt } = start(game, 2, { map: "pocket" });
+    const s = rt.state as State;
+    const [a, b] = s.order;
+    refused(rt, a, { name: "show", payload: { card: s.companies[b].hand[0], turn: 0 } }, /not yours/);
+    refused(rt, a, { name: "show", payload: { card: s.companies[a].hand[0], turn: 270 } }, /No such turn/);
+    const r = onShow(s, a, { card: s.companies[a].hand[0], turn: -90 }, 1_000_000);
+    const c = s.cards[s.companies[a].hand[0]];
+    expect("events" in r && r.events).toEqual([{ name: "show", data: { seat: a, card: s.companies[a].hand[0], species: c.species, from: c.from, to: c.to, fare: c.fare, turn: -90 } }]);
+    expect(rt.submit(a, { name: "show", payload: { card: s.port[0], turn: 45 } }, "human").ok).toBe(true);
+    refused(rt, a, { name: "show", payload: { card: s.port[0], turn: 45 } }, /Wait a moment/);
   });
 });
 

@@ -47,7 +47,11 @@ Before round 1 the board asks **Who goes first?** Tap a player's box on the boar
 - **Pass:** when you are **booked out** (5 of 5 passengers), Recruit becomes Pass: you take 1¢ and nothing else (or send some back and recruit). Pass is always possible, so a company is never stuck.
 - **Refit** (*if enabled in the game settings*): fit one ship module, at most three: Extra cabin, Warp drive, Lounge, Ticket office, Toll pass, Construction drone, Solar sails, Comet shield.
 
-**Your network:** tap your company's banner at the top of your phone: your lanes and their stars (your home star before you have a lane) light up on the board in your colour for a second, and on any map open on your phone. A tap on a player's box on the board lights that company's network on the board.
+**Your network:** tap your company's banner at the top of your phone: your lanes and their stars (your home star before you have a lane) light up on the board in your colour for a second, and on any map open on your phone. A tap on a player's box on the board lights that company's network on the board. A double tap on a player's box opens that company's details in the middle of the board (a tap closes them).
+
+**On the board:** a tap on the Now or Next event lights the stars it names (the Wormhole draws its arch); a tap on a passenger's face (on a player's box, in the round log, at the Spaceport) lights its start and end. A solid ring round a star marks this round's event, a dashed one next round's; a dashed ring in a player's colour is that player's home.
+
+**Show a passenger to the table:** on a passenger's card on your phone, push its picture up and off the top: the card glides onto the board, turned the way you flung it. On the board drag it about (it turns to read along the drag), or tap it away.
 
 ## Passengers
 
