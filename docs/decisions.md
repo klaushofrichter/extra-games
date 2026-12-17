@@ -2649,3 +2649,52 @@ Records are history: an older record is not edited when a newer one changes it. 
   of the status box, during the game and at its end, ends with "no time limit" or "N seconds timeout" (the game
   setting, from the board's view's `turnMs`), after the pile, the way to play and "teams". While the board asks who
   starts, that line keeps saying who starts.
+
+## Nebula Express: a new original game, designed (17 Dec 2026)
+
+- **E-121 · 2026-12-17 · Klaus** — **Nebula Express: a new original game, design.** After Copper Pipes, Klaus looked
+  for more games for the table (up to 8 players, a board with things that move, a private hand on the phone) and
+  chose a route-building game with secret goals, at first as a space retheme of a published one. He then decided on a
+  game of its own: "Nebula Express is great. Go ahead and create a design doc that includes the board look and other
+  graphic elements, such as cards and phone screens. We should take advantage of the option to have different boards,
+  perhaps suitable for different number of players, or just for variation. That can be selected in the game settings.
+  Make sure that we can use the orientation feature of the board, at least north/south, but possibly all four
+  directions. The phone screen design should remain easily readable, and we can have sound effects fitting to the
+  theme." Also binding from the discussion: public, in this repository; colourful comic visuals, "not dark or
+  depressed"; "as much customization as for Copper Pipes, which has a great consistent theme"; graphics with
+  Higgsfield (preapproved, also for concept art now); turn-based in the sense of rounds, not real time. So: the id
+  `nebula-express`; 2 to 8 players run passenger-liner companies on a star map; aliens with secret trips are the cards
+  on the phone; lanes are claimed and stay, others fly them for a toll; every round all players choose one order at
+  the same time in secret (Build, Fly, Recruit, Refit; `turnModel: "simultaneous"`, an optional time per round), the
+  board reveals them together and carries them out in a dispatch order that moves a seat each round, the earlier
+  company winning a clash; ship modules as choices, not a ladder; space events announced a round ahead; the end after
+  a set number of rounds or when the last lane is claimed, a tie shares the win; three maps chosen in the settings
+  (Pocket Cluster, Donut Ring, Pinwheel Spiral, and *Suited to the players*); the board faces any of the four edges;
+  AI players with characters and levels, tuned by simulation like Copper Pipes'. It must not be a
+  retheme of any published game: genre mechanics only, no other game's names, rules text, art or structure (the
+  design lists the differences). The design is `docs/nebula-express-design.md`, with wireframes, map schematics and
+  draft map data in `docs/nebula-express/`; nothing in `games/` yet. *Implementation (Claude):* the concept art (14
+  images, about 12 credits; the two aliens that came out as anime-style humans were made again and the first tries are
+  not kept) is in `docs/nebula-express/concept/`. The numbers in the design (fares, costs, modules, events, map sizes)
+  are starting values for the simulations to tune.
+  - *Klaus's answers to the design's open questions* (binding): liners are shown during flights only, with no position
+    between flights; the time per round has no limit by default, with Copper Pipes' choices (7 to 120 s); a Lock in
+    can be changed until the last company locks in, when the reveal starts at once (a time limit ends the orders);
+    credits are public on the seat plates; the points are called **Smiles**, with their own icon (a bubblegum bubble
+    with a grin), never a star; −1 Smile for every undelivered passenger at the end stays; teams, a solo game and a
+    fourth map are later variants; the Fredoka font is bundled (SIL Open Font License 1.1, checked: bundling and
+    redistribution allowed with the licence and copyright notice, `assets/fonts/OFL.txt`); the final Higgsfield set
+    for the look is approved.
+  - *The AI players, expanded at Klaus's request* ("AI play styles (characters) and levels, tuned by simulation, as
+    for Copper Pipes"): five characters (Tycoon: long fares; Tour guide: traits and festivals; Toll baron: hubs others
+    must use; Explorer: clusters and events; Shuttle: many short trips) as weights on one shared evaluator; levels
+    Easy (greedy, one round, noise), Normal (plans its passengers' trips, the forecast) and Hard (also predicts the
+    others' orders and the clashes in dispatch order, looks two rounds ahead); all read only their seat's view. The
+    simulation tool `scripts/nebula-sim.ts` and the study script `scripts/nebula-characters.ts` are written with the
+    rules (phase 1, before the board and the art), with balanced seating (E-118), characters at one level, levels
+    against each other, 2 to 8 players, every map and setting, and tuning targets before the release: Hard's half
+    wins at least 60 % against Normal and Normal's at least 60 % against Easy at every player count and map; every
+    character between 75 % and 130 % of par at one level in the default setup and best somewhere; no refused
+    orders, deadlocks or replay mismatches; a small start player's edge. The game's own numbers (fares, tolls, module
+    costs, events, round counts) are tuned with the same simulations, and the design lists which are expected to
+    move.
