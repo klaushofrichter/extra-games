@@ -41,8 +41,12 @@ const DOUBLE_TAP_MS = 300, DOUBLE_TAP_PX = 30;
 /** How long a company's details take to open from its plate, and to close back into it. */
 const DETAILS_MS = 900;
 /** A passenger card flung from a phone (E-129): its size on the board, and how far from the flinger's edge it lands. */
-/** A flung passenger card on the board (E-133): the whole card, a side panel's width and more; where it lands by the flinger's side. */
-const SHOWN = { w: 320, h: 460, at: { south: { x: 960, y: 660 }, north: { x: 960, y: 420 }, east: { x: 1250, y: 540 }, west: { x: 670, y: 540 } } };
+/**
+ * A flung passenger card on the board (E-133): the whole card, a side panel's width and more. It lands near the middle,
+ * a little toward the flinger (`near`), moved sideways by the fling's direction (up to `side` px), and kept inside the
+ * open area between the side panels and the plates (`area`).
+ */
+const SHOWN = { w: 320, h: 460, near: 70, side: 320, area: { x0: 400, x1: 1520, y0: 180, y1: 900 } };
 /** The Donut Ring's outer swirl in its background picture: a disc about the middle (E-127), turned on its own. */
 const SWIRL = { ring: 262 };
 const LANE_MS = 380;
@@ -689,8 +693,13 @@ export function mount(root, ctx) {
   function landing(seat, turn) {
     const p = plates()[seat];
     if (!p) return null;
-    const at = SHOWN.at[p.edge] ?? SHOWN.at.south;
-    return { ...at, angle: (p.rot ?? 0) + turn };
+    // In the flinger's frame: sideways by the fling's direction (the turn is twice it), a little toward the flinger.
+    const angle = (p.rot ?? 0) + turn;
+    const r = ((p.rot ?? 0) * Math.PI) / 180, lx = (Math.max(-90, Math.min(90, turn / 2)) / 90) * SHOWN.side, ly = SHOWN.near;
+    const a = (angle * Math.PI) / 180, hw = Math.abs(Math.cos(a)) * SHOWN.w / 2 + Math.abs(Math.sin(a)) * SHOWN.h / 2, hh = Math.abs(Math.sin(a)) * SHOWN.w / 2 + Math.abs(Math.cos(a)) * SHOWN.h / 2;
+    const { x0, x1, y0, y1 } = SHOWN.area;
+    const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+    return { x: clamp(960 + lx * Math.cos(r) - ly * Math.sin(r), x0 + hw, x1 - hw), y: clamp(540 + lx * Math.sin(r) + ly * Math.cos(r), y0 + hh, y1 - hh), angle };
   }
   /** The card on the board goes up in a puff of smoke and sparkles, with a soft pop (E-133). */
   function puff() {

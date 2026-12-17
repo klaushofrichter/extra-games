@@ -3129,9 +3129,12 @@ Records are history: an older record is not edited when a newer one changes it. 
     by a tap on its plate gets the sparkle, no show.
   - *The whole card on the board:* 320 × 460 board pixels (the side panels are 220 wide): the portrait in the
     passenger's colour, its name, the trip as one chip ("A → B"), the fare, its wish in full and the trip on a small map
-    of all the stars (both ends ringed, a dotted line between them). It lands in the open middle on the flinger's side,
-    clear of the side panels and the plates in every facing: south (960, 660), north (960, 420), east (1250, 540), west
-    (670, 540), turned by the plate and the fling as before.
+    of all the stars (both ends ringed, a dotted line between them). Klaus later: it should "move closer to the center of the board. The angle of the card leaving the
+    phone should determine the position of the card. It should not land on the same spot every time." So it lands near
+    the middle, 70 px toward the flinger, moved sideways by the direction it left the phone (straight up: the middle;
+    the most sideways fling: 320 px to that side, in the flinger's frame), turned by the plate and the fling as before,
+    and kept wholly inside the open area between the side panels and the plates (x 400–1520, y 180–900, by its turned
+    outline).
   - *One card at a time:* the rules keep the card on the board (`shown { seat, card }`, public; a new `show` replaces
     it). When anyone flings another, the one there goes up in a puff: nine soft smoke clouds and twelve yellow sparkles
     fly out over 0.9 s while the card swells and fades, with a soft pop (gain 0.21). A tap on the card on the board
