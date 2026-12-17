@@ -599,17 +599,23 @@ export function onSelect(s: State, seat: number, payload: any): Result {
   n.selection[seat] = o;
   return { state: n };
 }
-/** Point at a star on the board for everyone (Klaus, E-122): a player's choice, at most every 3 s; nothing else changes. */
+/**
+ * Point at a star on the board for everyone (Klaus, E-122), or at a passenger's start and end together (`to`, E-126):
+ * a player's choice, at most every 3 s; nothing else changes.
+ */
 export const POINT_GAP_MS = 3000;
 export function onPoint(s: State, seat: number, payload: any, now: number): Result {
   const g = graphOf(s.map);
   const star = payload?.star;
   if (!Number.isInteger(star) || star < 0 || star >= g.n) return { reject: "No such star" };
+  // A passenger's trip (Klaus, E-126): its start (star) and its end (to), shown together and told apart.
+  const to = payload?.to;
+  if (to !== undefined && (!Number.isInteger(to) || to < 0 || to >= g.n || to === star)) return { reject: "No such star" };
   if (!(seat in s.companies)) return { reject: "You have no company in this game" };
   if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject: "Wait a moment before pointing again" };
   const n = clone(s);
   n.lastPoint[seat] = now;
-  return { state: n, events: [{ name: "point", data: { seat, star } }] };
+  return { state: n, events: [{ name: "point", data: to === undefined ? { seat, star } : { seat, star, to } }] };
 }
 export function onRoundTimer(s: State, ctx: Ctx): Result {
   if (s.phase !== "orders") return { state: s };

@@ -11,7 +11,7 @@ import { MAPS } from "../games/nebula-express/assets/maps.js";
 // @ts-ignore: a plain browser module of the game, with no types
 import * as shared from "../games/nebula-express/assets/shared.js";
 import { graphOf, MODULES, SPECIES, traitText } from "../games/nebula-express/engine/core.ts";
-import { checkOrder, seatNameOf, type State } from "../games/nebula-express/engine/game.ts";
+import { checkOrder, onPoint, seatNameOf, type State } from "../games/nebula-express/engine/game.ts";
 import { loadGame, replaysExactly, ROOT, seats, start, type Game } from "./harness.ts";
 
 let game: Game;
@@ -214,6 +214,19 @@ describe("orders", () => {
     expect({ ...after, lastPoint: {} }).toEqual({ ...before, lastPoint: {} });
     refused(rt, 0, { name: "point", payload: { star: 4 } }, /Wait a moment/);
     void clock;
+  });
+
+  it("pointing at a passenger's trip shows its start and end together; a wrong end is refused (E-126)", () => {
+    const { rt } = start(game, 2);
+    refused(rt, 0, { name: "point", payload: { star: 3, to: 3 } }, /No such star/);
+    refused(rt, 0, { name: "point", payload: { star: 3, to: 999 } }, /No such star/);
+    refused(rt, 0, { name: "point", payload: { star: 3, to: "5" } }, /No such star/);
+    const s = rt.state as State;
+    const r = onPoint(s, 0, { star: 3, to: 5 }, 1_000_000);
+    expect("events" in r && r.events).toEqual([{ name: "point", data: { seat: 0, star: 3, to: 5 } }]);
+    const before = structuredClone(s);
+    expect({ ...(r as { state: State }).state, lastPoint: {} }).toEqual({ ...before, lastPoint: {} });
+    expect(rt.submit(0, { name: "point", payload: { star: 3, to: 5 } }, "human").ok).toBe(true);
   });
 });
 

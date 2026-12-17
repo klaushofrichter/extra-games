@@ -4,6 +4,10 @@
 // in, and Change until the last company locks in. Every star named anywhere is a button that shows it on the phone's
 // own map, pulsing and centred (private: nothing is sent); only "Point at it on the board" shows it to the table (the
 // quiet intent point, Klaus, E-122). Every pick is sent as the quiet intent select, so a time-out plays it.
+// After Klaus's first game (E-126): a double tap on a big map shows the detail around that spot, and a tap or a double
+// tap there brings the whole map back (as Copper Pipes, E-103, E-109); a tap on a passenger shows its trip, start and
+// end told apart, and can point at both on the board; with several routes the trip's map steps through them (swipe,
+// or tap its left or right side).
 import { esc, playerColor, remainingMs, useStyles } from "/shared/board-kit.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
@@ -11,6 +15,12 @@ import { clusterOf, describeEvent, eventStars, kindGlyph, MODULE_INFO, SPECIES_I
 
 const ROT = { south: 0, west: 90, north: 180, east: -90 };
 const ORDERS = { fly: "Fly", build: "Build", recruit: "Recruit", refit: "Refit" };
+/** Two taps this close in time (ms) and place (px) are a double tap, which shows the detail (E-126, as Copper Pipes). */
+const DOUBLE_TAP_MS = 300, DOUBLE_TAP_PX = 30;
+/** How much the detail enlarges the map, and how long the map glides there (at once with reduced motion). */
+const ZOOM = 2.5, GLIDE_MS = 450;
+/** A finger that moves this far (px) sideways across the trip's map steps to the next route (E-126). */
+const SWIPE_PX = 40;
 
 export function mount(root, ctx) {
   useStyles("/games/nebula-express/deck.css");
@@ -19,7 +29,10 @@ export function mount(root, ctx) {
   let view = null, info = null;
   let screen = "home";
   let sel = { fly: [], routes: {}, build: [], star: null, recruit: [], refit: null };
-  let sheet = null; // { stars: [..], lanes: [..], title }
+  let sheet = null; // { stars: [..], lanes: [..], title } or a passenger's trip: { card }
+  let zoom = null; // the detail of a big map: { key: "sheet" | "build", x, y } (its middle in the map's viewBox)
+  let glide = null; // the viewBox a map glides from after the next render: { key, from: [x, y, w, h] }
+  let lastTap = null, swallow = null;
   let round = -1;
   let shownLast = -1; // the round whose results card was opened once (it starts open, then stays as the player left it)
   let tick = 0;
@@ -39,53 +52,157 @@ export function mount(root, ctx) {
   };
 
   // ---------- the phone's own map (private) ----------
-  function mapSVG({ w = 360, h = 240, stars = [], lanes = [], from = null, to = null, tiny = false, buildable = [], picked = [], labels = null } = {}) {
+  /** The whole map's viewBox, turned the way the player sits. */
+  const fullBox = () => (Math.abs(turn()) === 90 ? [600, 10, 720, 1060] : [430, 190, 1060, 700]);
+  /** The detail's viewBox: ZOOM times closer around (x, y), kept inside the whole map. */
+  function detailBox(x, y) {
+    const [fx, fy, fw, fh] = fullBox();
+    const w = fw / ZOOM, h = fh / ZOOM;
+    return [Math.min(Math.max(x - w / 2, fx), fx + fw - w), Math.min(Math.max(y - h / 2, fy), fy + fh - h), w, h];
+  }
+  const boxOf = (key) => (key && zoom?.key === key ? detailBox(zoom.x, zoom.y) : fullBox());
+  function mapSVG({ w = 360, h = 240, stars = [], lanes = [], from = null, to = null, tiny = false, buildable = [], picked = [], labels = null, zkey = null, trip = false } = {}) {
     const map = m();
     const r = turn();
-    const side = r === 90 || r === -90;
-    const vb = side ? `${960 - 360} ${540 - 530} 720 1060` : `430 190 1060 700`;
+    const detail = !!zkey && zoom?.key === zkey;
+    const vb = boxOf(zkey).join(" ");
     let s = "";
     for (const c of map.clusters) s += `<ellipse cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}" fill="${c.tint}" opacity=".18"/>`;
     if (map.hole) s += `<circle cx="${map.hole.x}" cy="${map.hole.y}" r="${map.hole.r}" fill="#1a1240" stroke="#FF7AC6" stroke-width="20"/>`;
+    // The route is drawn last, over the other lanes, with a dark casing, so that it stands out from any company's
+    // colour (E-126).
+    let route = "";
+    const routeLine = (A, B) => `<line class="nm-l casing" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/><line class="nm-l route" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
     map.lanes.forEach(([a, b], id) => {
       const A = map.stars[a], B = map.stars[b];
       const o = view.owner[id];
+      if (lanes.includes(id) && !picked.includes(id) && !tiny) return void (route += routeLine(A, B));
       const cls = picked.includes(id) ? "pick" : lanes.includes(id) ? "route" : buildable.includes(id) ? "can" : o >= 0 ? "own" : "free";
       s += `<line class="nm-l ${cls}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" ${o >= 0 ? `style="--c:${color(o)}"` : ""}/>`;
     });
     if (lanes.includes(view.wormLane) && view.event.kind === "wormhole") {
       const A = map.stars[view.event.a], B = map.stars[view.event.b];
-      s += `<line class="nm-l route" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
+      if (tiny) s += `<line class="nm-l route" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
+      else route += routeLine(A, B);
     }
+    s += route;
     map.stars.forEach((st, i) => {
       const hot = stars.includes(i);
-      s += `<g class="nm-s${hot ? " hot" : ""}" data-star="${i}" transform="translate(${st.x} ${st.y})">${hot ? `<circle class="nm-pulse" r="34"/>` : ""}${from === i ? `<circle class="nm-from" r="30"/>` : ""}${to === i ? `<circle class="nm-to" r="30"/>` : ""}${kindGlyph(st.c, tiny ? 16 : 13)}</g>`;
+      const ring = trip && from === i ? `<circle class="nm-pulse start" r="34"/>` : trip && to === i ? `<circle class="nm-pulse end" r="34"/>` : hot ? `<circle class="nm-pulse" r="34"/>` : "";
+      s += `<g class="nm-s${hot ? " hot" : ""}" data-star="${i}" transform="translate(${st.x} ${st.y})">${ring}${from === i ? `<circle class="nm-from" r="30"/>` : ""}${to === i ? `<circle class="nm-to" r="30"/>` : ""}${kindGlyph(st.c, tiny ? 16 : detail ? 9 : 13)}</g>`;
     });
     const home = mine()?.home;
     if (home !== undefined) s += `<circle class="nm-home" cx="${map.stars[home].x}" cy="${map.stars[home].y}" r="22" style="--c:${color(view.me)}"/>`;
     if (!tiny)
       map.stars.forEach((st, i) => {
-        if (labels ? !labels.includes(i) && !stars.includes(i) : stars.length && !stars.includes(i) && i !== from && i !== to) return;
-        s += `<text class="nm-n" x="${st.x}" y="${st.y + 36}" transform="rotate(${-r} ${st.x} ${st.y})">${esc(st.n)}</text>`;
+        // The detail names every star; the whole map only those the screen is about.
+        if (!detail && (labels ? !labels.includes(i) && !stars.includes(i) : stars.length && !stars.includes(i) && i !== from && i !== to)) return;
+        const end = trip && i === from ? "start" : trip && i === to ? "end" : "";
+        s += `<g transform="rotate(${-r} ${st.x} ${st.y})">${end ? `<text class="nm-tag ${end}" x="${st.x}" y="${st.y - (detail ? 28 : 44)}">${end === "start" ? "START" : "END"}</text>` : ""}<text class="nm-n${end ? ` ${end}` : ""}" x="${st.x}" y="${st.y + (detail ? 30 : end ? 44 : 36)}">${esc(st.n)}</text></g>`;
       });
-    return `<svg class="nm${tiny ? " tiny" : ""}" viewBox="${vb}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g transform="rotate(${r} 960 540)">${s}</g></svg>`;
+    const z = zkey ? ` data-zkey="${zkey}"${detail ? ` data-detail=""` : ""}` : "";
+    return `<svg class="nm${tiny ? " tiny" : ""}"${z} viewBox="${vb}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g transform="rotate(${r} 960 540)">${s}</g></svg>`;
   }
 
   /** Show stars on the phone's own map (nothing is sent; a button may point at one on the board). */
   function showStars(stars, title, lanes = []) {
     sheet = { stars, title, lanes };
+    zoom = null;
     renderSheet();
   }
+  /** A passenger's trip on the phone's map: start and end told apart, its route (E-126). */
+  function showTrip(id) {
+    sheet = { card: id };
+    zoom = null;
+    renderSheet();
+  }
+  /** The route a passenger flies (or would fly): the one chosen on the card or in the trip's map, else the first. */
+  const routeIndex = (h) => ((sel.routes[h.id] ?? 0) % Math.max(1, h.routes.length) + h.routes.length) % Math.max(1, h.routes.length);
+  /** Step to the previous or next route of the trip shown (wrapping round); a picked passenger tells the rules. */
+  function stepRoute(d) {
+    const h = sheet?.card !== undefined && view.hand.find((x) => x.id === sheet.card);
+    if (!h || h.routes.length < 2) return;
+    sel.routes[h.id] = (routeIndex(h) + d + h.routes.length) % h.routes.length;
+    render();
+    if (sel.fly.includes(h.id)) told();
+  }
+  const canChoose = () => view.phase === "orders" && !view.myLocked && (screen === "home" || screen === "fly");
   function renderSheet() {
     const el = $(".ned-sheet");
-    if (!sheet || !view) return void (el.hidden = true);
-    el.hidden = false;
+    if (!sheet || !view || !("hand" in view)) return void (el.hidden = true);
     const map = m();
+    if (sheet.card !== undefined) {
+      const h = view.hand.find((x) => x.id === sheet.card);
+      if (!h) return void ((sheet = null), (el.hidden = true));
+      el.hidden = false;
+      const sp = SPECIES_INFO[h.species];
+      const n = h.routes.length;
+      const route = routeOf(h.id);
+      const picked = sel.fly.includes(h.id);
+      const steps = n > 1 ? `<button type="button" class="ned-rstep prev" data-rstep="-1" aria-label="Previous route">‹</button><button type="button" class="ned-rstep next" data-rstep="1" aria-label="Next route">›</button>` : "";
+      el.innerHTML = `<div class="ned-card ned-sheetcard ned-tripcard"><div class="ned-row">${face(h.species)}<b class="ned-title">${esc(sp.name)}</b><button type="button" class="ned-close" aria-label="Close">✕</button></div>
+        <p class="ned-legend"><span class="ned-tagdot start">Start</span> ${star(h.from)} <span class="ned-tagdot end">End</span> ${star(h.to)}</p>
+        <div class="ned-carousel${n > 1 ? " many" : ""}">${mapSVG({ w: 340, h: 300, from: h.from, to: h.to, lanes: route?.lanes ?? [], labels: [h.from, h.to], zkey: "sheet", trip: true })}${steps}</div>
+        <p class="ned-sub ned-routeinfo">${n ? `${n > 1 ? `<b class="ned-routeof">Route ${routeIndex(h) + 1} of ${n}</b> · ` : ""}${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢ tolls` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : "No route yet: claim lanes to connect its stars."}</p>
+        ${n > 1 ? `<p class="ned-small">Swipe the map or tap its sides for the other routes. Double tap for a closer look.</p>` : `<p class="ned-small">Double tap the map for a closer look.</p>`}
+        ${n && canChoose() ? `<button type="button" class="ned-pickbtn ned-tripfly" data-pick="${h.id}">${picked ? "✓ Flying this route" : "Fly this route"}</button>` : ""}
+        ${view.phase !== "over" ? `<button type="button" class="ned-point" data-point="${h.from}" data-to="${h.to}">Point at start and end on the board</button><p class="ned-small">Everyone sees both pulse in your colour.</p>` : ""}</div>`;
+      return;
+    }
+    el.hidden = false;
     const one = sheet.stars.length === 1 ? sheet.stars[0] : null;
     el.innerHTML = `<div class="ned-card ned-sheetcard"><div class="ned-row"><b class="ned-title">${esc(sheet.title)}</b><button type="button" class="ned-close" aria-label="Close">✕</button></div>
-      ${mapSVG({ w: 340, h: 300, stars: sheet.stars, lanes: sheet.lanes })}
+      ${mapSVG({ w: 340, h: 300, stars: sheet.stars, lanes: sheet.lanes, zkey: "sheet" })}
       <p class="ned-sub">${sheet.stars.map((i) => `<b>${esc(starName(map, i))}</b> in ${esc(clusterOf(map, i))}`).join(" · ")}</p>
+      <p class="ned-small">Double tap the map for a closer look.</p>
       ${one !== null && view.phase !== "over" ? `<button type="button" class="ned-point" data-point="${one}">Point at ${esc(starName(map, one))} on the board</button><p class="ned-small">Everyone sees it pulse in your colour.</p>` : ""}</div>`;
+  }
+
+  // ---------- double tap: the detail of a big map (E-126, as Copper Pipes' E-103 and E-109) ----------
+  /** A tap on a big map: from the whole map a double tap shows the detail around it; in the detail any tap goes back. */
+  function tapMap(svg, e) {
+    const key = svg.dataset.zkey;
+    const now = performance.now();
+    const at = { t: now, x: e.clientX, y: e.clientY };
+    const near = (p) => p && now - p.t <= DOUBLE_TAP_MS && Math.hypot(at.x - p.x, at.y - p.y) <= DOUBLE_TAP_PX;
+    // The second tap of a double tap whose first tap already brought the whole map back: nothing more.
+    if (near(swallow)) return void ((swallow = null), (lastTap = null));
+    swallow = null;
+    if (zoom?.key === key) {
+      glide = { key, from: boxOf(key) };
+      zoom = null;
+      lastTap = null;
+      swallow = at;
+      return void render();
+    }
+    if (!near(lastTap)) return void (lastTap = at);
+    lastTap = null;
+    const ctm = svg.getScreenCTM?.();
+    if (!ctm) return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+    glide = { key, from: boxOf(key) };
+    zoom = { key, x: p.x, y: p.y };
+    render();
+  }
+  /** After a render, the map that changed its view glides there from where it was. */
+  function runGlide() {
+    if (!glide) return;
+    const { key, from } = glide;
+    glide = null;
+    const svg = root.querySelector(`svg.nm[data-zkey="${key}"]`);
+    if (!svg) return;
+    const to = boxOf(key);
+    if (matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const t0 = performance.now();
+    const frame = (t) => {
+      if (!svg.isConnected) return;
+      const k = Math.min(1, (t - t0) / GLIDE_MS);
+      const e = 1 - Math.pow(1 - k, 3);
+      svg.setAttribute("viewBox", from.map((v, i) => v + (to[i] - v) * e).join(" "));
+      if (k < 1) requestAnimationFrame(frame);
+    };
+    svg.setAttribute("viewBox", from.join(" "));
+    requestAnimationFrame(frame);
   }
 
   // ---------- selections ----------
@@ -98,7 +215,7 @@ export function mount(root, ctx) {
   }
   const routeOf = (id) => {
     const h = view.hand.find((x) => x.id === id);
-    return h?.routes[(sel.routes[id] ?? 0) % Math.max(1, h.routes.length)];
+    return h?.routes[routeIndex(h)];
   };
   function told() {
     const o = currentOrder();
@@ -123,12 +240,13 @@ export function mount(root, ctx) {
     };
     return ev(view.event, "Now", "now") + ev(view.next, "Next", "next");
   }
+  /** A passenger card; a tap on it (not on a button) shows its trip on the phone's map (E-126). */
   function passenger(h, { pick = false, picked = false } = {}) {
     const sp = SPECIES_INFO[h.species];
-    const route = picked ? routeOf(h.id) : h.routes[0];
+    const route = routeOf(h.id);
     const ready = h.routes?.length > 0;
-    return `<div class="ned-card ned-pass${picked ? " picked" : ""}${pick && !ready ? " off" : ""}" data-card="${h.id}">
-      <div class="ned-mini" data-mini="${h.id}">${mapSVG({ w: 96, h: 64, from: h.from, to: h.to, lanes: route ? route.lanes : [], tiny: true })}</div>
+    return `<div class="ned-card ned-pass${picked ? " picked" : ""}${pick && !ready ? " off" : ""}" data-card="${h.id}" data-routes="${h.routes.length}">
+      <div class="ned-mini" data-mini="${h.id}" role="button" aria-label="Show the trip on the map">${mapSVG({ w: 96, h: 64, from: h.from, to: h.to, lanes: route ? route.lanes : [], tiny: true })}</div>
       <div class="ned-pbody"><div class="ned-row">${face(h.species)}<span class="ned-sp">${esc(sp.name)}</span><b class="ned-fare"><i class="ned-smile"></i> ${h.fare}</b></div>
       <div class="ned-trip">${star(h.from)} → ${star(h.to)}</div>
       <div class="ned-trait">${esc(sp.trait)}</div>
@@ -166,7 +284,7 @@ export function mount(root, ctx) {
       return `<button type="button" class="ned-lanerow${on ? " on" : ""}" data-lane="${b.id}"><span>${on ? `${sel.build.indexOf(b.id) + 1}. ` : ""}${esc(starName(map, a))} – ${esc(starName(map, c))}${len === 3 ? " (hyperlane)" : ""}</span><b>${b.cost}¢</b></button>`;
     };
     return `<h2 class="ned-h">Build: claim up to ${view.buildMax} lanes</h2>
-      <div class="ned-card ned-mapcard" data-buildmap>${mapSVG({ w: 340, h: 230, buildable: view.buildable.map((b) => b.id), picked: sel.build, stars: sel.star === null ? [] : [sel.star], labels: [...new Set(view.buildable.flatMap((b) => map.lanes[b.id].slice(0, 2)))] })}<p class="ned-small">${sel.star === null ? "Tap a star to see its lanes, or pick from the list." : `Lanes at ${esc(starName(map, sel.star))} · <button type="button" class="ned-linkbtn" data-allstars>all lanes</button>`}</p></div>
+      <div class="ned-card ned-mapcard" data-buildmap>${mapSVG({ w: 340, h: 230, buildable: view.buildable.map((b) => b.id), picked: sel.build, stars: sel.star === null ? [] : [sel.star], labels: [...new Set(view.buildable.flatMap((b) => map.lanes[b.id].slice(0, 2)))], zkey: "build" })}<p class="ned-small">${sel.star === null ? "Tap a star to see its lanes, or pick from the list. Double tap for a closer look." : `Lanes at ${esc(starName(map, sel.star))} · <button type="button" class="ned-linkbtn" data-allstars>all lanes</button>`}</p></div>
       <div class="ned-lanes">${lanes.map(row).join("") || `<p class="ned-small">No lane to claim here.</p>`}</div>
       <div class="ned-card ned-sum">Cost ${cost}¢ of your ${mine().credits}¢</div>${actions("Lock in: Build", sel.build.length > 0 && cost <= mine().credits)}`;
   }
@@ -242,6 +360,7 @@ export function mount(root, ctx) {
       round = view.round;
       screen = "home";
       sel = { fly: [], routes: {}, build: [], star: null, recruit: [], refit: null };
+      if (zoom?.key === "build") zoom = null;
     }
     $(".ned-head").innerHTML = head();
     $(".ned-events").innerHTML = view.phase === "over" ? "" : events();
@@ -253,7 +372,9 @@ export function mount(root, ctx) {
     $(".ned-main").innerHTML = main;
     if (shownLast === round && $(".ned-last") && open !== undefined) $(".ned-last").open = open;
     shownLast = round;
+    if (zoom?.key === "build" && !$('svg.nm[data-zkey="build"]')) zoom = null;
     renderSheet();
+    runGlide();
   }
 
   async function lock() {
@@ -268,19 +389,22 @@ export function mount(root, ctx) {
     (e) => {
       if (!view) return;
       const map = m();
-      const mini = e.target.closest("[data-mini]");
-      if (mini) {
-        const h = view.hand.find((x) => x.id === Number(mini.dataset.mini));
-        if (h) showStars([h.from, h.to], `${SPECIES_INFO[h.species].name}: ${starName(map, h.from)} → ${starName(map, h.to)}`, (sel.fly.includes(h.id) ? routeOf(h.id) : h.routes[0])?.lanes ?? []);
-        return;
-      }
+      if (swiped) return void (swiped = false);
+      // A tap on a big map counts towards a double tap; a star there still does what a tap on it did.
+      const big = e.target.closest("svg.nm[data-zkey]");
+      if (big) tapMap(big, e);
+      // A tap on a passenger card (its mini-map or anywhere but a button) shows its trip (E-126).
+      const card = e.target.closest(".ned-main .ned-pass");
+      if (card && !e.target.closest("button")) return showTrip(Number(card.dataset.card));
       const t = e.target.closest("button, [data-star]");
       if (!t) return;
       if (t.dataset.point !== undefined) {
-        ctx.send("point", { star: Number(t.dataset.point) }).then((r) => r?.ok === false && ctx.toast?.(r.reason));
+        const to = t.dataset.to === undefined ? {} : { to: Number(t.dataset.to) };
+        ctx.send("point", { star: Number(t.dataset.point), ...to }).then((r) => r?.ok === false && ctx.toast?.(r.reason));
         return;
       }
-      if (t.classList.contains("ned-close")) return void ((sheet = null), renderSheet());
+      if (t.dataset.rstep) return stepRoute(Number(t.dataset.rstep));
+      if (t.classList.contains("ned-close")) return void ((sheet = null), (zoom = zoom?.key === "sheet" ? null : zoom), renderSheet());
       if (t.closest("[data-buildmap]") && t.dataset.star !== undefined) return void ((sel.star = Number(t.dataset.star)), render());
       if (t.dataset.star !== undefined && t.classList.contains("ned-star")) return showStars([Number(t.dataset.star)], starName(map, Number(t.dataset.star)));
       if (t.dataset.allstars !== undefined) return void ((sel.star = null), render());
@@ -293,6 +417,8 @@ export function mount(root, ctx) {
       if (t.dataset.pick) {
         const id = Number(t.dataset.pick);
         sel.fly = sel.fly.includes(id) ? sel.fly.filter((x) => x !== id) : [...sel.fly, id];
+        // Chosen from the trip's map on the home screen: the phone goes on to Fly with it.
+        if (screen !== "fly") screen = "fly";
       } else if (t.dataset.other) {
         const id = Number(t.dataset.other);
         sel.routes[id] = (sel.routes[id] ?? 0) + 1;
@@ -320,6 +446,24 @@ export function mount(root, ctx) {
     },
     { signal: off.signal },
   );
+
+  // Swipe across the trip's map to step through its routes (E-126). A swipe is no tap.
+  let swipe = null, swiped = false;
+  root.addEventListener("pointerdown", (e) => {
+    swiped = false;
+    swipe = e.target.closest(".ned-carousel.many") && !e.target.closest("button") ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
+  }, { signal: off.signal });
+  root.addEventListener("pointerup", (e) => {
+    if (!swipe || swipe.id !== e.pointerId) return;
+    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy)) return;
+    swiped = true;
+    setTimeout(() => (swiped = false), 400);
+    lastTap = null;
+    stepRoute(dx < 0 ? 1 : -1);
+  }, { signal: off.signal });
+  root.addEventListener("pointercancel", () => (swipe = null), { signal: off.signal });
 
   return {
     update(v, _events, i) {
