@@ -9,7 +9,7 @@ Nothing of it is built yet; this document is what the game will be built from (d
 
 Contents: [1 Pitch](#1-pitch-and-goals) · [2 Rules](#2-rules) · [3 Settings](#3-game-settings-and-ai-options) ·
 [4 Maps](#4-maps) · [5 Board](#5-the-board) · [6 Phone](#6-the-phone) · [7 Art](#7-art) · [8 Sound](#8-sound) ·
-[9 AI](#9-ai-players) · [10 Technical plan](#10-technical-plan) · [11 Open questions](#11-open-questions-for-klaus)
+[9 AI](#9-ai-players) · [10 Technical plan](#10-technical-plan) · [11 Answers and later](#11-klauss-answers-and-later-variants)
 
 ## 1. Pitch and goals
 
@@ -21,8 +21,8 @@ through it pays you a toll.*
 Each round, every player secretly chooses one order on their phone at the same time: **Build** lanes, **Fly**
 passengers, **Recruit** passengers or **Refit** the ship. When everyone is ready, the board shows all the orders at
 once and carries them out one company after another, in an order that moves one seat on every round, with liners
-flying, tolls clinking and beams of new lanes. After 10, 14 or 18 rounds (or when the last lane is taken) the company
-with the most points (★) wins.
+flying (a liner shows only while it flies; it has no place on the map between flights), tolls clinking and beams of new lanes. After 10, 14 or 18 rounds (or when the last lane is taken) the company
+with the most **Smiles** (the game's points: happy passengers) wins.
 
 **Goals**
 
@@ -58,11 +58,11 @@ text, art, card set or structure. In particular:
   the Moon Zoo…). Each seat has a **home star** near its edge.
 - **Lanes** join neighbouring stars. A lane has a **length** of 1, 2 or 3 (a 3 is a *hyperlane*): it costs that many
   credits to claim and counts that many jumps for a trip's distance.
-- **Companies**: one per player, in the player's colour (the lobby's choice, `playerColor`). A company has points
-  (★), credits (¢), up to three **modules**, its claimed lanes, its secret **passengers** (on the phone) and the
+- **Companies**: one per player, in the player's colour (the lobby's choice, `playerColor`). A company has **Smiles** (its
+  points), credits (¢), up to three **modules**, its claimed lanes, its secret **passengers** (on the phone) and the
   passengers it has delivered (shown on the board at its seat plate).
 - **Passenger cards** (64): 16 alien species × 4 trips. Each card shows the alien, a trip (*from* star → *to* star),
-  its fare (★) and the species' trait. The trips are dealt anew for each game from the chosen map (section 10), so
+  its fare (in Smiles) and the species' trait. The trips are dealt anew for each game from the chosen map (section 10), so
   every trip exists on that map.
 - **The Spaceport**: four face-up passengers on the board, refilled from the deck.
 - **Space events**: one per round, the next one always shown a round ahead.
@@ -83,16 +83,16 @@ text, art, card set or structure. In particular:
    repository's usual: along the south edge, then east, north, west) every round.
 
 Player counts: 2–8. Seat layouts 2, 4, 6 and 8; 3 players sit in the 4-seat layout, 5 in the 6-seat, 7 in the 8-seat
-(an empty seat's home star is simply unused). No teams (see below). No solo game in the first version (open
-question).
+(an empty seat's home star is simply unused). No teams and no solo game in the first version (later variants,
+section 11).
 
 ### A round, step by step
 
 | Step | What happens | Board | Phones |
 | --- | --- | --- | --- |
 | 1. Forecast | This round's event takes effect (it was announced last round); the next round's event is drawn and shown. | Event panel flips: *Now* and *Next* | Event strip |
-| 2. Orders | Every company chooses one order in secret, with its details, and taps **Lock in**. The time per round (a setting) may limit it. | Each plate's badge: *Choosing…* → *Ready* (never what was chosen) | Choose, plan, lock in |
-| 3. Reveal | When all are locked in (or the time runs out), all orders turn face up at once. | An order token flips at every plate | "Watch the board" |
+| 2. Orders | Every company chooses one order in secret, with its details, and taps **Lock in**. Until the last company has locked in, anyone may **Change** their order (and lock in again). The time per round (a setting) may limit it. | Each plate's badge: *Choosing…* → *Ready* (never what was chosen) | Choose, plan, lock in |
+| 3. Reveal | The moment the last company locks in (or the time runs out), all orders turn face up at once; from then on nothing can be changed. | An order token flips at every plate | "Watch the board" |
 | 4. Dispatch | Orders are carried out **one company at a time, in dispatch order** (beacon first, then clockwise). | Spotlight on the company, its order animated | Own result lines as they happen |
 | 5. Round end | Every company gets **+1¢** income. The Spaceport refills to four. The beacon moves one seat. If the game ends, final scoring. | Coins pop, beacon moves | Round result |
 
@@ -117,7 +117,7 @@ takes two cabins.
 - The route may not use a lane closed by a comet. It may be any length; the phone offers the best three (section 6).
 - **Tolls:** for each lane of another company on the route, pay its owner **1¢** (the setting may make it 2¢; a
   *Nebula* doubles tolls inside its cluster). You must be able to pay all tolls of your order when you lock in.
-- **Score:** the card's **fare** (★), **+1★ for every lane of your own** on the route (at most the fare), and the
+- **Score:** the card's **fare** (Smiles), **+1 Smile for every lane of your own** on the route (at most the fare), and the
   trait's bonus if its condition is met (a trait whose condition is not met just gives no bonus; *Shy* and *In a
   hurry* are conditions for the trip, below). Tips are paid in ¢.
 - The delivered passenger joins your company's dock on the board.
@@ -136,7 +136,7 @@ claimed or not, each counting its length). The card prints it, so a detour does 
 
 | Distance *d* | 2 | 3 | 4 | 5 | 6 | 7 | 8+ |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Fare ★ | 2 | 3 | 5 | 6 | 8 | 10 | 12 |
+| Fare (Smiles) | 2 | 3 | 5 | 6 | 8 | 10 | 12 |
 
 Trips are dealt with *d* from 2 to 8 (more short ones than long: 2–3: 30 %, 4–5: 40 %, 6–8: 30 %; tuned by simulation).
 
@@ -144,15 +144,15 @@ Each species has one trait (the full cast is in section 7):
 
 | Trait | Condition and reward |
 | --- | --- |
-| **Easygoing** | No condition; +1★. |
+| **Easygoing** | No condition; +1 Smile. |
 | **Group** | Takes two cabins; fare ×2. |
-| **In a hurry** | The route may have at most 3 lanes, or the passenger won't board (the phone says so); +3★. |
-| **Loves Ice / Sun / Ember / Garden** | +1★ for every star of that kind on the route, both ends included. |
-| **Avoids Ember** | No Ember star on the route except at the ends, or no bonus; +2★ when avoided. |
-| **Sightseer** | +3★ if the route passes a sight (ends included). |
-| **Shy** | Flies only on your own lanes (no tolls possible); +3★. |
-| **Thrill-seeker** | +3★ if the route includes a hyperlane (length 3). |
-| **Penny-pincher** | +2★ if the route has no toll. |
+| **In a hurry** | The route may have at most 3 lanes, or the passenger won't board (the phone says so); +3 Smiles. |
+| **Loves Ice / Sun / Ember / Garden** | +1 Smile for every star of that kind on the route, both ends included. |
+| **Avoids Ember** | No Ember star on the route except at the ends, or no bonus; +2 Smiles when avoided. |
+| **Sightseer** | +3 Smiles if the route passes a sight (ends included). |
+| **Shy** | Flies only on your own lanes (no tolls possible); +3 Smiles. |
+| **Thrill-seeker** | +3 Smiles if the route includes a hyperlane (length 3). |
+| **Penny-pincher** | +2 Smiles if the route has no toll. |
 | **Big tipper** | +3¢ (Queen Zyx: +4¢). |
 
 ### Clashes, settled in dispatch order
@@ -173,7 +173,7 @@ Eight modules; a company installs at most three, all different, in any order. Ea
 | --- | --- | --- |
 | **Extra cabin** | 3¢ | Fly carries 3 cabins instead of 2. |
 | **Warp drive** | 4¢ | Once per Fly order, one passenger may jump across one *unclaimed* lane (pay its length in ¢ to the bank). |
-| **Lounge** | 4¢ | +1★ for every passenger you deliver. |
+| **Lounge** | 4¢ | +1 Smile for every passenger you deliver. |
 | **Ticket office** | 3¢ | Hold up to 7 passengers; Recruit takes 3. |
 | **Toll pass** | 4¢ | You pay no tolls; the owners are paid by the bank instead (they don't lose out). |
 | **Construction drone** | 4¢ | Build claims up to 3 lanes. |
@@ -198,7 +198,7 @@ with *Space events* off in the settings, every round is calm.
 | **Shipyard sale** | Modules cost 1¢ less (at least 1¢). |
 | **Wormhole** | A temporary lane joins two far stars (both shown) for this round: anyone may fly it, no toll, length 1. |
 | **Solar flare** | Sun stars are closed: no route may pass through one (ends allowed). |
-| **Lucky stars** | The company with the fewest ★ (all of them on a tie) gets +2¢. |
+| **Lucky stars** | The company with the fewest Smiles (all of them on a tie) gets +2¢. |
 | **Rush hour** | Fly carries one more cabin. |
 
 ### End of the game and ties
@@ -209,27 +209,32 @@ the deck, the Spaceport or any hand.)
 
 Final scoring, shown on the board step by step:
 
-1. **+1★ for every 3¢** left (rounded down).
-2. **−1★ for every passenger still on your phone** (a complaint).
-3. **Grand network: +1★ for every cluster** in which your company serves at least one star.
+1. **+1 Smile for every 3¢** left (rounded down).
+2. **−1 Smile for every passenger still on your phone** (a complaint).
+3. **Grand network: +1 Smile for every cluster** in which your company serves at least one star.
 
 The highest score wins. **A tie shares the win** (as Copper Pipes, E-094): "Ann and Bob win". The result table:
-Player, ★, delivered, lanes, ¢ left, modules.
+Player, Smiles, delivered, lanes, ¢ left, modules.
 
 ### Teams
 
-**No teams.** Simultaneous orders and shared lanes already give the game its interaction, and partners would have to
-coordinate secret orders across phones, which the table cannot do quietly. (Open question if Klaus wants a variant.)
+**No teams** in the first version (Klaus: a later variant, section 11). Simultaneous orders and shared lanes already
+give the game its interaction, and partners would have to coordinate secret orders across phones, which the table
+cannot do quietly.
 
 ### Seat changes, away players and the time per round
 
-- **`onSeatChanged`** updates the seat's name and kind in the state. The company, its passengers, its points and a
+- **`onSeatChanged`** updates the seat's name and kind in the state. The company, its passengers, its Smiles and a
   locked order stay. If the round is in *Orders* and the seat has not locked in, its current selection stays: a new
   person continues from it on the phone; a new AI player is asked by the platform (its view says it may act) and
   chooses afresh.
 - **Away players** are the platform's: the round simply waits for their Lock in (`canContinueWithout` stays `true`),
   and the board shows *away* and **Exchange** at the seat after 15 s. With a time per round, the timer plays for them.
-- **Time per round** (setting; no limit by default): when it runs out, every company that has not locked in gets its
+- **Change before the reveal:** a locked-in company may tap **Change** on its phone, which unlocks it (the intent
+  `unlock`, a move) and keeps its selection to edit; the board's badge goes back to *Choosing…*. When the last company
+  locks in, the reveal starts at once and every order is final. AI players lock in once and don't change.
+- **Time per round** (setting; no limit by default, the choices as Copper Pipes': no limit, 7, 10, 15, 20, 30, 45, 60,
+  90 or 120 seconds): the time ends the orders; when it runs out, every company that has not locked in gets its
   **current selection** if it is complete and legal (it was sent as a quiet intent, D-403, as Copper Pipes does
   since E-113), otherwise **Recruit from the deck** (always legal; with no room, just the +1¢). The board's countdown
   ring and a bell 3 s before the end follow Copper Pipes' gauge (E-102, E-116).
@@ -242,7 +247,7 @@ Game settings (chosen on the board before the start; the glossary's *settings*, 
 | --- | --- | --- | --- |
 | `map` | Star map | enum with pictures (D-373): `auto` *Suited to the players*, `pocket` *Pocket Cluster*, `ring` *Donut Ring*, `spiral` *Pinwheel Spiral*; each card shows the map drawn from its data and a detail ("22 stars · 37 lanes · best for 2–4") | `auto` |
 | `length` | Game length | enum: `short` *Short (10 rounds)*, `standard` *Standard (14 rounds)*, `long` *Long (18 rounds)* | `standard` |
-| `roundSeconds` | Time per round | enum: `0` *No limit*, `20`, `30`, `45`, `60`, `90`, `120` seconds | `0` |
+| `roundSeconds` | Time per round | enum, as Copper Pipes' `turnSeconds`: `0` *No limit*, `7`, `10`, `15`, `20`, `30`, `45`, `60`, `90`, `120` seconds | `0` |
 | `events` | Space events (one each round, announced a round ahead) | bool | `true` |
 | `modules` | Ship modules | bool (off: a lighter first game; Refit is not offered) | `true` |
 | `toll` | Toll per lane | enum: `1` *1 credit*, `2` *2 credits (toll barons)* | `1` |
@@ -255,7 +260,7 @@ AI options (per AI player; `random: true` on the character, like Copper Pipes):
 
 | Key | Label | Values | Default |
 | --- | --- | --- | --- |
-| `character` | Character | `tycoon` *Tycoon*, `guide` *Tour guide*, `baron` *Toll baron*, `explorer` *Explorer* | random |
+| `character` | Character | `tycoon` *Tycoon*, `guide` *Tour guide*, `baron` *Toll baron*, `explorer` *Explorer*, `shuttle` *Shuttle* (section 9) | random |
 | `level` | Level | `easy`, `normal`, `hard` | `normal` |
 
 Display choices on the board's game items (`settings()`, prefs): *Animation speed* (normal, fast) and *Star names*
@@ -282,7 +287,7 @@ on about a third of its rounds. In a Standard game that is about 8 lanes per com
 pressure of the small maps; 8 players on the Spiral (76) take most of it. The simulation tool reports how often each
 map ends by lanes, by player count (a target: between 20 % and 50 % at its suited counts).
 
-A fourth map for later (open question): a long **Comet Belt** for 2 players.
+A fourth map, a long **Comet Belt** for 2 players, is a later variant (section 11).
 
 The Donut Ring, drawn from the draft data (lane lengths in the circles, homes dashed):
 
@@ -299,11 +304,11 @@ The other two: [Pocket Cluster](nebula-express/map-pocket-cluster.svg),
 
 | Area | Where | What |
 | --- | --- | --- |
-| **The map** | x 440–1480, y 205–875 | Background, nebulae, the centre feature, lanes, stars, names, liners in flight. It never moves or turns: home stars sit by their seats. |
-| **Seat plates** | The platform's places (`info.seatPositions`): 92 px from the edges | The platform's plates, restyled as cream "porthole" panels in the player's colour: name, ★, ¢, three module slots. |
+| **The map** | x 440–1480, y 205–875 | Background, nebulae, the centre feature, lanes, stars, names, liners only while they fly (Klaus: no positions between flights). It never moves or turns: home stars sit by their seats. |
+| **Seat plates** | The platform's places (`info.seatPositions`): 92 px from the edges | The platform's plates, restyled as cream "porthole" panels in the player's colour: name, Smiles, ¢ (public, Klaus), three module slots. |
 | **Badges** | On each plate's top edge (D-235) | One badge: *Choosing…* / *Ready* during orders, the dispatch place (*1st*, *2nd*…) or the order being carried out (*Flying*, *Building*…) during dispatch, *Winner* (gold) at the end. |
 | **Docks** | A 38 px band just inside each plate, on the plate's left part, clear of the badge by 6 px | The company's delivered aliens as little faces, newest last; after six, "+n". |
-| **Space weather** (left panel) | x 205–425, y 205–875 | Round *n* of *N*; **Now** event; **Next** event; the dispatch order for this round (names, beacon first). During dispatch it captions what is happening ("Ann flies the Blorbs: +13★"). |
+| **Space weather** (left panel) | x 205–425, y 205–875 | Round *n* of *N*; **Now** event; **Next** event; the dispatch order for this round (names, beacon first). During dispatch it captions what is happening ("Ann flies the Blorbs: +13 Smiles"). |
 | **Spaceport** (right panel) | x 1495–1715, y 205–875 | Four face-up passengers (face, trip, fare, trait) and the deck's count. |
 | **Platform furniture** | Corners and bottom-left | Corner arrows (`facing: "any"`, 58 px at 32 px from the corners), the Lobby button top right (`lobbyButton: "top-right"`), the platform's buttons along the bottom from the left. Nothing of the game comes within 6 px of them. |
 
@@ -376,7 +381,7 @@ at the bottom. Six of the screens, as wireframes at 390 × 844 with the platform
 - **Type:** at least 16 px for secondary text, 18–20 px for body, 22–28 px for what matters (trip, values, the
   button), 26–30 px for the screen's title. Rounded display font for titles and numbers, the system font for text.
 - **Contrast:** ink `#1F1A3D` on cream `#FFF6E0` (about 15:1); white or lavender-white on the deep violet only for
-  titles of 20 px and more; every value has an icon (★ point star, ¢ coin) as well as its colour.
+  titles of 20 px and more; every value has an icon (the Smile, a bubblegum bubble with a grin; the ¢ coin) as well as its colour.
 - **Few things per screen:** at most four choices at once (the four orders), at most three passenger cards visible
   (swipe for more), one primary action.
 - **Touch targets:** at least 56 px high (buttons 64 px), 8 px apart. Map taps go to a star (a 44 px circle around
@@ -389,7 +394,7 @@ at the bottom. Six of the screens, as wireframes at 390 × 844 with the platform
 
 ### The screens
 
-1. **Header** (every screen): company name with its colour stripe, ★ and ¢, the round, and the countdown ring with a
+1. **Header** (every screen): company name with its colour stripe, Smiles and ¢, the round, and the countdown ring with a
    time per round. Below it during orders: the event strip (*Now*, *Next*).
 2. **Choose an order:** four big tiles (Fly, Build, Recruit, Refit), each with a hint from the view ("2 trips ready",
    "up to 2 lanes", "nothing fits: no route yet" greyed). A tap opens that order's screen; *Back* returns. Below: your
@@ -406,8 +411,8 @@ at the bottom. Six of the screens, as wireframes at 390 × 844 with the platform
 6. **Recruit:** the four Spaceport cards and a *Mystery passenger* (deck) tile; pick two; **Lock in: Recruit**.
 7. **Refit:** the eight modules as cards (icon, name, one line, cost), owned ones ticked, unaffordable greyed; pick
    one; **Lock in: Refit**.
-8. **Locked in:** your order large, who is still choosing (names and colours, not their orders), "then watch the
-   board". Lock in is final for the round (open question).
+8. **Locked in:** your order large, who is still choosing (names and colours, not their orders), **Change my order**
+   (until the last company locks in), "then watch the board".
 9. **Dispatch:** "Watch the board" and your own lines appearing as the board reaches them.
 10. **Result:** what happened to you this round (deliveries, tolls paid and received, a lost clash and its apology
     coin, income), totals and your place.
@@ -460,9 +465,9 @@ What the concept art taught:
   | Space ocean | `#1E4E9C` | Background, bottom right (a diagonal gradient) |
   | Ink | `#1F1A3D` | Every outline and all text on light |
   | Cream | `#FFF6E0` | Cards, plates, panels |
-  | Bubblegum | `#FF7AC6` | Accents, festival, Recruit |
+  | Bubblegum | `#FF7AC6` | Smiles (the points), accents, festival, Recruit |
   | Mint | `#5FE3C0` | Build, "ready", primary buttons |
-  | Lemon | `#FFE45C` | Coins, points, highlights |
+  | Lemon | `#FFE45C` | Coins, highlights |
   | Tangerine | `#FF9F43` | Comet, warnings |
   | Sky cyan | `#4FC3FF` | Fly, engines, the countdown |
   | Lavender | `#B79CFF` | Refit, modules, trait chips |
@@ -477,8 +482,14 @@ What the concept art taught:
   and one clear prop each (a suitcase, goggles, a monocle).
 - **Shading and light:** flat cel shading, one soft highlight, a soft outer glow on light sources (stars, engines,
   claimed lanes); no gritty texture, no realism.
-- **Fonts:** **Fredoka** (SIL Open Font License; bundled as one woff2 of about 40 KB with its licence in `assets/`) for
-  titles, numbers and names; the system font for running text. Never thin weights.
+- **Fonts:** **Fredoka** (Klaus: bundle it) for titles, numbers and names; the system font for running text; never
+  thin weights. Fredoka (designed by Milena Brandão and Hafontia, "Copyright 2016 The Fredoka Project Authors") is
+  licensed under the **SIL Open Font License 1.1** (checked in Google Fonts' `ofl/fredoka`: `OFL.txt` and
+  `METADATA.pb`, licence `OFL`). The OFL allows bundling and redistributing it with software, also commercially, as
+  long as the licence and copyright notice go with it, the font is not sold on its own, and a modified version is not
+  called by its reserved name. So: `assets/fonts/fredoka.woff2` (the variable font, weights 300–700, subset to Latin,
+  about 40–60 KB) next to `assets/fonts/OFL.txt` (the licence with the copyright line), loaded with `@font-face` in
+  `board.css` and `deck.css`; not modified beyond subsetting.
 - **No text in pictures**, no logos, no trademarks; every prompt says so.
 
 ### The prompt block
@@ -558,7 +569,7 @@ human face: …, bust framing, centred, plain cream background" + [STYLE], with 
 | `order-{fly,build,recruit,refit}.webp` | 256, transparent | Order token icon: (a rocket / a beam joining two stars / a ticket with a little alien / a wrench), in a round badge, isolated. |
 | `plate.webp` | 600 × 180 | A cream space panel with rounded corners, little rivets and two round porthole ornaments at the ends, ink outline; used as a nine-slice for the seat plates. |
 | `beacon.webp` | 256, transparent | A cheerful dispatch beacon: a small round lamp with a cyan light and a little antenna. |
-| `coin.webp`, `point.webp` | 128, transparent | A chunky gold credit coin with a ¢-like notch / a chunky lemon star badge. |
+| `coin.webp`, `smile.webp` | 128, transparent | A chunky gold credit coin with a ¢-like notch / a **Smile**: a round bubblegum-pink bubble with happy closed eyes, a big open grin and a little lemon sparkle at its top right (the game's points; never a star, so it is not mistaken for the map's stars). |
 | `button.webp` | 480 × 120 | A rounded mint pill button in the space-age style (for the board's Awards and Results, as Copper Pipes, E-097). |
 | `cover.webp` | 1280 × 720 | As the concept title picture (top of the rules for players). |
 
@@ -566,7 +577,8 @@ human face: …, bust framing, centred, plain cream background" + [STYLE], with 
 glyph stars on the phone's small map, the countdown ring, the map pictures for the setting (drawn from the map data
 by a script, with a test that they are current, D-373), the rules' diagram (`how-to-play.svg`), all text.
 
-About 70 images; with second tries about 90, roughly 75–90 credits at today's prices.
+About 70 images; with second tries about 90, roughly 75–90 credits at today's prices, plus about 17 sounds. Klaus
+approved the whole set for phase 3 (Higgsfield use is preapproved).
 
 ### How the art is applied
 
@@ -615,60 +627,173 @@ sits at least 4 dB below them.
 
 ## 9. AI players
 
-The agent (`games/nebula-express/ai/agent.ts`, behind the rules' `ai()`) reads only its seat's view: the public map
-and ownership, every company's ★, ¢, modules and passenger count, the Spaceport, the events, the dispatch order, its
-own passengers and selection. Never another hand, never another company's order before the reveal. Its random numbers
-come from the AI's own stream. It answers `null` when its company has locked in or the phase is not *Orders*.
+Klaus: AI play styles (characters) and levels, tuned with simulations, as for Copper Pipes (E-087, E-096, E-118,
+`docs/copper-pipes-characters.md`). The AI players and the simulation tools are built **first**, with the rules
+(phase 1, section 10), so that the game's own numbers are tuned by simulation before the board and the art are made.
 
-**How it chooses:** it lists candidate orders (every legal Fly with the best routes for each passenger subset; Build
-pairs from the best single lanes; Recruit pairs; each affordable module), values each with a heuristic for its side
-and picks the best, then locks in directly (no quiet intents). The value: ★ gained now; credits at a rate that
-depends on what they will buy; the future worth of a lane (how many of its own and likely passengers' routes it
-shortens and the tolls it may earn: its "betweenness" on the claimed and free network); the passengers' readiness;
-module worth by the rounds left.
+### What an AI player reads
 
-**Characters** (weights in `CHARACTERS`, offered as the AI option *Character*, `random: true`):
+The agent (`games/nebula-express/ai/agent.ts`, behind the rules' `ai()`) gets **only its seat's view**, exactly what a
+person in that seat sees on the phone and the board:
 
-| Character | Plays for |
+- the map, which lanes are claimed and by whom, the comet's lane, the wormhole, the Nebula's cluster;
+- every company's Smiles, ¢, modules, number of passengers, delivered passengers, home star and whether it has locked
+  in (not *what* it chose);
+- the Spaceport, the deck's count, the cards delivered and the face-up cards taken so far (public), the round, the
+  rounds left, the dispatch order, this round's event and the forecast;
+- its own passengers, its own selection and the view's `orders` (what it may do, with the best routes for its ready
+  passengers, computed by the rules from public facts and its own hand).
+
+It never sees another company's passengers, an order before the reveal, the deck's order or the next event's target
+before it is announced. A test deals the others' hands and the deck anew and checks that every level and character
+chooses the same (never peeks, as Copper Pipes' and Last Card's tests, E-087, E-093). Its random numbers come from the
+AI's own stream (`ctx.random()` in `ai()`), so a game is replayed from its log without running the AI again. It
+answers `null` when its company has locked in or the phase is not *Orders*, and it locks in once (no *Change*).
+
+### One evaluator, weights per character
+
+Every AI player uses the same two steps; characters differ only in **weights**, levels in **what is computed**, so
+both can be tuned by changing numbers in one table (`CHARACTERS`, `LEVELS` in `ai/characters.ts`).
+
+1. **Candidates** (all legal; the rules check them again):
+   - *Fly:* every set of ready passengers that fits the cabins, each with the best of its offered routes for this
+     character (at most C(7,3) sets);
+   - *Build:* every legal lane (about 10–40), pairs from the best twelve (a chain allowed), triples with the drone;
+   - *Recruit:* every pair from the Spaceport and the deck (a deck card is valued as the average unseen trip);
+   - *Refit:* every affordable module.
+2. **Value** of a candidate: the weighted sum of features, each in Smiles (¢ converted by a credit rate):
+
+| Feature | What it measures |
 | --- | --- |
-| **Tycoon** | Fares: long trips, full cabins, Lounge and Extra cabin; flies as soon as it is full. |
-| **Tour guide** | Traits: picky passengers, sights, festivals; recruits from the Spaceport for traits it can satisfy. |
-| **Toll baron** | Tolls: claims the lanes others will need (the core, ring bridges), Toll pass, keeps others' routes long. |
-| **Explorer** | Reach: serves many clusters (Grand network), Warp drive, hyperlanes, long trips to far resorts. |
+| `fare` | Fares gained now (with Festival), and for passengers kept, the fare discounted by the chance to deliver them before the end |
+| `own` | Own-lane bonus on the routes flown |
+| `trait` | Trait bonuses earned (or made possible by a lane) |
+| `count` | A flat amount per passenger delivered (many short trips) |
+| `long` | A preference for long trips (fare per jump above the map's mean) |
+| `credit` | ¢ gained or spent, at a rate that rises when ¢ are needed for planned lanes or modules and falls near the end (3¢ = 1 Smile) |
+| `tollPaid` | Tolls paid, and how much they help the company that receives them (more if it leads) |
+| `laneFuture` | How much a lane shortens the routes of its own passengers, the Spaceport's, and the map's average trips, times the chance to use it in the rounds left |
+| `hub` | Expected tolls a lane will earn: its share of the shortest routes between likely trip ends ("betweenness" on the claimed and free lanes), times the other companies and the rounds left |
+| `reach` | New clusters served (Grand network) and stars within two jumps of the network |
+| `module` | A module's worth over the rounds left (from simple models: Extra cabin = more deliveries × the average fare, Toll pass = tolls saved…), times the character's liking for it |
+| `event` | Use of the event and forecast: a festival star's trips, a comet's lane, a nebula's cluster, Tourist boom for Recruit |
+| `tempo` | Flying now against waiting to fill the cabins; the end's −1 Smile per undelivered passenger in the last rounds |
+| `clashRisk` | (Hard) the expected loss when an earlier company in this round's dispatch order takes the same lane or card |
 
-**Levels:**
+**Characters** (the AI option *Character*, `random: true`; five, so a table of eight still shows variety). Starting
+weights (1.0 is the neutral value; to be tuned):
 
-- **Easy** values only its own gain this round, with noise; a fifth of its orders are just "something sensible" (a
-  random good-enough order).
-- **Normal** adds the future worth of lanes and passengers, and the events forecast.
-- **Hard** adds the others: before claiming a lane it estimates whether a company earlier in this round's dispatch
-  order is likely to want it (from their network and the Spaceport passengers they could have taken) and prefers a
-  safe lane; and it plans two rounds (build now to fly next round).
+| Feature | Tycoon | Tour guide | Toll baron | Explorer | Shuttle |
+| --- | --- | --- | --- | --- | --- |
+| `fare` | **1.3** | 1.0 | 0.9 | 1.0 | 0.9 |
+| `long` | **0.8** | 0.2 | 0.1 | 0.4 | **−0.5** |
+| `count` | 0 | 0.3 | 0 | 0 | **1.2** |
+| `own` | 1.0 | 0.9 | 1.2 | 1.0 | 1.0 |
+| `trait` | 0.7 | **1.7** | 0.8 | 1.0 | 0.8 |
+| `credit` | 0.8 | 0.9 | **1.3** | 1.0 | 1.0 |
+| `tollPaid` | 1.0 | 1.0 | **1.5** | 0.8 | 1.2 |
+| `laneFuture` | 1.0 | 0.9 | 1.0 | 1.2 | 1.1 |
+| `hub` | 0.6 | 0.6 | **1.9** | 0.8 | 0.7 |
+| `reach` | 0.6 | 0.8 | 0.7 | **1.9** | 0.5 |
+| `event` | 1.0 | **1.4** | 0.8 | **1.4** | 1.0 |
+| `tempo` | 0.8 (fills its cabins) | 1.0 | 1.0 | 1.0 | 1.4 (flies often) |
+| Favourite modules | Lounge, Extra cabin | Ticket office, Lounge | Toll pass, Construction drone | Warp drive, Comet shield | Extra cabin, Solar sails |
 
-The table's turn timer and `aiFallback` play Normal Tycoon. The board's `whenIdle` adds a short "thinking" pause for
-AI players' Lock in (0.6–2.5 s, from the round and seat, not random, as Copper Pipes' `aiThinkMs`, E-104), so people
-don't see AI players lock in at once.
+| Character | Plays for | Where it should shine (to be confirmed by simulation) |
+| --- | --- | --- |
+| **Tycoon** | Long, high fares and full cabins | The Pinwheel Spiral (far arm tips), long games |
+| **Tour guide** | Picky passengers, sights, festivals; recruits passengers it can please | Events on, the Donut Ring (many sights) |
+| **Toll baron** | Hubs: the lanes others must use (the Spiral's core, the Ring's bridges, the Pocket's joints); Toll pass | The Pocket Cluster, 2¢ tolls, many players |
+| **Explorer** | Reach: many clusters, hyperlanes, Warp drive, the forecast's chances | The Donut Ring (six clusters), events on |
+| **Shuttle** | Many short trips, often; Recruit and Fly in turn | Short games, small maps with many players |
 
-**Simulation** (`scripts/nebula-sim.ts`, `npm run sim:nebula`, modelled on `scripts/pipes-sim.ts`, E-087): whole games
-of AI players on games-service's runtime (`GameRuntime`), each order asked of `ai()` with the seat's view and
-submitted as an intent. Options: players, games, map, length, events, modules, toll, the AI players around the table
-(`level:character`, turned one seat each game), seed; `--replay SEED`, `--json`. It reports per AI player the win rate
-(shared wins as shares) with a 95 % Wilson interval against par; average ★ and where it came from (fares, own lanes,
-traits, end bonuses, ¢ converted); the order mix; clashes per round; lanes claimed and how often a map ends by lanes;
-tolls paid and received; game length; awards; and every problem (a refused order, no Lock in, a stall, a crash, a log
-that does not replay), exiting 1 on any.
+**Levels** (the AI option *Level*, Normal by default; what each computes):
 
-Tuning targets (as for Copper Pipes, E-087, E-096): Hard > Normal > Easy clearly at 2, 4 and 8 players; every
-character at Hard wins at least 80 % of par at every count; no order is never worth choosing (each at least 10 % of
-orders); tolls 10–30 % of all ¢ earned; maps end by lanes 20–50 % of games at their suited counts; the starting values
-of this document (fares, costs, modules, events) move with what the simulations show, and the changes are recorded.
+| Level | What it does |
+| --- | --- |
+| **Easy** | Greedy for this round only: `fare`, `own`, `trait`, `credit`, `tollPaid` and a crude `laneFuture` (a lane towards one of its passengers' stars); ignores the forecast; takes the first route offered; noise on every value (±25 %), and a fifth of its orders is a random one of its five best. |
+| **Normal** | The whole evaluator except `clashRisk`: plans its passengers' trips (which lanes would make each one ready, build towards them, fly when the cabins are full or time is short), weighs the rounds left and the forecast, picks routes for its own value, converts ¢ and empties its hand near the end. |
+| **Hard** | Normal, plus a model of the others: for each other company it predicts the likely order from that company's public facts (its network, ¢, Smiles, modules, number of passengers; unseen passengers modelled as average unseen trips; the Spaceport cards it could take) by running the Normal evaluator for it; from those predictions and this round's dispatch order it values `clashRisk` (lanes and Spaceport cards an earlier company likely takes) and prefers safe choices; it avoids lanes that mainly help the leader; and it looks two rounds ahead for "build now, fly next round" and for the event forecast. |
+
+Time: every level answers synchronously in the host thread; targets (measured by the simulation tool) are a median
+under 20 ms and p95 under 200 ms for Normal, p95 under 1 s for Hard at 8 players; if Hard needs more, `"ai": {
+"worker": true }`. The table's time per round and `aiFallback` play Normal Tycoon. The board adds a short thinking
+pause before an AI player's Lock in shows (0.6–2.5 s, from the round and seat, not random, as Copper Pipes' `aiThinkMs`,
+E-104), so people don't see AI players lock in at once.
+
+### Simulations from the start
+
+Two tools, written in phase 1 together with the rules (patterned on `scripts/pipes-sim.ts` and
+`scripts/pipes-characters.ts`, E-087, E-118):
+
+- **`scripts/nebula-sim.ts`** (`npm run sim:nebula`): whole games of AI players on games-service's runtime
+  (`GameRuntime`, as a table runs them), each order asked of `ai()` with the seat's view and the AI's own random stream,
+  submitted as an intent and checked by the rules. Options: `--players 2..8`, `--games`, `--map pocket|ring|spiral|auto`,
+  `--length`, `--events on|off`, `--modules on|off`, `--toll 1|2`, `--ai level:character,…`, `--orders` (balanced
+  seating: the game with seed S plays the ((S − 1) mod P)-th of all P distinct orders of the line-up, so every
+  character sits in every seat and every pair at every distance equally often, E-118), `--timeouts p` (a share of
+  seats that never lock in, to play the time-out path), `--change p` (a share of Lock ins changed and locked again, to
+  play *Change*), `--seed`, `--replay SEED` (one game's orders and outcomes in words), `--json`.
+- **`scripts/nebula-characters.ts`** (`npm run sim:nebula-characters`): the studies below, in parallel jobs, `--out
+  DIR` keeps every job's results and resumes; writes the tables for `docs/nebula-express-ai.md` (the results page, as
+  `docs/copper-pipes-characters.md`).
+
+**Metrics**, per AI player: win rate (a shared win counts 1/k to each of k winners) with its 95 % Wilson interval, %
+of par (par = 1/players), mean Smiles and where they came from (fares, own lanes, traits, tips converted, Grand
+network, the −1 penalties), mean place (tied seats share their places), deliveries and mean trip distance, tolls paid
+and earned, lanes claimed (by length), clashes won and lost, modules bought, the order mix, decision time (median,
+p95). Per game: rounds played and how it ended (rounds, last lane, deck), lanes left, the share of ties, the beacon's
+first holder's win rate (the start player's edge). **Problems** (any one fails the run and exits 1): a refused AI
+order, an orders phase that never ends (a deadlock: an AI player that never locks in), no progress in 500 steps (a
+stall), a crash, a game that does not end within the rounds, a log that does not replay to the same state.
+
+**Studies** (each at 2, 4 and 8 players, plus 3, 5, 6 and 7 for the game study; on each map, and in the default
+settings unless named):
+
+1. **Characters at the same level** (Easy, Normal, Hard separately): 4 players: each of the five four-character
+   line-ups in all 24 orders; 5 players: one of each in all 120 orders; 8 players: two of each of four characters
+   (the five line-ups, balanced orders); 2 players: the 20 ordered pairs.
+2. **Levels against each other**, one character at a time (each of the five): half-and-half tables (1 v 1, 2 v 2,
+   4 v 4) Easy–Normal, Normal–Hard, Easy–Hard; mixed tables (4 players: Easy, Normal, Hard, Normal; 8 players: three
+   Easy, three Normal, two Hard).
+3. **The game itself**: Normal players of mixed characters, every map × every player count × the settings
+   (length, events on/off, modules on/off, toll 1/2), for the game's own numbers (below).
+
+Sizes: development runs of 1,000–3,000 games a line; the release study enough for about ±1 point on a win rate at 4
+players (about 7,000 games a line; Copper Pipes used 24,000 for ±0.5). A game here has 10–18 rounds of up to 8
+decisions, more work than a Copper Pipes game; the tool reports games per second so the study can be sized.
+
+### Tuning targets (before the release)
+
+| Target | Measure |
+| --- | --- |
+| Levels clearly ordered at every player count and on every map | Half-and-half tables of the same character: Hard's half wins **≥ 60 %** against Normal, Normal's **≥ 60 %** against Easy (so Hard about 70 % or more against Easy); mixed tables Hard > Normal > Easy with intervals that don't overlap |
+| No character far behind or ahead | At the same level in the default setup (suited map, Standard length, events and modules on, toll 1¢): every character between **75 % and 130 % of par** at 4 and 8 players; none below 70 % in any setting |
+| Every character best somewhere | Each character is the strongest (or within the best's interval) on at least one map or setting (the table above is the hypothesis) |
+| Clean play | **No refused orders, no deadlocks or stalls, no crashes, no replay mismatches** in every run; decision times within the limits above |
+| A small start player's edge | The company that holds the beacon first wins within **95–110 % of par**, and no seat stands out beyond its interval |
+| A healthy game (all-Normal, mixed characters) | Every order is chosen at least 10 % of the time; tolls are 10–30 % of all ¢ earned; the suited maps end by the last lane in 20–50 % of games; 0.2–1 clashes a round at 4–6 players; 6–14 deliveries a company in a Standard game; ties under 5 %; the end's penalty under 2 Smiles a company on average |
+
+**The game's numbers expected to move** with the simulations (each change recorded with its before and after):
+the fare table (above all the long trips, 10 and 12), the own-lane bonus and its cap, the toll (1¢) and the apology
+coin, the starting 8¢, the income (1¢) and Recruit's +1¢, the hand limit (5), the module costs (Lounge, Toll pass and
+Warp drive most likely), the trait bonuses (+3 for Shy, In a hurry, Thrill-seeker, Sightseer), the Grand network bonus
+(perhaps per map, as the maps have 3, 6 and 9 clusters), the event deck (how many *Calm skies*, how often Comet and
+Nebula), the round counts (10/14/18) and the maps' lane counts (how often a game ends by the last lane), and the trip
+distance mix. The rules for players then say what the levels and characters do, with the results in round numbers
+(as Copper Pipes' E-119).
+
+**Tests in `npm test`:** a short simulation (a few hundred games over the maps at 2, 4 and 8 players, with time-outs
+and changes) failing on any problem; Hard ahead of Normal and Normal of Easy by a margin at 2 players; the never-peek
+test; `null` once locked in; exact replay from seeds; the balanced orders.
 
 **Awards** (16, none with the platform's `quick-draw` or `deep-thinker` ids): Space Tycoon (most fares), Toll Baron
 (most tolls received), Frequent Flyer (most tolls paid), Long Hauler (longest single trip), Grand Tour (most clusters
 served), Busy Builder (most lanes), Hyperlane Hero (most length-3 lanes), Tour Guide (most trait bonuses), Party
 Planner (most festival deliveries), Full House (most passengers in one Fly), Tip Jar (most tips), Gadgeteer (first to
 three modules), Claim Jumper (most clashes won), Unlucky Dispatch (most clashes lost), Homebody (most trips from or to
-the home star), Busiest Lane (owner of the lane flown most often).
+the home star), Busiest Lane (owner of the lane flown most often). The simulation tool reports how often each is
+given, so that every one comes out.
 
 ## 10. Technical plan
 
@@ -697,7 +822,8 @@ games/nebula-express/
     turn.js            the phone's map turn from viewEdge
     sounds.js, sounds/ voices.js (synthesised alien voices)
     fonts/fredoka.woff2 (+ OFL.txt), images (section 7)
-scripts/nebula-sim.ts, scripts/e2e/nebula_express.py, scripts/nebula-maps.ts (draws the setting's map pictures)
+scripts/nebula-sim.ts, scripts/nebula-characters.ts (section 9), scripts/e2e/nebula_express.py,
+scripts/nebula-maps.ts (draws the setting's map pictures)
 tests/nebula-*.test.ts
 ```
 
@@ -714,7 +840,7 @@ interface State {
   seats: number[];                       // table seats in playing order
   companies: Record<number, {           // by seat
     name: string; kind: "human" | "ai"; home: number;
-    points: number; credits: number; modules: string[];
+    smiles: number; credits: number; modules: string[];
     hand: number[];                      // passenger card ids (secret)
     delivered: number[];                 // card ids, in order
     stats: Record<string, number>;       // for awards and the result table
@@ -739,7 +865,8 @@ type Order =
 
 - `select` (**quiet**, D-403): the whole selection, any time during *Orders*; checked for shape, kept as the seat's
   selection. `lock` (a move): `{ round, order }`; checked fully (affordable, routes valid on the round-start map and
-  the event, cabins, hand room, module rules); stale rounds refused politely. When the last company locks in (or the
+  the event, cabins, hand room, module rules); stale rounds refused politely. `unlock` (a move): `{ round }`, before
+  the reveal only, takes the Lock in back (*Change*). When the last company locks in (or the
   timer `round` fires), the rules resolve the whole round at once (deterministic) and go to *Dispatch* with the timer
   `show` set to the computed animation length; `onTimer("show")` opens the next round. `start`, `pick0`–`pick7` and
   `go` for choosing who starts, as Copper Pipes (E-098, E-101).
@@ -767,7 +894,7 @@ type Order =
 - Board layout: every box clear of plates, badges, docks, corner arrows and the Lobby button by 6 px in all four
   facings and layouts 2/4/6/8; player colours' contrast.
 - Sounds: the gain order from the measured files (as `copper-pipes-sounds.test.ts`).
-- AI: a short simulation in `npm test` (a few hundred games, failing on any problem, with level order checks).
+- AI: the tests of section 9 (a short simulation failing on any problem, level order, never peeking, replay).
 - Browser (`scripts/e2e/nebula_express.py`, its own shard): a whole game with a board, two phones (390 × 844 and
   320 × 568) and AI players: privacy, the phone layout rules (primary button on screen), planning and locking in each
   order, a clash, the reveal and dispatch, the four facings (names and panels turned, plates facing their seats), the
@@ -775,30 +902,43 @@ type Order =
 
 ### Phases and effort
 
+The engine, the AI players and the simulations come first, so that the rules are tuned before the board and the art
+are made (Klaus).
+
 | Phase | Pull request | Rough effort |
 | --- | --- | --- |
 | 0 | This design (E-121) | done |
-| 1 | Engine, rules, maps as data, plain board and phone, rules for players, tests | 2–3 working days |
-| 2 | AI players, the simulation tool, balancing the numbers of this document | 1–2 days |
-| 3 | The look: art (about 70 images), board animations, the phone's screens, orientation, sounds, browser check | 2–3 days |
-| 4 | Playtest rounds with Klaus (as Copper Pipes' E-090 to E-120) | ongoing |
+| 1 | The engine and rules with the maps as data; AI players (five characters, three levels); `nebula-sim` and `nebula-characters`; tuning of the game's numbers and the AI players to the targets of section 9, with the results page `docs/nebula-express-ai.md`; a plain board and phone (enough to play and for the bundle test); rules for players; tests | 4–5 working days |
+| 2 | The look: the art (about 70 images and 17 sounds, approved), Fredoka, the board's animations and orientation, the phone's screens, the browser check | 3 days |
+| 3 | Playtest rounds with Klaus (as Copper Pipes' E-090 to E-120), with the simulations run again after rule changes | ongoing |
 
-About a week of work before the first table game, similar to Copper Pipes. Each phase takes a new calendar version
+About a week and a half of work before the first table game. Each phase takes a new calendar version
 (`check-game-versions.ts --fix`) and records its decisions.
 
-## 11. Open questions for Klaus
+## 11. Klaus's answers, and later variants
 
-1. **Liners on the map:** in this design a liner only shows a flight (it flies from the trip's start). Should a liner
-   instead *be* somewhere, so a trip has to start where it stands (more planning, a longer game)?
-2. **Time per round default:** no limit (as Copper Pipes) or 60 s, since everyone waits for the slowest?
-3. **Lock in final?** Proposed: yes. Or may a player change their order until the last company locks in?
-4. **Public money:** ★ and ¢ shown on the plates for everyone (proposed), or ¢ only on the own phone?
-5. **The points' name:** "points (★)" clashes a little with the map's stars. Keep ★, or call them *Smiles* with a
-   smiley icon (happy passengers)?
-6. **Undelivered passengers** cost 1★ each at the end: keep the penalty, or drop it to keep the game friendlier?
-7. **Teams:** none proposed. Wanted as a later variant?
-8. **A solo game** (1 player, a best score per map, kept on the table with `storage`) later?
-9. **A fourth map** (a long Comet Belt for 2 players) now or later?
-10. **The font:** bundle Fredoka (OFL) as proposed, or stay with system fonts as Copper Pipes does?
-11. **Higgsfield for the final set:** about 70 images and 17 sounds (roughly 90–100 credits with second tries) in
-    phase 3, as preapproved for the concept art?
+Klaus approved the design on 17 Dec 2026 with these answers to its open questions (E-121):
+
+1. **Liners** are shown during flights only; they have no position on the map between flights.
+2. **Time per round:** no limit by default, with Copper Pipes' choices (7 to 120 seconds).
+3. **Lock in can be changed** until the last company locks in; then the reveal starts at once. With a time limit, the
+   time ends the orders.
+4. **Credits are public** on the seat plates, with the Smiles.
+5. The points are called **Smiles**, with their own icon (a bubblegum bubble with a grin), never a star.
+6. **−1 Smile for every undelivered passenger** at the end stays.
+7. **Teams, a solo game and a fourth map** are later variants (below).
+8. **Fredoka** is bundled (SIL Open Font License 1.1, section 7).
+9. The **final Higgsfield set** for the look (phase 2) is approved.
+
+Klaus also asked for the AI part to be expanded: characters and levels tuned by simulation, as for Copper Pipes
+(section 9).
+
+**Later variants** (not in the first version):
+
+- **Teams of two**, partners opposite, at 4, 6 or 8 players (as Copper Pipes' teams, E-092): a shared score, and a way
+  for partners to see each other's order before the reveal.
+- **A solo game**: one company against the clock of the rounds, with a best score per map kept on the table
+  (`storage`).
+- **A fourth map**: a long *Comet Belt* for 2 players.
+
+Nothing is open that blocks phase 1; the numbers of this document are starting values for the simulations.
