@@ -1,0 +1,102 @@
+{
+  "id": "nebula-express",
+  "name": "Nebula Express",
+  "version": "2026.12.16.1",
+  "sdk": "^0.1",
+  "description": "Run a passenger liner in a cheerful galaxy, for 2 to 8 players. Every round everyone chooses an order on their phone at the same time: build lanes, fly alien passengers, recruit more, or refit the ship. Others fly your lanes for a toll. Most Smiles wins.",
+  "players": { "min": 2, "max": 8 },
+  "turnModel": "simultaneous",
+  "seatLayouts": [2, 4, 6, 8],
+  "edges": ["north", "south", "east", "west"],
+  "dynamicPlayers": false,
+  "saveGame": false,
+  "test": true,
+  "facing": "any",
+  "settings": [
+    {
+      "key": "map",
+      "type": "enum",
+      "values": ["auto", "pocket", "ring", "spiral"],
+      "default": "auto",
+      "label": "Star map",
+      "labels": { "auto": "Suited to the players", "pocket": "Pocket Cluster", "ring": "Donut Ring", "spiral": "Pinwheel Spiral" },
+      "hints": {
+        "auto": "Pocket Cluster for 2 or 3 players, Donut Ring for 4 to 6, Pinwheel Spiral for 7 or 8.",
+        "pocket": "22 stars and 42 lanes in three tight clusters: little room, quick clashes. Best for 2 to 4.",
+        "ring": "32 stars in six clusters round the Big Donut. Best for 3 to 6.",
+        "spiral": "41 stars on two long arms round a bright core. Best for 5 to 8."
+      },
+      "pictures": {
+        "pocket": { "image": "assets/maps/pocket.svg", "detail": "22 stars · 42 lanes · best for 2–4" },
+        "ring": { "image": "assets/maps/ring.svg", "detail": "32 stars · 53 lanes · best for 3–6" },
+        "spiral": { "image": "assets/maps/spiral.svg", "detail": "41 stars · 83 lanes · best for 5–8" }
+      }
+    },
+    {
+      "key": "length",
+      "type": "enum",
+      "values": ["short", "standard", "long"],
+      "default": "standard",
+      "label": "Game length",
+      "labels": { "short": "Short (10 rounds)", "standard": "Standard (14 rounds)", "long": "Long (18 rounds)" }
+    },
+    {
+      "key": "roundSeconds",
+      "type": "enum",
+      "values": ["0", "7", "10", "15", "20", "30", "45", "60", "90", "120"],
+      "default": "0",
+      "label": "Time per round",
+      "labels": { "0": "No limit", "7": "7 seconds", "10": "10 seconds", "15": "15 seconds", "20": "20 seconds", "30": "30 seconds", "45": "45 seconds", "60": "60 seconds", "90": "90 seconds", "120": "120 seconds" }
+    },
+    { "key": "events", "type": "bool", "default": true, "label": "Space events (one each round, announced a round ahead)" },
+    { "key": "modules", "type": "bool", "default": true, "label": "Ship modules" },
+    {
+      "key": "toll",
+      "type": "enum",
+      "values": ["1", "2"],
+      "default": "1",
+      "label": "Toll per lane",
+      "labels": { "1": "1 credit", "2": "2 credits (toll barons)" }
+    }
+  ],
+  "ai": {
+    "supported": true,
+    "options": [
+      {
+        "key": "character",
+        "type": "enum",
+        "values": ["tycoon", "guide", "baron", "explorer", "shuttle"],
+        "default": "tycoon",
+        "label": "Character",
+        "random": true,
+        "labels": { "tycoon": "Tycoon", "guide": "Tour guide", "baron": "Toll baron", "explorer": "Explorer", "shuttle": "Shuttle" },
+        "hints": {
+          "tycoon": "Long trips with big fares, full cabins.",
+          "guide": "Picky passengers, sights and festivals.",
+          "baron": "Claims the lanes others must use, and collects the tolls.",
+          "explorer": "Reaches many clusters, uses the events.",
+          "shuttle": "Many short trips, often."
+        }
+      },
+      {
+        "key": "level",
+        "type": "enum",
+        "values": ["easy", "normal", "hard"],
+        "default": "normal",
+        "label": "Level",
+        "labels": { "easy": "Easy", "normal": "Normal", "hard": "Hard" },
+        "hints": {
+          "easy": "Looks at this round only, and slips now and then.",
+          "normal": "Plans its passengers' trips and the lanes they need.",
+          "hard": "Also expects the others' claims and reads the event forecast."
+        }
+      }
+    ],
+    "hostConfig": []
+  },
+  "simulation": { "supported": true, "headless": true },
+  "viewer": { "columns": [] },
+  "lobbyButton": "top-right",
+  "quietIntents": ["select", "unlock", "point"],
+  "permissions": []
+}

@@ -1,0 +1,91 @@
+/* Nebula Express phone, phase 1 (E-122): readable first. Ink on cream cards over the violet sky; values 20–26 px;
+   buttons at least 48 px high; one main action at the bottom. Everything under .ned. */
+.ned { --ink: #1F1A3D; --cream: #FFF6E0; --soft: #5A5480; display: flex; flex-direction: column; gap: 10px; padding: 10px 10px 24px; min-height: 100%; box-sizing: border-box; background: linear-gradient(160deg, #3B2C85, #1E4E9C); color: var(--ink); font: 18px/1.3 system-ui, sans-serif; }
+.ned button { font: inherit; color: var(--ink); background: var(--cream); border: 3px solid var(--ink); border-radius: 16px; min-height: 48px; padding: 8px 12px; }
+.ned button:disabled { opacity: .45; }
+.ned button.primary { background: #5FE3C0; font-weight: 800; font-size: 21px; }
+.ned-card { background: var(--cream); border: 3px solid var(--ink); border-radius: 18px; padding: 10px 12px; box-sizing: border-box; }
+.ned-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ned-company { border-left: 14px solid var(--c); }
+.ned-name { font-size: 21px; }
+.ned-nums { font-size: 19px; margin-top: 2px; }
+.ned-nums b { font-size: 24px; }
+.ned-time { font-weight: 800; font-size: 20px; background: #5FE3C0; border: 2px solid var(--ink); border-radius: 20px; padding: 2px 10px; }
+.ned-ev { border: 3px solid var(--ink); border-radius: 14px; padding: 6px 10px; margin-bottom: 6px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.ned-ev.now { background: #FFC48A; }
+.ned-ev.next { background: #FFC6E6; }
+.ned-ev span { width: 100%; font-size: 16px; }
+.ned-star { min-height: 40px !important; padding: 2px 10px !important; border-radius: 20px !important; border-width: 2px !important; font-weight: 800 !important; background: #fff !important; }
+.ned-star::before { content: "✦ "; color: #4FC3FF; }
+.ned-h { margin: 6px 2px 0; color: #fff; font-size: 24px; }
+.ned-h3 { margin: 8px 2px 0; color: #fff; font-size: 19px; }
+.ned-sub, .ned-small { margin: 0 2px; color: #E8E4FF; font-size: 16px; }
+.ned-card .ned-small, .ned-card .ned-sub { color: var(--soft); }
+.ned-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ned-tile { min-height: 120px !important; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 22px !important; }
+.ned-tile b { font-size: 26px; }
+.ned-tile span { font-size: 15px; color: var(--soft); }
+.ned-tile.t-fly { background: #B7E7FF !important; }
+.ned-tile.t-build { background: #C6F5E8 !important; }
+.ned-tile.t-recruit { background: #FFD0EC !important; }
+.ned-tile.t-refit { background: #E2D6FF !important; }
+.ned-pass { display: flex; gap: 10px; align-items: flex-start; }
+.ned-pass.picked { border-color: #1b7a4a; border-width: 5px; }
+.ned-pass.off { opacity: .7; }
+.ned-mini { flex: 0 0 96px; border-radius: 10px; overflow: hidden; background: #2b2466; cursor: pointer; }
+.ned-pbody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ned-face { width: 24px; height: 24px; border-radius: 50%; background: var(--c); border: 2px solid var(--ink); display: inline-block; flex: none; }
+.ned-sp { flex: 1; font-size: 16px; color: var(--soft); }
+.ned-fare { font-size: 20px; }
+.ned-trip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-weight: 800; }
+.ned-trait { font-size: 15px; background: #E2D6FF; border-radius: 10px; padding: 2px 8px; }
+.ned-status { font-size: 15px; color: var(--soft); font-weight: 700; }
+.ned-status.ok { color: #1b7a4a; }
+.ned-pickbtn, .ned-other { flex: 1; font-size: 16px !important; }
+.ned-sum { font-weight: 800; text-align: center; }
+.ned-actions { display: flex; gap: 10px; position: sticky; bottom: 8px; }
+.ned-back { flex: 0 0 96px; }
+.ned-lock { flex: 1; min-height: 60px !important; }
+.ned-lanes { display: flex; flex-direction: column; gap: 8px; }
+.ned-lanerow { display: flex; justify-content: space-between; align-items: center; min-height: 56px !important; text-align: left; }
+.ned-lanerow.on { background: #C6F5E8; border-width: 5px; }
+.ned-mapcard svg, .ned-sheetcard svg { width: 100%; height: auto; border-radius: 12px; background: #2b2466; display: block; }
+.ned-linkbtn { min-height: 40px !important; padding: 2px 8px !important; }
+.ned-ports { display: flex; flex-direction: column; gap: 8px; }
+.ned-port { display: grid; grid-template-columns: 30px 1fr; gap: 2px 8px; text-align: left; align-items: center; min-height: 72px; }
+.ned-port span:not(.ned-face), .ned-port small { grid-column: 2; }
+.ned-port.on, .ned-mod.on { background: #C6F5E8; border-width: 5px; }
+.ned-port.deck { display: flex; flex-direction: column; }
+.ned-mod { display: grid; grid-template-columns: 1fr auto; text-align: left; gap: 2px 8px; width: 100%; margin-bottom: 8px; }
+.ned-mod span { font-size: 15px; color: var(--soft); }
+.ned-mod em { grid-row: 1; grid-column: 2; font-style: normal; font-weight: 800; }
+.ned-locked { text-align: center; }
+.ned-big { font-size: 26px; display: block; }
+.ned-who { border-left: 8px solid var(--c); padding-left: 8px; margin-top: 4px; font-weight: 700; }
+.ned-change { width: 100%; min-height: 56px !important; font-weight: 800; }
+.ned-results p { margin: 4px 0; }
+.ned-sheet { position: fixed; inset: 0; z-index: 20; background: rgba(20, 16, 46, .7); padding: 12px; box-sizing: border-box; overflow: auto; }
+.ned-sheetcard { display: flex; flex-direction: column; gap: 8px; }
+.ned-title { font-size: 20px; flex: 1; }
+.ned-close { min-width: 48px; }
+.ned-point { background: #FFE45C !important; font-weight: 800; }
+
+/* The phone's map (private). */
+.nm-l.free { stroke: #E8E4FF; stroke-width: 4; stroke-dasharray: 3 10; opacity: .6; }
+.nm-l.own { stroke: var(--c); stroke-width: 9; }
+.nm-l.can { stroke: #5FE3C0; stroke-width: 7; stroke-dasharray: 14 8; }
+.nm-l.pick { stroke: #FFE45C; stroke-width: 14; }
+.nm-l.route { stroke: #fff; stroke-width: 16; opacity: .85; }
+.nm.tiny .nm-l.route { stroke-width: 30; }
+.nm-from { fill: none; stroke: #5FE3C0; stroke-width: 10; }
+.nm-to { fill: none; stroke: #FF7AC6; stroke-width: 10; }
+.nm.tiny .nm-from, .nm.tiny .nm-to { stroke-width: 18; }
+.nm-home { fill: none; stroke: var(--c); stroke-width: 6; stroke-dasharray: 6 5; }
+.nm-n { font: 800 34px system-ui, sans-serif; text-anchor: middle; fill: #FFF6E0; stroke: #1F1A3D; stroke-width: 8px; paint-order: stroke; }
+.nm-pulse { fill: none; stroke: #FFE45C; stroke-width: 10; transform-box: fill-box; transform-origin: center; animation: nm-pulse 1.1s ease-out infinite; }
+@keyframes nm-pulse { from { transform: scale(.7); opacity: 1; } to { transform: scale(1.8); opacity: .1; } }
+@media (prefers-reduced-motion: reduce) { .nm-pulse { animation: none; } }
+.ned-face { position: relative; overflow: hidden; }
+.ned-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ned-last summary { font-weight: 800; min-height: 40px; display: flex; align-items: center; cursor: pointer; }
+.ned-last .ned-results p { margin: 4px 0; }
