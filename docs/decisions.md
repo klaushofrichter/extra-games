@@ -2805,3 +2805,9 @@ Records are history: an older record is not edited when a newer one changes it. 
   table in the morning (E-123). `test: true` hides a game unless the table was started with `SHOW_TEST_GAMES=1`, so
   the manifest drops it and Nebula Express is listed with the other games. There is no News post until Klaus has
   played it; tables that update see it as a new game in the lobby.
+- **E-125 · 2026-12-17 · Klaus** — **Nebula Express: the desktop background leaves room for icons.** Klaus: desktop
+  icons sit along the left and the right edge, and the first picture had the liner at the far left. The picture was
+  made again from the first one as a style reference (GPT Image 2.6 via Higgsfield, 4K), with the liner, the stars and
+  the planets between about a quarter and three quarters of the width and calm starry sky on both sides.
+  `docs/nebula-express/desktop-1920.webp` is replaced; a second version with pink clouds in the bottom corners was
+  offered to Klaus as an alternative.
