@@ -1,6 +1,6 @@
 /* Nebula Express board, phase 1 (E-122): plain, cheerful colours from the design's palette. Everything under
    .ne-root, so the look applies only while the game is on the board. */
-.ne-root { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(135deg, #3B2C85, #1E4E9C); font-family: system-ui, sans-serif; color: #1F1A3D; }
+.ne-root { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(135deg, #1d1650, #0f2a5a); font-family: system-ui, sans-serif; color: #1F1A3D; }
 .ne-root .kit-plates { position: absolute; inset: 0; z-index: 4; }
 .ne-root .kit-plate { background: #FFF6E0; border: 4px solid var(--seat); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
 .ne-root .kit-plate .kit-name { color: #1F1A3D; }
@@ -37,8 +37,8 @@
 
 /* Side panels: a fixed box each; the content turns to the reader (tall facing north or south, wide facing east or west). */
 .ne-panel { position: absolute; top: 205px; width: 220px; height: 670px; z-index: 3; }
-.ne-left { left: 205px; }
-.ne-right { left: 1495px; }
+.ne-left { left: 158px; }
+.ne-right { left: 1542px; }
 .ne-inner { position: absolute; left: 50%; top: 50%; box-sizing: border-box; padding: 14px; border-radius: 22px; background: rgba(255, 246, 224, .95); border: 4px solid #1F1A3D; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
 .ne-inner h2 { margin: 0; font: 800 24px system-ui, sans-serif; text-align: center; }
 .ne-inner small { display: block; font: 800 13px system-ui, sans-serif; text-transform: uppercase; color: #5A5480; letter-spacing: .04em; }
@@ -109,11 +109,27 @@
 .ne-mod { display: inline-block; width: 22px; height: 22px; vertical-align: -0.3em; background: var(--m) center / contain no-repeat; margin-left: 2px; }
 .ne-evpic { float: right; width: 64px; height: 48px; object-fit: cover; border-radius: 8px; border: 2px solid #1F1A3D; margin: 0 0 4px 6px; }
 .ne-inner.wide .ne-evpic { width: 56px; height: 42px; }
-.ne-hole { animation: ne-spin 40s linear infinite; transform-box: fill-box; transform-origin: center; }
+.ne-hole { animation: ne-spin 80s linear infinite; transform-box: fill-box; transform-origin: center; filter: brightness(.72) saturate(.9); }
+/* The sky (E-127): a dark blue veil over the map's picture; the outer swirl dimmed, turning at a third of the middle's speed. */
+.ne-veil { fill: #070c2e; opacity: .5; }
+.ne-swirl { transform-box: view-box; transform-origin: 960px 540px; animation: ne-spin 240s linear infinite; filter: brightness(.5) saturate(.85); }
+.ne-neb { filter: brightness(.7); }
+.ne-point .ne-triproute { fill: none; stroke: var(--c); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; opacity: .85; animation: ne-route .7s ease-in-out infinite alternate; filter: drop-shadow(0 0 6px var(--c)); }
+@keyframes ne-route { from { opacity: .45; } to { opacity: .95; } }
+/* A Spaceport passenger tapped on the board (E-127): its start and end, 2 s. */
+.ne-spot line { stroke: #FFF6E0; stroke-width: 5; stroke-dasharray: 3 12; stroke-linecap: round; opacity: .9; }
+.ne-spot circle { fill: none; stroke: #FFF6E0; stroke-width: 7; transform-box: fill-box; transform-origin: center; animation: ne-ping 1s ease-out infinite; }
+.ne-spot circle.start { stroke: #5FE3C0; }
+.ne-spot circle.end { stroke: #FF7AC6; stroke-dasharray: 14 9; }
+.ne-spot text { font: 800 20px system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; fill: #fff; stroke: #1F1A3D; stroke-width: 6px; paint-order: stroke; }
+.ne-spot text.start { fill: #5FE3C0; }
+.ne-spot text.end { fill: #FF7AC6; }
+.ne-card[data-port] { cursor: pointer; }
+.ne-card.spotted { box-shadow: 0 0 0 4px #FFE45C, 0 0 18px #FFE45C; }
 @keyframes ne-spin { to { transform: rotate(360deg); } }
 .ne-face { width: 34px; height: 34px; }
 .ne-face.pic { border: 3px solid #1F1A3D; }
 .ne-sightpic { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
-@media (prefers-reduced-motion: reduce) { .ne-hole { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ne-hole, .ne-swirl, .ne-point .ne-triproute, .ne-spot circle { animation: none; } }
 /* The platform's end-of-game button in the game's style while the game is on the board (as Copper Pipes, E-097). */
 body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url("assets/button.webp") center / 100% 100% no-repeat; color: #1F1A3D; border: 3px solid #1F1A3D; border-radius: 999px; font-weight: 800; text-shadow: 0 1px 0 rgba(255, 255, 255, .6); box-shadow: 0 8px 20px rgba(0, 0, 0, .5); }

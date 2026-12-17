@@ -17,6 +17,12 @@ Checks on the way:
     picks it; a tap on a passenger shows its trip with START and END told apart, and "Point at start and end" shows
     both on the board in the player's colour; a passenger with several routes steps through them in the trip's map
     (its sides and a swipe, "Route k of n", wrapping round) and Fly this route keeps the one shown;
+  - after his second game (E-127): one finger drags the detail about (the viewBox moves, the detail stays: a drag is no
+    tap) and the page under a window never scrolls; a passenger's face opens its card (portrait, who it is, its wish
+    explained, the star kinds); the Recruit screen shows the Spaceport's passengers with a mini-map each and a Take
+    button, and their trip on the phone's map; the lanes picked to claim pulse in the player's colour; the Build list's
+    gaps are even; pointing at a trip with a route shows the route on the board (else the dotted line); a tap on a
+    Spaceport passenger on the board shows its start and end for 2 s;
   - Lock in, then Change my order before the reveal: the board's badge goes back to Choosing…, and locking in again
     works; when everyone is in, the round is revealed and carried out;
   - the board turns to all four edges (the map stays, star names turn to the reader);
@@ -102,6 +108,47 @@ def zoom_check(d, sel, name, at=None):
     time.sleep(0.4)
 
 
+def drag_check(d, sel, name):
+    """In the detail one finger drags the map about (E-127): the viewBox moves, the detail stays (a drag is no tap), and
+    the page under the window does not scroll."""
+    svg = d.locator(sel)
+    svg.dblclick(position={"x": 150, "y": 110})
+    d.wait_for_selector(sel + "[data-detail]")
+    time.sleep(0.6)
+    before = d.locator(sel).get_attribute("viewBox")
+    scroll = d.evaluate("() => [document.scrollingElement.scrollTop, ...[...document.querySelectorAll('*')].filter(e => e.scrollTop).map(e => e.scrollTop)]")
+    b = d.locator(sel).bounding_box()
+    d.mouse.move(b["x"] + b["width"] * 0.6, b["y"] + b["height"] * 0.6)
+    d.mouse.down()
+    d.mouse.move(b["x"] + b["width"] * 0.3, b["y"] + b["height"] * 0.35, steps=8)
+    d.mouse.up()
+    time.sleep(0.5)
+    after = d.locator(sel).get_attribute("viewBox")
+    assert after != before, f"{name}: the drag did not move the detail"
+    assert d.locator(sel + "[data-detail]").count() == 1, f"{name}: the drag counted as a tap"
+    now = d.evaluate("() => [document.scrollingElement.scrollTop, ...[...document.querySelectorAll('*')].filter(e => e.scrollTop).map(e => e.scrollTop)]")
+    if ".ned-sheet" in sel:
+        assert now == scroll, f"{name}: the page scrolled under the window ({scroll} → {now})"
+    keep(d, f"phone-drag-{name}")
+    time.sleep(0.4)
+    d.locator(sel).click(position={"x": 60, "y": 60})
+    d.wait_for_selector(sel + ":not([data-detail])")
+    time.sleep(0.6)
+
+
+def info_check(d, face):
+    """A passenger's face opens its card (E-127): portrait, who it is, its wish explained, the star kinds."""
+    face.click()
+    d.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
+    assert d.locator(".ned-info .ned-portrait img").count() == 1, "the portrait"
+    assert d.locator(".ned-info .ned-looks").inner_text().strip(), "who it is"
+    assert len(d.locator(".ned-info .ned-wishtext").inner_text()) > 30, "the wish explained"
+    assert d.locator(".ned-info .ned-kinds svg").count() == 4, "the four star kinds"
+    keep(d, "phone-info")
+    d.locator(".ned-info [data-infoclose]").click()
+    d.wait_for_selector(".ned-info", state="hidden")
+
+
 def carousel_check(d):
     """A passenger with several routes: the trip's map steps through them (its sides, a swipe), wrapping round, and
     Fly this route keeps the one shown (E-126). False while no passenger has two routes."""
@@ -131,6 +178,14 @@ def carousel_check(d):
     assert not d.locator(".ned-carousel svg[data-detail]").count(), "a swipe is no tap"
     d.locator(".ned-rstep.next").click()
     keep(d, "phone-carousel")
+    # Pointing at the trip shows the route shown on the phone, lane by lane (E-127).
+    lanes = d.locator(".ned-sheet .ned-point").get_attribute("data-lanes")
+    assert lanes, "the point button carries the route"
+    time.sleep(3.1)
+    d.locator(".ned-sheet .ned-point").click()
+    BOARD[0].wait_for_selector(".ne-point.route .ne-triproute", timeout=5000)
+    assert len(BOARD[0].locator(".ne-point.route .ne-triproute").get_attribute("points").split()) == len(lanes.split(",")) + 1, "the route's stars"
+    keep(BOARD[0], "board-trip-route")
     d.locator(".ned-tripfly").click()
     assert "Flying" in d.locator(".ned-tripfly").inner_text()
     d.locator(".ned-close").click()
@@ -285,11 +340,35 @@ def main():
             board.wait_for_selector(".ne-point.trip", timeout=5000)
             texts = board.locator(".ne-point.trip text").all_text_contents()
             assert len(texts) == 2 and "Klaus" in texts[0] and "from" in texts[0] and texts[1].startswith("to "), texts
+            if not k.locator(".ned-sheet .ned-point[data-lanes]").count():
+                assert board.locator(".ne-point.trip .ne-tripline").count() == 1, "no route: the dotted line"
             keep(board, "board-trip")
+            # One finger drags the detail about, and the page under the window stays (E-127).
+            drag_check(k, ".ned-sheet svg.nm", "trip")
             k.locator(".ned-close").click()
+            # A passenger's face opens its card (E-127).
+            info_check(k, k.locator(".ned-main .ned-pass .ned-face").first)
+
+            # A tap on a Spaceport passenger on the board: its start and end for 2 s (E-127).
+            board.locator(".ne-right .ne-card[data-port]").first.click()
+            board.wait_for_selector(".ne-spot", timeout=3000)
+            assert board.locator(".ne-spot circle").count() == 2 and "from" in board.locator(".ne-spot text").first.text_content()
+            keep(board, "board-spot")
+            wait(lambda: board.locator(".ne-spot").count() == 0, 5, "the Spaceport passenger's trip fading after 2 s")
 
             # Lock in, then Change: the badge goes back to Choosing…, and locking in again works.
             k.locator(".ned-tile.t-recruit").click()
+            # The Spaceport's passengers like your own (E-127): a mini-map each, a Take button, their trip on the map.
+            ports = k.locator(".ned-main .ned-portcard")
+            assert ports.count() == 4 and k.locator(".ned-main .ned-portcard .ned-mini svg").count() == 4, "the Spaceport's passengers with mini-maps"
+            ports.first.locator(".ned-take").click()
+            assert "Taking" in k.locator(".ned-main .ned-portcard").first.locator(".ned-take").inner_text()
+            k.locator(".ned-main .ned-portcard .ned-trait").nth(1).click()
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
+            assert k.locator(".ned-sheet .ned-take").count() == 1, "taking it from its trip"
+            keep(k, "phone-recruit-trip")
+            k.locator(".ned-close").click()
+            info_check(k, k.locator(".ned-main .ned-portcard .ned-face").nth(2))
             check(k, "Klaus recruiting")
             keep(k, "phone-recruit")
             k.locator(".ned-lock").click()
@@ -312,8 +391,17 @@ def main():
                 j.wait_for_selector("[data-allstars]")
                 time.sleep(0.4)
                 zoom_check(j, "[data-buildmap] svg.nm", "build")
+                drag_check(j, "[data-buildmap] svg.nm", "build")
                 j.locator("[data-allstars]").click()
                 j.locator(".ned-lanerow").first.click()
+                # The picked lane pulses in Jo's colour (E-127); the list's gaps are as thin as the one above it.
+                assert "--c" in (j.locator("[data-buildmap] .nm-l.pick").first.get_attribute("style") or ""), "the picked lane in the player's colour"
+                gaps = j.evaluate("""() => {
+                    const els = [document.querySelector('.ned-mapcard'), ...document.querySelectorAll('.ned-main .ned-lanerow'), document.querySelector('.ned-main .ned-sum')];
+                    const r = els.map((e) => e.getBoundingClientRect());
+                    return r.slice(1).map((b, i) => Math.round(b.top - r[i].bottom));
+                }""")
+                assert max(gaps) - min(gaps) <= 1, f"uneven gaps in the Build list: {gaps}"
                 check(j, "Jo building")
                 keep(j, "phone-build")
                 j.locator(".ned-lock").click()
@@ -376,6 +464,9 @@ def main():
     print("nebula express: ok")
 
 
+BOARD = [None]
+
+
 def eight():
     """Eight seats (one phone and seven AI players) on the Pinwheel Spiral: the board in all four facings while the
     game runs, a liner in flight, the phone at its smallest size, and the route carousel (E-126)."""
@@ -390,6 +481,7 @@ def eight():
             watch(board, "board 8")
             board.goto(base + "/board/")
             board.wait_for_selector("button.tile")
+            BOARD[0] = board
             t8.a("POST", "/layout", {"seats": 8})
             d = t8.phone(browser, "Klaus", 320, 568)
             for _ in range(7):

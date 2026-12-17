@@ -2,6 +2,7 @@
 // it was), clashes in dispatch order, tolls, Change before the reveal, the time per round, pointing at a star, seat
 // changes, private views, the end and its scoring, and whole games that replay exactly. On games-service's runtime.
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { seatEdges, type SeatLayout } from "../.games-service/packages/protocol/src/index.ts";
@@ -10,8 +11,8 @@ import { seatName } from "../.games-service/apps/table-host/public/shared/board-
 import { MAPS } from "../games/nebula-express/assets/maps.js";
 // @ts-ignore: a plain browser module of the game, with no types
 import * as shared from "../games/nebula-express/assets/shared.js";
-import { graphOf, MODULES, SPECIES, traitText } from "../games/nebula-express/engine/core.ts";
-import { checkOrder, onPoint, seatNameOf, type State } from "../games/nebula-express/engine/game.ts";
+import { graphOf, hops, MODULES, RULES, SPECIES, traitText, wishPossible } from "../games/nebula-express/engine/core.ts";
+import { checkOrder, dealCards, onPoint, publicView, seatNameOf, seatView, type State } from "../games/nebula-express/engine/game.ts";
 import { loadGame, replaysExactly, ROOT, seats, start, type Game } from "./harness.ts";
 
 let game: Game;
@@ -169,6 +170,63 @@ describe("orders", () => {
     throw new Error("no shared lane found");
   });
 
+  it("a route may use only other companies' lanes when one end is a star the company serves (E-127)", () => {
+    const { rt } = start(game, 2, { map: "pocket", events: false });
+    const s = structuredClone(rt.state as State);
+    const g = graphOf(s.map);
+    const [a, b] = s.order;
+    const home = s.companies[a].home;
+    const [l1, n1] = g.adj[home][0];
+    const [l2, n2] = g.adj[n1].find(([id, o]) => id !== l1 && o !== home)!;
+    s.owner[l1] = b;
+    s.owner[l2] = b;
+    s.cards[s.companies[a].hand[0]] = { species: 15, from: home, to: n2, d: g.dist[home][n2], fare: 3 };
+    s.cards[s.companies[a].hand[1]] = { species: 15, from: n1, to: n2, d: g.dist[n1][n2], fare: 3 };
+    const v = seatView(s, a) as any;
+    const [h0, h1] = v.hand;
+    expect(h0.routes.map((r: any) => r.lanes)).toContainEqual([l1, l2]);
+    expect(h0.routes[0].cost).toBe(2);
+    // Neither end served by a: no route, though b's lane joins them.
+    expect(h1.routes).toEqual([]);
+  });
+
+  it("the Spaceport's passengers carry their routes in the seat's view only (E-127)", () => {
+    const { rt } = start(game, 2, { map: "pocket" });
+    const s = rt.state as State;
+    const v = seatView(s, s.order[0]) as any;
+    expect(v.port.every((p: any) => p === null || Array.isArray(p.routes))).toBe(true);
+    expect(JSON.stringify(publicView(s))).not.toContain('"routes"');
+  });
+
+  it("every passenger's wish can be met on its map: in a hurry is never more than 3 lanes (E-127)", () => {
+    for (const id of ["pocket", "ring", "spiral"]) {
+      const g = graphOf(id);
+      for (let seed = 1; seed <= 6; seed++) {
+        let x = seed * 9301;
+        const random = () => ((x = (x * 16807) % 2147483647) / 2147483647);
+        for (const c of dealCards(g, random)) {
+          const tr = SPECIES[c.species].trait;
+          expect(wishPossible(g, tr, c.from, c.to), `${id} ${SPECIES[c.species].name} ${c.from}→${c.to}`).toBe(true);
+          if (tr.t === "hurry") expect(hops(g)[c.from][c.to]).toBeLessThanOrEqual(tr.max);
+        }
+      }
+    }
+  });
+
+  it("every value of the star map's picture choice has a picture that exists (E-127)", () => {
+    const f = game.manifest.settings.find((x: any) => x.key === "map") as any;
+    for (const v of f.values) {
+      expect(f.pictures[v]?.image, v).toMatch(/^assets\/maps\/\w+\.svg$/);
+      expect(readFileSync(join(ROOT, "games", "nebula-express", f.pictures[v].image), "utf8")).toContain("<svg");
+    }
+  });
+
+  it("the game length's labels say the rounds the rules play", () => {
+    const f = game.manifest.settings.find((x: any) => x.key === "length") as any;
+    for (const v of f.values) expect(f.labels[v]).toContain(`(${RULES.rounds[v]} rounds)`);
+    for (const v of f.values) expect((start(game, 4, { length: v }).rt.state as State).rounds).toBe(RULES.rounds[v]);
+  });
+
   it("tolls go to the lanes' owners; a flight uses the lanes as the round began", () => {
     const { rt } = start(game, 2, { map: "pocket", events: false });
     const s = structuredClone(rt.state as State);
@@ -227,6 +285,22 @@ describe("orders", () => {
     const before = structuredClone(s);
     expect({ ...(r as { state: State }).state, lastPoint: {} }).toEqual({ ...before, lastPoint: {} });
     expect(rt.submit(0, { name: "point", payload: { star: 3, to: 5 } }, "human").ok).toBe(true);
+  });
+
+  it("pointing at a trip may show its route: lanes of the map from start to end, else refused (E-127)", () => {
+    const { rt } = start(game, 2, { map: "pocket", events: false });
+    const g = graphOf((rt.state as State).map);
+    const [l1, a, n1] = [g.adj[0][0][0], 0, g.adj[0][0][1]];
+    const [l2, n2] = g.adj[n1].find(([id, o]) => id !== l1 && o !== a)!;
+    refused(rt, 0, { name: "point", payload: { star: a, lanes: [l1] } }, /No such route/);
+    refused(rt, 0, { name: "point", payload: { star: a, to: n2, lanes: [l1] } }, /No such route/);
+    refused(rt, 0, { name: "point", payload: { star: a, to: n2, lanes: [l2, l1] } }, /No such route/);
+    refused(rt, 0, { name: "point", payload: { star: a, to: n2, lanes: [l1, 9999] } }, /No such route/);
+    refused(rt, 0, { name: "point", payload: { star: a, to: n2, lanes: [l1, g.lanes.length] } }, /No such route/);
+    refused(rt, 0, { name: "point", payload: { star: a, to: n2, lanes: "1,2" } }, /No such route/);
+    const r = onPoint(rt.state as State, 0, { star: a, to: n2, lanes: [l1, l2] }, 1_000_000);
+    expect("events" in r && r.events).toEqual([{ name: "point", data: { seat: 0, star: a, to: n2, lanes: [l1, l2] } }]);
+    expect(rt.submit(0, { name: "point", payload: { star: a, to: n2, lanes: [l1, l2] } }, "human").ok).toBe(true);
   });
 });
 

@@ -7,14 +7,22 @@
 // the next round (whenIdle holds the AI players until the board has shown everything). A player may point at a star from
 // the phone (Klaus, E-122): it pulses here in their colour. Art and sounds drop in by file name from assets/ (phase 2,
 // design section 7); until a file exists the board draws its own plain stand-in.
+// After Klaus's second game (E-127): a darker sky, the Donut Ring's outer swirl dimmed and turning at a third of the
+// middle's (slower) speed, darker clusters; a trip pointed at from a phone shows its route, with a low hiss; a tap on a
+// Spaceport passenger here shows its start and end for 2 s with an airport chime; the plates sit nearer the edges and
+// the side panels with them.
 import { esc, playerColor, seatPlates, useStyles } from "/shared/board-kit.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
-import { describeEvent, eventStars, kindGlyph, MODULE_INFO, SPECIES_ID, SPECIES_INFO, starLabel } from "/games/nebula-express/assets/shared.js";
+import { describeEvent, eventStars, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ID, SPECIES_INFO, starLabel } from "/games/nebula-express/assets/shared.js";
 import { cue, hum, loadSounds, voice } from "/games/nebula-express/assets/sounds.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 
 const ROT = { south: 0, west: 90, north: 180, east: -90 };
 const POINT_MS = 4000;
+/** How long a Spaceport passenger tapped on the board shows its trip (Klaus, E-127). */
+const SPOT_MS = 2000;
+/** The Donut Ring's outer swirl in its background picture: a disc about the middle (E-127), turned on its own. */
+const SWIRL = { ring: 262 };
 const LANE_MS = 380;
 const KIND_FILE = { blue: "star-ice", yellow: "star-sun", red: "star-ember", green: "star-garden" };
 const TINT_FILE = { "#FF7AC6": "pink", "#FFE45C": "lemon", "#5FE3C0": "mint", "#FF9F43": "tangerine", "#4FC3FF": "cyan", "#B79CFF": "lavender" };
@@ -24,7 +32,6 @@ const SVGNS = "http://www.w3.org/2000/svg";
 export const MAP_SCALE = 0.94;
 /** A point on the board (the plates') in the map's own coordinates. */
 const toMap = (p) => ({ x: 960 + (p.x - 960) / MAP_SCALE, y: 540 + (p.y - 540) / MAP_SCALE });
-const SIGHT_FILE = { "Cosmic Café": "cafe", "Crystal Geysers": "geysers", "Moon Zoo": "zoo", "Rainbow Falls": "falls", "Star Fair": "fair" };
 
 export function mount(root, ctx) {
   useStyles("/games/nebula-express/board.css");
@@ -33,7 +40,9 @@ export function mount(root, ctx) {
   root.innerHTML = `<div class="ne-root">
     <svg class="ne-svg" viewBox="0 0 1920 1080" aria-hidden="true">
       <defs><radialGradient id="ne-donut"><stop offset=".42" stop-color="#1a1240"/><stop offset=".5" stop-color="#FF7AC6"/><stop offset=".75" stop-color="#FFE45C"/><stop offset="1" stop-color="#FF7AC6" stop-opacity="0"/></radialGradient>
-      <radialGradient id="ne-core"><stop offset="0" stop-color="#FFF6E0"/><stop offset=".5" stop-color="#FFE45C" stop-opacity=".6"/><stop offset="1" stop-color="#FFE45C" stop-opacity="0"/></radialGradient></defs>
+      <radialGradient id="ne-core"><stop offset="0" stop-color="#FFF6E0"/><stop offset=".5" stop-color="#FFE45C" stop-opacity=".6"/><stop offset="1" stop-color="#FFE45C" stop-opacity="0"/></radialGradient>
+      <clipPath id="ne-swirlclip"><circle cx="960" cy="540" r="${SWIRL.ring}"/></clipPath></defs>
+      <g class="ne-backdrop"></g>
       <g class="ne-world" transform="translate(960 540) scale(${MAP_SCALE}) translate(-960 -540)"><g class="ne-bg"></g><g class="ne-fx-under"></g><g class="ne-lanes"></g><g class="ne-stars"></g><g class="ne-names"></g><g class="ne-anim"></g><g class="ne-fx"></g></g>
     </svg>
     <div class="ne-panel ne-left"><div class="ne-inner"></div></div>
@@ -73,12 +82,16 @@ export function mount(root, ctx) {
     const m = MAPS[view.map];
     if (drawnMap === `${view.map}:${rot}`) return;
     drawnMap = `${view.map}:${rot}`;
+    // The sky (E-127): the map's picture under a dark blue veil; the Donut Ring's outer swirl, dimmed, turns on its own.
     const bg = want(`bg-${view.map}.webp`);
-    box.style.backgroundImage = bg ? `url('${bg}')` : "";
+    let back = bg ? `<image href="${bg}" x="0" y="0" width="1920" height="1080" preserveAspectRatio="xMidYMid slice"/>` : "";
+    back += `<rect class="ne-veil" x="0" y="0" width="1920" height="1080"/>`;
+    if (bg && SWIRL[view.map]) back += `<g class="ne-swirl"><image href="${bg}" x="0" y="0" width="1920" height="1080" preserveAspectRatio="xMidYMid slice" clip-path="url(#ne-swirlclip)"/></g>`;
+    $(".ne-backdrop").innerHTML = back;
     let s = "";
     for (const c of m.clusters) {
       const neb = want(`nebula-${TINT_FILE[c.tint] ?? "pink"}.webp`);
-      s += neb ? `<image href="${neb}" x="${c.x - c.rx}" y="${c.y - c.ry}" width="${2 * c.rx}" height="${2 * c.ry}" opacity=".38" preserveAspectRatio="xMidYMid meet"/>` : `<ellipse cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}" fill="${c.tint}" opacity=".16"/>`;
+      s += neb ? `<image class="ne-neb" href="${neb}" x="${c.x - c.rx}" y="${c.y - c.ry}" width="${2 * c.rx}" height="${2 * c.ry}" opacity=".26" preserveAspectRatio="xMidYMid meet"/>` : `<ellipse cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}" fill="${c.tint}" opacity=".12"/>`;
     }
     const hole = want("blackhole.webp");
     if (m.hole) s += hole ? `<image class="ne-hole" href="${hole}" x="${m.hole.x - m.hole.r * 1.15}" y="${m.hole.y - m.hole.r * 1.15}" width="${m.hole.r * 2.3}" height="${m.hole.r * 2.3}"/>` : `<circle cx="${m.hole.x}" cy="${m.hole.y}" r="${m.hole.r * 1.25}" fill="url(#ne-donut)"/>`;
@@ -198,7 +211,9 @@ export function mount(root, ctx) {
 
   // ---------- animations ----------
 
-  const plateAt = (seat) => toMap(info?.seatPositions?.[seat] ?? { x: 960, y: 540 });
+  /** The plates sit nearer the edges than the platform's places (Klaus, E-127): the same positions everywhere here. */
+  const plates = () => platePositions(info?.seatPositions ?? []);
+  const plateAt = (seat) => toMap(plates()[seat] ?? { x: 960, y: 540 });
   function el(tag, attrs, parent = $(".ne-anim")) {
     const e = document.createElementNS(SVGNS, tag);
     for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
@@ -339,7 +354,8 @@ export function mount(root, ctx) {
       const tokens = $(".ne-tokens");
       tokens.innerHTML = "";
       for (const [seat, kind] of Object.entries(job.data.orders)) {
-        const p = plateAt(Number(seat));
+        // On the surface (not the map's scaled world), turned with its plate.
+        const p = plates()[Number(seat)] ?? { x: 960, y: 540, rot: 0 };
         const pic = art[`order-${kind}.webp`];
         const t = document.createElement("div");
         t.className = `ne-token k-${kind}`;
@@ -398,11 +414,12 @@ export function mount(root, ctx) {
    * `to`, a passenger's trip (E-126): the start pulses with a solid ring, the end with a dashed one, a dashed line
    * between them, and the labels say "from" and "to".
    */
-  function point(seat, star, to) {
+  function point(seat, star, to, lanes) {
     const m = MAPS[view.map];
     const st = m.stars[star];
     if (!st) return;
     const end = to === undefined ? null : m.stars[to];
+    cue(info, "hiss");
     const a = (rot * Math.PI) / 180;
     const at = (p) => ({ x: p.x + Math.sin(a) * 52, y: p.y - Math.cos(a) * 52 });
     const label = (p, text, cls = "") => {
@@ -416,12 +433,61 @@ export function mount(root, ctx) {
     if (end) g.dataset.to = String(to);
     g.style.setProperty("--c", color(seat));
     const rings = (p, cls = "") => `<circle class="${cls}" cx="${p.x}" cy="${p.y}" r="30"/><circle class="ring2 ${cls}" cx="${p.x}" cy="${p.y}" r="30"/>`;
+    // The route the phone showed (E-127), lane by lane from the start; a dotted line only when there is none.
+    let path = null;
+    if (end && Array.isArray(lanes) && lanes.length) {
+      path = [star];
+      for (const id of lanes) {
+        const [a, b] = id < m.lanes.length ? m.lanes[id] : [view.event?.a, view.event?.b];
+        path.push(a === path[path.length - 1] ? b : a);
+      }
+      if (path.some((i) => !m.stars[i])) path = null;
+    }
+    const line = path
+      ? `<polyline class="ne-triproute" points="${path.map((i) => `${m.stars[i].x},${m.stars[i].y}`).join(" ")}"/>`
+      : end ? `<line class="ne-tripline" x1="${st.x}" y1="${st.y}" x2="${end.x}" y2="${end.y}"/>` : "";
+    if (path) g.classList.add("route");
     g.innerHTML = end
-      ? `<line class="ne-tripline" x1="${st.x}" y1="${st.y}" x2="${end.x}" y2="${end.y}"/>${rings(st, "start")}${rings(end, "end")}${label(st, `${esc(nameOf(seat))}: from ${esc(st.n)}`, "start")}${label(end, `to ${esc(end.n)}`, "end")}`
+      ? `${line}${rings(st, "start")}${rings(end, "end")}${label(st, `${esc(nameOf(seat))}: from ${esc(st.n)}`, "start")}${label(end, `to ${esc(end.n)}`, "end")}`
       : `${rings(st)}${label(st, `${esc(nameOf(seat))}: ${esc(st.n)}`)}`;
     $(".ne-fx").appendChild(g);
     setTimeout(() => g.remove(), POINT_MS);
   }
+
+  /**
+   * A Spaceport passenger tapped on this board (Klaus, E-127): its start and end ringed, with its name and a soft
+   * airport chime, for 2 s. Only this board shows it; nothing is sent.
+   */
+  let spotted = null;
+  function spot(i) {
+    const c = view?.port?.[i];
+    if (!c) return;
+    const m = MAPS[view.map];
+    const A = m.stars[c.from], B = m.stars[c.to];
+    spotted?.remove();
+    const a = (rot * Math.PI) / 180;
+    const label = (p, text, cls) => {
+      const x = p.x + Math.sin(a) * 54, y = p.y - Math.cos(a) * 54;
+      return `<text class="${cls}" x="${x}" y="${y}" transform="rotate(${rot} ${x} ${y})">${text}</text>`;
+    };
+    const g = document.createElementNS(SVGNS, "g");
+    g.setAttribute("class", "ne-spot");
+    g.dataset.port = String(i);
+    g.innerHTML = `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/><circle class="start" cx="${A.x}" cy="${A.y}" r="30"/><circle class="end" cx="${B.x}" cy="${B.y}" r="30"/>${label(A, `${esc(SPECIES_INFO[c.species].name)}: from ${esc(A.n)}`, "start")}${label(B, `to ${esc(B.n)}`, "end")}`;
+    $(".ne-fx").appendChild(g);
+    spotted = g;
+    $(`.ne-right .ne-card[data-port="${i}"]`)?.classList.add("spotted");
+    cue(info, "chime");
+    setTimeout(() => {
+      g.remove();
+      if (spotted === g) spotted = null;
+      $(`.ne-right .ne-card[data-port="${i}"]`)?.classList.remove("spotted");
+    }, SPOT_MS);
+  }
+  box.addEventListener("click", (e) => {
+    const card = e.target.closest(".ne-right .ne-card[data-port]");
+    if (card) spot(Number(card.dataset.port));
+  });
 
   function render(full = true) {
     if (!view || !info) return;
@@ -431,7 +497,7 @@ export function mount(root, ctx) {
     if (full || !running) drawLanes();
     drawHighlights();
     renderPanels();
-    seatPlates(box, info, (seat) => plateText(seat), { active: null });
+    seatPlates(box, { ...info, seatPositions: plates() }, (seat) => plateText(seat), { active: null });
     for (const p of box.querySelectorAll(".kit-plate")) {
       const pl = info.players.find((x) => x.name && p.textContent.includes(x.name));
       if (pl) p.dataset.neSeat = String(pl.seat);
@@ -444,7 +510,7 @@ export function mount(root, ctx) {
       view = v;
       info = i;
       for (const e of events ?? []) {
-        if (e.name === "point") point(e.data.seat, e.data.star, e.data.to);
+        if (e.name === "point") point(e.data.seat, e.data.star, e.data.to, e.data.lanes);
         else if (e.name === "locked") cue(info, "ready");
         else if (["reveal", "dispatch", "roundEnd", "round", "final"].includes(e.name)) {
           if (e.name === "reveal") prevEvent = before?.event ?? null;

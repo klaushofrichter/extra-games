@@ -25,6 +25,29 @@ export const SPECIES_INFO = [
   { name: "Squidge", tint: "#8FE3E0", traitShort: "Easygoing", trait: "Easygoing: +1 Smile" },
 ];
 
+/** Who each species is (the design's cast, section 7): what they look like and their manner, for the passenger's card. */
+export const SPECIES_ABOUT = [
+  { looks: "A family of three mint jelly blobs, a big parent and two tiny kids, with a suitcase full of stickers.", manner: "Loud, happy, everywhere at once." },
+  { looks: "A slim lemon lizard courier in aviator goggles and a flying scarf, checking her wrist watch.", manner: "Always late, never sorry." },
+  { looks: "A round, see-through ice-blue jellyfish with a snowflake brooch and a little sun hat.", manner: "Dreamy, and loves the cold." },
+  { looks: "A round rosy mole tycoon with a monocle, a tiny top hat, a striped waistcoat and a gold coin.", manner: "A generous show-off." },
+  { looks: "A lavender octopus in a retired captain's cap, with a bushy moustache and a bubble pipe.", manner: "Fussy, and hates hot stars." },
+  { looks: "A fluffy pink-lilac cloud grandmother with round glasses, knitting starlight, a camera at hand.", manner: "Wants to see everything." },
+  { looks: "A small magenta space cat with three green eyes, big purple headphones and a starry jacket.", manner: "Shy: only trusts you." },
+  { looks: "A scientist made of fizzing lemon soda bubbles, in lab goggles, with a test tube.", manner: "Excitable, and loves sunshine." },
+  { looks: "A chubby green caterpillar foodie with a napkin, a fork and rosy cheeks.", manner: "Always hungry for gardens." },
+  { looks: "A tangerine fire salamander with flame hair, sunglasses and a tiny surfboard.", manner: "Chill, and loves the heat." },
+  { looks: "A prim little round robot professor with a bow tie, one antenna and a clipboard.", manner: "Punctual to the second." },
+  { looks: "A glowing firefly with a heart-shaped glow and a selfie stick.", manner: "Wants a thrilling ride." },
+  { looks: "A tiny grey rock golem with a huge backpack and a map.", manner: "Counts every coin." },
+  { looks: "A regal violet insect queen with a small crown and a lace collar.", manner: "Gracious, and tips royally." },
+  { looks: "A three-headed cream goose choir in matching bow ties, singing.", manner: "Always together, always singing." },
+  { looks: "A sleepy pale-teal sloth-squid with a travel pillow and a mug.", manner: "Goes wherever you go." },
+];
+
+/** The sights' pictures: assets/sight-<file>.webp (the board shows them by their star; the phone explains them). */
+export const SIGHT_FILE = { "Cosmic Café": "cafe", "Crystal Geysers": "geysers", "Moon Zoo": "zoo", "Rainbow Falls": "falls", "Star Fair": "fair" };
+
 /** The species' ids (engine/core.ts SPECIES), the file names of their portraits: assets/alien-<id>.webp (phase 2). */
 export const SPECIES_ID = ["blorbs", "zippa", "glimmerine", "rumblebelly", "wobble", "nana", "moxxi", "fizzwick", "grubbins", "kai", "quasar", "lulu", "bonk", "zyx", "honkettes", "squidge"];
 
@@ -102,4 +125,21 @@ export function kindGlyph(kind, r = 13) {
   }
   if (kind === "red") return `<ellipse rx="${r * 1.55}" ry="${r * 0.5}" fill="none" stroke="#1F1A3D" stroke-width="${r * 0.38}"/><ellipse rx="${r * 1.55}" ry="${r * 0.5}" fill="none" stroke="#FFF6E0" stroke-width="${r * 0.15}"/><circle r="${r}" fill="${f}" ${o}/>`;
   return `<circle r="${r}" fill="${f}" ${o}/><path d="M${-r * 0.1},${-r * 0.85} q${r * 0.9},${-r * 0.9} ${r * 1.2},${-r * 0.15} q${-r * 0.6},${r * 0.55} ${-r * 1.2},${r * 0.15}Z" fill="#3fbf6a" stroke="#1F1A3D" stroke-width="${Math.max(1.5, r * 0.18)}"/>`;
+}
+
+/**
+ * Where the board draws the seat plates (Klaus, E-127): nearer the table's edges than the platform's places (centres 92 px
+ * from the edge), halving the gap between a plate and its edge. Along the edge nothing moves.
+ */
+export const PLATE_INSET = 71;
+export function platePositions(pos) {
+  return (pos ?? []).map((p) => {
+    if (!p) return p;
+    const q = { ...p };
+    if (p.edge === "south") q.y = 1080 - PLATE_INSET;
+    else if (p.edge === "north") q.y = PLATE_INSET;
+    else if (p.edge === "east") q.x = 1920 - PLATE_INSET;
+    else if (p.edge === "west") q.x = PLATE_INSET;
+    return q;
+  });
 }
