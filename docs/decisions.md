@@ -2810,4 +2810,4 @@ Records are history: an older record is not edited when a newer one changes it. 
   made again from the first one as a style reference (GPT Image 2.6 via Higgsfield, 4K), with the liner, the stars and
   the planets between about a quarter and three quarters of the width and calm starry sky on both sides.
   `docs/nebula-express/desktop-1920.webp` is replaced; a second version with pink clouds in the bottom corners was
-  offered to Klaus as an alternative.
+  offered as an alternative, and Klaus chose the one with clear corners.
