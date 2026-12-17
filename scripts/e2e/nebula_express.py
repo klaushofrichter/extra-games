@@ -155,8 +155,63 @@ def info_check(d, face):
     assert len(d.locator(".ned-info .ned-wishtext").inner_text()) > 30, "the wish explained"
     assert d.locator(".ned-info .ned-kinds svg").count() == 4, "the four star kinds"
     keep(d, "phone-info")
+    assert "Just for fun" not in d.locator(".ned-info").inner_text()
     d.locator(".ned-info [data-infoclose]").click()
     d.wait_for_selector(".ned-info", state="hidden")
+
+
+def board_taps(board, k):
+    """E-129 on the board: the Spaceport's footer, the rings' legend, event cards, a plate's details (double tap), and a
+    passenger flung from Klaus's phone (glides in, turns when dragged, pops on a tap)."""
+    foot = board.locator(".ne-deck").inner_text()
+    assert "Deck" not in foot and "passengers" in foot and "free lanes" in foot and len(board.locator(".ne-deck span").all()) == 2, foot
+    assert board.locator(".ne-legend svg").count() == 3, "the rings' legend"
+    for which in ("now", "next"):
+        card = board.locator(f".ne-left [data-ev='{which}']")
+        title = card.locator("b").inner_text()
+        card.click()
+        if any(w in title for w in ("Comet", "Festival", "Nebula", "Wormhole")):
+            board.wait_for_selector(".ne-evtap", timeout=2000)
+            keep(board, "board-event-tap")
+            wait(lambda: board.locator(".ne-evtap").count() == 0, 5, "the event's stars fading")
+    # A double tap on Jo's plate: the company's details in the middle; a tap closes them.
+    plate = board.locator(".ne-root .kit-plates > .kit-plate", has_text="Jo").first
+    plate.dblclick()
+    board.wait_for_selector(".ne-details", timeout=3000)
+    time.sleep(1.1)
+    text = board.locator(".ne-details").text_content()
+    assert "Jo" in text and "Smiles" in text and "Home" in text and "Modules" in text, text
+    keep(board, "board-details")
+    board.locator(".ne-details").click()
+    wait(lambda: board.locator(".ne-details").count() == 0, 5, "the details closing")
+    # Fling the first passenger's card from Klaus's phone: up and off the top.
+    time.sleep(3.1)
+    k.locator(".ned-main .ned-pass .ned-face").first.click()
+    k.wait_for_selector(".ned-info:not([hidden]) .ned-portrait[data-sling]")
+    b = k.locator(".ned-info .ned-portrait").bounding_box()
+    x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    k.mouse.move(x, y)
+    k.mouse.down()
+    for i in range(1, 7):
+        k.mouse.move(x + i * 6, y - i * (y - 4) / 6)
+        time.sleep(0.016)
+    k.mouse.up()
+    board.wait_for_selector(".ne-shownwrap", timeout=6000)
+    time.sleep(0.3)
+    keep(board, "board-fling")
+    card = board.locator(".ne-shownwrap")
+    before = card.get_attribute("style")
+    cb = card.bounding_box()
+    board.mouse.move(cb["x"] + cb["width"] / 2, cb["y"] + cb["height"] / 2)
+    board.mouse.down()
+    board.mouse.move(cb["x"] + cb["width"] / 2 - 200, cb["y"] + cb["height"] / 2 - 40, steps=8)
+    board.mouse.up()
+    assert card.get_attribute("style") != before, "the drag moved and turned the card"
+    keep(board, "board-fling-dragged")
+    card.click()
+    wait(lambda: board.locator(".ne-shownwrap").count() == 0, 3, "the card popping")
+    if k.locator(".ned-info:not([hidden])").count():
+        k.locator(".ned-info [data-infoclose]").click()
 
 
 def carousel_check(d):
@@ -436,6 +491,8 @@ def main():
             board.locator(".ne-root .kit-plates > .kit-plate", has_text="Jo").first.click()
             board.wait_for_selector(".ne-net circle", timeout=3000)
             wait(lambda: board.locator(".ne-net").count() == 0, 5, "the plate's network fading")
+            time.sleep(0.4)
+            board_taps(board, k)
 
             # Lock in, then Change: the badge goes back to Choosing…, and locking in again works.
             k.locator(".ned-tile.t-recruit").click()

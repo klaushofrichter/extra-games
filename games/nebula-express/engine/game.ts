@@ -776,6 +776,23 @@ export function onPoint(s: State, seat: number, payload: any, now: number): Resu
   n.lastPoint[seat] = now;
   return { state: n, events: [{ name: "point", data: to === undefined ? { seat, star } : lanes === undefined ? { seat, star, to } : { seat, star, to, lanes: [...lanes] } }] };
 }
+/**
+ * Show a passenger on the board (Klaus, E-129: flung from the phone). Its card, from your hand or the Spaceport, lands
+ * on the board turned by `turn` degrees (the fling's direction); a quiet intent at most every 3 s, sharing pointing's
+ * pace; nothing else changes. It shows the passenger's trip to the table.
+ */
+export function onShow(s: State, seat: number, payload: any, now: number): Result {
+  const card = payload?.card, turn = payload?.turn ?? 0;
+  if (!(seat in s.companies)) return { reject: "You have no company in this game" };
+  if (!Number.isInteger(card) || !(s.companies[seat].hand.includes(card) || s.port.includes(card))) return { reject: "That passenger is not yours or at the Spaceport" };
+  if (!Number.isInteger(turn) || turn < -180 || turn > 180) return { reject: "No such turn" };
+  if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject: "Wait a moment before showing again" };
+  const n = clone(s);
+  n.lastPoint[seat] = now;
+  const c = s.cards[card];
+  return { state: n, events: [{ name: "show", data: { seat, card, species: c.species, from: c.from, to: c.to, fare: c.fare, turn } }] };
+}
+
 export function onRoundTimer(s: State, ctx: Ctx): Result {
   if (s.phase !== "orders") return { state: s };
   const timedOut = s.order.filter((x) => !s.locked[x]);

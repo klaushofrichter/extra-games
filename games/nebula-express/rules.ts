@@ -6,7 +6,7 @@
 import { count, defineGame, leastAward, list, mostAward, type GameAward, type StepInfo } from "@game-table/sdk";
 import { decide, quickOrder, type AiOptions } from "./ai/agent.ts";
 import { graphOf, SPECIES } from "./engine/core.ts";
-import { clustersServed, onLock, onPoint, onRoundTimer, onSelect, onStarterTimer, onUnlock, publicView, seatView, setup, startIfAllAi, type SeatView, type State } from "./engine/game.ts";
+import { clustersServed, onLock, onPoint, onRoundTimer, onShow, onSelect, onStarterTimer, onUnlock, publicView, seatView, setup, startIfAllAi, type SeatView, type State } from "./engine/game.ts";
 
 const nameOf = (s: State, seat: number) => s.companies[seat]?.name ?? `Seat ${seat}`;
 
@@ -61,6 +61,8 @@ export default defineGame<State>({
         return onSelect(state, seat, p);
       case "point":
         return onPoint(state, seat, p, ctx.now());
+      case "show":
+        return onShow(state, seat, p, ctx.now());
     }
     return { reject: "Unknown move" };
   },
@@ -129,6 +131,7 @@ export default defineGame<State>({
     if (step.kind !== "intent" || !step.intent) return null;
     if (step.intent.name === "lock") return say("Locked in");
     if (step.intent.name === "unlock") return say("Changed the order");
+    if (step.intent.name === "show") return say("Showed a passenger on the board");
     if (step.intent.name === "point") {
       const p = step.intent.payload as { to?: number; network?: boolean } | undefined;
       return say(p?.network ? "Showed their network" : p?.to !== undefined ? "Pointed at a trip" : "Pointed at a star");
