@@ -6,7 +6,7 @@
 import { count, defineGame, leastAward, list, mostAward, type GameAward, type StepInfo } from "@game-table/sdk";
 import { decide, quickOrder, type AiOptions } from "./ai/agent.ts";
 import { graphOf, SPECIES } from "./engine/core.ts";
-import { clustersServed, onLock, onPoint, onRoundTimer, onSelect, onUnlock, publicView, seatView, setup, type SeatView, type State } from "./engine/game.ts";
+import { clustersServed, onLock, onPoint, onRoundTimer, onSelect, onStarterTimer, onUnlock, publicView, seatView, setup, startIfAllAi, type SeatView, type State } from "./engine/game.ts";
 
 const nameOf = (s: State, seat: number) => s.companies[seat]?.name ?? `Seat ${seat}`;
 
@@ -67,16 +67,19 @@ export default defineGame<State>({
 
   onTimer(state, id, ctx) {
     if (id === "round") return onRoundTimer(state, ctx);
+    if (id === "start" || /^pick\d+$/.test(id)) return onStarterTimer(state, id, ctx);
     return { state };
   },
 
-  onSeatChanged(state, seat) {
+  // Another player took over the seat (games-service D-159): the company stays, the name changes. When the last person
+  // at the table becomes an AI player while the table chooses who goes first, the game starts at once (E-128).
+  onSeatChanged(state, seat, ctx) {
     const c = state.companies[seat.seat];
     if (!c) return { state };
     const n = structuredClone(state);
     n.companies[seat.seat].name = seat.name;
     n.companies[seat.seat].ai = seat.kind === "ai";
-    return { state: n };
+    return ctx ? startIfAllAi(n, ctx) : { state: n };
   },
 
   view(state, seat) {
@@ -117,11 +120,19 @@ export default defineGame<State>({
 
   describe(step: StepInfo<State>) {
     const say = (text: string) => ({ text });
-    if (step.kind === "timer") return step.timer === "round" ? say("The time ran out: the orders are revealed") : null;
+    if (step.kind === "timer") {
+      if (step.timer === "round") return say("The time ran out: the orders are revealed");
+      if (step.timer === "start") return say(`${nameOf(step.after, step.after.firstBeacon)} goes first`);
+      if (step.timer?.startsWith("pick")) return say(step.after.starter.pick === null ? "Back to a random pick" : `${nameOf(step.after, step.after.starter.pick)} picked to go first`);
+      return null;
+    }
     if (step.kind !== "intent" || !step.intent) return null;
     if (step.intent.name === "lock") return say("Locked in");
     if (step.intent.name === "unlock") return say("Changed the order");
-    if (step.intent.name === "point") return say((step.intent.payload as { to?: number } | undefined)?.to !== undefined ? "Pointed at a trip" : "Pointed at a star");
+    if (step.intent.name === "point") {
+      const p = step.intent.payload as { to?: number; network?: boolean } | undefined;
+      return say(p?.network ? "Showed their network" : p?.to !== undefined ? "Pointed at a trip" : "Pointed at a star");
+    }
     return null;
   },
 });

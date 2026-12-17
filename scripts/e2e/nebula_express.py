@@ -23,6 +23,12 @@ Checks on the way:
     button, and their trip on the phone's map; the lanes picked to claim pulse in the player's colour; the Build list's
     gaps are even; pointing at a trip with a route shows the route on the board (else the dotted line); a tap on a
     Spaceport passenger on the board shows its start and end for 2 s;
+  - after his third game (E-128): the board chooses who goes first (a plate's tap picks, again Random, Start begins;
+    the phones wait), the first company's marker on its plate; a tap on the phone's banner lights the company's
+    network on the board (its home before any lane) and on the phone, a tap on a plate does the same on the board;
+    a passenger's window steps through its list (a swipe below the map, the arrows, wrapping round), also the
+    Spaceport's; Recruit locks in only with a pick; booked out, the Recruit tile is Pass: +1¢, and no screen speaks of
+    the phone or a hand; the last round's card on the phone and the board's round log (in every facing);
   - Lock in, then Change my order before the reveal: the board's badge goes back to Choosing…, and locking in again
     works; when everyone is in, the round is revealed and carried out;
   - the board turns to all four edges (the map stays, star names turn to the reader);
@@ -229,11 +235,41 @@ def refit_warp(d):
 
 
 def recruit(d):
-    """Recruit (more passengers, more trips with several routes)."""
+    """Recruit from the deck (more passengers, more trips with several routes), or Pass when booked out (E-128)."""
     if d.locator(".ned-change").count() or not d.locator(".ned-tile").count():
         return
+    if d.locator(".ned-tile.t-pass").count():
+        d.locator(".ned-tile.t-pass").click()
+        d.locator(".ned-lock").click()
+        return
     d.locator(".ned-tile.t-recruit").click()
+    assert not d.locator(".ned-lock").is_enabled(), "Recruit locks in only with a pick"
+    take = int(d.locator(".ned-h").inner_text().split("take ")[1].split(" ")[0])
+    for _ in range(take):
+        d.locator(".ned-port.deck").click()
     d.locator(".ned-lock").click()
+
+
+def start_check(board, decks, plates):
+    """Who goes first (E-128): the phones wait; a plate's tap picks, again Random; Start begins with the pick."""
+    board.wait_for_selector(".ne-start")
+    for d in decks:
+        d.wait_for_selector(".ned-main :text('Who goes first?')")
+        assert not d.locator(".ned-tile").count()
+    plate = lambda name: board.locator(".ne-root .kit-plates > .kit-plate", has_text=name).first
+    plate(plates[1]).click()
+    wait(lambda: plates[1] in board.locator(".ne-pick").inner_text(), 5, f"{plates[1]} picked")
+    assert plate(plates[1]).locator(".ne-firstmark").count() == 1, "the marker on the picked plate"
+    plate(plates[1]).click()
+    wait(lambda: "Random" in board.locator(".ne-pick").inner_text(), 5, "back to Random")
+    plate(plates[0]).click()
+    wait(lambda: plates[0] in board.locator(".ne-pick").inner_text(), 5, f"{plates[0]} picked")
+    keep(board, "board-starter")
+    board.locator(".ne-start").click()
+    for d in decks:
+        d.wait_for_selector(".ned-tile")
+    wait(lambda: plates[0] in board.locator(".ne-first").inner_text(), 10, f"{plates[0]} goes first")
+    assert plate(plates[0]).locator(".ne-firstmark").count() == 1, "the first company's marker"
 
 
 def play_round(d):
@@ -261,8 +297,7 @@ def play_round(d):
                 d.locator(".ned-lock").click()
                 return True
         d.locator(".ned-back").click()
-    d.locator(".ned-tile.t-recruit").click()
-    d.locator(".ned-lock").click()
+    recruit(d)
     return True
 
 
@@ -279,8 +314,7 @@ def main():
             a("POST", "/ai", {})
             a("POST", "/ai", {})
             T.start_game(board, "nebula-express", decks, {"length": "short", "map": "ring"})
-            for d in decks:
-                d.wait_for_selector(".ned-tile")
+            start_check(board, decks, ["Klaus", "Jo"])
             board.wait_for_selector(".ne-root .kit-plate")
             time.sleep(0.6)
 
@@ -345,6 +379,20 @@ def main():
             keep(board, "board-trip")
             # One finger drags the detail about, and the page under the window stays (E-127).
             drag_check(k, ".ned-sheet svg.nm", "trip")
+            # The window's passengers one after another (E-128): a swipe below the map, the arrows, wrapping round.
+            of = lambda: k.locator(".ned-sheet .ned-pof").inner_text()
+            assert of() == "Your passenger 1 of 3", of()
+            zone = k.locator(".ned-sheet .ned-swipe").bounding_box()
+            y = zone["y"] + 30
+            k.mouse.move(zone["x"] + zone["width"] * 0.8, y)
+            k.mouse.down()
+            k.mouse.move(zone["x"] + zone["width"] * 0.2, y, steps=6)
+            k.mouse.up()
+            assert of() == "Your passenger 2 of 3", f"a swipe: {of()}"
+            k.locator(".ned-sheet .ned-pstep").first.click()
+            k.locator(".ned-sheet .ned-pstep").first.click()
+            assert of() == "Your passenger 3 of 3", f"wrapping round: {of()}"
+            keep(k, "phone-passenger-carousel")
             k.locator(".ned-close").click()
             # A passenger's face opens its card (E-127).
             info_check(k, k.locator(".ned-main .ned-pass .ned-face").first)
@@ -356,8 +404,22 @@ def main():
             keep(board, "board-spot")
             wait(lambda: board.locator(".ne-spot").count() == 0, 5, "the Spaceport passenger's trip fading after 2 s")
 
+            # Klaus's banner: his network lights on the board (his home: no lane yet) and on his phone (E-128).
+            time.sleep(3.1)
+            k.locator(".ned-company").click()
+            board.wait_for_selector(".ne-net circle", timeout=5000)
+            assert board.locator(".ne-net line").count() == 0 and board.locator(".ne-net circle").count() == 1, "the home star before any lane"
+            assert k.locator(".ned.ned-flash").count() == 1, "the phone lights it too"
+            keep(board, "board-network-banner")
+            wait(lambda: board.locator(".ne-net").count() == 0, 5, "the network fading")
+            # A tap on Jo's plate on the board: the same, for Jo, on the board only.
+            board.locator(".ne-root .kit-plates > .kit-plate", has_text="Jo").first.click()
+            board.wait_for_selector(".ne-net circle", timeout=3000)
+            wait(lambda: board.locator(".ne-net").count() == 0, 5, "the plate's network fading")
+
             # Lock in, then Change: the badge goes back to Choosing…, and locking in again works.
             k.locator(".ned-tile.t-recruit").click()
+            assert not k.locator(".ned-lock").is_enabled(), "Recruit locks in only with a pick (E-128)"
             # The Spaceport's passengers like your own (E-127): a mini-map each, a Take button, their trip on the map.
             ports = k.locator(".ned-main .ned-portcard")
             assert ports.count() == 4 and k.locator(".ned-main .ned-portcard .ned-mini svg").count() == 4, "the Spaceport's passengers with mini-maps"
@@ -366,9 +428,14 @@ def main():
             k.locator(".ned-main .ned-portcard .ned-trait").nth(1).click()
             k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
             assert k.locator(".ned-sheet .ned-take").count() == 1, "taking it from its trip"
+            assert k.locator(".ned-sheet .ned-pof").inner_text() == "Spaceport passenger 2 of 4"
+            k.locator(".ned-sheet .ned-pstep").nth(1).click()
+            assert k.locator(".ned-sheet .ned-pof").inner_text() == "Spaceport passenger 3 of 4"
             keep(k, "phone-recruit-trip")
             k.locator(".ned-close").click()
             info_check(k, k.locator(".ned-main .ned-portcard .ned-face").nth(2))
+            k.locator(".ned-port.deck").click()  # and one from the deck: Klaus is booked out next round
+            assert k.locator(".ned-lock").is_enabled()
             check(k, "Klaus recruiting")
             keep(k, "phone-recruit")
             k.locator(".ned-lock").click()
@@ -381,6 +448,8 @@ def main():
             k.locator(".ned-back").click()
             k.wait_for_selector(".ned-tile")
             wait(lambda: "Klaus" in board.locator(".ne-caption").inner_text(), 10, "Klaus choosing again on the board")
+            k.locator(".ned-tile.t-recruit").click()
+            assert k.locator(".ned-lock").is_enabled(), "the picks kept"
 
             # Jo builds a lane on the smallest phone.
             j = decks[1]
@@ -407,7 +476,7 @@ def main():
                 j.locator(".ned-lock").click()
             else:
                 play_round(j)
-            play_round(k)
+            k.locator(".ned-lock").click()
             # The round is revealed and carried out, as it happens: order tokens at the plates, then beams and liners.
             wait(lambda: board.locator(".ne-token").count() >= 4, 20, "the order tokens at the reveal")
             keep(board, "board-reveal")
@@ -417,6 +486,21 @@ def main():
             keep(board, "board-dispatch")
             keep(k, "phone-result")
 
+            # Round 2 (E-128): the round log on the board; the last round's card on the phone; Klaus is booked out.
+            wait(lambda: board.locator(".ne-log li").count() >= 4 and "Round 1" in board.locator(".ne-log").text_content(), 30, "round 1 in the board's log")
+            assert "Klaus" in board.locator(".ne-log").text_content() and "recruited 2" in board.locator(".ne-log").text_content(), board.locator(".ne-log").text_content()
+            keep(board, "board-log")
+            k.wait_for_selector(".ned-tile.t-pass")
+            assert "Round 1: what happened to you" in k.locator(".ned-last").inner_text() and k.locator(".ned-last .ned-results p").count() >= 2
+            assert "Pass: +1¢" in k.locator(".ned-tile.t-pass").inner_text()
+            text = k.locator(".ned").inner_text().lower()
+            assert "phone is full" not in text and "hand full" not in text, "no talk of the phone or a hand"
+            keep(k, "phone-booked-out")
+            k.locator(".ned-tile.t-pass").click()
+            assert "Booked out (5 of 5 passengers)" in k.locator(".ned-main").inner_text()
+            keep(k, "phone-pass")
+            k.locator(".ned-back").click()
+
             # The board turned to every edge: the map stays, names turn.
             first = board.locator(".ne-star").first.get_attribute("transform")
             for edge, deg in (("east", -90), ("north", 180), ("west", 90), ("south", 0)):
@@ -425,6 +509,7 @@ def main():
                 assert board.locator(".ne-star").first.get_attribute("transform") == first, "the map moved"
                 if deg:
                     assert f"rotate({deg}" in board.locator(".ne-name").first.get_attribute("transform"), f"names facing {edge}"
+                assert board.locator(".ne-log li").count() >= 1, f"the round log facing {edge}"
                 keep(board, f"board-facing-{edge}")
 
             # Play to the end; on the way, a passenger with several routes steps through them (E-126).
@@ -487,7 +572,10 @@ def eight():
             for _ in range(7):
                 t8.a("POST", "/ai", {})
             t8.start_game(board, "nebula-express", [d], {"length": "long", "map": "spiral"})  # long: rounds enough for the routes
+            board.wait_for_selector(".ne-start")
+            board.locator(".ne-start").click()  # Random: the table draws who goes first
             d.wait_for_selector(".ned-tile")
+            wait(lambda: board.locator(".ne-firstmark").count() == 1, 10, "the first company's marker")
             board.wait_for_selector(".ne-root .kit-plate")
             assert board.locator(".ne-root .kit-plate").count() == 8, "eight plates"
             assert board.locator(".ne-star").count() == 41, "the Pinwheel Spiral's 41 stars"

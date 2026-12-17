@@ -11,6 +11,10 @@
 // middle's (slower) speed, darker clusters; a trip pointed at from a phone shows its route, with a low hiss; a tap on a
 // Spaceport passenger here shows its start and end for 2 s with an airport chime; the plates sit nearer the edges and
 // the side panels with them.
+// After his third game (E-128): the table chooses who goes first here (a tap on a plate picks, Start begins, as Copper
+// Pipes' E-098), a marker on the first company's plate moves one seat clockwise every round; the orders are shown by
+// kind (Fly, Recruit and Pass, Build, Refit); the left panel keeps a log of the last two rounds; a company's network
+// lights up when its player taps the phone's banner, or anyone taps its plate here.
 import { esc, playerColor, seatPlates, useStyles } from "/shared/board-kit.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
 import { describeEvent, eventStars, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ID, SPECIES_INFO, starLabel } from "/games/nebula-express/assets/shared.js";
@@ -21,6 +25,8 @@ const ROT = { south: 0, west: 90, north: 180, east: -90 };
 const POINT_MS = 4000;
 /** How long a Spaceport passenger tapped on the board shows its trip (Klaus, E-127). */
 const SPOT_MS = 2000;
+/** How long a company's network lights up (a banner tap on the phone, a plate tap here; Klaus, E-128). */
+const NET_MS = 1200;
 /** The Donut Ring's outer swirl in its background picture: a disc about the middle (E-127), turned on its own. */
 const SWIRL = { ring: 262 };
 const LANE_MS = 380;
@@ -177,16 +183,61 @@ export function mount(root, ctx) {
     const wide = rot === 90 || rot === -90;
     const dispatch = view.dispatch.map((s, i) => `<li style="--c:${color(s)}"><b>${i + 1}.</b> ${esc(nameOf(s))}</li>`).join("");
     const ev = describeEvent(m, view.event), nx = describeEvent(m, view.next);
-    const left = `<h2>Round ${view.round} of ${view.rounds}</h2>
+    void dispatch;
+    const first = view.dispatch[0];
+    const left =
+      view.phase === "starter"
+        ? `<h2>Who goes first?</h2><div class="ne-starter"><p>Tap a player's box to choose who goes first, or leave it to chance.</p>
+          <p class="ne-pick">${view.starter?.pick !== null && view.starter?.pick !== undefined ? `<span style="--c:${color(view.starter.pick)}"><i class="ne-firsticon"></i> ${esc(nameOf(view.starter.pick))}</span>` : "<b>Random</b>"}</p>
+          ${info.boardControl ? `<button type="button" class="ne-start">Start</button>` : `<p>The table starts the game.</p>`}
+          <p class="ne-small">After that the first company's marker moves one seat clockwise every round.</p></div>`
+        : `<h2>Round ${view.round} of ${view.rounds}</h2>
       <div class="ne-ev now">${evPic(view.event.kind)}<small>Now</small><b>${esc(ev.title)}</b><span>${esc(ev.text)}</span></div>
       <div class="ne-ev next">${evPic(view.next.kind)}<small>Next round</small><b>${esc(nx.title)}</b><span>${esc(nx.text)}</span></div>
-      <div class="ne-dispatch"><small>Dispatch</small><ol>${dispatch}</ol></div>
+      <div class="ne-first" style="--c:${color(first)}"><i class="ne-firsticon"></i> <b>${esc(nameOf(first))}</b> goes first<span>then clockwise · Fly, Recruit, Build, Refit</span></div>
+      <div class="ne-log">${logHTML()}</div>
       <div class="ne-caption">${captionText()}</div>`;
     panelBox($(".ne-left"), wide, left);
     const cards = view.port
       .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starLabel(m, c.from))} → ${esc(starLabel(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : `<div class="ne-card empty">—</div>`))
       .join("");
     panelBox($(".ne-right"), wide, `<h2>Spaceport</h2><div class="ne-cards">${cards}</div><p class="ne-deck">Deck: ${view.deck} passengers · ${view.lanesLeft} free lanes</p>`);
+  }
+
+  /**
+   * The round log (Klaus, E-128): what each of the last two rounds did, newest first, a line per company and kind as
+   * they were carried out. While the board still shows a round, that round is left out until it has been shown.
+   */
+  function logHTML() {
+    const m = MAPS[view.map];
+    // While the board still shows the last round, its lines wait until it has been shown.
+    const showing = running || queue.length > 0;
+    const logs = (showing ? [view.prev] : [view.last, view.prev]).filter(Boolean);
+    const lane = (id) => `${esc(m.stars[m.lanes[id][0]].n)}–${esc(m.stars[m.lanes[id][1]].n)}`;
+    const speciesOf = (seat, card) => view.companies.find((c) => c.seat === seat)?.delivered.find((d) => d.id === card)?.species;
+    const out = [];
+    for (const lg of logs.slice(0, 2)) {
+      const lines = [];
+      const ev = describeEvent(m, lg.event);
+      if (lg.event.kind !== "calm") lines.push(`<li class="ev">${esc(ev.title)}</li>`);
+      for (const st of lg.steps) {
+        const who = `<b>${esc(nameOf(st.seat))}</b>`;
+        const line = (t) => lines.push(`<li style="--c:${color(st.seat)}">${who} ${t}</li>`);
+        if (st.kind === "fly") {
+          if (!st.trips?.length) line("flew nobody");
+          for (const t of st.trips ?? []) line(`flew ${esc(SPECIES_INFO[speciesOf(st.seat, t.card)]?.name ?? "a passenger")} +${t.smiles} <i class="ne-smile"></i>`);
+        } else if (st.kind === "recruit") line(`recruited ${(st.took?.length ?? 0) + (st.blind ?? 0)}`);
+        else if (st.kind === "pass") line("passed +1¢");
+        else if (st.kind === "build") {
+          if (st.won?.length) line(`built ${st.won.map(lane).join(", ")}`);
+          for (const id of st.lost ?? []) line(`lost ${lane(id)} to ${esc(nameOf(view.owner[id]))}`);
+          if (!st.won?.length && !st.lost?.length) line("built nothing");
+        } else if (st.kind === "refit") line(`fitted ${esc(MODULE_INFO[st.module]?.name ?? "a module")}`);
+      }
+      if (lg.timedOut?.length) lines.push(`<li class="ev">Time ran out for ${lg.timedOut.map((x) => esc(nameOf(x))).join(", ")}</li>`);
+      out.push(`<small>Round ${lg.round}</small><ul>${lines.join("")}</ul>`);
+    }
+    return out.join("") || `<small>Round log</small><ul><li class="ev">Nothing yet</li></ul>`;
   }
 
   function captionText() {
@@ -202,11 +253,15 @@ export function mount(root, ctx) {
     let badge = "";
     if (view.phase === "over" && view.winners.includes(seat)) badge = `<span class="ne-badge win">Winner</span>`;
     else badge = `<span class="ne-badge ${c.locked ? "ready" : "choosing"}">${c.locked ? "Ready" : "Choosing…"}</span>`;
+    // The first company's marker (E-128): on the company going first this round, or the one picked to go first.
+    const firstSeat = view.phase === "starter" ? view.starter?.pick : view.phase === "over" ? null : view.dispatch[0];
+    if (view.phase === "starter") badge = "";
+    const marker = firstSeat === seat ? `<i class="ne-firstmark" title="Goes first"></i>` : "";
     const dock = c.delivered.slice(-8).map((d) => {
       const pic = want(`alien-${SPECIES_ID[d.species]}.webp`);
       return pic ? `<img src="${pic}" alt="">` : `<i style="--c:${SPECIES_INFO[d.species].tint}"></i>`;
     });
-    return `${badge}<span class="ne-stat smiles"><i class="ne-smile"></i> ${c.smiles}</span> <span class="ne-stat"><i class="ne-coinicon"></i> ${c.credits}</span> <span class="ne-stat"><i class="ne-ticket"></i> ${c.hand}</span>${c.modules.map((mo) => `<i class="ne-mod" style="--m:url(${want(`module-${mo}.webp`) ?? ""})" title="${esc(MODULE_INFO[mo]?.name ?? "")}"></i>`).join("")}<span class="ne-dock">${dock.join("")}${c.delivered.length > 8 ? `<em>+${c.delivered.length - 8}</em>` : ""}</span>`;
+    return `${badge}${marker}<span class="ne-stat smiles"><i class="ne-smile"></i> ${c.smiles}</span> <span class="ne-stat"><i class="ne-coinicon"></i> ${c.credits}</span> <span class="ne-stat"><i class="ne-ticket"></i> ${c.hand}</span>${c.modules.map((mo) => `<i class="ne-mod" style="--m:url(${want(`module-${mo}.webp`) ?? ""})" title="${esc(MODULE_INFO[mo]?.name ?? "")}"></i>`).join("")}<span class="ne-dock">${dock.join("")}${c.delivered.length > 8 ? `<em>+${c.delivered.length - 8}</em>` : ""}</span>`;
   }
 
   // ---------- animations ----------
@@ -363,7 +418,7 @@ export function mount(root, ctx) {
         t.style.top = `${p.y}px`;
         t.style.setProperty("--r", `${p.rot ?? 0}deg`);
         t.style.setProperty("--c", color(Number(seat)));
-        t.innerHTML = pic ? `<img src="${pic}" alt="">` : `<b>${{ fly: "Fly", build: "Build", recruit: "Recruit", refit: "Refit" }[kind]}</b>`;
+        t.innerHTML = pic ? `<img src="${pic}" alt="">` : `<b>${{ fly: "Fly", build: "Build", recruit: "Recruit", refit: "Refit", pass: "Pass" }[kind]}</b>`;
         tokens.appendChild(t);
       }
       cue(info, "reveal");
@@ -378,6 +433,7 @@ export function mount(root, ctx) {
         if (!st.trips?.length) await showToPlate(st, "has nobody to fly", "ready");
       } else if (st.kind === "build") await showBuild(st);
       else if (st.kind === "recruit") await showToPlate(st, `recruits ${(st.took?.length ?? 0) + (st.blind ?? 0)} passengers`, "recruit");
+      else if (st.kind === "pass") await showToPlate(st, "passes: +1¢", "ready");
       else await showToPlate(st, `fits ${MODULE_INFO[st.module]?.name ?? "a module"}`, "module");
       plate?.classList.remove("ne-acting");
       await wait(250);
@@ -484,9 +540,51 @@ export function mount(root, ctx) {
       $(`.ne-right .ne-card[data-port="${i}"]`)?.classList.remove("spotted");
     }, SPOT_MS);
   }
+  /**
+   * A company's network lights up for about a second (Klaus, E-128): its lanes and the stars on them, or its home star
+   * before it has a lane, in its colour, with a soft shimmer. From a banner tap on its phone (the quiet intent point,
+   * `network`) or a tap on its plate here (this board only, nothing sent).
+   */
+  function network(seat) {
+    const m = MAPS[view?.map];
+    const c = view?.companies.find((x) => x.seat === seat);
+    if (!m || !c) return;
+    const lanes = view.owner.flatMap((o, id) => (o === seat ? [id] : []));
+    const stars = lanes.length ? [...new Set(lanes.flatMap((id) => m.lanes[id].slice(0, 2)))] : [c.home];
+    $(`.ne-net[data-seat="${seat}"]`)?.remove();
+    const g = document.createElementNS(SVGNS, "g");
+    g.setAttribute("class", "ne-net");
+    g.dataset.seat = String(seat);
+    g.style.setProperty("--c", color(seat));
+    g.innerHTML =
+      lanes.map((id) => `<line x1="${m.stars[m.lanes[id][0]].x}" y1="${m.stars[m.lanes[id][0]].y}" x2="${m.stars[m.lanes[id][1]].x}" y2="${m.stars[m.lanes[id][1]].y}"/>`).join("") +
+      stars.map((i) => `<circle cx="${m.stars[i].x}" cy="${m.stars[i].y}" r="28"/>`).join("");
+    $(".ne-fx").appendChild(g);
+    cue(info, "glow");
+    setTimeout(() => g.remove(), NET_MS);
+  }
+  /** The plates in the order the kit draws them: the seated players with a place. */
+  const plateSeat = (plate) => {
+    const seated = (info?.players ?? []).filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
+    return seated[[...box.querySelectorAll(".kit-plates > .kit-plate")].indexOf(plate)]?.seat;
+  };
   box.addEventListener("click", (e) => {
+    if (!view) return;
+    // Who goes first (E-128, as Copper Pipes' E-098): a plate's tap picks (again: Random), Start begins. The board fires
+    // the table's timers early, so neither counts as anybody's move. Only on a board that may act for the table.
+    if (view.phase === "starter") {
+      if (!info?.boardControl) return;
+      if (e.target.closest(".ne-start")) return void ctx.skipTimer?.("start");
+      const plate = e.target.closest(".kit-plates > .kit-plate");
+      const seat = plate && plateSeat(plate);
+      if (seat !== undefined && seat !== null) (cue(info, "ready"), ctx.skipTimer?.(`pick${seat}`));
+      return;
+    }
     const card = e.target.closest(".ne-right .ne-card[data-port]");
-    if (card) spot(Number(card.dataset.port));
+    if (card) return spot(Number(card.dataset.port));
+    const plate = e.target.closest(".kit-plates > .kit-plate");
+    const seat = plate && plateSeat(plate);
+    if (seat !== undefined && seat !== null) network(seat);
   });
 
   function render(full = true) {
@@ -498,10 +596,11 @@ export function mount(root, ctx) {
     drawHighlights();
     renderPanels();
     seatPlates(box, { ...info, seatPositions: plates() }, (seat) => plateText(seat), { active: null });
-    for (const p of box.querySelectorAll(".kit-plate")) {
-      const pl = info.players.find((x) => x.name && p.textContent.includes(x.name));
-      if (pl) p.dataset.neSeat = String(pl.seat);
+    for (const p of box.querySelectorAll(".kit-plates > .kit-plate")) {
+      const seat = plateSeat(p);
+      if (seat !== undefined && seat !== null) p.dataset.neSeat = String(seat);
     }
+    box.classList.toggle("ne-choosing", view.phase === "starter" && !!info.boardControl);
   }
 
   return {
@@ -510,7 +609,8 @@ export function mount(root, ctx) {
       view = v;
       info = i;
       for (const e of events ?? []) {
-        if (e.name === "point") point(e.data.seat, e.data.star, e.data.to, e.data.lanes);
+        if (e.name === "point") e.data.network ? network(e.data.seat) : point(e.data.seat, e.data.star, e.data.to, e.data.lanes);
+        else if (e.name === "started") setTimeout(() => sparkle(plateAt(e.data.seat), e.data.seat, 9), 50);
         else if (e.name === "locked") cue(info, "ready");
         else if (["reveal", "dispatch", "roundEnd", "round", "final"].includes(e.name)) {
           if (e.name === "reveal") prevEvent = before?.event ?? null;

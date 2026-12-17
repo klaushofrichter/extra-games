@@ -203,3 +203,38 @@ sizes (7,920 games, no problems), % of par as above:
 Every cell lies between 75 % and 127 % (before: 78–121 %), inside the 75–130 % target; no character's standing moved
 beyond what the sizes resolve (about ±4 points at 4 players, ±2.6 at 8), except the Normal Shuttle on the 8-player
 spiral (84 → 75 %) and the Normal Tycoon on the 4-player Pocket Cluster (116 → 127 %), both still inside the target.
+
+## After E-128: who goes first chosen, orders carried out by kind, Pass
+
+The table chooses who goes first (AI tables: drawn), the marker moves every round (no stay for round 2), the orders are
+carried out by kind (Fly, Recruit and Pass, Build, Refit) and Pass is an order. The same studies and sizes; the AI
+players gained Pass as an order and nothing else.
+
+Study 1 (7,920 games, no problems), % of par:
+
+| Map | Players | Easy | Normal | Hard |
+| --- | --- | --- | --- | --- |
+| Pocket Cluster | 4 | 106 / 84 / 108 / 102 / 100 | 107 / 90 / 119 / 89 / 95 | 91 / 85 / 114 / 108 / 102 |
+| Pocket Cluster | 8 | 92 / 111 / 84 / 106 / 107 | 120 / 110 / 97 / 84 / 89 | 100 / 92 / 88 / 106 / 114 |
+| Donut Ring | 4 | 99 / 95 / 101 / 94 / 110 | 110 / 85 / 103 / 107 / 94 | 92 / 82 / 114 / 111 / 101 |
+| Donut Ring | 8 | 89 / 89 / 98 / 104 / 119 | 106 / 98 / 93 / 91 / 113 | 85 / 84 / 125 / 113 / 93 |
+| Pinwheel Spiral | 4 | 93 / 91 / 100 / 99 / 116 | 98 / 74 / 111 / 125 / 92 | 109 / 92 / 102 / 84 / 113 |
+| Pinwheel Spiral | 8 | 89 / 111 / 95 / 100 / 104 | 102 / 101 / 103 / 100 / 94 | 109 / 98 / 94 / 114 / 85 |
+
+Every cell 74–125 % of par (before: 75–127 %). The one cell under 75 %, the Normal Tour guide on the 4-player spiral,
+was run again with 1,440 games: 80 % (±9), inside the target; nothing was retuned.
+
+Study 2 (3,690 games, no problems), the halves' win rates, mean over the five characters:
+
+| | Pocket 4 | Pocket 8 | Ring 4 | Ring 8 | Spiral 4 | Spiral 8 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hard v Normal, before | 63 % | 57 % | 60 % | 59 % | 72 % | 58 % |
+| Hard v Normal, after | 63 % | 62 % | 63 % | 59 % | 75 % | 63 % |
+
+Normal beats Easy in 83–100 % of games and Hard beats Easy in 88–100 % in every cell (before 75–100 % and 86–100 %).
+Hard's half beats Normal's at least 60 % everywhere but on the 8-player Donut Ring (59 %, as before).
+
+The first company (`npm run sim:nebula -- --players n --ai normal`, all maps by player count): at 4 players 109 % of par
+(800 games; before 110 %), at 8 players 90 % (3,200 games, about ±9 points; before 94 % with 800). The target was
+95–110 %: at 8 players going first is now worth a little less than par, as E-122 found when the marker moved on after
+round 1; the stay for round 2 is gone at Klaus's word (E-128), and the table now chooses who goes first.

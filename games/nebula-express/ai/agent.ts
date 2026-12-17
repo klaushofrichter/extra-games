@@ -296,7 +296,9 @@ function recruitCands(x: Ctx, hand: Card[]): Cand[] {
   const take = Math.min(v.recruitTake, Math.max(0, room));
   const base = potential(x, hand, v.owner, x.credits);
   const bonus = RULES.recruitBonus * x.lambda;
-  if (take <= 0) return [{ order: { kind: "recruit", take: [] }, value: bonus }];
+  // Pass (E-128): always possible, 1¢; the only way to that coin when booked out.
+  const pass: Cand = { order: { kind: "pass" }, value: bonus };
+  if (take <= 0) return [pass];
   const port = v.port.map((p, i) => (p ? { i, card: p as Card } : null)).filter((p): p is { i: number; card: Card } => !!p);
   const one = port.map((p) => ({ i: p.i, val: potential(x, [...hand, p.card], v.owner, x.credits) - base }));
   const deckVal = one.length ? Math.max(0, one.reduce((a, b) => a + b.val, 0) / one.length) * 0.7 : 0.5;
@@ -321,6 +323,7 @@ function recruitCands(x: Ctx, hand: Card[]): Cand[] {
   // Near the end a passenger may never fly: it costs a Smile.
   if (x.left < 2) val -= take * RULES.penalty * 0.7;
   out.push({ order: { kind: "recruit", take: picks }, value: val * x.w.recruit });
+  out.push(pass);
   return out;
 }
 
@@ -411,6 +414,8 @@ export function imagine(v: PlayerView, seat: number, order: Order): PlayerView |
   } else if (order.kind === "recruit") {
     for (const t of order.take) if (t !== "deck" && v.port[t]) n.hand.push({ ...(v.port[t] as Card & { id: number }), routes: [] });
     c.credits += RULES.recruitBonus;
+  } else if (order.kind === "pass") {
+    c.credits += RULES.recruitBonus;
   } else if (order.kind === "refit") {
     c.credits -= v.moduleCosts[order.module];
     c.modules = [...c.modules, order.module];
@@ -434,7 +439,7 @@ export function imagine(v: PlayerView, seat: number, order: Order): PlayerView |
 
 export function choose(v: PlayerView, seat: number, w: Weights, lv: Level, random: () => number): Order {
   const cands = candidates(v, seat, w, lv);
-  if (!cands.length) return { kind: "recruit", take: ["deck", "deck"] };
+  if (!cands.length) return { kind: "pass" };
   if (lv.noise) for (const k of cands) k.value *= 1 + (random() * 2 - 1) * lv.noise;
   cands.sort((a, b) => b.value - a.value);
   // Hard: the best few orders, each followed by the best order it allows next round.
