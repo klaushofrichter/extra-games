@@ -27,6 +27,10 @@ export const GAINS = {
   round: 0.25,
   flight: 0.2,
   ready: 0.15,
+  /** A player points from the phone (E-127): a soft, low hiss. */
+  hiss: 0.3,
+  /** A Spaceport passenger tapped on the board (E-127): an airport's two-tone announcement chime, not loud. */
+  chime: 0.22,
 };
 export const CUES = Object.keys(GAINS).filter((k) => k !== "voice");
 const buffers = new Map();
@@ -96,6 +100,8 @@ const STAND_IN = {
   round: (ac, t, out) => ping(ac, out, t, { freq: 1320, partials: [1, 1.5], decay: 0.5, gain: 0.15 }),
   flight: (ac, t, out) => sweep(ac, out, t, 0.8, 120, 160, 0.1, "sawtooth"),
   ready: (ac, t, out) => ping(ac, out, t, { freq: 880, decay: 0.1, gain: 0.15 }),
+  hiss: (ac, t, out) => noise(ac, out, t, 1.1, { from: 520, to: 140, gain: 0.55, q: 0.7 }),
+  chime: (ac, t, out) => [784, 622].forEach((f, i) => ping(ac, out, t + i * 0.55, { freq: f, partials: [1, 2, 3.01], decay: 1.5, gain: 0.35 })),
 };
 
 /** Play a cue on the board, if the table's sound is on. */

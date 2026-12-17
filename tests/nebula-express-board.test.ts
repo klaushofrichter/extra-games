@@ -9,6 +9,8 @@ import { seatEdges, type SeatLayout } from "../.games-service/packages/protocol/
 // @ts-ignore: a plain browser module of the platform, with no types
 import { seatPositions } from "../.games-service/apps/table-host/public/shared/board-kit.js";
 import { MAPS } from "../games/nebula-express/assets/maps.js";
+// @ts-ignore: a plain browser module
+import { platePositions } from "../games/nebula-express/assets/shared.js";
 import { ROOT } from "./harness.ts";
 
 /** board.js's MAP_SCALE (a browser module importing the platform's kit, so read from its text). */
@@ -41,9 +43,11 @@ const PLATFORM: Box[] = [
 describe("Nebula Express board layout", () => {
   for (const layout of [2, 4, 6, 8] as SeatLayout[])
     it(`${layout} seats: panels, stars and names, plates and the platform's buttons keep 6 px apart`, () => {
-      const plates = (seatPositions(seatEdges(layout)) as { x: number; y: number; edge: string }[]).map(plate);
+      // Where the board draws them: nearer the edges than the platform's places (E-127).
+      const plates = (platePositions(seatPositions(seatEdges(layout))) as { x: number; y: number; edge: string }[]).map(plate);
       const problems: string[] = [];
       const apart = (a: Box, b: Box) => gap(a, b) < 6 && problems.push(`${a.what} and ${b.what}: ${gap(a, b).toFixed(1)} px`);
+      for (const p of plates) if (p.x0 < 0 || p.y0 < 0 || p.x1 > 1920 || p.y1 > 1080) problems.push(`${p.what} leaves the surface`);
       for (const p of PANELS) {
         for (const q of [...plates, ...PLATFORM]) apart(p, q);
       }

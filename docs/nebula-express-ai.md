@@ -184,3 +184,22 @@ the measures above gave no reason to change them. What moved:
 | Hard's look ahead | one round | two rounds, six best orders, three replies each | Hard barely ahead of Normal |
 | Easy | full character, best order | half-way to neutral, no favourite modules, a fifth of its orders one of its five best | Easy characters too far apart |
 | The planner (`potential`) | a passenger's value by affordability | by rounds needed, saving included, discounted per round | Fly was never chosen, refits overvalued |
+
+## After E-127: passengers' wishes reachable on the map
+
+The deal now gives a passenger only trips where its wish can be met on the map (in a hurry: at most 3 lanes; a sight,
+a hyperlane, a star of the kind it loves, or a way round Ember stars within reach). Study 1 again, the same command and
+sizes (7,920 games, no problems), % of par as above:
+
+| Map | Players | Easy | Normal | Hard |
+| --- | --- | --- | --- | --- |
+| Pocket Cluster | 4 | 115 / 98 / 86 / 100 / 101 | 127 / 95 / 97 / 86 / 95 | 95 / 94 / 97 / 104 / 110 |
+| Pocket Cluster | 8 | 97 / 92 / 99 / 104 / 108 | 115 / 109 / 99 / 78 / 99 | 113 / 98 / 94 / 91 / 104 |
+| Donut Ring | 4 | 114 / 97 / 104 / 101 / 85 | 103 / 85 / 114 / 98 / 99 | 97 / 79 / 116 / 104 / 103 |
+| Donut Ring | 8 | 97 / 99 / 98 / 103 / 104 | 106 / 83 / 111 / 95 / 105 | 100 / 96 / 111 / 99 / 94 |
+| Pinwheel Spiral | 4 | 91 / 105 / 95 / 103 / 106 | 95 / 83 / 121 / 107 / 93 | 114 / 104 / 95 / 92 / 95 |
+| Pinwheel Spiral | 8 | 105 / 114 / 96 / 92 / 93 | 104 / 98 / 114 / 109 / 75 | 102 / 109 / 100 / 101 / 88 |
+
+Every cell lies between 75 % and 127 % (before: 78–121 %), inside the 75–130 % target; no character's standing moved
+beyond what the sizes resolve (about ±4 points at 4 players, ±2.6 at 8), except the Normal Shuttle on the 8-player
+spiral (84 → 75 %) and the Normal Tycoon on the 4-player Pocket Cluster (116 → 127 %), both still inside the target.

@@ -22,6 +22,7 @@ import {
   type FlyCtx,
   type Graph,
   type RouteOffer,
+  wishPossible,
 } from "./core.ts";
 
 export type Order =
@@ -178,7 +179,11 @@ export function mapFor(setting: string | undefined, players: number) {
   return players <= 3 ? "pocket" : players <= 6 ? "ring" : "spiral";
 }
 
-/** Deal the game's passenger cards from the map: 16 species × 4 trips, distances by RULES.trips. */
+/**
+ * Deal the game's passenger cards from the map: 16 species × 4 trips, distances by RULES.trips, and only trips where
+ * the species' wish can be met on the map (Klaus, E-127: no passenger in a hurry on a trip of more than 3 lanes). A
+ * distance band without such a trip gives way to the nearest shorter one, then the nearest longer one.
+ */
 export function dealCards(g: Graph, random: () => number): Card[] {
   const pairs = RULES.trips.map((b) => {
     const out: [number, number][] = [];
@@ -186,16 +191,19 @@ export function dealCards(g: Graph, random: () => number): Card[] {
     return out;
   });
   const cards: Card[] = [];
-  for (let sp = 0; sp < SPECIES.length; sp++)
+  for (let sp = 0; sp < SPECIES.length; sp++) {
+    const fit = pairs.map((list) => list.filter(([a, c]) => wishPossible(g, SPECIES[sp].trait, a, c)));
     for (let k = 0; k < RULES.copies; k++) {
       let x = random(),
         bi = 0;
       while (bi < RULES.trips.length - 1 && x >= RULES.trips[bi].share) (x -= RULES.trips[bi].share), bi++;
-      const list = pairs[bi].length ? pairs[bi] : pairs.find((p) => p.length)!;
+      const near = fit.map((_, i) => i).sort((p, q) => Math.abs(p - bi) - Math.abs(q - bi) || p - q);
+      const list = fit[near.find((i) => fit[i].length) ?? bi];
       const [from, to] = list[Math.floor(random() * list.length)];
       const d = g.dist[from][to];
       cards.push({ species: sp, from, to, d, fare: fareFor(d) });
     }
+  }
   return cards;
 }
 
@@ -611,11 +619,28 @@ export function onPoint(s: State, seat: number, payload: any, now: number): Resu
   // A passenger's trip (Klaus, E-126): its start (star) and its end (to), shown together and told apart.
   const to = payload?.to;
   if (to !== undefined && (!Number.isInteger(to) || to < 0 || to >= g.n || to === star)) return { reject: "No such star" };
+  // The route the phone shows (E-127): lanes of the map (or this round's wormhole) from the start to the end, no star
+  // twice. Shown on the board only; it need not be one the company may fly.
+  const lanes = payload?.lanes;
+  if (lanes !== undefined) {
+    if (to === undefined || !Array.isArray(lanes) || !lanes.length || lanes.length > 60) return { reject: "No such route" };
+    let at = star;
+    const seen = new Set([star]);
+    for (const id of lanes) {
+      if (!Number.isInteger(id) || id < 0 || id > wormId(g) || (id === wormId(g) && s.event.kind !== "wormhole")) return { reject: "No such route" };
+      const [a, b] = laneEnds(g, s.event, id);
+      const next = a === at ? b : b === at ? a : -1;
+      if (next < 0 || seen.has(next)) return { reject: "No such route" };
+      seen.add(next);
+      at = next;
+    }
+    if (at !== to) return { reject: "No such route" };
+  }
   if (!(seat in s.companies)) return { reject: "You have no company in this game" };
   if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject: "Wait a moment before pointing again" };
   const n = clone(s);
   n.lastPoint[seat] = now;
-  return { state: n, events: [{ name: "point", data: to === undefined ? { seat, star } : { seat, star, to } }] };
+  return { state: n, events: [{ name: "point", data: to === undefined ? { seat, star } : lanes === undefined ? { seat, star, to } : { seat, star, to, lanes: [...lanes] } }] };
 }
 export function onRoundTimer(s: State, ctx: Ctx): Result {
   if (s.phase !== "orders") return { state: s };
@@ -669,6 +694,8 @@ export function playerView(s: State, seat: number) {
     const routes: RouteOffer[] = s.phase === "orders" ? bestRoutes(fc, card) : [];
     return { id, ...card, routes };
   });
+  // The Spaceport's passengers with the routes this company could fly them on now (E-127: seen before recruiting).
+  const port = pub.port.map((p) => (p ? { ...p, routes: s.phase === "orders" ? bestRoutes(fc, s.cards[p.id]) : [] } : null));
   const served = fc.served.flatMap((on, i) => (on ? [i] : []));
   const buildable =
     s.phase === "orders"
@@ -676,6 +703,7 @@ export function playerView(s: State, seat: number) {
       : [];
   return {
     ...pub,
+    port,
     me: seat,
     hand,
     served,

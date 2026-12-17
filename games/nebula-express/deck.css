@@ -46,7 +46,7 @@
 .ned-actions { display: flex; gap: 10px; position: sticky; bottom: 8px; }
 .ned-back { flex: 0 0 96px; }
 .ned-lock { flex: 1; min-height: 60px !important; }
-.ned-lanes { display: flex; flex-direction: column; gap: 8px; }
+.ned-lanes { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; }
 .ned-lanerow { display: flex; justify-content: space-between; align-items: center; min-height: 56px !important; text-align: left; }
 .ned-lanerow.on { background: #C6F5E8; border-width: 5px; }
 .ned-mapcard svg, .ned-sheetcard svg { width: 100%; height: auto; border-radius: 12px; background: #2b2466; display: block; }
@@ -64,17 +64,18 @@
 .ned-who { border-left: 8px solid var(--c); padding-left: 8px; margin-top: 4px; font-weight: 700; }
 .ned-change { width: 100%; min-height: 56px !important; font-weight: 800; }
 .ned-results p { margin: 4px 0; }
-.ned-sheet { position: fixed; inset: 0; z-index: 20; background: rgba(20, 16, 46, .7); padding: 12px; box-sizing: border-box; overflow: auto; }
+.ned-sheet { position: fixed; inset: 0; z-index: 20; background: rgba(20, 16, 46, .7); padding: 12px; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; }
 .ned-sheetcard { display: flex; flex-direction: column; gap: 8px; }
 .ned-title { font-size: 20px; flex: 1; }
-.ned-close { min-width: 48px; }
+.ned-close, .ned-infox { min-width: 48px; }
 .ned-point { background: #FFE45C !important; font-weight: 800; }
 
 /* The phone's map (private). */
 .nm-l.free { stroke: #E8E4FF; stroke-width: 4; stroke-dasharray: 3 10; opacity: .6; }
 .nm-l.own { stroke: var(--c); stroke-width: 9; }
 .nm-l.can { stroke: #5FE3C0; stroke-width: 7; stroke-dasharray: 14 8; }
-.nm-l.pick { stroke: #FFE45C; stroke-width: 14; }
+.nm-l.pick { stroke: var(--c, #FFE45C); stroke-width: 14; stroke-linecap: round; animation: nm-pick 1s ease-in-out infinite alternate; }
+@keyframes nm-pick { from { stroke-width: 10; opacity: .55; } to { stroke-width: 18; opacity: 1; } }
 .nm-l.route { stroke: #fff; stroke-width: 16; opacity: .85; }
 .nm.tiny .nm-l.route { stroke-width: 30; }
 .nm-from { fill: none; stroke: #5FE3C0; stroke-width: 10; }
@@ -108,7 +109,7 @@
 .ned-mapcard svg.nm, .ned-sheetcard svg.nm { touch-action: manipulation; cursor: zoom-in; }
 .ned-mapcard svg.nm[data-detail], .ned-sheetcard svg.nm[data-detail] { cursor: zoom-out; outline: 4px solid #FFE45C; outline-offset: -4px; }
 .ned-pass { cursor: pointer; }
-.ned-carousel { position: relative; touch-action: pan-y; }
+.ned-carousel { position: relative; }
 .ned-rstep { position: absolute; top: 0; bottom: 0; width: 52px; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 12px !important; background: rgba(20, 16, 46, .35) !important; color: #FFF6E0 !important; font-size: 40px !important; font-weight: 800; box-shadow: none !important; }
 .ned-rstep.prev { left: 0; border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
 .ned-rstep.next { right: 0; border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
@@ -132,3 +133,43 @@ svg.nm[data-detail] .nm-tag { font-size: 18px; stroke-width: 5px; }
 .ned-sheetcard .nm-l.route { stroke: #FFF6E0; stroke-width: 14; stroke-linecap: round; opacity: 1; }
 svg.nm[data-detail] .nm-l.casing { stroke-width: 14; }
 svg.nm[data-detail] .nm-l.route { stroke-width: 7; }
+
+/* After Klaus's second game (E-127). */
+/* One finger drags a window's map and the detail of the Build map, never the page under it. */
+.ned-sheetcard svg.nm, .ned-mapcard svg.nm[data-detail] { touch-action: none; }
+.ned-sheetcard svg.nm[data-detail], .ned-mapcard svg.nm[data-detail] { cursor: grab; }
+@media (prefers-reduced-motion: reduce) { .nm-l.pick { animation: none; stroke-width: 16; } }
+/* Faces and names are buttons that open the passenger's card. */
+.ned .ned-face { width: 40px; height: 40px; min-height: 40px; padding: 0; border: 2px solid var(--ink); border-radius: 50%; flex: none; cursor: pointer; }
+.ned .ned-whobtn { min-height: 40px; padding: 0 4px; border: 0; border-radius: 10px; background: transparent; text-align: left; cursor: pointer; }
+.ned .ned-sp.ned-whobtn { flex: 1; min-width: 0; font-size: 16px; color: var(--soft); text-decoration: underline dotted; text-underline-offset: 3px; }
+.ned .ned-title.ned-whobtn { flex: 1; font-size: 20px; font-weight: 800; color: var(--ink); }
+.ned-whorow { gap: 10px; flex-wrap: nowrap; }
+/* The Spaceport's passengers on the Recruit screen, like your own. */
+.ned-portcard .ned-take { width: 100%; min-height: 48px; font-weight: 800; }
+.ned-portcard.picked .ned-take { background: #C6F5E8; }
+/* The passenger's card. */
+.ned-info { position: fixed; inset: 0; z-index: 30; background: rgba(20, 16, 46, .75); padding: 12px; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; }
+.ned-infocard { display: flex; flex-direction: column; gap: 8px; }
+.ned-portrait { align-self: center; width: min(220px, 70vw); aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 4px solid var(--ink); background: var(--c); }
+.ned-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; background: #FFF6E0; }
+.ned-looks, .ned-manner { margin: 0; }
+.ned-manner { font-style: italic; color: var(--soft); }
+.ned-wish { background: #E2D6FF; border-radius: 14px; padding: 8px 10px; }
+.ned-wishtext { margin-top: 4px; }
+.ned-kind { width: 1.5em; height: 1.5em; vertical-align: -0.4em; }
+.ned-kinds { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-weight: 700; }
+.ned-kinds b { width: 100%; }
+.ned-sights { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ned-sights li { display: flex; align-items: center; gap: 8px; }
+.ned-sightpic { width: 44px; height: 44px; object-fit: contain; flex: none; }
+/* A passenger card on a small phone (E-127): who and the fare across the top, the mini-map beside the trip, the rest across. */
+.ned-pass { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 12px; row-gap: 4px; align-items: start; }
+.ned-pass .ned-pbody { display: contents; }
+.ned-pass .ned-whorow { grid-column: 1 / -1; grid-row: 1; }
+.ned-pass .ned-mini { grid-column: 1; grid-row: 2; }
+.ned-pass .ned-trip { grid-column: 2; grid-row: 2; align-self: center; }
+.ned-pass .ned-trait, .ned-pass .ned-status, .ned-pass .ned-pbody > .ned-row:not(.ned-whorow), .ned-pass .ned-take { grid-column: 1 / -1; }
+.ned .ned-sp.ned-whobtn { white-space: normal; line-height: 1.15; font-size: 18px; font-weight: 700; color: var(--ink); }
+.ned-portrait { width: min(180px, 55vw); }
+.ned svg.nm { -webkit-user-select: none; user-select: none; }

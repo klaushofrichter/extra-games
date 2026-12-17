@@ -175,6 +175,70 @@ export function graphOf(id: string): Graph {
 }
 
 /** The wormhole's lane id during its round: one past the map's lanes. */
+/** Fewest lanes between every two stars on the whole map (BFS over the lanes, any length). */
+const hopsOf = new Map<Graph, number[][]>();
+export function hops(g: Graph): number[][] {
+  const hit = hopsOf.get(g);
+  if (hit) return hit;
+  const out = Array.from({ length: g.n }, (_, s) => {
+    const d = new Array(g.n).fill(Infinity);
+    d[s] = 0;
+    const q = [s];
+    for (let i = 0; i < q.length; i++) for (const [, o] of g.adj[q[i]]) if (d[o] === Infinity) (d[o] = d[q[i]] + 1), q.push(o);
+    return d;
+  });
+  hopsOf.set(g, out);
+  return out;
+}
+/** A path from `from` to `to` (fewest lanes) that avoids the stars `blocked` says, or null. */
+function pathAvoiding(g: Graph, from: number, to: number, blocked: (s: number) => boolean): number[] | null {
+  const prev = new Array(g.n).fill(-1);
+  const seen = new Array(g.n).fill(false);
+  seen[from] = true;
+  const q = [from];
+  for (let i = 0; i < q.length; i++) {
+    const at = q[i];
+    if (at === to) break;
+    for (const [, o] of g.adj[at]) if (!seen[o] && (o === to || !blocked(o))) (seen[o] = true), (prev[o] = at), q.push(o);
+  }
+  if (!seen[to]) return null;
+  const p = [to];
+  while (p[0] !== from) p.unshift(prev[p[0]]);
+  return p;
+}
+/** A simple path from `from` to `to` through the lane `x`–`y` (in that direction), or false. */
+function through(g: Graph, from: number, to: number, x: number, y: number): boolean {
+  if (x === to || y === from) return false;
+  const p1 = x === from ? [from] : pathAvoiding(g, from, x, (s) => s === to || s === y);
+  if (!p1) return false;
+  const used = new Set(p1);
+  if (used.has(y)) return false;
+  return y === to || !!pathAvoiding(g, y, to, (s) => used.has(s));
+}
+/**
+ * Can a passenger of this trait between these stars meet its wish on the whole map (Klaus, E-127)? A wish that is a
+ * condition (in a hurry: at most 3 lanes) or a bonus (a sight, a hyperlane, a star of a kind, no Ember star on the way)
+ * must be reachable with lanes the map has; the deal gives such a passenger only trips where it is.
+ */
+export function wishPossible(g: Graph, tr: Trait, from: number, to: number): boolean {
+  switch (tr.t) {
+    case "hurry":
+      return hops(g)[from][to] <= tr.max;
+    case "avoids":
+      return !!pathAvoiding(g, from, to, (s) => g.map.stars[s].c === tr.kind);
+    case "loves":
+      if (g.map.stars[from].c === tr.kind || g.map.stars[to].c === tr.kind) return true;
+      return g.map.stars.some((st, v) => st.c === tr.kind && g.adj[v].some(([, o]) => through(g, from, to, o, v)));
+    case "sight":
+      if (g.sight[from] || g.sight[to]) return true;
+      return g.sight.some((on, v) => on && g.adj[v].some(([, o]) => through(g, from, to, o, v)));
+    case "thrill":
+      return g.lanes.some(([a, b, len]) => len === 3 && (through(g, from, to, a, b) || through(g, from, to, b, a)));
+    default:
+      return true;
+  }
+}
+
 export const wormId = (g: Graph) => g.lanes.length;
 export const laneEnds = (g: Graph, ev: Ev, id: number): [number, number, number] => (id === wormId(g) ? [ev.a!, ev.b!, 1] : g.lanes[id]);
 
