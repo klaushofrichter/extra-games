@@ -1,7 +1,7 @@
 {
   "id": "nebula-express",
   "name": "Nebula Express",
-  "version": "2026.12.17.1",
+  "version": "2026.12.17.2",
   "sdk": "^0.1",
   "description": "Run a passenger liner in a cheerful galaxy, for 2 to 8 players. Every round everyone chooses an order on their phone at the same time: build lanes, fly alien passengers, recruit more, or refit the ship. Others fly your lanes for a toll. Most Smiles wins.",
   "players": { "min": 2, "max": 8 },
@@ -26,6 +26,7 @@
         "spiral": "41 stars on two long arms round a bright core. Best for 5 to 8."
       },
       "pictures": {
+        "auto": { "image": "assets/maps/auto.svg", "detail": "Pocket Cluster 2–3 · Donut Ring 4–6 · Pinwheel Spiral 7–8" },
         "pocket": { "image": "assets/maps/pocket.svg", "detail": "22 stars · 42 lanes · best for 2–4" },
         "ring": { "image": "assets/maps/ring.svg", "detail": "32 stars · 53 lanes · best for 3–6" },
         "spiral": { "image": "assets/maps/spiral.svg", "detail": "41 stars · 83 lanes · best for 5–8" }

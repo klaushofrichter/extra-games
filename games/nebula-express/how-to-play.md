@@ -44,13 +44,17 @@ You start at your **home star**, near your seat, with 8 credits (¢) and three p
 
 ## Passengers
 
-Every passenger is an alien with a wish: a group needs two cabins and pays double; some are in a hurry (3 lanes at most), love a kind of star (+1 for each on the route), avoid Ember stars, want to pass a sight, fly only on your own lanes, want a hyperlane, hate tolls, or tip well. Longer trips pay more fare.
+Every passenger is an alien with a wish: a group needs two cabins and pays double; some are in a hurry (3 lanes at most), love a kind of star (+1 for each on the route), avoid Ember stars, want to pass a sight, fly only on your own lanes, want a hyperlane, hate tolls, or tip well. Longer trips pay more fare. Every wish can be met on the map: a passenger in a hurry always has a trip of 3 lanes or fewer.
+
+**Who they are:** tap a passenger's face or name on your phone for its card: its portrait, who it is, and its wish explained, with the star kinds (Ice, Sun, Ember, Garden) and the sights (places to visit at a star, a picture on the board and a pink flag on your phone's map).
+
+**No route yet?** A route may use anyone's claimed lanes (you pay their tolls), but it must start or end at a star you serve: your home, or an end of one of your lanes. Your phone says which is missing.
 
 **Finding stars:** tap any star's name on your phone to see it on your phone's own map. Nobody else sees that. If you want the table to see it, tap **Point at it on the board**: it pulses on the board in your colour.
 
-**A passenger's trip:** tap a passenger on your phone to see its trip on your map, the **start** in mint and the **end** in pink. **Point at start and end on the board** shows both to the table. If the passenger has several routes, swipe the map or tap its left or right side to see the next one (*Route 2 of 3*); **Fly this route** chooses the one shown.
+**A passenger's trip:** tap a passenger on your phone to see its trip on your map, the **start** in mint and the **end** in pink. **Point at start and end on the board** shows both to the table, with the route your phone shows (and a soft hiss on the board). On **Recruit** the Spaceport's passengers show the same: their trip, and the routes you could fly them on. On the board, a tap on a Spaceport passenger shows its start and end for 2 seconds. If the passenger has several routes, swipe the map or tap its left or right side to see the next one (*Route 2 of 3*); **Fly this route** chooses the one shown.
 
-**A closer look:** double tap a big map on your phone to see the part around that spot, with every star named; a tap brings the whole map back.
+**A closer look:** double tap a big map on your phone to see the part around that spot, with every star named; drag it with one finger to look around; a tap brings the whole map back.
 
 ## Space events (*if enabled in the game settings*)
 

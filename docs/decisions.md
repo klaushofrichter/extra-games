@@ -2845,3 +2845,87 @@ Records are history: an older record is not edited when a newer one changes it. 
     passenger has several routes and steps through them (sides, a swipe, wrapping, Fly this route kept). Its play
     helper also goes back to the tiles after a lock the rules refused (a route's tolls above the credits), which could
     leave a phone on its order and the game waiting.
+- **E-127 · 2026-12-17 · Klaus** — **Nebula Express after Klaus's second game.** Klaus played again (on a test table)
+  and asked, among others: the star map setting "shows an empty icon when not selecting one"; on the board "the outer
+  galaxy swirl should be dimmed. It makes the names and stars less visible", it should "rotate, but 1/3 of the speed of
+  the middle", "the middle should also rotate slower, like 1/2 speed", "the blue overall background more dark. Not
+  fully black, but a dark blue", "the inner and outer galaxies should also be darker"; "when tapping 'Point at start
+  and end on the board' we want a subtle sound effect, perhaps a low frequency hiss"; "just like in Copper Pipes, when
+  there is an enlarged map, I would like to do a one finger drag on the map to change the view. Currently that drag
+  scrolls the page underneath the window. That should not happen"; "just for fun, without game benefit, when clicking
+  the traveler on the passenger list, a window should show that passenger … with picture and name, and character",
+  also from the route detail, explaining the preferences ("what a 'sight' is", "how does an 'ice star' look"); the
+  Build list's gaps "we want the thinner gap"; the lanes picked on the Build map "should pulse … in the player color,
+  not yellow"; on Recruit "see where the prospective passengers come from and where they go, similar to the already
+  recruited passengers", with the passenger card; more room between a Recruit card's portrait and its text; a tap on
+  the board's Spaceport passenger highlights its start and end "for 2 seconds" with "a gong like an airport
+  announcement sound. Not too loud"; pointing at a trip "should instead briefly highlight the route that is shown on the
+  phone"; the plates nearer the edges ("reduce the gap by 50%") and the side panels with them, the map unchanged for now
+  ("eventually, we want to maximize the size of the map on the board"); and two questions: why all his passengers said
+  "no route yet" ("That route has none of my lanes, is that a hindrance?"), and "one of the passengers is 'in a hurry,
+  at most 3 lanes', but there is no three-lane possibility … should we check that there is no impossible bonus
+  condition?" *Implementation (Claude):*
+  - *Star map picture:* *Suited to the players* has a picture too (`assets/maps/auto.svg`, the three maps as a fan of
+    cards, written by `scripts/nebula-maps.ts` with the others), and its detail names which map goes with how many
+    players. A test checks that every value of a picture choice has a picture.
+  - *The sky:* the map's background is drawn in the board's SVG under a dark blue veil (#070c2e at 50 %); the Donut
+    Ring's outer swirl (a disc of 262 px of the background picture) is drawn again on top, at half brightness, and turns
+    once in 240 s; the black hole in the middle turns once in 80 s (was 40 s) at 72 % brightness; the clusters' nebulae
+    at 26 % opacity and 70 % brightness (were 38 % and full). Reduced motion: nothing turns.
+  - *Sounds:* a point from a phone plays a soft low hiss on the board (a synthesised filtered noise, 520 → 140 Hz,
+    gain 0.3); a tap on a Spaceport passenger a two-tone airport chime (784 and 622 Hz bells, gain 0.22, below every
+    cue of a round).
+  - *Dragging the detail:* in the detail of every big map one finger drags the map about (kept inside the whole map),
+    as Copper Pipes' (E-094): a finger that moves 10 px is a drag, never a tap, so the detail stays. While a window (a
+    map, a passenger's card) is open, the page under it does not scroll: its scrolling ancestors are held, the window
+    keeps its own scrolling (`overscroll-behavior: contain`) and its map takes the finger (`touch-action: none`). On
+    the trip's whole map a sideways swipe still steps through the routes. A tap beside a window closes it.
+  - *A passenger's card:* every passenger's face and name (on the passenger list, the Fly and Recruit screens, the trip
+    window) is a button that opens its card: a large portrait, what it looks like and its manner (the design's cast,
+    `SPECIES_ABOUT` in `assets/shared.js`), its wish in plain words (in a hurry: only routes of at most 3 lanes; loves
+    a kind: +1 per star of that kind on the route, start and end included; avoids Ember: no Ember star between start
+    and end; sightseer: what a sight is, the board's picture and the phone map's new pink flag, and the sights of this
+    map by their stars; thrill-seeker: a hyperlane is a lane of length 3, marked 3 on the board; shy; penny-pincher:
+    no other company's lane; big tipper; group; easygoing), and the four star kinds with their icons.
+  - *Build:* the list's rows 4 px apart, and 4 px from the map's card and the sum (the map's card had none, the rows 8);
+    the lanes picked pulse in the player's colour. The cost line was right: the two lanes in Klaus's picture were
+    offered, not picked.
+  - *Recruit:* the Spaceport's passengers are cards like your own: a mini-map, face, name, fare, trip, wish, and
+    whether you could fly them now (the seat's view gives the Spaceport's passengers their routes for this company,
+    `bestRoutes`, as for the hand; the board's view does not), with a Take button; a tap opens the trip window (start
+    and end, routes, Take, Point). A passenger card puts face, name and fare across the top, the mini-map beside the
+    trip, and the rest across, so nothing overlaps on a 320 px phone.
+  - *The Spaceport on the board:* a tap on a passenger there rings its start and end (from/to labels, a dotted line) and
+    marks its card for 2 s, with the chime. Only that board shows it; nothing is sent (no intent).
+  - *Pointing at a trip with its route:* the phone sends the route it shows with `point` (`lanes`); the rules check it
+    is a path of the map's lanes (or this round's wormhole) from the start to the end, no star twice, at most 60 lanes,
+    else refuse it ("No such route", the state unchanged; tested). The board draws the route in the player's colour,
+    glowing; the dotted straight line stays for a trip without a route.
+  - *Plates and panels:* the board draws the plates 71 px from their edge (the platform's places are 92 px: half the gap
+    between a plate and its edge), through `platePositions` in `assets/shared.js` given to the kit's `seatPlates`, and
+    the side panels move out with them (left 205 → 158 px, right 1495 → 1542 px). The board's layout test checks every
+    seat layout with these places (badges included, 6 px apart, plates on the surface). The order tokens at the reveal
+    now sit on the plates' places and turn with the plate (they were drawn unturned, on the map's scaled places). The
+    map is unchanged.
+  - *"No route yet" (answer):* a route may use any company's lanes, paying their tolls; it is not a hindrance to have
+    none of your own on it. But it must start or end at a star the company serves: its home or an end of one of its
+    lanes (the design's rule, `judgeTrip`; a test now shows a route found over another company's lanes only). Early in a
+    game only the home star is served, so most passengers have no route. The phone now says why: "neither end is a
+    star you serve" (with the rule), "no claimed lanes join it", or for the shy and the hurried their limit.
+  - *Impossible wishes (answer):* yes, there were. *In a hurry* is a condition (a route of more than 3 lanes is
+    refused), and the deal drew trips by length only: on the Pinwheel Spiral 512 of the 532 longest trips (6–8) need
+    more than 3 lanes, so such a passenger could only be flown through a wormhole. The deal now gives each species only
+    trips where its wish can be met on the whole map (`wishPossible` in `engine/core.ts`): in a hurry at most 3 lanes
+    apart; avoids Ember: a way round Ember stars; loves a kind: a simple route through a star of that kind (or an end of
+    it); sightseer: through a sight; thrill-seeker: through a hyperlane. A length band without such a trip gives way to
+    the nearest shorter one. Still from `ctx.random()` only. A test deals every map six times and checks every card.
+    The characters study again (7,920 games, `docs/nebula-express-ai.md`): every cell 75–127 % of par (before 78–121 %),
+    inside the 75–130 % target; no problem in any game.
+  - *Game length:* the labels and the rules agree (Short 10, Standard 14, Long 18; a test checks both). The board's
+    "Round 1 of 10" means that game was started as Short: the table starts a game with the settings the last one of
+    that game used (games-service, "the next game begins with what the last one used"), so a game chosen after a Short
+    one is Short unless changed; worth a look on the platform's side if the window showed Standard.
+  - *Checks:* the browser check adds the drag (the detail moves and stays, the page under the window does not scroll),
+    the passenger's card, the Recruit cards (a mini-map each, Take, their trip window), the picked lane's colour, even
+    gaps in the Build list, the Spaceport tap on the board (rings, then gone after 2 s), and at eight players the route
+    drawn on the board when a trip with a route is pointed at.
