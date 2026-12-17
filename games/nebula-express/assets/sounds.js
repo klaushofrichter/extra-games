@@ -6,7 +6,9 @@
 import { audio, ping, playSound } from "/shared/board-kit.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 
-/** One table of gains (design section 8): the end and the comet loudest, everything in a round well below them. */
+/** One table of gains (design section 8; E-123): the end and the comet loudest, everything in a round well below them.
+ * The files are all about -18 LUFS (reveal, recruit and nebula are quieter recordings, -21.5 to -22.8 LUFS, so their
+ * gains are a little higher to sit with the rest); measured with ffmpeg ebur128, as Copper Pipes' (E-105). */
 export const GAINS = {
   end: 0.7,
   comet: 0.6,
@@ -15,13 +17,13 @@ export const GAINS = {
   launch: 0.45,
   dock: 0.4,
   build: 0.35,
-  reveal: 0.35,
+  reveal: 0.45,
   bell: 0.35,
   toll: 0.3,
   module: 0.3,
-  recruit: 0.3,
+  recruit: 0.38,
   voice: 0.3,
-  nebula: 0.25,
+  nebula: 0.32,
   round: 0.25,
   flight: 0.2,
   ready: 0.15,
@@ -135,3 +137,25 @@ export function voice(info, species, n = 0) {
     }
   });
 }
+
+/** The engine's hum under a flight: the flight recording looped (it is steady from start to end), fading in and out. */
+export function hum(info, ms) {
+  playSound(info, "flight", (ac, t, out) => {
+    const buf = buffers.get("flight");
+    const secs = Math.max(0.3, ms / 1000);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(GAINS.flight, t + 0.15);
+    g.gain.setValueAtTime(GAINS.flight, t + secs - 0.25);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + secs);
+    g.connect(out);
+    if (!buf) return STAND_IN.flight(ac, t, g);
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(g);
+    src.start(t);
+    src.stop(t + secs + 0.05);
+  });
+}
+

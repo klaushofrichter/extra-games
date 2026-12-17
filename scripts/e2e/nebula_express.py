@@ -39,13 +39,36 @@ T = TableCheck(BASE, KEY, OUT, "nebula-express", layout_check(".ned .ned-card", 
 a, shot, check, phone, problems = T.a, T.shot, T.check, T.phone, T.problems
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
 SHOTS = os.environ.get("NEBULA_SHOTS")
+PREFIX = os.environ.get("NEBULA_SHOTS_PREFIX", "nebula-")
 
 
 def keep(page, name):
     shot(page, name)
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True)
-        shutil.copy(os.path.join(OUT, f"nebula-express-{name}.png"), os.path.join(SHOTS, f"nebula-p1-{name}.png"))
+        shutil.copy(os.path.join(OUT, f"nebula-express-{name}.png"), os.path.join(SHOTS, f"{PREFIX}{name}.png"))
+
+
+def rules_sheet(d):
+    """The rules on the smallest phone (games-service D-099): title, the six settings, both pictures (the cover and the
+    drawn one) loaded; as Copper Pipes' check for rules with two pictures."""
+    if d.locator("#tab-table").count():
+        d.locator("#tab-table").click()
+    d.locator("[data-rules]").click()
+    d.locator(".rules-modal .md h2, .rules-modal .md h3").first.wait_for()
+    assert "Nebula Express" in d.inner_text(".rules-modal .rules-head h2")
+    assert d.locator(".rules-settings tr").count() == 6, "the 6 settings at this table"
+    imgs = d.locator(".rules-modal .md img")
+    assert imgs.count() == 2, f"{imgs.count()} pictures in the rules"
+    for i in range(2):
+        img = imgs.nth(i)
+        img.scroll_into_view_if_needed()
+        wait(lambda: img.evaluate("i => i.complete && i.naturalWidth > 0"), 10, f"rules picture {i + 1}")
+        shot(d, f"rules-picture-{i + 1}")
+    d.locator(".rules-modal .rules-close").click()
+    d.wait_for_selector(".rules-modal", state="detached")
+    if d.locator("#tab-game").count():
+        d.locator("#tab-game").click()
 
 
 def play_round(d):
@@ -115,7 +138,7 @@ def main():
                 check(d, f"{d.label} choosing")
             keep(decks[0], "phone-choose")
             keep(board, "board-start")
-            T.rules_sheet(decks[1], "Nebula Express", 6)
+            rules_sheet(decks[1])
 
             # Finding a star: the phone's own map, private; then pointing at it on the board.
             k = decks[0]
@@ -163,7 +186,11 @@ def main():
             else:
                 play_round(j)
             play_round(k)
-            # The round is revealed and carried out.
+            # The round is revealed and carried out, as it happens: order tokens at the plates, then beams and liners.
+            wait(lambda: board.locator(".ne-token").count() >= 4, 20, "the order tokens at the reveal")
+            keep(board, "board-reveal")
+            wait(lambda: board.locator(".ne-beam, .ne-liner").count() >= 1, 30, "a beam or a liner on the board")
+            keep(board, "board-anim")
             wait(lambda: board.locator(".ne-badge.order").count() == 4 or board.locator(".ne-left h2").inner_text().startswith("Round 2"), 20, "the reveal")
             keep(board, "board-dispatch")
             keep(k, "phone-result")
@@ -200,10 +227,56 @@ def main():
             browser.close()
     finally:
         proc.terminate()
+    eight()
     if errors or problems:
         print("BROWSER ERRORS:\n  " + "\n  ".join(errors) if errors else "", "\nLAYOUT PROBLEMS:\n  " + "\n  ".join(problems) if problems else "")
         sys.exit(1)
     print("nebula express: ok")
+
+
+def eight():
+    """Eight seats (one phone and seven AI players) on the Pinwheel Spiral: the board in all four facings while the
+    game runs, a liner in flight, and the phone at its smallest size."""
+    port = PORT + 1
+    base = f"http://127.0.0.1:{port}"
+    t8 = TableCheck(base, KEY, OUT, "nebula-express-8", layout_check(".ned .ned-card", skip_svg_parts=True))
+    proc = start_table(port, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="150", PUBLIC_URL=base, SHOW_TEST_GAMES="1")
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(**({"executable_path": CHROMIUM} if CHROMIUM else {}))
+            board = browser.new_context(viewport={"width": 1920, "height": 1080}).new_page()
+            watch(board, "board 8")
+            board.goto(base + "/board/")
+            board.wait_for_selector("button.tile")
+            t8.a("POST", "/layout", {"seats": 8})
+            d = t8.phone(browser, "Klaus", 320, 568)
+            for _ in range(7):
+                t8.a("POST", "/ai", {})
+            t8.start_game(board, "nebula-express", [d], {"length": "short", "map": "spiral"})
+            d.wait_for_selector(".ned-tile")
+            board.wait_for_selector(".ne-root .kit-plate")
+            assert board.locator(".ne-root .kit-plate").count() == 8, "eight plates"
+            assert board.locator(".ne-star").count() == 41, "the Pinwheel Spiral's 41 stars"
+            t8.check(d, "Klaus at 8")
+            def shot8(name):
+                t8.shot(board, name)
+                if SHOTS:
+                    shutil.copy(os.path.join(OUT, f"nebula-express-8-{name}.png"), os.path.join(SHOTS, f"{PREFIX}8-{name}.png"))
+            shot8("board-start")
+            play_round(d)
+            wait(lambda: board.locator(".ne-liner, .ne-beam").count() >= 1, 60, "a beam or liner at eight players")
+            shot8("board-anim")
+            for edge, deg in (("east", -90), ("north", 180), ("west", 90), ("south", 0)):
+                t8.a("POST", "/face", {"edge": edge})
+                wait(lambda: board.locator(".ne-root").get_attribute("data-facing") == str(deg), 10, f"facing {edge}")
+                time.sleep(0.6)
+                shot8(f"board-facing-{edge}")
+                play_round(d)
+            t8.check(d, "Klaus at 8, later")
+            problems.extend(t8.problems)
+            browser.close()
+    finally:
+        proc.terminate()
 
 
 if __name__ == "__main__":
