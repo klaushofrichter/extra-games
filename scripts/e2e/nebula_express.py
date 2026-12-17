@@ -106,7 +106,11 @@ def zoom_check(d, sel, name, at=None):
     assert d.locator(sel + " .nm-n").count() > named, f"{name}: the detail names every star"
     keep(d, f"phone-zoom-{name}")
     time.sleep(0.4)  # not a double tap with the last one
+    # A single tap in the detail only selects (E-129): the detail stays; a double tap zooms back out.
     d.locator(sel).click(position={"x": 60, "y": 60})
+    time.sleep(0.5)
+    assert d.locator(sel + "[data-detail]").count() == 1, f"{name}: a single tap zoomed out"
+    d.locator(sel).dblclick(position={"x": 60, "y": 60})
     d.wait_for_selector(sel + ":not([data-detail])")
     time.sleep(0.6)
     back = [float(x) for x in d.locator(sel).get_attribute("viewBox").split()]
@@ -137,7 +141,7 @@ def drag_check(d, sel, name):
         assert now == scroll, f"{name}: the page scrolled under the window ({scroll} → {now})"
     keep(d, f"phone-drag-{name}")
     time.sleep(0.4)
-    d.locator(sel).click(position={"x": 60, "y": 60})
+    d.locator(sel).dblclick(position={"x": 60, "y": 60})
     d.wait_for_selector(sel + ":not([data-detail])")
     time.sleep(0.6)
 
@@ -344,7 +348,12 @@ def main():
 
             # Finding a star: the phone's own map, private; then pointing at it on the board.
             k = decks[0]
-            k.locator(".ned-pass .ned-star").first.click()
+            # A passenger's trip is one chip, "A → B", never broken over two lines (E-129); it opens the trip window.
+            chip = k.locator(".ned-main .ned-pass .ned-pair").first
+            assert "→" in chip.inner_text() and chip.evaluate("e => e.getClientRects().length") == 1, "one chip, one line"
+            chip.click()
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
+            k.locator(".ned-sheet .ned-legend .ned-star").first.click()
             k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse")
             keep(k, "phone-star")
             # The detail of the star's map: a double tap, and a tap back (E-126).
@@ -365,6 +374,17 @@ def main():
             k.locator(".ned-close").click()
             # A tap on a passenger card: its trip, START and END told apart; pointing shows both on the board (E-126).
             time.sleep(3.2)  # pointing again only after 3 s
+            # Scrolled down to the last passenger, a window opened and closed keeps the page where it was (E-129).
+            last = k.locator(".ned-main .ned-pass .ned-trait").last
+            last.scroll_into_view_if_needed()
+            where = lambda: k.evaluate("() => [...document.querySelectorAll('*'), document.scrollingElement].map(e => e.scrollTop).reduce((a, b) => a + b, 0)")
+            before = where()
+            assert before > 0, "the page scrolled down"
+            last.click()
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
+            k.locator(".ned-close").click()
+            time.sleep(0.3)
+            assert where() == before, f"closing the window scrolled the page ({before} → {where()})"
             k.locator(".ned-main .ned-pass .ned-trait").first.click()
             k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
             assert k.locator(".ned-sheet .nm-tag.end").count() == 1 and k.locator(".ned-sheet .nm-pulse.start").count() == 1 and k.locator(".ned-sheet .nm-pulse.end").count() == 1, "start and end told apart"

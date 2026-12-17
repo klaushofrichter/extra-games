@@ -61,7 +61,7 @@ There are 45 passengers, and the same one is never in play twice at once (in two
 
 **A passenger's trip:** tap a passenger on your phone to see its trip on your map, the **start** in mint and the **end** in pink. In a passenger's window, swipe below the map (or use the arrows) for the next passenger of the list, wrapping round. **Point at start and end on the board** shows both to the table, with the route your phone shows (and a soft hiss on the board). On **Recruit** the Spaceport's passengers show the same: their trip, and the routes you could fly them on. On the board, a tap on a Spaceport passenger shows its start and end for 2 seconds. If the passenger has several routes, swipe the map or tap its left or right side to see the next one (*Route 2 of 3*); **Fly this route** chooses the one shown.
 
-**A closer look:** double tap a big map on your phone to see the part around that spot, with every star named; drag it with one finger to look around; a tap brings the whole map back.
+**A closer look:** double tap a big map on your phone to see the part around that spot, with every star named; drag it with one finger to look around; double tap again for the whole map. A single tap only picks (a star on the Build map shows its lanes). Two stars named together, such as a comet's lane or a passenger's trip, are one button: it shows both.
 
 ## Space events (*if enabled in the game settings*)
 

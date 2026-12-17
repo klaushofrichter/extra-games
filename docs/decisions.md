@@ -3042,3 +3042,24 @@ Records are history: an older record is not edited when a newer one changes it. 
     was retuned.
   - *Checks:* tests for never two at once, the perks, sending back, the round-2 rule; the browser check sends a
     passenger back and undoes it, and sends one back to recruit when booked out.
+- **E-130 · 2026-12-17 · Klaus** — **Nebula Express after Klaus's fourth game: the phone.** Klaus: two stars named
+  together broke over two lines ("Comet! Deneb / Rigel"); "remove the words 'just for fun: who travels with you'";
+  "When I scroll down on the phone and tap a passenger, the passenger window shows up. When closing that window, the
+  screen is scrolled up to the top. I would like to NOT scroll"; "the star 'moss' at the bottom is clipped"; and "the
+  single tap is 'overbooked': it goes back to the full view, and selects the star to filter for lanes from that star …
+  double-tap for change of scale of maps, either larger or smaller." On the phone's round lines, "claimed Bluebell and
+  Dubhe": tapping either should highlight both. *Implementation (Claude):*
+  - *Pair chips:* two stars named together are one chip that never breaks: "Deneb – Rigel" for an event's lane (the
+    comet), "Sirius ↔ Vega" for the wormhole, "Mirfak → Regulus" for a passenger's trip, and every lane in the phone's
+    round lines ("Claimed Bluebell – Dubhe"). A tap shows both stars on the phone's map (an event's lane drawn too); on
+    a passenger card the trip chip opens the passenger's trip window.
+  - *Passenger card:* "Just for fun: who travels with you" is gone.
+  - *Closing a window* gives the page back where it was: the scroll position of every scrolling ancestor held while the
+    window is open is put back when it closes (some browsers reset it when `overflow` changes).
+  - *Margins:* the whole map's view on the phone has a margin round the stars (about 40 map units on every side), and
+    the detail is kept inside it, so no star or name at the edge is cut off.
+  - *Double tap for scale, both ways:* a double tap zooms a big map in, and a double tap zooms it back out; a single tap
+    in the detail only selects (a star in the Build map filters its lanes) and keeps the detail. The hints say "Double
+    tap to zoom in or out". Copper Pipes keeps its own single tap back (E-109).
+  - *Checks:* the browser check finds a trip chip on one line, zooms out only with a double tap (a single tap keeps the
+    detail), scrolls to the last passenger and finds the page there again after closing its window.
