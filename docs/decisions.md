@@ -2801,3 +2801,7 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Checks:* the browser check plays a 4-player game (two phones, one at 320 × 568, two AI players) with screenshots
     of the reveal and a flight, and an 8-player table (one phone, seven AI players) on the Pinwheel Spiral with the
     board in all four facings and a flight; both rules pictures load; no console error.
+- **E-124 · 2026-12-17 · Claude** — **Nebula Express shows in the lobby.** Klaus wants to play the game himself on his
+  table in the morning (E-123). `test: true` hides a game unless the table was started with `SHOW_TEST_GAMES=1`, so
+  the manifest drops it and Nebula Express is listed with the other games. There is no News post until Klaus has
+  played it; tables that update see it as a new game in the lobby.

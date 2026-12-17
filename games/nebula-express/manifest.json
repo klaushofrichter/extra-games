@@ -10,7 +10,6 @@
   "edges": ["north", "south", "east", "west"],
   "dynamicPlayers": false,
   "saveGame": false,
-  "test": true,
   "facing": "any",
   "settings": [
     {
