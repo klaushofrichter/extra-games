@@ -2698,3 +2698,70 @@ Records are history: an older record is not edited when a newer one changes it. 
     orders, deadlocks or replay mismatches; a small start player's edge. The game's own numbers (fares, tolls, module
     costs, events, round counts) are tuned with the same simulations, and the design lists which are expected to
     move.
+
+- **E-122 · 2026-12-17 · Claude** — **Nebula Express, phase 1: the rules, the AI players, the simulations and a plain
+  board and phone**, as the design (E-121) and Klaus's answers say, with the engine, the AI players and the simulations
+  first so that the rules were tuned before the look. Klaus's input during the work, binding: finding stars (below).
+  *Implementation:*
+  - *Rules* (`games/nebula-express/`): `engine/core.ts` (the numbers, the 16 species and their traits, the 8 modules,
+    the events, the map's graph, routes and trips), `engine/game.ts` (setup, orders and their checks, the round's
+    resolution in dispatch order, clashes, tolls, events, the end and final scoring, the views), `rules.ts` (the SDK
+    adapter, 18 awards counting phase 2's, `describe`). Pure functions on plain JSON; randomness only from
+    `ctx.random()` (the deck, the trips dealt from the map, the event targets, the first beacon holder); a refused intent
+    leaves the state as it was (tested). Intents: `lock` (a move), and the quiet intents (D-403) `select` (the whole
+    selection, played when the time runs out), `unlock` (Change, until the last company locks in) and `point`.
+  - *Continuity of play:* no phase waits for the board. When the last company locks in (or the time per round runs
+    out) the rules carry out the round and open the next one in the same step; the board shows the round that was
+    while the phones already choose; its `whenIdle` holds the AI players until it has shown everything.
+  - *Finding stars* (Klaus: players don't know where fantasy stars are): real star names in their real colours mixed
+    with fantasy ones, no two alike, clusters named after a real star in them (`scripts/nebula-maps.ts`, checked by a
+    test); on the phone, private, a mini-map on every passenger and every star name a button that opens the phone's own
+    map with the star pulsing; on the board every name shown and turned to the reader, the event's and the forecast's
+    stars ringed; **Point at *star* on the board** (the quiet intent `point`: the star pulses on the board in the
+    player's colour with their name for 4 s; refused within 3 s of the last; nothing else changes; browsing never
+    points, as the browser check asserts; AI players never point).
+  - *Maps* (`assets/maps.js`, written by `scripts/nebula-maps.ts`, with a picture of each for the setting): Pocket
+    Cluster 22 stars, 3 clusters, 42 lanes; Donut Ring 32, 6, 53; Pinwheel Spiral 41, 9, 83. The draft's Pocket Cluster
+    had 37 lanes: its middle star is now placed before the others, so none sits closer than 82 px.
+  - *Who starts:* drawn by the rules; **the beacon stays with its holder for round 2** and moves one seat a round from
+    round 3. Simulations showed the first holder, who was last in round 2 when claims start to clash, winning 85 % of
+    par at 8 players (3,600 games, 77.5–93.6 %); round 1's place is worth little, as no networks touch yet.
+  - *Hidden until Klaus approves:* the manifest's `test: true` keeps the game out of tables' lobbies (shown with
+    `SHOW_TEST_GAMES=1`); `tests/bundle.test.ts` allows it for this game only (`UNRELEASED`).
+  - *AI players* (`ai/agent.ts`, `ai/characters.ts`): only the seat's view; one evaluator valuing every legal order
+    in Smiles; five characters as weights on it; three levels. Easy: this round only, its first route, ±25 % noise, a
+    fifth of its orders one of its five best, its character half-way back to neutral and no favourite modules. Normal:
+    plans its passengers' trips (what each still needs in lanes, credits and rounds), the lanes' tolls to come (their
+    share of the map's shortest routes) and the clusters they reach. Hard: Normal, plus the risk of losing a lane or a
+    Spaceport passenger to a company earlier in this round's dispatch order (from their networks next to it), the
+    event forecast (a festival next round), tolls that would help the leader, and a look two rounds ahead: its six best
+    orders, each followed by the best orders it allows in the next two rounds, imagined from its own view (median
+    decision 6–41 ms at the table's sizes; Normal under 2 ms). AI players lock in once (no Change); `aiFallback` and
+    the time-out play Normal Tycoon.
+  - *Simulations from the start:* `scripts/nebula-sim.ts` (whole games on games-service's runtime through each seat's
+    view, balanced seating with a stride so that any run of seeds covers all orders, time-outs and Change played,
+    problems that fail the run) and `scripts/nebula-characters.ts` (the studies in parallel jobs, each job its own seeds:
+    jobs that shared seeds let a deal's luck stick to a position in the pool and so to a character, which made an Easy
+    Explorer look 36 % stronger than its identical neighbours). Results and command lines:
+    `docs/nebula-express-ai.md`.
+  - *What tuning moved* (the rules' numbers, fares, costs, tolls, income, modules and events, stayed at the design's
+    starting values: the simulations put tolls at 12–28 % of all credits earned for Normal and Hard tables, inside the
+    target, and the other measures gave no reason): the characters' weights (Tycoon fare 1.3 → 1.35, long 0.8 → 0,
+    lane future 1.0 → 1.2, hubs 0.6 → 1.1, reach 0.6 → 1.0, Lounge only; Tour guide trait 1.7 → 1.2, lane future
+    0.9 → 1.15, hubs 0.6 → 1.1, reach 0.8 → 1.0, Lounge only; Toll baron hubs 1.9 → 1.3, own lanes 1.2 → 1.1, credit
+    1.3 → 1.2, tolls paid 1.5 → 1.4; Explorer reach 1.9 → 1.5, lane future 1.2 → 1.15, hubs 0.8 → 1.0; Shuttle short
+    trips −0.5 → 0, per delivery 1.2 → 0.4, lane future 1.1 → 1.25, hubs 0.7 → 1.0); a favourite module's liking
+    1.5 → 1.15; Hard's look ahead (one round → two); Easy's blend; the beacon for round 2.
+  - *Tests:* `tests/nebula-express.test.ts` (maps and their files, names, setup by seat name, every refusal leaving the
+    state as it was, Change, clashes, tolls, the time-out, pointing, privacy, seat changes, whole games on every map
+    that replay exactly, the end by lanes), `tests/nebula-express-ai.test.ts` (options, never peeking, nothing once
+    locked in, balanced seating, a short simulation with time-outs and Change, the levels' order), the soak
+    (`npm run soak`), and the browser check `scripts/e2e/nebula_express.py` (shard 2).
+  - *Results* (`docs/nebula-express-ai.md`; 7,920 games for the characters, 5,310 for the levels, 2,880 for the
+    variants, no problem in any): every character 78–121 % of par at every level, map and player count (target
+    75–130 %); best somewhere: Tycoon, Toll baron, Explorer and Tour guide in default cells, the Shuttle with modules
+    off (129 % on the Pocket Cluster, 120 % on the Donut Ring); Normal's half beats Easy's 85–97 % of games and Hard's
+    beats Easy's 90–98 %; Hard's half beats Normal's 60–64 % at 4 players and on the spiral at 8, but **only 55 % on
+    the Pocket Cluster and 58 % on the Donut Ring at 8 players** (target 60 %, open: eight companies on a small map
+    undo most of a plan that Hard imagines from its own view); the first beacon holder 102 % of par at 4 players and
+    110 % at 8 (target 95–110 %); tolls 18–28 % of credits earned at Normal and Hard tables (target 10–30 %).

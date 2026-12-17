@@ -57,6 +57,13 @@ Games here:
   E-094). Scoring or *Last front running*, teams of two partners opposite, shared wins on a tie, a ranking on the board
   at the end, a pressure gauge with a time per turn (E-095), who starts chosen on the board or drawn with a light show (E-098), AI players with four characters at three levels (E-087)
   and a simulation tool to compare them (`npm run sim`, `npm run sim:characters`, E-096).
+- **Nebula Express** (2–8 players, an original game of passenger liners in a cheerful galaxy, E-121, E-122; **in
+  development, hidden from lobbies** with the manifest's `test: true` until Klaus approves it: a table shows it with
+  `SHOW_TEST_GAMES=1`): every round all players choose one order on their phone at the same time (Build lanes, Fly
+  alien passengers, Recruit, Refit the ship), the board reveals them and carries them out one company after another;
+  lanes stay with their owner and others pay a toll to fly them. Three maps, space events, ship modules, AI players with
+  five characters at three levels and a simulation tool to compare and tune them (`npm run sim:nebula`,
+  `npm run sim:nebula-characters`; results in `docs/nebula-express-ai.md`). Design: `docs/nebula-express-design.md`.
 
 ## How a game gets onto a table
 
@@ -189,6 +196,22 @@ Wilson interval against the par of one win in the number of players, average poi
 1 on any. `tests/last-card-ai.test.ts` runs a short version in `npm test` (3,500 games at 2, 3, 4 and 8 players) and
 checks that Hard beats Normal and Normal beats Easy with two players by a clear margin, and that Easy stays far behind
 at the larger tables.
+
+### Nebula Express' simulations
+
+`npm run sim:nebula -- [options]` (`scripts/nebula-sim.ts`, E-122) plays whole games of AI players on games-service's
+runtime through each seat's own view: `--players N` (2 to 8), `--games N`, `--map auto|pocket|ring|spiral`,
+`--length short|standard|long`, `--no-events`, `--no-modules`, `--toll 2`, `--ai LIST` (`level:character`; levels
+`easy`, `normal`, `hard`; characters `tycoon`, `guide`, `baron`, `explorer`, `shuttle`), `--orders` (balanced seating,
+as Copper Pipes' E-118), `--timeouts P` and `--change P` (a share of seats that let the time run out, or take their
+Lock in back and lock in again), `--seed`, `--replay SEED`, `--json FILE`. Per AI player it prints the win rate with its
+95 % interval and % of par, Smiles and where they came from, deliveries, tolls, lanes, clashes, the order mix and the
+time per decision; per game the rounds, how games ended, the first beacon holder's win rate and tolls as a share of
+all credits earned; and every problem (a refused order, an AI that never locks in, a stall, a log that does not
+replay). `npm run sim:nebula-characters -- --study characters|levels …` (`scripts/nebula-characters.ts`) runs it over
+maps, player counts, levels and settings in parallel jobs and prints the tables of `docs/nebula-express-ai.md`.
+`npm run nebula:maps` writes the maps (`scripts/nebula-maps.ts`), `npm run nebula:art` lists the art files present
+(`scripts/nebula-art.ts`); tests keep both current.
 
 ## Playing them locally
 

@@ -277,9 +277,9 @@ each seat. It is a starting point to be tuned by hand and by simulation (section
 
 | Map | Stars | Clusters | Lanes (length 1/2/3) | All lanes cost | Suits | Character |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Pocket Cluster** | 22 | 3 (Sugar Pocket, Fizzy Fields, Pebble Patch) | 37 (19/15/3) | 58¢ | 2–4 | Three tight clusters nudging each other: little room, quick clashes, every lane counts. |
-| **Donut Ring** | 32 | 6 (Cobalt Cove, Bubblegum Reach, Minty Shoals, Tangerine Isles, Lemon Drift, Lavender Loop) | 53 (31/17/5) | 80¢ | 3–6 | Six clusters on a ring around the Big Donut, a candy-coloured black hole; no lane crosses the middle, so the ring's two ways round compete. |
-| **Pinwheel Spiral** | 41 | 9 (Candy Core and four on each arm) | 76 (51/16/9) | 110¢ | 5–8 | Two long arms wound round a bright core: the core is the crossroads where tolls pile up, the arm tips are far-away resorts with long fares. |
+| **Pocket Cluster** | 22 | 3 (Canopus Fringe, Sirius Patch, Capella Isles) | 42 (20/18/4) | 68¢ | 2–4 | Three tight clusters nudging each other: little room, quick clashes, every lane counts. |
+| **Donut Ring** | 32 | 6 (Mintaka Pocket, Kochab Shoals, Shaula Spur, Pollux Pocket, Sirius Shoals, Regulus Spur) | 53 (31/17/5) | 80¢ | 3–6 | Six clusters on a ring around the Big Donut, a candy-coloured black hole; no lane crosses the middle, so the ring's two ways round compete. |
+| **Pinwheel Spiral** | 41 | 9 (Hamal Fringe in the core, four on each arm) | 83 (59/15/9) | 116¢ | 5–8 | Two long arms wound round a bright core: the core is the crossroads where tolls pile up, the arm tips are far-away resorts with long fares. |
 
 How far the lanes last, as an estimate before any simulation: a Build claims about 1.7 lanes, and a company may build
 on about a third of its rounds. In a Standard game that is about 8 lanes per company: 4 players on the Pocket Cluster
@@ -942,3 +942,55 @@ Klaus also asked for the AI part to be expanded: characters and levels tuned by 
 - **A fourth map**: a long *Comet Belt* for 2 players.
 
 Nothing is open that blocks phase 1; the numbers of this document are starting values for the simulations.
+
+## 12. Phase 1: what changed, and finding stars (E-122)
+
+Phase 1 built the rules, the AI players, the simulations and a plain board and phone (decision E-122, results in
+`docs/nebula-express-ai.md`). Where it differs from the sections above, this section counts.
+
+**Finding stars (Klaus).** Players don't know where fantasy stars are, as they would know real places:
+
+- *Names:* the maps mix real star names (Antares, Vega, Sirius, Rigel, Betelgeuse, Polaris, Aldebaran, Deneb,
+  Capella, Spica, Arcturus…) with short fantasy ones, and a real star keeps its real colour where a kind fits it
+  (Antares, Betelgeuse, Aldebaran, Arcturus: Ember; Vega, Rigel, Sirius, Deneb, Spica: Ice; Capella, Polaris, Procyon:
+  Sun; Garden stars are all fantasy). Every cluster is named after a real star in it ("Kochab Shoals"), so a place
+  can be named with its cluster. No two names on a map share their first three letters or differ by fewer than three
+  letters (`scripts/nebula-maps.ts`, checked by a test). The draft names and cluster names of section 4 are replaced.
+- *On the phone, private:* every passenger shows a small map of the whole galaxy with its two stars marked (and its
+  route when one is planned); every star name on the phone (passengers, events, results, lanes) is a button that opens
+  the phone's own map with that star pulsing and its cluster named. Nothing of it is sent to the table.
+- *On the board, public:* every star's name is always shown, turned to the reader; the event's and the forecast's
+  stars are ringed (the forecast's dashed), a Nebula's cluster hazed.
+- *Pointing, by choice:* the phone's map has **Point at *star* on the board**: the star pulses on the board in the
+  player's colour with their name for 4 s. It is the quiet intent `point` (D-403): logged and replayed, it changes
+  nothing but the time of the player's last point, and the rules refuse another within 3 s. Browsing the phone's map
+  never points (the browser check asserts it), and AI players never point.
+
+**Continuity of play.** Section 5's pacing changes: there is no phase in which the rules wait for the board. When the
+last company locks in (or the time runs out) the rules carry out the round and open the next one at once; the board
+shows the round that was (order tokens at every plate, then each company's order: a liner flying each route and
+leaving a trail, coins flying to the lanes' owners, the alien popping out with a chirp and its Smiles, beams for new
+lanes and a fizzle for a lane lost to an earlier company), while the phones already choose. The board's `whenIdle`
+holds the AI players until it has shown everything, so they lock in after the show, as people would. The phone keeps
+the last round's results in a card at the top of the next round's screen.
+
+**Art and sound files.** The board and the phone use these files from `assets/` when they exist, and plain drawn
+stand-ins until then: `bg-<map>.webp`, `nebula-<tint>.webp` (pink, lemon, mint, tangerine, cyan, lavender),
+`star-ice|sun|ember|garden.webp`, `home-station.webp`, `liner-top.webp`, `alien-<species>.webp` (blorbs, zippa,
+glimmerine, rumblebelly, wobble, nana, moxxi, fizzwick, grubbins, kai, quasar, lulu, bonk, zyx, honkettes, squidge),
+`order-fly|build|recruit|refit.webp`, `coin.webp`, and `sounds/<cue>.mp3` for the cues of section 8 (end, comet,
+clash, festival, launch, dock, build, reveal, bell, toll, module, recruit, nebula, round, flight, ready; the aliens'
+voices are always synthesised). `assets/art.js`, written by `npm run nebula:art`, lists the files present, so nothing
+asks for a file that is not there.
+
+**The AI players.** Five characters (Tycoon, Tour guide, Toll baron, Explorer, Shuttle) as weights on one evaluator
+(`ai/characters.ts`), three levels: Easy (this round only, its first route, noise, a slip now and then), Normal (plans
+its passengers' trips: what each still needs in lanes and credits and how many rounds), Hard (Normal, plus the risk of
+losing a lane or a Spaceport passenger to a company earlier in the dispatch order, the event forecast, tolls that
+would help the leader, and a look two rounds ahead: its best six orders, each followed by its best orders in the
+rounds after, imagined from its own view). The tuned weights and the results are in `docs/nebula-express-ai.md`.
+
+**Who starts.** The first beacon holder is drawn by the rules at the start (no pick on the board yet: phase 2). The
+beacon stays with its holder for round 2 and moves one seat a round from round 3: when it moved after round 1, the first
+holder was last in round 2, when claims first clash, and won 85 % of par at 8 players.
+

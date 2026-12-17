@@ -1,0 +1,59 @@
+# Nebula Express
+
+Run a little passenger line in a friendly galaxy: claim space lanes, pick up alien passengers and fly them where they want to go. Most Smiles wins.
+
+![A small star map: two companies' lanes, a passenger's trip from one star to another](assets/how-to-play.svg)
+
+## In short
+
+- Every round everyone chooses one order on their phone at the same time: **Build**, **Fly**, **Recruit** or **Refit**, then taps **Lock in**.
+- When everyone is ready the board shows all orders at once and carries them out one company after another.
+- Lanes you claim stay yours; others may fly them and pay you a toll. Delivered passengers give Smiles.
+
+## Game settings
+
+Some parts of the game are game settings, chosen in the window that chooses the game; this page describes all of them. A part marked *if enabled in the game settings* may not be in the game you are playing.
+
+- **Star map**: *Suited to the players* (Pocket Cluster for 2 or 3, Donut Ring for 4 to 6, Pinwheel Spiral for 7 or 8), or one of the three maps.
+- **Game length**: 10, 14 or 18 rounds.
+- **Time per round**: no limit, or 7 to 120 seconds.
+- **Space events (one each round, announced a round ahead)**.
+- **Ship modules**.
+- **Toll per lane**: 1 or 2 credits.
+
+## Your company
+
+You start at your **home star**, near your seat, with 8 credits (¢) and three passengers on your phone. Nobody else sees your passengers. Your company **serves** your home star and both ends of every lane you own.
+
+## A round
+
+1. **The event** announced last round takes effect; the next one is shown.
+2. **Orders:** everyone chooses one order on their phone and taps **Lock in**. Until the last company has locked in you may tap **Change my order**. With a time limit, a company that has not locked in plays what it last picked, or else Recruit.
+3. **Reveal:** the board shows all orders at once.
+4. **Dispatch:** the orders are carried out one company at a time, starting with the company named first under *Dispatch*; the first place moves one seat every round from round 3 on (the first company also goes first in round 2).
+5. **Income:** every company gets 1¢.
+
+### The orders
+
+- **Build:** claim 1 or 2 free lanes that touch your network, paying their length (1, 2 or 3¢). If an earlier company claimed the same lane this round, you keep your ¢ and get 1¢ more.
+- **Fly:** deliver passengers, as many as your cabins (2). A route uses claimed lanes, anyone's, and starts or ends at a star you serve. Pay each other company 1¢ for each of its lanes you use. You score the passenger's fare, +1 Smile for each of your own lanes on the route, and the passenger's wish if you meet it. Routes are flown on the lanes as they were when the round began.
+- **Recruit:** take 2 passengers, face up from the Spaceport or blind from the deck, and 1¢. You hold at most 5. If an earlier company took the same Spaceport passenger, you get one from the deck.
+- **Refit** (*if enabled in the game settings*): fit one ship module, at most three: Extra cabin, Warp drive, Lounge, Ticket office, Toll pass, Construction drone, Solar sails, Comet shield.
+
+## Passengers
+
+Every passenger is an alien with a wish: a group needs two cabins and pays double; some are in a hurry (3 lanes at most), love a kind of star (+1 for each on the route), avoid Ember stars, want to pass a sight, fly only on your own lanes, want a hyperlane, hate tolls, or tip well. Longer trips pay more fare.
+
+**Finding stars:** tap any star's name on your phone to see it on your phone's own map. Nobody else sees that. If you want the table to see it, tap **Point at it on the board**: it pulses on the board in your colour.
+
+## Space events (*if enabled in the game settings*)
+
+Comet (a lane closed), Nebula (a cluster costs more and its tolls double), Festival (fares to or from a star double), Tourist boom, Subsidy day, Toll holiday, Shipyard sale, Wormhole, Solar flare (no route through Sun stars), Lucky stars, Rush hour. Each is announced a round ahead, and the board highlights the stars it names.
+
+## The end
+
+After the last round, or at the end of the round in which the last lane is claimed: +1 Smile for every 3¢, −1 Smile for every passenger still on your phone, +1 Smile for every cluster you serve. The most Smiles wins; a tie shares the win.
+
+## AI players
+
+AI players have a **character** (Tycoon: long fares; Tour guide: passengers' wishes; Toll baron: lanes others need; Explorer: many clusters; Shuttle: many short trips) and a **level** (Easy, Normal, Hard). They see only what a player in their seat sees.

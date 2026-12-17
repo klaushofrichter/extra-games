@@ -1,0 +1,186 @@
+# Nebula Express: the AI characters and levels compared
+
+The studies that tuned Nebula Express' AI players and checked its rules (decision E-122), run on 17 Dec 2026 with
+`scripts/nebula-characters.ts` on games-service's runtime: AI-only games through the rules and each seat's own view.
+No run had a problem: every order was legal, every game ended, and every game replayed exactly.
+
+1. **Same level, different characters:** Tycoon, Tour guide, Toll baron, Explorer and Shuttle, all at one level, on
+   every map at 4 and 8 players (7,920 games, 17 min 48 s on four cores).
+2. **Levels against each other:** one character at a time, half the table at each of two levels (5,310 games,
+   14 min 20 s).
+3. **Settings variants:** the characters at Normal with a short game, tolls of 2, events off or modules off
+   (2,880 games, 52 s).
+
+## Method
+
+- **Tables.** The default settings (standard length, events and modules on, toll 1, no time limit), on each map.
+- **Seating.** Balanced as for Copper Pipes (E-118): each game seats one of all the distinct orders of its line-up,
+  stepping through them with a stride (1009) coprime to their number, so any run of seeds spreads every character over
+  every seat and neighbour. 4 players hold one of four characters per seat (a fifth sits out in turn: every line-up of
+  four from five is played); 8 players hold the five characters with three of them doubled, in turn.
+- **Each job its own seeds.** Jobs that shared seeds let a deal's luck stick to a position in the pool, and so to a
+  character: an Easy Explorer looked 36 % stronger than identical Easy neighbours. Job *n* starts at seed
+  1 + 100,003 · *n*.
+- **Win rate** counts a shared win as a share (1/k to each of k winners). **% of par**: win rate divided by an even
+  share (25 % at 4 players, 12.5 % at 8). ± is half the 95 % Wilson interval. **Bold**: the interval lies wholly above
+  par (or above 50 % in the levels study); *italic*: wholly below.
+- **Sizes** are for tuning, not for the last decimal: 480 games per 4-player cell and 400 per 8-player cell in study 1
+  (about ±4 and ±2.6 points); 48 and 70 games per pair and character in study 2 (about ±13 and ±11 points per cell,
+  ±5 per map and player count over the five characters).
+
+Reproduce (`--out` keeps every job's result and resumes an interrupted run):
+
+```sh
+npm run sim:nebula-characters -- --study characters --players 4,8 --maps pocket,ring,spiral \
+  --games 4=480,8=400 --jobs 4 --out /tmp/ne-characters
+npm run sim:nebula-characters -- --study levels --players 4,8 --maps pocket,ring,spiral \
+  --games 4=48,8=70 --jobs 4 --out /tmp/ne-levels
+npm run sim:nebula-characters -- --study characters --players 4 --levels normal --games 4=240 \
+  --variant length:short,toll:2,events:off,modules:off --jobs 4 --out /tmp/ne-variants
+npm run sim:nebula -- --players 8 --map spiral --games 50 --ai normal:baron,hard:explorer --timeouts --change
+```
+
+## Study 1: same level, different characters
+
+% of par, in the order Tycoon / Tour guide / Toll baron / Explorer / Shuttle. Target: every character 75–130 %.
+
+| Map | Players | Easy | Normal | Hard |
+| --- | --- | --- | --- | --- |
+| Pocket Cluster | 4 | 115 / 115 / 98 / 90 / 82 | 116 / 85 / 109 / 89 / 101 | 107 / 82 / 116 / 97 / 98 |
+| Pocket Cluster | 8 | 98 / 105 / 93 / 108 / 96 | 121 / 88 / 97 / 105 / 89 | 113 / 98 / 99 / 102 / 89 |
+| Donut Ring | 4 | 95 / 101 / 103 / 111 / 91 | 101 / 90 / 120 / 102 / 88 | 101 / 88 / 111 / 105 / 95 |
+| Donut Ring | 8 | 103 / 102 / 78 / 120 / 98 | 116 / 96 / 96 / 101 / 92 | 99 / 115 / 98 / 91 / 97 |
+| Pinwheel Spiral | 4 | 94 / 102 / 97 / 107 / 101 | 88 / 95 / 117 / 107 / 93 | 105 / 96 / 106 / 99 / 93 |
+| Pinwheel Spiral | 8 | 96 / 114 / 107 / 91 / 93 | 106 / 91 / 118 / 102 / 84 | 94 / 89 / 99 / 111 / 107 |
+
+Every cell lies between 78 % and 121 %. The best in each default cell: Tycoon (Pocket, Normal at 4 and 8), Toll baron
+(Ring and Spiral at 4, Normal and Hard), Explorer (Ring 8 Easy, Spiral 8 Hard), Tour guide (Ring 8 Hard, Spiral 8
+Easy). The Shuttle is never best in the default setup, but is with **modules off** (study 3): 129 % on the Pocket
+Cluster and 120 % on the Donut Ring.
+
+Full table with win rates (`--json` writes it as data):
+
+| Map | Players | Level | Games | Tycoon | Tour guide | Toll baron | Explorer | Shuttle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| pocket | 4 | easy | 480 | 28.6 ±4.5 · 115 % | 28.6 ±4.5 · 115 % | 24.6 ±4.3 · 98 % | 22.6 ±4.2 · 90 % | *20.5 ±4.0 · 82 %* |
+| pocket | 4 | normal | 480 | 28.9 ±4.5 · 116 % | 21.4 ±4.1 · 85 % | 27.2 ±4.4 · 109 % | 22.3 ±4.1 · 89 % | 25.3 ±4.3 · 101 % |
+| pocket | 4 | hard | 480 | 26.7 ±4.4 · 107 % | *20.4 ±4.0 · 82 %* | 29.0 ±4.5 · 116 % | 24.3 ±4.3 · 97 % | 24.5 ±4.3 · 98 % |
+| pocket | 8 | easy | 400 | 12.3 ±2.5 · 98 % | 13.1 ±2.6 · 105 % | 11.6 ±2.5 · 93 % | 13.5 ±2.6 · 108 % | 12.1 ±2.5 · 96 % |
+| pocket | 8 | normal | 400 | **15.2 ±2.8 · 121 %** | 11.0 ±2.4 · 88 % | 12.1 ±2.5 · 97 % | 13.1 ±2.6 · 105 % | 11.1 ±2.4 · 89 % |
+| pocket | 8 | hard | 400 | 14.1 ±2.7 · 113 % | 12.2 ±2.5 · 98 % | 12.3 ±2.6 · 99 % | 12.7 ±2.6 · 102 % | 11.2 ±2.4 · 89 % |
+| ring | 4 | easy | 480 | 23.8 ±4.2 · 95 % | 25.1 ±4.3 · 101 % | 25.7 ±4.4 · 103 % | 27.7 ±4.5 · 111 % | 22.7 ±4.2 · 91 % |
+| ring | 4 | normal | 480 | 25.3 ±4.3 · 101 % | 22.4 ±4.2 · 90 % | **29.9 ±4.6 · 120 %** | 25.4 ±4.3 · 102 % | 22.0 ±4.1 · 88 % |
+| ring | 4 | hard | 480 | 25.3 ±4.3 · 101 % | 21.9 ±4.1 · 88 % | 27.7 ±4.5 · 111 % | 26.3 ±4.4 · 105 % | 23.8 ±4.2 · 95 % |
+| ring | 8 | easy | 400 | 12.9 ±2.6 · 103 % | 12.7 ±2.6 · 102 % | *9.7 ±2.3 · 78 %* | 15.0 ±2.8 · 120 % | 12.2 ±2.5 · 98 % |
+| ring | 8 | normal | 400 | 14.5 ±2.7 · 116 % | 12.0 ±2.5 · 96 % | 12.0 ±2.5 · 96 % | 12.6 ±2.6 · 101 % | 11.5 ±2.5 · 92 % |
+| ring | 8 | hard | 400 | 12.4 ±2.6 · 99 % | 14.4 ±2.7 · 115 % | 12.2 ±2.5 · 98 % | 11.4 ±2.5 · 91 % | 12.1 ±2.5 · 97 % |
+| spiral | 4 | easy | 480 | 23.5 ±4.2 · 94 % | 25.6 ±4.3 · 102 % | 24.2 ±4.3 · 97 % | 26.6 ±4.4 · 107 % | 25.2 ±4.3 · 101 % |
+| spiral | 4 | normal | 480 | 22.0 ±4.1 · 88 % | 23.7 ±4.2 · 95 % | 29.3 ±4.5 · 117 % | 26.8 ±4.4 · 107 % | 23.2 ±4.2 · 93 % |
+| spiral | 4 | hard | 480 | 26.3 ±4.4 · 105 % | 24.1 ±4.3 · 96 % | 26.4 ±4.4 · 106 % | 24.9 ±4.3 · 99 % | 23.3 ±4.2 · 93 % |
+| spiral | 8 | easy | 400 | 12.0 ±2.5 · 96 % | 14.2 ±2.7 · 114 % | 13.4 ±2.6 · 107 % | 11.3 ±2.5 · 91 % | 11.7 ±2.5 · 93 % |
+| spiral | 8 | normal | 400 | 13.2 ±2.6 · 106 % | 11.3 ±2.5 · 91 % | 14.8 ±2.7 · 118 % | 12.7 ±2.6 · 102 % | 10.5 ±2.4 · 84 % |
+| spiral | 8 | hard | 400 | 11.8 ±2.5 · 94 % | 11.2 ±2.4 · 89 % | 12.3 ±2.6 · 99 % | 13.8 ±2.7 · 111 % | 13.4 ±2.6 · 107 % |
+
+## Study 2: levels against each other
+
+The higher half's share of the games won, averaged over the five characters (± about 5 points). Target: ≥ 60 %.
+
+| Map | Players | Normal v Easy | Hard v Normal | Hard v Easy |
+| --- | --- | --- | --- | --- |
+| Pocket Cluster | 4 | 85.4 | 60.0 | 94.4 |
+| Pocket Cluster | 8 | 90.6 | *55.4* | 90.3 |
+| Donut Ring | 4 | 92.3 | 63.1 | 95.0 |
+| Donut Ring | 8 | 91.9 | *57.7* | 94.6 |
+| Pinwheel Spiral | 4 | 92.9 | 62.9 | 97.5 |
+| Pinwheel Spiral | 8 | 96.6 | 63.6 | 98.0 |
+
+Normal beats Easy and Hard beats Easy by far everywhere. **Hard beats Normal, but less than the target on the two
+smaller maps at 8 players** (55 % and 58 %; a repeat with other seeds gave 58.6 % of 350 games and 62.0 % of 350).
+With eight companies on 22 or 32 stars most of a Hard player's plan is undone by the others' claims, and its look
+ahead, imagined from its own view, cannot see them. Per character (the levels study's own output):
+
+| Map | Players | Character | Normal v Easy | Hard v Normal | Hard v Easy |
+| --- | --- | --- | --- | --- | --- |
+| pocket | 4 | tycoon | **85.4 ±10.0** | 54.2 ±13.6 | **93.8 ±7.3** |
+| pocket | 4 | guide | **85.4 ±10.0** | 57.3 ±13.5 | **93.8 ±7.3** |
+| pocket | 4 | baron | **87.5 ±9.4** | **75.0 ±11.9** | **93.8 ±7.3** |
+| pocket | 4 | explorer | **85.4 ±10.0** | 58.3 ±13.4 | **97.9 ±5.3** |
+| pocket | 4 | shuttle | **83.3 ±10.4** | 55.2 ±13.5 | **92.7 ±7.8** |
+| pocket | 8 | tycoon | **93.6 ±6.0** | 50.0 ±11.4 | **88.6 ±7.5** |
+| pocket | 8 | guide | **87.1 ±7.9** | **60.7 ±11.2** | **87.1 ±7.9** |
+| pocket | 8 | baron | **88.6 ±7.5** | **65.0 ±10.9** | **87.1 ±7.9** |
+| pocket | 8 | explorer | **92.1 ±6.5** | 51.4 ±11.4 | **95.7 ±5.2** |
+| pocket | 8 | shuttle | **91.4 ±6.7** | 50.0 ±11.4 | **92.9 ±6.3** |
+| ring | 4 | tycoon | **97.9 ±5.3** | 52.1 ±13.6 | **93.8 ±7.3** |
+| ring | 4 | guide | **89.6 ±8.8** | **66.7 ±12.9** | **87.5 ±9.4** |
+| ring | 4 | baron | **91.7 ±8.1** | **62.5 ±13.2** | **93.8 ±7.3** |
+| ring | 4 | explorer | **86.5 ±9.7** | **72.9 ±12.2** | **100.0 ±3.7** |
+| ring | 4 | shuttle | **95.8 ±6.4** | **61.5 ±13.3** | **100.0 ±3.7** |
+| ring | 8 | tycoon | **90.0 ±7.2** | 55.0 ±11.4 | **95.0 ±5.5** |
+| ring | 8 | guide | **94.3 ±5.8** | 54.3 ±11.4 | **92.9 ±6.3** |
+| ring | 8 | baron | **94.3 ±5.8** | **61.4 ±11.1** | **92.9 ±6.3** |
+| ring | 8 | explorer | **87.9 ±7.7** | **60.7 ±11.2** | **93.6 ±6.0** |
+| ring | 8 | shuttle | **92.9 ±6.3** | 57.1 ±11.3 | **98.6 ±3.7** |
+| spiral | 4 | tycoon | **93.8 ±7.3** | **68.8 ±12.7** | **95.8 ±6.4** |
+| spiral | 4 | guide | **92.7 ±7.8** | **65.6 ±13.0** | **100.0 ±3.7** |
+| spiral | 4 | baron | **95.8 ±6.4** | 55.2 ±13.5 | **95.8 ±6.4** |
+| spiral | 4 | explorer | **91.7 ±8.1** | **62.5 ±13.2** | **97.9 ±5.3** |
+| spiral | 4 | shuttle | **90.6 ±8.5** | **62.5 ±13.2** | **97.9 ±5.3** |
+| spiral | 8 | tycoon | **98.6 ±3.7** | **61.4 ±11.1** | **98.6 ±3.7** |
+| spiral | 8 | guide | **95.7 ±5.2** | **67.9 ±10.7** | **100.0 ±2.6** |
+| spiral | 8 | baron | **96.4 ±4.9** | **70.0 ±10.5** | **95.7 ±5.2** |
+| spiral | 8 | explorer | **97.1 ±4.5** | **61.4 ±11.1** | **98.6 ±3.7** |
+| spiral | 8 | shuttle | **95.0 ±5.5** | 57.1 ±11.3 | **97.1 ±4.5** |
+
+## Study 3: settings variants (Normal, 4 players)
+
+| Map | Variant | Tycoon | Tour guide | Toll baron | Explorer | Shuttle |
+| --- | --- | --- | --- | --- | --- | --- |
+| pocket | short game | 117 % | 81 % | 96 % | 103 % | 103 % |
+| pocket | toll 2 | 99 % | 81 % | 108 % | 103 % | 108 % |
+| pocket | events off | 118 % | 79 % | 98 % | 106 % | 99 % |
+| pocket | modules off | 100 % | 91 % | 91 % | 90 % | **129 %** |
+| ring | short game | 113 % | 119 % | *54 %* | 104 % | 110 % |
+| ring | toll 2 | 116 % | 77 % | 121 % | 107 % | 79 % |
+| ring | events off | 111 % | 95 % | 109 % | 101 % | 83 % |
+| ring | modules off | 114 % | 104 % | *69 %* | 94 % | 120 % |
+| spiral | short game | 99 % | 94 % | 115 % | 116 % | 77 % |
+| spiral | toll 2 | 99 % | 106 % | **142 %** | 85 % | *68 %* |
+| spiral | events off | 78 % | *73 %* | **150 %** | 123 % | 76 % |
+| spiral | modules off | 116 % | 94 % | 98 % | 99 % | 94 % |
+
+240 games per row (±6 points). The variants pull the characters further apart than the default game: the Toll baron
+gains from dearer tolls and from a spiral without events and loses on a short ring; the Shuttle gains without modules.
+They are left as they are: the characters are play styles, and the variants are the players' choice.
+
+## The rules' health (Normal and Hard tables, all maps)
+
+- **Tolls:** 18.5–27.7 % of the credits a company earns (target 10–30 %); Easy tables 1.5–16 %.
+- **Deliveries:** 4.4–7.5 passengers per company and game; Smiles at the end 40–90.
+- **The end:** almost all games end after their rounds; by the last lane only on the Pocket Cluster at 8 players
+  (12–24 %).
+- **Clashes:** 0.1–0.7 per round; **ties:** at most 5.6 % of games.
+- **Who starts:** the first beacon holder won 102.1 % of par at 4 players (97.0–107.4) and 109.9 % at 8
+  (101.2–119.2), against the target of 95–110 %. Before the beacon stayed for round 2 the first holder had 85.2 % at
+  8 players (77.5–93.6, 3,600 games): it was last in round 2, when claims first clash.
+- **Decision time:** Normal under 2 ms, Hard 6–41 ms (median per order, by map and players).
+- **Awards:** 16 kinds given in the studies (phase 2 adds two).
+- **Soak:** `SOAK_GAMES=nebula-express node scripts/soak.ts 20`, 2 to 8 players: every game replayed exactly.
+
+## What moved
+
+The rules' numbers (fares, costs, tolls, income, modules, events, round counts) stayed at the design's starting values:
+the measures above gave no reason to change them. What moved:
+
+| What | From | To | Seen before |
+| --- | --- | --- | --- |
+| The beacon in round 2 | moves a seat | stays with its holder | first holder 85 % of par at 8 players |
+| Tycoon | fare 1.3, long 0.8, lane future 1.0, hubs 0.6, reach 0.6 | 1.35, 0, 1.2, 1.1, 1.0; Lounge only | below par everywhere |
+| Tour guide | trait 1.7, lane future 0.9, hubs 0.6, reach 0.8 | 1.2, 1.15, 1.1, 1.0; Lounge only | left itself without a network |
+| Toll baron | hubs 1.9, own lanes 1.2, credit 1.3, tolls paid 1.5 | 1.3, 1.1, 1.2, 1.4 | far above par |
+| Explorer | reach 1.9, lane future 1.2, hubs 0.8 | 1.5, 1.15, 1.0 | spread too thin |
+| Shuttle | short trips −0.5, per delivery 1.2, lane future 1.1, hubs 0.7 | 0, 0.4, 1.25, 1.0 | below par everywhere |
+| Favourite module liking | 1.5 | 1.15 | refits crowded out building |
+| Hard's look ahead | one round | two rounds, six best orders, three replies each | Hard barely ahead of Normal |
+| Easy | full character, best order | half-way to neutral, no favourite modules, a fifth of its orders one of its five best | Easy characters too far apart |
+| The planner (`potential`) | a passenger's value by affordability | by rounds needed, saving included, discounted per round | Fly was never chosen, refits overvalued |
