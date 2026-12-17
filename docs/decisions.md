@@ -42,6 +42,8 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-109 | E-116 | Copper Pipes: the gauge's ping is a lower bell (620 Hz, 1.0 s, gain 0.4) and rings when 3 s are left, no longer as the last 2 s begin; the heat-up and the hiss stay at 2 s |
 | E-102, E-110 | E-117 | Copper Pipes: the shortest time per turn is 7 s (No limit, 7 to 120 seconds), no longer 5; 1 to 7 and an old 5 play as 7 |
 | E-096, E-115 | E-118 | Copper Pipes' character comparison seats every table in all its orders equally often (all permutations), no longer one line-up turned a seat every game (or three at 2 players); `docs/copper-pipes-characters.md` holds the new results |
+| E-122 | E-128 | Nebula Express: the table chooses who goes first (no longer drawn), and the first company's marker moves every round (no longer staying for round 2) |
+| E-121, E-122 | E-128 | Nebula Express: the orders are carried out by kind (Fly, Recruit and Pass, Build, Refit), no longer company by company; Pass is an order; Recruit needs a pick |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -2929,3 +2931,65 @@ Records are history: an older record is not edited when a newer one changes it. 
     the passenger's card, the Recruit cards (a mini-map each, Take, their trip window), the picked lane's colour, even
     gaps in the Build list, the Spaceport tap on the board (rings, then gone after 2 s), and at eight players the route
     drawn on the board when a trip with a route is pointed at.
+- **E-128 · 2026-12-17 · Klaus** — **Nebula Express after Klaus's third game.** Klaus, through the coordinating session:
+  a first-player choice "as in Copper Pipes", a marker on the first player's box that moves one seat clockwise every
+  round (replacing the random first company and E-122's stay for round 2); the orders carried out by kind, "all Fly
+  orders first, then all Recruit, then all Build, then all Refit" (new lanes and modules can't be used in the same round
+  anyway), a clash within a kind still going to the company earlier from the first player; a round log on the board;
+  "when taping the players banner on the phone, the players lanes and stars that are connected to the players lanes
+  should light up for a second, and another subtle sound effect should be played. In the very beginning, before a lane
+  is build, the starting star for that player should light up", and the same on the board for a tap on a player's box;
+  "when looking at a passenger detail card, I would like to swipe left/right in the lower part of the card, underneath
+  the map, to go to the next passenger … in a carussel"; "when I pick Recruit, but did not select a passenger, the
+  'Lock' button should be disabled", the same carousel for the Spaceport's passengers; never "your phone is full" or
+  "hand full" ("you are booked out"); the Recruit tile, useless when booked out, becomes **"Pass +1¢"** (his name);
+  and the question "is there a situation where none of the four actions is possible?" *Implementation (Claude):*
+  - *Who goes first* (Copper Pipes' mechanism, E-098): before round 1 the rules are in a phase `starter`; the board's
+    left box asks "Who goes first?", a tap on a player's box picks that company (again: Random), **Start** begins; the
+    board fires the table's timers early (`skipTimers`: `start`, `pick0`–`pick7`), so neither is anybody's move; nobody
+    presses Start for 5 minutes, the table starts itself; AI players alone start at once (drawn), also when the last
+    person becomes an AI player while the table chooses. The phones say the board chooses; orders, selections and
+    Change are refused meanwhile ("Wait: the board chooses who goes first", the state unchanged). The first company's
+    marker (the beacon picture) sits on its plate, and on the picked plate while the table chooses; it moves one seat
+    clockwise every round from round 2. No light show for a random pick (Copper Pipes' E-101): a sparkle at the plate.
+  - *Orders by kind:* every Fly, then Recruit and Pass, then Build, then Refit; within a kind from the first company
+    clockwise, so a clash (a lane, a Spaceport passenger) goes to the earlier one, with the apology coin as before. Fly
+    still uses the lanes as at the start of the round, and goes first, so tolls and tips are paid before anyone builds or
+    refits; orders are checked against the ¢ at the round's start, and a company's ¢ only grow before its Build or Refit
+    (tolls, tips, Recruit's coin), so no order fails for want of ¢. Events act on the whole round as before. The AI players' planning was
+    already per kind (a clash only with companies earlier in the order); they gained Pass. The board shows the orders in
+    this order, with a Pass at the plate.
+  - *Round log:* the board's left box keeps the last two rounds, newest first, a line per company as carried out (who
+    flew whom for how many Smiles, recruited how many, passed, built which lanes, lost which to whom, fitted what), the
+    event and who ran out of time; it waits until the board has shown a round, and fades out at the bottom when the box
+    is full; facing east or west it takes the box's third column. The dispatch list gives way to "*Name* goes first, then
+    clockwise · Fly, Recruit, Build, Refit". The rules keep the round before the last (`prev`) for it.
+  - *Banner and plates:* a tap on the phone's banner sends the quiet intent `point` with `{ network: true }` (checked:
+    nothing else in it, at most every 3 s, nothing else changes; tested): the board lights the company's lanes and the
+    stars on them (its home before a lane) in its colour for 1.2 s with a soft rising shimmer (its own cue, `glow`), and
+    the phone its own on any map open there. A tap on a plate on the board does the same, on that board only (nothing
+    sent). The platform gives seat plates no taps of their own (`.kit-plates` has `pointer-events: none`; the game opens
+    its plates), so nothing clashes; while the table chooses who goes first, a plate's tap picks instead (as Copper
+    Pipes), and only on a board that may act for the table.
+  - *Passenger carousel:* below the map of a passenger's window, and on a passenger's card, "‹ Your passenger *k* of
+    *n* ›" (or "Spaceport passenger"): a sideways swipe there (40 px, more across than down) or the arrows go to the next
+    or previous passenger of the same list, wrapping round; the map keeps its own route carousel and drag.
+  - *Recruit and Pass:* Recruit locks in only with a pick (the rules too: "Pick a passenger, or one from the deck"), and
+    is refused when booked out ("Booked out (5 of 5 passengers): Pass instead"); **Pass** is a fifth order: +1¢, always
+    legal, so a company is never stuck — the answer to Klaus's question: there is no round in which a company can do
+    nothing; before, a Recruit with no room did the same. Booked out, the Recruit tile is "Pass: +1¢" ("booked out: just
+    take 1¢"), and its screen says what it means. The time-out plays the selection, else Recruit from the deck, else
+    Pass when booked out. "+1¢" is the coin a Recruit (or a Pass) brings, the same as before: on the Recruit screen
+    "recruiting also brings 1¢".
+  - *Last round's card on the phone:* a plain card ("Round *n*: what happened to you" and its lines), no longer a folded
+    box, which looked empty when folded (an iPhone draws no marker on a `<details>`); there is always a line (the income).
+  - *Simulations* (`docs/nebula-express-ai.md`; before: the released 2026.12.17.2, after: this change): characters
+    74–125 % of par (before 75–127 %; the one cell under 75 %, re-run with 1,440 games, is 80 %), nothing retuned;
+    levels: Normal beats Easy 83–100 %, Hard beats Easy 88–100 %, Hard's half beats Normal's 59–75 % by map (before
+    57–72 %); the first company: 109 % of par at 4 players (before 110 %), 90 % at 8 (3,200 games; before 94 %), a
+    little under the 95–110 % aimed at, as E-122 expected when the marker moves on after round 1.
+  - *Checks:* new tests for the starter phase, the marker, orders by kind and clashes, Pass and Recruit, the network
+    point; the browser check chooses who goes first on the board (picks, Random, Start, the marker), taps the banner
+    (the home star lit on the board, the phone lit) and a plate, steps through passengers (a swipe, the arrows,
+    wrapping, the Spaceport's), books Klaus out and finds Pass and no talk of a phone or a hand, and reads the round log
+    in all four facings.

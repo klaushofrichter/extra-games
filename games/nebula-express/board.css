@@ -133,3 +133,36 @@
 @media (prefers-reduced-motion: reduce) { .ne-hole, .ne-swirl, .ne-point .ne-triproute, .ne-spot circle { animation: none; } }
 /* The platform's end-of-game button in the game's style while the game is on the board (as Copper Pipes, E-097). */
 body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url("assets/button.webp") center / 100% 100% no-repeat; color: #1F1A3D; border: 3px solid #1F1A3D; border-radius: 999px; font-weight: 800; text-shadow: 0 1px 0 rgba(255, 255, 255, .6); box-shadow: 0 8px 20px rgba(0, 0, 0, .5); }
+
+/* After Klaus's third game (E-128). */
+/* Plates take taps: while the table chooses, a tap picks who goes first; in the game it lights the company's network. */
+.ne-root .kit-plates > .kit-plate { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ne-root.ne-choosing .kit-plates > .kit-plate:hover { box-shadow: 0 0 0 4px var(--seat), 0 6px 18px rgba(0, 0, 0, .35); }
+/* The first company's marker on its plate. */
+.ne-firstmark, .ne-firsticon { display: inline-block; width: 26px; height: 26px; vertical-align: -0.35em; margin-right: 6px; background: url("assets/beacon.webp") center / contain no-repeat; filter: drop-shadow(0 0 4px #FFE45C); }
+.ne-firstmark { animation: ne-glow 1.6s ease-in-out infinite alternate; }
+.ne-firsticon { width: 22px; height: 22px; margin-right: 2px; }
+.ne-first { border-left: 6px solid var(--c); padding-left: 6px; font-size: 16px; }
+.ne-first span { display: block; font-size: 13px; color: #5A5480; }
+/* Who goes first: the left panel says how, with Start. */
+.ne-starter { display: flex; flex-direction: column; gap: 10px; font-size: 17px; }
+.ne-starter p { margin: 0; }
+.ne-pick { font-size: 22px; }
+.ne-pick span { border-left: 6px solid var(--c); padding-left: 6px; font-weight: 800; }
+.ne-small { font-size: 14px; color: #5A5480; }
+.ne-start { min-height: 52px; border-radius: 14px; border: 3px solid #1F1A3D; background: #5FE3C0; font: 800 22px system-ui, sans-serif; color: #1F1A3D; cursor: pointer; box-shadow: 0 4px 10px rgba(0, 0, 0, .3); }
+.ne-start:active { transform: scale(.97); }
+/* The round log: the last two rounds, newest first; it keeps to the room left in the panel. */
+.ne-log { flex: 1 1 0; min-height: 0; overflow: hidden; font-size: 14px; line-height: 1.25; -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); }
+.ne-log ul { list-style: none; margin: 2px 0 6px; padding: 0; }
+.ne-log li { border-left: 5px solid var(--c, transparent); padding-left: 5px; margin: 1px 0; }
+.ne-log li.ev { color: #5A5480; font-style: italic; border-left-color: #B79CFF; }
+.ne-log .ne-smile { width: .95em; height: .95em; }
+.ne-inner.wide .ne-log { grid-column: 3; grid-row: 2; font-size: 13px; }
+.ne-inner.wide .ne-first { display: none; }
+/* A company's network lit up. */
+.ne-net line { stroke: var(--c); stroke-width: 14; stroke-linecap: round; opacity: .9; filter: drop-shadow(0 0 8px var(--c)); animation: ne-netglow .6s ease-in-out 2 alternate; }
+.ne-net circle { fill: none; stroke: var(--c); stroke-width: 7; filter: drop-shadow(0 0 6px var(--c)); animation: ne-netglow .6s ease-in-out 2 alternate; }
+@keyframes ne-netglow { from { opacity: .35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ne-firstmark, .ne-net line, .ne-net circle { animation: none; } }
+.ne-inner.wide .ne-starter { grid-column: 1 / -1; }

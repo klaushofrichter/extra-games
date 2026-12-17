@@ -173,3 +173,21 @@ svg.nm[data-detail] .nm-l.route { stroke-width: 7; }
 .ned .ned-sp.ned-whobtn { white-space: normal; line-height: 1.15; font-size: 18px; font-weight: 700; color: var(--ink); }
 .ned-portrait { width: min(180px, 55vw); }
 .ned svg.nm { -webkit-user-select: none; user-select: none; }
+
+/* After Klaus's third game (E-128). */
+/* Your banner: a tap lights your network on the board and on a map open here. */
+.ned-company { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ned-company:active { transform: scale(.99); }
+.nm-net { display: none; fill: none; stroke: var(--c); stroke-width: 8; }
+.ned-flash .nm-net { display: inline; animation: nm-net .6s ease-in-out 2 alternate; }
+.ned-flash .nm-l.mine { stroke-width: 18; filter: drop-shadow(0 0 6px var(--c)); animation: nm-net .6s ease-in-out 2 alternate; }
+@keyframes nm-net { from { opacity: .4; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ned-flash .nm-net, .ned-flash .nm-l.mine { animation: none; } }
+/* Last round's card: plain, never folded. */
+.ned-last { display: flex; flex-direction: column; gap: 2px; }
+.ned-last .ned-results p { margin: 2px 0; }
+/* A window's passengers one after another: a swipe below the map, or the arrows. */
+.ned-swipe { touch-action: pan-y; display: flex; flex-direction: column; gap: 8px; }
+.ned-pnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #E2D6FF; border-radius: 14px; padding: 2px; }
+.ned .ned-pstep { min-width: 52px; min-height: 44px; font-size: 28px; font-weight: 800; padding: 0; border-radius: 12px; }
+.ned-pof { flex: 1; text-align: center; font-weight: 800; font-size: 16px; }
