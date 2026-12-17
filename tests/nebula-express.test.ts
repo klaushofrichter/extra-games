@@ -11,7 +11,7 @@ import { seatName } from "../.games-service/apps/table-host/public/shared/board-
 import { MAPS } from "../games/nebula-express/assets/maps.js";
 // @ts-ignore: a plain browser module of the game, with no types
 import * as shared from "../games/nebula-express/assets/shared.js";
-import { graphOf, hops, MODULES, RULES, SPECIES, traitText, wishPossible } from "../games/nebula-express/engine/core.ts";
+import { graphOf, hops, judgeTrip, MODULES, RULES, SPECIES, traitText, wishPossible } from "../games/nebula-express/engine/core.ts";
 import { checkOrder, dealCards, onPoint, publicView, seatNameOf, seatView, type State } from "../games/nebula-express/engine/game.ts";
 import { loadGame, replaysExactly, ROOT, seats, start as startGame, type Game } from "./harness.ts";
 
@@ -105,7 +105,8 @@ describe("setup", () => {
     const { rt } = start(game, 4, { map: "spiral" });
     const s = rt.state as State;
     const g = graphOf(s.map);
-    expect(s.cards).toHaveLength(64);
+    expect(s.cards).toHaveLength(SPECIES.length * RULES.copies); // 45 passengers, 2 trips each (E-129)
+    expect(SPECIES).toHaveLength(45);
     for (const c of s.cards) {
       expect(c.d).toBe(g.dist[c.from][c.to]);
       expect(c.d).toBeGreaterThanOrEqual(2);
@@ -338,13 +339,13 @@ describe("who goes first, the order of the round, Pass (E-128)", () => {
     expect(t.order[t.beacon]).toBe(s.order[1]);
   });
 
-  it("AI players alone start at once; the first company's marker moves one seat clockwise every round", () => {
+  it("AI players alone start at once; the first company goes first again in round 2, then the marker moves clockwise (E-129)", () => {
     const { rt, clock } = startGame(game, 4, { map: "ring", roundSeconds: "10" }, 3, { seats: seats(4, "ai") });
     const s = rt.state as State;
     expect(s.phase).toBe("orders");
     const first = s.beacon;
-    for (let r = 1; r <= 3; r++) {
-      expect((rt.state as State).beacon).toBe((first + r - 1) % 4);
+    for (let r = 1; r <= 4; r++) {
+      expect((rt.state as State).beacon).toBe((first + Math.max(0, r - 2)) % 4);
       clock.advance();
     }
   });
@@ -396,6 +397,67 @@ describe("who goes first, the order of the round, Pass (E-128)", () => {
     expect("events" in r && r.events).toEqual([{ name: "point", data: { seat: 0, network: true } }]);
     expect(rt.submit(0, { name: "point", payload: { network: true } }, "human").ok).toBe(true);
     refused(rt, 0, { name: "point", payload: { network: true } }, /Wait a moment/);
+  });
+});
+
+describe("45 passengers, never two at once, perks, sending back (E-129)", () => {
+  const inPlay = (s: State) => [...Object.values(s.companies).flatMap((c) => c.hand), ...s.port.filter((p): p is number => p !== null)].map((id) => s.cards[id].species);
+  it("never has the same passenger twice in hands and at the Spaceport, at 8 players over many seeds and whole games", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const { rt, clock } = startGame(game, 8, { roundSeconds: "10" }, seed, { seats: seats(8, "ai") });
+      const s0 = rt.state as State;
+      expect(new Set(inPlay(s0)).size).toBe(inPlay(s0).length);
+      if (seed > 6) continue;
+      for (let guard = 0; !rt.over && guard < 400; guard++) {
+        const s = rt.state as State;
+        const seat = s.order.find((x) => !s.locked[x]);
+        if (seat === undefined || s.phase !== "orders") {
+          clock.advance();
+          continue;
+        }
+        const m = rt.aiIntent(seat, () => 0.5);
+        if (m) rt.submit(seat, m, "ai");
+        else clock.advance();
+        const t = rt.state as State;
+        expect(new Set(inPlay(t)).size, `seed ${seed} round ${t.round}`).toBe(inPlay(t).length);
+      }
+    }
+  }, 120_000);
+
+  it("the perks: Homebody ends on your network, Chatterbox counts the others in the Fly, Collector three kinds", () => {
+    const { rt } = start(game, 2, { map: "pocket", events: false });
+    const s = rt.state as State;
+    const g = graphOf(s.map);
+    const seat = s.order[0];
+    const home = s.companies[seat].home;
+    const [l1, n1] = g.adj[home][0];
+    const owner = s.owner.map(() => -1);
+    owner[l1] = seat;
+    const fc = { g, owner, seat, served: g.map.stars.map((_, i) => i === home || i === n1), ev: { kind: "calm" as const }, modules: [], toll: 1 };
+    const idOf = (id: string) => SPECIES.findIndex((x) => x.id === id);
+    const card = (sp: string, from: number, to: number) => ({ species: idOf(sp), from, to, d: g.dist[from][to], fare: 2 });
+    expect(judgeTrip(fc as any, card("snoozle", n1, home), { lanes: [l1] }).traitSmiles).toBe(3);
+    expect(judgeTrip(fc as any, card("honkadoodles", home, n1), { lanes: [l1] }, 1).traitSmiles).toBe(1);
+    expect(judgeTrip(fc as any, card("honkadoodles", home, n1), { lanes: [l1] }, 0).traitSmiles).toBe(0);
+    const kinds = new Set([g.map.stars[home].c, g.map.stars[n1].c]).size;
+    expect(judgeTrip(fc as any, card("frostine", home, n1), { lanes: [l1] }).traitSmiles).toBe(kinds >= 3 ? 3 : 0);
+  });
+
+  it("Recruit may first send passengers back to the bottom of the deck; only your own, each once", () => {
+    const { rt } = start(game, 2, { map: "pocket" });
+    const s = rt.state as State;
+    const [a, b] = s.order;
+    const mine = s.companies[a].hand;
+    refused(rt, a, { name: "lock", payload: { round: 1, order: { kind: "recruit", take: ["deck"], back: [s.companies[b].hand[0]] } } }, /your own passengers/);
+    refused(rt, a, { name: "lock", payload: { round: 1, order: { kind: "recruit", take: ["deck"], back: [mine[0], mine[0]] } } }, /your own passengers/);
+    refused(rt, a, { name: "lock", payload: { round: 1, order: { kind: "recruit", take: ["deck", "deck", "deck"], back: [mine[0]] } } }, /Take up to 2/);
+    expect(lock(rt, a, { kind: "recruit", take: ["deck", "deck"], back: [mine[0], mine[1]] }).ok).toBe(true);
+    expect(lock(rt, b, { kind: "pass" }).ok).toBe(true);
+    const t = rt.state as State;
+    expect(t.companies[a].hand).toHaveLength(3);
+    expect(t.companies[a].hand).not.toContain(mine[0]);
+    expect(t.deck.slice(-2)).toEqual([mine[0], mine[1]]);
+    expect(t.last!.steps.find((x) => x.seat === a)!.back).toBe(2);
   });
 });
 

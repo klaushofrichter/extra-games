@@ -238,3 +238,41 @@ The first company (`npm run sim:nebula -- --players n --ai normal`, all maps by 
 (800 games; before 110 %), at 8 players 90 % (3,200 games, about ±9 points; before 94 % with 800). The target was
 95–110 %: at 8 players going first is now worth a little less than par, as E-122 found when the marker moved on after
 round 1; the stay for round 2 is gone at Klaus's word (E-128), and the table now chooses who goes first.
+
+## After E-129: 45 passengers, never two at once, perks, sending back, the first company twice
+
+The deck holds 45 passengers with 2 trips each (90 cards; was 16 × 4), never two of the same in play at once; three
+perks (Homebody, Chatterbox, Collector) replace four of the new passengers' traits; Recruit may first send passengers
+back (the AI players do so late in the game for passengers they can't fly in time); the first company goes first again
+in round 2. "Before" is the released 2026.12.17.3.
+
+Study 1 (7,920 games, no problems; run before the round-2 rule came back, which changes only who goes first), % of par:
+
+| Map | Players | Easy | Normal | Hard |
+| --- | --- | --- | --- | --- |
+| Pocket Cluster | 4 | 100 / 83 / 102 / 96 / 120 | 107 / 89 / 92 / 113 / 99 | 104 / 119 / 97 / 88 / 93 |
+| Pocket Cluster | 8 | 108 / 90 / 109 / 96 / 97 | 114 / 103 / 87 / 90 / 106 | 87 / 100 / 104 / 101 / 108 |
+| Donut Ring | 4 | 118 / 97 / 89 / 91 / 105 | 112 / 91 / 82 / 105 / 110 | 99 / 111 / 88 / 104 / 98 |
+| Donut Ring | 8 | 94 / 100 / 95 / 116 / 95 | 93 / 91 / 93 / 122 / 101 | 102 / 122 / 96 / 75 / 105 |
+| Pinwheel Spiral | 4 | 116 / 89 / 105 / 83 / 106 | 98 / 90 / 107 / 118 / 88 | 100 / 96 / 112 / 95 / 97 |
+| Pinwheel Spiral | 8 | 119 / 91 / 93 / 98 / 99 | 100 / 81 / 103 / 118 / 98 | 91 / 102 / 94 / 102 / 111 |
+
+Every cell 75–122 % of par (before 74–125 %): inside the target.
+
+Study 2 at twice the usual size (96 and 140 games per pair and character, 4,230 games, no problems), the halves' win
+rates, mean over the five characters (about ±4 points):
+
+| | Pocket 4 | Pocket 8 | Ring 4 | Ring 8 | Spiral 4 | Spiral 8 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Normal v Easy, after | 91 % | 90 % | 88 % | 92 % | 96 % | 97 % |
+| Hard v Normal, before | 63 % | 62 % | 63 % | 59 % | 75 % | 63 % |
+| Hard v Normal, after | 68 % | 54 % | 59 % | 56 % | 70 % | 62 % |
+| Hard v Easy, after | 97 % | 90 % | 90 % | 92 % | 99 % | 98 % |
+
+**Open:** Hard's half now beats Normal's only 54 % on the 8-player Pocket Cluster and 56–59 % on the Donut Ring (target
+60 %; the Ring at 8 was 59 % before). A run without the AI players sending passengers back gave the same on the Pocket
+Cluster (50 %, 1,050 games), so it is not that; the cause is not found yet, and nothing was retuned in this change.
+
+The first company (`npm run sim:nebula -- --players n --ai normal`, all maps by player count, 3,200 games each, about
+±9 points of par at 8 players): without the round-2 rule 108 % of par at 4 players and 91 % at 8; with it 110 % and
+101 %. The rule moves the 8-player number into the 95–110 % aimed at and keeps 4 players inside, so it stays.
