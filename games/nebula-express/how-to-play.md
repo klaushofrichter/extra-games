@@ -29,7 +29,7 @@ You start at your **home star**, near your seat, with 8 credits (¢) and three p
 
 ## Who goes first
 
-Before round 1 the board asks **Who goes first?** Tap a player's box on the board to choose (tap it again for a random pick), then **Start**. The first company has a marker on its box; it moves one seat clockwise every round.
+Before round 1 the board asks **Who goes first?** Tap a player's box on the board to choose (tap it again for a random pick), then **Start**. The first company has a marker on its box; it also goes first in round 2, and from round 3 the marker moves one seat clockwise every round.
 
 ## A round
 
@@ -42,16 +42,16 @@ Before round 1 the board asks **Who goes first?** Tap a player's box on the boar
 ### The orders
 
 - **Build:** claim 1 or 2 free lanes that touch your network, paying their length (1, 2 or 3¢). If an earlier company claimed the same lane this round, you keep your ¢ and get 1¢ more.
-- **Fly:** deliver passengers, as many as your cabins (2). A route uses claimed lanes, anyone's, and starts or ends at a star you serve. Pay each other company 1¢ for each of its lanes you use. You score the passenger's fare, +1 Smile for each of your own lanes on the route, and the passenger's wish if you meet it. Routes are flown on the lanes as they were when the round began.
-- **Recruit:** take 2 passengers, face up from the Spaceport or blind from the deck, and 1¢. Pick at least one. You hold at most 5. If an earlier company took the same Spaceport passenger, you get one from the deck.
-- **Pass:** when you are **booked out** (5 of 5 passengers), Recruit becomes Pass: you take 1¢ and nothing else. Pass is always possible, so a company is never stuck.
+- **Fly:** deliver passengers (your phone only offers those whose tolls you can pay), as many as your cabins (2). A route uses claimed lanes, anyone's, and starts or ends at a star you serve. Pay each other company 1¢ for each of its lanes you use. You score the passenger's fare, +1 Smile for each of your own lanes on the route, and the passenger's wish if you meet it. Routes are flown on the lanes as they were when the round began.
+- **Recruit:** take 2 passengers, face up from the Spaceport or blind from the deck, and 1¢. Pick at least one. You hold at most 5. If an earlier company took the same Spaceport passenger, you get one from the deck. Before taking new ones you may **send back** any of your passengers: they go to the bottom of the deck and make room (a way out for a passenger you can never fly; it costs the order, nothing more).
+- **Pass:** when you are **booked out** (5 of 5 passengers), Recruit becomes Pass: you take 1¢ and nothing else (or send some back and recruit). Pass is always possible, so a company is never stuck.
 - **Refit** (*if enabled in the game settings*): fit one ship module, at most three: Extra cabin, Warp drive, Lounge, Ticket office, Toll pass, Construction drone, Solar sails, Comet shield.
 
 **Your network:** tap your company's banner at the top of your phone: your lanes and their stars (your home star before you have a lane) light up on the board in your colour for a second, and on any map open on your phone. A tap on a player's box on the board lights that company's network on the board.
 
 ## Passengers
 
-Every passenger is an alien with a wish: a group needs two cabins and pays double; some are in a hurry (3 lanes at most), love a kind of star (+1 for each on the route), avoid Ember stars, want to pass a sight, fly only on your own lanes, want a hyperlane, hate tolls, or tip well. Longer trips pay more fare. Every wish can be met on the map: a passenger in a hurry always has a trip of 3 lanes or fewer.
+There are 45 passengers, and the same one is never in play twice at once (in two hands, or a hand and the Spaceport); one that has flown or was sent back may come again with another trip. Every passenger is an alien with a wish: a group needs two cabins and pays double; some are in a hurry (3 lanes at most), love a kind of star (+1 for each on the route), avoid a kind of star (Ember, Ice or Sun), want to pass a sight, fly only on your own lanes, want a hyperlane, hate tolls, or tip well; a **Homebody** gives +3 when the trip ends on your network, a **Chatterbox** +1 for each other passenger in the same Fly, a **Collector** +3 when the route passes three kinds of star. Longer trips pay more fare. Every wish can be met on the map: a passenger in a hurry always has a trip of 3 lanes or fewer.
 
 **Who they are:** tap a passenger's face or name on your phone for its card: its portrait, who it is, and its wish explained, with the star kinds (Ice, Sun, Ember, Garden) and the sights (places to visit at a star, a picture on the board and a pink flag on your phone's map).
 

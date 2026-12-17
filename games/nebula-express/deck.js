@@ -38,7 +38,7 @@ export function mount(root, ctx) {
   const $ = (s) => root.querySelector(s);
   let view = null, info = null;
   let screen = "home";
-  let sel = { fly: [], routes: {}, build: [], star: null, recruit: [], refit: null };
+  let sel = { fly: [], routes: {}, build: [], star: null, recruit: [], back: [], refit: null };
   let sheet = null; // { stars: [..], lanes: [..], title } or a passenger's trip: { card } (in your hand or the Spaceport)
   let about = null; // the species whose card is open (E-127)
   let aboutCard = null; // the passenger it was opened from, if any (E-128: its card steps through the same list)
@@ -166,7 +166,7 @@ export function mount(root, ctx) {
       const steps = n > 1 ? `<button type="button" class="ned-rstep prev" data-rstep="-1" aria-label="Previous route">‹</button><button type="button" class="ned-rstep next" data-rstep="1" aria-label="Next route">›</button>` : "";
       const taking = sel.recruit.includes(port);
       const choose = mineToo
-        ? n && canChoose() ? `<button type="button" class="ned-pickbtn ned-tripfly" data-pick="${h.id}">${picked ? "✓ Flying this route" : "Fly this route"}</button>` : ""
+        ? n && canChoose() ? `${!picked && tooDear(h) ? `<p class="ned-status dear">${esc(tooDear(h))}</p>` : ""}<button type="button" class="ned-pickbtn ned-tripfly" data-pick="${h.id}" ${!picked && tooDear(h) ? "disabled" : ""}>${picked ? "✓ Flying this route" : "Fly this route"}</button>` : ""
         : port >= 0 && view.phase === "orders" && !view.myLocked && screen === "recruit" ? `<button type="button" class="ned-pickbtn ned-take" data-port="${port}">${taking ? "✓ Taking this one" : "Take this one"}</button>` : "";
       el.innerHTML = `<div class="ned-card ned-sheetcard ned-tripcard"><div class="ned-row">${face(h.species, h.id)}${who(h.species, "ned-title", h.id)}<button type="button" class="ned-close" aria-label="Close">✕</button></div>
         <p class="ned-legend"><span class="ned-tagdot start">Start</span> ${star(h.from)} <span class="ned-tagdot end">End</span> ${star(h.to)}</p>
@@ -226,6 +226,10 @@ export function mount(root, ctx) {
     if (t === "Shy") return `Flies only on your own lanes (no tolls, no warp jump, no wormhole), and gives +${n} Smiles for it.`;
     if (t === "Thrill-seeker") return `+${n} Smiles when the route uses a hyperlane: a long lane of length 3, marked with a 3 on the board.`;
     if (t === "Penny-pincher") return `+${n} Smiles when the route uses no other company's lane, so it pays no tolls.`;
+    // The perks of E-129.
+    if (t === "Homebody") return `+${n} Smiles when the trip ends at a star of your network: your home <svg class="ned-kind" viewBox="-26 -26 52 52" aria-hidden="true"><circle r="20" fill="none" stroke="${color(view.me)}" stroke-width="6" stroke-dasharray="6 5"/></svg> or an end of one of your own lanes.`;
+    if (t === "Chatterbox") return `+${n} Smile for each other passenger you deliver in the same Fly: fly it with company.`;
+    if (t === "Collector") return `+${n} Smiles when the route passes at least three kinds of star (the start and the end count): ${Object.keys(KIND_NAME).map((k) => kindIcon(k)).join(" ")}`;
     if (t === "Big tipper") return `Tips you ${(sp.trait.match(/\+(\d+)¢/) ?? [])[1]}¢ when you deliver it.`;
     return `Happy with any route: +${n} Smile when you deliver it.`;
   }
@@ -355,7 +359,7 @@ export function mount(root, ctx) {
     if (screen === "fly" && sel.fly.length) return { kind: "fly", trips: sel.fly.map((id) => ({ card: id, lanes: routeOf(id)?.lanes ?? [] })) };
     if (screen === "build" && sel.build.length) return { kind: "build", lanes: sel.build };
     // Recruit needs a pick (E-128): Lock in waits for one; booked out, the order is Pass.
-    if (screen === "recruit" && sel.recruit.length) return { kind: "recruit", take: sel.recruit };
+    if (screen === "recruit" && sel.recruit.length) return { kind: "recruit", take: sel.recruit, ...(sel.back.length ? { back: sel.back } : {}) };
     if (screen === "pass") return { kind: "pass" };
     if (screen === "refit" && sel.refit) return { kind: "refit", module: sel.refit };
     return null;
@@ -401,7 +405,8 @@ export function mount(root, ctx) {
       <div class="ned-trait">${esc(sp.trait)}</div>
       <div class="ned-status ${ready ? "ok" : ""}">${ready ? `${port >= 0 ? "You could fly it" : "Route ready"}${route ? ` · ${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : ""}` : esc(whyNoRoute(h, true))}</div>
       ${port >= 0 ? `<button type="button" class="ned-pickbtn ned-take" data-port="${port}">${taking ? "✓ Taking" : "Take this one"}</button>` : ""}
-      ${pick && ready ? `<div class="ned-row"><button type="button" class="ned-pickbtn" data-pick="${h.id}">${picked ? "✓ Flying" : "Fly this one"}</button>${picked && h.routes.length > 1 ? `<button type="button" class="ned-other" data-other="${h.id}">Other route (${((sel.routes[h.id] ?? 0) % h.routes.length) + 1}/${h.routes.length})</button>` : ""}</div>` : ""}</div></div>`;
+      ${pick && ready && !picked && tooDear(h) ? `<div class="ned-status dear">${esc(tooDear(h))}</div>` : ""}
+      ${pick && ready ? `<div class="ned-row"><button type="button" class="ned-pickbtn" data-pick="${h.id}" ${!picked && tooDear(h) ? "disabled" : ""}>${picked ? "✓ Flying" : "Fly this one"}</button>${picked && h.routes.length > 1 ? `<button type="button" class="ned-other" data-other="${h.id}">Other route (${((sel.routes[h.id] ?? 0) % h.routes.length) + 1}/${h.routes.length})</button>` : ""}</div>` : ""}</div></div>`;
   }
   function home() {
     const ready = view.hand.filter((h) => h.routes.length).length;
@@ -419,13 +424,25 @@ export function mount(root, ctx) {
     return `${last ? `<div class="ned-card ned-last"><b>Round ${view.last.round}: what happened to you</b>${last}</div>` : ""}<h2 class="ned-h">Choose this round's order</h2><div class="ned-tiles">${tiles.map(([k, hint, ok]) => `<button type="button" class="ned-tile t-${k}" data-screen="${k}" ${ok ? "" : "disabled"}>${pic(k === "pass" ? "coin.webp" : `order-${k}.webp`, "ned-tilepic")}<b>${k === "pass" ? "Pass: +1¢" : ORDERS[k]}</b><span>${esc(hint)}</span></button>`).join("")}</div>
       <h3 class="ned-h3">Your passengers (${view.hand.length} of ${view.handLimit})</h3>${view.hand.map((h) => passenger(h)).join("") || `<p class="ned-small">None: Recruit some.</p>`}`;
   }
+  /**
+   * Can this passenger join the Fly with the credits the rules will check (E-129)? Its route's tolls and warp jump,
+   * with those already picked, against your credits now; a toll holiday makes the tolls 0. Null when it can, else why.
+   */
+  function tooDear(h) {
+    const r = routeOf(h.id);
+    if (!r) return null;
+    const others = sel.fly.filter((id) => id !== h.id).map(routeOf).filter(Boolean).reduce((a, x) => a + x.cost, 0);
+    const have = mine().credits;
+    if (r.cost + others <= have) return null;
+    return others ? `Tolls ${r.cost}¢ more (${r.cost + others}¢ with the others), you have ${have}¢` : `Tolls ${r.cost}¢, you have ${have}¢`;
+  }
   function fly() {
     const cab = sel.fly.reduce((a, id) => a + (SPECIES_INFO[view.hand.find((h) => h.id === id)?.species]?.traitShort === "Group" ? 2 : 1), 0);
     const routes = sel.fly.map(routeOf).filter(Boolean);
     const smiles = routes.reduce((a, r) => a + r.smiles, 0), cost = routes.reduce((a, r) => a + r.cost, 0);
     return `<h2 class="ned-h">Fly: pick passengers</h2><p class="ned-sub">${view.capacity} cabins · a group takes 2</p>
       ${view.hand.map((h) => passenger(h, { pick: true, picked: sel.fly.includes(h.id) })).join("")}
-      <div class="ned-card ned-sum">Cabins ${cab} of ${view.capacity} · <i class="ned-smile"></i> ${smiles} · ${cost}¢</div>${actions("Lock in: Fly", sel.fly.length > 0 && cab <= view.capacity)}`;
+      <div class="ned-card ned-sum">Cabins ${cab} of ${view.capacity} · <i class="ned-smile"></i> ${smiles} · ${cost}¢</div>${cost > mine().credits ? `<p class="ned-status dear">Tolls ${cost}¢, you have ${mine().credits}¢: choose another route or fewer passengers.</p>` : ""}${actions("Lock in: Fly", sel.fly.length > 0 && cab <= view.capacity && cost <= mine().credits)}`;
   }
   function build() {
     const map = m();
@@ -441,21 +458,26 @@ export function mount(root, ctx) {
       <div class="ned-lanes">${lanes.map(row).join("") || `<p class="ned-small">No lane to claim here.</p>`}</div>
       <div class="ned-card ned-sum">Cost ${cost}¢ of your ${mine().credits}¢</div>${actions("Lock in: Build", sel.build.length > 0 && cost <= mine().credits)}`;
   }
+  /** Room for new passengers this Recruit: the passengers sent back first make room (E-129). */
+  const roomNow = () => Math.min(view.recruitTake, Math.max(0, view.handLimit - view.hand.length + sel.back.length));
   function recruit() {
     const map = m();
-    const room = Math.min(view.recruitTake, Math.max(0, view.handLimit - view.hand.length));
+    const room = roomNow();
     // The Spaceport's passengers like your own (E-127): a mini-map, the trip, the routes you could fly them on.
     const card = (c, i) => (c ? passenger(c, { port: i }) : "");
     void map;
     const deckN = sel.recruit.filter((x) => x === "deck").length;
     return `<h2 class="ned-h">Recruit: take ${room} (+1¢)</h2><p class="ned-sub">Pick from the Spaceport or the deck; recruiting also brings 1¢.</p>
       <div class="ned-ports">${view.port.map(card).join("")}<button type="button" class="ned-port deck${deckN ? " on" : ""}" data-deck><b>Mystery passenger</b><span>from the deck${deckN ? ` ×${deckN}` : ""}</span></button></div>
+      ${view.hand.length ? `<h3 class="ned-h3">Send back first? (${sel.back.length} of ${view.hand.length})</h3><p class="ned-sub">A passenger you can't fly goes back to the deck and makes room; it costs nothing more than this Recruit.</p>
+      <div class="ned-backs">${view.hand.map((h) => `<button type="button" class="ned-backrow${sel.back.includes(h.id) ? " on" : ""}" data-back="${h.id}"><span class="ned-face" style="--c:${SPECIES_INFO[h.species].tint}">${pic(`alien-${SPECIES_ID[h.species]}.webp`, "")}</span><span><b>${esc(SPECIES_INFO[h.species].name)}</b> ${esc(starName(map, h.from))} → ${esc(starName(map, h.to))}${h.routes.length ? " · route ready" : ""}</span><em>${sel.back.includes(h.id) ? "✓ Sending back" : "Send back"}</em></button>`).join("")}</div>` : ""}
       ${actions("Lock in: Recruit", sel.recruit.length > 0)}`;
   }
   /** Pass (Klaus, E-128): booked out, a company can only take its 1¢ this round. */
   function pass() {
     return `<h2 class="ned-h">Pass: +1¢</h2><div class="ned-card"><p><b>Booked out (${view.hand.length} of ${view.handLimit} passengers).</b> Your liner can take no more passengers until some are delivered.</p>
-      <p>Pass skips this round's order and brings 1¢ (as Recruit does). Fly, Build or Refit, if you can, are other ways on.</p></div>${actions("Lock in: Pass", true)}`;
+      <p>Pass skips this round's order and brings 1¢ (as Recruit does). Fly, Build or Refit, if you can, are other ways on.</p>
+      <p>Or <button type="button" class="ned-linkbtn" data-screen="recruit">send some back and recruit</button>: passengers you can't fly go back to the deck.</p></div>${actions("Lock in: Pass", true)}`;
   }
   function refit() {
     const rows = Object.entries(MODULE_INFO).map(([k, mod]) => {
@@ -516,7 +538,7 @@ export function mount(root, ctx) {
     if (view.round !== round) {
       round = view.round;
       screen = "home";
-      sel = { fly: [], routes: {}, build: [], star: null, recruit: [], refit: null };
+      sel = { fly: [], routes: {}, build: [], star: null, recruit: [], back: [], refit: null };
       if (zoom?.key === "build") zoom = null;
     }
     $(".ned-head").innerHTML = head();
@@ -594,13 +616,17 @@ export function mount(root, ctx) {
         const id = Number(t.dataset.lane);
         if (sel.build.includes(id)) sel.build = sel.build.filter((x) => x !== id);
         else if (sel.build.length < view.buildMax) sel.build = [...sel.build, id];
+      } else if (t.dataset.back !== undefined) {
+        const id = Number(t.dataset.back);
+        sel.back = sel.back.includes(id) ? sel.back.filter((x) => x !== id) : [...sel.back, id];
+        sel.recruit = sel.recruit.slice(0, roomNow());
       } else if (t.dataset.port !== undefined) {
         const i = Number(t.dataset.port);
-        const room = Math.min(view.recruitTake, Math.max(0, view.handLimit - view.hand.length));
+        const room = roomNow();
         if (sel.recruit.includes(i)) sel.recruit = sel.recruit.filter((x) => x !== i);
         else if (sel.recruit.length < room) sel.recruit = [...sel.recruit, i];
       } else if (t.dataset.deck !== undefined) {
-        const room = Math.min(view.recruitTake, Math.max(0, view.handLimit - view.hand.length));
+        const room = roomNow();
         if (sel.recruit.length < room) sel.recruit = [...sel.recruit, "deck"];
         else sel.recruit = sel.recruit.filter((x) => x !== "deck");
       } else if (t.dataset.module) sel.refit = sel.refit === t.dataset.module ? null : t.dataset.module;

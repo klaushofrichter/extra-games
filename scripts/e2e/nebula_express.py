@@ -434,6 +434,12 @@ def main():
             keep(k, "phone-recruit-trip")
             k.locator(".ned-close").click()
             info_check(k, k.locator(".ned-main .ned-portcard .ned-face").nth(2))
+            # Sending back first (E-129): a toggle on each of Klaus's passengers; it makes room, and comes off again.
+            assert k.locator(".ned-backrow").count() == 3, "Klaus's passengers to send back"
+            k.locator(".ned-backrow").first.click()
+            assert "Sending back" in k.locator(".ned-backrow").first.inner_text() and "(1 of 3)" in k.locator(".ned-main").inner_text()
+            keep(k, "phone-send-back")
+            k.locator(".ned-backrow").first.click()
             k.locator(".ned-port.deck").click()  # and one from the deck: Klaus is booked out next round
             assert k.locator(".ned-lock").is_enabled()
             check(k, "Klaus recruiting")
@@ -499,6 +505,13 @@ def main():
             k.locator(".ned-tile.t-pass").click()
             assert "Booked out (5 of 5 passengers)" in k.locator(".ned-main").inner_text()
             keep(k, "phone-pass")
+            # Booked out, Klaus may still send some back and recruit (E-129).
+            k.locator(".ned-main .ned-linkbtn[data-screen='recruit']").click()
+            assert not k.locator(".ned-lock").is_enabled() and "take 0" in k.locator(".ned-h").inner_text()
+            k.locator(".ned-backrow").first.click()
+            assert "take 1" in k.locator(".ned-h").inner_text(), k.locator(".ned-h").inner_text()
+            k.locator(".ned-port.deck").click()
+            assert k.locator(".ned-lock").is_enabled()
             k.locator(".ned-back").click()
 
             # The board turned to every edge: the map stays, names turn.

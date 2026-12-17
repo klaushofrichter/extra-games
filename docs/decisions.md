@@ -44,6 +44,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-096, E-115 | E-118 | Copper Pipes' character comparison seats every table in all its orders equally often (all permutations), no longer one line-up turned a seat every game (or three at 2 players); `docs/copper-pipes-characters.md` holds the new results |
 | E-122 | E-128 | Nebula Express: the table chooses who goes first (no longer drawn), and the first company's marker moves every round (no longer staying for round 2) |
 | E-121, E-122 | E-128 | Nebula Express: the orders are carried out by kind (Fly, Recruit and Pass, Build, Refit), no longer company by company; Pass is an order; Recruit needs a pick |
+| E-128 | E-129 | Nebula Express: the first company goes first again in round 2 (E-122's rule back); the marker moves from round 3 |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -2993,3 +2994,51 @@ Records are history: an older record is not edited when a newer one changes it. 
     (the home star lit on the board, the phone lit) and a plate, steps through passengers (a swipe, the arrows,
     wrapping, the Spaceport's), books Klaus out and finds Pass and no talk of a phone or a hand, and reads the round log
     in all four facings.
+- **E-129 · 2026-12-17 · Klaus** — **Nebula Express after Klaus's fourth game: passengers, perks and rules.** Klaus
+  found the same passenger twice in play and chose "Never two at once", with more passengers if needed ("8 players,
+  five passengers each, plus four in the spaceport, and one random: that's 45"): "We can generate 29 new. I am OK to
+  reuse species, but need different individuals of the same species. We can come up with a few more different perks";
+  then "Add all three perks". Also: "When I don't have enough credits to fly a passenger because of the tolls, it should
+  not be possible to select that passenger … there are 'tollfree' events"; "should I be able to sell or give up a
+  passenger, e.g. when I have no chance to actually fly them ever in the game?" (the coordinating session proposed
+  sending passengers back as part of Recruit; Klaus didn't object); and later, for the first company going first in
+  round 2 again: "ok … if that evens out the statistics". *Implementation (Claude):*
+  - *45 passengers:* the 29 new ones (`/home/user/nebula-art/new-passengers.json`, made by another session: 16 of an
+    existing passenger's family, 13 new; Higgsfield portraits, 256 px, `assets/alien-<id>.webp`) join `SPECIES`,
+    `SPECIES_INFO` and `SPECIES_ABOUT` with their looks and manner, and show on the passenger card like the others. New
+    traits among them: avoids Ice (Bosun Blip) and avoids Sun (Yorvi) beside avoids Ember. Each passenger has 2 trips in
+    the deck (90 cards; was 16 × 4 = 64); at 8 players 28 are dealt, 62 left; the game's length is its rounds as before.
+  - *Never two at once:* every draw (the deal, the Spaceport's refill, a blind Recruit) takes the first card of the deck
+    whose passenger is not in a hand or at the Spaceport; the cards skipped keep their places; deterministic from the
+    shuffle (`ctx.random()`). A delivered passenger, or one sent back, can come again with its other trip or the same
+    one. 45 passengers cover 8 × 5 in hand, 4 at the Spaceport and 1 being drawn; only Ticket offices (7 in hand) could
+    use them all up, and then a draw finds none and gives nothing. Tested at 8 players over 40 seeds, 6 of them whole
+    games checked after every step.
+  - *Three perks*, from the traits most represented (Group 6 → 4, Loves 10 → 9, Easygoing 3 → 2):
+    **Homebody** (Snoozle, was Easygoing): +3 Smiles when the trip ends at a star of the company's network (its home or
+    an end of one of its own lanes, as the round began); **Chatterbox** (the Honkadoodles and the Podlings, were Group):
+    +1 Smile for each other passenger delivered in the same Fly; **Collector** (Frostine, "collects snowflakes", was
+    Loves Ice): +3 Smiles when the route passes three kinds of star (the ends count). The deal checks them as the others
+    (`wishPossible`: Collector needs a route through a third kind, or a lane of two more kinds; the others are always
+    possible). The passenger card explains each with its icons (your home's ring, the four kinds). The AI players value
+    them: the Chatterbox's Smiles for every Fly with others, the other two through the trip's judged Smiles.
+  - *Tolls above your credits:* in Fly a passenger whose route (the one shown) costs more than the company's credits,
+    with those already picked, can't be picked: its card and trip window say "Tolls 6¢, you have 4¢" (or with the
+    others); a toll holiday makes the route's tolls 0, and it can be picked again; another of its routes may be cheaper;
+    Lock in waits until the total fits. The rules' own refusal stays.
+  - *Sending back:* a Recruit order may carry `back`: passengers of the company's hand, each once, that go to the bottom
+    of the deck before it takes new ones; they make room (a booked-out company may send some back and recruit), and
+    taking stays at most what fits. It costs the order and nothing else. On the phone, Recruit lists your passengers
+    with a "Send back" toggle, and Pass offers "send some back and recruit". AI players send back, late in the game (4
+    rounds or fewer left), the passengers they can't fly in time (no route now, and building and saving up for one
+    would take longer than the rounds left), each worth a Smile not lost at the end.
+  - *The first company twice:* E-122's rule is back: the first company goes first in round 1 and round 2, then the
+    marker moves one seat clockwise every round; the board's box says "goes first again" in round 2. Measured with
+    3,200 games each: without it the first company won 108 % of par at 4 players and 91 % at 8, with it 110 % and 101 %
+    (target 95–110 %), so it stays.
+  - *Studies* (`docs/nebula-express-ai.md`): characters 75–122 % of par (before 74–125 %); Normal beats Easy 88–97 % by
+    map; **Hard's half beats Normal's 54 % on the 8-player Pocket Cluster and 56–59 % on the Donut Ring, under the
+    60 % target** (before 62 %, 59–63 %); a run without sending back gave the same, so the cause is open and nothing
+    was retuned.
+  - *Checks:* tests for never two at once, the perks, sending back, the round-2 rule; the browser check sends a
+    passenger back and undoes it, and sends one back to recruit when booked out.
