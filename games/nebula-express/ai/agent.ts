@@ -242,7 +242,10 @@ function buildCands(x: Ctx, hand: Card[]): Cand[] {
     for (const id of ids) {
       const h = hubOf(id);
       val += h;
-      val -= risk(id) * (Math.max(0, h + after / ids.length) + cost * x.lambda);
+      // A lane lost in a clash (E-132): its share of what the set brings is lost, but its ¢ come back with the apology.
+      const r = risk(id);
+      val -= r * Math.max(0, h + after / ids.length);
+      val += r * ((v.buildable.find((b) => b.id === id)?.cost ?? 0) + RULES.apology) * x.lambda;
     }
     return val;
   };
@@ -467,6 +470,9 @@ export function choose(v: PlayerView, seat: number, w: Weights, lv: Level, rando
   cands.sort((a, b) => b.value - a.value);
   // Hard: the best few orders, each followed by the best order it allows next round.
   if (lv.ahead) {
+    // On a crowded map the others claim the lanes its plans need before it gets there (E-132): next round counts less
+    // when few free lanes are left for each company.
+    if (lv.crowd) lv = { ...lv, gamma: lv.gamma * Math.min(1, v.lanesLeft / (lv.crowd * v.companies.length)) };
     const plain = { ...lv, ahead: 0, clash: false };
     /** The best this company can make of the rounds after a view, `depth` rounds deep (its own orders only). */
     const best = (view: PlayerView, depth: number): number => {

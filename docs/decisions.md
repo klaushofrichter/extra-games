@@ -3111,6 +3111,33 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Checks:* the browser check reads the footer and the legend, taps the event cards (and waits for their light when
     they name stars), opens and closes a company's details with a double tap, and flings a passenger from Klaus's phone,
     drags it (it moves and turns) and pops it.
+- **E-132 · 2026-12-18 · Claude (tuning)** — **Nebula Express: Hard tuned for crowded maps.** After E-129, Hard's half
+  beat Normal's less than the 60 % aimed at on the 8-player Pocket Cluster (54 %) and the Donut Ring (56–59 %).
+  Klaus: "tune Hard now". Taking Hard apart (docs/nebula-express-ai.md) found two causes:
+  - *The build clash risk* charged a lane an earlier company may claim with the cost of the whole set, though a lost
+    lane is refunded with a 1¢ apology. It now charges only the lane's share of the set's value and counts the refund
+    and the apology back in.
+  - *The look ahead* trusted next round's plans as if their lanes stayed free. Next round now counts 0.6 instead of
+    0.9, and less when fewer than 2 free lanes are left per company (a new level field, `crowd: 2`). It also follows
+    5 replies instead of 3 (`wide`).
+
+  Easy and Normal are unchanged: they have no clash model and no look ahead.
+
+  Measured:
+  - Levels study at the usual size (4,230 games): Hard v Normal is 68/58/60/59/66/67 % on Pocket 4/8, Ring 4/8 and
+    Spiral 4/8, before 68/54/59/56/70/62 %.
+  - A larger Normal–Hard run with the same seeds before and after (5,640 games each): Hard v Normal is
+    63.7/58.1/58.8/62.2/68.6/65.0 %, before 59.6/51.8/58.3/56.0/67.5/61.0 %. Every cell gains.
+  - Normal v Easy: 88–97 %.
+  - Characters: Hard 80–120 % of par.
+
+  **Shortfall:** the 8-player Pocket Cluster (58.1 %) and the 4-player Donut Ring (58.8 %) stay just under 60 %.
+  - Shipped as the coordinator asked overnight (ship the best version if Ring 4 can't reach 60 %): it improves Hard in
+    every cell of the same-seed comparison and makes nothing worse.
+  - Tried and dropped: other discounts, a wider or deeper look ahead, more lane pairs, no rivals' tolls and no clash
+    model.
+
+  The study script gains `--pairs` (e.g. `--pairs normal-hard`) to run only some pairs of levels.
 - **E-133 · 2026-12-17 · Klaus** — **Nebula Express: the first pick's light show, and the whole card flung.** Klaus:
   "when picking the first randomly, I would like to see the 'lightshow' just as Copper Pipes. It might be in this
   game, but it's very very fast without effects"; "When flinging a card from the phone, the whole card should be on the
