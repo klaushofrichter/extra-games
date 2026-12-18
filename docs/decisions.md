@@ -3515,3 +3515,8 @@ Records are history: an older record is not edited when a newer one changes it. 
   "Arcturus – Kochab": when one end of a lane is a star the company already serves and the other only a star that a lane
   picked this round reaches, the served star comes first. This changes the names and the list's order only, not the
   game. (E-149 still applies: the list is sorted by these names.)
+- **E-152 · 2026-12-18 · Klaus** — **Nebula Express: a cheerful "whee-ding" when a passenger arrives.** Klaus heard the
+  arrival chorus (E-129's "aah") as a "yeah" and asked for something more cheerful. He chose, from three synthesised
+  candidates (a twinkle arpeggio, a ta-da, a whee-ding), the whee-ding: a short rising slide-whistle (C5 to G6 in 0.32 s)
+  into a bright double ding (G6, then C7) with six soft sparkles, about a second, with no voices. It stays synthesised
+  (`whee` in assets/sounds.js), at the same gain as before.

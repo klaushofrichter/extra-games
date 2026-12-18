@@ -33,7 +33,7 @@ export const GAINS = {
   chime: 0.22,
   /** A company's network lights up (E-128: the phone's banner, a plate on the board): a soft rising shimmer. */
   glow: 0.2,
-  /** E-129: a passenger arrives: a happy "aah" chorus, rising (instead of the dock's clunk). */
+  /** A passenger arrives: E-152's "whee-ding" (E-129's "aah" chorus before). */
   smile: 0.34,
   /** E-129: a tap on the Wormhole card: water going down a drain, 2 s. */
   drain: 0.3,
@@ -99,48 +99,27 @@ function sweep(ac, out, t, dur, from, to, gain = 0.25, type = "sine") {
 }
 
 /**
- * A happy "aah" (E-129): a little chorus on a major chord, each voice a sawtooth through the vowel's two formants
- * (about 750 and 1200 Hz), gliding up a little with a gentle vibrato, closing to an "mm" as it fades.
+ * A passenger arrives (Klaus, E-152): "whee-ding", a short rising slide-whistle into a bright double ding with a few
+ * sparkles, about a second, cheerful and without voices (it replaces E-129's "aah" chorus).
  */
-function aah(ac, out, t) {
-  const dur = 1.1;
-  const bus = ac.createGain();
-  const f1 = ac.createBiquadFilter(), f2 = ac.createBiquadFilter(), lp = ac.createBiquadFilter();
-  f1.type = f2.type = "bandpass";
-  f1.Q.value = 4;
-  f2.Q.value = 5;
-  f1.frequency.setValueAtTime(750, t);
-  f1.frequency.linearRampToValueAtTime(320, t + dur); // "aah" closing to "mm"
-  f2.frequency.setValueAtTime(1200, t);
-  f2.frequency.linearRampToValueAtTime(900, t + dur);
-  lp.type = "lowpass";
-  lp.frequency.value = 2400;
-  const g = ac.createGain();
+function whee(ac, out, t) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = "sine";
+  o.frequency.setValueAtTime(523, t);
+  o.frequency.exponentialRampToValueAtTime(1568, t + 0.32);
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.9, t + 0.12);
-  g.gain.setValueAtTime(0.9, t + dur * 0.55);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  bus.connect(f1).connect(g);
-  bus.connect(f2).connect(g);
-  g.connect(lp).connect(out);
-  [392, 494, 587, 784].forEach((f, i) => {
-    const o = ac.createOscillator();
-    o.type = "sawtooth";
-    o.frequency.setValueAtTime(f * 0.94, t);
-    o.frequency.exponentialRampToValueAtTime(f, t + 0.18);
-    const lfo = ac.createOscillator(), depth = ac.createGain();
-    lfo.frequency.value = 5 + i * 0.4;
-    depth.gain.value = f * 0.012;
-    lfo.connect(depth).connect(o.frequency);
-    const v = ac.createGain();
-    v.gain.value = 0.18;
-    o.connect(v).connect(bus);
-    o.start(t);
-    lfo.start(t);
-    o.stop(t + dur + 0.05);
-    lfo.stop(t + dur + 0.05);
-  });
+  g.gain.exponentialRampToValueAtTime(0.32, t + 0.02);
+  g.gain.setValueAtTime(0.32, t + 0.28);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+  o.connect(g).connect(out);
+  o.start(t);
+  o.stop(t + 0.4);
+  ping(ac, out, t + 0.3, { freq: 1568, partials: [1, 2, 3.01, 4.2], decay: 0.45, gain: 0.32 });
+  ping(ac, out, t + 0.38, { freq: 2093, partials: [1, 2, 3.01], decay: 0.4, gain: 0.2 });
+  // The sparkles: always the same few, so every board sounds alike.
+  [[0.34, 3520], [0.42, 4400], [0.5, 2960], [0.57, 5000], [0.66, 3950], [0.74, 4700]].forEach(([d, f]) => ping(ac, out, t + d, { freq: f, decay: 0.08, gain: 0.05 }));
 }
+
 /** Water down a drain (E-129): a falling filtered rush with a low gurgle, 2 s. */
 function drain(ac, out, t) {
   noise(ac, out, t, 2, { from: 1400, to: 180, gain: 0.45, q: 1.5 });
@@ -198,7 +177,7 @@ const STAND_IN = {
   glow: (ac, t, out) => [659, 880, 1175].forEach((f, i) => ping(ac, out, t + i * 0.09, { freq: f, partials: [1, 2.5], decay: 0.7, gain: 0.22 })),
   // An airport's announcement jingle (E-129): four soft bells up and back down, C E G E.
   chime: (ac, t, out) => [523, 659, 784, 659].forEach((f, i) => ping(ac, out, t + i * 0.26, { freq: f, partials: [1, 2, 3.01], decay: i === 3 ? 1.6 : 0.9, gain: 0.32 })),
-  smile: (ac, t, out) => aah(ac, out, t),
+  smile: (ac, t, out) => whee(ac, out, t),
   tick: (ac, t, out) => ping(ac, out, t, { freq: 2200, partials: [1, 1.9], decay: 0.04, gain: 0.2 }),
   drawn: (ac, t, out) => [784, 988, 1319].forEach((f, i) => ping(ac, out, t + i * 0.07, { freq: f, partials: [1, 2.4], decay: 0.9, gain: 0.25 })),
   drain: (ac, t, out) => drain(ac, out, t),
