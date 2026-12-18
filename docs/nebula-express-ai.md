@@ -276,3 +276,70 @@ Cluster (50 %, 1,050 games), so it is not that; the cause is not found yet, and 
 The first company (`npm run sim:nebula -- --players n --ai normal`, all maps by player count, 3,200 games each, about
 ±9 points of par at 8 players): without the round-2 rule 108 % of par at 4 players and 91 % at 8; with it 110 % and
 101 %. The rule moves the 8-player number into the 95–110 % aimed at and keeps 4 players inside, so it stays.
+
+## After E-132: Hard tuned for crowded maps
+
+Hard v Normal had dropped under the 60 % target on the 8-player Pocket Cluster and on the Donut Ring (E-129). Quick
+studies (1,200 games each, Normal's half v Hard's, one character at a time, as the levels study) took Hard apart:
+
+| Hard without … (8-player Pocket Cluster) | Hard's share |
+| --- | --- |
+| nothing (as released) | 51–53 % |
+| the look ahead | 46 % |
+| the rivals' tolls | 49 % |
+| the build clash risk | 55–56 % |
+| the clash model altogether | 56–58 % |
+
+**The cause.** Two parts of Hard hurt it once the map is crowded:
+
+1. *The build clash risk* (from the time companies were dispatched one by one) charged a lane that an earlier company
+   might claim with the lane's share of the set's value **and the cost of the whole set**. But a lost lane costs
+   nothing: its ¢ come back, with a 1¢ apology. Hard was too timid about contested lanes. Now it charges only the lane's
+   share of the value and counts the refund and the apology back in.
+2. *The look ahead* valued next round's best order as if the lanes it needs would still be free. On a crowded map the
+   others claim many of them first, and the best of many hopeful plans is biased upward anyway (the more options a state
+   leaves, the more it seemed worth). Next round now counts 0.6 instead of 0.9, and less still when fewer than 2 free
+   lanes are left per company (`crowd`: 0.6 × free lanes ÷ (2 × companies), at most 0.6). The look ahead also follows
+   5 replies per order instead of 3.
+
+Measured steps (1,200 games per cell; the cells' seeds differ between lines, about ±1.5 points):
+
+| Hard | Pocket 8 | Ring 8 | Ring 4 |
+| --- | --- | --- | --- |
+| as released | 53.0 % | 56.9 % | 55.2–57.8 % |
+| clash fix, crowd, 5 replies | 58.5–61.5 % | 59.8 % | 56.2–58.8 % |
+| … next round × 0.6 (chosen) | 60.3 % | 59.9 % | 58.3–62.3 % |
+
+Tried and dropped (Ring 4, 1,200 games): next round × 1.0 (54.0 %) or × 0.5 (57.9 %), 10 orders followed (55.9 %),
+three rounds deep (57.0 %), 16 lane pairs (56.1 %), no rivals' tolls (56.8 %), no clash model (54.6 %), no festival
+forecast (no change), averaging next round's best two orders (no gain).
+
+Levels study at the usual size (`--study levels --games 4=96,8=140`, 4,230 games, no problems), mean over the
+characters (about ±4 points at 4 players, ±2.5 at 8):
+
+| | Pocket 4 | Pocket 8 | Ring 4 | Ring 8 | Spiral 4 | Spiral 8 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Normal v Easy | 91 % | 90 % | 88 % | 92 % | 96 % | 97 % |
+| Hard v Normal, before (E-129) | 68 % | 54 % | 59 % | 56 % | 70 % | 62 % |
+| Hard v Normal, after | 68 % | 58 % | 60 % | 59 % | 66 % | 67 % |
+
+A larger Normal–Hard run with the same seeds before and after (`--study levels --pairs normal-hard --games
+4=480,8=1400`, 5,640 games each, no problems; about ±2 points at 4 players, ±1.3 at 8):
+
+| | Pocket 4 | Pocket 8 | Ring 4 | Ring 8 | Spiral 4 | Spiral 8 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hard v Normal, before | 59.6 % | 51.8 % | 58.3 % | 56.0 % | 67.5 % | 61.0 % |
+| Hard v Normal, after | 63.7 % | 58.1 % | 58.8 % | 62.2 % | 68.6 % | 65.0 % |
+
+Hard gains in every cell, most where it was weakest: Pocket 8 +6.3, Ring 8 +6.2. Ring 4 gains only 0.5.
+
+Characters (`--study characters --games 4=480,8=400`, 7,920 games, no problems): Hard 80–120 % of par in every cell
+(target 75–130 %). Easy and Normal are unchanged; in this run Easy's Shuttle on the 4-player Pocket Cluster came out at
+133 % and Normal's Toll baron on the 8-player one at 67 % (the last study had them at 120 % and 87 %: the same code, so
+luck of the draw at this size).
+
+**Open:** the target is not reached everywhere. Hard now beats Normal in every cell, 58–69 %, and gained most where
+it was weakest. Two cells stay a little under 60 % in the larger run: the 8-player Pocket Cluster (58.1 %) and the
+4-player Donut Ring (58.8 %).
+What is left there seems to be luck rather than foresight: with 22 stars for 8 companies, or a ring where the first
+company's lanes cut the others off, one round of look ahead buys little.

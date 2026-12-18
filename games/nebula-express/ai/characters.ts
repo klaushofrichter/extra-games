@@ -49,11 +49,13 @@ export interface Level {
   /** rounds looked ahead (1 or 2) and, beyond the first, how many orders each round follows */
   depth: number;
   wide: number;
+  /** Hard (E-132): next round counts less when fewer than `crowd` free lanes are left per company (0: never) */
+  crowd: number;
   /** Easy: how far its character's weights are drawn back to the neutral ones (a careless player has less style) */
   blend: number;
 }
 export const LEVELS: Record<string, Level> = {
-  easy: { planning: "ready", routes: "first", hub: false, clash: false, forecast: false, rivals: false, pairs: 4, noise: 0.25, slip: 0.2, ahead: 0, gamma: 0, depth: 0, wide: 0, blend: 0.5 },
-  normal: { planning: "plan", routes: "best", hub: true, clash: false, forecast: false, rivals: false, pairs: 8, noise: 0, slip: 0, ahead: 0, gamma: 0, depth: 0, wide: 0, blend: 0 },
-  hard: { planning: "plan", routes: "best", hub: true, clash: true, forecast: true, rivals: true, pairs: 10, noise: 0, slip: 0, ahead: 6, gamma: 0.9, depth: 2, wide: 3, blend: 0 },
+  easy: { planning: "ready", routes: "first", hub: false, clash: false, forecast: false, rivals: false, pairs: 4, noise: 0.25, slip: 0.2, ahead: 0, gamma: 0, depth: 0, wide: 0, crowd: 0, blend: 0.5 },
+  normal: { planning: "plan", routes: "best", hub: true, clash: false, forecast: false, rivals: false, pairs: 8, noise: 0, slip: 0, ahead: 0, gamma: 0, depth: 0, wide: 0, crowd: 0, blend: 0 },
+  hard: { planning: "plan", routes: "best", hub: true, clash: true, forecast: true, rivals: true, pairs: 10, noise: 0, slip: 0, ahead: 6, gamma: 0.6, depth: 2, wide: 5, crowd: 2, blend: 0 },
 };
