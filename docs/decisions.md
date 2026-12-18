@@ -3503,3 +3503,9 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *The details window* reads "Home: Chili · 16 lanes · 16 stars · 3 clusters" on one line.
   - *A tap on a star (or its name) on the board* lights its cluster for 1.5 s, a soft glow under the lanes with the
     "glow" sound at half volume. Taps on faces, events and player boxes are unchanged.
+- **E-149 · 2026-12-18 · Klaus** — **Nebula Express: no more lanes on offer once all are picked.** Klaus: with the
+  second lane picked (or the third, with the Construction drone), the phone's Build map still showed the lanes he could
+  no longer claim. Once a company has picked as many lanes as it may claim, the Build map shows no lane on offer and
+  the list shows only the picked lanes, with "All 2 lanes are picked: tap one to free it."; freeing one brings the
+  offer back. Also "1 lane" instead of "1 lanes" (and "1 star") on the phone's routes and the board's details. The
+  browser check picks the last lane and checks the offer is gone, then frees it.
