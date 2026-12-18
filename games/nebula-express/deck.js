@@ -21,7 +21,7 @@
 import { esc, playerColor, remainingMs, useStyles } from "/shared/board-kit.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
-import { clusterOf, describeEvent, eventStars, KIND_NAME, kindGlyph, MODULE_INFO, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName } from "/games/nebula-express/assets/shared.js";
+import { clusterOf, describeEvent, eventStars, KIND_NAME, logEntries, kindGlyph, MODULE_INFO, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName } from "/games/nebula-express/assets/shared.js";
 
 const ROT = { south: 0, west: 90, north: 180, east: -90 };
 const ORDERS = { fly: "Fly", build: "Build", recruit: "Recruit", refit: "Refit", pass: "Pass" };
@@ -47,7 +47,7 @@ export function mount(root, ctx) {
   let aboutCard = null; // the passenger it was opened from, if any (E-128: its card steps through the same list)
   let zoom = null; // the detail of a big map: { key: "sheet" | "build", x, y } (its middle in the map's viewBox)
   let glide = null; // the viewBox a map glides from after the next render: { key, from: [x, y, w, h] }
-  let lastTap = null, swallow = null;
+  let lastTap = null, swallow = null, lastOpen = false;
   let round = -1;
   let tick = 0;
   const off = new AbortController();
@@ -58,6 +58,9 @@ export function mount(root, ctx) {
   const turn = () => -(ROT[info?.viewEdge] ?? 0);
   const star = (i) => `<button type="button" class="ned-star" data-star="${i}">${esc(starName(m(), i))}</button>`;
   /** Two stars named together, one chip (E-129): a lane "A – B" (with the lane shown), a trip "A → B"; it shows both. */
+  /** A trip's start and end as one button (Klaus, E-134): the start on mint, the end on pink, no words, one line. */
+  const tripPair = (a, b) =>
+    `<button type="button" class="ned-star ned-pair ned-trippair" data-stars="${a},${b}" aria-label="From ${esc(starName(m(), a))} to ${esc(starName(m(), b))}"><span class="s">${esc(starName(m(), a))}</span> → <span class="e">${esc(starName(m(), b))}</span></button>`;
   const pair = (a, b, { sep = "–", lane = null } = {}) =>
     `<button type="button" class="ned-star ned-pair" data-stars="${a},${b}"${lane !== null ? ` data-lane-of="${lane}"` : ""}>${esc(starName(m(), a))} ${sep} ${esc(starName(m(), b))}</button>`;
   const asset = (p) => ctx.assetUrl?.(p) ?? `/games/nebula-express/assets/${p}`;
@@ -178,7 +181,7 @@ export function mount(root, ctx) {
         ? n && canChoose() ? `${!picked && tooDear(h) ? `<p class="ned-status dear">${esc(tooDear(h))}</p>` : ""}<button type="button" class="ned-pickbtn ned-tripfly" data-pick="${h.id}" ${!picked && tooDear(h) ? "disabled" : ""}>${picked ? "✓ Flying this route" : "Fly this route"}</button>` : ""
         : port >= 0 && view.phase === "orders" && !view.myLocked && screen === "recruit" ? `<button type="button" class="ned-pickbtn ned-take" data-port="${port}">${taking ? "✓ Taking this one" : "Take this one"}</button>` : "";
       el.innerHTML = `<div class="ned-card ned-sheetcard ned-tripcard"><div class="ned-row">${face(h.species, h.id)}${who(h.species, "ned-title", h.id)}<button type="button" class="ned-close" aria-label="Close">✕</button></div>
-        <p class="ned-legend"><span class="ned-tagdot start">Start</span> ${star(h.from)} <span class="ned-tagdot end">End</span> ${star(h.to)}</p>
+        <p class="ned-legend">${tripPair(h.from, h.to)}</p>
         <div class="ned-carousel${n > 1 ? " many" : ""}">${mapSVG({ w: 340, h: 300, from: h.from, to: h.to, lanes: route?.lanes ?? [], labels: [h.from, h.to], zkey: "sheet", trip: true })}${steps}</div>
         <p class="ned-sub ned-routeinfo">${n ? `${n > 1 ? `<b class="ned-routeof">Route ${routeIndex(h) + 1} of ${n}</b> · ` : ""}${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢ tolls` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : esc(whyNoRoute(h))}</p>
         <div class="ned-swipe" data-swipe="sheet">${passengerNav(h.id, "sheet")}
@@ -192,7 +195,7 @@ export function mount(root, ctx) {
     const one = sheet.stars.length === 1 ? sheet.stars[0] : null;
     el.innerHTML = `<div class="ned-card ned-sheetcard"><div class="ned-row"><b class="ned-title">${esc(sheet.title)}</b><button type="button" class="ned-close" aria-label="Close">✕</button></div>
       ${mapSVG({ w: 340, h: 300, stars: sheet.stars, lanes: sheet.lanes, zkey: "sheet" })}
-      <p class="ned-sub">${sheet.stars.map((i) => `<b>${esc(starName(map, i))}</b> in ${esc(clusterOf(map, i))}`).join(" · ")}</p>
+      <p class="ned-sub">${sheet.stars.map((i) => `${sheet.stars.length > 1 ? star(i) : `<b>${esc(starName(map, i))}</b>`} in ${esc(clusterOf(map, i))}`).join(" · ")}</p>
       <p class="ned-small">Double tap the map to zoom in or out; drag it when zoomed.</p>
       ${one !== null && view.phase !== "over" ? `<button type="button" class="ned-point" data-point="${one}">Point at ${esc(starName(map, one))} on the board</button><p class="ned-small">Everyone sees it pulse in your colour.</p>` : ""}</div>`;
     lockScroll();
@@ -528,9 +531,13 @@ export function mount(root, ctx) {
       const d = describeEvent(map, e);
       const stars = eventStars(map, e);
       const chips = stars.length === 2 ? pair(stars[0], stars[1], { sep: e.kind === "wormhole" ? "↔" : "–", lane: e.kind === "comet" ? e.lane : null }) : stars.map(star).join(" ");
-      return `<div class="ned-ev ${cls}">${pic(`event-${e.kind}.webp`, "ned-evpic")}<b>${label}: ${esc(d.title)}</b> ${chips}<span>${esc(d.text)}</span></div>`;
+      // The Solar flare (Klaus, E-134): a tap on its card shows the Sun stars here and lights them on the board.
+      const flare = e.kind === "flare" ? ` data-flare role="button" tabindex="0" aria-label="Show the Sun stars"` : "";
+      return `<div class="ned-ev ${cls}"${flare}>${pic(`event-${e.kind}.webp`, "ned-evpic")}<b>${label}: ${esc(d.title)}</b> ${chips}<span>${esc(d.text)}</span></div>`;
     };
-    return ev(view.event, "Now", "now") + ev(view.next, "Next", "next");
+    // The last round has no next event (Klaus, E-136): the end comes instead.
+    const end = `<div class="ned-ev next ned-end"><b>Then: End of game</b><span>+1 Smile per 3¢ and per cluster you serve, −1 per passenger left. Most Smiles wins.</span></div>`;
+    return ev(view.event, "Now", "now") + (view.round >= view.rounds ? end : ev(view.next, "Next", "next"));
   }
   /** A passenger card; a tap on it (not on a button) shows its trip on the phone's map (E-126). */
   function passenger(h, { pick = false, picked = false, port = -1 } = {}) {
@@ -561,7 +568,9 @@ export function mount(root, ctx) {
     ];
     // Last round, as a plain card (E-128: the folded box looked empty).
     const last = view.last && view.last.round === view.round - 1 ? results(true) : "";
-    return `${last ? `<div class="ned-card ned-last"><b>Round ${view.last.round}: what happened to you</b>${last}</div>` : ""}<h2 class="ned-h">Choose this round's order</h2><div class="ned-tiles">${tiles.map(([k, hint, ok]) => `<button type="button" class="ned-tile t-${k}" data-screen="${k}" ${ok ? "" : "disabled"}>${pic(k === "pass" ? "coin.webp" : `order-${k}.webp`, "ned-tilepic")}<b>${k === "pass" ? "Pass: +1¢" : ORDERS[k]}</b><span>${esc(hint)}</span></button>`).join("")}</div>
+    // A tap opens the whole round, as the board's log shows it; another tap folds it back to you (Klaus, E-134).
+    const all = last && lastOpen ? `<ul class="ned-log">${logEntries(view, view.last, m(), nameOf).map((e) => (e.seat === null ? `<li class="ev">${e.text}</li>` : `<li style="--c:${color(e.seat)}"><b>${esc(nameOf(e.seat))}</b> ${e.text}</li>`)).join("")}</ul>` : "";
+    return `${last ? `<div class="ned-card ned-last${lastOpen ? " open" : ""}" data-lastlog role="button" tabindex="0" aria-expanded="${lastOpen}"><b>Round ${view.last.round}: ${lastOpen ? "what everyone did" : "what happened to you"}</b>${lastOpen ? all : last}<span class="ned-small ned-lasthint">${lastOpen ? "Tap to show only yours" : "Tap for the whole round"}</span></div>` : ""}<h2 class="ned-h">Choose this round's order</h2><div class="ned-tiles">${tiles.map(([k, hint, ok]) => `<button type="button" class="ned-tile t-${k}" data-screen="${k}" ${ok ? "" : "disabled"}>${pic(k === "pass" ? "coin.webp" : `order-${k}.webp`, "ned-tilepic")}<b>${k === "pass" ? "Pass: +1¢" : ORDERS[k]}</b><span>${esc(hint)}</span></button>`).join("")}</div>
       <h3 class="ned-h3">Your passengers (${view.hand.length} of ${view.handLimit})</h3>${view.hand.map((h) => passenger(h)).join("") || `<p class="ned-small">None: Recruit some.</p>`}`;
   }
   /**
@@ -714,6 +723,11 @@ export function mount(root, ctx) {
       if (e.target.closest("[data-takeback]")) return takeBack();
       const whoBtn = e.target.closest("[data-who]");
       if (whoBtn) return void ((about = Number(whoBtn.dataset.who)), (aboutCard = whoBtn.dataset.whocard !== undefined ? Number(whoBtn.dataset.whocard) : null), renderInfo());
+      if (e.target.closest("[data-lastlog]") && !e.target.closest("button")) return void ((lastOpen = !lastOpen), render());
+      if (e.target.closest("[data-flare]")) {
+        ctx.send("point", { flare: true }).then((r) => r?.ok === false && ctx.toast?.(r.reason));
+        return showStars(map.stars.flatMap((st, i) => (st.c === "yellow" ? [i] : [])), "The Sun stars (closed in the Solar flare)");
+      }
       // Your banner: your network lights up on the board, and on a map open here (Klaus, E-128).
       if (e.target.closest("[data-network]")) return void showNetwork();
       const ps = e.target.closest("[data-pstep]");

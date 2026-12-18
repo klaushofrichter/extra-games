@@ -235,3 +235,32 @@ export function drawSteps(draw, order) {
   steps.at(-1).final = true;
   return steps;
 }
+
+const escHTML = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+/**
+ * A round's log entries (E-128, E-134: the same on the board and, expanded, on the phone): the event, then a line per
+ * company and kind as they were carried out. { seat (null: the event or time), text (HTML), trip? { from, to, species } }.
+ */
+export function logEntries(view, lg, m, nameOf) {
+  const out = [];
+  const lane = (id) => `${escHTML(m.stars[m.lanes[id][0]].n)}–${escHTML(m.stars[m.lanes[id][1]].n)}`;
+  if (lg.event.kind !== "calm") out.push({ seat: null, text: escHTML(describeEvent(m, lg.event).title) });
+  for (const st of lg.steps) {
+    const line = (text, trip) => out.push({ seat: st.seat, text, ...(trip ? { trip } : {}) });
+    if (st.kind === "fly") {
+      if (!st.trips?.length) line("flew nobody");
+      for (const t of st.trips ?? []) {
+        const d = view.companies.find((c) => c.seat === st.seat)?.delivered.find((x) => x.id === t.card);
+        line(`flew ${escHTML(SPECIES_INFO[d?.species]?.name ?? "a passenger")} +${t.smiles}`, d ? { from: d.from, to: d.to, species: d.species } : null);
+      }
+    } else if (st.kind === "recruit") line(`recruited ${(st.took?.length ?? 0) + (st.blind ?? 0)}`);
+    else if (st.kind === "pass") line("passed +1¢");
+    else if (st.kind === "build") {
+      if (st.won?.length) line(`built ${st.won.map(lane).join(", ")}`);
+      for (const id of st.lost ?? []) line(`lost ${lane(id)} to ${escHTML(nameOf(view.owner[id]))}`);
+      if (!st.won?.length && !st.lost?.length) line("built nothing");
+    } else if (st.kind === "refit") line(`fitted ${escHTML(MODULE_INFO[st.module]?.name ?? "a module")}`);
+  }
+  if (lg.timedOut?.length) out.push({ seat: null, text: `Time ran out for ${lg.timedOut.map((x) => escHTML(nameOf(x))).join(", ")}` });
+  return out;
+}
