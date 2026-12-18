@@ -59,6 +59,17 @@ const SHOWN = { w: 320, h: 460, near: 70, side: 320, area: { x0: 400, x1: 1520, 
  * `sky`) that hides the still picture's swirl and outline under it.
  */
 const SWIRL = { ring: { x: 960, y: 540, r: 262, bed: 290, sky: "#4548A6" }, spiral: { x: 960, y: 534, r: 450, bed: 235, sky: "#7D61A4" } };
+/**
+ * The second three maps' galaxies (E-153), in the map's own coordinates: each a picture of its own (scripts/nebula-swirls.py:
+ * the sky keyed out, dimmed as the veil, see-through towards the rim), turning once in `s` seconds (less than 0:
+ * the other way round). Twin Moons: two small ones turning opposite ways; Nebula Heart: a wide one and a core at
+ * different speeds; Star Wheel: one big pinwheel over the hub.
+ */
+const GALAXIES = {
+  twin: [{ pic: "swirl-twin-a", x: 700, y: 540, r: 210, s: 160 }, { pic: "swirl-twin-b", x: 1220, y: 540, r: 210, s: -160 }],
+  heart: [{ pic: "swirl-heart", x: 960, y: 540, r: 430, s: 300 }, { pic: "swirl-heart-core", x: 960, y: 540, r: 200, s: 110 }],
+  wheel: [{ pic: "swirl-wheel", x: 960, y: 540, r: 410, s: 240 }],
+};
 const LANE_MS = 380;
 /** The round timer's gauge (Klaus, E-138): 24 segments on 300°, clockwise from the lower left (−150°) to the lower right. */
 const GAUGE_SEGS = 24;
@@ -181,6 +192,10 @@ export function mount(root, ctx) {
     }
     $(".ne-backdrop").innerHTML = back;
     let s = "";
+    for (const gx of GALAXIES[view.map] ?? []) {
+      const pic = want(`${gx.pic}.webp`);
+      if (pic) s += `<image class="ne-galaxy" href="${pic}" x="${gx.x - gx.r}" y="${gx.y - gx.r}" width="${2 * gx.r}" height="${2 * gx.r}" style="animation-duration:${Math.abs(gx.s)}s${gx.s < 0 ? ";animation-direction:reverse" : ""}"/>`;
+    }
     for (const c of m.clusters) {
       const neb = want(`nebula-${TINT_FILE[c.tint] ?? "pink"}.webp`);
       s += neb ? `<image class="ne-neb" href="${neb}" x="${c.x - c.rx}" y="${c.y - c.ry}" width="${2 * c.rx}" height="${2 * c.ry}" opacity=".26" preserveAspectRatio="xMidYMid meet"/>` : `<ellipse cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}" fill="${c.tint}" opacity=".12"/>`;

@@ -10,6 +10,7 @@
 //   node scripts/nebula-maps.ts --check    exit 1 if the committed files differ (tests/nebula-maps.test.ts runs it)
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { starFits } from "./nebula-room.ts";
 
 const OUT = join(import.meta.dirname, "..", "games", "nebula-express", "assets");
 type Kind = "blue" | "yellow" | "red" | "green";
@@ -28,6 +29,14 @@ const FANTASY: Record<Kind, string[]> = {
   red: ["Cinder", "Chili", "Paprika", "Ruby", "Salsa", "Cherry", "Radish"],
   green: ["Clover", "Fern", "Basil", "Moss", "Sprout", "Kiwi", "Olive", "Sage", "Lime", "Pickle", "Bamboo", "Ivy", "Willow", "Juniper", "Thyme", "Gecko", "Tadpole", "Lettuce"],
 };
+/** More names for the second three maps (E-153): real stars of the kind's colour, then fantasy ones. */
+const MORE: Record<Kind, string[]> = {
+  blue: ["Adhara", "Saiph", "Mimosa", "Hadar", "Acrux", "Elnath", "Alpheratz", "Markab", "Puddle", "Sleet", "Drizzle", "Opal", "Tundra"],
+  yellow: ["Muphrid", "Sargas", "Caph", "Alhena", "Avior", "Custard", "Banana", "Pancake", "Sunny", "Crumpet"],
+  red: ["Mirach", "Scheat", "Gacrux", "Enif", "Alphard", "Schedar", "Menkent", "Tomato", "Rhubarb", "Brick", "Garnet", "Pepper"],
+  green: ["Pistachio", "Peapod", "Cactus", "Leafy", "Hops", "Celery", "Fennel", "Matcha", "Lichen", "Parsley"],
+};
+const REAL_MORE = ["Adhara", "Saiph", "Mimosa", "Hadar", "Acrux", "Elnath", "Alpheratz", "Markab", "Muphrid", "Sargas", "Caph", "Alhena", "Avior", "Mirach", "Scheat", "Gacrux", "Enif", "Alphard", "Schedar", "Menkent"];
 const SUFFIX = ["Reach", "Shoals", "Drift", "Isles", "Cove", "Loop", "Spur", "Bend", "Fringe", "Tip", "Core", "Pocket", "Fields", "Patch", "Haven"];
 const SIGHTS = ["Cosmic Café", "Crystal Geysers", "Moon Zoo", "Rainbow Falls", "Star Fair"];
 const SEATS: Record<string, [number, number]> = {
@@ -51,13 +60,64 @@ function alike(a: string, b: string) {
 interface ClusterSpec { name?: string; tint: string; colour: Kind; x: number; y: number; r: number; sx?: number; n: number }
 interface Star { x: number; y: number; c: Kind; n: string; k: number }
 
-function build(spec: { id: string; name: string; seed: number; clusters: ClusterSpec[]; extra?: { x: number; y: number; cluster: number; colour: Kind }[]; hole?: { x: number; y: number; r: number } | null; core?: { x: number; y: number; r: number } | null; maxLane: number; players: string; best: [number, number]; character: string }) {
+/** A star placed by hand (the second three maps, E-153): x, y, its cluster, and its kind if it must be one. */
+type Fixed = [number, number, number, Kind?];
+interface Spec {
+  id: string;
+  name: string;
+  seed: number;
+  clusters: ClusterSpec[];
+  extra?: { x: number; y: number; cluster: number; colour: Kind }[];
+  hole?: { x: number; y: number; r: number } | null;
+  core?: { x: number; y: number; r: number } | null;
+  maxLane: number;
+  players: string;
+  best: [number, number];
+  character: string;
+  /** E-153: stars placed by hand, each moved by up to `jitter` px; they must fit the board in every layout (nebula-room.ts). */
+  fixed?: { at: Fixed[]; jitter: number };
+  /** E-153: the home star of each seat name, as an index into `fixed.at`. */
+  homes?: Record<string, number>;
+  /** E-153: lanes the Gabriel graph gives that the map leaves out (pairs of indices into `fixed.at`). */
+  without?: [number, number][];
+  /** E-153: more names to choose from (the first three maps keep their pools, so they stay as they are). */
+  names?: Partial<Record<Kind, string[]>>;
+  /** E-153: the clusters that get a sight (about their middle), if not the first ones. */
+  sights?: number[];
+}
+
+function build(spec: Spec) {
   const r = rng(spec.seed);
   const stars: Star[] = [];
   const hole = spec.hole ?? null;
   const near = (x: number, y: number, d: number) => stars.some((s) => Math.hypot(s.x - x, s.y - y) < d);
   const inArea = (x: number, y: number) => x > 450 && x < 1470 && y > 215 && y < 865;
   for (const e of spec.extra ?? []) stars.push({ x: e.x, y: e.y, c: e.colour, n: "", k: e.cluster });
+  for (const [x0, y0, k, kind] of spec.fixed?.at ?? []) {
+    const c = spec.clusters[k];
+    let x = x0, y = y0;
+    for (let tries = 0; tries < 50; tries++) {
+      x = Math.round(x0 + (r() * 2 - 1) * spec.fixed!.jitter);
+      y = Math.round(y0 + (r() * 2 - 1) * spec.fixed!.jitter);
+      if (starFits(x, y) && !near(x, y, 82)) break;
+      (x = x0), (y = y0);
+    }
+    if (!starFits(x, y)) throw new Error(`${spec.id}: a star at ${x}, ${y} is too near the plates, panels or buttons`);
+    if (near(x, y, 82)) throw new Error(`${spec.id}: a star at ${x}, ${y} is nearer than 82 px to another`);
+    const colour = kind ?? c.colour;
+    stars.push({ x, y, c: colour, n: "", k });
+  }
+  if (spec.fixed) {
+    // The kinds about evenly (E-153): a shuffled deck of the four kinds; a star that must be one kind keeps it.
+    const free = spec.fixed.at.flatMap(([, , , kind], i) => (kind ? [] : [i + (spec.extra?.length ?? 0)]));
+    const deck = Array.from({ length: free.length }, (_, i) => KINDS[i % 4]);
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    free.forEach((si, i) => (stars[si].c = deck[i]));
+  }
+  if (spec.fixed) spec.clusters.forEach((c) => (c.n = 0));
   spec.clusters.forEach((c, ci) => {
     let placed = 0,
       tries = 0;
@@ -75,21 +135,25 @@ function build(spec: { id: string; name: string; seed: number; clusters: Cluster
   // Names: the first star of each cluster a real one (it names the cluster); then real and fantasy in turn.
   const used: string[] = [];
   const free = (list: string[]) => list.filter((nm) => !used.some((u) => alike(u, nm)));
+  const more = spec.names ?? {};
+  const realOf = (k: Kind) => (more[k] ? [...REAL[k], ...more[k].filter((n) => REAL_MORE.includes(n))] : REAL[k]);
+  const fantasyOf = (k: Kind) => (more[k] ? [...FANTASY[k], ...more[k].filter((n) => !REAL_MORE.includes(n))] : FANTASY[k]);
   const pick = (kind: Kind, real: boolean) => {
-    const pools = real ? [REAL[kind], FANTASY[kind]] : [FANTASY[kind], REAL[kind]];
+    const pools = real ? [realOf(kind), fantasyOf(kind)] : [fantasyOf(kind), realOf(kind)];
     for (const pool of pools) {
       const ok = free(pool);
       if (ok.length) return ok[Math.floor(r() * ok.length)];
     }
     for (const k of KINDS) {
-      const ok = free(FANTASY[k]);
+      const ok = free(fantasyOf(k));
       if (ok.length) return ok[Math.floor(r() * ok.length)];
     }
     throw new Error(`no name left for ${kind}`);
   };
   const clusterNames: string[] = [];
   spec.clusters.forEach((c, ci) => {
-    const first = stars.find((s) => s.k === ci)!;
+    // E-153: on a map placed by hand a cluster's real star is one of another kind than Garden, if it has one.
+    const first = (spec.fixed && stars.find((s) => s.k === ci && s.c !== "green")) || stars.find((s) => s.k === ci)!;
     if (first.c === "green") first.c = c.colour === "green" ? "blue" : c.colour; // a real star leads the cluster
     first.n = pick(first.c, true);
     used.push(first.n);
@@ -110,6 +174,7 @@ function build(spec: { id: string; name: string; seed: number; clusters: Cluster
         my = (a.y + b.y) / 2,
         rr = Math.hypot(a.x - b.x, a.y - b.y) / 2;
       if (rr * 2 > spec.maxLane) continue;
+      if (spec.without?.some(([p, q]) => (p === i && q === j) || (p === j && q === i))) continue;
       if (stars.some((s, k) => k !== i && k !== j && Math.hypot(s.x - mx, s.y - my) < rr)) continue;
       if (hole) {
         const dx = b.x - a.x,
@@ -120,9 +185,9 @@ function build(spec: { id: string; name: string; seed: number; clusters: Cluster
       const d = rr * 2;
       lanes.push([i, j, d < 125 ? 1 : d < 185 ? 2 : 3]);
     }
-  const homes: Record<string, number> = {};
-  const taken = new Set<number>();
-  for (const [seat, [dx, dy]] of Object.entries(SEATS)) {
+  const homes: Record<string, number> = { ...spec.homes };
+  const taken = new Set<number>(Object.values(homes));
+  if (!spec.homes) for (const [seat, [dx, dy]] of Object.entries(SEATS)) {
     let best = -1,
       bv = -1e9;
     stars.forEach((s, i) => {
@@ -135,7 +200,7 @@ function build(spec: { id: string; name: string; seed: number; clusters: Cluster
   }
   const sights: { star: number; name: string }[] = [];
   spec.clusters.forEach((c, ci) => {
-    if (sights.length >= Math.min(5, Math.ceil(spec.clusters.length * 0.7))) return;
+    if (spec.sights ? !spec.sights.includes(ci) : sights.length >= Math.min(5, Math.ceil(spec.clusters.length * 0.7))) return;
     const cand = stars
       .map((s, i) => ({ s, i }))
       .filter(({ s, i }) => s.k === ci && !taken.has(i))
@@ -186,28 +251,147 @@ function spiral() {
   return build({ id: "spiral", name: "Pinwheel Spiral", seed: 23, clusters: cl, maxLane: 250, players: "5–8", best: [7, 8], core: { x: 960, y: 540, r: 60 }, character: "Two long arms round a bright core: the core is the crossroads, the arm tips are far-away resorts." });
 }
 
-const MAPS = [pocket(), ring(), spiral()];
+// ---------- The second three maps (E-153): placed by hand, using the room the plates' smaller margins freed ----------
+
+/** A star at `deg` degrees (0 = east, 90 = north) `d` px from (cx, cy). */
+const at = (cx: number, cy: number, d: number, deg: number): [number, number] => [Math.round(cx + Math.cos((deg * Math.PI) / 180) * d), Math.round(cy - Math.sin((deg * Math.PI) / 180) * d)];
+
+function twin() {
+  // Two dense moons, each a hexagon round a middle star, under its own small galaxy; three bridges (top, middle,
+  // bottom) across the strait between them; thin edges where the homes sit.
+  const W = 0, E = 1, N = 2, S = 3;
+  const moon = (cx: number, k: number): Fixed[] => [[cx, 540, k], ...[30, 90, 150, 210, 270, 330].map((a) => [...at(cx, 540, 108, a), k] as Fixed)];
+  const fx: Fixed[] = [
+    ...moon(700, W), // 0–6
+    ...moon(1220, E), // 7–13
+    [960, 345, N], [960, 499, N], [960, 581, S], [960, 735, S], // 14–17 the bridges: top, middle (two stars), bottom
+    [960, 178, N], [960, 902, S], // 18 north, 19 south
+    [400, 540, W], [1520, 540, E], // 20 west, 21 east
+    [720, 205, N], [1200, 205, N], [720, 875, S], [1200, 875, S], // 22 NW, 23 NE, 24 SW, 25 SE
+  ];
+  return build({
+    sights: [0, 1, 2, 3],
+    id: "twin", name: "Twin Moons", seed: 31, maxLane: 300, players: "2–4", best: [2, 3],
+    character: "Two dense moons, each round its own little galaxy, joined by three bridges: the homes wait on the thin edges.",
+    clusters: [
+      { tint: TINT.cyan, colour: "blue", x: 610, y: 540, r: 175, sx: 1.25, n: 0 },
+      { tint: TINT.pink, colour: "red", x: 1310, y: 540, r: 175, sx: 1.25, n: 0 },
+      { tint: TINT.lemon, colour: "yellow", x: 960, y: 290, r: 130, sx: 1.6, n: 0 },
+      { tint: TINT.mint, colour: "green", x: 960, y: 790, r: 130, sx: 1.6, n: 0 },
+    ],
+    fixed: { at: fx, jitter: 4 },
+    homes: { north: 18, south: 19, west: 20, east: 21, northwest: 22, northeast: 23, southwest: 24, southeast: 25 },
+    names: MORE,
+  });
+}
+
+function heart() {
+  // Thin outside, dense inside: a heart of short lanes under a large galaxy, the homes on a sparse rim of long lanes.
+  const fx: Fixed[] = [];
+  for (const [y, xs] of [[455, [760, 860, 960, 1060, 1160]], [540, [710, 810, 910, 1010, 1110, 1210]], [625, [760, 860, 960, 1060, 1160]]] as [number, number[]][])
+    for (const x of xs) fx.push([x, y, x < 960 || (x === 960 && y < 540) ? 0 : 1]); // 0–15
+  // 16–31: the rim, a rounded rectangle of 16 stars counter-clockwise from the east.
+  const side = (deg: number) => (deg > 135 && deg < 225 ? 4 : deg >= 45 && deg <= 135 ? 2 : deg >= 225 && deg <= 315 ? 3 : 5);
+  for (let i = 0; i < 16; i++) {
+    const deg = i * 22.5, c = Math.cos((deg * Math.PI) / 180), sn = Math.sin((deg * Math.PI) / 180);
+    fx.push([Math.round(960 + 565 * Math.sign(c) * Math.abs(c) ** 0.7), Math.round(540 - 362 * Math.sign(sn) * Math.abs(sn) ** 0.7), side(deg)]);
+  }
+  const R = (deg: number) => 16 + deg / 22.5;
+  return build({
+    sights: [0, 1, 2, 3],
+    id: "heart", name: "Nebula Heart", seed: 37, maxLane: 330, players: "3–6", best: [4, 6],
+    character: "A dense heart of short lanes under a big galaxy, the homes on a thin rim: long rim trips pay well.",
+    clusters: [
+      { tint: TINT.lavender, colour: "blue", x: 830, y: 540, r: 110, sx: 1.25, n: 0 },
+      { tint: TINT.pink, colour: "red", x: 1090, y: 540, r: 110, sx: 1.25, n: 0 },
+      { tint: TINT.cyan, colour: "blue", x: 960, y: 215, r: 60, sx: 3.9, n: 0 },
+      { tint: TINT.mint, colour: "green", x: 960, y: 865, r: 60, sx: 3.9, n: 0 },
+      { tint: TINT.lemon, colour: "yellow", x: 450, y: 540, r: 170, sx: 0.6, n: 0 },
+      { tint: TINT.tangerine, colour: "red", x: 1470, y: 540, r: 170, sx: 0.6, n: 0 },
+    ],
+    fixed: { at: fx, jitter: 8 },
+    homes: { east: R(0), northeast: R(67.5), north: R(90), northwest: R(112.5), west: R(180), southwest: R(247.5), south: R(270), southeast: R(292.5) },
+    names: MORE,
+  });
+}
+
+function wheel() {
+  // A dense hub under a big galaxy, a ring round it, and eight spokes out to the seats' homes, joined near the edge by
+  // outer stars: rings and spokes cross, so there are many ways round. The board is wide, so the north and south
+  // homes are nearer the hub than the others: their spokes are one long lane, the others' chains of short ones, so
+  // every home is about as far from the hub in lane lengths (E-153).
+  const HOME: [string, number, number][] = [["east", 1528, 540], ["northeast", 1420, 180], ["north", 960, 175], ["northwest", 500, 180], ["west", 392, 540], ["southwest", 500, 900], ["south", 960, 905], ["southeast", 1420, 900]];
+  const angle = (x: number, y: number) => ((Math.atan2(540 - y, x - 960) * 180) / Math.PI + 360) % 360;
+  const spokes = HOME.map(([, x, y]) => angle(x, y));
+  const sector = (deg: number) => 1 + spokes.map((a, i) => [Math.min(Math.abs(a - deg), 360 - Math.abs(a - deg)), i]).sort((p, q) => p[0] - q[0])[0][1];
+  const RX = 300, RY = 178;
+  const ring = (deg: number): [number, number] => [Math.round(960 + RX * Math.cos((deg * Math.PI) / 180)), Math.round(540 - RY * Math.sin((deg * Math.PI) / 180))];
+  const fx: Fixed[] = [[960, 540, 0], ...[0, 60, 120, 180, 240, 300].map((a) => [...at(960, 540, 120, a), 0] as Fixed)]; // 0–6 the hub
+  for (const a of [...spokes, 64, 116, 244, 296].sort((p, q) => p - q)) fx.push([...ring(a), sector(a)]); // the ring
+  const homes: Record<string, number> = {};
+  HOME.forEach(([seat, x, y], i) => {
+    const [rx, ry] = ring(spokes[i]);
+    const parts = Math.ceil(Math.hypot(x - rx, y - ry) / 116);
+    // The spoke, bent a little like a pinwheel's arm (its stars off the straight line, clockwise).
+    const len = Math.hypot(x - rx, y - ry), nx = -(y - ry) / len, ny = (x - rx) / len;
+    for (let k = 1; k < parts; k++) {
+      const bend = 22 * Math.sin((Math.PI * k) / parts);
+      fx.push([Math.round(rx + ((x - rx) * k) / parts + nx * bend), Math.round(ry + ((y - ry) * k) / parts + ny * bend), i + 1]);
+    }
+    homes[seat] = fx.length;
+    fx.push([x, y, i + 1]);
+  });
+  // The outer stars between the homes.
+  for (const [x, y] of [[1500, 362], [1190, 172], [730, 172], [420, 362], [420, 718], [730, 908], [1190, 908], [1500, 718]] as [number, number][]) fx.push([x, y, sector(angle(x, y))]);
+  const tints = [TINT.lemon, TINT.cyan, TINT.pink, TINT.mint, TINT.tangerine, TINT.lavender, TINT.cyan, TINT.pink, TINT.mint];
+  const cols: Kind[] = ["yellow", "blue", "red", "green", "yellow", "blue", "red", "green", "yellow"];
+  const clusters: ClusterSpec[] = [{ tint: tints[0], colour: cols[0], x: 960, y: 540, r: 110, n: 0 }];
+  HOME.forEach((_, i) => {
+    const mine = fx.filter((f) => f[2] === i + 1);
+    const cx = mine.reduce((t, f) => t + f[0], 0) / mine.length, cy = mine.reduce((t, f) => t + f[1], 0) / mine.length;
+    clusters.push({ tint: tints[i + 1], colour: cols[i + 1], x: Math.round(cx), y: Math.round(cy), r: 115, n: 0 });
+  });
+  return build({
+    sights: [0, 2, 4, 6, 8],
+    id: "wheel", name: "Star Wheel", seed: 41, maxLane: 300, players: "5–8", best: [7, 8],
+    character: "A busy hub under a big galaxy, a ring round it and eight spokes out to the homes: rings and spokes cross, so there are many ways round.",
+    clusters,
+    fixed: { at: fx, jitter: 3 },
+    homes,
+    names: MORE,
+  });
+}
+
+const MAPS = [pocket(), ring(), spiral(), twin(), heart(), wheel()];
 const STAR_FILL: Record<Kind, string> = { blue: "#5BC0FF", yellow: "#FFD93D", red: "#FF6B6B", green: "#6BE38A" };
 
+/** The part of the board a map's picture shows: the first three's middle, the second three's wider room (E-153). */
+const VIEWS: Record<string, [number, number, number, number]> = { twin: [360, 140, 1200, 790], heart: [360, 140, 1200, 790], wheel: [360, 140, 1200, 790] };
+const viewOf = (id: string) => VIEWS[id] ?? [430, 190, 1060, 700];
 /** A small picture of a map for the setting's picture choice: no text, no images, no outside references. */
 function picture(m: (typeof MAPS)[number]) {
-  const x0 = 430, y0 = 190, w = 1060, h = 700;
+  const [x0, y0, w, h] = viewOf(m.id);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${w} ${h}" width="320" height="211">${drawing(m)}</svg>\n`;
 }
-/** The picture of *Suited to the players* (Klaus, E-127: not an empty box): the three maps as a fan of cards. */
+/**
+ * The picture of *Suited to the players* (Klaus, E-127: not an empty box): the maps as cards, the three sizes from the
+ * left, the first three maps in front and the second three behind them (E-153: it draws one of each size's two).
+ */
 function autoPicture() {
   const x0 = 430, y0 = 190, w = 1060, h = 700;
   let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${w} ${h}" width="320" height="211">`;
-  s += `<defs><clipPath id="card"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="40"/></clipPath></defs>`;
-  const cards: [string, number, number, number][] = [["pocket", -9, -255, 30], ["spiral", 9, 255, 30], ["ring", 0, 0, -10]];
+  const cards: [string, number, number, number][] = [["twin", -10, -300, -85], ["heart", -2, 0, -105], ["wheel", 8, 300, -85], ["pocket", -9, -270, 80], ["spiral", 9, 270, 80], ["ring", 0, 0, 60]];
+  s += `<defs>${cards.map(([id]) => { const [vx, vy, vw, vh] = viewOf(id); return `<clipPath id="card-${id}"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" rx="40"/></clipPath>`; }).join("")}</defs>`;
   for (const [id, angle, dx, dy] of cards) {
     const m = MAPS.find((x) => x.id === id)!;
-    s += `<g transform="translate(${960 + dx} ${540 + dy}) rotate(${angle}) scale(.5) translate(-960 -540)"><rect x="${x0 - 16}" y="${y0 - 16}" width="${w + 32}" height="${h + 32}" rx="54" fill="#FFF6E0" stroke="#1F1A3D" stroke-width="8"/><g clip-path="url(#card)">${drawing(m)}</g></g>`;
+    const [vx, vy, vw, vh] = viewOf(id);
+    const k = (0.44 * 1060) / vw;
+    s += `<g transform="translate(${960 + dx} ${540 + dy}) rotate(${angle}) scale(${k.toFixed(3)}) translate(-960 -540)"><rect x="${vx - 16}" y="${vy - 16}" width="${vw + 32}" height="${vh + 32}" rx="54" fill="#FFF6E0" stroke="#1F1A3D" stroke-width="8"/><g clip-path="url(#card-${id})">${drawing(m)}</g></g>`;
   }
   return s + "</svg>\n";
 }
 function drawing(m: (typeof MAPS)[number]) {
-  const x0 = 430, y0 = 190, w = 1060, h = 700;
+  const [x0, y0, w, h] = viewOf(m.id);
   let s = "";
   s += `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="40" fill="#2f3a8f"/>`;
   for (const c of m.clusters) s += `<ellipse cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}" fill="${c.tint}" opacity="0.22"/>`;

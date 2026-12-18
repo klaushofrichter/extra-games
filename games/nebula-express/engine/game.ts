@@ -1,6 +1,7 @@
 // Nebula Express's rules on a plain-JSON state (E-121, E-122): setup, the orders of a round, their resolution in
 // dispatch order, the events, the end and the final scoring, and the views. Pure functions; randomness only from the
 // context the caller passes (ctx.random), nothing mutated that was passed in.
+import { MAPS } from "../assets/maps.js";
 import {
   bestRoutes,
   EVENT_BAG,
@@ -189,9 +190,13 @@ export interface Settings {
   modules?: boolean;
   toll?: string | number;
 }
-export function mapFor(setting: string | undefined, players: number) {
-  if (setting === "pocket" || setting === "ring" || setting === "spiral") return setting;
-  return players <= 3 ? "pocket" : players <= 6 ? "ring" : "spiral";
+/** The two maps suited to a number of players (E-153): the first three maps and the second three, by size. */
+export const SUITED: [number, [string, string]][] = [[3, ["pocket", "twin"]], [6, ["ring", "heart"]], [8, ["spiral", "wheel"]]];
+/** The map of a game: the one chosen, or for *Suited to the players* one of the two suited maps, drawn (E-153). */
+export function mapFor(setting: string | undefined, players: number, random?: () => number) {
+  if (setting && setting in MAPS) return setting;
+  const pair = (SUITED.find(([most]) => players <= most) ?? SUITED[SUITED.length - 1])[1];
+  return random ? pair[Math.floor(random() * pair.length)] : pair[0];
 }
 
 /**
@@ -266,7 +271,7 @@ function drawFor(s: State): number | null {
 }
 
 export function setup(seatsIn: SeatIn[], settings: Settings, ctx: Ctx): State {
-  const map = mapFor(settings.map, seatsIn.length);
+  const map = mapFor(settings.map, seatsIn.length, ctx.random);
   const g = graphOf(map);
   const rounds = RULES.rounds[settings.length ?? "standard"] ?? RULES.rounds.standard;
   const order = tableOrder(seatsIn);

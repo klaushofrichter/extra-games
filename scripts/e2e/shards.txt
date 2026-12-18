@@ -13,3 +13,4 @@ liars_dice         3     #  33,  26
 copper_pipes       3     #  new (E-089)
 backgammon_seats   3     #  22,  18
 nebula_express     4     #  ~600, up to ~1200 when its 8-player route carousel needs several games (E-145)
+nebula_express_maps 3    #  new (E-153), about 240
