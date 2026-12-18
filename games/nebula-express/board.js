@@ -822,6 +822,9 @@ export function mount(root, ctx) {
     if (e.target.closest("[data-showwin]")) return void (cue(info, "end"), showWin());
     const evCard = e.target.closest("[data-ev]");
     if (evCard) return eventTap(evCard.dataset.ev === "now" ? view.event : view.next);
+    // A star (or its name) on the map: its cluster glows for a moment (Klaus, E-148).
+    const starEl = e.target.closest(".ne-star[data-star], .ne-name[data-star]");
+    if (starEl) return clusterTap(Number(starEl.dataset.star));
     const plate = e.target.closest(".kit-plates > .kit-plate");
     const seat = plate && plateSeat(plate);
     if (seat === undefined || seat === null) return;
@@ -835,6 +838,20 @@ export function mount(root, ctx) {
     network(seat);
   });
   let lastPlateTap = null;
+
+  // ---------- a star tapped: its cluster glows (Klaus, E-148) ----------
+  const CLUSTER_LIGHT_MS = 1500;
+  function clusterTap(star) {
+    const m = MAPS[view.map];
+    const c = m.clusters[m.stars[star]?.k];
+    if (!c) return;
+    const g = document.createElementNS(SVGNS, "g");
+    g.setAttribute("class", "ne-clustertap");
+    g.innerHTML = `<ellipse cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}" style="--c:${c.tint}"/>`;
+    $(".ne-bg").appendChild(g); // under the lanes and stars
+    cue(info, "glow", { volume: 0.5 });
+    setTimeout(() => g.remove(), CLUSTER_LIGHT_MS);
+  }
 
   // ---------- an event card tapped on a phone (Klaus, E-143): its card in the status box, a thicker border, 2 s ----------
   let markTimer = 0, marked = null;
@@ -1062,7 +1079,7 @@ export function mount(root, ctx) {
     const status = view.phase === "orders" ? (c.locked ? "Ready" : "Choosing…") : view.phase === "over" ? (view.winners.includes(seat) ? "Winner" : "") : "";
     return `<div class="ne-dhead"><b>${esc(nameOf(seat))}</b>${first ? `<span><i class="ne-firsticon"></i> goes first</span>` : ""}${status ? `<em>${status}</em>` : ""}</div>
       <div class="ne-dnums"><span><i class="ne-smile"></i> ${c.smiles} Smiles</span><span><i class="ne-coinicon"></i> ${c.credits}¢</span><span><i class="ne-ticket"></i> ${c.hand} passengers</span></div>
-      <div class="ne-dgrid"><div><small>Network</small><p>Home: <b>${esc(m.stars[c.home].n)}</b><br>${lanes.length} lanes · ${served.size} stars · ${clusters.size} ${clusters.size === 1 ? "cluster" : "clusters"}</p>
+      <div class="ne-dgrid"><div><small>Network</small><p>Home: <b>${esc(m.stars[c.home].n)}</b> · ${lanes.length} lanes · ${served.size} stars · ${clusters.size} ${clusters.size === 1 ? "cluster" : "clusters"}</p>
         <small>Modules</small><ul>${mods}</ul></div>
         <div><small>Delivered (${c.delivered.length})</small><div class="ne-dfaces">${faces || "<p>nobody yet</p>"}</div>
         ${view.last ? `<small>Round ${view.last.round}</small><ul>${lines.map((l) => `<li>${l}</li>`).join("") || "<li>—</li>"}</ul>` : ""}</div></div>
