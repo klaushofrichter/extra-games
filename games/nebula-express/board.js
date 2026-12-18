@@ -46,7 +46,7 @@ const DETAILS_MS = 900;
  * a little toward the flinger (`near`), moved sideways by the fling's direction (up to `side` px), and kept inside the
  * open area between the side panels and the plates (`area`).
  */
-const SHOWN = { w: 320, h: 460, near: 70, side: 320, area: { x0: 422, x1: 1498, y0: 180, y1: 900 } };
+const SHOWN = { w: 320, h: 460, near: 70, side: 320, area: { x0: 400, x1: 1520, y0: 180, y1: 900 } };
 /** The Donut Ring's outer swirl in its background picture: a disc about the middle (E-127), turned on its own. */
 /**
  * The part of a map's sky that turns slowly (E-127; the Pinwheel Spiral's galaxy too, Klaus, E-138): its centre and
@@ -68,11 +68,9 @@ const SVGNS = "http://www.w3.org/2000/svg";
 /** The map is drawn a little smaller than its data about the board's middle, so every star and its name keeps 6 px
  * from the plates and the side panels in every layout and facing (tests/nebula-express-board.test.ts). */
 export const MAP_SCALE = 0.94;
-/** Facing east or west the side panels lie across the board, only a panel's width deep: they grow this much toward the
- * map, so the Spaceport's passenger cards fit (Klaus, E-140); the board test keeps the stars clear of them. */
-export const WIDE_GROW = 60;
-/** And this much longer, half at each end (Klaus, E-140): still clear of the plates and the platform's buttons. */
-export const WIDE_LONG = 120;
+/** The side panels' box (board.css `.ne-panel`): the same in every facing, 220 wide and 800 high (Klaus, E-141): facing east or
+ * west the content turns and lies along it. */
+const PANEL = { w: 220, h: 800 };
 /** A point on the board (the plates') in the map's own coordinates. */
 const toMap = (p) => ({ x: 960 + (p.x - 960) / MAP_SCALE, y: 540 + (p.y - 540) / MAP_SCALE });
 
@@ -211,11 +209,9 @@ export function mount(root, ctx) {
   const panelHTML = new WeakMap(); // a panel's inner box → the HTML last written into it
   function panelBox(el, wide, html) {
     const inner = el.querySelector(".ne-inner");
-    inner.style.width = `${wide ? 670 + WIDE_LONG : 220}px`;
-    inner.style.height = `${wide ? 220 + WIDE_GROW : 670}px`;
-    // Grown toward the map only, so the gap to the side plates stays as it is.
-    const shift = wide ? (el.classList.contains("ne-left") ? 1 : -1) * (WIDE_GROW / 2) : 0;
-    inner.style.transform = `translate(${shift}px, 0) translate(-50%, -50%) rotate(${rot}deg)`;
+    inner.style.width = `${wide ? PANEL.h : PANEL.w}px`;
+    inner.style.height = `${wide ? PANEL.w : PANEL.h}px`;
+    inner.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
     inner.classList.toggle("wide", wide);
     // Unchanged: the same as written last (the log's scrolling adds to what the browser gives back), or as it stands
     // (the timer's gauge, filled since).
@@ -270,7 +266,11 @@ export function mount(root, ctx) {
     const cards = view.port
       .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starLabel(m, c.from))} → ${esc(starLabel(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : `<div class="ne-card empty">—</div>`))
       .join("");
-    panelBox($(".ne-right"), wide, `<h2>Spaceport</h2><div class="ne-cards">${cards}</div><div class="ne-deckrow"><p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span></p>${gaugeHTML()}</div>`);
+    const deck = `<p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span></p>`, gauge = gaugeHTML();
+    // With a timer, the gauge and the numbers lead the passengers, in line with them (Klaus, E-141).
+    panelBox($(".ne-right"), wide, gauge
+      ? `<h2>Spaceport</h2><div class="ne-cards"><div class="ne-timertile">${gauge}${deck}</div>${cards}</div>`
+      : `<h2>Spaceport</h2><div class="ne-cards">${cards}</div><div class="ne-deckrow">${deck}</div>`);
     tickGauge();
   }
 
