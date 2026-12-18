@@ -268,11 +268,13 @@ export function logEntries(view, lg, m, nameOf) {
 
 /**
  * Whether a passenger can be flown now (Klaus, E-137): it has a route (the one chosen, `index`) and its tolls are no
- * more than the credits on hand. The Fly tile's "k ready" and the Fly list use the same test.
+ * more than the credits on hand. The Fly tile's "k ready" and the Fly list use the same test. `index` null: any of its
+ * routes (the Fly tile: the first route is the best, not the cheapest, and another one can be chosen on the Fly screen).
  */
 export function flyable(h, credits, index = 0) {
   const n = h?.routes?.length ?? 0;
   if (!n) return false;
+  if (index === null) return h.routes.some((r) => (r.cost ?? 0) <= credits);
   const r = h.routes[((index % n) + n) % n];
   return (r.cost ?? 0) <= credits;
 }

@@ -3282,3 +3282,19 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Layout:* the plates' gap to the edge from about 24 to 14 px (centres 61 px from the edge, was 71); the status box
     and the Spaceport 22 px further out (left 136, right 1564), so their gap to the side plates' tabs is that same
     14 px. The browser check measures both gaps.
+- **E-139 · 2026-12-18 · Claude** — **A code review and a simplify pass of Nebula Express**, as Klaus asked, after his
+  fifth and sixth games and the Hard tuning (#236 to #239). *Found and fixed:*
+  - *A scroll of the round log swallowed the next tap (important).* A finger drag on the log set a one-time click
+    blocker on the board; a drag that moves far makes no click, so the blocker stayed and ate the next real tap (a
+    plate, an event card, Start, Show again). Now only a click within 350 ms of the drag's end is swallowed.
+  - *"0 of N ready" with a flyable passenger (important).* The Fly tile counted only a passenger's first route, the
+    best one, not the cheapest. It now counts a passenger as ready when any of its routes fits the credits, and the
+    passenger's card says "A cheaper route is ready" (the trip view steps to it). `flyable(h, credits, null)`.
+  - *The last round showed "Choosing…" (important).* During the `ending` phase (E-137) every plate said "Choosing…"
+    and the first mover's marker and "goes first" line pointed at a round that never comes. `ending` now counts as
+    over for those, and the caption reads "The last round: then the final score".
+  - *An early end showed a next event (important).* When every lane is claimed or the passengers run out, the game
+    reaches `ending` before its last planned round; the board and the phones now show the End of game card then too.
+  - *The round timer was cut off facing east or west (important).* In the wide panel the gauge sat in its own row
+    below the cards, out of the 220 px box. It now sits in the third column beside the cards, at 76 px; the browser
+    check measures that the gauge lies inside the Spaceport panel in all four facings.

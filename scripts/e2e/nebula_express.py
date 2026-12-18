@@ -907,6 +907,14 @@ def eight():
                 wait(lambda: board.locator(".ne-root").get_attribute("data-facing") == str(deg), 10, f"facing {edge}")
                 time.sleep(0.6)
                 shot8(f"board-facing-{edge}")
+                # The timer stays wholly inside the Spaceport panel in every facing (cut off east and west before).
+                fits = board.evaluate("""() => {
+                    const g = document.querySelector('.ne-right .ne-gauge'), p = g && g.closest('.ne-inner');
+                    if (!g) return 'no gauge';
+                    const a = g.getBoundingClientRect(), b = p.getBoundingClientRect();
+                    return a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1 ? 'ok' : 'clipped';
+                }""")
+                assert fits in ("ok", "no gauge"), f"the timer is {fits} facing {edge}"
                 # Fit the Warp drive early on: more ways to fly a trip, for the route carousel below.
                 if edge != "east" or not refit_warp(d):
                     play_round(d)

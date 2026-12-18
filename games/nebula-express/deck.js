@@ -538,8 +538,10 @@ export function mount(root, ctx) {
     // The last round has no next event (Klaus, E-136): the end comes instead.
     const end = `<div class="ned-ev next ned-end"><b>Then: End of game</b><span>+1 Smile per 3¢ and per cluster you serve, −1 per passenger left. Most Smiles wins.</span></div>`;
     // Without space events (Klaus, E-137): only the end's card, in the last round (no replay on the phone).
-    if (view.eventsOn === false) return view.round >= view.rounds ? end : "";
-    return ev(view.event, "Now", "now") + (view.round >= view.rounds ? end : ev(view.next, "Next", "next"));
+    // "ending": the game ended early (every lane claimed, no passengers left), so no next round comes either.
+    const last = view.round >= view.rounds || view.phase === "ending";
+    if (view.eventsOn === false) return last ? end : "";
+    return ev(view.event, "Now", "now") + (last ? end : ev(view.next, "Next", "next"));
   }
   /** A passenger card; a tap on it (not on a button) shows its trip on the phone's map (E-126). */
   function passenger(h, { pick = false, picked = false, port = -1 } = {}) {
@@ -547,20 +549,22 @@ export function mount(root, ctx) {
     const route = routeOf(h.id);
     const ready = h.routes?.length > 0;
     const affordable = flyable(h, mine().credits, routeIndex(h));
+    // The route shown is the best, not the cheapest: another one may fit the credits (its trip window steps to it).
+    const other = !affordable && flyable(h, mine().credits, null);
     const taking = port >= 0 && sel.recruit.includes(port);
     return `<div class="ned-card ned-pass${picked || taking ? " picked" : ""}${pick && !ready ? " off" : ""}${port >= 0 ? " ned-portcard" : ""}" data-card="${h.id}" data-routes="${h.routes.length}"${port >= 0 ? ` data-portcard="${port}"` : ""}>
       <div class="ned-mini" data-mini="${h.id}" role="button" aria-label="Show the trip on the map">${mapSVG({ w: 96, h: 64, from: h.from, to: h.to, lanes: route ? route.lanes : [], tiny: true })}</div>
       <div class="ned-pbody"><div class="ned-row ned-whorow">${face(h.species, h.id)}${who(h.species, "ned-sp", h.id)}<b class="ned-fare"><i class="ned-smile"></i> ${h.fare}</b></div>
       <div class="ned-trip">${pair(h.from, h.to, { sep: "→" })}</div>
       <div class="ned-trait">${esc(sp.trait)}</div>
-      <div class="ned-status ${ready ? (affordable ? "ok" : "dear") : ""}">${ready ? `${port >= 0 ? "You could fly it" : affordable ? "Route ready" : `Tolls ${route?.cost}¢, you have ${mine().credits}¢`}${route ? ` · ${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : ""}` : esc(whyNoRoute(h, true))}</div>
+      <div class="ned-status ${ready ? (affordable || other ? "ok" : "dear") : ""}">${ready ? `${port >= 0 ? "You could fly it" : affordable ? "Route ready" : other ? "A cheaper route is ready" : `Tolls ${route?.cost}¢, you have ${mine().credits}¢`}${route ? ` · ${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : ""}` : esc(whyNoRoute(h, true))}</div>
       ${port >= 0 ? `<button type="button" class="ned-pickbtn ned-take" data-port="${port}">${taking ? "✓ Taking" : "Take this one"}</button>` : ""}
       ${pick && ready && !picked && tooDear(h) ? `<div class="ned-status dear">${esc(tooDear(h))}</div>` : ""}
       ${pick && ready ? `<div class="ned-row"><button type="button" class="ned-pickbtn" data-pick="${h.id}" ${!picked && tooDear(h) ? "disabled" : ""}>${picked ? "✓ Flying" : "Fly this one"}</button>${picked && h.routes.length > 1 ? `<button type="button" class="ned-other" data-other="${h.id}">Other route (${((sel.routes[h.id] ?? 0) % h.routes.length) + 1}/${h.routes.length})</button>` : ""}</div>` : ""}</div></div>`;
   }
   function home() {
-    // Ready: a route, and its tolls within your credits, as the Fly list has it (Klaus, E-137).
-    const ready = view.hand.filter((h) => flyable(h, mine().credits, routeIndex(h))).length;
+    // Ready: a route whose tolls are within your credits (Klaus, E-137); any of its routes, as the Fly screen can choose.
+    const ready = view.hand.filter((h) => flyable(h, mine().credits, null)).length;
     const canBuild = view.buildable.some((b) => b.cost <= mine().credits);
     const room = view.handLimit - view.hand.length;
     const tiles = [

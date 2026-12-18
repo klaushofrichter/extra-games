@@ -225,12 +225,14 @@ export function mount(root, ctx) {
     d.log.scrollTop = d.top - ly;
     logFade(d.log);
   });
+  // A drag is no tap: a face in the log does not light up after a scroll. Only a click right after the drag is
+  // swallowed: a finger that moved far makes no click at all, and the next real tap must still count.
+  let logDragEnd = -Infinity;
+  box.addEventListener("click", (ev) => performance.now() - logDragEnd < 350 && ev.stopPropagation(), { capture: true });
   const logUp = (e) => {
     if (!logDrag || logDrag.id !== e.pointerId) return;
-    const moved = logDrag.moved;
+    if (logDrag.moved) logDragEnd = performance.now();
     logDrag = null;
-    // A drag is no tap: a face in the log does not light up after a scroll.
-    if (moved) box.addEventListener("click", (ev) => ev.stopPropagation(), { capture: true, once: true });
   };
   box.addEventListener("pointerup", logUp);
   box.addEventListener("pointercancel", logUp);
@@ -263,7 +265,7 @@ export function mount(root, ctx) {
       ${view.eventsOn === false ? "" : `<div class="ne-ev now" data-ev="now">${evPic(view.event.kind)}<small>Now</small><b>${esc(ev.title)}</b><span>${esc(ev.text)}</span></div>`}
       ${nextCard(nx)}
       <p class="ne-legend">${view.eventsOn === false ? "" : `<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="now"/></svg>this round's event <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="next"/></svg>next round's `}<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="home"/></svg>a home</p>
-      <div class="ne-first" style="--c:${color(first)}"><i class="ne-firsticon"></i> <b>${esc(nameOf(first))}</b> goes first${view.round === 2 ? " again" : ""}<span>then clockwise · Fly, Recruit, Build, Refit</span></div>
+      ${view.phase === "ending" ? "" : `<div class="ne-first" style="--c:${color(first)}"><i class="ne-firsticon"></i> <b>${esc(nameOf(first))}</b> goes first${view.round === 2 ? " again" : ""}<span>then clockwise · Fly, Recruit, Build, Refit</span></div>`}
       <div class="ne-log">${logHTML()}</div>
       <div class="ne-caption">${captionText()}</div>`;
     panelBox($(".ne-left"), wide, left);
@@ -320,7 +322,8 @@ export function mount(root, ctx) {
    */
   function nextCard(nx) {
     if (view.phase === "over" && winShown) return `<button type="button" class="ne-ev next ne-end ne-again" data-showwin><small>The game is over</small><b>Show again</b><span>the winner's announcement</span></button>`;
-    if (view.phase === "over" || view.round >= view.rounds)
+    // "ending": the game ended early (every lane claimed, no passengers left), so no next round comes either.
+    if (view.phase === "over" || view.phase === "ending" || view.round >= view.rounds)
       return `<div class="ne-ev next ne-end"><small>${view.phase === "over" ? "The game is over" : "After this round"}</small><b>End of game</b><span>+1 Smile per 3¢ and per cluster served, −1 per passenger left. Most Smiles wins.</span></div>`;
     // Without space events (Klaus, E-137) only the end's card shows, in the last round.
     if (view.eventsOn === false) return "";
@@ -394,6 +397,8 @@ export function mount(root, ctx) {
   function captionText() {
     if (view.phase === "over") return `<b>${esc(view.winners.map(nameOf).join(" and "))}</b> ${view.winners.length > 1 ? "win" : "wins"}!`;
     if (now) return now;
+    // The end waits for the board (E-137): nobody chooses any more; the final score follows.
+    if (view.phase === "ending") return "The last round: then the final score";
     const waiting = view.companies.filter((c) => !c.locked).map((c) => esc(nameOf(c.seat)));
     return waiting.length ? `Choosing: ${waiting.join(", ")}` : "Revealing…";
   }
@@ -403,10 +408,10 @@ export function mount(root, ctx) {
     if (!c) return "";
     let badge = "";
     if (view.phase === "over" && view.winners.includes(seat)) badge = `<span class="ne-badge win">Winner</span>`;
-    else if (view.phase !== "over") badge = `<span class="ne-badge ${c.locked ? "ready" : "choosing"}">${c.locked ? "Ready" : "Choosing…"}</span>`;
+    else if (view.phase !== "over" && view.phase !== "ending") badge = `<span class="ne-badge ${c.locked ? "ready" : "choosing"}">${c.locked ? "Ready" : "Choosing…"}</span>`;
     // The first company's marker (E-128): on the company going first this round, or the one picked to go first.
     // While the light show runs the marker waits; it lands on the company drawn (E-133).
-    const firstSeat = view.phase === "starter" ? view.starter?.pick : view.phase === "over" || view.phase === "drawing" || drawingNow ? null : view.dispatch[0];
+    const firstSeat = view.phase === "starter" ? view.starter?.pick : view.phase === "over" || view.phase === "ending" || view.phase === "drawing" || drawingNow ? null : view.dispatch[0];
     if (view.phase === "starter") badge = "";
     const marker = firstSeat === seat ? `<i class="ne-firstmark" title="Goes first"></i>` : "";
     // While everyone chooses, a golden badge says who moves first this round (Klaus, E-135).
