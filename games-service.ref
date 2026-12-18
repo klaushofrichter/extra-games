@@ -1,3 +1,3 @@
-919879012e1aadc317c88daed8208618f129adaf
-# games-service v2026.12.14.1 (its production release). The commit every check tests the games against; a newer release
+3f8ec1ec3b9601f810a460c380500ae340ebe85c
+# games-service v2026.12.17.3 (its production release). The commit every check tests the games against; a newer release
 # comes as a pull request from .github/workflows/games-service-pin.yml. GAMES_SERVICE_REF=<ref> overrides it for a run.
