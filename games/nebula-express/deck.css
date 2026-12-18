@@ -216,3 +216,7 @@ button.ned-portrait { position: relative; padding: 0; font: inherit; cursor: poi
 .ned-ev[data-evtap] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* E-144: a tile dimmed but still open to look at (Refit with 3 modules). */
 .ned-tile.ned-dim { opacity: .55; }
+/* E-148: the Warp drive's picture at the end of a Fly button, on its line; a refused second warp. */
+.ned-pickbtn { white-space: nowrap; }
+.ned-warp { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -0.3em; margin-left: 6px; background: var(--m) center / contain no-repeat; }
+.ned-pickbtn.ned-busy, .ned-other.ned-busy { background: #FFD0D0; color: #B3261E; }
