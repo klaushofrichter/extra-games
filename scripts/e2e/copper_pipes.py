@@ -400,12 +400,13 @@ def main():
             held = k.evaluate(HELD)
             assert held and held["onTarget"] and held["fill"] != held["base"], held
             assert held["stroke"] == "rgb(127, 209, 139)" and held["width"] >= 3 and held["anim"] == "cpd-held", held
-            # A tap on the held fitting on the map turns it too (E-151); a quick second tap turns it again, no view switch.
+            # A tap on the held fitting on the map turns it too (E-151), and a second tap a moment later turns it again.
             k.locator(".cpd-held").click()
             assert "turned 2" in k.locator(".cpd-fit.on").get_attribute("aria-label"), "a tap on the map's fitting turns it"
+            time.sleep(0.5)  # no double tap
             k.locator(".cpd-held").click()
-            assert "turned 3" in k.locator(".cpd-fit.on").get_attribute("aria-label"), "a second quick tap turns it again"
-            assert k.locator(".cpd-mapbox").get_attribute("data-whole") == "no", "taps on the fitting don't switch the view"
+            assert "turned 3" in k.locator(".cpd-fit.on").get_attribute("aria-label"), "a later tap turns it again"
+            assert k.locator(".cpd-mapbox").get_attribute("data-whole") == "no", "single taps on the fitting don't switch the view"
             for _ in range(4):
                 k.locator(".cpd-right").click()  # back to turned 1 (seven sixths), as the check had it
             shot(k, "deck-before-turn-Klaus")

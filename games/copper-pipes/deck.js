@@ -320,10 +320,19 @@ export function mount(root, ctx) {
     const at = gesture;
     gesture = null;
     if (!tap) return void (lastTap = null);
-    // On the held fitting every tap turns it, a double tap too; a double tap elsewhere still switches the view.
-    if (at.held) return void ((lastTap = null), (swallow = null), turnPicked(1));
     const now = performance.now();
     const near = (p) => p && now - p.t <= DOUBLE_TAP_MS && Math.hypot(at.x - p.x, at.y - p.y) <= DOUBLE_TAP_PX;
+    // On the held fitting a tap turns it at once; a quick second tap there takes that turn back and switches the view,
+    // so a double tap means the whole board everywhere (E-103, E-151).
+    if (at.held) {
+      if (near(lastTap) && lastTap.held) {
+        lastTap = null;
+        turnPicked(-1);
+        return void tapMap();
+      }
+      turnPicked(1);
+      return void (lastTap = { t: now, x: at.x, y: at.y, held: true });
+    }
     // The second tap of a double tap whose first tap already brought the close-up back: nothing more.
     if (near(swallow)) return void ((swallow = null), (lastTap = null));
     swallow = null;
