@@ -270,7 +270,11 @@ export function mount(root, ctx) {
     const cards = view.port
       .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starLabel(m, c.from))} → ${esc(starLabel(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : `<div class="ne-card empty">—</div>`))
       .join("");
-    panelBox($(".ne-right"), wide, `<h2>Spaceport</h2><div class="ne-cards">${cards}</div><div class="ne-deckrow"><p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span></p>${gaugeHTML()}</div>`);
+    const deck = `<p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span></p>`, gauge = gaugeHTML();
+    // Try-out: with a timer, the gauge and the numbers lead the passengers, in line with them.
+    panelBox($(".ne-right"), wide, gauge
+      ? `<h2>Spaceport</h2><div class="ne-cards"><div class="ne-timertile">${gauge}${deck}</div>${cards}</div>`
+      : `<h2>Spaceport</h2><div class="ne-cards">${cards}</div><div class="ne-deckrow">${deck}</div>`);
     tickGauge();
   }
 

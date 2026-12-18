@@ -284,3 +284,8 @@ button.ne-ev.ne-again { font: inherit; color: inherit; text-align: left; cursor:
 .ne-inner.wide:has(.ne-gauge) .ne-card { min-height: 112px; }
 .ne-inner.wide .ne-gauge { width: 72px; height: 72px; }
 .ne-inner.wide .ne-gaugesec { font-size: 20px; }
+
+/* Try-out: the timer tile at the head of the passengers. */
+.ne-timertile { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 4px 0; border-radius: 12px; background: rgba(31, 26, 61, .06); }
+.ne-inner.wide .ne-timertile { flex: 0 0 118px; flex-direction: column; gap: 6px; padding: 6px 0; }
+.ne-inner.wide .ne-timertile .ne-deck { font-size: 13px; }
