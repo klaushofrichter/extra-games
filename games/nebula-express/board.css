@@ -54,7 +54,6 @@
 .ne-caption span { border-left: 5px solid var(--c); padding-left: 5px; }
 .ne-cards { display: flex; flex-direction: column; gap: 8px; }
 .ne-card { position: relative; background: #fff; border: 3px solid #1F1A3D; border-radius: 12px; padding: 6px 8px 6px 50px; min-height: 108px; box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; font-size: 15px; }
-.ne-card.empty { padding: 6px; align-items: center; justify-content: center; color: #5A5480; }
 .ne-face { position: absolute; left: 8px; top: 10px; width: 34px; height: 34px; border-radius: 50%; background: var(--c); border: 3px solid #1F1A3D; }
 .ne-card .ne-trip { font-weight: 800; font-size: 17px; }
 .ne-card .ne-fare { font-weight: 800; }
@@ -77,7 +76,11 @@
 .ne-badge.win { background: #ffd23f; }
 .ne-badge.mover { right: auto; left: 4px; padding: 3px 7px 2px; background: linear-gradient(#FFE98A, #F2B807); border: 1.5px solid #8A5A00; color: #3A2600; text-transform: uppercase; letter-spacing: .02em; font-size: 11px; }
 .ne-stat { white-space: nowrap; }
-.ne-dock { display: flex; gap: 2px; justify-content: center; margin-top: 2px; min-height: 14px; }
+.ne-dock { display: flex; gap: 0; justify-content: center; margin-top: 2px; min-height: 14px; }
+/* E-144: the faces overlap when there are many, later ones on top; the numbers and up to 3 modules stay on one line. */
+.ne-dock > * { position: relative; flex: none; }
+.ne-dock > * + * { margin-left: var(--ov, 2px); }
+.ne-line { white-space: nowrap; }
 .ne-dock i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); border: 2px solid #1F1A3D; }
 
 /* The round shown as it happens (E-122): order tokens at the plates, liners along their routes, coins, Smiles, beams. */
@@ -108,13 +111,13 @@
 .ne-smile { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.18em; background: url("assets/smile.webp") center / contain no-repeat; }
 .ne-coinicon { display: inline-block; width: 1em; height: 1em; vertical-align: -0.15em; background: url("assets/coin.webp") center / contain no-repeat; }
 .ne-ticket { display: inline-block; width: 1.1em; height: 1em; vertical-align: -0.15em; border-radius: 3px; background: #FF7AC6; border: 2px solid #1F1A3D; box-sizing: border-box; }
-.ne-mod { display: inline-block; width: 22px; height: 22px; vertical-align: -0.3em; background: var(--m) center / contain no-repeat; margin-left: 2px; }
+.ne-mod { display: inline-block; width: 20px; height: 20px; vertical-align: -0.3em; background: var(--m) center / contain no-repeat; margin-left: 1px; }
 .ne-evpic { float: right; width: 64px; height: 48px; object-fit: cover; border-radius: 8px; border: 2px solid #1F1A3D; margin: 0 0 4px 6px; }
 .ne-inner.wide .ne-evpic { width: 56px; height: 42px; }
 .ne-hole { animation: ne-spin 80s linear infinite; transform-box: fill-box; transform-origin: center; filter: brightness(.72) saturate(.9); }
 /* The sky (E-127): a dark blue veil over the map's picture; the outer swirl dimmed, turning at a third of the middle's speed. */
 .ne-veil { fill: #070c2e; opacity: .5; }
-.ne-swirl { transform-box: view-box; transform-origin: 960px 540px; animation: ne-spin 240s linear infinite; filter: brightness(.5) saturate(.85); }
+.ne-swirl { transform-box: view-box; transform-origin: 960px 540px; animation: ne-spin 240s linear infinite; }
 .ne-neb { filter: brightness(.7); }
 .ne-point .ne-triproute { fill: none; stroke: var(--c); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; opacity: .85; animation: ne-route .7s ease-in-out infinite alternate; filter: drop-shadow(0 0 6px var(--c)); }
 @keyframes ne-route { from { opacity: .45; } to { opacity: .95; } }
@@ -160,7 +163,7 @@ body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url(
 .ne-log .scroll-rail { display: none; } /* the kit's bar: the log scrolls by finger alone (E-135) */
 .ne-log.more { -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); }
 /* E-135: the status box and the Spaceport are read, not selected. */
-.ne-panel, .ne-inner, .ne-shownwrap, .ne-details { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ne-panel, .ne-inner, .ne-shownwrap, .ne-details, .ne-root .kit-plates, .ne-root .kit-plate { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ne-log ul { list-style: none; margin: 2px 0 6px; padding: 0; }
 .ne-log li { border-left: 5px solid var(--c, transparent); padding-left: 5px; margin: 1px 0; }
 .ne-log li.ev { color: #5A5480; font-style: italic; border-left-color: #B79CFF; }
@@ -207,15 +210,13 @@ body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url(
 .ne-shownpic { width: 132px; height: 132px; flex: none; border-radius: 50%; border: 4px solid #1F1A3D; background: var(--c); overflow: hidden; }
 .ne-shownpic img { width: 100%; height: 100%; object-fit: cover; display: block; background: #FFF6E0; }
 .ne-shown > b { font-size: 26px; }
-.ne-showntrip { display: flex; align-items: center; gap: 10px; }
-.ne-showntrip span { font-weight: 800; padding: 3px 12px; border-radius: 999px; background: #E9E3FF; border: 2px solid #1F1A3D; white-space: nowrap; }
-.ne-showntrip em { font-style: normal; font-weight: 900; font-size: 22px; white-space: nowrap; }
-.ne-shownwish { margin: 0; font: 700 16px/1.2 system-ui, sans-serif; color: #3B3566; }
-.ne-shownmap { width: 100%; flex: 1; min-height: 0; border-radius: 14px; background: #2A2160; }
-.ne-shownmap .l line { stroke: rgba(255, 255, 255, .25); stroke-width: 5; }
-.ne-shownmap .s circle { fill: rgba(255, 255, 255, .7); }
-.ne-shownmap .trip { stroke: var(--c); stroke-width: 14; stroke-linecap: round; stroke-dasharray: 1 26; }
-.ne-shownmap .end { fill: none; stroke: var(--c); stroke-width: 10; }
+/* E-144: the passenger, not the trip: fare, wish (its name and its full text), who they are. */
+.ne-shownfare { font-style: normal; font-weight: 900; font-size: 22px; }
+.ne-shownwish { width: 100%; box-sizing: border-box; border-radius: 14px; background: #E9E3FF; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
+.ne-shownwish b { font: 900 15px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .04em; }
+.ne-shownwish span { font: 700 16px/1.2 system-ui, sans-serif; color: #3B3566; }
+.ne-shownlooks { margin: 0; font-size: 15px; line-height: 1.2; }
+.ne-shownmanner { margin: 0; font: italic 15px system-ui, sans-serif; color: #5A5480; }
 .ne-shown.back { background: #3B2C85; justify-content: center; }
 .ne-shown.back .ne-smile { width: 120px; height: 120px; }
 .ne-shownwrap { position: absolute; z-index: 25; touch-action: none; cursor: grab; transition: opacity .3s, scale .3s; }
@@ -226,12 +227,13 @@ body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url(
 @keyframes ne-smoke { from { transform: translate(0, 0) scale(.5); opacity: .9; } to { transform: translate(var(--dx), var(--dy)) scale(1.6); opacity: 0; } }
 @keyframes ne-spark { from { transform: translate(0, 0) scale(.4) rotate(0); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(180deg); opacity: 0; } }
 /* A company's details in the middle of the board. */
-.ne-details { position: absolute; left: 960px; top: 540px; width: 560px; height: 560px; z-index: 26; box-sizing: border-box; padding: 22px 26px; border-radius: 28px; background: #FFF6E0; border: 6px solid var(--c); box-shadow: 0 18px 48px rgba(0, 0, 0, .55); font: 18px system-ui, sans-serif; line-height: 1.25; color: #1F1A3D; display: flex; flex-direction: column; gap: 10px; cursor: pointer; overflow: hidden; transition: transform .45s ease; }
+.ne-details { position: absolute; left: 960px; top: 540px; width: 560px; max-height: 1000px; z-index: 26; box-sizing: border-box; padding: 22px 26px; border-radius: 28px; background: #FFF6E0; border: 6px solid var(--c); box-shadow: 0 18px 48px rgba(0, 0, 0, .55); font: 18px system-ui, sans-serif; line-height: 1.25; color: #1F1A3D; display: flex; flex-direction: column; gap: 10px; cursor: pointer; overflow: hidden; transition: transform .45s ease; }
 .ne-dhead { display: flex; align-items: center; gap: 12px; border-left: 10px solid var(--c); padding-left: 10px; }
 .ne-dhead b { font-size: 30px; flex: 1; }
 .ne-dhead em { font-style: normal; font: 700 15px system-ui, sans-serif; background: #E8E4FF; border-radius: 10px; padding: 3px 10px; }
 .ne-dnums { display: flex; gap: 18px; font-weight: 800; font-size: 20px; }
-.ne-dgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; flex: 1; min-height: 0; }
+/* E-143: one column, under each other; the window as tall as its content. */
+.ne-dgrid { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
 .ne-dgrid small { display: block; font: 800 13px system-ui, sans-serif; text-transform: uppercase; color: #5A5480; letter-spacing: .04em; margin-top: 4px; }
 .ne-dgrid p { margin: 2px 0 6px; }
 .ne-dgrid ul { list-style: none; margin: 2px 0 6px; padding: 0; font-size: 16px; }
@@ -289,3 +291,14 @@ button.ne-ev.ne-again { font: inherit; color: inherit; text-align: left; cursor:
 .ne-timertile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px 0; border-radius: 12px; background: rgba(31, 26, 61, .06); }
 .ne-inner.wide .ne-timertile { flex: 0 0 118px; padding: 6px 0; }
 .ne-inner.wide .ne-timertile .ne-deck { font-size: 13px; }
+/* E-143: an event card tapped on a phone, marked in that player's colour for 2 s. */
+.ne-ev.ne-evmark { border-width: 6px; border-color: var(--mark, #1F1A3D); box-shadow: 0 0 0 3px var(--mark, #FFE45C), 0 0 18px var(--mark, #FFE45C); }
+/* E-143: the kind being carried out, over its current action. */
+.ne-nowkind { display: block; font: 900 14px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: #5A5480; margin-bottom: 2px; }
+/* E-143: turned east or west without a timer, the Spaceport's numbers go on its title's line, one line, spaced. */
+.ne-inner.wide:has(> .ne-deckrow) > h2 { grid-column: 1; grid-row: 1; }
+.ne-inner.wide > .ne-deckrow { grid-column: 2 / -1; grid-row: 1; justify-content: flex-end; align-self: center; }
+.ne-inner.wide > .ne-deckrow .ne-deck { flex: none; white-space: nowrap; }
+.ne-inner.wide > .ne-deckrow .ne-deck span { display: inline; }
+.ne-inner.wide > .ne-deckrow .ne-deck span + span { margin-left: 16px; }
+.ne-inner.wide > .ne-cards { grid-row: 2; }

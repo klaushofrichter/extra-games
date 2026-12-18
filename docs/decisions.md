@@ -3352,3 +3352,96 @@ Records are history: an older record is not edited when a newer one changes it. 
   their cost); once a lane is picked, the Build list and map also offer those at the stars it reaches, and unpicking a
   lane drops the lanes that hung on it. how-to-play says so. Checked by a rules test (in order accepted, the other way
   round refused, the view offering it) and the browser check (picking adds lanes, unpicking takes them away).
+- **E-143 · 2026-12-18 · Klaus** — **Nebula Express after Klaus's seventh game.** Klaus: the phone "should not show the
+  Space Events before the game actually starts"; facing east or west "the passenger and lane numbers are clipped. show
+  them in one line, not two, with a bit of space between the text elements"; the status box's "this round's event,
+  next round's … a home": "Do we really need that text?"; the swirls: "remove the black lines to make it more subtle,
+  and have the outer area more transparent … increase the transparency progressively in the outer 20% of the swirl";
+  "When tapping on the event 'Nebula' on the board a map area is highlighted. Also do that when it is tapped on the
+  phone. When tapped on the phone, the corresponding event in the status box should also highlight, e.g. with a thicker
+  border"; "The type of action that is evaluated should be shown in the status box … a title, such as 'Building' and
+  the actual builds underneath"; on the phone a lane reads from "the star that belongs to the player" ("Aldebaran -
+  Gecko" and not "Gecko - Aldebaran"); a lane's map from "What happened to you" shows the names "black and not
+  readable. I suggest we do not show the names - doubletap with enlargement shows it … Check also other places";
+  "Prevent selecting text for the player boxes"; "Make the player detail a one column layout". *Implementation
+  (Claude):*
+  - *Before round 1:* the phones show no event cards while the table chooses who goes first and during the light show.
+  - *Spaceport facing east or west, no timer:* the numbers go on the title's line, one line, 16 px apart; the browser
+    check's facing loop checks they lie inside the panel and off its cards.
+  - *The rings' legend* stays, "a home" included (Klaus, on second thought): the solid ring is this round's event
+    star, the dashed one next round's, the dashed ring in a player's colour that company's home star, where its first
+    lanes must start.
+  - *Swirls:* the turning part is now a picture of its own, made once by `scripts/nebula-swirls.py` from the map's
+    picture: its dark outlines painted over with the colours beside them (wide dark areas stay see-through), dimmed as
+    the veil dims the sky, its outer 20 % fading to transparent (`swirl-ring.webp`, `swirl-spiral.webp`). Under it, a
+    soft disc of the sky's own colour hides the still picture's swirl and outline. The Donut Ring's turning hole the
+    same way (`blackhole-soft.webp`: its black outline and white border gone, its dark middle kept, its edge fading;
+    `blackhole.webp` stays as the script's source). No filter runs while they turn; the board no longer dims the swirl
+    with a CSS filter either. Reduced motion: still.
+  - *Event cards on the phone:* every Now/Next card takes a tap: it shows its stars on the phone's map (a Comet its
+    lane, a Nebula its whole cluster as a lilac haze, the Solar flare the Sun stars as before) and marks the same card
+    in the board's status box for 2 s, a thicker border in the player's colour. The mark travels as a live gesture
+    (`ctx.gesture`, D-189: no rules, not logged; at most every 1.5 s from a phone); the platform passes only a sling's
+    fields, so it goes as the gesture's id (`ne-ev:now`, `ne-ev:next`). The Solar flare still sends `point { flare }`.
+  - *The kind under way:* while the board carries out a round, its caption heads the current action with the kind:
+    Flying, Recruiting (Pass too), Building, Refitting; when the round has been shown, the log shows it all as before.
+  - *Lanes read from your star:* the Build list, the order summary when locked in, and the lanes claimed in "What
+    happened to you" (and the map they open, by its title) name your end first: your home or an end of another of your
+    lanes, or of a lane picked (or built) before it in the same order, so a chained lane starts where the one before it
+    reached. A lane lost to another company stays as the map has it.
+  - *Names on the phone's maps:* only in the detail (a double tap); the whole galaxy on a phone draws none (they were
+    unreadable, black bars on iOS) in every sheet: trips (the rings tell start and end, the trip's button names them),
+    stars and pairs, lanes, events, the Build map.
+  - *No selecting* on the seat plates.
+  - *Details window:* one column (network, modules, delivered, the round's lines under each other), as tall as its
+    content (at most 1,000 px), growing from and shrinking into the plate by its real size.
+- **E-144 · 2026-12-18 · Klaus** — **Nebula Express after Klaus's eighth game.** Klaus: "the card fling does not work
+  anymore: I can move the card a bit up on the phone, and it shows a rather wide shape underneath the player box on the
+  board, but it gets stuck … I am ok when we use only the passenger picture to 'fling out', as we had it before"; "when
+  dragging it to change the orientation of the card, make the rotation smoother … take at least 0.5 sec"; "The card
+  display should NOT be the desired trip, but the characteristics of the species or that character"; "when the card
+  puffs, make a sound effect 'puff'"; the send-back list "should see a button for the trip … make this selection process
+  the same as the new recruit"; "In the status box we show only how many passengers are recruited, but we should also
+  show how many are removed"; the delivered row when "the icon-line of passengers is full … overlap the passenger
+  icons"; the modules "fit in the box"; and with three modules "I can select a fourth and more modules, and the 'Lock in
+  Retrofit' lights up". *Implementation (Claude):*
+  - *The fling's cause:* the wide shape is the card's back at the player's edge, shown while a phone pushes it. Two
+    things left it there. The whole card was the handle, and the phone let it go only when the card could not scroll
+    further; iOS Safari does not know the directional `touch-action: pan-up`, so it scrolled the card instead and the
+    push was cut off. And the platform drops a gesture that follows another within 8 ms, so the end of a push sent in
+    the same frame as its last move was lost, and the board kept the card half out. Now the portrait is the handle again
+    (`touch-action: none` on it; the rest of the card scrolls and taps as usual), the whole card still moves with it and
+    still lands whole on the board; the end of a push is sent again 60 ms later; and the board puts a card back from a
+    seat's edge when its phone has sent nothing for 2.5 s. The browser check flings from every list that opens a card
+    (the hand, the Spaceport on Recruit, the send-back list, Fly when someone is ready) and checks that no card is left
+    half out.
+  - *Turning on the board:* while a finger drags the card, its place follows at once and its angle eases toward the
+    drag's direction (a time constant of 0.17 s: 95 % of a turn in half a second); reduced motion: at once.
+  - *What the card shows:* the passenger as on the phone: portrait, name, fare, the wish (its name and full text), who
+    they are and their manner; no trip or map.
+  - *Puff:* the card's puff (replaced, tapped, taken back) sounds a soft breath of air with a low short thump
+    (synthesised, gain 0.3) instead of the pop.
+  - *Send back:* the list is the Spaceport's cards: mini-map, the trip's double chip (it opens the trip), the wish, the
+    route, and a "Send back" button ("✓ Sending back"); a tap on the card shows the trip.
+  - *Sent back, counted:* the log says "recruited 2, sent back 1", the board's caption "recruits 2 passengers, sends
+    back 1", and the phone's "What happened to you" too.
+  - *Plates:* the delivered row shows the last 10 faces (more as "+n"), overlapping (later ones on top) when they would
+    not fit in 170 px; the numbers and up to 3 module icons (20 px) stay on one line. The browser check, at 8 players
+    late in the game, checks both lie inside every plate.
+  - *Refit with 3 modules:* the tile is dimmed but opens (to look at the modules); no module can be picked, "Lock in"
+    stays off, and the screen says "Your liner has 3 modules: no more room." The rules already refused a fourth (now
+    with a test).
+  - *Send back alone* (Klaus's answer: allowed, with Recruit's +1¢, like Pass): a Recruit order may take nobody if it
+    sends at least one back; refused only when it does neither. The phone's Lock in ("Lock in: Send back" when nobody is
+    taken) lights when something is taken or sent back; the log says "sent back 1" without "recruited 0". Tested.
+  - *Delivered passengers travel again* (Klaus's answer): when a Spaceport place or a recruit's draw can't be filled
+    because every card left is of a passenger in play (never two at once, E-129), the delivered passengers go back to
+    the bottom of the deck: the oldest deliveries first (each company's first, then each one's second, …, companies in
+    table order), each card once, none already in the deck, a hand or the Spaceport; then the draw is made again. They
+    stay in their company's delivered row and stats (a passenger delivered twice shows twice). Deterministic. A place
+    that still can't be filled shows nothing on the board (no "—"). Tested.
+- **E-145 · 2026-12-18 · Claude** — **Nebula Express's browser check gets a CI shard of its own.** Round 8's run of
+  shard 2 hit its step's 20-minute limit: Copper Pipes' instruments (5.5 min) and Nebula Express (about 10 min, up to
+  20 when the 8-player route carousel needs several games, E-133) no longer fit together. `nebula_express` now runs
+  in shard 4 alone (`scripts/e2e/shards.txt`, the `e2e-shard` matrix and `GATE_CHECKS` in checks.yml), and the check
+  step's limit is 30 minutes. Branch protection still requires only `e2e`, which collects every shard.

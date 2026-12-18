@@ -37,6 +37,7 @@ export const GAINS = {
   smile: 0.34,
   /** E-129: a tap on the Wormhole card: water going down a drain, 2 s. */
   drain: 0.3,
+  puff: 0.3,
   fire: 0.35,
   /** E-129: a tap on a card or a passenger shown on the board: it pops. */
   pop: 0.3,
@@ -202,6 +203,8 @@ const STAND_IN = {
   drawn: (ac, t, out) => [784, 988, 1319].forEach((f, i) => ping(ac, out, t + i * 0.07, { freq: f, partials: [1, 2.4], decay: 0.9, gain: 0.25 })),
   drain: (ac, t, out) => drain(ac, out, t),
   fire: (ac, t, out) => fire(ac, out, t),
+  // The card on the board going up in smoke (Klaus, E-144): a soft breath of air with a low, short thump.
+  puff: (ac, t, out) => (noise(ac, out, t, 0.4, { from: 1600, to: 350, gain: 0.4, q: 0.6 }), sweep(ac, out, t, 0.16, 140, 60, 0.18, "sine")),
   pop: (ac, t, out) => (sweep(ac, out, t, 0.09, 900, 260, 0.35, "sine"), noise(ac, out, t, 0.05, { from: 2500, to: 1200, gain: 0.15, q: 2 })),
   swish: (ac, t, out) => noise(ac, out, t, 0.6, { from: 350, to: 3500, gain: 0.35, q: 0.8 }),
   swishBack: (ac, t, out) => noise(ac, out, t, 0.6, { from: 3500, to: 350, gain: 0.35, q: 0.8 }),

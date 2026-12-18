@@ -197,12 +197,10 @@ svg.nm[data-detail] .nm-l.route { stroke-width: 7; }
 /* E-129: tolls above your credits; sending passengers back on Recruit. */
 .ned-status.dear { color: #B3261E; font-weight: 800; margin: 0; }
 .ned-backs { display: flex; flex-direction: column; gap: 4px; }
-.ned-backrow { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; text-align: left; min-height: 56px; }
-.ned-backrow em { font-style: normal; font-weight: 800; font-size: 15px; }
-.ned-backrow.on { background: #FFD0EC; border-width: 5px; }
 .ned-pair { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 /* E-133: the whole card is pushed to the board; your card on the board says so on its portrait and face. */
-.ned-infocard { cursor: grab; }
+/* E-144: the portrait is the handle: no scrolling on it, the rest of the card scrolls. */
+.ned-info .ned-portrait:not(.ned-onboard) { touch-action: none; cursor: grab; }
 .ned-infocard.ned-pulling { user-select: none; -webkit-user-select: none; cursor: grabbing; will-change: transform; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
 button.ned-portrait { position: relative; padding: 0; font: inherit; cursor: pointer; display: block; }
 .ned-onboard { position: relative; overflow: visible; box-shadow: 0 0 0 4px #FFE45C, 0 0 16px 4px rgba(255, 228, 92, .7); }
@@ -211,3 +209,10 @@ button.ned-portrait { position: relative; padding: 0; font: inherit; cursor: poi
 .ned-face .ned-boardbadge { bottom: -7px; padding: 0 3px; font-size: 8px; border-width: 1px; }
 .ned-flinghint { text-align: center; }
 .ned-ev.ned-end { background: #FFE9A8; }
+/* E-143: a Nebula's cluster on the phone's map; an event card takes a tap. */
+.nm-haze { fill: #B79CFF; opacity: .45; stroke: #E9E3FF; stroke-width: 6; animation: nm-haze .6s ease-in-out 4 alternate; }
+@keyframes nm-haze { from { opacity: .25; } to { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .nm-haze { animation: none; } }
+.ned-ev[data-evtap] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* E-144: a tile dimmed but still open to look at (Refit with 3 modules). */
+.ned-tile.ned-dim { opacity: .55; }

@@ -220,6 +220,24 @@ def push_up(d, x, y, steps=8, sideways=4):
     touch(d, [(x + i * sideways, y - i * (y + 150) / steps) for i in range(steps + 1)])
 
 
+def no_card_half_out(board):
+    """E-144: once a fling is over, no card is left showing at a seat's edge (the sling's slots are all hidden)."""
+    wait(lambda: board.evaluate("() => [...document.querySelectorAll('.sling-item')].every((e) => getComputedStyle(e).visibility === 'hidden')"), 4, "no card left half out at a seat's edge")
+
+
+def fling_from(board, k, opener, name):
+    """Open a passenger's card from a list of the phone (`opener` clicks its face) and fling it by its picture."""
+    opener()
+    k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
+    species = k.locator(".ned-info .ned-title").inner_text()
+    bb = k.locator(".ned-info .ned-portrait").bounding_box()
+    push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2, sideways=6)
+    wait(lambda: species in (board.locator(".ne-shownwrap").text_content() if board.locator(".ne-shownwrap").count() == 1 else ""), 6, f"{species} on the board, flung from {name}")
+    no_card_half_out(board)
+    k.wait_for_selector(".ned-info", state="hidden")
+    time.sleep(3.2)  # the 3 s between a player's gestures
+
+
 def info_end(d):
     """Scroll a passenger's card to its end, as a finger would before pushing it."""
     d.evaluate("() => { const o = document.querySelector('.ned-info'); o.scrollTop = o.scrollHeight; o.dispatchEvent(new Event('scroll')); }")
@@ -227,15 +245,15 @@ def info_end(d):
 
 
 def fling_check(board, k, j):
-    """E-133: the whole passenger card is pushed off the phone (not only its picture) and shows in full on the board;
-    a tap on the card's buttons still works and the card still scrolls; a second card puffs the first away; the
-    passenger's portrait on the flinger's phone says it is on the board, and a tap there takes it back."""
+    """E-133, E-144: a passenger's card is pushed off the phone by its picture and shows in full on the board (the
+    passenger, not the trip); a tap on the card's buttons still works and the card still scrolls; a second card puffs
+    the first away; the passenger's portrait on the flinger's phone says it is on the board, and a tap there takes it
+    back; flung from every list the phone opens a card from, no card is left half out at a seat's edge."""
     # Jo's small phone: the card is taller than the screen. A finger moving up scrolls it; nothing is flung.
     j.locator(".ned-main .ned-pass .ned-face").first.click()
     j.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
     o = j.locator(".ned-info")
     assert o.evaluate("e => e.scrollHeight > e.clientHeight + 20"), "Jo's card is taller than the phone"
-    assert j.locator(".ned-infocard").evaluate("e => e.style.touchAction") == "pan-y"
     bb = j.locator(".ned-info .ned-looks").bounding_box()
     x, y = bb["x"] + bb["width"] / 2, bb["y"] + 20
     touch(j, [(x, y - i * 30) for i in range(8)], gap=0.03)
@@ -246,17 +264,24 @@ def fling_check(board, k, j):
     name = j.locator(".ned-info .ned-title").inner_text()
     j.locator(".ned-info .ned-pstep[data-pstep='1']").click()
     wait(lambda: j.locator(".ned-info .ned-title").inner_text() != name, 3, "the next passenger")
-    # At the end, the move up is the card's: pushed off the top from its text, not its picture.
+    # E-144: the picture is the handle (the whole card stuck on some phones): at the card's end a push on its text
+    # scrolls or does nothing, a push on its picture flings it.
     info_end(j)
-    assert j.locator(".ned-infocard").evaluate("e => e.style.touchAction") == "pan-up"
     bb = j.locator(".ned-info .ned-kinds").bounding_box()
     push_up(j, bb["x"] + bb["width"] / 2, bb["y"] + 10)
+    time.sleep(0.8)
+    assert board.locator(".ne-shownwrap").count() == 0 and j.locator(".ned-info:not([hidden])").count() == 1, "a push on the text is no fling"
+    j.locator(".ned-info").evaluate("e => e.scrollTop = 0")
+    time.sleep(0.2)
+    bb = j.locator(".ned-info .ned-portrait").bounding_box()
+    push_up(j, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2)
     board.wait_for_selector(".ne-shownwrap", timeout=6000)
     j.wait_for_selector(".ned-info", state="hidden")
     time.sleep(0.6)
     card = board.locator(".ne-shownwrap")
-    assert card.locator(".ne-shownpic img").count() == 1 and card.locator(".ne-showntrip span").inner_text().count("→") == 1
-    assert card.locator(".ne-shownwish").inner_text().strip() and card.locator("svg.ne-shownmap .end").count() == 2, "the whole card"
+    # E-144: the passenger (portrait, name, fare, wish in full, who they are), not the trip.
+    assert card.locator(".ne-shownpic img").count() == 1 and card.locator(".ne-shownfare").count() == 1 and card.locator(".ne-shownlooks").inner_text().strip()
+    assert card.locator(".ne-shownwish span").inner_text().strip() and card.locator("svg").count() == 0, "the whole card, no trip map"
     cb = card.bounding_box()
     assert cb["width"] >= 300 and cb["height"] >= 300, f"a big card: {cb}"
     for sel in (".ne-left", ".ne-right"):
@@ -266,9 +291,8 @@ def fling_check(board, k, j):
     # Klaus flings his: Jo's puffs away (smoke and sparkles), Klaus's lands; one card on the board.
     k.locator(".ned-main .ned-pass .ned-face").first.click()
     k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
-    info_end(k)
-    bb = k.locator(".ned-info .ned-wish").bounding_box()
-    push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + 10)
+    bb = k.locator(".ned-info .ned-portrait").bounding_box()
+    push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2)
     board.wait_for_selector(".ne-puff", state="attached", timeout=6000)
     time.sleep(0.15)
     keep(board, "fling-puff")
@@ -291,12 +315,24 @@ def fling_check(board, k, j):
     k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
     keep(k, "fling-phone")
     info_end(k)
-    bb = k.locator(".ned-info .ned-portrait").bounding_box()
-    push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2, sideways=10)
-    try:
-        board.wait_for_selector(".ne-shownwrap", timeout=6000)
-    except Exception:
-        raise AssertionError(f"the card pushed from its picture did not land; the phone says: {k.locator('.toast, [role=status], [role=alert]').all_text_contents()}")
+    # Once more if the rules said "wait a moment" (the 3 s between a player's gestures, on a slow machine).
+    for attempt in range(2):
+        if attempt:
+            time.sleep(3.5)
+            if k.locator(".ned-info[hidden]").count():
+                k.locator(".ned-main .ned-pass .ned-face").first.click()
+                k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
+            info_end(k)
+        bb = k.locator(".ned-info .ned-portrait").bounding_box()
+        push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2, sideways=10)
+        try:
+            board.wait_for_selector(".ne-shownwrap", timeout=6000)
+            break
+        except Exception:
+            said = k.locator('.toast, [role=status], [role=alert]').all_text_contents()
+            print("the card pushed from its picture did not land; the phone says:", said, flush=True)
+            if attempt or not any("Wait a moment" in t for t in said):
+                raise AssertionError(f"the card pushed from its picture did not land; the phone says: {said}")
     time.sleep(0.6)
     card = board.locator(".ne-shownwrap")
     before = card.get_attribute("style")
@@ -311,6 +347,21 @@ def fling_check(board, k, j):
     wait(lambda: board.locator(".ne-shownwrap").count() == 0, 3, "the card popping")
     if k.locator(".ned-info:not([hidden])").count():
         k.locator(".ned-info [data-infoclose]").click()
+    # E-144: flung from every list that opens a passenger's card: the Spaceport's on Recruit, the send-back list, Fly.
+    time.sleep(3.2)
+    k.locator(".ned-tile.t-recruit").click()
+    fling_from(board, k, lambda: k.locator(".ned-ports .ned-portcard .ned-face").first.click(), "the Recruit list")
+    keep(board, "r8-fling-recruit")
+    fling_from(board, k, lambda: k.locator(".ned-backs .ned-backcard .ned-face").first.click(), "the send-back list")
+    k.locator(".ned-back").click()
+    if k.locator(".ned-tile.t-fly").is_enabled():
+        k.locator(".ned-tile.t-fly").click()
+        fling_from(board, k, lambda: k.locator(".ned-main .ned-pass .ned-face").first.click(), "the Fly list")
+        k.locator(".ned-back").click()
+    else:
+        print("fling from the Fly list: nobody ready to fly in round 1")
+    board.locator(".ne-shownwrap").click()
+    wait(lambda: board.locator(".ne-shownwrap").count() == 0, 3, "the card popping")
 
 
 def carousel_check(d):
@@ -452,6 +503,7 @@ def start_check(board, decks, plates):
     for d in decks:
         d.wait_for_selector(".ned-main :text('Who goes first?')")
         assert not d.locator(".ned-tile").count()
+        assert not d.locator(".ned-ev").count(), "space events on a phone before round 1 (E-143)"
     plate = lambda name: board.locator(".ne-root .kit-plates > .kit-plate", has_text=name).first
     plate(plates[1]).click()
     wait(lambda: plates[1] in board.locator(".ne-pick").inner_text(), 5, f"{plates[1]} picked")
@@ -518,6 +570,19 @@ def main():
             board.wait_for_selector(".ne-badge.mover")
             assert board.locator(".ne-badge.mover").count() == 1 and board.locator(".kit-plate", has_text="Klaus").locator(".ne-badge.mover").count() == 1
             keep(board, "r5-first-mover")
+            # E-143: no space events on the phones before round 1 (checked in start_check); an event card tapped on a
+            # phone marks the same card in the board's status box (a Nebula also shows its cluster on the phone).
+            ev = decks[0].locator(".ned-ev.now")
+            kind_title = ev.locator("b").inner_text()
+            ev.locator("b").click()
+            board.wait_for_selector(".ne-ev.now.ne-evmark", timeout=5000)
+            keep(board, "r7-event-mark")
+            if "Nebula" in kind_title:
+                decks[0].wait_for_selector(".ned-sheet:not([hidden]) .nm-haze")
+                keep(decks[0], "r7-phone-nebula")
+            if decks[0].locator(".ned-sheet:not([hidden]) .ned-close").count():
+                decks[0].locator(".ned-sheet .ned-close").click()
+            wait(lambda: board.locator(".ne-evmark").count() == 0, 5, "the mark fading after 2 s")
             # E-138: the plates 40 % nearer the edge; the panels as near to the side plates (tabs and all).
             gaps = board.evaluate("""() => {
                 const r = (e) => e.getBoundingClientRect();
@@ -563,7 +628,7 @@ def main():
             chip = k.locator(".ned-main .ned-pass .ned-pair").first
             assert "→" in chip.inner_text() and chip.evaluate("e => e.getClientRects().length") == 1, "one chip, one line"
             chip.click()
-            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse.start")
             # The trip's double button (E-134) shows both stars; a star named there shows that one.
             k.locator(".ned-sheet .ned-legend .ned-trippair").click()
             k.wait_for_selector(".ned-sheet:not([hidden]) .ned-sub .ned-star")
@@ -596,13 +661,15 @@ def main():
             before = where()
             assert before > 0, "the page scrolled down"
             last.click()
-            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse.start")
             k.locator(".ned-close").click()
             time.sleep(0.3)
             assert where() == before, f"closing the window scrolled the page ({before} → {where()})"
             k.locator(".ned-main .ned-pass .ned-trait").first.click()
-            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
-            assert k.locator(".ned-sheet .nm-tag.end").count() == 1 and k.locator(".ned-sheet .nm-pulse.start").count() == 1 and k.locator(".ned-sheet .nm-pulse.end").count() == 1, "start and end told apart"
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse.start")
+            # E-143: no names on the whole galaxy (unreadable on a phone); the rings tell start and end apart.
+            assert k.locator(".ned-sheet svg.nm:not([data-detail]) .nm-n").count() == 0, "names on the whole galaxy"
+            assert k.locator(".ned-sheet .nm-pulse.start").count() == 1 and k.locator(".ned-sheet .nm-pulse.end").count() == 1, "start and end told apart"
             assert board.locator(".ne-point").count() == 0, "showing a trip on the phone showed something on the board"
             keep(k, "phone-trip")
             k.locator(".ned-point").click()
@@ -678,7 +745,7 @@ def main():
             ports.first.locator(".ned-take").click()
             assert "Taking" in k.locator(".ned-main .ned-portcard").first.locator(".ned-take").inner_text()
             k.locator(".ned-main .ned-portcard .ned-trait").nth(1).click()
-            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse.start")
             assert k.locator(".ned-sheet .ned-take").count() == 1, "taking it from its trip"
             assert k.locator(".ned-sheet .ned-pof").inner_text() == "Spaceport passenger 2 of 4"
             k.locator(".ned-sheet .ned-pstep").nth(1).click()
@@ -687,11 +754,23 @@ def main():
             k.locator(".ned-close").click()
             info_check(k, k.locator(".ned-main .ned-portcard .ned-face").nth(2))
             # Sending back first (E-129): a toggle on each of Klaus's passengers; it makes room, and comes off again.
-            assert k.locator(".ned-backrow").count() == 3, "Klaus's passengers to send back"
-            k.locator(".ned-backrow").first.click()
-            assert "Sending back" in k.locator(".ned-backrow").first.inner_text() and "(1 of 3)" in k.locator(".ned-main").inner_text()
+            # E-144: the same cards as the Spaceport's: mini-map, the trip's chip, a Send back button.
+            backs = k.locator(".ned-backs .ned-backcard")
+            assert backs.count() == 3 and k.locator(".ned-backs .ned-backcard .ned-trip .ned-pair").count() == 3, "Klaus's passengers to send back, with their trips"
+            backs.first.locator(".ned-sendback").click()
+            assert "Sending back" in backs.first.inner_text() and "(1 of 3)" in k.locator(".ned-main").inner_text()
+            backs.first.locator(".ned-trip .ned-pair").click()
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse.start")
+            k.locator(".ned-sheet .ned-close").click()
+            backs.first.scroll_into_view_if_needed()
             keep(k, "phone-send-back")
-            k.locator(".ned-backrow").first.click()
+            keep(k, "r8-send-back")
+            # E-144: sending back alone is a Recruit too: without the Spaceport passenger taken, Lock in still lights.
+            ports.first.locator(".ned-take").click()
+            assert "Taking" not in ports.first.locator(".ned-take").inner_text()
+            assert k.locator(".ned-lock").is_enabled() and "Send back" in k.locator(".ned-lock").inner_text(), "send back alone"
+            ports.first.locator(".ned-take").click()
+            backs.first.locator(".ned-sendback").click()
             k.locator(".ned-port.deck").click()  # and one from the deck: Klaus is booked out next round
             assert k.locator(".ned-lock").is_enabled()
             check(k, "Klaus recruiting")
@@ -769,7 +848,7 @@ def main():
             # Booked out, Klaus may still send some back and recruit (E-129).
             k.locator(".ned-main .ned-linkbtn[data-screen='recruit']").click()
             assert not k.locator(".ned-lock").is_enabled() and "take 0" in k.locator(".ned-h").inner_text()
-            k.locator(".ned-backrow").first.click()
+            k.locator(".ned-backs .ned-sendback").first.click()
             assert "take 1" in k.locator(".ned-h").inner_text(), k.locator(".ned-h").inner_text()
             k.locator(".ned-port.deck").click()
             assert k.locator(".ned-lock").is_enabled()
@@ -784,6 +863,16 @@ def main():
                 if deg:
                     assert f"rotate({deg}" in board.locator(".ne-name").first.get_attribute("transform"), f"names facing {edge}"
                 assert board.locator(".ne-log li").count() >= 1, f"the round log facing {edge}"
+                # E-143: without a timer the Spaceport's numbers lie inside its panel, on one line, off its cards.
+                fits = board.evaluate("""() => {
+                    const d = document.querySelector('.ne-right .ne-deck'), p = d.closest('.ne-inner');
+                    const a = d.getBoundingClientRect(), b = p.getBoundingClientRect();
+                    if (!(a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1)) return 'clipped';
+                    const meets = (c) => a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1;
+                    return [...p.querySelectorAll('.ne-card')].some((c) => meets(c.getBoundingClientRect())) ? 'over a card' : 'ok';
+                }""")
+                assert fits == "ok", f"the Spaceport's numbers facing {edge}: {fits}"
+                time.sleep(0.4)
                 keep(board, f"board-facing-{edge}")
 
             # Play to the end; on the way, a passenger with several routes steps through them (E-126).
@@ -802,6 +891,14 @@ def main():
                     break
                 if not r5["last"] and k.locator(".ned-last").count() and k.locator(".ned-tile").count():
                     r5["last"] = last_box(k)
+                # E-143: while a round is carried out, the kind under way heads the status box's caption.
+                t = board.evaluate("() => document.querySelector('.ne-caption .ne-nowkind')?.textContent ?? ''")  # read at once: it comes and goes
+                if t:
+                    assert t in ("Flying", "Recruiting", "Building", "Refitting"), t
+                    if t not in r5.setdefault("kinds", []):
+                        r5["kinds"].append(t)
+                        if len(r5["kinds"]) == 1:
+                            keep(board, "r7-dispatch-heading")
                 if not r5["log"] and board.locator(".ne-log li").count() >= 10:
                     r5["log"] = log_scroll(board)
                 if not r5["end"] and "End of game" in board.locator(".ne-left").inner_text():
@@ -833,6 +930,7 @@ def main():
             board.wait_for_selector(".ne-win", timeout=3000)
             board.locator(".ne-win").click()
             assert r5["end"], "the End of game card in the last round"
+            assert r5.get("kinds"), "a kind heading while the rounds were carried out (E-143)"
             ending, result, win = k.evaluate("window.__ending"), k.evaluate("window.__result"), board.evaluate("window.__win")
             print("ending, results, announcement (ms):", ending, result, win)
             assert ending and result and win and ending < result, "the phones waited for the board's last round (E-137)"
@@ -980,6 +1078,45 @@ def eight():
                 time.sleep(0.5)
             assert seen, f"no passenger with several routes at eight players in {games} games: the route carousel was not checked"
             t8.check(d, "Klaus at 8, later")
+            # E-144: Klaus fits modules until he has 3: then Refit is dimmed but opens, nothing can be picked, no lock.
+            full = False
+            until = time.time() + 240
+            while time.time() < until and not board.locator(".ne-badge.win").count():
+                if d.locator(".ned-change").count() or not d.locator(".ned-tile").count():
+                    time.sleep(0.4)
+                    continue
+                if d.locator(".ned-tile.t-refit.ned-dim").count():
+                    d.locator(".ned-tile.t-refit").click()
+                    d.wait_for_selector(".ned-full")
+                    assert d.locator(".ned-mod:not([disabled])").count() == 0 and not d.locator(".ned-lock").is_enabled(), "a fourth module"
+                    t8.shot(d, "r8-refit-full")
+                    if SHOTS:
+                        shutil.copy(os.path.join(OUT, "nebula-express-8-r8-refit-full.png"), os.path.join(SHOTS, f"{PREFIX}r8-refit-full.png"))
+                    d.locator(".ned-back").click()
+                    full = True
+                    break
+                tile = d.locator(".ned-tile.t-refit")
+                if tile.is_enabled():
+                    tile.click()
+                    mods = d.locator(".ned-mod:not([disabled])")
+                    if mods.count():
+                        mods.first.click()
+                        d.locator(".ned-lock").click()
+                        continue
+                    d.locator(".ned-back").click()
+                recruit(d)
+                time.sleep(0.4)
+            print("refit with 3 modules:", "checked" if full else "not reached before the end")
+            # E-144: every plate's numbers with its modules, and its delivered faces, stay inside the plate.
+            out = board.evaluate("""() => [...document.querySelectorAll('.ne-root .kit-plates > .kit-plate')].flatMap((p) => {
+                const b = p.getBoundingClientRect();
+                return [...p.querySelectorAll('.ne-line, .ne-dock')].filter((e) => {
+                    const r = e.getBoundingClientRect();
+                    return r.width && (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1);
+                }).map((e) => p.textContent.slice(0, 20) + ': ' + e.className);
+            })""")
+            assert not out, f"outside their plates: {out}"
+            shot8("r8-plates")
             problems.extend(t8.problems)
             browser.close()
     finally:
