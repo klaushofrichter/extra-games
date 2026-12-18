@@ -41,7 +41,7 @@ Before round 1 the board asks **Who goes first?** Tap a player's box on the boar
 
 ### The orders
 
-- **Build:** claim 1 or 2 free lanes that touch your network, paying their length (1, 2 or 3¢). If an earlier company claimed the same lane this round, you keep your ¢ and get 1¢ more.
+- **Build:** claim 1 or 2 free lanes that touch your network, paying their length (1, 2 or 3¢). The second may start where the first ends: once you pick a lane, your phone also offers the lanes at its far star. If an earlier company claimed the same lane this round, you keep your ¢ and get 1¢ more.
 - **Fly:** deliver passengers (your phone only offers those whose tolls you can pay), as many as your cabins (2). A route uses claimed lanes, anyone's, and starts or ends at a star you serve. Pay each other company 1¢ for each of its lanes you use. You score the passenger's fare, +1 Smile for each of your own lanes on the route, and the passenger's wish if you meet it. Routes are flown on the lanes as they were when the round began.
 - **Recruit:** take 2 passengers, face up from the Spaceport or blind from the deck, and 1¢. Pick at least one. You hold at most 5. If an earlier company took the same Spaceport passenger, you get one from the deck. Before taking new ones you may **send back** any of your passengers: they go to the bottom of the deck and make room (a way out for a passenger you can never fly; it costs the order, nothing more).
 - **Pass:** when you are **booked out** (5 of 5 passengers), Recruit becomes Pass: you take 1¢ and nothing else (or send some back and recruit). Pass is always possible, so a company is never stuck.

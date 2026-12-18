@@ -606,17 +606,41 @@ export function mount(root, ctx) {
       ${view.hand.map((h) => passenger(h, { pick: true, picked: sel.fly.includes(h.id) })).join("")}
       <div class="ned-card ned-sum">Cabins ${cab} of ${view.capacity} · <i class="ned-smile"></i> ${smiles} · ${cost}¢</div>${cost > mine().credits ? `<p class="ned-status dear">Tolls ${cost}¢, you have ${mine().credits}¢: choose another route or fewer passengers.</p>` : ""}${actions("Lock in: Fly", sel.fly.length > 0 && cab <= view.capacity && cost <= mine().credits)}`;
   }
+  /**
+   * The lanes on offer (Klaus, E-142): those touching your network, and, once you have picked a lane, those hanging on
+   * the stars it reaches (a second lane may build on the first, as the rules check them in the order picked).
+   */
+  function offered() {
+    const map = m();
+    const reach = new Set(sel.build.flatMap((id) => map.lanes[id].slice(0, 2)));
+    return [...view.buildable, ...(view.chainable ?? []).filter((b) => reach.has(map.lanes[b.id][0]) || reach.has(map.lanes[b.id][1]))];
+  }
+  /** Drops picked lanes that no longer hang on anything (their first lane was unpicked), keeping the order. */
+  function pruneBuild() {
+    for (;;) {
+      const ok = new Set(sel.build.map((id, i) => {
+        const before = sel.build.slice(0, i);
+        const reach = new Set(before.flatMap((x) => m().lanes[x].slice(0, 2)));
+        const [a, b] = m().lanes[id];
+        return view.buildable.some((l) => l.id === id) || reach.has(a) || reach.has(b) ? id : -1;
+      }));
+      const next = sel.build.filter((id) => ok.has(id));
+      if (next.length === sel.build.length) return;
+      sel.build = next;
+    }
+  }
   function build() {
     const map = m();
-    const lanes = view.buildable.filter((b) => sel.star === null || map.lanes[b.id][0] === sel.star || map.lanes[b.id][1] === sel.star);
-    const cost = sel.build.reduce((a, id) => a + (view.buildable.find((b) => b.id === id)?.cost ?? 0), 0);
+    const offer = offered();
+    const lanes = offer.filter((b) => sel.star === null || map.lanes[b.id][0] === sel.star || map.lanes[b.id][1] === sel.star);
+    const cost = sel.build.reduce((a, id) => a + (offer.find((b) => b.id === id)?.cost ?? 0), 0);
     const row = (b) => {
       const [a, c, len] = map.lanes[b.id];
       const on = sel.build.includes(b.id);
       return `<button type="button" class="ned-lanerow${on ? " on" : ""}" data-lane="${b.id}"><span>${on ? `${sel.build.indexOf(b.id) + 1}. ` : ""}${esc(starName(map, a))} – ${esc(starName(map, c))}${len === 3 ? " (hyperlane)" : ""}</span><b>${b.cost}¢</b></button>`;
     };
     return `<h2 class="ned-h">Build: claim up to ${view.buildMax} lanes</h2>
-      <div class="ned-card ned-mapcard" data-buildmap>${mapSVG({ w: 340, h: 230, buildable: view.buildable.map((b) => b.id), picked: sel.build, stars: sel.star === null ? [] : [sel.star], labels: [...new Set(view.buildable.flatMap((b) => map.lanes[b.id].slice(0, 2)))], zkey: "build" })}<p class="ned-small">${sel.star === null ? "Tap a star to see its lanes, or pick from the list. Double tap to zoom in or out." : `Lanes at ${esc(starName(map, sel.star))} · <button type="button" class="ned-linkbtn" data-allstars>all lanes</button>`}</p></div>
+      <div class="ned-card ned-mapcard" data-buildmap>${mapSVG({ w: 340, h: 230, buildable: offer.map((b) => b.id), picked: sel.build, stars: sel.star === null ? [] : [sel.star], labels: [...new Set(offer.flatMap((b) => map.lanes[b.id].slice(0, 2)))], zkey: "build" })}<p class="ned-small">${sel.star === null ? "Tap a star to see its lanes, or pick from the list. Double tap to zoom in or out." : `Lanes at ${esc(starName(map, sel.star))} · <button type="button" class="ned-linkbtn" data-allstars>all lanes</button>`}</p></div>
       <div class="ned-lanes">${lanes.map(row).join("") || `<p class="ned-small">No lane to claim here.</p>`}</div>
       <div class="ned-card ned-sum">Cost ${cost}¢ of your ${mine().credits}¢</div>${actions("Lock in: Build", sel.build.length > 0 && cost <= mine().credits)}`;
   }
@@ -794,7 +818,7 @@ export function mount(root, ctx) {
         sel.routes[id] = (sel.routes[id] ?? 0) + 1;
       } else if (t.dataset.lane) {
         const id = Number(t.dataset.lane);
-        if (sel.build.includes(id)) sel.build = sel.build.filter((x) => x !== id);
+        if (sel.build.includes(id)) ((sel.build = sel.build.filter((x) => x !== id)), pruneBuild());
         else if (sel.build.length < view.buildMax) sel.build = [...sel.build, id];
       } else if (t.dataset.back !== undefined) {
         const id = Number(t.dataset.back);

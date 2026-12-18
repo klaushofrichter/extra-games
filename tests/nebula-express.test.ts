@@ -115,6 +115,28 @@ describe("setup", () => {
 });
 
 describe("orders", () => {
+  it("a second lane may hang on the first, and the phone's view offers it (Klaus, E-142)", () => {
+    const { rt } = start(game, 4, { map: "ring" });
+    const s = rt.state as State;
+    const g = graphOf(s.map);
+    const c = s.companies[0];
+    const v = seatView(s, 0) as { buildable: { id: number }[]; chainable: { id: number; cost: number }[] };
+    // A free lane touching the network, and a lane beyond it that touches only the first lane's far star.
+    let pair: [number, number] | null = null;
+    for (const b of v.buildable)
+      for (const ch of v.chainable)
+        if (!pair && g.lanes[b.id].slice(0, 2).some((x) => g.lanes[ch.id].slice(0, 2).includes(x)) && g.lanes[b.id][2] + g.lanes[ch.id][2] <= c.credits) pair = [b.id, ch.id];
+    expect(pair).not.toBeNull();
+    const [first, second] = pair!;
+    expect(v.buildable.some((b) => b.id === second)).toBe(false);
+    expect(checkOrder(s, 0, { kind: "build", lanes: [first, second] })).toBeNull();
+    // In the other order the second lane touches nothing yet.
+    expect(checkOrder(s, 0, { kind: "build", lanes: [second, first] })).toMatch(/touch your network/);
+    // The phone offers it once the first is picked, and drops it when the first is unpicked.
+    const deck = readFileSync(join(ROOT, "games", "nebula-express", "deck.js"), "utf8");
+    expect(deck).toMatch(/view\.chainable/);
+    expect(deck).toMatch(/pruneBuild\(\)/);
+  });
   it("refuses bad orders and leaves the state as it was", () => {
     const { rt } = start(game, 4, { map: "ring" });
     const s = rt.state as State;

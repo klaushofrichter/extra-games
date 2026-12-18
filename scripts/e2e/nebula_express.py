@@ -720,7 +720,16 @@ def main():
                 zoom_check(j, "[data-buildmap] svg.nm", "build")
                 drag_check(j, "[data-buildmap] svg.nm", "build")
                 j.locator("[data-allstars]").click()
+                # A second lane may hang on the first (Klaus, E-142): picking one offers the lanes at its far star too,
+                # and unpicking it takes them away again.
+                n0 = j.locator(".ned-lanerow").count()
                 j.locator(".ned-lanerow").first.click()
+                n1 = j.locator(".ned-lanerow").count()
+                j.locator(".ned-lanerow.on").first.click()
+                assert j.locator(".ned-lanerow").count() == n0, "unpicking takes the chained lanes away"
+                j.locator(".ned-lanerow").first.click()
+                print("build list", n0, "then", n1)
+                assert n1 >= n0, f"picking a lane never takes lanes away: {n0} then {n1}"
                 # The picked lane pulses in Jo's colour (E-127); the list's gaps are as thin as the one above it.
                 assert "--c" in (j.locator("[data-buildmap] .nm-l.pick").first.get_attribute("style") or ""), "the picked lane in the player's colour"
                 gaps = j.evaluate("""() => {
