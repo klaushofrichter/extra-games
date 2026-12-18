@@ -24,7 +24,7 @@
 import { esc, playerColor, seatPlates, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
-import { describeEvent, drawSteps, eventStars, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ID, SPECIES_INFO, starLabel } from "/games/nebula-express/assets/shared.js";
+import { describeEvent, drawSteps, eventStars, logEntries, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ID, SPECIES_INFO, starLabel } from "/games/nebula-express/assets/shared.js";
 import { cue, hum, loadSounds, voice } from "/games/nebula-express/assets/sounds.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 
@@ -188,8 +188,46 @@ export function mount(root, ctx) {
     inner.style.height = `${wide ? 220 : 670}px`;
     inner.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
     inner.classList.toggle("wide", wide);
-    if (inner.innerHTML !== html) inner.innerHTML = html;
+    if (inner.innerHTML === html) return;
+    // The round log keeps where it was scrolled to (E-135).
+    const top = inner.querySelector(".ne-log")?.scrollTop ?? 0;
+    inner.innerHTML = html;
+    const log = inner.querySelector(".ne-log");
+    if (log) ((log.scrollTop = top), logFade(log));
   }
+  /** A fade at the log's foot while there is more below. */
+  const logFade = (log) => log.classList.toggle("more", log.scrollTop + log.clientHeight < log.scrollHeight - 2);
+  // One finger scrolls the round log (Klaus, E-135): in the panel's own direction, however the board is turned.
+  let logDrag = null;
+  box.addEventListener("pointerdown", (e) => {
+    const log = e.target.closest(".ne-log");
+    if (!log || (e.pointerType === "mouse" && e.button !== 0)) return;
+    logDrag = { id: e.pointerId, log, y: e.clientY, x: e.clientX, top: log.scrollTop, moved: false };
+  });
+  box.addEventListener("pointermove", (e) => {
+    const d = logDrag;
+    if (!d || d.id !== e.pointerId) return;
+    const k = 1920 / (box.getBoundingClientRect().width || 1920), r = (-rot * Math.PI) / 180;
+    const dx = (e.clientX - d.x) * k, dy = (e.clientY - d.y) * k;
+    const ly = dx * Math.sin(r) + dy * Math.cos(r); // the finger's move along the panel's own up-down
+    if (!d.moved && Math.hypot(dx, dy) < 8) return;
+    if (!d.moved) {
+      d.moved = true;
+      try { d.log.setPointerCapture(e.pointerId); } catch {}
+    }
+    d.log.scrollTop = d.top - ly;
+    logFade(d.log);
+  });
+  const logUp = (e) => {
+    if (!logDrag || logDrag.id !== e.pointerId) return;
+    const moved = logDrag.moved;
+    logDrag = null;
+    // A drag is no tap: a face in the log does not light up after a scroll.
+    if (moved) box.addEventListener("click", (ev) => ev.stopPropagation(), { capture: true, once: true });
+  };
+  box.addEventListener("pointerup", logUp);
+  box.addEventListener("pointercancel", logUp);
+  box.addEventListener("scroll", (e) => e.target?.classList?.contains("ne-log") && logFade(e.target), { capture: true });
   const face = (species, cls = "ne-face") => {
     const pic = want(`alien-${SPECIES_ID[species]}.webp`);
     return pic ? `<img class="${cls} pic" src="${pic}" alt="">` : `<span class="${cls}" style="--c:${SPECIES_INFO[species].tint}"></span>`;
@@ -216,7 +254,7 @@ export function mount(root, ctx) {
           <p class="ne-small">It goes first in round 2 too; then the marker moves one seat clockwise every round.</p></div>`
         : `<h2>Round ${view.round} of ${view.rounds}</h2>
       <div class="ne-ev now" data-ev="now">${evPic(view.event.kind)}<small>Now</small><b>${esc(ev.title)}</b><span>${esc(ev.text)}</span></div>
-      <div class="ne-ev next" data-ev="next">${evPic(view.next.kind)}<small>Next round</small><b>${esc(nx.title)}</b><span>${esc(nx.text)}</span></div>
+      ${nextCard(nx)}
       <p class="ne-legend"><svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="now"/></svg>this round's event <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="next"/></svg>next round's <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="home"/></svg>a home</p>
       <div class="ne-first" style="--c:${color(first)}"><i class="ne-firsticon"></i> <b>${esc(nameOf(first))}</b> goes first${view.round === 2 ? " again" : ""}<span>then clockwise · Fly, Recruit, Build, Refit</span></div>
       <div class="ne-log">${logHTML()}</div>
@@ -229,6 +267,59 @@ export function mount(root, ctx) {
   }
 
   /**
+   * The card under Now (Klaus, E-136): next round's event; in the last round "End of game" with what the end brings;
+   * once the game is over and the winner was announced, a button that shows the announcement again.
+   */
+  function nextCard(nx) {
+    if (view.phase === "over" && winShown) return `<button type="button" class="ne-ev next ne-end ne-again" data-showwin><small>The game is over</small><b>Show again</b><span>the winner's announcement</span></button>`;
+    if (view.phase === "over" || view.round >= view.rounds)
+      return `<div class="ne-ev next ne-end"><small>${view.phase === "over" ? "The game is over" : "After this round"}</small><b>End of game</b><span>+1 Smile per 3¢ and per cluster served, −1 per passenger left. Most Smiles wins.</span></div>`;
+    return `<div class="ne-ev next" data-ev="next">${evPic(view.next.kind)}<small>Next round</small><b>${esc(nx.title)}</b><span>${esc(nx.text)}</span></div>`;
+  }
+
+  // ---------- the winner's announcement (Klaus, E-136) ----------
+  let winShown = false, winEl = null, winTimer = 0;
+  const CUP = `<svg class="ne-cup" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v4a5 5 0 0 1-10 0zM5 4H2v2a4 4 0 0 0 4 4M19 4h3v2a4 4 0 0 1-4 4M10 13h4v4h3v3H7v-3h3z" fill="currentColor"/></svg>`;
+  /** In the middle, turned to the board's facing: who won, their Smiles and how the end added up, then everyone else. */
+  function showWin() {
+    if (!view || view.phase !== "over" || gone) return;
+    hideWin(true);
+    const ranked = [...view.companies].sort((a, b) => b.smiles - a.smiles);
+    const winners = view.winners ?? [];
+    const w = view.companies.find((c) => c.seat === winners[0]);
+    if (!w) return;
+    const f = w.final;
+    const names = winners.map((x) => esc(nameOf(x)));
+    const ending = { lanes: "Every lane is claimed", passengers: "No passengers left to recruit" }[view.ending] ?? `After ${view.round} rounds`;
+    winEl = document.createElement("div");
+    winEl.className = "ne-win";
+    winEl.style.setProperty("--c", color(w.seat));
+    winEl.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+    winEl.innerHTML = `<div class="ne-wincard"><small>${esc(ending)} · ${view.companies.length} companies</small>
+      <div class="ne-winwho">${CUP} ${names.join(" and ")} ${winners.length > 1 ? "share the win" : "wins"}!</div>
+      <div class="ne-winpts"><i class="ne-smile"></i> ${w.smiles} Smiles</div>
+      ${f ? `<div class="ne-winparts"><span>${w.smiles - f.credits - f.grand + f.penalty} in flight</span><span>+${f.credits} from ¢</span><span>+${f.grand} for clusters</span>${f.penalty ? `<span>−${f.penalty} for passengers left</span>` : ""}</div>` : ""}
+      <div class="ne-winrule"></div>
+      <ol class="ne-winrest">${ranked.filter((c) => !winners.includes(c.seat)).map((c) => `<li style="--c:${color(c.seat)}"><b>${esc(nameOf(c.seat))}</b> <i class="ne-smile"></i> ${c.smiles}</li>`).join("")}</ol>
+      <p class="ne-winhint">Tap to close</p></div>`;
+    box.appendChild(winEl);
+    sparkle(plateAt(w.seat), w.seat, 12);
+    if (!reduced()) winEl.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.04, offset: 0.7 }, { opacity: 1, scale: 1 }], { duration: 700, easing: "cubic-bezier(.2,.8,.3,1)" });
+    winEl.addEventListener("click", (e) => (e.stopPropagation(), hideWin()));
+    clearTimeout(winTimer);
+    winTimer = setTimeout(() => hideWin(), 15_000);
+    if (!winShown) ((winShown = true), render(false));
+  }
+  function hideWin(now = false) {
+    clearTimeout(winTimer);
+    const el = winEl;
+    winEl = null;
+    if (!el) return;
+    if (now || reduced()) return void el.remove();
+    el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).finished.then(() => el.remove(), () => el.remove());
+  }
+
+  /**
    * The round log (Klaus, E-128): what each of the last two rounds did, newest first, a line per company and kind as
    * they were carried out. While the board still shows a round, that round is left out until it has been shown.
    */
@@ -237,32 +328,14 @@ export function mount(root, ctx) {
     // While the board still shows the last round, its lines wait until it has been shown.
     const showing = running || queue.length > 0;
     const logs = (showing ? [view.prev] : [view.last, view.prev]).filter(Boolean);
-    const lane = (id) => `${esc(m.stars[m.lanes[id][0]].n)}–${esc(m.stars[m.lanes[id][1]].n)}`;
-    const speciesOf = (seat, card) => view.companies.find((c) => c.seat === seat)?.delivered.find((d) => d.id === card)?.species;
     const out = [];
     for (const lg of logs.slice(0, 2)) {
-      const lines = [];
-      const ev = describeEvent(m, lg.event);
-      if (lg.event.kind !== "calm") lines.push(`<li class="ev">${esc(ev.title)}</li>`);
-      for (const st of lg.steps) {
-        const who = `<b>${esc(nameOf(st.seat))}</b>`;
-        const line = (t) => lines.push(`<li style="--c:${color(st.seat)}">${who} ${t}</li>`);
-        if (st.kind === "fly") {
-          if (!st.trips?.length) line("flew nobody");
-          for (const t of st.trips ?? []) {
-            const d = view.companies.find((c) => c.seat === st.seat)?.delivered.find((x) => x.id === t.card);
-            const pic = d && want(`alien-${SPECIES_ID[d.species]}.webp`);
-            line(`flew ${pic ? `<img class="ne-logface" src="${pic}" alt="" data-trip="${d.from},${d.to},${d.species}">` : ""}${esc(SPECIES_INFO[speciesOf(st.seat, t.card)]?.name ?? "a passenger")} +${t.smiles} <i class="ne-smile"></i>`);
-          }
-        } else if (st.kind === "recruit") line(`recruited ${(st.took?.length ?? 0) + (st.blind ?? 0)}`);
-        else if (st.kind === "pass") line("passed +1¢");
-        else if (st.kind === "build") {
-          if (st.won?.length) line(`built ${st.won.map(lane).join(", ")}`);
-          for (const id of st.lost ?? []) line(`lost ${lane(id)} to ${esc(nameOf(view.owner[id]))}`);
-          if (!st.won?.length && !st.lost?.length) line("built nothing");
-        } else if (st.kind === "refit") line(`fitted ${esc(MODULE_INFO[st.module]?.name ?? "a module")}`);
-      }
-      if (lg.timedOut?.length) lines.push(`<li class="ev">Time ran out for ${lg.timedOut.map((x) => esc(nameOf(x))).join(", ")}</li>`);
+      const lines = logEntries(view, lg, m, nameOf).map((e) => {
+        if (e.seat === null) return `<li class="ev">${e.text}</li>`;
+        const pic = e.trip && want(`alien-${SPECIES_ID[e.trip.species]}.webp`);
+        const text = e.trip ? e.text.replace(/^flew /, `flew ${pic ? `<img class="ne-logface" src="${pic}" alt="" data-trip="${e.trip.from},${e.trip.to},${e.trip.species}">` : ""}`) + ' <i class="ne-smile"></i>' : e.text;
+        return `<li style="--c:${color(e.seat)}"><b>${esc(nameOf(e.seat))}</b> ${text}</li>`;
+      });
       out.push(`<small>Round ${lg.round}</small><ul>${lines.join("")}</ul>`);
     }
     return out.join("") || `<small>Round log</small><ul><li class="ev">Nothing yet</li></ul>`;
@@ -280,17 +353,19 @@ export function mount(root, ctx) {
     if (!c) return "";
     let badge = "";
     if (view.phase === "over" && view.winners.includes(seat)) badge = `<span class="ne-badge win">Winner</span>`;
-    else badge = `<span class="ne-badge ${c.locked ? "ready" : "choosing"}">${c.locked ? "Ready" : "Choosing…"}</span>`;
+    else if (view.phase !== "over") badge = `<span class="ne-badge ${c.locked ? "ready" : "choosing"}">${c.locked ? "Ready" : "Choosing…"}</span>`;
     // The first company's marker (E-128): on the company going first this round, or the one picked to go first.
     // While the light show runs the marker waits; it lands on the company drawn (E-133).
     const firstSeat = view.phase === "starter" ? view.starter?.pick : view.phase === "over" || view.phase === "drawing" || drawingNow ? null : view.dispatch[0];
     if (view.phase === "starter") badge = "";
     const marker = firstSeat === seat ? `<i class="ne-firstmark" title="Goes first"></i>` : "";
+    // While everyone chooses, a golden badge says who moves first this round (Klaus, E-135).
+    const mover = view.phase === "orders" && !drawingNow && firstSeat === seat ? `<span class="ne-badge mover">First Mover</span>` : "";
     const dock = c.delivered.slice(-8).map((d) => {
       const pic = want(`alien-${SPECIES_ID[d.species]}.webp`);
       return pic ? `<img src="${pic}" alt="" data-trip="${d.from},${d.to},${d.species}">` : `<i style="--c:${SPECIES_INFO[d.species].tint}" data-trip="${d.from},${d.to},${d.species}"></i>`;
     });
-    return `${badge}${marker}<span class="ne-stat smiles"><i class="ne-smile"></i> ${c.smiles}</span> <span class="ne-stat"><i class="ne-coinicon"></i> ${c.credits}</span> <span class="ne-stat"><i class="ne-ticket"></i> ${c.hand}</span>${c.modules.map((mo) => `<i class="ne-mod" style="--m:url(${want(`module-${mo}.webp`) ?? ""})" title="${esc(MODULE_INFO[mo]?.name ?? "")}"></i>`).join("")}<span class="ne-dock">${dock.join("")}${c.delivered.length > 8 ? `<em>+${c.delivered.length - 8}</em>` : ""}</span>`;
+    return `${badge}${mover}${marker}<span class="ne-stat smiles"><i class="ne-smile"></i> ${c.smiles}</span> <span class="ne-stat"><i class="ne-coinicon"></i> ${c.credits}</span> <span class="ne-stat"><i class="ne-ticket"></i> ${c.hand}</span>${c.modules.map((mo) => `<i class="ne-mod" style="--m:url(${want(`module-${mo}.webp`) ?? ""})" title="${esc(MODULE_INFO[mo]?.name ?? "")}"></i>`).join("")}<span class="ne-dock">${dock.join("")}${c.delivered.length > 8 ? `<em>+${c.delivered.length - 8}</em>` : ""}</span>`;
   }
 
   // ---------- animations ----------
@@ -476,6 +551,7 @@ export function mount(root, ctx) {
     } else if (job.name === "final") {
       now = "";
       cue(info, "end");
+      showWin();
     }
   }
   async function pump() {
@@ -609,7 +685,13 @@ export function mount(root, ctx) {
       if (seat !== undefined && seat !== null) (cue(info, "ready"), ctx.skipTimer?.(`pick${seat}`));
       return;
     }
-    if (details) return void closeDetails();
+    if (details) {
+      // A tap closes the window; on another plate it may be the first of a double tap that opens that one (E-135).
+      const plate = e.target.closest(".kit-plates > .kit-plate");
+      const seat = plate && plateSeat(plate);
+      if (seat !== undefined && seat !== null && seat !== details.seat) lastPlateTap = { seat, t: performance.now(), x: e.clientX, y: e.clientY };
+      return void closeDetails();
+    }
     const card = e.target.closest(".ne-right .ne-card[data-port]");
     if (card) return spot(Number(card.dataset.port));
     // A passenger's face on a plate or in the log: its trip's start and end (E-129).
@@ -618,6 +700,7 @@ export function mount(root, ctx) {
       const [from, to, species] = face.dataset.trip.split(",").map(Number);
       return spot(-1, { from, to, species }, "smile");
     }
+    if (e.target.closest("[data-showwin]")) return void (cue(info, "end"), showWin());
     const evCard = e.target.closest("[data-ev]");
     if (evCard) return eventTap(evCard.dataset.ev === "now" ? view.event : view.next);
     const plate = e.target.closest(".kit-plates > .kit-plate");
@@ -660,6 +743,10 @@ export function mount(root, ctx) {
       const c = m.clusters[ev.cluster];
       g.innerHTML = `<ellipse class="haze" cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}"/>`;
       sound = "nebula";
+    } else if (ev.kind === "flare") {
+      // The Sun stars flare up (Klaus, E-135), with a crackling fire.
+      g.innerHTML = m.stars.flatMap((st, i) => (st.c === "yellow" ? [`<circle class="sun" cx="${st.x}" cy="${st.y}" r="34"/>`] : [])).join("");
+      sound = "fire";
     } else return;
     $(".ne-fx").appendChild(g);
     cue(info, sound, { volume: sound === "comet" ? 0.6 : 1 });
@@ -801,7 +888,8 @@ export function mount(root, ctx) {
     const served = new Set([c.home, ...lanes.flatMap((id) => m.lanes[id].slice(0, 2))]);
     const clusters = new Set([...served].map((i) => m.stars[i].k));
     const first = view.phase === "orders" && view.dispatch[0] === seat;
-    const mods = c.modules.map((mo) => `<li><i class="ne-mod" style="--m:url(${want(`module-${mo}.webp`) ?? ""})"></i> ${esc(MODULE_INFO[mo]?.name ?? mo)}</li>`).join("") || "<li>none yet</li>";
+    // Each module with a short line on what it does (Klaus, E-135).
+    const mods = c.modules.map((mo) => `<li><i class="ne-mod" style="--m:url(${want(`module-${mo}.webp`) ?? ""})"></i> <b>${esc(MODULE_INFO[mo]?.name ?? mo)}</b><span class="ne-modtext">${esc(MODULE_INFO[mo]?.text ?? "")}</span></li>`).join("") || "<li>none yet</li>";
     const faces = c.delivered.map((d) => {
       const pic = want(`alien-${SPECIES_ID[d.species]}.webp`);
       return pic ? `<img src="${pic}" alt="" title="${esc(SPECIES_INFO[d.species].name)}">` : "";
@@ -830,6 +918,12 @@ export function mount(root, ctx) {
     return `translate(calc(-50% + ${p.x - 960}px), calc(-50% + ${p.y - 540}px)) rotate(${p.rot}deg) scale(${(pw / 560).toFixed(3)}, ${(ph / 560).toFixed(3)})`;
   }
   function openDetails(seat, plate) {
+    // Another company's window: the open one shrinks back into its plate first, then this one grows (Klaus, E-135).
+    const wait = closingUntil - performance.now();
+    if (wait > 0) {
+      const at = ++detailsTurn;
+      return void setTimeout(() => at === detailsTurn && !gone && !details && openDetails(seat, plateOf(seat) ?? plate), wait + 20);
+    }
     if (details) closeDetails(true);
     const el = document.createElement("div");
     el.className = "ne-details";
@@ -846,6 +940,8 @@ export function mount(root, ctx) {
     if (reduced() || !from) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
     else el.animate([{ transform: from, opacity: 0.5 }, { transform: final, opacity: 1 }], { duration: DETAILS_MS, easing: "cubic-bezier(.2,.8,.2,1)" });
   }
+  let detailsTurn = 0, closingUntil = 0;
+  const plateOf = (seat) => box.querySelector(`.kit-plate[data-ne-seat="${seat}"]`);
   function closeDetails(now = false) {
     if (!details) return;
     const { el, seat, plate } = details;
@@ -853,6 +949,7 @@ export function mount(root, ctx) {
     const done = () => (el.remove(), plate?.classList.remove("ne-detailed"));
     if (now) return done();
     cue(info, "swishBack");
+    closingUntil = performance.now() + (reduced() ? 200 : DETAILS_MS * 0.8);
     const to = plateTransform(seat, plate);
     if (reduced() || !to) return void el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 }).finished.then(done, done);
     el.animate([{ transform: el.style.transform, opacity: 1 }, { transform: to, opacity: 0.4 }], { duration: DETAILS_MS * 0.8, easing: "cubic-bezier(.6,0,.8,.4)" }).finished.then(done, done);
@@ -929,7 +1026,7 @@ export function mount(root, ctx) {
       view = v;
       info = i;
       for (const e of events ?? []) {
-        if (e.name === "point") e.data.network ? network(e.data.seat) : point(e.data.seat, e.data.star, e.data.to, e.data.lanes);
+        if (e.name === "point") e.data.flare ? eventTap({ kind: "flare" }) : e.data.network ? network(e.data.seat) : point(e.data.seat, e.data.star, e.data.to, e.data.lanes);
         else if (e.name === "show") showPassenger(e.data);
         else if (e.name === "hide") puff();
         else if (e.name === "started") showDraw(e.data);
@@ -943,7 +1040,14 @@ export function mount(root, ctx) {
       sling.info(info);
       if (!before && v.draw?.random && v.round <= 1 && v.phase !== "over" && !(events ?? []).some((e) => e.name === "started")) showDraw(v.draw);
       render(!running);
-      if (details) details.el.innerHTML = detailsHTML(details.seat);
+      if (details) {
+        details.el.innerHTML = detailsHTML(details.seat);
+        // It turns with the board's facing (the orientation buttons) while open (E-135).
+        details.el.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+      }
+      if (winEl) winEl.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+      // A board opened after the end announces the winner once.
+      if (!before && v.phase === "over" && !queue.length) setTimeout(showWin, 400);
       // Taken back while this board missed the event: it goes too.
       if (shown && !v.shown) puff();
       if (queue.length) pump();

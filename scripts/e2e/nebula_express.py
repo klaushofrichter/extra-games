@@ -186,6 +186,17 @@ def board_taps(board, k, j):
     text = board.locator(".ne-details").text_content()
     assert "Jo" in text and "Smiles" in text and "Home" in text and "Modules" in text, text
     keep(board, "board-details")
+    # E-135: a double tap on another plate while it is open: Jo's shrinks away, Klaus's grows.
+    board.locator(".ne-root .kit-plates > .kit-plate", has_text="Klaus").first.dblclick()
+    wait(lambda: board.locator(".ne-details").count() == 1 and board.locator(".ne-details").get_attribute("data-seat") != None and "Klaus" in board.locator(".ne-details").text_content(), 5, "Klaus's details after Jo's")
+    time.sleep(1.0)
+    # It turns with the board's facing while open.
+    a("POST", "/face", {"edge": "east"})
+    wait(lambda: "rotate(-90" in (board.locator(".ne-details").get_attribute("style") or ""), 5, "the details turned east")
+    time.sleep(0.6)
+    keep(board, "r5-details-east")
+    a("POST", "/face", {"edge": "south"})
+    wait(lambda: "rotate(0" in (board.locator(".ne-details").get_attribute("style") or ""), 5, "the details back south")
     board.locator(".ne-details").click()
     wait(lambda: board.locator(".ne-details").count() == 0, 5, "the details closing")
     fling_check(board, k, j)
@@ -393,6 +404,44 @@ def recruit(d):
     d.locator(".ned-lock").click()
 
 
+def last_box(d):
+    """E-134: the phone's last-round box opens to the whole round, as the board's log, and folds back."""
+    box = d.locator(".ned-last")
+    mine = box.inner_text()
+    box.locator("b").first.click()
+    d.wait_for_selector(".ned-last.open .ned-log li")
+    assert d.locator(".ned-last.open .ned-log li").count() >= 2 and "what everyone did" in d.locator(".ned-last").inner_text()
+    keep(d, "r5-phone-round")
+    # One finger scrolls the page over the open box.
+    y0 = d.evaluate("() => (document.scrollingElement || document.documentElement).scrollTop + [...document.querySelectorAll('*')].reduce((a, e) => a + (e.scrollTop || 0), 0)")
+    b = d.locator(".ned-last").bounding_box()
+    touch(d, [(b["x"] + 40, b["y"] + 60 - i * 25) for i in range(8)], gap=0.03)
+    time.sleep(0.5)
+    y1 = d.evaluate("() => (document.scrollingElement || document.documentElement).scrollTop + [...document.querySelectorAll('*')].reduce((a, e) => a + (e.scrollTop || 0), 0)")
+    assert y1 > y0, f"the page scrolled over the box ({y0} → {y1})"
+    d.locator(".ned-last b").first.click()
+    wait(lambda: d.locator(".ned-last.open").count() == 0, 3, "the box folding back")
+    assert "what happened to you" in d.locator(".ned-last").inner_text(), mine
+    return True
+
+
+def log_scroll(board):
+    """E-135: the board's round log scrolls with one finger (a drag), and the status box's text is not selectable."""
+    log = board.locator(".ne-left .ne-log")
+    if not log.evaluate("e => e.scrollHeight > e.clientHeight + 10"):
+        return False
+    assert log.evaluate("e => getComputedStyle(e.closest('.ne-inner')).userSelect") == "none", "the status box's text is not selectable"
+    b = log.bounding_box()
+    board.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] - 20)
+    board.mouse.down()
+    board.mouse.move(b["x"] + b["width"] / 2, b["y"] + 20, steps=8)
+    board.mouse.up()
+    time.sleep(0.2)
+    assert log.evaluate("e => e.scrollTop") > 10, "the log scrolled"
+    keep(board, "r5-log")
+    return True
+
+
 def start_check(board, decks, plates):
     """Who goes first (E-128): the phones wait; a plate's tap picks, again Random; Start begins with the pick."""
     board.wait_for_selector(".ne-start")
@@ -458,6 +507,10 @@ def main():
             a("POST", "/ai", {})
             T.start_game(board, "nebula-express", decks, {"length": "short", "map": "ring"})
             start_check(board, decks, ["Klaus", "Jo"])
+            # E-135: while everyone chooses, the first mover's plate wears a golden badge.
+            board.wait_for_selector(".ne-badge.mover")
+            assert board.locator(".ne-badge.mover").count() == 1 and board.locator(".kit-plate", has_text="Klaus").locator(".ne-badge.mover").count() == 1
+            keep(board, "r5-first-mover")
             board.wait_for_selector(".ne-root .kit-plate")
             time.sleep(0.6)
 
@@ -468,7 +521,7 @@ def main():
             assert board.locator(".ne-left .ne-inner h2").inner_text().startswith("Round 1"), "the round"
             assert board.locator(".ne-right .ne-card").count() == 4, "four passengers at the Spaceport"
             assert board.locator(".ne-root .kit-plate").count() == 4, "four plates"
-            assert board.locator(".ne-root .kit-plate .ne-badge").count() == 4, "a badge on every plate"
+            assert board.locator(".ne-root .kit-plate .ne-badge:not(.mover)").count() == 4, "a badge on every plate"
 
             # Each phone shows its own passengers, each with a mini-map; nobody else's.
             ids = []
@@ -492,7 +545,11 @@ def main():
             assert "→" in chip.inner_text() and chip.evaluate("e => e.getClientRects().length") == 1, "one chip, one line"
             chip.click()
             k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
-            k.locator(".ned-sheet .ned-legend .ned-star").first.click()
+            # The trip's double button (E-134) shows both stars; a star named there shows that one.
+            k.locator(".ned-sheet .ned-legend .ned-trippair").click()
+            k.wait_for_selector(".ned-sheet:not([hidden]) .ned-sub .ned-star")
+            k.locator(".ned-sheet .ned-sub .ned-star").first.click()
+            k.wait_for_selector(".ned-sheet:not([hidden]) .ned-point")
             k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse")
             keep(k, "phone-star")
             # The detail of the star's map: a double tap, and a tap back (E-126).
@@ -552,6 +609,21 @@ def main():
             k.locator(".ned-sheet .ned-pstep").first.click()
             assert of() == "Your passenger 3 of 3", f"wrapping round: {of()}"
             keep(k, "phone-passenger-carousel")
+            # E-134: the trip as one double button, no Start/End words; a finger's swipe on the Point button or on
+            # "Your passenger k of n" steps too (and points at nothing).
+            assert k.locator(".ned-sheet .ned-legend .ned-trippair").count() == 1 and "Start" not in k.locator(".ned-sheet .ned-legend").inner_text()
+            assert k.locator(".ned-sheet .ned-legend").evaluate("e => e.getBoundingClientRect().height") < 50, "the trip on one line"
+            keep(k, "r5-trip")
+            time.sleep(3.2)
+            points = board.locator(".ne-point").count()
+            for sel, want_of in ((".ned-sheet .ned-point", "Your passenger 1 of 3"), (".ned-sheet .ned-pof", "Your passenger 2 of 3")):
+                bb = k.locator(sel).bounding_box()
+                y = bb["y"] + bb["height"] / 2
+                touch(k, [(bb["x"] + bb["width"] * 0.85 - i * bb["width"] * 0.1, y) for i in range(8)], gap=0.02)
+                time.sleep(0.4)
+                assert of() == want_of, f"a swipe on {sel}: {of()}"
+            time.sleep(0.6)
+            assert board.locator(".ne-point").count() == points, "a swipe on the Point button pointed"
             k.locator(".ned-close").click()
             # A passenger's face opens its card (E-127).
             info_check(k, k.locator(".ned-main .ned-pass .ned-face").first)
@@ -688,10 +760,18 @@ def main():
 
             # Play to the end; on the way, a passenger with several routes steps through them (E-126).
             routes_seen = False
+            r5 = {"last": False, "log": False, "end": False}
             for _ in range(400):
                 over = board.locator("#stats-button:not([hidden])").count() or board.locator(".ne-badge.win").count()
                 if over:
                     break
+                if not r5["last"] and k.locator(".ned-last").count() and k.locator(".ned-tile").count():
+                    r5["last"] = last_box(k)
+                if not r5["log"] and board.locator(".ne-log li").count() >= 10:
+                    r5["log"] = log_scroll(board)
+                if not r5["end"] and "End of game" in board.locator(".ne-left").inner_text():
+                    r5["end"] = True
+                    keep(board, "r5-last-round")
                 if not routes_seen:
                     routes_seen = try_carousel(k)
                 for d in decks:
@@ -706,6 +786,19 @@ def main():
             except AssertionError:
                 keep(k, "stuck-klaus"); keep(decks[1], "stuck-jo"); keep(board, "stuck-board")
                 raise
+            # The winner's announcement in the middle (E-136); a tap closes it, "Show again" brings it back.
+            board.wait_for_selector(".ne-win", timeout=15000)
+            time.sleep(0.9)
+            assert "win" in board.locator(".ne-win").inner_text() and board.locator(".ne-win .ne-winpts").count() == 1
+            keep(board, "r5-winner")
+            board.locator(".ne-win").click()
+            wait(lambda: board.locator(".ne-win").count() == 0, 3, "the announcement closing")
+            board.wait_for_selector("[data-showwin]")
+            board.locator("[data-showwin]").click()
+            board.wait_for_selector(".ne-win", timeout=3000)
+            board.locator(".ne-win").click()
+            assert r5["end"], "the End of game card in the last round"
+            print("round 5 checks:", r5)
             keep(board, "board-end")
             keep(k, "phone-end")
             summary = a("GET", "/state").get("lastResult") or {}

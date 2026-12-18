@@ -33,7 +33,7 @@ Before round 1 the board asks **Who goes first?** Tap a player's box on the boar
 
 ## A round
 
-1. **The event** announced last round takes effect; the next one is shown.
+1. **The event** announced last round takes effect; the next one is shown. On your phone, a tap on the box of what happened last round shows what everyone did.
 2. **Orders:** everyone chooses one order on their phone and taps **Lock in**. Until the last company has locked in you may tap **Change my order**. With a time limit, a company that has not locked in plays what it last picked, or else Recruit (Pass when booked out).
 3. **Reveal:** the board shows all orders at once.
 4. **Dispatch:** the orders are carried out by kind: every **Fly** first, then **Recruit** and **Pass**, then **Build**, then **Refit**. Within a kind, companies go in turn from the first company, clockwise; so when two claim the same lane or the same Spaceport passenger, the earlier one gets it. Lanes and modules new this round can't be used before next round anyway. The board's left box keeps a log of the last two rounds.
@@ -47,9 +47,9 @@ Before round 1 the board asks **Who goes first?** Tap a player's box on the boar
 - **Pass:** when you are **booked out** (5 of 5 passengers), Recruit becomes Pass: you take 1¢ and nothing else (or send some back and recruit). Pass is always possible, so a company is never stuck.
 - **Refit** (*if enabled in the game settings*): fit one ship module, at most three: Extra cabin, Warp drive, Lounge, Ticket office, Toll pass, Construction drone, Solar sails, Comet shield.
 
-**Your network:** tap your company's banner at the top of your phone: your lanes and their stars (your home star before you have a lane) light up on the board in your colour for a second, and on any map open on your phone. A tap on a player's box on the board lights that company's network on the board. A double tap on a player's box opens that company's details in the middle of the board (a tap closes them).
+**Your network:** tap your company's banner at the top of your phone: your lanes and their stars (your home star before you have a lane) light up on the board in your colour for a second, and on any map open on your phone. A tap on a player's box on the board lights that company's network on the board. A double tap on a player's box opens that company's details in the middle of the board, modules explained (a tap closes them; a double tap on another box switches to that company).
 
-**On the board:** a tap on the Now or Next event lights the stars it names (the Wormhole draws its arch); a tap on a passenger's face (on a player's box, in the round log, at the Spaceport) lights its start and end. A solid ring round a star marks this round's event, a dashed one next round's; a dashed ring in a player's colour is that player's home.
+**On the board:** a tap on the Now or Next event lights the stars it names (the Wormhole draws its arch); a tap on a passenger's face (on a player's box, in the round log, at the Spaceport) lights its start and end. A tap on the Solar flare lights the Sun stars (on your phone too: it shows them on your map and lights them on the board). The box's round log scrolls with a finger. While everyone chooses, a golden **First Mover** tab marks the company that goes first. A solid ring round a star marks this round's event, a dashed one next round's; a dashed ring in a player's colour is that player's home.
 
 **Show a passenger to the table:** on a passenger's card on your phone, scroll to its end and push the card up and off the top: the whole card glides onto the board, landing and turning the way you flung it. One card is on the board at a time: a new one makes the last one go up in a puff. On the board drag it about (it turns to read along the drag), or tap it away. While yours is there, its picture on your phone says **On the board**: tap it to take the card back.
 
@@ -73,7 +73,7 @@ Comet (a lane closed), Nebula (a cluster costs more and its tolls double), Festi
 
 ## The end
 
-After the last round, or at the end of the round in which the last lane is claimed: +1 Smile for every 3¢, −1 Smile for every passenger still on your phone, +1 Smile for every cluster you serve. The most Smiles wins; a tie shares the win.
+After the last round, or at the end of the round in which the last lane is claimed: +1 Smile for every 3¢, −1 Smile for every passenger still on your phone, +1 Smile for every cluster you serve. The most Smiles wins; a tie shares the win. In the last round the board shows **End of game** where the next event would be; at the end it announces the winner in the middle (**Show again** brings it back).
 
 ## AI players
 

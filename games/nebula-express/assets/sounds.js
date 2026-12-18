@@ -37,6 +37,7 @@ export const GAINS = {
   smile: 0.34,
   /** E-129: a tap on the Wormhole card: water going down a drain, 2 s. */
   drain: 0.3,
+  fire: 0.35,
   /** E-129: a tap on a card or a passenger shown on the board: it pops. */
   pop: 0.3,
   /** E-129: a company's details open (and close: the same, backwards). */
@@ -160,6 +161,19 @@ function drain(ac, out, t) {
   lfo.stop(t + 2.05);
 }
 
+/**
+ * A crackling wood fire (E-135, the Solar flare): a low warm roar under 2 s of crackles, short bright clicks at uneven
+ * (fixed, so every board sounds the same) moments, louder in the middle.
+ */
+function fire(ac, out, t) {
+  noise(ac, out, t, 2, { from: 300, to: 180, gain: 0.35, q: 0.6 });
+  const at = [0.03, 0.11, 0.16, 0.29, 0.34, 0.41, 0.58, 0.62, 0.77, 0.83, 0.9, 1.04, 1.12, 1.19, 1.31, 1.44, 1.5, 1.63, 1.71, 1.86];
+  at.forEach((d, i) => {
+    const loud = 0.5 + 0.5 * Math.sin((Math.PI * d) / 2);
+    noise(ac, out, t + d, 0.025 + (i % 3) * 0.012, { from: 2600 + (i % 5) * 700, to: 1500, gain: 0.5 * loud, q: 3 });
+  });
+}
+
 /** Synthesised stand-ins: cheerful sci-fi, short. */
 const STAND_IN = {
   end: (ac, t, out) => [523, 659, 784, 1047].forEach((f, i) => ping(ac, out, t + i * 0.14, { freq: f, decay: 0.6, gain: 0.35 })),
@@ -186,6 +200,7 @@ const STAND_IN = {
   tick: (ac, t, out) => ping(ac, out, t, { freq: 2200, partials: [1, 1.9], decay: 0.04, gain: 0.2 }),
   drawn: (ac, t, out) => [784, 988, 1319].forEach((f, i) => ping(ac, out, t + i * 0.07, { freq: f, partials: [1, 2.4], decay: 0.9, gain: 0.25 })),
   drain: (ac, t, out) => drain(ac, out, t),
+  fire: (ac, t, out) => fire(ac, out, t),
   pop: (ac, t, out) => (sweep(ac, out, t, 0.09, 900, 260, 0.35, "sine"), noise(ac, out, t, 0.05, { from: 2500, to: 1200, gain: 0.15, q: 2 })),
   swish: (ac, t, out) => noise(ac, out, t, 0.6, { from: 350, to: 3500, gain: 0.35, q: 0.8 }),
   swishBack: (ac, t, out) => noise(ac, out, t, 0.6, { from: 3500, to: 350, gain: 0.35, q: 0.8 }),

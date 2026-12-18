@@ -521,6 +521,21 @@ describe("a passenger shown on the board (E-129)", () => {
   });
 });
 
+describe("the Solar flare's Sun stars pointed at (E-134)", () => {
+  it("only while a Solar flare is now or next; at most every 3 s; nothing else changes", () => {
+    const { rt } = start(game, 2, { map: "pocket" });
+    const s = rt.state as State;
+    const [a] = s.order;
+    const calm = { ...s, event: { kind: "calm" }, next: { kind: "calm" } } as State;
+    expect((onPoint(calm, a, { flare: true }, 1_000_000) as any).reject).toMatch(/No Solar flare/);
+    const flare = { ...s, event: { kind: "calm" }, next: { kind: "flare" } } as State;
+    expect((onPoint(flare, a, { flare: true, star: 1 }, 1_000_000) as any).reject).toMatch(/No such point/);
+    const r = onPoint(flare, a, { flare: true }, 1_000_000) as any;
+    expect(r.events).toEqual([{ name: "point", data: { seat: a, flare: true } }]);
+    expect((onPoint(r.state, a, { flare: true }, 1_001_000) as any).reject).toMatch(/Wait a moment/);
+  });
+});
+
 describe("players and privacy", () => {
   it("no seat sees another hand, selection or unrevealed order; the board sees no hand", () => {
     const { rt } = start(game, 4);

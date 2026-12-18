@@ -785,6 +785,16 @@ export function onPoint(s: State, seat: number, payload: any, now: number): Resu
     n.lastPoint[seat] = now;
     return { state: n, events: [{ name: "point", data: { seat, network: true } }] };
   }
+  // The Solar flare's Sun stars (Klaus, E-134: a tap on its event card on the phone lights them on the board too).
+  if (payload?.flare !== undefined) {
+    if (payload.flare !== true || Object.keys(payload).length !== 1) return { reject: "No such point" };
+    if (!(seat in s.companies)) return { reject: "You have no company in this game" };
+    if (s.event.kind !== "flare" && s.next.kind !== "flare") return { reject: "No Solar flare now or next round" };
+    if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject: "Wait a moment before pointing again" };
+    const n = clone(s);
+    n.lastPoint[seat] = now;
+    return { state: n, events: [{ name: "point", data: { seat, flare: true } }] };
+  }
   const star = payload?.star;
   if (!Number.isInteger(star) || star < 0 || star >= g.n) return { reject: "No such star" };
   // A passenger's trip (Klaus, E-126): its start (star) and its end (to), shown together and told apart.

@@ -3158,3 +3158,59 @@ Records are history: an older record is not edited when a newer one changes it. 
     and checks the whole card on the board (portrait, trip, wish, map; at least 300 px; clear of the panels), pushes
     Klaus's over it (a puff, one card), takes it back from the badge, and pushes one from the picture, drags and pops
     it.
+- **E-134 · 2026-12-18 · Klaus** — **Nebula Express after Klaus's fifth game: the phone.** Klaus: "We should use the
+  'double button' for the passengers Start and End on the trip card, and not show 'Start' and 'End' so that the travel
+  fits in most cases in one line"; on the trip card "we can switch to the next card with the left/right buttons or when
+  swiping on the 'Point at start and end on the board' button. The swipe should also work on the text 'Your passenger 1
+  of N' between the buttons"; "When tapping on the 'What happend to you' box on the phone, the box should expand and show
+  the whole list of things that happened in that round, in the same way as on the board. taping again collapses the
+  list … we need to be able to scroll the whole page up and down with one finger"; and for the Solar flare "When
+  tapped, either on the phone or the board, the Sun Stars should light up with a wood burning sound. 2 seconds."
+  *Implementation (Claude):*
+  - *The trip:* one button, the start's name on mint, an arrow, the end's name on pink (the colours of the map's start
+    and end), no words; a tap shows both stars on the map as other pairs do.
+  - *Swipes:* the window's lower part (the Point button, the arrows and "Your passenger k of n") is one swipe zone, as
+    before; a sideways swipe there steps to the next or previous passenger and a swipe is no tap, so the Point button
+    points only when tapped. The browser check swipes with a finger (Chrome's touch input) on the button and on the text.
+  - *The last round's box:* a tap opens it to "what everyone did": the board's log entries for that round (shared code,
+    `logEntries` in shared.js, so both say the same), each in the company's colour; a tap folds it back to your own
+    lines. Open, it grows with its content; it scrolls with the page (`touch-action: pan-y`), as the browser check
+    shows with a finger.
+  - *Solar flare:* its event card on the phone (Now or Next) is a button: it opens the phone's map with every Sun star
+    and sends the quiet intent `point { flare: true }` (only while a Solar flare is now or next round; the 3 s limit of
+    pointing; tested); every board then lights the Sun stars as a tap on its card there does (E-135). The phone plays no
+    sound (none of its taps do); the board does.
+  - *Last round:* the phone's "Next" event becomes "Then: End of game" with what the end brings (E-136).
+- **E-135 · 2026-12-18 · Klaus** — **Nebula Express after Klaus's fifth game: the board.** Klaus: "The passenger card on
+  the board should not have selectable text"; the status box's log "is clipped … We want to be able to scroll. perhaps
+  without scrollbar, but with one-finger scroll. Also, prevent selecting text"; the Solar flare (E-134); "When we are in
+  the Choosing phase … We also want to see an indicator on the player box. We can use a golden Badge 'First Mover'
+  towards the left side of the player box"; and in the player information "doubletap on another player closes the
+  currently shown player with animation and opens the new player with animation", "the player info in the middle
+  should follow the orientation when a orientation button is pressed", "we should explain the modules when there are
+  some". *Implementation (Claude):*
+  - *No selecting:* the side panels, the flung card and the details window have `user-select: none` (and
+    `-webkit-user-select`, `-webkit-touch-callout: none`).
+  - *The round log* scrolls: wheel as usual, and a one-finger (or mouse) drag in the panel's own up-down direction,
+    whichever way the board is turned (the drag is turned back by the facing), with no scrollbar; a fade at its foot
+    shows only while there is more below; it keeps its place when the panel is redrawn; a drag is no tap on a face in
+    it.
+  - *Solar flare:* a tap on its card (or a phone's, E-134) rings every Sun star in flickering orange for 2 s with a
+    crackling wood fire, synthesised (a low warm roar under twenty short bright crackles, fixed, louder in the middle;
+    gain 0.35); reduced motion: no flicker.
+  - *First Mover:* while the companies choose (phase orders), the plate of the company that goes first this round
+    wears a golden "First Mover" tab on its left (the Ready/Choosing tab stays on the right).
+  - *Details window:* a double tap on another plate while one is open shrinks the open one back into its plate (with
+    its swish) and then grows the other's; a double tap on the same plate closes it. It turns at once (0.45 s) when the
+    board's facing changes. Each module has its line from the module list under its name.
+- **E-136 · 2026-12-18 · Klaus** — **Nebula Express: the end of the game.** Klaus: "When the game ends we want to see a
+  winner announcement in the middle"; "When we have the last round, we should not see a 'next round event'. Instead,
+  this becomes a 'end of game' card. When the winner announcement is shown, this becomes a button 'show again'".
+  *Implementation (Claude),* after the pattern of another of Klaus's games (none of its names or text): when the board has
+  shown the last round, a card in the middle, turned to the board's facing (and with it): why it ended, a cup and who
+  won (or share the win), their Smiles and how the end added up (Smiles in flight, from ¢, for clusters, for passengers
+  left), then everyone else by Smiles; it grows in with sparkles at the winner's plate, after the end fanfare; a tap
+  closes it, and it fades after 15 s. A board opened after the end shows it once. In the last round the status box's
+  second card is "End of game" (what the end brings) instead of the next event; once the announcement has been shown it
+  is a "Show again" button that plays the fanfare and shows it again. The platform's results page with its awards is
+  unchanged.
