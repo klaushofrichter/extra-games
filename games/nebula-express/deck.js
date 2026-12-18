@@ -35,6 +35,9 @@ const SWIPE_PX = 40;
 const TAP_SLOP = 10;
 const KIND_OF = { Ice: "blue", Sun: "yellow", Ember: "red", Garden: "green" };
 
+/** "1 lane", "3 lanes" (E-149). */
+const lanesText = (n) => `${n} ${n === 1 ? "lane" : "lanes"}`;
+
 export function mount(root, ctx) {
   useStyles("/games/nebula-express/deck.css");
   root.innerHTML = `<div class="ned"><div class="ned-head"></div><div class="ned-events"></div><div class="ned-main"></div><div class="ned-sheet" hidden></div><div class="ned-info" hidden></div></div>`;
@@ -215,7 +218,7 @@ export function mount(root, ctx) {
       el.innerHTML = `<div class="ned-card ned-sheetcard ned-tripcard"><div class="ned-row">${face(h.species, h.id)}${who(h.species, "ned-title", h.id)}<button type="button" class="ned-close" aria-label="Close">✕</button></div>
         <p class="ned-legend">${tripPair(h.from, h.to)}</p>
         <div class="ned-carousel${n > 1 ? " many" : ""}">${mapSVG({ w: 340, h: 300, from: h.from, to: h.to, lanes: route?.lanes ?? [], zkey: "sheet", trip: true })}${steps}</div>
-        <p class="ned-sub ned-routeinfo">${n ? `${n > 1 ? `<b class="ned-routeof">Route ${routeIndex(h) + 1} of ${n}</b> · ` : ""}${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢ tolls` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : esc(whyNoRoute(h))}</p>
+        <p class="ned-sub ned-routeinfo">${n ? `${n > 1 ? `<b class="ned-routeof">Route ${routeIndex(h) + 1} of ${n}</b> · ` : ""}${lanesText(route.lanes.length)} · ${route.cost ? `${route.cost}¢ tolls` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : esc(whyNoRoute(h))}</p>
         <div class="ned-swipe" data-swipe="sheet">${passengerNav(h.id, "sheet")}
         ${!mineToo ? `<p class="ned-small">At the Spaceport: ${n ? "you could fly it now" : "you could not fly it yet"}.</p>` : ""}
         <p class="ned-small">${n > 1 ? "Swipe the map or tap its sides for the other routes. " : ""}Double tap the map to zoom in or out; drag it when zoomed.</p>
@@ -610,7 +613,7 @@ export function mount(root, ctx) {
       <div class="ned-pbody"><div class="ned-row ned-whorow">${face(h.species, h.id)}${who(h.species, "ned-sp", h.id)}<b class="ned-fare"><i class="ned-smile"></i> ${h.fare}</b></div>
       <div class="ned-trip">${pair(h.from, h.to, { sep: "→" })}</div>
       <div class="ned-trait">${esc(sp.trait)}</div>
-      <div class="ned-status ${ready ? (affordable || other ? "ok" : "dear") : ""}">${ready ? `${port >= 0 ? "You could fly it" : affordable ? "Route ready" : other ? "A cheaper route is ready" : `Tolls ${route?.cost}¢, you have ${mine().credits}¢`}${route ? ` · ${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : ""}` : esc(whyNoRoute(h, true))}</div>
+      <div class="ned-status ${ready ? (affordable || other ? "ok" : "dear") : ""}">${ready ? `${port >= 0 ? "You could fly it" : affordable ? "Route ready" : other ? "A cheaper route is ready" : `Tolls ${route?.cost}¢, you have ${mine().credits}¢`}${route ? ` · ${lanesText(route.lanes.length)} · ${route.cost ? `${route.cost}¢` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : ""}` : esc(whyNoRoute(h, true))}</div>
       ${port >= 0 ? `<button type="button" class="ned-pickbtn ned-take" data-port="${port}">${taking ? "✓ Taking" : "Take this one"}</button>` : ""}
       ${back ? `<button type="button" class="ned-pickbtn ned-sendback" data-back="${h.id}">${sending ? "✓ Sending back" : "Send back"}</button>` : ""}
       ${pick && ready && !picked && tooDear(h) ? `<div class="ned-status dear">${esc(tooDear(h))}</div>` : ""}
@@ -703,6 +706,9 @@ export function mount(root, ctx) {
       .filter((b) => sel.star === null || map.lanes[b.id][0] === sel.star || map.lanes[b.id][1] === sel.star)
       .sort((a, b) => label(a.id).localeCompare(label(b.id)) || a.id - b.id);
     const cost = sel.build.reduce((a, id) => a + (offer.find((b) => b.id === id)?.cost ?? 0), 0);
+    // All lanes picked (Klaus, E-149): no more lanes on offer, on the map or in the list; a tap on a picked one frees it.
+    const full = sel.build.length >= view.buildMax;
+    const shown = full ? lanes.filter((b) => sel.build.includes(b.id)) : lanes;
     const row = (b) => {
       const len = map.lanes[b.id][2];
       const [a, c] = ownLane(b.id);
@@ -710,8 +716,8 @@ export function mount(root, ctx) {
       return `<button type="button" class="ned-lanerow${on ? " on" : ""}" data-lane="${b.id}"><span>${on ? `${sel.build.indexOf(b.id) + 1}. ` : ""}${esc(starName(map, a))} – ${esc(starName(map, c))}${len === 3 ? " (hyperlane)" : ""}</span><b>${b.cost}¢</b></button>`;
     };
     return `<h2 class="ned-h">Build: claim up to ${view.buildMax} lanes</h2>
-      <div class="ned-card ned-mapcard" data-buildmap>${mapSVG({ w: 340, h: 230, buildable: offer.map((b) => b.id), picked: sel.build, stars: sel.star === null ? [] : [sel.star], zkey: "build" })}<p class="ned-small">${sel.star === null ? "Tap a star to see its lanes, or pick from the list. Double tap to zoom in or out." : `Lanes at ${esc(starName(map, sel.star))} · <button type="button" class="ned-linkbtn" data-allstars>all lanes</button>`}</p></div>
-      <div class="ned-lanes">${lanes.map(row).join("") || `<p class="ned-small">No lane to claim here.</p>`}</div>
+      <div class="ned-card ned-mapcard" data-buildmap>${mapSVG({ w: 340, h: 230, buildable: full ? [] : offer.map((b) => b.id), picked: sel.build, stars: sel.star === null ? [] : [sel.star], zkey: "build" })}<p class="ned-small">${sel.star === null ? "Tap a star to see its lanes, or pick from the list. Double tap to zoom in or out." : `Lanes at ${esc(starName(map, sel.star))} · <button type="button" class="ned-linkbtn" data-allstars>all lanes</button>`}</p></div>
+      <div class="ned-lanes">${shown.map(row).join("") || `<p class="ned-small">No lane to claim here.</p>`}${full ? `<p class="ned-small">${view.buildMax === 1 ? "Your lane is picked" : `All ${view.buildMax} lanes are picked`}: tap one to free it.</p>` : ""}</div>
       <div class="ned-card ned-sum">Cost ${cost}¢ of your ${mine().credits}¢</div>${actions("Lock in: Build", sel.build.length > 0 && cost <= mine().credits)}`;
   }
   /** Room for new passengers this Recruit: the passengers sent back first make room (E-129). */
