@@ -3395,3 +3395,53 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *No selecting* on the seat plates.
   - *Details window:* one column (network, modules, delivered, the round's lines under each other), as tall as its
     content (at most 1,000 px), growing from and shrinking into the plate by its real size.
+- **E-144 · 2026-12-18 · Klaus** — **Nebula Express after Klaus's eighth game.** Klaus: "the card fling does not work
+  anymore: I can move the card a bit up on the phone, and it shows a rather wide shape underneath the player box on the
+  board, but it gets stuck … I am ok when we use only the passenger picture to 'fling out', as we had it before"; "when
+  dragging it to change the orientation of the card, make the rotation smoother … take at least 0.5 sec"; "The card
+  display should NOT be the desired trip, but the characteristics of the species or that character"; "when the card
+  puffs, make a sound effect 'puff'"; the send-back list "should see a button for the trip … make this selection process
+  the same as the new recruit"; "In the status box we show only how many passengers are recruited, but we should also
+  show how many are removed"; the delivered row when "the icon-line of passengers is full … overlap the passenger
+  icons"; the modules "fit in the box"; and with three modules "I can select a fourth and more modules, and the 'Lock in
+  Retrofit' lights up". *Implementation (Claude):*
+  - *The fling's cause:* the wide shape is the card's back at the player's edge, shown while a phone pushes it. Two
+    things left it there. The whole card was the handle, and the phone let it go only when the card could not scroll
+    further; iOS Safari does not know the directional `touch-action: pan-up`, so it scrolled the card instead and the
+    push was cut off. And the platform drops a gesture that follows another within 8 ms, so the end of a push sent in
+    the same frame as its last move was lost, and the board kept the card half out. Now the portrait is the handle again
+    (`touch-action: none` on it; the rest of the card scrolls and taps as usual), the whole card still moves with it and
+    still lands whole on the board; the end of a push is sent again 60 ms later; and the board puts a card back from a
+    seat's edge when its phone has sent nothing for 2.5 s. The browser check flings from every list that opens a card
+    (the hand, the Spaceport on Recruit, the send-back list, Fly when someone is ready) and checks that no card is left
+    half out.
+  - *Turning on the board:* while a finger drags the card, its place follows at once and its angle eases toward the
+    drag's direction (a time constant of 0.17 s: 95 % of a turn in half a second); reduced motion: at once.
+  - *What the card shows:* the passenger as on the phone: portrait, name, fare, the wish (its name and full text), who
+    they are and their manner; no trip or map.
+  - *Puff:* the card's puff (replaced, tapped, taken back) sounds a soft breath of air with a low short thump
+    (synthesised, gain 0.3) instead of the pop.
+  - *Send back:* the list is the Spaceport's cards: mini-map, the trip's double chip (it opens the trip), the wish, the
+    route, and a "Send back" button ("✓ Sending back"); a tap on the card shows the trip.
+  - *Sent back, counted:* the log says "recruited 2, sent back 1", the board's caption "recruits 2 passengers, sends
+    back 1", and the phone's "What happened to you" too.
+  - *Plates:* the delivered row shows the last 10 faces (more as "+n"), overlapping (later ones on top) when they would
+    not fit in 170 px; the numbers and up to 3 module icons (20 px) stay on one line. The browser check, at 8 players
+    late in the game, checks both lie inside every plate.
+  - *Refit with 3 modules:* the tile is dimmed but opens (to look at the modules); no module can be picked, "Lock in"
+    stays off, and the screen says "Your liner has 3 modules: no more room." The rules already refused a fourth (now
+    with a test).
+  - *Send back alone* (Klaus's answer: allowed, with Recruit's +1¢, like Pass): a Recruit order may take nobody if it
+    sends at least one back; refused only when it does neither. The phone's Lock in ("Lock in: Send back" when nobody is
+    taken) lights when something is taken or sent back; the log says "sent back 1" without "recruited 0". Tested.
+  - *Delivered passengers travel again* (Klaus's answer): when a Spaceport place or a recruit's draw can't be filled
+    because every card left is of a passenger in play (never two at once, E-129), the delivered passengers go back to
+    the bottom of the deck: the oldest deliveries first (each company's first, then each one's second, …, companies in
+    table order), each card once, none already in the deck, a hand or the Spaceport; then the draw is made again. They
+    stay in their company's delivered row and stats (a passenger delivered twice shows twice). Deterministic. A place
+    that still can't be filled shows nothing on the board (no "—"). Tested.
+- **E-145 · 2026-12-18 · Claude** — **Nebula Express's browser check gets a CI shard of its own.** Round 8's run of
+  shard 2 hit its step's 20-minute limit: Copper Pipes' instruments (5.5 min) and Nebula Express (about 10 min, up to
+  20 when the 8-player route carousel needs several games, E-133) no longer fit together. `nebula_express` now runs
+  in shard 4 alone (`scripts/e2e/shards.txt`, the `e2e-shard` matrix and `GATE_CHECKS` in checks.yml), and the check
+  step's limit is 30 minutes. Branch protection still requires only `e2e`, which collects every shard.

@@ -26,7 +26,7 @@ env:
   # records its tree and setup. See .github/scripts/already-tested.sh. A PR into main that checks only the games it
   # changes is not the release's setup (every game). `e2e` collects the shards; `codeql` always runs.
   GATE_RELEASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'production' }}
-  GATE_CHECKS: test, e2e-shard (1), e2e-shard (2), e2e-shard (3)
+  GATE_CHECKS: test, e2e-shard (1), e2e-shard (2), e2e-shard (3), e2e-shard (4)
   GATE_RUNS_ANYWAY: codeql, e2e
   GATE_SETUP_VARS: E2E_SCOPE
   GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -120,7 +120,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -201,7 +201,7 @@ jobs:
         env:
           E2E_GAMES: ${{ steps.scope.outputs.games }}
           E2E_SHARD: ${{ matrix.shard }}
-        timeout-minutes: 20
+        timeout-minutes: 30 # Nebula Express's shard can take about 20 min when its route carousel needs several games (E-145)
       - if: always() && steps.gate.outputs.tested != 'true'
         uses: actions/upload-artifact@v7
         with:

@@ -588,6 +588,61 @@ describe("no space events (E-137)", () => {
   });
 });
 
+describe("refit with three modules (E-144)", () => {
+  it("is refused: no more room", () => {
+    const { rt } = start(game, 2, { map: "pocket" });
+    const s = structuredClone(rt.state as State);
+    const a = s.order[0];
+    s.companies[a].credits = 50;
+    expect(checkOrder(s, a, { kind: "refit", module: "cabin" })).toBeNull();
+    s.companies[a].modules = ["warp", "lounge", "sails"];
+    expect(checkOrder(s, a, { kind: "refit", module: "cabin" })).toMatch(/At most 3 modules/);
+  });
+});
+
+describe("sending back alone, and delivered passengers travelling again (E-144)", () => {
+  it("a Recruit may only send back (+1¢); refused when it neither takes nor sends back", () => {
+    const { rt } = start(game, 2, { map: "pocket" });
+    const s = rt.state as State;
+    const [a, b] = s.order;
+    const mine = [...s.companies[a].hand];
+    expect(checkOrder(s, a, { kind: "recruit", take: [] })).toMatch(/send one back/);
+    expect(checkOrder(s, a, { kind: "recruit", take: [], back: [mine[0]] })).toBeNull();
+    const credits = s.companies[a].credits;
+    expect(lock(rt, a, { kind: "recruit", take: [], back: [mine[0]] }).ok).toBe(true);
+    expect(lock(rt, b, { kind: "pass" }).ok).toBe(true);
+    const t = rt.state as State;
+    expect(t.companies[a].hand).toEqual(mine.slice(1));
+    expect(t.companies[a].credits).toBe(credits + 1 + 1); // Recruit's 1¢ and the round's income
+    const st = t.last!.steps.find((x) => x.seat === a)!;
+    expect(st.back).toBe(1);
+    expect(shared.recruitText(st)).toBe("sent back 1");
+    expect(shared.recruitText({ took: [1], blind: 1, back: 1 })).toBe("recruited 2, sent back 1");
+  });
+  it("when no card left may come, delivered passengers go back to the deck, oldest first, and fill the Spaceport", () => {
+    const { rt } = start(game, 2, { map: "pocket" });
+    const s = structuredClone(rt.state as State);
+    const [a, b] = s.order;
+    const busy = new Set([...s.companies[a].hand, ...s.companies[b].hand, ...s.port.filter((x): x is number => x !== null)].map((id) => s.cards[id].species));
+    // Every card left in the deck is of a passenger in play; two others were delivered, one by each company.
+    const free = s.cards.map((_, id) => id).filter((id) => !busy.has(s.cards[id].species));
+    const first = free[0], second = free.find((id) => s.cards[id].species !== s.cards[first].species)!;
+    s.deck = s.deck.filter((id) => busy.has(s.cards[id].species));
+    s.companies[a].delivered = [first];
+    s.companies[b].delivered = [second];
+    const gone = s.port[0]!;
+    s.port[0] = null;
+    s.deck = s.deck.filter((id) => s.cards[id].species !== s.cards[gone].species); // (its twin would come)
+    (rt as any).state = s;
+    expect(lock(rt, a, { kind: "pass" }).ok).toBe(true);
+    expect(lock(rt, b, { kind: "pass" }).ok).toBe(true);
+    const t = rt.state as State;
+    expect(t.port[0]).toBe(first); // the oldest delivery: the first company's first
+    expect(t.deck).toContain(second); // the other waits at the bottom of the deck
+    expect(t.companies[a].delivered).toEqual([first]); // still in its delivered row
+  });
+});
+
 describe("players and privacy", () => {
   it("no seat sees another hand, selection or unrevealed order; the board sees no hand", () => {
     const { rt } = start(game, 4);

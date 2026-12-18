@@ -220,6 +220,24 @@ def push_up(d, x, y, steps=8, sideways=4):
     touch(d, [(x + i * sideways, y - i * (y + 150) / steps) for i in range(steps + 1)])
 
 
+def no_card_half_out(board):
+    """E-144: once a fling is over, no card is left showing at a seat's edge (the sling's slots are all hidden)."""
+    wait(lambda: board.evaluate("() => [...document.querySelectorAll('.sling-item')].every((e) => getComputedStyle(e).visibility === 'hidden')"), 4, "no card left half out at a seat's edge")
+
+
+def fling_from(board, k, opener, name):
+    """Open a passenger's card from a list of the phone (`opener` clicks its face) and fling it by its picture."""
+    opener()
+    k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
+    species = k.locator(".ned-info .ned-title").inner_text()
+    bb = k.locator(".ned-info .ned-portrait").bounding_box()
+    push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2, sideways=6)
+    wait(lambda: species in (board.locator(".ne-shownwrap").text_content() if board.locator(".ne-shownwrap").count() == 1 else ""), 6, f"{species} on the board, flung from {name}")
+    no_card_half_out(board)
+    k.wait_for_selector(".ned-info", state="hidden")
+    time.sleep(3.2)  # the 3 s between a player's gestures
+
+
 def info_end(d):
     """Scroll a passenger's card to its end, as a finger would before pushing it."""
     d.evaluate("() => { const o = document.querySelector('.ned-info'); o.scrollTop = o.scrollHeight; o.dispatchEvent(new Event('scroll')); }")
@@ -227,15 +245,15 @@ def info_end(d):
 
 
 def fling_check(board, k, j):
-    """E-133: the whole passenger card is pushed off the phone (not only its picture) and shows in full on the board;
-    a tap on the card's buttons still works and the card still scrolls; a second card puffs the first away; the
-    passenger's portrait on the flinger's phone says it is on the board, and a tap there takes it back."""
+    """E-133, E-144: a passenger's card is pushed off the phone by its picture and shows in full on the board (the
+    passenger, not the trip); a tap on the card's buttons still works and the card still scrolls; a second card puffs
+    the first away; the passenger's portrait on the flinger's phone says it is on the board, and a tap there takes it
+    back; flung from every list the phone opens a card from, no card is left half out at a seat's edge."""
     # Jo's small phone: the card is taller than the screen. A finger moving up scrolls it; nothing is flung.
     j.locator(".ned-main .ned-pass .ned-face").first.click()
     j.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
     o = j.locator(".ned-info")
     assert o.evaluate("e => e.scrollHeight > e.clientHeight + 20"), "Jo's card is taller than the phone"
-    assert j.locator(".ned-infocard").evaluate("e => e.style.touchAction") == "pan-y"
     bb = j.locator(".ned-info .ned-looks").bounding_box()
     x, y = bb["x"] + bb["width"] / 2, bb["y"] + 20
     touch(j, [(x, y - i * 30) for i in range(8)], gap=0.03)
@@ -246,17 +264,24 @@ def fling_check(board, k, j):
     name = j.locator(".ned-info .ned-title").inner_text()
     j.locator(".ned-info .ned-pstep[data-pstep='1']").click()
     wait(lambda: j.locator(".ned-info .ned-title").inner_text() != name, 3, "the next passenger")
-    # At the end, the move up is the card's: pushed off the top from its text, not its picture.
+    # E-144: the picture is the handle (the whole card stuck on some phones): at the card's end a push on its text
+    # scrolls or does nothing, a push on its picture flings it.
     info_end(j)
-    assert j.locator(".ned-infocard").evaluate("e => e.style.touchAction") == "pan-up"
     bb = j.locator(".ned-info .ned-kinds").bounding_box()
     push_up(j, bb["x"] + bb["width"] / 2, bb["y"] + 10)
+    time.sleep(0.8)
+    assert board.locator(".ne-shownwrap").count() == 0 and j.locator(".ned-info:not([hidden])").count() == 1, "a push on the text is no fling"
+    j.locator(".ned-info").evaluate("e => e.scrollTop = 0")
+    time.sleep(0.2)
+    bb = j.locator(".ned-info .ned-portrait").bounding_box()
+    push_up(j, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2)
     board.wait_for_selector(".ne-shownwrap", timeout=6000)
     j.wait_for_selector(".ned-info", state="hidden")
     time.sleep(0.6)
     card = board.locator(".ne-shownwrap")
-    assert card.locator(".ne-shownpic img").count() == 1 and card.locator(".ne-showntrip span").inner_text().count("→") == 1
-    assert card.locator(".ne-shownwish").inner_text().strip() and card.locator("svg.ne-shownmap .end").count() == 2, "the whole card"
+    # E-144: the passenger (portrait, name, fare, wish in full, who they are), not the trip.
+    assert card.locator(".ne-shownpic img").count() == 1 and card.locator(".ne-shownfare").count() == 1 and card.locator(".ne-shownlooks").inner_text().strip()
+    assert card.locator(".ne-shownwish span").inner_text().strip() and card.locator("svg").count() == 0, "the whole card, no trip map"
     cb = card.bounding_box()
     assert cb["width"] >= 300 and cb["height"] >= 300, f"a big card: {cb}"
     for sel in (".ne-left", ".ne-right"):
@@ -266,9 +291,8 @@ def fling_check(board, k, j):
     # Klaus flings his: Jo's puffs away (smoke and sparkles), Klaus's lands; one card on the board.
     k.locator(".ned-main .ned-pass .ned-face").first.click()
     k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
-    info_end(k)
-    bb = k.locator(".ned-info .ned-wish").bounding_box()
-    push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + 10)
+    bb = k.locator(".ned-info .ned-portrait").bounding_box()
+    push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2)
     board.wait_for_selector(".ne-puff", state="attached", timeout=6000)
     time.sleep(0.15)
     keep(board, "fling-puff")
@@ -323,6 +347,21 @@ def fling_check(board, k, j):
     wait(lambda: board.locator(".ne-shownwrap").count() == 0, 3, "the card popping")
     if k.locator(".ned-info:not([hidden])").count():
         k.locator(".ned-info [data-infoclose]").click()
+    # E-144: flung from every list that opens a passenger's card: the Spaceport's on Recruit, the send-back list, Fly.
+    time.sleep(3.2)
+    k.locator(".ned-tile.t-recruit").click()
+    fling_from(board, k, lambda: k.locator(".ned-ports .ned-portcard .ned-face").first.click(), "the Recruit list")
+    keep(board, "r8-fling-recruit")
+    fling_from(board, k, lambda: k.locator(".ned-backs .ned-backcard .ned-face").first.click(), "the send-back list")
+    k.locator(".ned-back").click()
+    if k.locator(".ned-tile.t-fly").is_enabled():
+        k.locator(".ned-tile.t-fly").click()
+        fling_from(board, k, lambda: k.locator(".ned-main .ned-pass .ned-face").first.click(), "the Fly list")
+        k.locator(".ned-back").click()
+    else:
+        print("fling from the Fly list: nobody ready to fly in round 1")
+    board.locator(".ne-shownwrap").click()
+    wait(lambda: board.locator(".ne-shownwrap").count() == 0, 3, "the card popping")
 
 
 def carousel_check(d):
@@ -715,11 +754,23 @@ def main():
             k.locator(".ned-close").click()
             info_check(k, k.locator(".ned-main .ned-portcard .ned-face").nth(2))
             # Sending back first (E-129): a toggle on each of Klaus's passengers; it makes room, and comes off again.
-            assert k.locator(".ned-backrow").count() == 3, "Klaus's passengers to send back"
-            k.locator(".ned-backrow").first.click()
-            assert "Sending back" in k.locator(".ned-backrow").first.inner_text() and "(1 of 3)" in k.locator(".ned-main").inner_text()
+            # E-144: the same cards as the Spaceport's: mini-map, the trip's chip, a Send back button.
+            backs = k.locator(".ned-backs .ned-backcard")
+            assert backs.count() == 3 and k.locator(".ned-backs .ned-backcard .ned-trip .ned-pair").count() == 3, "Klaus's passengers to send back, with their trips"
+            backs.first.locator(".ned-sendback").click()
+            assert "Sending back" in backs.first.inner_text() and "(1 of 3)" in k.locator(".ned-main").inner_text()
+            backs.first.locator(".ned-trip .ned-pair").click()
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse.start")
+            k.locator(".ned-sheet .ned-close").click()
+            backs.first.scroll_into_view_if_needed()
             keep(k, "phone-send-back")
-            k.locator(".ned-backrow").first.click()
+            keep(k, "r8-send-back")
+            # E-144: sending back alone is a Recruit too: without the Spaceport passenger taken, Lock in still lights.
+            ports.first.locator(".ned-take").click()
+            assert "Taking" not in ports.first.locator(".ned-take").inner_text()
+            assert k.locator(".ned-lock").is_enabled() and "Send back" in k.locator(".ned-lock").inner_text(), "send back alone"
+            ports.first.locator(".ned-take").click()
+            backs.first.locator(".ned-sendback").click()
             k.locator(".ned-port.deck").click()  # and one from the deck: Klaus is booked out next round
             assert k.locator(".ned-lock").is_enabled()
             check(k, "Klaus recruiting")
@@ -797,7 +848,7 @@ def main():
             # Booked out, Klaus may still send some back and recruit (E-129).
             k.locator(".ned-main .ned-linkbtn[data-screen='recruit']").click()
             assert not k.locator(".ned-lock").is_enabled() and "take 0" in k.locator(".ned-h").inner_text()
-            k.locator(".ned-backrow").first.click()
+            k.locator(".ned-backs .ned-sendback").first.click()
             assert "take 1" in k.locator(".ned-h").inner_text(), k.locator(".ned-h").inner_text()
             k.locator(".ned-port.deck").click()
             assert k.locator(".ned-lock").is_enabled()
@@ -1027,6 +1078,45 @@ def eight():
                 time.sleep(0.5)
             assert seen, f"no passenger with several routes at eight players in {games} games: the route carousel was not checked"
             t8.check(d, "Klaus at 8, later")
+            # E-144: Klaus fits modules until he has 3: then Refit is dimmed but opens, nothing can be picked, no lock.
+            full = False
+            until = time.time() + 240
+            while time.time() < until and not board.locator(".ne-badge.win").count():
+                if d.locator(".ned-change").count() or not d.locator(".ned-tile").count():
+                    time.sleep(0.4)
+                    continue
+                if d.locator(".ned-tile.t-refit.ned-dim").count():
+                    d.locator(".ned-tile.t-refit").click()
+                    d.wait_for_selector(".ned-full")
+                    assert d.locator(".ned-mod:not([disabled])").count() == 0 and not d.locator(".ned-lock").is_enabled(), "a fourth module"
+                    t8.shot(d, "r8-refit-full")
+                    if SHOTS:
+                        shutil.copy(os.path.join(OUT, "nebula-express-8-r8-refit-full.png"), os.path.join(SHOTS, f"{PREFIX}r8-refit-full.png"))
+                    d.locator(".ned-back").click()
+                    full = True
+                    break
+                tile = d.locator(".ned-tile.t-refit")
+                if tile.is_enabled():
+                    tile.click()
+                    mods = d.locator(".ned-mod:not([disabled])")
+                    if mods.count():
+                        mods.first.click()
+                        d.locator(".ned-lock").click()
+                        continue
+                    d.locator(".ned-back").click()
+                recruit(d)
+                time.sleep(0.4)
+            print("refit with 3 modules:", "checked" if full else "not reached before the end")
+            # E-144: every plate's numbers with its modules, and its delivered faces, stay inside the plate.
+            out = board.evaluate("""() => [...document.querySelectorAll('.ne-root .kit-plates > .kit-plate')].flatMap((p) => {
+                const b = p.getBoundingClientRect();
+                return [...p.querySelectorAll('.ne-line, .ne-dock')].filter((e) => {
+                    const r = e.getBoundingClientRect();
+                    return r.width && (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1);
+                }).map((e) => p.textContent.slice(0, 20) + ': ' + e.className);
+            })""")
+            assert not out, f"outside their plates: {out}"
+            shot8("r8-plates")
             problems.extend(t8.problems)
             browser.close()
     finally:
