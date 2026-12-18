@@ -285,14 +285,17 @@ def fling_check(board, k, j):
     wait(lambda: k.locator(".ned-onboard").count() == 0, 4, "the badge gone")
     assert k.locator(".ned-info:not([hidden])").count() == 0, "taking back opens no card"
     # Without a card on the board the face opens the card again; push it from its picture, then drag and tap it on the board.
-    time.sleep(3.1)
+    time.sleep(4)  # showing again only 3 s after taking back (the rules' clock: a margin for a slow machine)
     k.locator(".ned-main .ned-pass .ned-face").first.click()
     k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
     keep(k, "fling-phone")
     info_end(k)
     bb = k.locator(".ned-info .ned-portrait").bounding_box()
     push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2, sideways=10)
-    board.wait_for_selector(".ne-shownwrap", timeout=6000)
+    try:
+        board.wait_for_selector(".ne-shownwrap", timeout=6000)
+    except Exception:
+        raise AssertionError(f"the card pushed from its picture did not land; the phone says: {k.locator('.toast, [role=status], [role=alert]').all_text_contents()}")
     time.sleep(0.6)
     card = board.locator(".ne-shownwrap")
     before = card.get_attribute("style")
