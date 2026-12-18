@@ -545,10 +545,12 @@ describe("a passenger ready to fly (E-137)", () => {
     expect(shared.flyable(h, 2, 1)).toBe(true); // the second route is cheap enough
     expect(shared.flyable(h, 1, 3)).toBe(true); // wraps round to the second
     expect(shared.flyable(h, 0, 3)).toBe(false);
+    expect(shared.flyable(h, 1, null)).toBe(true); // any route: the second fits
+    expect(shared.flyable(h, 0, null)).toBe(false);
   });
   it("the Fly tile counts with it (deck.js uses flyable for 'k ready')", () => {
     const deck = readFileSync(new URL("../games/nebula-express/deck.js", import.meta.url), "utf8");
-    expect(deck).toMatch(/const ready = view\.hand\.filter\(\(h\) => flyable\(h, mine\(\)\.credits, routeIndex\(h\)\)\)\.length;/);
+    expect(deck).toMatch(/const ready = view\.hand\.filter\(\(h\) => flyable\(h, mine\(\)\.credits, null\)\)\.length;/);
   });
 });
 

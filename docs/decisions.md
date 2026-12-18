@@ -3282,3 +3282,43 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Layout:* the plates' gap to the edge from about 24 to 14 px (centres 61 px from the edge, was 71); the status box
     and the Spaceport 22 px further out (left 136, right 1564), so their gap to the side plates' tabs is that same
     14 px. The browser check measures both gaps.
+- **E-139 · 2026-12-18 · Claude** — **A code review and a simplify pass of Nebula Express**, as Klaus asked, after his
+  fifth and sixth games and the Hard tuning (#236 to #239). *Found and fixed:*
+  - *A scroll of the round log swallowed the next tap (important).* A finger drag on the log set a one-time click
+    blocker on the board; a drag that moves far makes no click, so the blocker stayed and ate the next real tap (a
+    plate, an event card, Start, Show again). Now only a click within 350 ms of the drag's end is swallowed.
+  - *"0 of N ready" with a flyable passenger (important).* The Fly tile counted only a passenger's first route, the
+    best one, not the cheapest. It now counts a passenger as ready when any of its routes fits the credits, and the
+    passenger's card says "A cheaper route is ready" (the trip view steps to it). `flyable(h, credits, null)`.
+  - *The last round showed "Choosing…" (important).* During the `ending` phase (E-137) every plate said "Choosing…"
+    and the first mover's marker and "goes first" line pointed at a round that never comes. `ending` now counts as
+    over for those, and the caption reads "The last round: then the final score".
+  - *An early end showed a next event (important).* When every lane is claimed or the passengers run out, the game
+    reaches `ending` before its last planned round; the board and the phones now show the End of game card then too.
+  - *The round timer was cut off facing east or west (important).* In the wide panel the gauge sat in its own row
+    below the cards, out of the 220 px box. It now has its own 96 px column beside the cards (76 px gauge); the browser
+    check measures that the gauge and the numbers lie inside the Spaceport panel and off its cards in all four facings.
+  *Simplify pass* (no change players see, except where said):
+  - *Rules:* pointing, showing and hiding share one `gesture()` (a company's seat, the 3 s pace, the copy and its
+    stamp), each with its own refusal wording as before.
+  - *Shared helpers* (`assets/shared.js`): `logEntries` takes the escaper and an optional `face(trip)` for the flown
+    passenger's portrait (the board no longer patches "flew " afterwards); `logItemHTML` draws a log line on both the
+    board and the phone; `sunStars`, `isLastRound`, `isFinished` and `endText` ("served" on the board, "you serve" on
+    the phone) replace copies. Checks that mean only "over" (the winner badge, Show again, pointing on the phone) stay so.
+  - *Board:* one `drawing()` and one `busy()`/`releaseIdle()`; `plateOf` for the plates; the light show only moves its
+    classes (`light()`), with a full drawing at its start and end. The round log scrolls with board-kit's `touchScroll`
+    (one finger in every facing, the panel's own direction, a drag is no tap, a fling runs on; the kit's bar hidden)
+    instead of our own drag code. The timer's gauge is drawn once at load; the panel is written with the gauge as it
+    stands, so a redraw while the timer runs keeps the panel, and the tick writes only when a segment or a second
+    changes. A panel also stays when its HTML is the same as written last (the log's scrolling no longer counts as a
+    change).
+  - *Phone:* the push's "no tap" uses board-kit's `noTapAfterDrag` (forgotten with the next press, not after 400 ms);
+    the card's touch-action is written only when it changes; the push measures the card and the info box once at its
+    start.
+  - *AI (same orders):* the network's reach and each passenger's gap are worked out once per ownership in a decision;
+    the look-ahead copies only what an order changes; lane costs and clash risks once per Build; the leaf takes the
+    best value without sorting. 600 games over six setups (2 to 8 players, every level, time-outs and changed orders,
+    no events or modules) give the same logs and results, hash for hash; Hard 22.5 → 19.8 ms a decision.
+  - *Tidied:* dead phone styles (`.ned-tagdot`, `.ned-last summary`), split CSS rules merged, the levels study's pairs
+    in one constant. *Left as they are:* the `$` stand-in after the board is gone, the details' open and close timing,
+    the browser check's retries.

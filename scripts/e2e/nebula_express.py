@@ -907,6 +907,17 @@ def eight():
                 wait(lambda: board.locator(".ne-root").get_attribute("data-facing") == str(deg), 10, f"facing {edge}")
                 time.sleep(0.6)
                 shot8(f"board-facing-{edge}")
+                # The timer and the numbers stay inside the Spaceport panel and off its cards in every facing (cut off east and west before).
+                fits = board.evaluate("""() => {
+                    const g = document.querySelector('.ne-right .ne-gauge'), p = g && g.closest('.ne-inner');
+                    if (!g) return 'no gauge';
+                    const a = g.getBoundingClientRect(), b = p.getBoundingClientRect();
+                    const inside = (a) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+                    const meets = (c) => a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1;
+                    if (!inside(a) || !inside(p.querySelector('.ne-deck').getBoundingClientRect())) return 'clipped';
+                    return [...p.querySelectorAll('.ne-card')].some((c) => meets(c.getBoundingClientRect())) ? 'over a card' : 'ok';
+                }""")
+                assert fits in ("ok", "no gauge"), f"the timer is {fits} facing {edge}"
                 # Fit the Warp drive early on: more ways to fly a trip, for the route carousel below.
                 if edge != "east" or not refit_warp(d):
                     play_round(d)

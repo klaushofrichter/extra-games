@@ -776,26 +776,32 @@ export function onSelect(s: State, seat: number, payload: any): Result {
  * a player's choice, at most every 3 s; nothing else changes.
  */
 export const POINT_GAP_MS = 3000;
+/**
+ * The shared pace of pointing, showing and hiding: a company's seat, at most one gesture every 3 s. A copy of the state
+ * stamped with this gesture's time, or `reject` (the caller's wording) when it comes too soon.
+ */
+function gesture(s: State, seat: number, now: number, reject: string): State | { reject: string } {
+  if (!(seat in s.companies)) return { reject: "You have no company in this game" };
+  if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject };
+  const n = clone(s);
+  n.lastPoint[seat] = now;
+  return n;
+}
 export function onPoint(s: State, seat: number, payload: any, now: number): Result {
   const g = graphOf(s.map);
   // The company's network (Klaus, E-128: a tap on the phone's banner): its lanes and their stars, or its home.
   if (payload?.network !== undefined) {
     if (payload.network !== true || payload.star !== undefined || payload.to !== undefined || payload.lanes !== undefined) return { reject: "No such point" };
-    if (!(seat in s.companies)) return { reject: "You have no company in this game" };
-    if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject: "Wait a moment before pointing again" };
-    const n = clone(s);
-    n.lastPoint[seat] = now;
-    return { state: n, events: [{ name: "point", data: { seat, network: true } }] };
+    const n = gesture(s, seat, now, "Wait a moment before pointing again");
+    return "reject" in n ? n : { state: n, events: [{ name: "point", data: { seat, network: true } }] };
   }
   // The Solar flare's Sun stars (Klaus, E-134: a tap on its event card on the phone lights them on the board too).
   if (payload?.flare !== undefined) {
     if (payload.flare !== true || Object.keys(payload).length !== 1) return { reject: "No such point" };
     if (!(seat in s.companies)) return { reject: "You have no company in this game" };
     if (s.event.kind !== "flare" && s.next.kind !== "flare") return { reject: "No Solar flare now or next round" };
-    if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject: "Wait a moment before pointing again" };
-    const n = clone(s);
-    n.lastPoint[seat] = now;
-    return { state: n, events: [{ name: "point", data: { seat, flare: true } }] };
+    const n = gesture(s, seat, now, "Wait a moment before pointing again");
+    return "reject" in n ? n : { state: n, events: [{ name: "point", data: { seat, flare: true } }] };
   }
   const star = payload?.star;
   if (!Number.isInteger(star) || star < 0 || star >= g.n) return { reject: "No such star" };
@@ -819,10 +825,8 @@ export function onPoint(s: State, seat: number, payload: any, now: number): Resu
     }
     if (at !== to) return { reject: "No such route" };
   }
-  if (!(seat in s.companies)) return { reject: "You have no company in this game" };
-  if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject: "Wait a moment before pointing again" };
-  const n = clone(s);
-  n.lastPoint[seat] = now;
+  const n = gesture(s, seat, now, "Wait a moment before pointing again");
+  if ("reject" in n) return n;
   return { state: n, events: [{ name: "point", data: to === undefined ? { seat, star } : lanes === undefined ? { seat, star, to } : { seat, star, to, lanes: [...lanes] } }] };
 }
 /**
@@ -835,9 +839,8 @@ export function onShow(s: State, seat: number, payload: any, now: number): Resul
   if (!(seat in s.companies)) return { reject: "You have no company in this game" };
   if (!Number.isInteger(card) || !(s.companies[seat].hand.includes(card) || s.port.includes(card))) return { reject: "That passenger is not yours or at the Spaceport" };
   if (!Number.isInteger(turn) || turn < -180 || turn > 180) return { reject: "No such turn" };
-  if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject: "Wait a moment before showing again" };
-  const n = clone(s);
-  n.lastPoint[seat] = now;
+  const n = gesture(s, seat, now, "Wait a moment before showing again");
+  if ("reject" in n) return n;
   n.shown = { seat, card }; // one card on the board at a time: a new one replaces any (E-133)
   const c = s.cards[card];
   return { state: n, events: [{ name: "show", data: { seat, card, species: c.species, from: c.from, to: c.to, fare: c.fare, turn } }] };
@@ -846,9 +849,8 @@ export function onShow(s: State, seat: number, payload: any, now: number): Resul
 export function onHide(s: State, seat: number, now: number): Result {
   if (!(seat in s.companies)) return { reject: "You have no company in this game" };
   if (s.shown?.seat !== seat) return { reject: "No card of yours is on the board" };
-  if (s.lastPoint[seat] !== undefined && now - s.lastPoint[seat] < POINT_GAP_MS) return { reject: "Wait a moment" };
-  const n = clone(s);
-  n.lastPoint[seat] = now;
+  const n = gesture(s, seat, now, "Wait a moment");
+  if ("reject" in n) return n;
   n.shown = null;
   return { state: n, events: [{ name: "hide", data: { seat } }] };
 }

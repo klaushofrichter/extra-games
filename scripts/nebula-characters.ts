@@ -44,6 +44,8 @@ const variantArgs = (v: string) => {
   if (k === "length") return ["--length", val];
   throw new Error(`unknown variant ${v}`);
 };
+/** The pairs of levels the levels study plays, lower level first, in the report's order. */
+const ALL_PAIRS = [["easy", "normal"], ["normal", "hard"], ["easy", "hard"]];
 /** Round n up to a multiple of the number of distinct orders, so every order is played equally often. */
 const roundUp = (n: number, m: number) => Math.max(m, Math.ceil(n / m) * m);
 
@@ -56,7 +58,7 @@ function plan(args: string[]): Job[] {
   const levels = (arg(args, "--levels") ?? LEVEL_NAMES.join(",")).split(",");
   const chars = (arg(args, "--characters") ?? CHARACTER_NAMES.join(",")).split(",");
   // levels: which pairs of levels (--pairs normal-hard,easy-normal); all three by default.
-  const pairs = (arg(args, "--pairs") ?? "easy-normal,normal-hard,easy-hard").split(",").map((x) => x.split("-"));
+  const pairs = arg(args, "--pairs")?.split(",").map((x) => x.split("-")) ?? ALL_PAIRS;
   const jobs: Job[] = [];
   // Every job its own seeds: jobs that share seeds share the deals' luck, which then sticks to a position in the pool
   // (and so to the characters that sit there) instead of averaging out.
@@ -154,8 +156,6 @@ if (import.meta.main) {
   const summary: any[] = [];
   if (study === "characters") {
     const chars = (arg(args, "--characters") ?? CHARACTER_NAMES.join(",")).split(",");
-  // levels: which pairs of levels (--pairs normal-hard,easy-normal); all three by default.
-  const pairs = (arg(args, "--pairs") ?? "easy-normal,normal-hard,easy-hard").split(",").map((x) => x.split("-"));
     lines.push(`| Map | Variant | Players | Level | Games | ${chars.join(" | ")} |`, `| --- | --- | --- | --- | --- | ${chars.map(() => "---").join(" | ")} |`);
     for (const [g, js] of groups) {
       const [map, variant, players, level] = g.split("|");
@@ -170,7 +170,7 @@ if (import.meta.main) {
       const [map, variant, players, character] = g.split("|");
       const cells: string[] = [];
       const row: any = { map, variant, players: +players, character };
-      for (const [a, b] of [["easy", "normal"], ["normal", "hard"], ["easy", "hard"]]) {
+      for (const [a, b] of ALL_PAIRS) {
         const j = js.find((x) => x.meta.low === a && x.meta.high === b);
         // A pair left out with --pairs: no cell.
         if (!j) {
