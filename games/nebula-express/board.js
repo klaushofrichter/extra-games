@@ -423,7 +423,9 @@ export function mount(root, ctx) {
     if (!c) return "";
     let badge = "";
     if (view.phase === "over" && view.winners.includes(seat)) badge = `<span class="ne-badge win">Winner</span>`;
-    else if (!isFinished(view)) badge = `<span class="ne-badge ${c.locked ? "ready" : "choosing"}">${c.locked ? "Ready" : "Choosing…"}</span>`;
+    // While the board still shows the last round (its order tokens on the plates), the new round's choosing waits
+    // (Klaus, E-146): no "Choosing…" beside last round's "Build".
+    else if (!isFinished(view) && !busy()) badge = `<span class="ne-badge ${c.locked ? "ready" : "choosing"}">${c.locked ? "Ready" : "Choosing…"}</span>`;
     // The first company's marker (E-128): on the company going first this round, or the one picked to go first.
     // While the light show runs the marker waits; it lands on the company drawn (E-133).
     const firstSeat = view.phase === "starter" ? view.starter?.pick : isFinished(view) || drawing() ? null : view.dispatch[0];

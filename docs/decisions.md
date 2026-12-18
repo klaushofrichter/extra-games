@@ -3445,3 +3445,9 @@ Records are history: an older record is not edited when a newer one changes it. 
   20 when the 8-player route carousel needs several games, E-133) no longer fit together. `nebula_express` now runs
   in shard 4 alone (`scripts/e2e/shards.txt`, the `e2e-shard` matrix and `GATE_CHECKS` in checks.yml), and the check
   step's limit is 30 minutes. Branch protection still requires only `e2e`, which collects every shard.
+- **E-146 · 2026-12-18 · Klaus** — **Nebula Express: no "Choosing…" beside last round's order.** Klaus saw plates
+  with an order token ("Build", "Fly") and a "Choosing…" badge at once. The rules are already in the next round
+  (everyone choosing) while the board still plays the last round's reveal and dispatch, whose tokens sit on the
+  plates until the round's end. The plates' Ready and Choosing badges now wait until the board has shown the round
+  (`busy()`), so a plate shows either last round's order or this round's choosing, never both. The browser check
+  asserts it while the 8-player round animates.
