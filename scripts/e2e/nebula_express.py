@@ -1009,6 +1009,9 @@ def eight():
             play_round(d)
             wait(lambda: board.locator(".ne-liner, .ne-beam").count() >= 1, 60, "a beam or liner at eight players")
             shot8("board-anim")
+            # While last round's order tokens are on the plates, no plate says "Choosing…" or "Ready" yet (E-146).
+            mixed = board.evaluate("() => document.querySelectorAll('.ne-token').length > 0 && document.querySelectorAll('.kit-plate .ne-badge.choosing, .kit-plate .ne-badge.ready').length > 0")
+            assert not mixed, "order tokens and Choosing/Ready badges at once"
             for edge, deg in (("east", -90), ("north", 180), ("west", 90), ("south", 0)):
                 t8.a("POST", "/face", {"edge": edge})
                 wait(lambda: board.locator(".ne-root").get_attribute("data-facing") == str(deg), 10, f"facing {edge}")
