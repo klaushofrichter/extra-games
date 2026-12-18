@@ -90,13 +90,18 @@ export function mount(root, ctx) {
     return [Math.min(Math.max(x - w / 2, fx), fx + fw - w), Math.min(Math.max(y - h / 2, fy), fy + fh - h), w, h];
   }
   const boxOf = (key) => (key && zoom?.key === key ? detailBox(zoom.x, zoom.y) : fullBox());
-  function mapSVG({ w = 360, h = 240, stars = [], lanes = [], from = null, to = null, tiny = false, buildable = [], picked = [], labels = null, zkey = null, trip = false } = {}) {
+  function mapSVG({ w = 360, h = 240, stars = [], lanes = [], from = null, to = null, tiny = false, buildable = [], picked = [], zkey = null, trip = false, cluster = null } = {}) {
     const map = m();
     const r = turn();
     const detail = !!zkey && zoom?.key === zkey;
     const vb = boxOf(zkey).join(" ");
     let s = "";
     for (const c of map.clusters) s += `<ellipse cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}" fill="${c.tint}" opacity=".18"/>`;
+    // A Nebula's cluster (Klaus, E-143), lit as on the board.
+    if (cluster !== null && map.clusters[cluster]) {
+      const c = map.clusters[cluster];
+      s += `<ellipse class="nm-haze" cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}"/>`;
+    }
     if (map.hole) s += `<circle cx="${map.hole.x}" cy="${map.hole.y}" r="${map.hole.r}" fill="#1a1240" stroke="#FF7AC6" stroke-width="20"/>`;
     // The route is drawn last, over the other lanes, with a dark casing, so that it stands out from any company's
     // colour (E-126).
@@ -128,10 +133,10 @@ export function mount(root, ctx) {
     if (!tiny) for (const i of view.served ?? []) s += `<circle class="nm-net" cx="${map.stars[i].x}" cy="${map.stars[i].y}" r="30" style="--c:${color(view.me)}"/>`;
     const home = mine()?.home;
     if (home !== undefined) s += `<circle class="nm-home" cx="${map.stars[home].x}" cy="${map.stars[home].y}" r="22" style="--c:${color(view.me)}"/>`;
-    if (!tiny)
+    // Names only in the detail (Klaus, E-143): on the whole galaxy, a phone's small map, they were too small to read
+    // (iOS drew them as black bars); the rings say which stars, the card's chips name them, a double tap zooms in.
+    if (!tiny && detail)
       map.stars.forEach((st, i) => {
-        // The detail names every star; the whole map only those the screen is about.
-        if (!detail && (labels ? !labels.includes(i) && !stars.includes(i) : stars.length && !stars.includes(i) && i !== from && i !== to)) return;
         const end = trip && i === from ? "start" : trip && i === to ? "end" : "";
         s += `<g transform="rotate(${-r} ${st.x} ${st.y})">${end ? `<text class="nm-tag ${end}" x="${st.x}" y="${st.y - (detail ? 28 : 44)}">${end === "start" ? "START" : "END"}</text>` : ""}<text class="nm-n${end ? ` ${end}` : ""}" x="${st.x}" y="${st.y + (detail ? 30 : end ? 44 : 36)}">${esc(st.n)}</text></g>`;
       });
@@ -140,8 +145,8 @@ export function mount(root, ctx) {
   }
 
   /** Show stars on the phone's own map (nothing is sent; a button may point at one on the board). */
-  function showStars(stars, title, lanes = []) {
-    sheet = { stars, title, lanes };
+  function showStars(stars, title, lanes = [], cluster = null) {
+    sheet = { stars, title, lanes, cluster };
     zoom = null;
     renderSheet();
   }
@@ -182,7 +187,7 @@ export function mount(root, ctx) {
         : port >= 0 && view.phase === "orders" && !view.myLocked && screen === "recruit" ? `<button type="button" class="ned-pickbtn ned-take" data-port="${port}">${taking ? "✓ Taking this one" : "Take this one"}</button>` : "";
       el.innerHTML = `<div class="ned-card ned-sheetcard ned-tripcard"><div class="ned-row">${face(h.species, h.id)}${who(h.species, "ned-title", h.id)}<button type="button" class="ned-close" aria-label="Close">✕</button></div>
         <p class="ned-legend">${tripPair(h.from, h.to)}</p>
-        <div class="ned-carousel${n > 1 ? " many" : ""}">${mapSVG({ w: 340, h: 300, from: h.from, to: h.to, lanes: route?.lanes ?? [], labels: [h.from, h.to], zkey: "sheet", trip: true })}${steps}</div>
+        <div class="ned-carousel${n > 1 ? " many" : ""}">${mapSVG({ w: 340, h: 300, from: h.from, to: h.to, lanes: route?.lanes ?? [], zkey: "sheet", trip: true })}${steps}</div>
         <p class="ned-sub ned-routeinfo">${n ? `${n > 1 ? `<b class="ned-routeof">Route ${routeIndex(h) + 1} of ${n}</b> · ` : ""}${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢ tolls` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : esc(whyNoRoute(h))}</p>
         <div class="ned-swipe" data-swipe="sheet">${passengerNav(h.id, "sheet")}
         ${!mineToo ? `<p class="ned-small">At the Spaceport: ${n ? "you could fly it now" : "you could not fly it yet"}.</p>` : ""}
@@ -194,8 +199,8 @@ export function mount(root, ctx) {
     el.hidden = false;
     const one = sheet.stars.length === 1 ? sheet.stars[0] : null;
     el.innerHTML = `<div class="ned-card ned-sheetcard"><div class="ned-row"><b class="ned-title">${esc(sheet.title)}</b><button type="button" class="ned-close" aria-label="Close">✕</button></div>
-      ${mapSVG({ w: 340, h: 300, stars: sheet.stars, lanes: sheet.lanes, zkey: "sheet" })}
-      <p class="ned-sub">${sheet.stars.map((i) => `${sheet.stars.length > 1 ? star(i) : `<b>${esc(starName(map, i))}</b>`} in ${esc(clusterOf(map, i))}`).join(" · ")}</p>
+      ${mapSVG({ w: 340, h: 300, stars: sheet.stars, lanes: sheet.lanes, zkey: "sheet", cluster: sheet.cluster ?? null })}
+      <p class="ned-sub">${sheet.cluster !== null && sheet.cluster !== undefined ? `<b>${esc(map.clusters[sheet.cluster]?.name ?? "")}</b>: ${sheet.stars.length} stars` : sheet.stars.map((i) => `${sheet.stars.length > 1 ? star(i) : `<b>${esc(starName(map, i))}</b>`} in ${esc(clusterOf(map, i))}`).join(" · ")}</p>
       <p class="ned-small">Double tap the map to zoom in or out; drag it when zoomed.</p>
       ${one !== null && view.phase !== "over" ? `<button type="button" class="ned-point" data-point="${one}">Point at ${esc(starName(map, one))} on the board</button><p class="ned-small">Everyone sees it pulse in your colour.</p>` : ""}</div>`;
     lockScroll();
@@ -424,6 +429,17 @@ export function mount(root, ctx) {
   // Scrolling to the end of the card hands the upward move to the push.
   root.addEventListener("scroll", (e) => e.target?.classList?.contains("ned-info") && touchMode(), { signal: off.signal, capture: true });
 
+  // ---------- an event card tapped here marks the same card on the board (Klaus, E-143) ----------
+  let lastMark = 0;
+  /** A live gesture (not logged, no rules run), at most every 1.5 s: the board's status box marks the card for 2 s. */
+  function markOnBoard(which) {
+    const t = Date.now();
+    if (t - lastMark < 1500) return;
+    lastMark = t;
+    // The platform passes only a sling's fields (games-service D-202): the card goes as the gesture's id.
+    ctx.gesture?.({ id: `ne-ev:${which}` });
+  }
+
   // ---------- your network (E-128) ----------
   let flashTimer = 0;
   function showNetwork() {
@@ -537,8 +553,10 @@ export function mount(root, ctx) {
       const stars = eventStars(map, e);
       const chips = stars.length === 2 ? pair(stars[0], stars[1], { sep: e.kind === "wormhole" ? "↔" : "–", lane: e.kind === "comet" ? e.lane : null }) : stars.map(star).join(" ");
       // The Solar flare (Klaus, E-134): a tap on its card shows the Sun stars here and lights them on the board.
-      const flare = e.kind === "flare" ? ` data-flare role="button" tabindex="0" aria-label="Show the Sun stars"` : "";
-      return `<div class="ned-ev ${cls}"${flare}>${pic(`event-${e.kind}.webp`, "ned-evpic")}<b>${label}: ${esc(d.title)}</b> ${chips}<span>${esc(d.text)}</span></div>`;
+      const flare = e.kind === "flare" ? ` data-flare` : "";
+      // Every card takes a tap (Klaus, E-143): its stars (a Nebula: its cluster) on this phone's map, and the board
+      // marks the same card in its status box.
+      return `<div class="ned-ev ${cls}" data-evtap="${cls}"${flare} role="button" tabindex="0" aria-label="Show ${esc(d.title)}">${pic(`event-${e.kind}.webp`, "ned-evpic")}<b>${label}: ${esc(d.title)}</b> ${chips}<span>${esc(d.text)}</span></div>`;
     };
     // The last round has no next event (Klaus, E-136): the end comes instead.
     const end = `<div class="ned-ev next ned-end"><b>Then: End of game</b><span>${endText(true)}</span></div>`;
@@ -607,6 +625,20 @@ export function mount(root, ctx) {
       <div class="ned-card ned-sum">Cabins ${cab} of ${view.capacity} · <i class="ned-smile"></i> ${smiles} · ${cost}¢</div>${cost > mine().credits ? `<p class="ned-status dear">Tolls ${cost}¢, you have ${mine().credits}¢: choose another route or fewer passengers.</p>` : ""}${actions("Lock in: Fly", sel.fly.length > 0 && cab <= view.capacity && cost <= mine().credits)}`;
   }
   /**
+   * A lane you build, from your own star to the other (Klaus, E-143): the end that is your home or an end of another
+   * of your lanes (or of a lane picked before it) comes first; when both or neither are, as the map has it.
+   */
+  function ownLane(id, picked = sel.build) {
+    const map = m();
+    const [a, b] = map.lanes[id];
+    const home = mine()?.home;
+    const before = picked.includes(id) ? picked.slice(0, picked.indexOf(id)) : picked;
+    // Lanes of the same order after this one don't count (built later, they can't be where it starts).
+    const later = new Set(picked.filter((l) => !before.includes(l)));
+    const mineAt = (x) => x === home || [...view.owner.flatMap((o, l) => (o === view.me && !later.has(l) ? [l] : [])), ...before].some((l) => l !== id && map.lanes[l].slice(0, 2).includes(x));
+    return mineAt(b) && !mineAt(a) ? [b, a] : [a, b];
+  }
+  /**
    * The lanes on offer (Klaus, E-142): those touching your network, and, once you have picked a lane, those hanging on
    * the stars it reaches (a second lane may build on the first, as the rules check them in the order picked).
    */
@@ -635,12 +667,13 @@ export function mount(root, ctx) {
     const lanes = offer.filter((b) => sel.star === null || map.lanes[b.id][0] === sel.star || map.lanes[b.id][1] === sel.star);
     const cost = sel.build.reduce((a, id) => a + (offer.find((b) => b.id === id)?.cost ?? 0), 0);
     const row = (b) => {
-      const [a, c, len] = map.lanes[b.id];
+      const len = map.lanes[b.id][2];
+      const [a, c] = ownLane(b.id);
       const on = sel.build.includes(b.id);
       return `<button type="button" class="ned-lanerow${on ? " on" : ""}" data-lane="${b.id}"><span>${on ? `${sel.build.indexOf(b.id) + 1}. ` : ""}${esc(starName(map, a))} – ${esc(starName(map, c))}${len === 3 ? " (hyperlane)" : ""}</span><b>${b.cost}¢</b></button>`;
     };
     return `<h2 class="ned-h">Build: claim up to ${view.buildMax} lanes</h2>
-      <div class="ned-card ned-mapcard" data-buildmap>${mapSVG({ w: 340, h: 230, buildable: offer.map((b) => b.id), picked: sel.build, stars: sel.star === null ? [] : [sel.star], labels: [...new Set(offer.flatMap((b) => map.lanes[b.id].slice(0, 2)))], zkey: "build" })}<p class="ned-small">${sel.star === null ? "Tap a star to see its lanes, or pick from the list. Double tap to zoom in or out." : `Lanes at ${esc(starName(map, sel.star))} · <button type="button" class="ned-linkbtn" data-allstars>all lanes</button>`}</p></div>
+      <div class="ned-card ned-mapcard" data-buildmap>${mapSVG({ w: 340, h: 230, buildable: offer.map((b) => b.id), picked: sel.build, stars: sel.star === null ? [] : [sel.star], zkey: "build" })}<p class="ned-small">${sel.star === null ? "Tap a star to see its lanes, or pick from the list. Double tap to zoom in or out." : `Lanes at ${esc(starName(map, sel.star))} · <button type="button" class="ned-linkbtn" data-allstars>all lanes</button>`}</p></div>
       <div class="ned-lanes">${lanes.map(row).join("") || `<p class="ned-small">No lane to claim here.</p>`}</div>
       <div class="ned-card ned-sum">Cost ${cost}¢ of your ${mine().credits}¢</div>${actions("Lock in: Build", sel.build.length > 0 && cost <= mine().credits)}`;
   }
@@ -685,7 +718,7 @@ export function mount(root, ctx) {
   function orderText(o) {
     const map = m();
     if (o.kind === "fly") return o.trips.map((t) => SPECIES_INFO[view.hand.find((h) => h.id === t.card)?.species]?.name ?? "a passenger").join(", ");
-    if (o.kind === "build") return o.lanes.map((id) => `${starName(map, map.lanes[id][0])}–${starName(map, map.lanes[id][1])}`).join(", ");
+    if (o.kind === "build") return o.lanes.map((id) => ownLane(id, o.lanes).map((x) => starName(map, x)).join("–")).join(", ");
     if (o.kind === "recruit") return `${o.take.length} passengers`;
     if (o.kind === "pass") return "1¢ this round";
     return MODULE_INFO[o.module]?.name ?? "";
@@ -693,12 +726,13 @@ export function mount(root, ctx) {
   function results(inline = false) {
     const st = view.last?.steps.find((s) => s.seat === view.me);
     const map = m();
-    const lane = (id) => pair(map.lanes[id][0], map.lanes[id][1], { lane: id });
+    const lane = (id) => pair(...ownLane(id, st?.won ?? []), { lane: id });
+    const lost = (id) => pair(map.lanes[id][0], map.lanes[id][1], { lane: id });
     const lines = [];
     if (st) {
       if (st.kind === "fly") for (const t of st.trips ?? []) lines.push(`Delivered ${esc(SPECIES_INFO[mine().delivered.find((d) => d.id === t.card)?.species]?.name ?? "a passenger")}: +${t.smiles} <i class="ned-smile"></i>${t.tips ? `, +${t.tips}¢ tip` : ""}${t.cost ? `, −${t.cost}¢ tolls` : ""}`);
       for (const id of st.won ?? []) lines.push(`Claimed ${lane(id)}`);
-      for (const id of st.lost ?? []) lines.push(`Sorry: ${lane(id)} went to an earlier company (+1¢)`);
+      for (const id of st.lost ?? []) lines.push(`Sorry: ${lost(id)} went to an earlier company (+1¢)`);
       if (st.kind === "recruit") lines.push(`Recruited ${(st.took?.length ?? 0) + (st.blind ?? 0)} passengers, +1¢`);
       if (st.kind === "pass") lines.push("Passed: +1¢");
       if (st.module) lines.push(`Fitted ${esc(MODULE_INFO[st.module].name)}`);
@@ -728,7 +762,8 @@ export function mount(root, ctx) {
       if (zoom?.key === "build") zoom = null;
     }
     $(".ned-head").innerHTML = head();
-    $(".ned-events").innerHTML = view.phase === "over" ? "" : events();
+    // No space events before round 1 starts (Klaus, E-143): who goes first, the light show.
+    $(".ned-events").innerHTML = ["over", "starter", "drawing"].includes(view.phase) ? "" : events();
     let main = "";
     if (view.phase === "starter") main = `<div class="ned-card ned-locked"><b class="ned-big">Who goes first?</b><p>The board chooses: a tap on a player's box there picks who goes first, or Start leaves it to chance. Then everyone chooses their first order.</p></div>`;
     else if (view.phase === "drawing") main = `<div class="ned-card ned-locked"><b class="ned-big">Drawing who goes first…</b><p>Watch the board: the light stops on the company that goes first. Then everyone chooses their first order.</p></div>`;
@@ -763,9 +798,19 @@ export function mount(root, ctx) {
       const whoBtn = e.target.closest("[data-who]");
       if (whoBtn) return void ((about = Number(whoBtn.dataset.who)), (aboutCard = whoBtn.dataset.whocard !== undefined ? Number(whoBtn.dataset.whocard) : null), renderInfo());
       if (e.target.closest("[data-lastlog]") && !e.target.closest("button")) return void ((lastOpen = !lastOpen), render());
-      if (e.target.closest("[data-flare]")) {
-        ctx.send("point", { flare: true }).then((r) => r?.ok === false && ctx.toast?.(r.reason));
-        return showStars(sunStars(map), "The Sun stars (closed in the Solar flare)");
+      const evCard = e.target.closest("[data-evtap]");
+      if (evCard && !e.target.closest("button")) {
+        markOnBoard(evCard.dataset.evtap);
+        if (evCard.dataset.flare !== undefined) {
+          ctx.send("point", { flare: true }).then((r) => r?.ok === false && ctx.toast?.(r.reason));
+          return showStars(sunStars(map), "The Sun stars (closed in the Solar flare)");
+        }
+        const ev = evCard.dataset.evtap === "now" ? view.event : view.next;
+        const title = describeEvent(map, ev).title;
+        if (ev.kind === "nebula") return showStars(map.stars.flatMap((st, i) => (st.k === ev.cluster ? [i] : [])), title, [], ev.cluster);
+        const stars = eventStars(map, ev);
+        if (stars.length) return showStars(stars, title, ev.kind === "comet" ? [ev.lane] : []);
+        return;
       }
       // Your banner: your network lights up on the board, and on a map open here (Klaus, E-128).
       if (e.target.closest("[data-network]")) return void showNetwork();

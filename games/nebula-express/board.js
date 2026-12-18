@@ -36,6 +36,8 @@ const SPOT_MS = 2000;
 const NET_MS = 1200;
 /** How long an event card's or a passenger's stars light up after a tap on the board (Klaus, E-129). */
 const TAP_LIGHT_MS = 2000;
+/** The status box's heading while a kind of order is carried out (E-143); Pass goes with Recruit. */
+const KIND_TITLE = { fly: "Flying", recruit: "Recruiting", pass: "Recruiting", build: "Building", refit: "Refitting" };
 /** Two taps this close in time (ms) and place (px) are a double tap (Copper Pipes' E-103): a plate's details. */
 const DOUBLE_TAP_MS = 300, DOUBLE_TAP_PX = 30;
 /** How long a company's details take to open from its plate, and to close back into it. */
@@ -50,9 +52,11 @@ const SHOWN = { w: 320, h: 460, near: 70, side: 320, area: { x0: 400, x1: 1520, 
 /** The Donut Ring's outer swirl in its background picture: a disc about the middle (E-127), turned on its own. */
 /**
  * The part of a map's sky that turns slowly (E-127; the Pinwheel Spiral's galaxy too, Klaus, E-138): its centre and
- * radius on the picture; `soft`: its edge fades out (the spiral's arms end in open sky), else a hard edge (the donut).
+ * radius on the picture. Subtler (Klaus, E-143): the turning part is its own picture (scripts/nebula-swirls.py: the
+ * outlines painted over, dimmed as the veil, the outer 20 % fading out), over a soft disc of the sky's colour (`bed`,
+ * `sky`) that hides the still picture's swirl and outline under it.
  */
-const SWIRL = { ring: { x: 960, y: 540, r: 262 }, spiral: { x: 960, y: 534, r: 450, soft: true } };
+const SWIRL = { ring: { x: 960, y: 540, r: 262, bed: 290, sky: "#4548A6" }, spiral: { x: 960, y: 534, r: 450, bed: 235, sky: "#7D61A4" } };
 const LANE_MS = 380;
 /** The round timer's gauge (Klaus, E-138): 24 segments on 300°, clockwise from the lower left (−150°) to the lower right. */
 const GAUGE_SEGS = 24;
@@ -82,9 +86,7 @@ export function mount(root, ctx) {
     <svg class="ne-svg" viewBox="0 0 1920 1080" aria-hidden="true">
       <defs><radialGradient id="ne-donut"><stop offset=".42" stop-color="#1a1240"/><stop offset=".5" stop-color="#FF7AC6"/><stop offset=".75" stop-color="#FFE45C"/><stop offset="1" stop-color="#FF7AC6" stop-opacity="0"/></radialGradient>
       <radialGradient id="ne-core"><stop offset="0" stop-color="#FFF6E0"/><stop offset=".5" stop-color="#FFE45C" stop-opacity=".6"/><stop offset="1" stop-color="#FFE45C" stop-opacity="0"/></radialGradient>
-      <clipPath id="ne-swirlclip"><circle cx="${SWIRL.ring.x}" cy="${SWIRL.ring.y}" r="${SWIRL.ring.r}"/></clipPath>
-      <radialGradient id="ne-swirlfade"><stop offset=".72" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-      <mask id="ne-swirlmask" maskUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080"><circle cx="${SWIRL.spiral.x}" cy="${SWIRL.spiral.y}" r="${SWIRL.spiral.r}" fill="url(#ne-swirlfade)"/></mask></defs>
+      ${Object.entries(SWIRL).map(([k, w]) => `<radialGradient id="ne-swirlbed-${k}"><stop offset=".88" stop-color="${w.sky}"/><stop offset="1" stop-color="${w.sky}" stop-opacity="0"/></radialGradient>`).join("")}</defs>
       <g class="ne-backdrop"></g>
       <g class="ne-world" transform="translate(960 540) scale(${MAP_SCALE}) translate(-960 -540)"><g class="ne-bg"></g><g class="ne-fx-under"></g><g class="ne-lanes"></g><g class="ne-stars"></g><g class="ne-names"></g><g class="ne-anim"></g><g class="ne-fx"></g></g>
     </svg>
@@ -96,7 +98,7 @@ export function mount(root, ctx) {
   // After destroy (a game ended mid-show) a late animation step writes into a detached element, not into nothing.
   const $ = (s) => root.querySelector(s) ?? (gone ? document.createElement("div") : null);
   let view = null, info = null, drawnMap = null, rot = 0, gone = false;
-  let now = ""; // what the board is showing just now (the dispatch caption)
+  let now = "", nowKind = ""; // what the board is showing just now (the dispatch caption)
   const queue = [];
   let running = false;
   const idleWaiters = [];
@@ -137,14 +139,19 @@ export function mount(root, ctx) {
     let back = bg ? `<image href="${bg}" x="0" y="0" width="1920" height="1080" preserveAspectRatio="xMidYMid slice"/>` : "";
     back += `<rect class="ne-veil" x="0" y="0" width="1920" height="1080"/>`;
     const sw = SWIRL[view.map];
-    if (bg && sw) back += `<g class="ne-swirl" style="transform-origin:${sw.x}px ${sw.y}px"><image href="${bg}" x="0" y="0" width="1920" height="1080" preserveAspectRatio="xMidYMid slice" ${sw.soft ? `mask="url(#ne-swirlmask)"` : `clip-path="url(#ne-swirlclip)"`}/></g>`;
+    if (bg && sw) {
+      // Under the veil, the sky's colour over the still picture's swirl; over it, the turning swirl without outlines.
+      back = back.replace(`<rect class="ne-veil"`, `<circle cx="${sw.x}" cy="${sw.y}" r="${sw.bed}" fill="url(#ne-swirlbed-${view.map})"/><rect class="ne-veil"`);
+      const pic = want(`swirl-${view.map}.webp`);
+      if (pic) back += `<g class="ne-swirl" style="transform-origin:${sw.x}px ${sw.y}px"><image href="${pic}" x="${sw.x - sw.r}" y="${sw.y - sw.r}" width="${2 * sw.r}" height="${2 * sw.r}"/></g>`;
+    }
     $(".ne-backdrop").innerHTML = back;
     let s = "";
     for (const c of m.clusters) {
       const neb = want(`nebula-${TINT_FILE[c.tint] ?? "pink"}.webp`);
       s += neb ? `<image class="ne-neb" href="${neb}" x="${c.x - c.rx}" y="${c.y - c.ry}" width="${2 * c.rx}" height="${2 * c.ry}" opacity=".26" preserveAspectRatio="xMidYMid meet"/>` : `<ellipse cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}" fill="${c.tint}" opacity=".12"/>`;
     }
-    const hole = want("blackhole.webp");
+    const hole = want("blackhole-soft.webp"); // E-143: its outline and border taken out, its edge fading (scripts/nebula-swirls.py)
     if (m.hole) s += hole ? `<image class="ne-hole" href="${hole}" x="${m.hole.x - m.hole.r * 1.15}" y="${m.hole.y - m.hole.r * 1.15}" width="${m.hole.r * 2.3}" height="${m.hole.r * 2.3}"/>` : `<circle cx="${m.hole.x}" cy="${m.hole.y}" r="${m.hole.r * 1.25}" fill="url(#ne-donut)"/>`;
     if (m.core) s += `<circle cx="${m.core.x}" cy="${m.core.y}" r="${m.core.r * 1.6}" fill="url(#ne-core)"/>`;
     $(".ne-bg").innerHTML = s;
@@ -263,6 +270,7 @@ export function mount(root, ctx) {
       <div class="ne-log">${logHTML()}</div>
       <div class="ne-caption">${captionText()}</div>`;
     panelBox($(".ne-left"), wide, left);
+    applyMark();
     const cards = view.port
       .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starLabel(m, c.from))} → ${esc(starLabel(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : `<div class="ne-card empty">—</div>`))
       .join("");
@@ -400,6 +408,7 @@ export function mount(root, ctx) {
 
   function captionText() {
     if (view.phase === "over") return `<b>${esc(view.winners.map(nameOf).join(" and "))}</b> ${view.winners.length > 1 ? "win" : "wins"}!`;
+    if (nowKind) return `<b class="ne-nowkind">${nowKind}</b>${now}`;
     if (now) return now;
     // The end waits for the board (E-137): nobody chooses any more; the final score follows.
     if (view.phase === "ending") return "The last round: then the final score";
@@ -595,6 +604,8 @@ export function mount(root, ctx) {
       await wait(900);
     } else if (job.name === "dispatch") {
       const st = job.data;
+      // The kind being carried out, as a heading over its actions (Klaus, E-143).
+      nowKind = KIND_TITLE[st.kind] ?? "";
       const plate = plateOf(st.seat);
       plate?.classList.add("ne-acting");
       if (st.kind === "fly") {
@@ -610,12 +621,14 @@ export function mount(root, ctx) {
     } else if (job.name === "roundEnd") {
       $(".ne-tokens").innerHTML = "";
       now = "";
+      nowKind = "";
     } else if (job.name === "round") {
       const ev = job.data.event?.kind;
       cue(info, ev === "comet" ? "comet" : ev === "festival" ? "festival" : ev === "nebula" ? "nebula" : "round");
       await wait(300);
     } else if (job.name === "final") {
       now = "";
+      nowKind = "";
       cue(info, "end");
       showWin();
     }
@@ -783,6 +796,23 @@ export function mount(root, ctx) {
     network(seat);
   });
   let lastPlateTap = null;
+
+  // ---------- an event card tapped on a phone (Klaus, E-143): its card in the status box, a thicker border, 2 s ----------
+  let markTimer = 0, marked = null;
+  function markEvent(seat, which) {
+    marked = { which, c: color(seat) };
+    applyMark();
+    clearTimeout(markTimer);
+    markTimer = setTimeout(() => ((marked = null), applyMark()), TAP_LIGHT_MS);
+  }
+  /** Re-applied after every redraw of the panel, while it lasts. */
+  function applyMark() {
+    for (const c of box.querySelectorAll(".ne-ev[data-ev]")) {
+      const on = marked?.which === c.dataset.ev;
+      c.classList.toggle("ne-evmark", on);
+      c.style.setProperty("--mark", on ? marked.c : "");
+    }
+  }
 
   // ---------- an event card tapped (Klaus, E-129): its stars, its lane, its cluster or the wormhole, 2 s ----------
   function eventTap(ev) {
@@ -978,11 +1008,13 @@ export function mount(root, ctx) {
       <p class="ne-dhint">Tap to close</p>`;
   }
   /** The plate's place and turn as a transform for the window (centred on the board) to grow from and shrink to. */
-  function plateTransform(seat, plate) {
+  function plateTransform(seat, plate, win = details?.el) {
     const p = plates()[seat];
     if (!p) return null;
     const pw = plate?.offsetWidth || 260, ph = plate?.offsetHeight || 100;
-    return `translate(calc(-50% + ${p.x - 960}px), calc(-50% + ${p.y - 540}px)) rotate(${p.rot}deg) scale(${(pw / 560).toFixed(3)}, ${(ph / 560).toFixed(3)})`;
+    // The window's height follows its content (E-143): scale by its own size.
+    const w = win?.offsetWidth || 560, h = win?.offsetHeight || 560;
+    return `translate(calc(-50% + ${p.x - 960}px), calc(-50% + ${p.y - 540}px)) rotate(${p.rot}deg) scale(${(pw / w).toFixed(3)}, ${(ph / h).toFixed(3)})`;
   }
   function openDetails(seat, plate) {
     // Another company's window: the open one shrinks back into its plate first, then this one grows (Klaus, E-135).
@@ -1016,7 +1048,7 @@ export function mount(root, ctx) {
     if (now) return done();
     cue(info, "swishBack");
     closingUntil = performance.now() + (reduced() ? 200 : DETAILS_MS * 0.8);
-    const to = plateTransform(seat, plate);
+    const to = plateTransform(seat, plate, el);
     if (reduced() || !to) return void el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 }).finished.then(done, done);
     el.animate([{ transform: el.style.transform, opacity: 1 }, { transform: to, opacity: 0.4 }], { duration: DETAILS_MS * 0.8, easing: "cubic-bezier(.6,0,.8,.4)" }).finished.then(done, done);
   }
@@ -1125,7 +1157,8 @@ export function mount(root, ctx) {
       else endWhenShown();
     },
     /** The platform's live sling gestures (a passenger being flung from a phone, E-129). */
-    gesture: (seat, data) => sling.gesture(seat, data),
+    // A phone's event card tapped (E-143): the same card here, marked in the player's colour; else the sling's drags.
+    gesture: (seat, data) => (data?.id === "ne-ev:now" || data?.id === "ne-ev:next" ? markEvent(seat, data.id.slice(6)) : sling.gesture(seat, data)),
     whenIdle: () => (busy() ? new Promise((r) => idleWaiters.push(r)) : Promise.resolve()),
     destroy() {
       gone = true;

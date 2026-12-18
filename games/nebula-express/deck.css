@@ -211,3 +211,8 @@ button.ned-portrait { position: relative; padding: 0; font: inherit; cursor: poi
 .ned-face .ned-boardbadge { bottom: -7px; padding: 0 3px; font-size: 8px; border-width: 1px; }
 .ned-flinghint { text-align: center; }
 .ned-ev.ned-end { background: #FFE9A8; }
+/* E-143: a Nebula's cluster on the phone's map; an event card takes a tap. */
+.nm-haze { fill: #B79CFF; opacity: .45; stroke: #E9E3FF; stroke-width: 6; animation: nm-haze .6s ease-in-out 4 alternate; }
+@keyframes nm-haze { from { opacity: .25; } to { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .nm-haze { animation: none; } }
+.ned-ev[data-evtap] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
