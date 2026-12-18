@@ -201,3 +201,37 @@ export function platePositions(pos) {
     return q;
   });
 }
+
+/** A small seeded random stream (the light show's sequence; the same on every board). As Copper Pipes' geometry.js. */
+export function stream(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * The light show of a random first pick (E-133, Copper Pipes' drawSteps, E-101): the light jumps from plate to plate,
+ * fast, slowing down after a second, and stops on the company drawn, by 2.3 s. Steps { seat, at (ms), final? }.
+ */
+export function drawSteps(draw, order) {
+  const rnd = stream(draw.seed);
+  const steps = [];
+  let at = 0, gap = 70, last = -1;
+  while (at < 1900) {
+    let seat;
+    do seat = order[Math.floor(rnd() * order.length)];
+    while (order.length > 1 && seat === last);
+    steps.push({ seat, at });
+    last = seat;
+    at += gap;
+    if (at > 1000) gap *= 1.28; // slowing down
+  }
+  if (steps.at(-1).seat !== draw.seat) steps.push({ seat: draw.seat, at });
+  steps.at(-1).final = true;
+  return steps;
+}

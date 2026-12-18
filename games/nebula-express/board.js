@@ -19,10 +19,12 @@
 // faces (plates, log) light their stars; a legend for the rings; a cheerful "aah" when a passenger arrives; a passenger
 // flung from a phone (the platform's sling) glides onto the board, can be dragged (it turns to read along the drag) and
 // popped with a tap; a double tap on a plate opens that company's details in the middle of the board.
+// E-133: a random first pick runs a light show round the plates (as Copper Pipes'); a flung passenger is the whole card,
+// one at a time (the last one puffs away), and its flinger can take it back from the phone (intent hide).
 import { esc, playerColor, seatPlates, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
-import { describeEvent, eventStars, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ID, SPECIES_INFO, starLabel } from "/games/nebula-express/assets/shared.js";
+import { describeEvent, drawSteps, eventStars, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ID, SPECIES_INFO, starLabel } from "/games/nebula-express/assets/shared.js";
 import { cue, hum, loadSounds, voice } from "/games/nebula-express/assets/sounds.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 
@@ -39,7 +41,12 @@ const DOUBLE_TAP_MS = 300, DOUBLE_TAP_PX = 30;
 /** How long a company's details take to open from its plate, and to close back into it. */
 const DETAILS_MS = 900;
 /** A passenger card flung from a phone (E-129): its size on the board, and how far from the flinger's edge it lands. */
-const SHOWN = { w: 150, h: 210, ns: 270, ew: 480 };
+/**
+ * A flung passenger card on the board (E-133): the whole card, a side panel's width and more. It lands near the middle,
+ * a little toward the flinger (`near`), moved sideways by the fling's direction (up to `side` px), and kept inside the
+ * open area between the side panels and the plates (`area`).
+ */
+const SHOWN = { w: 320, h: 460, near: 70, side: 320, area: { x0: 400, x1: 1520, y0: 180, y1: 900 } };
 /** The Donut Ring's outer swirl in its background picture: a disc about the middle (E-127), turned on its own. */
 const SWIRL = { ring: 262 };
 const LANE_MS = 380;
@@ -69,7 +76,8 @@ export function mount(root, ctx) {
     <div class="ne-tokens"></div>
   </div>`;
   const box = root.querySelector(".ne-root");
-  const $ = (s) => root.querySelector(s);
+  // After destroy (a game ended mid-show) a late animation step writes into a detached element, not into nothing.
+  const $ = (s) => root.querySelector(s) ?? (gone ? document.createElement("div") : null);
   let view = null, info = null, drawnMap = null, rot = 0, gone = false;
   let now = ""; // what the board is showing just now (the dispatch caption)
   const queue = [];
@@ -199,11 +207,13 @@ export function mount(root, ctx) {
     void dispatch;
     const first = view.dispatch[0];
     const left =
-      view.phase === "starter"
+      view.phase === "drawing" || drawingNow
+        ? `<h2>Who goes first?</h2><div class="ne-starter"><p class="ne-pick"><b>Drawing…</b></p><p class="ne-small">The light stops on the company that goes first.</p></div>`
+        : view.phase === "starter"
         ? `<h2>Who goes first?</h2><div class="ne-starter"><p>Tap a player's box to choose who goes first, or leave it to chance.</p>
           <p class="ne-pick">${view.starter?.pick !== null && view.starter?.pick !== undefined ? `<span style="--c:${color(view.starter.pick)}"><i class="ne-firsticon"></i> ${esc(nameOf(view.starter.pick))}</span>` : "<b>Random</b>"}</p>
           ${info.boardControl ? `<button type="button" class="ne-start">Start</button>` : `<p>The table starts the game.</p>`}
-          <p class="ne-small">After that the first company's marker moves one seat clockwise every round.</p></div>`
+          <p class="ne-small">It goes first in round 2 too; then the marker moves one seat clockwise every round.</p></div>`
         : `<h2>Round ${view.round} of ${view.rounds}</h2>
       <div class="ne-ev now" data-ev="now">${evPic(view.event.kind)}<small>Now</small><b>${esc(ev.title)}</b><span>${esc(ev.text)}</span></div>
       <div class="ne-ev next" data-ev="next">${evPic(view.next.kind)}<small>Next round</small><b>${esc(nx.title)}</b><span>${esc(nx.text)}</span></div>
@@ -272,7 +282,8 @@ export function mount(root, ctx) {
     if (view.phase === "over" && view.winners.includes(seat)) badge = `<span class="ne-badge win">Winner</span>`;
     else badge = `<span class="ne-badge ${c.locked ? "ready" : "choosing"}">${c.locked ? "Ready" : "Choosing…"}</span>`;
     // The first company's marker (E-128): on the company going first this round, or the one picked to go first.
-    const firstSeat = view.phase === "starter" ? view.starter?.pick : view.phase === "over" ? null : view.dispatch[0];
+    // While the light show runs the marker waits; it lands on the company drawn (E-133).
+    const firstSeat = view.phase === "starter" ? view.starter?.pick : view.phase === "over" || view.phase === "drawing" || drawingNow ? null : view.dispatch[0];
     if (view.phase === "starter") badge = "";
     const marker = firstSeat === seat ? `<i class="ne-firstmark" title="Goes first"></i>` : "";
     const dock = c.delivered.slice(-8).map((d) => {
@@ -480,7 +491,7 @@ export function mount(root, ctx) {
     running = false;
     pending.clear();
     render();
-    while (idleWaiters.length) idleWaiters.shift()();
+    if (!drawingNow) while (idleWaiters.length) idleWaiters.shift()();
   }
 
   /**
@@ -655,38 +666,91 @@ export function mount(root, ctx) {
     setTimeout(() => g.remove(), TAP_LIGHT_MS);
   }
 
-  // ---------- a passenger flung from a phone (Klaus, E-129; the platform's sling, games-service D-189) ----------
+  // ---------- a passenger flung from a phone (Klaus, E-129, E-133; the platform's sling, games-service D-189) ----------
+  /** The trip on a small map: every star a dot, the two ends ringed and joined. */
+  function miniMap(m, from, to) {
+    const xs = m.stars.map((s) => s.x), ys = m.stars.map((s) => s.y);
+    const x0 = Math.min(...xs) - 40, y0 = Math.min(...ys) - 40, w = Math.max(...xs) + 40 - x0, h = Math.max(...ys) + 40 - y0;
+    const A = m.stars[from], B = m.stars[to];
+    if (!A || !B) return "";
+    const lanes = m.lanes.map(([a, b]) => `<line x1="${m.stars[a].x}" y1="${m.stars[a].y}" x2="${m.stars[b].x}" y2="${m.stars[b].y}"/>`).join("");
+    const dots = m.stars.map((s) => `<circle cx="${s.x}" cy="${s.y}" r="9"/>`).join("");
+    return `<svg class="ne-shownmap" viewBox="${x0} ${y0} ${w} ${h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g class="l">${lanes}</g><g class="s">${dots}</g>
+      <line class="trip" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/><circle class="end" cx="${A.x}" cy="${A.y}" r="24"/><circle class="end" cx="${B.x}" cy="${B.y}" r="24"/></svg>`;
+  }
+  /** The whole passenger card, as on the phone (E-133): portrait, name, trip, fare, wish and the trip on a small map. */
   const shownCard = (c, { back } = {}) => {
     if (back || !c) return `<div class="ne-shown back"><i class="ne-smile"></i></div>`;
     const m = MAPS[view.map];
+    const sp = SPECIES_INFO[c.species];
     const pic = want(`alien-${SPECIES_ID[c.species]}.webp`);
-    return `<div class="ne-shown">${pic ? `<img src="${pic}" alt="">` : ""}<b>${esc(SPECIES_INFO[c.species]?.name ?? "")}</b><span>${esc(m.stars[c.from]?.n ?? "")} → ${esc(m.stars[c.to]?.n ?? "")}</span><em><i class="ne-smile"></i> ${c.fare}</em><small>${esc(SPECIES_INFO[c.species]?.traitShort ?? "")}</small></div>`;
+    return `<div class="ne-shown" style="--c:${sp?.tint ?? "#FFE45C"}"><div class="ne-shownpic">${pic ? `<img src="${pic}" alt="">` : ""}</div><b>${esc(sp?.name ?? "")}</b>
+      <div class="ne-showntrip"><span>${esc(m.stars[c.from]?.n ?? "")} → ${esc(m.stars[c.to]?.n ?? "")}</span><em><i class="ne-smile"></i> ${c.fare}</em></div>
+      <p class="ne-shownwish">${esc(sp?.trait ?? "")}</p>${miniMap(m, c.from, c.to)}</div>`;
   };
   const sling = slingBoard(box, { render: (item, o) => shownCard(item, o), size: { w: SHOWN.w, h: SHOWN.h } });
-  const shown = new Map(); // seat → its card on the board
-  /** Where a flung card lands: in the middle, a quarter of the board's height (the sides: inside the panels) from the flinger's edge, turned by the fling. */
+  let shown = null; // the one card on the board: { el, seat }
+  /** Where a flung card lands: in the open middle of the board, on the flinger's side (clear of the panels and plates), turned by the fling. */
   function landing(seat, turn) {
     const p = plates()[seat];
     if (!p) return null;
-    const at = p.edge === "south" ? { x: 960, y: 1080 - SHOWN.ns } : p.edge === "north" ? { x: 960, y: SHOWN.ns } : p.edge === "east" ? { x: 1920 - SHOWN.ew, y: 540 } : { x: SHOWN.ew, y: 540 };
-    return { ...at, angle: (p.rot ?? 0) + turn };
+    // In the flinger's frame: sideways by the fling's direction (the turn is twice it), a little toward the flinger.
+    const angle = (p.rot ?? 0) + turn;
+    const r = ((p.rot ?? 0) * Math.PI) / 180, lx = (Math.max(-90, Math.min(90, turn / 2)) / 90) * SHOWN.side, ly = SHOWN.near;
+    const a = (angle * Math.PI) / 180, hw = Math.abs(Math.cos(a)) * SHOWN.w / 2 + Math.abs(Math.sin(a)) * SHOWN.h / 2, hh = Math.abs(Math.sin(a)) * SHOWN.w / 2 + Math.abs(Math.cos(a)) * SHOWN.h / 2;
+    const { x0, x1, y0, y1 } = SHOWN.area;
+    const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+    return { x: clamp(960 + lx * Math.cos(r) - ly * Math.sin(r), x0 + hw, x1 - hw), y: clamp(540 + lx * Math.sin(r) + ly * Math.cos(r), y0 + hh, y1 - hh), angle };
+  }
+  /** The card on the board goes up in a puff of smoke and sparkles, with a soft pop (E-133). */
+  function puff() {
+    const s = shown;
+    shown = null;
+    if (!s) return;
+    const el = s.el;
+    cue(info, "pop", { volume: 0.7 });
+    if (reduced()) return void el.remove();
+    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), k = 1920 / (b.width || 1920);
+    const cx = (r.left + r.width / 2 - b.left) * k, cy = (r.top + r.height / 2 - b.top) * k;
+    const fx = document.createElement("div");
+    fx.className = "ne-puff";
+    fx.style.cssText = `left:${cx}px;top:${cy}px`;
+    let parts = "";
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + 0.3, d = 110 + (i % 3) * 40;
+      parts += `<i class="smoke" style="--dx:${Math.round(Math.cos(a) * d)}px;--dy:${Math.round(Math.sin(a) * d)}px;--d:${i * 25}ms"></i>`;
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2, d = 170 + (i % 4) * 45;
+      parts += `<b class="spark" style="--dx:${Math.round(Math.cos(a) * d)}px;--dy:${Math.round(Math.sin(a) * d)}px;--d:${(i % 4) * 40}ms"></b>`;
+    }
+    fx.innerHTML = parts;
+    box.appendChild(fx);
+    el.classList.add("popping");
+    setTimeout(() => el.remove(), 380);
+    setTimeout(() => fx.remove(), 1100);
+  }
+  /** Put a card on the board where it landed (or, for a board that opens late, where it would have). */
+  function placeShown(seat, item, to) {
+    const el = document.createElement("div");
+    el.className = "ne-shownwrap";
+    el.dataset.seat = String(seat);
+    el.innerHTML = shownCard(item);
+    placeCard(el, to);
+    box.appendChild(el);
+    shown = { el, seat };
+    draggable(el, { ...to }, seat);
   }
   async function showPassenger(d) {
     const to = landing(d.seat, d.turn ?? 0);
     if (!to) return;
-    shown.get(d.seat)?.remove();
-    shown.delete(d.seat);
+    // One card at a time (E-133): the one already there puffs away as the new one comes in.
+    puff();
     const item = { species: d.species, from: d.from, to: d.to, fare: d.fare };
     await sling.fly(d.seat, { id: String(d.card), item, to });
     if (gone) return;
-    const el = document.createElement("div");
-    el.className = "ne-shownwrap";
-    el.dataset.seat = String(d.seat);
-    el.innerHTML = shownCard(item);
-    placeCard(el, to);
-    box.appendChild(el);
-    shown.set(d.seat, el);
-    draggable(el, { ...to }, d.seat);
+    puff(); // another may have landed meanwhile
+    placeShown(d.seat, item, to);
   }
   const placeCard = (el, p) => (el.style.cssText = `left:${p.x}px;top:${p.y}px;transform:translate(-50%, -50%) rotate(${p.angle}deg)`);
   /** A shown card: a tap pops it; a drag moves it and turns it to read along the drag (its foot toward where it goes). */
@@ -720,9 +784,7 @@ export function mount(root, ctx) {
       const tap = !down.moved && e.type === "pointerup";
       down = null;
       if (!tap) return;
-      cue(info, "pop");
-      el.classList.add("popping");
-      setTimeout(() => (el.remove(), shown.get(seat) === el && shown.delete(seat)), reduced() ? 0 : 220);
+      if (shown?.el === el) puff();
     };
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", up);
@@ -797,8 +859,52 @@ export function mount(root, ctx) {
   }
 
 
+  // ---------- the light show of a random first pick (Klaus, E-133; Copper Pipes' E-098 and E-101) ----------
+  let drawShown = "", drawingNow = false, litSeat = null, litFinal = false;
+  /**
+   * The light jumps from plate to plate in the players' colours with a tick each, slowing down, and stops on the company
+   * drawn with a chime; then the first company's marker lands there. Every board shows the same (drawSteps from the
+   * rules' seed). With people at the table the rules hold round 1 meanwhile (phase drawing); AI players alone wait for
+   * it (whenIdle). Reduced motion: only the plate drawn, fading in. A chosen first company gets a sparkle, no show.
+   */
+  async function showDraw(dr) {
+    if (!dr || !view) return;
+    const key = `${dr.seed}:${dr.seat}`;
+    if (drawShown === key) return;
+    drawShown = key;
+    if (!dr.random) return void setTimeout(() => sparkle(plateAt(dr.seat), dr.seat, 9), 50);
+    drawingNow = true;
+    render();
+    try {
+      const steps = drawSteps(dr, view.order);
+      const fast = reduced();
+      const t0 = performance.now();
+      for (const st of fast ? steps.slice(-1) : steps) {
+        const left = st.at - (performance.now() - t0);
+        if (left > 0) await new Promise((r) => setTimeout(r, left));
+        if (gone) return;
+        litSeat = st.seat;
+        litFinal = !!st.final;
+        render(false);
+        if (st.final) {
+          cue(info, "drawn");
+          sparkle(plateAt(st.seat), st.seat, 9);
+        } else cue(info, "tick");
+      }
+      await new Promise((r) => setTimeout(r, fast ? 400 : 900));
+    } finally {
+      drawingNow = false;
+      litSeat = null;
+      for (const p of box.querySelectorAll(".kit-plates > .kit-plate")) p.classList.remove("ne-lit", "ne-chosen");
+      if (!gone) {
+        render();
+        if (!running && !queue.length) while (idleWaiters.length) idleWaiters.shift()();
+      }
+    }
+  }
+
   function render(full = true) {
-    if (!view || !info) return;
+    if (!view || !info || gone) return;
     rot = ROT[info.frontEdge] ?? info.rotation ?? 0;
     box.dataset.facing = String(rot);
     drawMap();
@@ -811,6 +917,10 @@ export function mount(root, ctx) {
       if (seat !== undefined && seat !== null) p.dataset.neSeat = String(seat);
     }
     box.classList.toggle("ne-choosing", view.phase === "starter" && !!info.boardControl);
+    if (litSeat !== null) {
+      for (const p of box.querySelectorAll(".kit-plates > .kit-plate")) p.classList.toggle("ne-lit", plateSeat(p) === litSeat);
+      box.querySelector(`.kit-plate[data-ne-seat="${litSeat}"]`)?.classList.toggle("ne-chosen", litFinal);
+    }
   }
 
   return {
@@ -821,7 +931,8 @@ export function mount(root, ctx) {
       for (const e of events ?? []) {
         if (e.name === "point") e.data.network ? network(e.data.seat) : point(e.data.seat, e.data.star, e.data.to, e.data.lanes);
         else if (e.name === "show") showPassenger(e.data);
-        else if (e.name === "started") setTimeout(() => sparkle(plateAt(e.data.seat), e.data.seat, 9), 50);
+        else if (e.name === "hide") puff();
+        else if (e.name === "started") showDraw(e.data);
         else if (e.name === "locked") cue(info, "ready");
         else if (["reveal", "dispatch", "roundEnd", "round", "final"].includes(e.name)) {
           if (e.name === "reveal") prevEvent = before?.event ?? null;
@@ -830,13 +941,16 @@ export function mount(root, ctx) {
         }
       }
       sling.info(info);
+      if (!before && v.draw?.random && v.round <= 1 && v.phase !== "over" && !(events ?? []).some((e) => e.name === "started")) showDraw(v.draw);
       render(!running);
       if (details) details.el.innerHTML = detailsHTML(details.seat);
+      // Taken back while this board missed the event: it goes too.
+      if (shown && !v.shown) puff();
       if (queue.length) pump();
     },
     /** The platform's live sling gestures (a passenger being flung from a phone, E-129). */
     gesture: (seat, data) => sling.gesture(seat, data),
-    whenIdle: () => (running || queue.length ? new Promise((r) => idleWaiters.push(r)) : Promise.resolve()),
+    whenIdle: () => (running || queue.length || drawingNow ? new Promise((r) => idleWaiters.push(r)) : Promise.resolve()),
     destroy() {
       gone = true;
       sling.destroy();

@@ -29,7 +29,7 @@ You start at your **home star**, near your seat, with 8 credits (¢) and three p
 
 ## Who goes first
 
-Before round 1 the board asks **Who goes first?** Tap a player's box on the board to choose (tap it again for a random pick), then **Start**. The first company has a marker on its box; it also goes first in round 2, and from round 3 the marker moves one seat clockwise every round.
+Before round 1 the board asks **Who goes first?** Tap a player's box on the board to choose (tap it again for a random pick), then **Start**. On a random pick a light runs round the boxes and stops on the company drawn. The first company has a marker on its box; it also goes first in round 2, and from round 3 the marker moves one seat clockwise every round.
 
 ## A round
 
@@ -51,7 +51,7 @@ Before round 1 the board asks **Who goes first?** Tap a player's box on the boar
 
 **On the board:** a tap on the Now or Next event lights the stars it names (the Wormhole draws its arch); a tap on a passenger's face (on a player's box, in the round log, at the Spaceport) lights its start and end. A solid ring round a star marks this round's event, a dashed one next round's; a dashed ring in a player's colour is that player's home.
 
-**Show a passenger to the table:** on a passenger's card on your phone, push its picture up and off the top: the card glides onto the board, turned the way you flung it. On the board drag it about (it turns to read along the drag), or tap it away.
+**Show a passenger to the table:** on a passenger's card on your phone, scroll to its end and push the card up and off the top: the whole card glides onto the board, landing and turning the way you flung it. One card is on the board at a time: a new one makes the last one go up in a puff. On the board drag it about (it turns to read along the drag), or tap it away. While yours is there, its picture on your phone says **On the board**: tap it to take the card back.
 
 ## Passengers
 

@@ -12,7 +12,7 @@ import { MAPS } from "../games/nebula-express/assets/maps.js";
 // @ts-ignore: a plain browser module of the game, with no types
 import * as shared from "../games/nebula-express/assets/shared.js";
 import { graphOf, hops, judgeTrip, MODULES, RULES, SPECIES, traitText, wishPossible } from "../games/nebula-express/engine/core.ts";
-import { checkOrder, dealCards, onPoint, onShow, publicView, seatNameOf, seatView, type State } from "../games/nebula-express/engine/game.ts";
+import { checkOrder, dealCards, DRAW_SHOW_MS, onPoint, onShow, onHide, publicView, seatNameOf, seatView, type State } from "../games/nebula-express/engine/game.ts";
 import { loadGame, replaysExactly, ROOT, seats, start as startGame, type Game } from "./harness.ts";
 
 /**
@@ -339,6 +339,33 @@ describe("who goes first, the order of the round, Pass (E-128)", () => {
     expect(t.order[t.beacon]).toBe(s.order[1]);
   });
 
+  it("a random pick plays on the board first: round 1 opens after the light show; nobody orders meanwhile (E-133)", () => {
+    const { rt, clock } = startGame(game, 3, { map: "pocket" });
+    rt.skipTimer("start");
+    const s = rt.state as State;
+    expect(s.phase).toBe("drawing");
+    expect(s.draw?.random).toBe(true);
+    expect(s.firstBeacon).toBe(s.draw!.seat);
+    refused(rt, s.order[0], { name: "lock", payload: { round: 0, order: { kind: "pass" } } }, /drawing who goes first/);
+    clock.advance();
+    const t = rt.state as State;
+    expect(t.phase).toBe("orders");
+    expect(t.round).toBe(1);
+    expect(t.order[t.beacon]).toBe(s.draw!.seat);
+  });
+
+  it("the light show ends by 2.3 s on the company drawn, inside the rules' hold (E-133)", () => {
+    for (let seed = 1; seed < 400; seed++)
+      for (const order of [[0, 1], [2, 0, 1, 3], [0, 1, 2, 3, 4, 5, 6, 7]]) {
+        const seat = order[seed % order.length];
+        const steps = shared.drawSteps({ seat, seed, random: true }, order);
+        expect(steps.at(-1).seat).toBe(seat);
+        expect(steps.at(-1).final).toBe(true);
+        expect(steps.at(-1).at).toBeLessThan(2300);
+        expect(steps.at(-1).at + 900 / 3).toBeLessThan(DRAW_SHOW_MS);
+      }
+  });
+
   it("AI players alone start at once; the first company goes first again in round 2, then the marker moves clockwise (E-129)", () => {
     const { rt, clock } = startGame(game, 4, { map: "ring", roundSeconds: "10" }, 3, { seats: seats(4, "ai") });
     const s = rt.state as State;
@@ -473,6 +500,24 @@ describe("a passenger shown on the board (E-129)", () => {
     expect("events" in r && r.events).toEqual([{ name: "show", data: { seat: a, card: s.companies[a].hand[0], species: c.species, from: c.from, to: c.to, fare: c.fare, turn: -90 } }]);
     expect(rt.submit(a, { name: "show", payload: { card: s.port[0], turn: 45 } }, "human").ok).toBe(true);
     refused(rt, a, { name: "show", payload: { card: s.port[0], turn: 45 } }, /Wait a moment/);
+  });
+  it("one card on the board at a time; only the company that flung it takes it back (E-133)", () => {
+    const { rt } = start(game, 2, { map: "pocket" });
+    const s = rt.state as State;
+    const [a, b] = s.order;
+    refused(rt, a, { name: "hide", payload: {} }, /No card of yours/);
+    const r1 = onShow(s, a, { card: s.companies[a].hand[0], turn: 0 }, 1_000_000);
+    const s1 = (r1 as any).state as State;
+    expect(s1.shown).toEqual({ seat: a, card: s.companies[a].hand[0] });
+    expect((seatView(s1, b) as any).shown).toEqual({ seat: a, card: s.companies[a].hand[0] });
+    const r2 = onShow(s1, b, { card: s.companies[b].hand[0], turn: 0 }, 1_000_100);
+    const s2 = (r2 as any).state as State;
+    expect(s2.shown).toEqual({ seat: b, card: s.companies[b].hand[0] });
+    expect("reject" in onHide(s2, a, 1_010_000)).toBe(true);
+    expect((onHide(s2, b, 1_001_000) as any).reject).toMatch(/Wait a moment/);
+    const r3 = onHide(s2, b, 1_010_000) as any;
+    expect(r3.state.shown).toBeNull();
+    expect(r3.events).toEqual([{ name: "hide", data: { seat: b } }]);
   });
 });
 

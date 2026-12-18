@@ -42,6 +42,9 @@ export const GAINS = {
   /** E-129: a company's details open (and close: the same, backwards). */
   swish: 0.22,
   swishBack: 0.22,
+  /** E-133: the light show of a random first pick: a tick per plate lit, a chime on the company drawn. */
+  tick: 0.15,
+  drawn: 0.3,
 };
 export const CUES = Object.keys(GAINS).filter((k) => k !== "voice");
 const buffers = new Map();
@@ -180,6 +183,8 @@ const STAND_IN = {
   // An airport's announcement jingle (E-129): four soft bells up and back down, C E G E.
   chime: (ac, t, out) => [523, 659, 784, 659].forEach((f, i) => ping(ac, out, t + i * 0.26, { freq: f, partials: [1, 2, 3.01], decay: i === 3 ? 1.6 : 0.9, gain: 0.32 })),
   smile: (ac, t, out) => aah(ac, out, t),
+  tick: (ac, t, out) => ping(ac, out, t, { freq: 2200, partials: [1, 1.9], decay: 0.04, gain: 0.2 }),
+  drawn: (ac, t, out) => [784, 988, 1319].forEach((f, i) => ping(ac, out, t + i * 0.07, { freq: f, partials: [1, 2.4], decay: 0.9, gain: 0.25 })),
   drain: (ac, t, out) => drain(ac, out, t),
   pop: (ac, t, out) => (sweep(ac, out, t, 0.09, 900, 260, 0.35, "sine"), noise(ac, out, t, 0.05, { from: 2500, to: 1200, gain: 0.15, q: 2 })),
   swish: (ac, t, out) => noise(ac, out, t, 0.6, { from: 350, to: 3500, gain: 0.35, q: 0.8 }),
