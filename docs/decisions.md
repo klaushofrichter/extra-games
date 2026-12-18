@@ -3332,3 +3332,14 @@ Records are history: an older record is not edited when a newer one changes it. 
   length and their perk words stay whole (E-139 had squeezed the gauge into a column beside them). The board test checks that the grown
   panels keep 6 px from every star and name, plate and platform button in every seat layout (80 px deeper would still
   fit, 100 px not; 120 px longer fits, 160 px not), and a flung card's open area keeps clear of them (x 422–1498).
+- **E-141 · 2026-12-18 · Klaus** — **Nebula Express: one panel box in every facing, the timer at the head of the
+  Spaceport.** Replaces E-140's bigger panels facing east or west. Klaus: "I would like to keep the width independent
+  of orientation, and like the south width better: We want to generate some space for bigger maps. Can we reduce the
+  width to match the south width, make it even higher and have clock and numbers on top of each other, also the title
+  on top?" and, after seeing 850 px, "I think we can reduce the height a bit … for aesthetic reasons". The side panels'
+  box is now 220 × 800 px in every facing (was 220 × 670; 280 × 790 facing east or west in E-140); facing east or west
+  the content turns and lies along it, so the board's open middle keeps its width for bigger maps. With a round timer,
+  the Spaceport shows its title, then a timer tile with the clock above the numbers (passengers left, free lanes) at
+  the head of the passengers: on top facing north or south, first in the row facing east or west. Without a timer the
+  numbers stay under the cards. The board test checks the one box against the plates, the platform's buttons and every
+  star in every seat layout (up to 850 px fits, 870 px not).

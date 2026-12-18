@@ -36,7 +36,7 @@
 @media (prefers-reduced-motion: reduce) { .ne-hl.now, .ne-new, .ne-point circle { animation: none; } }
 
 /* Side panels: a fixed box each; the content turns to the reader (tall facing north or south, wide facing east or west). */
-.ne-panel { position: absolute; top: 115px; width: 220px; height: 850px; z-index: 3; }
+.ne-panel { position: absolute; top: 140px; width: 220px; height: 800px; z-index: 3; }
 /* E-138: as far from the side plates (with their tabs) as the plates are from the edge. */
 .ne-left { left: 136px; }
 .ne-right { left: 1564px; }
@@ -277,15 +277,15 @@ button.ne-ev.ne-again { font: inherit; color: inherit; text-align: left; cursor:
 .ne-gauge.low .seg:not(.off) { fill: #FFB020; filter: drop-shadow(0 0 2px #FFD23F); }
 @keyframes ne-gaugeglow { from { box-shadow: 0 0 0 3px #FFE45C, 0 0 8px 2px rgba(255, 196, 64, .5); } to { box-shadow: 0 0 0 3px #FFE45C, 0 0 24px 9px rgba(255, 196, 64, .95); } }
 @media (prefers-reduced-motion: reduce) { .ne-gauge.low { animation: none; } .ne-swirl { animation: none; } }
-/* Facing east or west the panel lies across the board, 280 px deep (E-140): with a timer, the numbers and the gauge
-   take a row of their own under the cards, side by side, and the cards keep the panel's full length. */
+/* Facing east or west the panel lies across the board: without a timer the numbers take a row under the cards; with
+   one, the timer tile leads the cards (E-141). */
 .ne-inner.wide .ne-deckrow { grid-column: 1 / -1; justify-content: center; gap: 18px; }
 .ne-inner.wide .ne-deckrow .ne-deck { flex: none; }
 .ne-inner.wide:has(.ne-gauge) .ne-card { min-height: 112px; }
 .ne-inner.wide .ne-gauge { width: 72px; height: 72px; }
 .ne-inner.wide .ne-gaugesec { font-size: 20px; }
 
-/* Try-out: the timer tile at the head of the passengers. */
+/* The timer tile at the head of the passengers, the clock above the numbers (Klaus, E-141). */
 .ne-timertile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px 0; border-radius: 12px; background: rgba(31, 26, 61, .06); }
 .ne-inner.wide .ne-timertile { flex: 0 0 118px; padding: 6px 0; }
 .ne-inner.wide .ne-timertile .ne-deck { font-size: 13px; }

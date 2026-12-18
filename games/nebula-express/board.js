@@ -68,9 +68,9 @@ const SVGNS = "http://www.w3.org/2000/svg";
 /** The map is drawn a little smaller than its data about the board's middle, so every star and its name keeps 6 px
  * from the plates and the side panels in every layout and facing (tests/nebula-express-board.test.ts). */
 export const MAP_SCALE = 0.94;
-/** The side panels' box (board.css `.ne-panel`): the same in every facing, 220 wide and 850 high (Klaus): facing east or
+/** The side panels' box (board.css `.ne-panel`): the same in every facing, 220 wide and 800 high (Klaus, E-141): facing east or
  * west the content turns and lies along it. */
-const PANEL = { w: 220, h: 850 };
+const PANEL = { w: 220, h: 800 };
 /** A point on the board (the plates') in the map's own coordinates. */
 const toMap = (p) => ({ x: 960 + (p.x - 960) / MAP_SCALE, y: 540 + (p.y - 540) / MAP_SCALE });
 
@@ -267,7 +267,7 @@ export function mount(root, ctx) {
       .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starLabel(m, c.from))} → ${esc(starLabel(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : `<div class="ne-card empty">—</div>`))
       .join("");
     const deck = `<p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span></p>`, gauge = gaugeHTML();
-    // Try-out: with a timer, the gauge and the numbers lead the passengers, in line with them.
+    // With a timer, the gauge and the numbers lead the passengers, in line with them (Klaus, E-141).
     panelBox($(".ne-right"), wide, gauge
       ? `<h2>Spaceport</h2><div class="ne-cards"><div class="ne-timertile">${gauge}${deck}</div>${cards}</div>`
       : `<h2>Spaceport</h2><div class="ne-cards">${cards}</div><div class="ne-deckrow">${deck}</div>`);
