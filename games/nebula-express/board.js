@@ -24,7 +24,7 @@
 import { esc, playerColor, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
-import { describeEvent, drawSteps, eventStars, logEntries, logItemHTML, recruitText, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starLabel, sunStars, isLastRound, endText, isFinished } from "/games/nebula-express/assets/shared.js";
+import { describeEvent, drawSteps, eventStars, aiThinkShare, logEntries, logItemHTML, recruitText, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starLabel, sunStars, isLastRound, endText, isFinished } from "/games/nebula-express/assets/shared.js";
 import { cue, hum, loadSounds, voice } from "/games/nebula-express/assets/sounds.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 
@@ -106,6 +106,38 @@ export function mount(root, ctx) {
   const idleWaiters = [];
   /** The board is still showing something: a round being played out, or the light show of who goes first. */
   const busy = () => running || queue.length > 0 || drawingNow;
+  // ---------- AI players take 2 to 6 s to choose (Klaus, E-147) ----------
+  // The platform lets an AI player move only once the board has shown everything (whenIdle), and each order locked in
+  // is a new message the board shows: so after the round has opened (and been shown), the board answers only when the
+  // next AI player's time has come. Each AI player of the round gets a time from 2 to 6 s after the round opened (a hash
+  // of the round and the seat: no randomness, the same on every board and in a replay), spread over the span (the k-th
+  // of n somewhere in its k-th n-th); whoever moves first takes the earliest time still open. With a time per round, the times shrink to stay well inside it (at most 40 % of it).
+  // Simulations and tests without a board don't wait at all; a board's check may speed it up (THINK_SCALE_KEY).
+  const THINK_SCALE_KEY = "nebula-express.ai-think-scale";
+  let thinkRound = -1, thinkFrom = 0;
+  const thinkScale = () => {
+    try {
+      const v = Number(localStorage.getItem(THINK_SCALE_KEY));
+      return v > 0 && v <= 1 ? v : 1;
+    } catch {
+      return 1;
+    }
+  };
+  function aiThink() {
+    if (gone || !view || view.phase !== "orders") return undefined;
+    const ais = view.companies.filter((c) => info?.players?.find((p) => p.seat === c.seat)?.kind === "ai");
+    const open = ais.filter((c) => !c.locked);
+    if (!open.length) return undefined;
+    if (thinkRound !== view.round) ((thinkRound = view.round), (thinkFrom = Date.now()));
+    const cap = view.roundMs > 0 ? 0.4 * view.roundMs : Infinity;
+    const lo = Math.min(2000, cap / 3), hi = Math.min(6000, cap);
+    // Spread over the span: the k-th of n AI players somewhere in the k-th n-th of it.
+    const times = ais.map((c) => aiThinkShare(view.round, c.seat)).sort((a, b) => a - b).map((h, k, all) => lo + ((hi - lo) * (k + h)) / all.length);
+    const next = times[ais.length - open.length] * thinkScale();
+    const left = thinkFrom + next - Date.now();
+    return left > 0 ? new Promise((r) => setTimeout(r, left)) : undefined;
+  }
+
   /** Nothing more to show: whoever waits for the board (whenIdle) goes on. */
   const releaseIdle = () => {
     if (!busy()) while (idleWaiters.length) idleWaiters.shift()();
@@ -267,7 +299,6 @@ export function mount(root, ctx) {
         : `<h2>Round ${view.round} of ${view.rounds}</h2>
       ${view.eventsOn === false ? "" : `<div class="ne-ev now" data-ev="now">${evPic(view.event.kind)}<small>Now</small><b>${esc(ev.title)}</b><span>${esc(ev.text)}</span></div>`}
       ${nextCard(nx)}
-      <p class="ne-legend">${view.eventsOn === false ? "" : `<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="now"/></svg>this round's event <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="next"/></svg>next round's `}<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="home"/></svg>a home</p>
       ${view.phase === "ending" ? "" : `<div class="ne-first" style="--c:${color(first)}"><i class="ne-firsticon"></i> <b>${esc(nameOf(first))}</b> goes first${view.round === 2 ? " again" : ""}<span>then clockwise · Fly, Recruit, Build, Refit</span></div>`}
       <div class="ne-log">${logHTML()}</div>
       <div class="ne-caption">${captionText()}</div>`;
@@ -1189,7 +1220,7 @@ export function mount(root, ctx) {
     /** The platform's live sling gestures (a passenger being flung from a phone, E-129). */
     // A phone's event card tapped (E-143): the same card here, marked in the player's colour; else the sling's drags.
     gesture: (seat, data) => (data?.id === "ne-ev:now" || data?.id === "ne-ev:next" ? markEvent(seat, data.id.slice(6)) : slingGesture(seat, data)),
-    whenIdle: () => (busy() ? new Promise((r) => idleWaiters.push(r)) : Promise.resolve()),
+    whenIdle: () => (busy() ? new Promise((r) => idleWaiters.push(r)) : Promise.resolve()).then(aiThink),
     destroy() {
       gone = true;
       clearTimeout(gaugeTimer);

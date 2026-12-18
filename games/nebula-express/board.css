@@ -31,7 +31,8 @@
 .ne-point circle.ring2 { animation-delay: .6s; }
 .ne-point circle.end { stroke-dasharray: 14 9; stroke-width: 8; }
 .ne-point .ne-tripline { stroke: var(--c); stroke-width: 6; stroke-dasharray: 4 14; stroke-linecap: round; opacity: .85; }
-.ne-point text { font: 800 20px system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; fill: #fff; stroke: var(--c); stroke-width: 6px; paint-order: stroke; }
+/* E-147: a player's label in the player's colour with a dark outline (white on a coloured outline was hard to read). */
+.ne-point text { font: 900 21px system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; fill: var(--c); stroke: #1F1A3D; stroke-width: 7px; stroke-linejoin: round; paint-order: stroke; }
 @keyframes ne-ping { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ne-hl.now, .ne-new, .ne-point circle { animation: none; } }
 
@@ -98,7 +99,7 @@
 .ne-coin { transform-box: view-box; transform-origin: 0 0; }
 .ne-coin circle { fill: #FFE45C; stroke: #1F1A3D; stroke-width: 2.5; }
 .ne-coin text { font: 800 15px system-ui, sans-serif; text-anchor: middle; fill: #1F1A3D; }
-.ne-pop { font: 900 30px system-ui, sans-serif; text-anchor: middle; fill: #fff; stroke: var(--c); stroke-width: 7px; paint-order: stroke; }
+.ne-pop { font: 900 30px system-ui, sans-serif; text-anchor: middle; fill: var(--c); stroke: #1F1A3D; stroke-width: 8px; stroke-linejoin: round; paint-order: stroke; }
 .ne-spark { fill: var(--c); stroke: #fff; stroke-width: 2; transform-box: view-box; }
 .ne-beam { stroke: var(--c); stroke-width: 12; stroke-linecap: round; filter: drop-shadow(0 0 8px var(--c)); }
 .ne-beam.lost { stroke-dasharray: 6 8; opacity: .8; }
@@ -185,14 +186,6 @@ body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url(
 .ne-first, .ne-starter p { line-height: 1.22; }
 .ne-log { line-height: 1.2; }
 .ne-deck span { display: block; line-height: 1.25; }
-/* The rings' legend. */
-.ne-legend { margin: 0; font-size: 13px; line-height: 1.2; color: #5A5480; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
-.ne-legend svg { width: 16px; height: 16px; flex: none; }
-.ne-legend circle { fill: none; stroke-width: 3; }
-.ne-legend .now { stroke: #E0B800; }
-.ne-legend .next { stroke: #E0B800; stroke-dasharray: 3 3; }
-.ne-legend .home { stroke: #5A5480; stroke-dasharray: 4 3; }
-.ne-inner.wide .ne-legend { display: none; }
 /* Event cards and passengers' faces take taps. */
 .ne-ev[data-ev], .ne-dock [data-trip], .ne-logface { cursor: pointer; }
 .ne-logface { width: 18px; height: 18px; border-radius: 50%; vertical-align: -0.3em; margin-right: 3px; border: 1.5px solid #1F1A3D; background: #FFF6E0; object-fit: cover; }

@@ -3451,3 +3451,33 @@ Records are history: an older record is not edited when a newer one changes it. 
   plates until the round's end. The plates' Ready and Choosing badges now wait until the board has shown the round
   (`busy()`), so a plate shows either last round's order or this round's choosing, never both. The browser check
   asserts it while the 8-player round animates.
+- **E-147 · 2026-12-18 · Klaus** — **Nebula Express after release 2026.12.18.5.** Klaus: "the text 'this round event'
+  etc is still visible on the status box. I think we wanted to remove it" (he confirmed: the line goes; keeping "a home"
+  was about the ring on the map); "the 'Klaus' texts is hard to read. It is white text with the player color border.
+  Perhaps better use the player color for the text and black as border?"; and "I would like to offer 'extra long' game
+  … of 24 rounds, and a 'Eternity' of 32 rounds." *Implementation (Claude):*
+  - *The legend line* ("this round's event / next round's / a home") is gone from the status box; the rings stay on
+    the map, and how-to-play still explains them.
+  - *Players' labels on the board* (a point's "Klaus: Mirfak", a trip's "from" and "to", the "Taken!" pop) are drawn in
+    the player's colour with a dark outline (#1F1A3D, 7–8 px, round joins, the outline under the letters), a little
+    bolder (900); lemon and the other light colours read on the dark sky and on the clouds alike.
+  - *Game length* adds *Extra long (24 rounds)* and *Eternity (32 rounds)* beside 10, 14 and 18. Checked: the event
+    bag fills to the number of rounds (an event for every round); passengers can't run out since delivered ones travel
+    again (E-144); a game still ends when the last lane is claimed; the AI's horizons are the rounds left (the hub value
+    caps at 10 rounds; module worth grows with the rounds left, so modules come earlier in a long game); the end waits
+    for the board as before (E-137). A test plays Eternity with AI players at 2 (Pocket Cluster) and 8 players (Pinwheel
+    Spiral) to the end (both ran all 32 rounds, the deck still holding passengers) and replays the logs exactly.
+  - *AI players take 2 to 6 s to choose* (Klaus: "AI players should take between 2 and 6 seconds for 'choosing'").
+    The platform has one pause for every AI move (`AI_DELAY_MS`, 0.8 s) and asks that games add no delay in `ai()`; it
+    lets an AI player move only once the table's board has shown everything (whenIdle), and every order locked in is a
+    message the board shows. So the board paces them, as Copper Pipes' thinking time does (E-104): once a round's orders
+    are open and shown, it answers only when the next AI player's time has come. The times run from 2 to 6 s after
+    the board opened the round, spread over the span (the k-th of n AI players somewhere in the k-th n-th, by a hash of
+    the round and the seat: no randomness, the same on every board and in a replay); whoever moves first takes the
+    earliest time still open. With a time per round they shrink to at most 40 % of it (from a third of that), so
+    every AI player is in well before the time runs out. The rules and the agent are unchanged and deterministic;
+    simulations and tests run without a board and don't wait. While the board waits after an AI player's order, the
+    platform's clock waits too (D-396, as for any AI move the board still shows), so a timed round loses nothing. The
+    browser check measures the two AI players of its first round (in after 2–6 s, one after the other), then speeds the
+    board's waits up twenty-fold for the rest (a per-board setting in the browser's storage,
+    `nebula-express.ai-think-scale`, only for checks).

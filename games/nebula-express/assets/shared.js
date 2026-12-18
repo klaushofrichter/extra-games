@@ -299,3 +299,11 @@ export function recruitText(st, { verb = ["recruited", "sent back"] } = {}) {
   const n = (st.took?.length ?? 0) + (st.blind ?? 0);
   return [n || !st.back ? `${verb[0]} ${n}` : "", st.back ? `${verb[1]} ${st.back}` : ""].filter(Boolean).join(", ");
 }
+
+/** An AI player's share of the 2–6 s it takes to choose in a round (E-147): a hash of the round and the seat, 0…1. */
+export function aiThinkShare(round, seat) {
+  let h = (Math.imul(round + 1, 0x9e3779b1) ^ Math.imul(seat + 7, 0x85ebca6b)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}

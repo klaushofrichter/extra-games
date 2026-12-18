@@ -17,7 +17,7 @@ Run a little passenger line in a friendly galaxy: claim space lanes, pick up ali
 Some parts of the game are game settings, chosen in the window that chooses the game; this page describes all of them. A part marked *if enabled in the game settings* may not be in the game you are playing.
 
 - **Star map**: *Suited to the players* (Pocket Cluster for 2 or 3, Donut Ring for 4 to 6, Pinwheel Spiral for 7 or 8), or one of the three maps.
-- **Game length**: 10, 14 or 18 rounds.
+- **Game length**: 10, 14 or 18 rounds, Extra long (24) or Eternity (32). A game also ends when the last lane is claimed.
 - **Time per round**: no limit, or 7 to 120 seconds.
 - **Space events (one each round, announced a round ahead)**.
 - **Ship modules**.
