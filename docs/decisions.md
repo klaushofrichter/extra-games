@@ -3520,3 +3520,8 @@ Records are history: an older record is not edited when a newer one changes it. 
   candidates (a twinkle arpeggio, a ta-da, a whee-ding), the whee-ding: a short rising slide-whistle (C5 to G6 in 0.32 s)
   into a bright double ding (G6, then C7) with six soft sparkles, about a second, with no voices. It stays synthesised
   (`whee` in assets/sounds.js), at the same gain as before.
+- **E-151 · 2026-12-18 · Klaus** — **Copper Pipes: a tap on the fitting on the phone's map turns it.** Klaus: the picked
+  fitting turns with a tap on the tray below the map, and he wants the same tap on the fitting where the close-up map
+  shows it (on the cell your front faces). Now a tap on the held fitting, or its cell, turns it a sixth, as the tray
+  does; every tap there turns it (a quick double tap turns it twice and doesn't switch the view). A double tap elsewhere
+  on the map still switches to the whole board (E-103). The browser check taps it twice and checks both turns.
