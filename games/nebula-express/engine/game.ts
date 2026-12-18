@@ -930,6 +930,12 @@ export function playerView(s: State, seat: number) {
     s.phase === "orders"
       ? g.lanes.flatMap(([a, b], id) => (s.owner[id] < 0 && (fc.served[a] || fc.served[b]) && !(s.event.kind === "comet" && s.event.lane === id && !c.modules.includes("shield")) ? [{ id, cost: laneCostOf(s, c, id) }] : []))
       : [];
+  // Free lanes that don't touch the network yet (Klaus, E-142): a second lane may hang on the first one claimed in the
+  // same Build, so the phone offers these once a picked lane reaches them.
+  const chainable =
+    s.phase === "orders"
+      ? g.lanes.flatMap(([a, b], id) => (s.owner[id] < 0 && !fc.served[a] && !fc.served[b] && !(s.event.kind === "comet" && s.event.lane === id && !c.modules.includes("shield")) ? [{ id, cost: laneCostOf(s, c, id) }] : []))
+      : [];
   return {
     ...pub,
     port,
@@ -937,6 +943,7 @@ export function playerView(s: State, seat: number) {
     hand,
     served,
     buildable,
+    chainable,
     capacity: capacityOf(s, c),
     handLimit: handLimitOf(c),
     recruitTake: recruitTakeOf(s, c),
