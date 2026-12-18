@@ -182,7 +182,8 @@ const STAND_IN = {
   festival: (ac, t, out) => (sweep(ac, out, t, 0.35, 440, 660, 0.25, "square"), [0, 0.1, 0.2].forEach((d) => ping(ac, out, t + 0.3 + d, { freq: 1800 + d * 2000, decay: 0.2, gain: 0.15 }))),
   launch: (ac, t, out) => (sweep(ac, out, t, 0.6, 180, 900, 0.25, "sawtooth"), noise(ac, out, t, 0.6, { from: 400, to: 3000, gain: 0.2 })),
   dock: (ac, t, out) => (ping(ac, out, t, { freq: 1047, decay: 0.4, gain: 0.3 }), ping(ac, out, t + 0.14, { freq: 1568, decay: 0.6, gain: 0.3 })),
-  build: (ac, t, out) => (sweep(ac, out, t, 0.35, 300, 1200, 0.2, "triangle"), ping(ac, out, t + 0.3, { freq: 880, decay: 0.3, gain: 0.2 })),
+  // A lane being built (Klaus, E-138): a low rumble, not a laser: a deep falling hum over low filtered noise, 0.9 s.
+  build: (ac, t, out) => (sweep(ac, out, t, 0.9, 70, 42, 0.45, "sawtooth"), sweep(ac, out, t, 0.9, 55, 38, 0.4, "sine"), noise(ac, out, t, 0.9, { from: 220, to: 90, gain: 0.5, q: 0.8 })),
   reveal: (ac, t, out) => (noise(ac, out, t, 0.18, { from: 1500, to: 5000, gain: 0.2 }), [523, 659, 784].forEach((f) => ping(ac, out, t + 0.12, { freq: f, decay: 0.5, gain: 0.12 }))),
   bell: (ac, t, out) => ping(ac, out, t, { freq: 660, partials: [1, 2.01, 3.4], decay: 0.9, gain: 0.3 }),
   toll: (ac, t, out) => (ping(ac, out, t, { freq: 2600, decay: 0.12, gain: 0.2 }), ping(ac, out, t + 0.06, { freq: 3400, decay: 0.2, gain: 0.15 })),

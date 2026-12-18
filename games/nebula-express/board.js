@@ -21,7 +21,7 @@
 // popped with a tap; a double tap on a plate opens that company's details in the middle of the board.
 // E-133: a random first pick runs a light show round the plates (as Copper Pipes'); a flung passenger is the whole card,
 // one at a time (the last one puffs away), and its flinger can take it back from the phone (intent hide).
-import { esc, playerColor, seatPlates, useStyles } from "/shared/board-kit.js";
+import { esc, playerColor, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
 import { describeEvent, drawSteps, eventStars, logEntries, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ID, SPECIES_INFO, starLabel } from "/games/nebula-express/assets/shared.js";
@@ -48,7 +48,11 @@ const DETAILS_MS = 900;
  */
 const SHOWN = { w: 320, h: 460, near: 70, side: 320, area: { x0: 400, x1: 1520, y0: 180, y1: 900 } };
 /** The Donut Ring's outer swirl in its background picture: a disc about the middle (E-127), turned on its own. */
-const SWIRL = { ring: 262 };
+/**
+ * The part of a map's sky that turns slowly (E-127; the Pinwheel Spiral's galaxy too, Klaus, E-138): its centre and
+ * radius on the picture; `soft`: its edge fades out (the spiral's arms end in open sky), else a hard edge (the donut).
+ */
+const SWIRL = { ring: { x: 960, y: 540, r: 262 }, spiral: { x: 960, y: 534, r: 450, soft: true } };
 const LANE_MS = 380;
 const KIND_FILE = { blue: "star-ice", yellow: "star-sun", red: "star-ember", green: "star-garden" };
 const TINT_FILE = { "#FF7AC6": "pink", "#FFE45C": "lemon", "#5FE3C0": "mint", "#FF9F43": "tangerine", "#4FC3FF": "cyan", "#B79CFF": "lavender" };
@@ -67,7 +71,9 @@ export function mount(root, ctx) {
     <svg class="ne-svg" viewBox="0 0 1920 1080" aria-hidden="true">
       <defs><radialGradient id="ne-donut"><stop offset=".42" stop-color="#1a1240"/><stop offset=".5" stop-color="#FF7AC6"/><stop offset=".75" stop-color="#FFE45C"/><stop offset="1" stop-color="#FF7AC6" stop-opacity="0"/></radialGradient>
       <radialGradient id="ne-core"><stop offset="0" stop-color="#FFF6E0"/><stop offset=".5" stop-color="#FFE45C" stop-opacity=".6"/><stop offset="1" stop-color="#FFE45C" stop-opacity="0"/></radialGradient>
-      <clipPath id="ne-swirlclip"><circle cx="960" cy="540" r="${SWIRL.ring}"/></clipPath></defs>
+      <clipPath id="ne-swirlclip"><circle cx="${SWIRL.ring.x}" cy="${SWIRL.ring.y}" r="${SWIRL.ring.r}"/></clipPath>
+      <radialGradient id="ne-swirlfade"><stop offset=".72" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <mask id="ne-swirlmask" maskUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080"><circle cx="${SWIRL.spiral.x}" cy="${SWIRL.spiral.y}" r="${SWIRL.spiral.r}" fill="url(#ne-swirlfade)"/></mask></defs>
       <g class="ne-backdrop"></g>
       <g class="ne-world" transform="translate(960 540) scale(${MAP_SCALE}) translate(-960 -540)"><g class="ne-bg"></g><g class="ne-fx-under"></g><g class="ne-lanes"></g><g class="ne-stars"></g><g class="ne-names"></g><g class="ne-anim"></g><g class="ne-fx"></g></g>
     </svg>
@@ -113,7 +119,8 @@ export function mount(root, ctx) {
     const bg = want(`bg-${view.map}.webp`);
     let back = bg ? `<image href="${bg}" x="0" y="0" width="1920" height="1080" preserveAspectRatio="xMidYMid slice"/>` : "";
     back += `<rect class="ne-veil" x="0" y="0" width="1920" height="1080"/>`;
-    if (bg && SWIRL[view.map]) back += `<g class="ne-swirl"><image href="${bg}" x="0" y="0" width="1920" height="1080" preserveAspectRatio="xMidYMid slice" clip-path="url(#ne-swirlclip)"/></g>`;
+    const sw = SWIRL[view.map];
+    if (bg && sw) back += `<g class="ne-swirl" style="transform-origin:${sw.x}px ${sw.y}px"><image href="${bg}" x="0" y="0" width="1920" height="1080" preserveAspectRatio="xMidYMid slice" ${sw.soft ? `mask="url(#ne-swirlmask)"` : `clip-path="url(#ne-swirlclip)"`}/></g>`;
     $(".ne-backdrop").innerHTML = back;
     let s = "";
     for (const c of m.clusters) {
@@ -253,9 +260,9 @@ export function mount(root, ctx) {
           ${info.boardControl ? `<button type="button" class="ne-start">Start</button>` : `<p>The table starts the game.</p>`}
           <p class="ne-small">It goes first in round 2 too; then the marker moves one seat clockwise every round.</p></div>`
         : `<h2>Round ${view.round} of ${view.rounds}</h2>
-      <div class="ne-ev now" data-ev="now">${evPic(view.event.kind)}<small>Now</small><b>${esc(ev.title)}</b><span>${esc(ev.text)}</span></div>
+      ${view.eventsOn === false ? "" : `<div class="ne-ev now" data-ev="now">${evPic(view.event.kind)}<small>Now</small><b>${esc(ev.title)}</b><span>${esc(ev.text)}</span></div>`}
       ${nextCard(nx)}
-      <p class="ne-legend"><svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="now"/></svg>this round's event <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="next"/></svg>next round's <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="home"/></svg>a home</p>
+      <p class="ne-legend">${view.eventsOn === false ? "" : `<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="now"/></svg>this round's event <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="next"/></svg>next round's `}<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8" class="home"/></svg>a home</p>
       <div class="ne-first" style="--c:${color(first)}"><i class="ne-firsticon"></i> <b>${esc(nameOf(first))}</b> goes first${view.round === 2 ? " again" : ""}<span>then clockwise · Fly, Recruit, Build, Refit</span></div>
       <div class="ne-log">${logHTML()}</div>
       <div class="ne-caption">${captionText()}</div>`;
@@ -263,7 +270,48 @@ export function mount(root, ctx) {
     const cards = view.port
       .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starLabel(m, c.from))} → ${esc(starLabel(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : `<div class="ne-card empty">—</div>`))
       .join("");
-    panelBox($(".ne-right"), wide, `<h2>Spaceport</h2><div class="ne-cards">${cards}</div><p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span></p>`);
+    panelBox($(".ne-right"), wide, `<h2>Spaceport</h2><div class="ne-cards">${cards}</div><div class="ne-deckrow"><p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span></p>${gaugeHTML()}</div>`);
+    tickGauge();
+  }
+
+  // ---------- the end waits for the board (Klaus, E-137) ----------
+  let endFired = false;
+  /** When the last round has been shown, the board tells the rules (the timer "over", fired early): then the final score. */
+  function endWhenShown() {
+    if (gone || endFired || view?.phase !== "ending" || running || queue.length || !info?.boardControl) return;
+    endFired = true;
+    ctx.skipTimer?.("over");
+  }
+
+  // ---------- the round's timer (Klaus, E-138): a ring of segments that empty as time runs out ----------
+  const GAUGE_SEGS = 24;
+  /** The gauge while a round runs with a time limit: 24 segments on 300°, the seconds in the middle. */
+  function gaugeHTML() {
+    if (!(view.roundMs > 0) || view.phase !== "orders") return "";
+    const segs = [];
+    for (let i = 0; i < GAUGE_SEGS; i++) {
+      // Clockwise from the lower left (−150°) to the lower right (+150°); the first to go out are at the end.
+      const a0 = ((-150 + (i * 300) / GAUGE_SEGS + 1.6) * Math.PI) / 180, a1 = ((-150 + ((i + 1) * 300) / GAUGE_SEGS - 1.6) * Math.PI) / 180;
+      const p = (r, a) => `${(50 + r * Math.sin(a)).toFixed(2)},${(50 - r * Math.cos(a)).toFixed(2)}`;
+      segs.push(`<path class="seg" data-i="${i}" d="M${p(46, a0)} A46,46 0 0 1 ${p(46, a1)} L${p(37, a1)} A37,37 0 0 0 ${p(37, a0)}Z"/>`);
+    }
+    return `<div class="ne-gauge"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="33"/>${segs.join("")}</svg><b class="ne-gaugesec"></b></div>`;
+  }
+  let gaugeTimer = 0, bellRound = -1;
+  /** Fill the gauge from the round's timer; a glowing frame from 20 % left, a bell once at 10 % (Klaus, E-138). */
+  function tickGauge() {
+    clearTimeout(gaugeTimer);
+    const g = box.querySelector(".ne-gauge");
+    if (!g || gone) return;
+    const left = remainingMs(info, "round");
+    if (left === null) return;
+    const share = Math.max(0, Math.min(1, left / view.roundMs));
+    const on = Math.ceil(share * GAUGE_SEGS);
+    for (const seg of g.querySelectorAll(".seg")) seg.classList.toggle("off", Number(seg.dataset.i) >= on);
+    g.querySelector(".ne-gaugesec").textContent = String(Math.ceil(left / 1000));
+    g.classList.toggle("low", share <= 0.2 && left > 0);
+    if (share <= 0.1 && left > 0 && bellRound !== view.round) ((bellRound = view.round), cue(info, "bell"));
+    if (left > 0) gaugeTimer = setTimeout(tickGauge, 250);
   }
 
   /**
@@ -274,6 +322,8 @@ export function mount(root, ctx) {
     if (view.phase === "over" && winShown) return `<button type="button" class="ne-ev next ne-end ne-again" data-showwin><small>The game is over</small><b>Show again</b><span>the winner's announcement</span></button>`;
     if (view.phase === "over" || view.round >= view.rounds)
       return `<div class="ne-ev next ne-end"><small>${view.phase === "over" ? "The game is over" : "After this round"}</small><b>End of game</b><span>+1 Smile per 3¢ and per cluster served, −1 per passenger left. Most Smiles wins.</span></div>`;
+    // Without space events (Klaus, E-137) only the end's card shows, in the last round.
+    if (view.eventsOn === false) return "";
     return `<div class="ne-ev next" data-ev="next">${evPic(view.next.kind)}<small>Next round</small><b>${esc(nx.title)}</b><span>${esc(nx.text)}</span></div>`;
   }
 
@@ -474,7 +524,12 @@ export function mount(root, ctx) {
     now = `<span style="--c:${color(step.seat)}">${esc(nameOf(step.seat))} builds ${lanes.map(([id]) => `${esc(m.stars[m.lanes[id][0]].n)}–${esc(m.stars[m.lanes[id][1]].n)}`).join(", ")}</span>`;
     renderPanels();
     for (const [id, won] of lanes) {
-      const [a, b] = m.lanes[id];
+      // From the star the company already serves (Klaus, E-138): its home or an end of a lane it had before this one.
+      const home = view.companies.find((c) => c.seat === step.seat)?.home;
+      const served = new Set([home]);
+      view.owner.forEach((o, l) => o === step.seat && l !== id && !pending.has(l) && (served.add(m.lanes[l][0]), served.add(m.lanes[l][1])));
+      let [a, b] = m.lanes[id];
+      if (served.has(b) && !served.has(a)) [a, b] = [b, a];
       const A = m.stars[a], B = m.stars[b];
       const beam = el("line", { class: `ne-beam${won ? "" : " lost"}`, x1: A.x, y1: A.y, x2: B.x, y2: B.y });
       beam.style.setProperty("--c", color(step.seat));
@@ -567,6 +622,7 @@ export function mount(root, ctx) {
     running = false;
     pending.clear();
     render();
+    endWhenShown();
     if (!drawingNow) while (idleWaiters.length) idleWaiters.shift()();
   }
 
@@ -1051,12 +1107,14 @@ export function mount(root, ctx) {
       // Taken back while this board missed the event: it goes too.
       if (shown && !v.shown) puff();
       if (queue.length) pump();
+      else endWhenShown();
     },
     /** The platform's live sling gestures (a passenger being flung from a phone, E-129). */
     gesture: (seat, data) => sling.gesture(seat, data),
     whenIdle: () => (running || queue.length || drawingNow ? new Promise((r) => idleWaiters.push(r)) : Promise.resolve()),
     destroy() {
       gone = true;
+      clearTimeout(gaugeTimer);
       sling.destroy();
       while (idleWaiters.length) idleWaiters.shift()();
       root.innerHTML = "";

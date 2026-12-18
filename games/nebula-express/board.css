@@ -37,8 +37,9 @@
 
 /* Side panels: a fixed box each; the content turns to the reader (tall facing north or south, wide facing east or west). */
 .ne-panel { position: absolute; top: 205px; width: 220px; height: 670px; z-index: 3; }
-.ne-left { left: 158px; }
-.ne-right { left: 1542px; }
+/* E-138: as far from the side plates (with their tabs) as the plates are from the edge. */
+.ne-left { left: 136px; }
+.ne-right { left: 1564px; }
 .ne-inner { position: absolute; left: 50%; top: 50%; box-sizing: border-box; padding: 14px; border-radius: 22px; background: rgba(255, 246, 224, .95); border: 4px solid #1F1A3D; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
 .ne-inner h2 { margin: 0; font: 800 24px system-ui, sans-serif; text-align: center; }
 .ne-inner small { display: block; font: 800 13px system-ui, sans-serif; text-transform: uppercase; color: #5A5480; letter-spacing: .04em; }
@@ -263,3 +264,17 @@ button.ne-ev.ne-again { font: inherit; color: inherit; text-align: left; cursor:
 .ne-winrest { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; font-size: 19px; }
 .ne-winrest li { border-left: 6px solid var(--c); padding-left: 6px; }
 .ne-winhint { margin: 0; font-size: 13px; color: #8A84B0; }
+/* E-138: the round's timer under the Spaceport's numbers: a glowing ring of segments that go out as time runs out. */
+.ne-deckrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ne-deckrow .ne-deck { flex: 1; }
+.ne-gauge { position: relative; width: 92px; height: 92px; flex: none; border-radius: 50%; background: radial-gradient(circle, #123a7a 0 55%, #0b1f4a 72%); box-shadow: 0 0 0 3px #1F1A3D; }
+.ne-gauge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ne-gauge .ring { fill: none; stroke: #4FF0FF; stroke-width: 1.6; filter: drop-shadow(0 0 2px #4FF0FF); }
+.ne-gauge .seg { fill: #3AA8F0; filter: drop-shadow(0 0 1.5px #7FD8FF); transition: fill .3s, opacity .3s; }
+.ne-gauge .seg.off { fill: #1B3A66; opacity: .55; filter: none; }
+.ne-gaugesec { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 900 26px system-ui, sans-serif; color: #E8FBFF; text-shadow: 0 0 6px #4FC3FF; }
+.ne-gauge.low { box-shadow: 0 0 0 3px #FFE45C, 0 0 18px 6px rgba(255, 196, 64, .85); animation: ne-gaugeglow .8s ease-in-out infinite alternate; }
+.ne-gauge.low .seg:not(.off) { fill: #FFB020; filter: drop-shadow(0 0 2px #FFD23F); }
+@keyframes ne-gaugeglow { from { box-shadow: 0 0 0 3px #FFE45C, 0 0 8px 2px rgba(255, 196, 64, .5); } to { box-shadow: 0 0 0 3px #FFE45C, 0 0 24px 9px rgba(255, 196, 64, .95); } }
+@media (prefers-reduced-motion: reduce) { .ne-gauge.low { animation: none; } .ne-swirl { animation: none; } }
+.ne-inner.wide .ne-deckrow { grid-column: 1 / -1; }

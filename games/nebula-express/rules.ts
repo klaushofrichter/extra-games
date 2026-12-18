@@ -6,7 +6,7 @@
 import { count, defineGame, leastAward, list, mostAward, type GameAward, type StepInfo } from "@game-table/sdk";
 import { decide, quickOrder, type AiOptions } from "./ai/agent.ts";
 import { graphOf, SPECIES } from "./engine/core.ts";
-import { clustersServed, onLock, onPoint, onRoundTimer, onShow, onHide, onSelect, onStarterTimer, onUnlock, publicView, seatView, setup, startIfAllAi, type SeatView, type State } from "./engine/game.ts";
+import { clustersServed, onEndingTimer, onLock, onPoint, onRoundTimer, onShow, onHide, onSelect, onStarterTimer, onUnlock, publicView, seatView, setup, startIfAllAi, type SeatView, type State } from "./engine/game.ts";
 
 const nameOf = (s: State, seat: number) => s.companies[seat]?.name ?? `Seat ${seat}`;
 
@@ -71,6 +71,7 @@ export default defineGame<State>({
 
   onTimer(state, id, ctx) {
     if (id === "round") return onRoundTimer(state, ctx);
+    if (id === "over") return onEndingTimer(state);
     if (id === "start" || id === "go" || /^pick\d+$/.test(id)) return onStarterTimer(state, id, ctx);
     return { state };
   },
@@ -126,6 +127,7 @@ export default defineGame<State>({
     const say = (text: string) => ({ text });
     if (step.kind === "timer") {
       if (step.timer === "round") return say("The time ran out: the orders are revealed");
+      if (step.timer === "over") return say("The last round has been shown: the final score");
       if (step.timer === "start") return say(`${nameOf(step.after, step.after.firstBeacon)} goes first`);
       if (step.timer?.startsWith("pick")) return say(step.after.starter.pick === null ? "Back to a random pick" : `${nameOf(step.after, step.after.starter.pick)} picked to go first`);
       return null;

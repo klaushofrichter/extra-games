@@ -518,6 +518,18 @@ def main():
             board.wait_for_selector(".ne-badge.mover")
             assert board.locator(".ne-badge.mover").count() == 1 and board.locator(".kit-plate", has_text="Klaus").locator(".ne-badge.mover").count() == 1
             keep(board, "r5-first-mover")
+            # E-138: the plates 40 % nearer the edge; the panels as near to the side plates (tabs and all).
+            gaps = board.evaluate("""() => {
+                const r = (e) => e.getBoundingClientRect();
+                const k = 1920 / r(document.querySelector('.ne-root')).width;
+                const west = [...document.querySelectorAll('.ne-root .kit-plates > .kit-plate')].find((p) => r(p).height > r(p).width);
+                if (!west) return null;
+                const right = Math.max(r(west).right, ...[...west.querySelectorAll('.ne-badge')].map((b) => r(b).right));
+                const panel = r(document.querySelector('.ne-left .ne-inner'));
+                return { edge: (r(west).left - r(document.querySelector('.ne-root')).left) * k, panel: (panel.left - right) * k };
+            }""")
+            print("gaps", gaps)
+            assert gaps and abs(gaps["edge"] - gaps["panel"]) <= 4 and gaps["edge"] <= 16, f"plate and panel gaps: {gaps}"
             board.wait_for_selector(".ne-root .kit-plate")
             time.sleep(0.6)
 
@@ -768,6 +780,13 @@ def main():
             # Play to the end; on the way, a passenger with several routes steps through them (E-126).
             routes_seen = False
             r5 = {"last": False, "log": False, "end": False}
+            # E-137: the phones hold the results while the board shows the last round. Watch when each shows what.
+            k.evaluate("""() => new MutationObserver(() => {
+                const t = document.querySelector('.ned-main')?.textContent ?? '';
+                if (t.includes('The last round') && !window.__ending) window.__ending = Date.now();
+                if (document.querySelector('.ned-main .ned-big') && /\\bwins?\\b/.test(document.querySelector('.ned-main .ned-big').textContent) && !window.__result) window.__result = Date.now();
+            }).observe(document.body, { subtree: true, childList: true, characterData: true })""")
+            board.evaluate("() => new MutationObserver(() => { if (document.querySelector('.ne-win') && !window.__win) window.__win = Date.now(); }).observe(document.body, { subtree: true, childList: true })")
             for _ in range(400):
                 over = board.locator("#stats-button:not([hidden])").count() or board.locator(".ne-badge.win").count()
                 if over:
@@ -805,6 +824,10 @@ def main():
             board.wait_for_selector(".ne-win", timeout=3000)
             board.locator(".ne-win").click()
             assert r5["end"], "the End of game card in the last round"
+            ending, result, win = k.evaluate("window.__ending"), k.evaluate("window.__result"), board.evaluate("window.__win")
+            print("ending, results, announcement (ms):", ending, result, win)
+            assert ending and result and win and ending < result, "the phones waited for the board's last round (E-137)"
+            assert abs(result - win) < 2500, "the phones' results come with the board's announcement (E-137)"
             print("round 5 checks:", r5)
             keep(board, "board-end")
             keep(k, "phone-end")
@@ -845,7 +868,7 @@ def eight():
             d = t8.phone(browser, "Klaus", 320, 568)
             for _ in range(7):
                 t8.a("POST", "/ai", {})
-            t8.start_game(board, "nebula-express", [d], {"length": "long", "map": "spiral"})  # long: rounds enough for the routes
+            t8.start_game(board, "nebula-express", [d], {"length": "long", "map": "spiral", "roundSeconds": "60"})  # long: rounds enough for the routes; a timer for the gauge (E-138)
             board.wait_for_selector(".ne-start")
             board.locator(".ne-start").click()  # Random: the table draws who goes first
             # The light show (E-133): the plates light up in turn, slowing down; the phones wait until it ends on the pick.
@@ -869,6 +892,13 @@ def eight():
                 if SHOTS:
                     shutil.copy(os.path.join(OUT, f"nebula-express-8-{name}.png"), os.path.join(SHOTS, f"{PREFIX}8-{name}.png"))
             shot8("board-start")
+            # E-138: the round's timer on the Spaceport side; a glowing frame from 20 % left (Klaus waits for it).
+            board.wait_for_selector(".ne-right .ne-gauge .seg")
+            assert board.locator(".ne-gauge .seg").count() == 24
+            shot8("r6-gauge")
+            board.wait_for_selector(".ne-gauge.low", timeout=70000)
+            assert board.locator(".ne-gauge .seg.off").count() >= 18, "the segments go out"
+            shot8("r6-gauge-low")
             play_round(d)
             wait(lambda: board.locator(".ne-liner, .ne-beam").count() >= 1, 60, "a beam or liner at eight players")
             shot8("board-anim")

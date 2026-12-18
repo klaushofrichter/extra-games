@@ -101,7 +101,7 @@ export interface State {
   round: number;
   /** starter: the table chooses who goes first (E-128, as Copper Pipes' E-098); then the rounds' orders */
   /** drawing (E-133): a random pick is shown on the board (Copper Pipes' light show) before round 1 opens */
-  phase: "starter" | "drawing" | "orders" | "over";
+  phase: "starter" | "drawing" | "orders" | "ending" | "over";
   /** who goes first, while the table chooses: a player picked on the board, or null for a random draw at Start */
   starter: { pick: number | null };
   /** who went first and how (E-133): the board's light show plays it from `seed`; null before Start */
@@ -696,9 +696,11 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
   const noPassengers = !s.deck.length && s.port.every((p) => p === null) && Object.values(s.companies).every((c) => !c.hand.length);
   if (s.round >= s.rounds || allClaimed || noPassengers) {
     s.ending = s.round >= s.rounds ? "rounds" : allClaimed ? "lanes" : "passengers";
-    finalScore(s);
-    s.phase = "over";
-    events.push({ name: "final", data: { winners: s.winners, ending: s.ending } });
+    // The end waits for the board (Klaus, E-137): while it shows the last round the game is "ending"; when it is done it
+    // fires the timer "over" early (skipTimers), and the final score, the phones' results and the board's announcement
+    // come together. ENDING_MS is only the longest wait, for a table whose board has gone.
+    s.phase = "ending";
+    ctx.setTimer?.("over", ENDING_MS);
     return { state: s, events };
   }
   // The next round's orders open at once (continuity of play): the phones choose while the board shows this round.
@@ -851,6 +853,17 @@ export function onHide(s: State, seat: number, now: number): Result {
   return { state: n, events: [{ name: "hide", data: { seat } }] };
 }
 
+/** The longest the end waits for the board to show the last round (E-137). */
+export const ENDING_MS = 45_000;
+/** The board has shown the last round (or the wait is over): the final score, and the game is over (E-137). */
+export function onEndingTimer(s: State): Result {
+  if (s.phase !== "ending") return { state: s };
+  const n = clone(s);
+  finalScore(n);
+  n.phase = "over";
+  return { state: n, events: [{ name: "final", data: { winners: n.winners, ending: n.ending } }] };
+}
+
 export function onRoundTimer(s: State, ctx: Ctx): Result {
   if (s.phase !== "orders") return { state: s };
   const timedOut = s.order.filter((x) => !s.locked[x]);
@@ -868,6 +881,7 @@ export function publicView(s: State) {
     phase: s.phase,
     toll: s.toll,
     modulesOn: s.modulesOn,
+    eventsOn: s.eventsOn,
     roundMs: s.roundMs,
     order: s.order,
     beacon: s.order[s.beacon],
