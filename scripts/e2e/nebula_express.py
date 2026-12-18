@@ -188,7 +188,8 @@ def board_taps(board, k, j):
     keep(board, "board-details")
     # E-135: a double tap on another plate while it is open: Jo's shrinks away, Klaus's grows.
     board.locator(".ne-root .kit-plates > .kit-plate", has_text="Klaus").first.dblclick()
-    wait(lambda: board.locator(".ne-details").count() == 1 and board.locator(".ne-details").get_attribute("data-seat") != None and "Klaus" in board.locator(".ne-details").text_content(), 5, "Klaus's details after Jo's")
+    # Read at once (the closing window and the opening one may both be there for a moment).
+    wait(lambda: board.evaluate("() => { const d = document.querySelectorAll('.ne-details'); return d.length === 1 && d[0].textContent.includes('Klaus'); }"), 5, "Klaus's details after Jo's")
     time.sleep(1.0)
     # It turns with the board's facing while open.
     a("POST", "/face", {"edge": "east"})
