@@ -46,7 +46,7 @@ const DETAILS_MS = 900;
  * a little toward the flinger (`near`), moved sideways by the fling's direction (up to `side` px), and kept inside the
  * open area between the side panels and the plates (`area`).
  */
-const SHOWN = { w: 320, h: 460, near: 70, side: 320, area: { x0: 400, x1: 1520, y0: 180, y1: 900 } };
+const SHOWN = { w: 320, h: 460, near: 70, side: 320, area: { x0: 422, x1: 1498, y0: 180, y1: 900 } };
 /** The Donut Ring's outer swirl in its background picture: a disc about the middle (E-127), turned on its own. */
 /**
  * The part of a map's sky that turns slowly (E-127; the Pinwheel Spiral's galaxy too, Klaus, E-138): its centre and
@@ -68,6 +68,9 @@ const SVGNS = "http://www.w3.org/2000/svg";
 /** The map is drawn a little smaller than its data about the board's middle, so every star and its name keeps 6 px
  * from the plates and the side panels in every layout and facing (tests/nebula-express-board.test.ts). */
 export const MAP_SCALE = 0.94;
+/** Facing east or west the side panels lie across the board, only a panel's width deep: they grow this much toward the
+ * map, so the Spaceport's passenger cards fit (Klaus, E-140); the board test keeps the stars clear of them. */
+export const WIDE_GROW = 60;
 /** A point on the board (the plates') in the map's own coordinates. */
 const toMap = (p) => ({ x: 960 + (p.x - 960) / MAP_SCALE, y: 540 + (p.y - 540) / MAP_SCALE });
 
@@ -207,8 +210,10 @@ export function mount(root, ctx) {
   function panelBox(el, wide, html) {
     const inner = el.querySelector(".ne-inner");
     inner.style.width = `${wide ? 670 : 220}px`;
-    inner.style.height = `${wide ? 220 : 670}px`;
-    inner.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+    inner.style.height = `${wide ? 220 + WIDE_GROW : 670}px`;
+    // Grown toward the map only, so the gap to the side plates stays as it is.
+    const shift = wide ? (el.classList.contains("ne-left") ? 1 : -1) * (WIDE_GROW / 2) : 0;
+    inner.style.transform = `translate(${shift}px, 0) translate(-50%, -50%) rotate(${rot}deg)`;
     inner.classList.toggle("wide", wide);
     // Unchanged: the same as written last (the log's scrolling adds to what the browser gives back), or as it stands
     // (the timer's gauge, filled since).

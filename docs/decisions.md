@@ -3322,3 +3322,10 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Tidied:* dead phone styles (`.ned-tagdot`, `.ned-last summary`), split CSS rules merged, the levels study's pairs
     in one constant. *Left as they are:* the `$` stand-in after the board is gone, the details' open and close timing,
     the browser check's retries.
+- **E-140 · 2026-12-18 · Klaus** — **Nebula Express: wider side panels facing east or west.** Klaus: "If the space
+  port or status box need more width when in east or west orientation, we can give a bit more room, so that the
+  passenger boxes fit." Facing east or west the side panels lie across the board, only a panel's width (220 px) deep.
+  They now grow 60 px toward the map (`WIDE_GROW` in board.js), so their gap to the side plates stays as it is; the
+  Spaceport's passenger cards and the status box's event cards get 60 px more. The board test checks that the grown
+  panels keep 6 px from every star and name, plate and platform button in every seat layout (80 px would still fit,
+  100 px would not), and a flung card's open area keeps clear of them (x 422–1498).
