@@ -3509,3 +3509,9 @@ Records are history: an older record is not edited when a newer one changes it. 
   the list shows only the picked lanes, with "All 2 lanes are picked: tap one to free it."; freeing one brings the
   offer back. Also "1 lane" instead of "1 lanes" (and "1 star") on the phone's routes and the board's details. The
   browser check picks the last lane and checks the offer is gone, then frees it.
+- **E-150 · 2026-12-18 · Klaus** — **Nebula Express: a lane is named from the star you already serve.** Klaus: on the
+  Pocket Cluster he served Nugget and Arcturus, picked Nugget–Kochab, and the lane between Arcturus and Kochab, which
+  touches both his old network and the star his pick reaches, was listed as "Kochab – Arcturus". It now reads
+  "Arcturus – Kochab": when one end of a lane is a star the company already serves and the other only a star that a lane
+  picked this round reaches, the served star comes first. This changes the names and the list's order only, not the
+  game. (E-149 still applies: the list is sorted by these names.)

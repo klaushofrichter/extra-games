@@ -671,7 +671,12 @@ export function mount(root, ctx) {
     const before = picked.includes(id) ? picked.slice(0, picked.indexOf(id)) : picked;
     // Lanes of the same order after this one don't count (built later, they can't be where it starts).
     const later = new Set(picked.filter((l) => !before.includes(l)));
-    const mineAt = (x) => x === home || [...view.owner.flatMap((o, l) => (o === view.me && !later.has(l) ? [l] : [])), ...before].some((l) => l !== id && map.lanes[l].slice(0, 2).includes(x));
+    const owned = view.owner.flatMap((o, l) => (o === view.me && !later.has(l) ? [l] : []));
+    const at = (x, lanes) => x === home || lanes.some((l) => l !== id && map.lanes[l].slice(0, 2).includes(x));
+    // A star you already serve comes first, before one only a lane picked this round reaches (Klaus, E-150).
+    const servedA = at(a, owned), servedB = at(b, owned);
+    if (servedA !== servedB) return servedB ? [b, a] : [a, b];
+    const mineAt = (x) => at(x, [...owned, ...before]);
     return mineAt(b) && !mineAt(a) ? [b, a] : [a, b];
   }
   /**
