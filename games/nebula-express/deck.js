@@ -159,10 +159,37 @@ export function mount(root, ctx) {
   /** The route a passenger flies (or would fly): the one chosen on the card or in the trip's map, else the first. */
   const routeIndex = (h) => ((sel.routes[h.id] ?? 0) % Math.max(1, h.routes.length) + h.routes.length) % Math.max(1, h.routes.length);
   /** Step to the previous or next route of the trip shown (wrapping round); a picked passenger tells the rules. */
+  /** "Warp drive in use", on the button for 1.8 s and as a toast. */
+  function warpBusy(btn = null) {
+    ctx.toast?.(WARP_BUSY);
+    if (!btn) return;
+    const html = btn.innerHTML;
+    btn.textContent = WARP_BUSY;
+    btn.classList.add("ned-busy");
+    setTimeout(() => btn.isConnected && ((btn.innerHTML = html), btn.classList.remove("ned-busy")), 1800);
+  }
+  /**
+   * The route a step of d leads to (wrapping round). A picked passenger can't take a warp route while another one flies
+   * with the warp drive (E-148): such routes are passed over ("Warp drive in use" said); null when none other is left.
+   */
+  function nextRoute(h, d, btn = null) {
+    const n = h.routes.length,
+      at = routeIndex(h);
+    for (let k = 1; k < n; k++) {
+      const i = (((at + d * k) % n) + n) % n;
+      if (sel.fly.includes(h.id) && h.routes[i].warp > 0 && warpTaken(h.id)) continue;
+      if (k > 1) warpBusy();
+      return i;
+    }
+    warpBusy(btn);
+    return null;
+  }
   function stepRoute(d) {
     const h = sheet?.card !== undefined && cardOf(sheet.card);
     if (!h || h.routes.length < 2) return;
-    sel.routes[h.id] = (routeIndex(h) + d + h.routes.length) % h.routes.length;
+    const i = nextRoute(h, d);
+    if (i === null) return;
+    sel.routes[h.id] = i;
     render();
     if (sel.fly.includes(h.id)) told();
   }
@@ -183,7 +210,7 @@ export function mount(root, ctx) {
       const steps = n > 1 ? `<button type="button" class="ned-rstep prev" data-rstep="-1" aria-label="Previous route">‹</button><button type="button" class="ned-rstep next" data-rstep="1" aria-label="Next route">›</button>` : "";
       const taking = sel.recruit.includes(port);
       const choose = mineToo
-        ? n && canChoose() ? `${!picked && tooDear(h) ? `<p class="ned-status dear">${esc(tooDear(h))}</p>` : ""}<button type="button" class="ned-pickbtn ned-tripfly" data-pick="${h.id}" ${!picked && tooDear(h) ? "disabled" : ""}>${picked ? "✓ Flying this route" : "Fly this route"}</button>` : ""
+        ? n && canChoose() ? `${!picked && tooDear(h) ? `<p class="ned-status dear">${esc(tooDear(h))}</p>` : ""}<button type="button" class="ned-pickbtn ned-tripfly" data-pick="${h.id}" ${!picked && tooDear(h) ? "disabled" : ""}>${picked ? "✓ Flying this route" : "Fly this route"}${warpIcon(h.id)}</button>` : ""
         : port >= 0 && view.phase === "orders" && !view.myLocked && screen === "recruit" ? `<button type="button" class="ned-pickbtn ned-take" data-port="${port}">${taking ? "✓ Taking this one" : "Take this one"}</button>` : "";
       el.innerHTML = `<div class="ned-card ned-sheetcard ned-tripcard"><div class="ned-row">${face(h.species, h.id)}${who(h.species, "ned-title", h.id)}<button type="button" class="ned-close" aria-label="Close">✕</button></div>
         <p class="ned-legend">${tripPair(h.from, h.to)}</p>
@@ -522,6 +549,13 @@ export function mount(root, ctx) {
     if (screen === "refit" && sel.refit) return { kind: "refit", module: sel.refit };
     return null;
   }
+  // The warp drive (Klaus, E-148): one passenger per Fly may jump an unclaimed lane; its button carries the module's
+  // picture while the route shown uses it.
+  const usesWarp = (id) => (routeOf(id)?.warp ?? 0) > 0;
+  /** Another passenger picked to fly already jumps with the warp drive. */
+  const warpTaken = (id) => sel.fly.some((x) => x !== id && usesWarp(x));
+  const warpIcon = (id) => (usesWarp(id) ? ` <i class="ned-warp" role="img" aria-label="with the Warp drive" style="--m:url(${asset("module-warp.webp")})"></i>` : "");
+  const WARP_BUSY = "Warp drive in use";
   const routeOf = (id) => {
     const h = cardOf(id);
     return h?.routes[routeIndex(h)];
@@ -580,7 +614,7 @@ export function mount(root, ctx) {
       ${port >= 0 ? `<button type="button" class="ned-pickbtn ned-take" data-port="${port}">${taking ? "✓ Taking" : "Take this one"}</button>` : ""}
       ${back ? `<button type="button" class="ned-pickbtn ned-sendback" data-back="${h.id}">${sending ? "✓ Sending back" : "Send back"}</button>` : ""}
       ${pick && ready && !picked && tooDear(h) ? `<div class="ned-status dear">${esc(tooDear(h))}</div>` : ""}
-      ${pick && ready ? `<div class="ned-row"><button type="button" class="ned-pickbtn" data-pick="${h.id}" ${!picked && tooDear(h) ? "disabled" : ""}>${picked ? "✓ Flying" : "Fly this one"}</button>${picked && h.routes.length > 1 ? `<button type="button" class="ned-other" data-other="${h.id}">Other route (${((sel.routes[h.id] ?? 0) % h.routes.length) + 1}/${h.routes.length})</button>` : ""}</div>` : ""}</div></div>`;
+      ${pick && ready ? `<div class="ned-row"><button type="button" class="ned-pickbtn" data-pick="${h.id}" ${!picked && tooDear(h) ? "disabled" : ""}>${picked ? "✓ Flying" : "Fly this one"}${warpIcon(h.id)}</button>${picked && h.routes.length > 1 ? `<button type="button" class="ned-other" data-other="${h.id}">Other route (${((sel.routes[h.id] ?? 0) % h.routes.length) + 1}/${h.routes.length})</button>` : ""}</div>` : ""}</div></div>`;
   }
   /** A tile that is dimmed but still opens, to look (Klaus, E-144): Refit with 3 modules fitted shows them. */
   const look = (k) => k === "refit" && view.modulesOn && mine().modules.length >= 3;
@@ -663,7 +697,11 @@ export function mount(root, ctx) {
   function build() {
     const map = m();
     const offer = offered();
-    const lanes = offer.filter((b) => sel.star === null || map.lanes[b.id][0] === sel.star || map.lanes[b.id][1] === sel.star);
+    // In the order of their names as shown, from your own star (Klaus, E-148; E-143's direction); chained ones too.
+    const label = (id) => ownLane(id).map((x) => starName(map, x)).join(" – ");
+    const lanes = offer
+      .filter((b) => sel.star === null || map.lanes[b.id][0] === sel.star || map.lanes[b.id][1] === sel.star)
+      .sort((a, b) => label(a.id).localeCompare(label(b.id)) || a.id - b.id);
     const cost = sel.build.reduce((a, id) => a + (offer.find((b) => b.id === id)?.cost ?? 0), 0);
     const row = (b) => {
       const len = map.lanes[b.id][2];
@@ -857,12 +895,16 @@ export function mount(root, ctx) {
       }
       if (t.dataset.pick) {
         const id = Number(t.dataset.pick);
+        // A second passenger on the warp drive is refused here, as the rules would (E-148).
+        if (!sel.fly.includes(id) && usesWarp(id) && warpTaken(id)) return void warpBusy(t);
         sel.fly = sel.fly.includes(id) ? sel.fly.filter((x) => x !== id) : [...sel.fly, id];
         // Chosen from the trip's map on the home screen: the phone goes on to Fly with it.
         if (screen !== "fly") screen = "fly";
       } else if (t.dataset.other) {
         const id = Number(t.dataset.other);
-        sel.routes[id] = (sel.routes[id] ?? 0) + 1;
+        const i = nextRoute(cardOf(id), 1, t);
+        if (i === null) return;
+        sel.routes[id] = i;
       } else if (t.dataset.lane) {
         const id = Number(t.dataset.lane);
         if (sel.build.includes(id)) ((sel.build = sel.build.filter((x) => x !== id)), pruneBuild());

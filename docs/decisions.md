@@ -3481,3 +3481,25 @@ Records are history: an older record is not edited when a newer one changes it. 
     browser check measures the two AI players of its first round (in after 2–6 s, one after the other), then speeds the
     board's waits up twenty-fold for the rest (a per-board setting in the browser's storage,
     `nebula-express.ai-think-scale`, only for checks).
+- **E-148 · 2026-12-18 · Klaus** — **Nebula Express after release 2026.12.18.7.** Klaus: "When I select passengers to
+  fly, and the route uses the 'Warp Drive', the Warp Drive icon should be visible in the 'Fly This one' button … without
+  linebreak. If I select the passenger, the icon should show in the 'Flying' button as well. If I try to select the Warp
+  Drive for a second passenger, it should not be accepted, and a warning shows 'Warp Drive in use' for a second or two.
+  When there are multiple routes the warp drive should only show for the route that it is needed for"; "The list of
+  lanes that can be build should be ordered by alphabet"; "The lines Home: Chili. and the stats lanes/stars/clusters
+  should be in one line"; and "When I tap a star on the board, the cluster should briefly light up." *Implementation
+  (Claude):*
+  - *The Warp drive on the Fly list:* a passenger's "Fly this one" / "✓ Flying" button (and the trip sheet's "Fly this
+    route") ends with the Warp drive's picture when the route shown uses the warp, on one line. It follows the route
+    picked (the carousel and "Other route"): a route without a jump has no picture and doesn't hold the drive. Picking
+    a second passenger whose route needs the warp is refused on the phone: the button reads "Warp drive in use" (and a
+    toast says it) for 1.8 s. A picked passenger stepping through its routes passes over those that need the drive
+    while another holds it (the toast says why); with no other route left, "Other route" shows the warning instead.
+    The rules refuse two jumps as before ("The warp drive jumps one lane per flight"). The browser check gives a phone
+    a made-up view for this (`scripts/e2e/nebula_warp_view.ts`: the drive and two passengers whose route jumps a lane
+    from home), since a game reaches it only by chance.
+  - *The Build list* is sorted by the lane's name as shown, from the player's own star (E-143), chained lanes sorted in
+    among the others; picked lanes keep their numbers.
+  - *The details window* reads "Home: Chili · 16 lanes · 16 stars · 3 clusters" on one line.
+  - *A tap on a star (or its name) on the board* lights its cluster for 1.5 s, a soft glow under the lanes with the
+    "glow" sound at half volume. Taps on faces, events and player boxes are unchanged.

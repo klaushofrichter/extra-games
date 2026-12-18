@@ -42,7 +42,7 @@ Starts its own Table Host from .games-service with GAMES_DIR pointing at this re
 game is hidden from lobbies until Klaus approves it: `test: true`).
   python3 scripts/e2e/nebula_express.py out/        (NEBULA_SHOTS=dir also copies the main screenshots there)
 """
-import os, shutil, sys, time
+import json, os, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -178,6 +178,12 @@ def board_taps(board, k, j):
             board.wait_for_selector(".ne-evtap", timeout=2000)
             keep(board, "board-event-tap")
             wait(lambda: board.locator(".ne-evtap").count() == 0, 5, "the event's stars fading")
+    # E-148: a tap on a star lights its cluster for about 1.5 s.
+    board.locator(".ne-star[data-star]").nth(5).click()
+    board.wait_for_selector(".ne-clustertap ellipse", state="attached", timeout=2000)
+    time.sleep(0.4)
+    keep(board, "r10-cluster-tap")
+    wait(lambda: board.locator(".ne-clustertap").count() == 0, 4, "the cluster's light fading")
     # A double tap on Jo's plate: the company's details in the middle; a tap closes them.
     plate = board.locator(".ne-root .kit-plates > .kit-plate", has_text="Jo").first
     plate.dblclick()
@@ -412,6 +418,62 @@ def carousel_check(d):
     else:
         d.locator(".ned-back").click()
     return True
+
+
+def warp_harness(browser):
+    """E-148, the Warp drive on the Fly list, on a phone given a made-up view (scripts/e2e/nebula_warp_view.ts: Klaus
+    with the drive and two passengers whose route jumps a lane, the second with another route without a jump): the
+    drive's picture on "Fly this one" and "✓ Flying", on one line; a second warp passenger refused with "Warp drive in
+    use" for about 2 s; "Other route" to the route without a jump drops the picture and lets the second fly."""
+    data = subprocess.run(["node", os.path.join(ROOT, "scripts", "e2e", "nebula_warp_view.ts")], capture_output=True, text=True, check=True, cwd=ROOT).stdout
+    d = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True).new_page()
+    d.on("pageerror", lambda e: errors.append(f"warp phone: {e}"))
+    d.goto(BASE + "/deck/terms.html")
+    d.evaluate("""async (data) => {
+        document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="/shared/theme.css">');
+        document.body.innerHTML = '<main id="app" style="height:100vh"></main>';
+        const { mount } = await import("/games/nebula-express/deck.js");
+        window.__toasts = [];
+        const ctx = { send: () => {}, toast: (t) => window.__toasts.push(t), vibrate: () => {}, gesture: () => {} };
+        mount(document.getElementById("app"), ctx).update(data.view, [], data.info);
+    }""", json.loads(data))
+    d.wait_for_selector(".ned-tile.t-fly")
+    d.locator(".ned-tile.t-fly").click()
+    wait(lambda: d.locator(".ned-pickbtn:has(.ned-warp)").count() == 2, 5, "two passengers' buttons with the Warp drive")
+    # The passenger with two routes (a jump, and one without) and the one with a jump only.
+    v = json.loads(data)["view"]
+    ids = [h["id"] for h in v["hand"] if any(r["warp"] for r in h["routes"])]
+    one_id = next(i for i in ids if len(next(h for h in v["hand"] if h["id"] == i)["routes"]) == 1)
+    two_id = next(i for i in ids if i != one_id)
+    one, two = d.locator(f".ned-pass[data-card='{one_id}']"), d.locator(f".ned-pass[data-card='{two_id}']")
+    line = two.locator(".ned-pickbtn").evaluate("""e => { const i = e.querySelector('.ned-warp').getBoundingClientRect();
+        const r = document.createRange(); r.selectNodeContents(e); const t = [...r.getClientRects()].filter((x) => x.width > 0);
+        const top = Math.min(...t.map((x) => x.top)), bottom = Math.max(...t.map((x) => x.bottom));
+        return { iconMid: (i.top + i.bottom) / 2, top, bottom, lineH: parseFloat(getComputedStyle(e).fontSize) * 2.2, over: e.scrollWidth - e.clientWidth }; }""")
+    assert line["top"] <= line["iconMid"] <= line["bottom"] and line["bottom"] - line["top"] <= line["lineH"] and line["over"] <= 2, f"the button on one line: {line}"
+    two.locator(".ned-pickbtn").click()
+    wait(lambda: "Flying" in two.locator(".ned-pickbtn").inner_text() and two.locator(".ned-pickbtn .ned-warp").count() == 1, 3, "✓ Flying with the drive")
+    keep(d, "r10-warp-flying")
+    # A second passenger on the drive: refused, for about 2 s.
+    one.locator(".ned-pickbtn").click()
+    d.wait_for_selector(".ned-pickbtn.ned-busy:text('Warp drive in use')", timeout=1500)
+    assert "Warp drive in use" in d.evaluate("window.__toasts"), "a toast says so too"
+    assert d.locator(".ned-pickbtn:text('Flying')").count() == 1, "the second is not picked"
+    keep(d, "r10-warp-in-use")
+    time.sleep(2.1)
+    assert d.locator(".ned-pickbtn.ned-busy").count() == 0, "the warning goes after about 2 s"
+    # Other route: the one without a jump has no picture and frees the drive for the other passenger.
+    two.locator(".ned-other").click()
+    wait(lambda: two.locator(".ned-pickbtn .ned-warp").count() == 0, 3, "the picture gone on the route without a jump")
+    one.locator(".ned-pickbtn").click()
+    wait(lambda: d.locator(".ned-pickbtn:text('Flying')").count() == 2, 3, "both flying, one with the drive")
+    assert d.locator(".ned-pickbtn:has(.ned-warp)").count() == 1, "the drive shown once"
+    # Back to the jump while the other holds the drive: refused, the route stays.
+    two.locator(".ned-other").click()
+    d.wait_for_selector(".ned-other.ned-busy:text('Warp drive in use')", timeout=1500)
+    assert two.locator(".ned-pickbtn .ned-warp").count() == 0, "the route stayed the one without a jump"
+    keep(d, "r10-warp-other-route")
+    d.context.close()
 
 
 def try_carousel(d):
@@ -819,8 +881,14 @@ def main():
                 # A second lane may hang on the first (Klaus, E-142): picking one offers the lanes at its far star too,
                 # and unpicking it takes them away again.
                 n0 = j.locator(".ned-lanerow").count()
+                # E-148: in the order of their names as shown (from Jo's own star), chained ones sorted in.
+                names = lambda: [t.split("\n")[0].split(". ", 1)[-1].replace(" (hyperlane)", "").strip() for t in j.locator(".ned-lanerow span").all_inner_texts()]
+                assert names() == sorted(names(), key=str.casefold), f"the Build list sorted: {names()}"
                 j.locator(".ned-lanerow").first.click()
                 n1 = j.locator(".ned-lanerow").count()
+                after = names()
+                assert after == sorted(after, key=str.casefold), f"the Build list sorted with the chained lanes: {after}"
+                keep(j, "r10-build-sorted")
                 j.locator(".ned-lanerow.on").first.click()
                 assert j.locator(".ned-lanerow").count() == n0, "unpicking takes the chained lanes away"
                 j.locator(".ned-lanerow").first.click()
@@ -960,6 +1028,7 @@ def main():
             assert "win" in text or board.locator(".ne-badge.win").count(), "the summary"
             for d in decks:
                 check(d, f"{d.label} at the end")
+            warp_harness(browser)
             browser.close()
     finally:
         proc.terminate()

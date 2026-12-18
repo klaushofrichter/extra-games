@@ -295,3 +295,8 @@ button.ne-ev.ne-again { font: inherit; color: inherit; text-align: left; cursor:
 .ne-inner.wide > .ne-deckrow .ne-deck span { display: inline; }
 .ne-inner.wide > .ne-deckrow .ne-deck span + span { margin-left: 16px; }
 .ne-inner.wide > .ne-cards { grid-row: 2; }
+/* E-148: a star tapped lights its cluster for 1.5 s; the stars and their names take taps. */
+.ne-star[data-star], .ne-name[data-star] { cursor: pointer; }
+.ne-clustertap ellipse { fill: var(--c); stroke: #FFF6E0; stroke-width: 6; opacity: 0; animation: ne-clusterglow 1.5s ease-in-out forwards; filter: drop-shadow(0 0 18px var(--c)); }
+@keyframes ne-clusterglow { 0% { opacity: 0; } 25% { opacity: .42; } 60% { opacity: .32; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ne-clustertap ellipse { animation: none; opacity: .3; } }
