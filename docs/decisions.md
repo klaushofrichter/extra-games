@@ -3343,3 +3343,12 @@ Records are history: an older record is not edited when a newer one changes it. 
   the head of the passengers: on top facing north or south, first in the row facing east or west. Without a timer the
   numbers stay under the cards. The board test checks the one box against the plates, the platform's buttons and every
   star in every seat layout (up to 850 px fits, 870 px not).
+- **E-142 · 2026-12-18 · Klaus** — **Nebula Express: the phone offers chained lanes.** Klaus saw an AI company claim
+  Wezen–Dubhe and Dubhe–Aldebaran in one Build, the second lane hanging on the first, and asked whether that is legal,
+  since a phone could not do it. It is: the design (docs/nebula-express-design.md, clashes) has a second lane that
+  "hung on the lost one", the rules check a Build's lanes in the order given with the earlier ones already counted as
+  served, and the AI tries such chains. The phone only listed lanes touching the network as it was. Klaus: "Phone
+  offers chains." The player's view now also carries `chainable`, the free lanes not touching the network yet (with
+  their cost); once a lane is picked, the Build list and map also offer those at the stars it reaches, and unpicking a
+  lane drops the lanes that hung on it. how-to-play says so. Checked by a rules test (in order accepted, the other way
+  round refused, the view offering it) and the browser check (picking adds lanes, unpicking takes them away).
