@@ -76,7 +76,8 @@ export function mount(root, ctx) {
     <div class="ne-tokens"></div>
   </div>`;
   const box = root.querySelector(".ne-root");
-  const $ = (s) => root.querySelector(s);
+  // After destroy (a game ended mid-show) a late animation step writes into a detached element, not into nothing.
+  const $ = (s) => root.querySelector(s) ?? (gone ? document.createElement("div") : null);
   let view = null, info = null, drawnMap = null, rot = 0, gone = false;
   let now = ""; // what the board is showing just now (the dispatch caption)
   const queue = [];
@@ -903,7 +904,7 @@ export function mount(root, ctx) {
   }
 
   function render(full = true) {
-    if (!view || !info) return;
+    if (!view || !info || gone) return;
     rot = ROT[info.frontEdge] ?? info.rotation ?? 0;
     box.dataset.facing = String(rot);
     drawMap();

@@ -782,11 +782,31 @@ def eight():
                     play_round(d)
             # Seven AI players claim many lanes: Klaus (with the Warp drive) builds and recruits until a passenger has
             # several routes, then steps through them (E-126).
+            # Whether a passenger gets several routes depends on the game's draw (the table's seed is random): when a
+            # game ends without one, the next game is another draw; up to six games, so the check always runs.
             seen = False
+            games = 1
             until = time.time() + 300
-            while time.time() < until:
-                if board.locator(".ne-badge.win").count():
-                    break
+            while time.time() < until or (not seen and games < 6):
+                if board.locator(".ne-badge.win").count() or time.time() >= until:
+                    if seen or games >= 6:
+                        break
+                    games += 1
+                    print(f"route carousel at 8 players: no passenger with several routes yet; game {games}", flush=True)
+                    # Back to the lobby (as common.reset, keeping the players), then a new game: a new draw.
+                    if t8.a("GET", "/state")["phase"] in ("active", "paused"):
+                        t8.a("POST", "/game/end")
+                        wait(lambda: t8.a("GET", "/state")["phase"] not in ("active", "paused"), 10, "the game to end")
+                    if t8.a("GET", "/state")["phase"] != "idle":
+                        t8.a("POST", "/game/close")
+                    board.wait_for_selector("button.tile", timeout=20000)
+                    t8.start_game(board, "nebula-express", [d], {"length": "long", "map": "spiral"})
+                    board.wait_for_selector(".ne-start")
+                    board.locator(".ne-start").click()
+                    d.wait_for_selector(".ned-tile", timeout=15000)
+                    refit_warp(d)
+                    until = time.time() + 300
+                    continue
                 if d.locator(".ned-change").count() or not d.locator(".ned-tile").count():
                     time.sleep(0.4)  # locked in: the round is still being shown
                     continue
@@ -808,7 +828,7 @@ def eight():
                 else:
                     recruit(d)
                 time.sleep(0.5)
-            assert seen, "no passenger with several routes at eight players: the route carousel was not checked"
+            assert seen, f"no passenger with several routes at eight players in {games} games: the route carousel was not checked"
             t8.check(d, "Klaus at 8, later")
             problems.extend(t8.problems)
             browser.close()
