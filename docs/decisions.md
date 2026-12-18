@@ -3214,3 +3214,44 @@ Records are history: an older record is not edited when a newer one changes it. 
   second card is "End of game" (what the end brings) instead of the next event; once the announcement has been shown it
   is a "Show again" button that plays the fanfare and shows it again. The platform's results page with its awards is
   unchanged.
+- **E-137 · 2026-12-18 · Klaus** — **Nebula Express after Klaus's sixth game: ready to fly, no events, the end.** Klaus:
+  "The FLY button … shows '1 of 3 ready' but … I can't afford to fly is due to lack of funds. It should not show as
+  'ready'"; "when selecting 'no events', we should not show Events. But we should show the 'last round' card … On the
+  phone we should see the 'last round' but don't need to have the ability to replay the winner animation"; and "When the
+  last round starts, the phones show immediately the result table, even while the animations for the round are still
+  going … The winner animation should also start only after the animations for the last round are done."
+  *Implementation (Claude):*
+  - *Ready:* the Fly tile counts a passenger as ready only when its chosen route's tolls are within your credits
+    (`flyable` in shared.js, the test the Fly list uses; a toll holiday's routes cost nothing); none ready disables Fly
+    as before. A passenger with a route it can't afford says "Tolls 3¢, you have 2¢" instead of "Route ready". Tested.
+  - *No events:* the views carry `eventsOn`; without events the board's status box shows no Now and Next cards and no
+    event rings in its legend, only the "End of game" card in the last round (and then "Show again"); the phone shows
+    no event cards, and in the last round only "Then: End of game".
+  - *The end waits for the board:* after the last round the game is in a new phase `ending`, with no final score and no
+    winner yet in any view; the phones say "The last round…" and wait. The board shows the round, and when it is done
+    (nothing left to show) a board that may act for the table fires the timer `over` early (skipTimers, as Start). The
+    rules then score the end and the game is over: the phones' results and the board's fanfare and announcement come
+    together. `ENDING_MS` (45 s) is only the longest wait, for a table whose board has gone. Tested (the phase, no
+    winner, refused orders, the timer).
+- **E-138 · 2026-12-18 · Klaus** — **Nebula Express after Klaus's sixth game: the board.** Klaus: "Try another sound for
+  lane building. A much lower frequency rumble"; "When we have a timer, we need to show the countdown on the board … on
+  the spaceport side underneath the passenger/lanes display" (a picture of a glowing ring of segments), "When the timer
+  has 20% left it should have a glowing frame. At 10% we have a bell"; "The largest map also has a galaxy in the
+  background. it should also rotate slowly"; "reduce the gap between the player box and the edge of the screen even
+  more, perhaps 40%, and move the spaceport and status box also more to the edge - use the same distance between the
+  playerbox and the edge for the distance between the spaceport / status and the right/left playerbox WITH the badges";
+  and "When showing the building of a lane, it should originate from the star that is owned by the player".
+  *Implementation (Claude):*
+  - *Building:* a low rumble, synthesised: a falling 70→42 Hz sawtooth and 55→38 Hz sine over low filtered noise,
+    0.9 s (the recorded laser-like build.mp3 is gone). The beam starts at the end of the lane the company already serves
+    (its home or an end of a lane it had before, lanes of the same order counted as they are drawn); when both or
+    neither end are, as before.
+  - *Timer:* while a round runs with a time limit, a round gauge (92 px) beside the Spaceport's numbers: 24 segments on
+    300° that go out clockwise from the end as time runs out, a glowing cyan ring inside, the seconds in the middle; drawn
+    in SVG and CSS (no picture copied). From 20 % left the segments turn amber and the gauge gets a glowing yellow frame
+    that pulses (reduced motion: steady); at 10 % left the bell rings once per round.
+  - *Galaxy:* the Pinwheel Spiral's galaxy turns slowly as the Donut Ring's swirl (240 s a turn): the sky within 450 px
+    of the galaxy's centre, fading out at its edge; reduced motion: still.
+  - *Layout:* the plates' gap to the edge from about 24 to 14 px (centres 61 px from the edge, was 71); the status box
+    and the Spaceport 22 px further out (left 136, right 1564), so their gap to the side plates' tabs is that same
+    14 px. The browser check measures both gaps.

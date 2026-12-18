@@ -18,9 +18,12 @@ const MAP_SCALE = Number(readFileSync(join(ROOT, "games", "nebula-express", "boa
 
 type Box = { x0: number; y0: number; x1: number; y1: number; what: string };
 const gap = (a: Box, b: Box) => Math.hypot(Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.y0 - b.y1, b.y0 - a.y1));
-/** A plate with its badge band toward the middle: 300 × 110 (wider and taller than drawn), turned for its edge. */
+/**
+ * A plate with its badge band toward the middle, turned for its edge: 300 × 98 (as drawn, 240–290 × 97) and its tabs
+ * 16 (14 as drawn). E-138: the panels sit as close to the side plates, tabs and all, as the plates to the edge.
+ */
 function plate(p: { x: number; y: number; edge: string }): Box {
-  const w = 300, h = 110, badge = 24;
+  const w = 300, h = 98, badge = 16;
   if (p.edge === "south") return { x0: p.x - w / 2, y0: p.y - h / 2 - badge, x1: p.x + w / 2, y1: p.y + h / 2, what: "south plate" };
   if (p.edge === "north") return { x0: p.x - w / 2, y0: p.y - h / 2, x1: p.x + w / 2, y1: p.y + h / 2 + badge, what: "north plate" };
   if (p.edge === "east") return { x0: p.x - h / 2 - badge, y0: p.y - w / 2, x1: p.x + h / 2, y1: p.y + w / 2, what: "east plate" };

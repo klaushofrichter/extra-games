@@ -536,6 +536,34 @@ describe("the Solar flare's Sun stars pointed at (E-134)", () => {
   });
 });
 
+describe("a passenger ready to fly (E-137)", () => {
+  it("needs a route whose tolls the credits cover, the route chosen counting", () => {
+    const h = { routes: [{ lanes: [1, 2], cost: 3, smiles: 4 }, { lanes: [5], cost: 1, smiles: 3 }] };
+    expect(shared.flyable({ routes: [] }, 10)).toBe(false);
+    expect(shared.flyable(h, 2)).toBe(false); // the first route: 3¢ of tolls, 2¢ on hand
+    expect(shared.flyable(h, 3)).toBe(true);
+    expect(shared.flyable(h, 2, 1)).toBe(true); // the second route is cheap enough
+    expect(shared.flyable(h, 1, 3)).toBe(true); // wraps round to the second
+    expect(shared.flyable(h, 0, 3)).toBe(false);
+  });
+  it("the Fly tile counts with it (deck.js uses flyable for 'k ready')", () => {
+    const deck = readFileSync(new URL("../games/nebula-express/deck.js", import.meta.url), "utf8");
+    expect(deck).toMatch(/const ready = view\.hand\.filter\(\(h\) => flyable\(h, mine\(\)\.credits, routeIndex\(h\)\)\)\.length;/);
+  });
+});
+
+describe("no space events (E-137)", () => {
+  it("the views say so, and every event stays calm", () => {
+    const { rt } = start(game, 2, { map: "pocket", events: false });
+    const s = rt.state as State;
+    expect((publicView(s) as any).eventsOn).toBe(false);
+    expect((seatView(s, s.order[0]) as any).eventsOn).toBe(false);
+    expect([s.event.kind, s.next.kind]).toEqual(["calm", "calm"]);
+    const { rt: on } = start(game, 2, { map: "pocket" });
+    expect((publicView(on.state as State) as any).eventsOn).toBe(true);
+  });
+});
+
 describe("players and privacy", () => {
   it("no seat sees another hand, selection or unrevealed order; the board sees no hand", () => {
     const { rt } = start(game, 4);
@@ -599,6 +627,14 @@ describe("whole games", () => {
     (rt as any).state = s;
     expect(lock(rt, a, { kind: "build", lanes: [last] }).ok).toBe(true);
     expect(lock(rt, b, { kind: "pass" }).ok).toBe(true);
+    // The end waits for the board to show the last round (E-138): no final score, no winner yet; the phones can't order.
+    const e = rt.state as State;
+    expect(e.phase).toBe("ending");
+    for (const c of Object.values(e.companies)) expect(c.final).toBeNull();
+    expect((seatView(e, a) as any).winners).toEqual([]);
+    refused(rt, a, { name: "lock", payload: { round: e.round, order: { kind: "pass" } } }, /./);
+    // The board fires "over" early when it has shown the round (or the wait runs out).
+    rt.skipTimer("over");
     const t = rt.state as State;
     expect(t.phase).toBe("over");
     expect(t.ending).toBe("lanes");

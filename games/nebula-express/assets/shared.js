@@ -187,9 +187,10 @@ export function kindGlyph(kind, r = 13) {
 
 /**
  * Where the board draws the seat plates (Klaus, E-127): nearer the table's edges than the platform's places (centres 92 px
- * from the edge), halving the gap between a plate and its edge. Along the edge nothing moves.
+ * from the edge), halving the gap between a plate and its edge; Klaus, E-138: 40 % less again (about 14 px). Along the
+ * edge nothing moves.
  */
-export const PLATE_INSET = 71;
+export const PLATE_INSET = 61;
 export function platePositions(pos) {
   return (pos ?? []).map((p) => {
     if (!p) return p;
@@ -263,4 +264,15 @@ export function logEntries(view, lg, m, nameOf) {
   }
   if (lg.timedOut?.length) out.push({ seat: null, text: `Time ran out for ${lg.timedOut.map((x) => escHTML(nameOf(x))).join(", ")}` });
   return out;
+}
+
+/**
+ * Whether a passenger can be flown now (Klaus, E-137): it has a route (the one chosen, `index`) and its tolls are no
+ * more than the credits on hand. The Fly tile's "k ready" and the Fly list use the same test.
+ */
+export function flyable(h, credits, index = 0) {
+  const n = h?.routes?.length ?? 0;
+  if (!n) return false;
+  const r = h.routes[((index % n) + n) % n];
+  return (r.cost ?? 0) <= credits;
 }

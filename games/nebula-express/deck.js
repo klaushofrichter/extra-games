@@ -21,7 +21,7 @@
 import { esc, playerColor, remainingMs, useStyles } from "/shared/board-kit.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
-import { clusterOf, describeEvent, eventStars, KIND_NAME, logEntries, kindGlyph, MODULE_INFO, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName } from "/games/nebula-express/assets/shared.js";
+import { clusterOf, describeEvent, eventStars, flyable, KIND_NAME, logEntries, kindGlyph, MODULE_INFO, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName } from "/games/nebula-express/assets/shared.js";
 
 const ROT = { south: 0, west: 90, north: 180, east: -90 };
 const ORDERS = { fly: "Fly", build: "Build", recruit: "Recruit", refit: "Refit", pass: "Pass" };
@@ -537,6 +537,8 @@ export function mount(root, ctx) {
     };
     // The last round has no next event (Klaus, E-136): the end comes instead.
     const end = `<div class="ned-ev next ned-end"><b>Then: End of game</b><span>+1 Smile per 3¢ and per cluster you serve, −1 per passenger left. Most Smiles wins.</span></div>`;
+    // Without space events (Klaus, E-137): only the end's card, in the last round (no replay on the phone).
+    if (view.eventsOn === false) return view.round >= view.rounds ? end : "";
     return ev(view.event, "Now", "now") + (view.round >= view.rounds ? end : ev(view.next, "Next", "next"));
   }
   /** A passenger card; a tap on it (not on a button) shows its trip on the phone's map (E-126). */
@@ -544,19 +546,21 @@ export function mount(root, ctx) {
     const sp = SPECIES_INFO[h.species];
     const route = routeOf(h.id);
     const ready = h.routes?.length > 0;
+    const affordable = flyable(h, mine().credits, routeIndex(h));
     const taking = port >= 0 && sel.recruit.includes(port);
     return `<div class="ned-card ned-pass${picked || taking ? " picked" : ""}${pick && !ready ? " off" : ""}${port >= 0 ? " ned-portcard" : ""}" data-card="${h.id}" data-routes="${h.routes.length}"${port >= 0 ? ` data-portcard="${port}"` : ""}>
       <div class="ned-mini" data-mini="${h.id}" role="button" aria-label="Show the trip on the map">${mapSVG({ w: 96, h: 64, from: h.from, to: h.to, lanes: route ? route.lanes : [], tiny: true })}</div>
       <div class="ned-pbody"><div class="ned-row ned-whorow">${face(h.species, h.id)}${who(h.species, "ned-sp", h.id)}<b class="ned-fare"><i class="ned-smile"></i> ${h.fare}</b></div>
       <div class="ned-trip">${pair(h.from, h.to, { sep: "→" })}</div>
       <div class="ned-trait">${esc(sp.trait)}</div>
-      <div class="ned-status ${ready ? "ok" : ""}">${ready ? `${port >= 0 ? "You could fly it" : "Route ready"}${route ? ` · ${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : ""}` : esc(whyNoRoute(h, true))}</div>
+      <div class="ned-status ${ready ? (affordable ? "ok" : "dear") : ""}">${ready ? `${port >= 0 ? "You could fly it" : affordable ? "Route ready" : `Tolls ${route?.cost}¢, you have ${mine().credits}¢`}${route ? ` · ${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : ""}` : esc(whyNoRoute(h, true))}</div>
       ${port >= 0 ? `<button type="button" class="ned-pickbtn ned-take" data-port="${port}">${taking ? "✓ Taking" : "Take this one"}</button>` : ""}
       ${pick && ready && !picked && tooDear(h) ? `<div class="ned-status dear">${esc(tooDear(h))}</div>` : ""}
       ${pick && ready ? `<div class="ned-row"><button type="button" class="ned-pickbtn" data-pick="${h.id}" ${!picked && tooDear(h) ? "disabled" : ""}>${picked ? "✓ Flying" : "Fly this one"}</button>${picked && h.routes.length > 1 ? `<button type="button" class="ned-other" data-other="${h.id}">Other route (${((sel.routes[h.id] ?? 0) % h.routes.length) + 1}/${h.routes.length})</button>` : ""}</div>` : ""}</div></div>`;
   }
   function home() {
-    const ready = view.hand.filter((h) => h.routes.length).length;
+    // Ready: a route, and its tolls within your credits, as the Fly list has it (Klaus, E-137).
+    const ready = view.hand.filter((h) => flyable(h, mine().credits, routeIndex(h))).length;
     const canBuild = view.buildable.some((b) => b.cost <= mine().credits);
     const room = view.handLimit - view.hand.length;
     const tiles = [
@@ -695,6 +699,8 @@ export function mount(root, ctx) {
     let main = "";
     if (view.phase === "starter") main = `<div class="ned-card ned-locked"><b class="ned-big">Who goes first?</b><p>The board chooses: a tap on a player's box there picks who goes first, or Start leaves it to chance. Then everyone chooses their first order.</p></div>`;
     else if (view.phase === "drawing") main = `<div class="ned-card ned-locked"><b class="ned-big">Drawing who goes first…</b><p>Watch the board: the light stops on the company that goes first. Then everyone chooses their first order.</p></div>`;
+    // The last round on the board first; the results come with the winner's announcement (Klaus, E-137).
+    else if (view.phase === "ending") main = `<div class="ned-card ned-locked"><b class="ned-big">The last round…</b><p>Watch the board: it shows the last round, then the winner. Your results follow here.</p></div>`;
     else if (view.phase !== "orders") main = results();
     else if (view.myLocked) main = locked();
     else main = ({ home, fly, build, recruit, refit, pass }[screen] ?? home)();
