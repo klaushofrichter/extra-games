@@ -265,7 +265,7 @@ export function logEntries(view, lg, m, nameOf, esc, face) {
         const trip = d ? { from: d.from, to: d.to, species: d.species } : null;
         line(`flew ${trip && face ? face(trip) : ""}${esc(SPECIES_INFO[d?.species]?.name ?? "a passenger")} +${t.smiles}`, trip);
       }
-    } else if (st.kind === "recruit") line(`recruited ${(st.took?.length ?? 0) + (st.blind ?? 0)}`);
+    } else if (st.kind === "recruit") line(recruitText(st));
     else if (st.kind === "pass") line("passed +1¢");
     else if (st.kind === "build") {
       if (st.won?.length) line(`built ${st.won.map(lane).join(", ")}`);
@@ -292,4 +292,10 @@ export function flyable(h, credits, index = 0) {
   if (index === null) return h.routes.some((r) => (r.cost ?? 0) <= credits);
   const r = h.routes[((index % n) + n) % n];
   return (r.cost ?? 0) <= credits;
+}
+
+/** A Recruit in the log (E-144): "recruited 2", "recruited 2, sent back 1", or only "sent back 1" (nobody taken). */
+export function recruitText(st, { verb = ["recruited", "sent back"] } = {}) {
+  const n = (st.took?.length ?? 0) + (st.blind ?? 0);
+  return [n || !st.back ? `${verb[0]} ${n}` : "", st.back ? `${verb[1]} ${st.back}` : ""].filter(Boolean).join(", ");
 }

@@ -21,7 +21,7 @@
 import { esc, noTapAfterDrag, playerColor, remainingMs, useStyles } from "/shared/board-kit.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
-import { clusterOf, describeEvent, eventStars, flyable, KIND_NAME, logEntries, logItemHTML, kindGlyph, MODULE_INFO, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName, sunStars, isLastRound, endText, isFinished } from "/games/nebula-express/assets/shared.js";
+import { clusterOf, describeEvent, eventStars, flyable, KIND_NAME, logEntries, recruitText, logItemHTML, kindGlyph, MODULE_INFO, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName, sunStars, isLastRound, endText, isFinished } from "/games/nebula-express/assets/shared.js";
 
 const ROT = { south: 0, west: 90, north: 180, east: -90 };
 const ORDERS = { fly: "Fly", build: "Build", recruit: "Recruit", refit: "Refit", pass: "Pass" };
@@ -286,14 +286,13 @@ export function mount(root, ctx) {
     el.hidden = false;
     el.innerHTML = `<div class="ned-card ned-infocard ned-swipe" data-swipe="info" role="dialog" aria-label="${esc(sp.name)}"><div class="ned-row"><b class="ned-title">${esc(sp.name)}</b><button type="button" class="ned-infox" data-infoclose aria-label="Close">✕</button></div>
       ${onBoard(aboutCard) ? `<button type="button" class="ned-portrait ned-onboard" data-takeback style="--c:${sp.tint}" aria-label="On the board: tap to take it back">${ART.has(f) ? `<img src="${asset(f)}" alt="" draggable="false">` : ""}<span class="ned-boardbadge">On the board · tap to take back</span></button>` : `<div class="ned-portrait" style="--c:${sp.tint}">${ART.has(f) ? `<img src="${asset(f)}" alt="" draggable="false">` : ""}</div>`}
-      ${flingable() ? `<p class="ned-small ned-flinghint">Push the card up and off the top: it shows this passenger and its trip on the board.</p>` : ""}
+      ${flingable() ? `<p class="ned-small ned-flinghint">Push the picture up and off the top: the card shows this passenger on the board.</p>` : ""}
       <p class="ned-looks">${esc(ab.looks)}</p><p class="ned-manner">“${esc(ab.manner)}”</p>
       <div class="ned-wish"><b>${esc(sp.traitShort)}</b><div class="ned-wishtext">${wishText(sp)}</div></div>
       <div class="ned-kinds"><b>Star kinds</b>${Object.entries(KIND_NAME).map(([k, name]) => `<span>${kindIcon(k)} ${name}</span>`).join("")}</div>
       ${aboutCard !== null && cardOf(aboutCard) ? passengerNav(aboutCard, "info") : ""}
 </div>`;
     lockScroll();
-    touchMode();
   }
 
   // ---------- fling a passenger to the board (Klaus, E-129, E-133; the board side is the platform's sling, D-189) ----------
@@ -304,26 +303,24 @@ export function mount(root, ctx) {
   function takeBack() {
     ctx.send("hide", {}).then((r) => r?.ok === false && ctx.toast?.(r.reason));
   }
-  // The whole card can be pushed up and off the top (E-133). Our own gesture rather than the platform's slingDeck: a
-  // tap on a button, chip or face on the card still works, and the card still scrolls. It starts only with a clear
-  // upward drag (FLING_START px, more up than sideways) once the card cannot scroll further down; the card's
-  // touch-action leaves the browser only the moves that scroll.
-  const FLING_START = 16, FLING_SHARE = 0.35, FLING_FLICK = 0.8;
-  let pull = null, raf = 0, latest = null, pushed = false, pulling = false, touchCard = null, touchWas = null;
+  // The card is pushed up and off the top by its portrait (E-133; Klaus, E-144: the whole card as a handle stuck on
+  // phones whose browser scrolled it instead, the board kept showing it half out). The portrait takes no scrolling
+  // (touch-action: none), so any drag on it moves the whole card; the rest of the card scrolls and taps as usual. Our own
+  // gesture rather than the platform's slingDeck; the board side is the platform's slingBoard.
+  const FLING_START = 10, FLING_SHARE = 0.35, FLING_FLICK = 0.8;
+  let pull = null, raf = 0, latest = null, pushed = false, pulling = false;
   const infoEl = () => $(".ned-info");
-  const atEnd = (o) => o.scrollTop + o.clientHeight >= o.scrollHeight - 2;
-  /** What the browser may do with a finger on the card: nothing when it all fits, only scroll back up at the end. */
-  function touchMode() {
-    const o = infoEl(), card = o?.querySelector(".ned-infocard");
-    if (!card) return;
-    const mode = !flingable() ? "" : o.scrollHeight <= o.clientHeight + 2 ? "none" : atEnd(o) ? "pan-up" : "pan-y";
-    if (card === touchCard && mode === touchWas) return; // (it runs on every scroll of the card)
-    card.style.touchAction = touchWas = mode;
-    touchCard = card;
-  }
   function sendGesture(data, now = false) {
     latest = data;
-    if (now) return void (cancelAnimationFrame(raf), (raf = 0), ctx.gesture?.(data));
+    if (now) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      ctx.gesture?.(data);
+      // The platform drops a gesture that follows another within 8 ms: the end goes again a moment later, so the board
+      // never keeps the card half out (Klaus, E-144).
+      if (data.end) setTimeout(() => ctx.gesture?.(data), 60);
+      return;
+    }
     raf ||= requestAnimationFrame(() => ((raf = 0), ctx.gesture?.(latest)));
   }
   function posePull(p, dx, dy) {
@@ -369,8 +366,9 @@ export function mount(root, ctx) {
   root.addEventListener("pointerdown", (e) => {
     const card = e.target.closest(".ned-info .ned-infocard");
     if (!pull?.on) pushed = false; // (a push is forgotten with the next press)
-    if (pull?.on || !card || !flingable() || e.target.closest("svg.nm") || (e.pointerType === "mouse" && e.button !== 0)) return void (pull = pull?.on ? pull : null);
-    touchMode();
+    const handle = e.target.closest(".ned-info .ned-portrait:not(.ned-onboard)");
+    if (pull?.on || !card || !handle || !flingable() || (e.pointerType === "mouse" && e.button !== 0)) return void (pull = pull?.on ? pull : null);
+    e.preventDefault();
     const r = card.getBoundingClientRect();
     pull = { pid: e.pointerId, el: card, id: String(aboutCard), sx: e.clientX, sy: e.clientY, on: false, dx: 0, dy: 0, a: 0, f: 0, x: 0, h: card.offsetHeight, cx: r.left + r.width / 2, cy: r.top + r.height / 2, top: infoEl().getBoundingClientRect().top, sent: false, samples: [{ t: e.timeStamp, x: e.clientX, y: e.clientY }] };
   }, { signal: off.signal });
@@ -382,8 +380,6 @@ export function mount(root, ctx) {
     const dx = e.clientX - p.sx, dy = e.clientY - p.sy;
     if (!p.on) {
       if (Math.hypot(dx, dy) < FLING_START) return;
-      // Up, more up than sideways, and nothing left to scroll: the card is being pushed. Anything else is not ours.
-      if (!(-dy >= FLING_START && -dy > Math.abs(dx) * 1.2 && atEnd(infoEl()))) return void (pull = null);
       p.on = pulling = true;
       try { p.el.setPointerCapture(e.pointerId); } catch {}
       p.el.classList.add("ned-pulling");
@@ -426,8 +422,6 @@ export function mount(root, ctx) {
   root.addEventListener("pointercancel", letGo, { signal: off.signal });
   // A push is no tap: the click that follows it does nothing.
   noTapAfterDrag(infoEl(), () => pushed && !(pushed = false));
-  // Scrolling to the end of the card hands the upward move to the push.
-  root.addEventListener("scroll", (e) => e.target?.classList?.contains("ned-info") && touchMode(), { signal: off.signal, capture: true });
 
   // ---------- an event card tapped here marks the same card on the board (Klaus, E-143) ----------
   let lastMark = 0;
@@ -522,7 +516,8 @@ export function mount(root, ctx) {
     if (screen === "fly" && sel.fly.length) return { kind: "fly", trips: sel.fly.map((id) => ({ card: id, lanes: routeOf(id)?.lanes ?? [] })) };
     if (screen === "build" && sel.build.length) return { kind: "build", lanes: sel.build };
     // Recruit needs a pick (E-128): Lock in waits for one; booked out, the order is Pass.
-    if (screen === "recruit" && sel.recruit.length) return { kind: "recruit", take: sel.recruit, ...(sel.back.length ? { back: sel.back } : {}) };
+    // Sending back alone is a Recruit too (Klaus, E-144).
+    if (screen === "recruit" && (sel.recruit.length || sel.back.length)) return { kind: "recruit", take: sel.recruit, ...(sel.back.length ? { back: sel.back } : {}) };
     if (screen === "pass") return { kind: "pass" };
     if (screen === "refit" && sel.refit) return { kind: "refit", module: sel.refit };
     return null;
@@ -567,7 +562,7 @@ export function mount(root, ctx) {
     return ev(view.event, "Now", "now") + (last ? end : ev(view.next, "Next", "next"));
   }
   /** A passenger card; a tap on it (not on a button) shows its trip on the phone's map (E-126). */
-  function passenger(h, { pick = false, picked = false, port = -1 } = {}) {
+  function passenger(h, { pick = false, picked = false, port = -1, back = false } = {}) {
     const sp = SPECIES_INFO[h.species];
     const route = routeOf(h.id);
     const ready = h.routes?.length > 0;
@@ -575,16 +570,20 @@ export function mount(root, ctx) {
     // The route shown is the best, not the cheapest: another one may fit the credits (its trip window steps to it).
     const other = !affordable && flyable(h, mine().credits, null);
     const taking = port >= 0 && sel.recruit.includes(port);
-    return `<div class="ned-card ned-pass${picked || taking ? " picked" : ""}${pick && !ready ? " off" : ""}${port >= 0 ? " ned-portcard" : ""}" data-card="${h.id}" data-routes="${h.routes.length}"${port >= 0 ? ` data-portcard="${port}"` : ""}>
+    const sending = back && sel.back.includes(h.id);
+    return `<div class="ned-card ned-pass${picked || taking || sending ? " picked" : ""}${back ? " ned-backcard" : ""}${pick && !ready ? " off" : ""}${port >= 0 ? " ned-portcard" : ""}" data-card="${h.id}" data-routes="${h.routes.length}"${port >= 0 ? ` data-portcard="${port}"` : ""}>
       <div class="ned-mini" data-mini="${h.id}" role="button" aria-label="Show the trip on the map">${mapSVG({ w: 96, h: 64, from: h.from, to: h.to, lanes: route ? route.lanes : [], tiny: true })}</div>
       <div class="ned-pbody"><div class="ned-row ned-whorow">${face(h.species, h.id)}${who(h.species, "ned-sp", h.id)}<b class="ned-fare"><i class="ned-smile"></i> ${h.fare}</b></div>
       <div class="ned-trip">${pair(h.from, h.to, { sep: "→" })}</div>
       <div class="ned-trait">${esc(sp.trait)}</div>
       <div class="ned-status ${ready ? (affordable || other ? "ok" : "dear") : ""}">${ready ? `${port >= 0 ? "You could fly it" : affordable ? "Route ready" : other ? "A cheaper route is ready" : `Tolls ${route?.cost}¢, you have ${mine().credits}¢`}${route ? ` · ${route.lanes.length} lanes · ${route.cost ? `${route.cost}¢` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : ""}` : esc(whyNoRoute(h, true))}</div>
       ${port >= 0 ? `<button type="button" class="ned-pickbtn ned-take" data-port="${port}">${taking ? "✓ Taking" : "Take this one"}</button>` : ""}
+      ${back ? `<button type="button" class="ned-pickbtn ned-sendback" data-back="${h.id}">${sending ? "✓ Sending back" : "Send back"}</button>` : ""}
       ${pick && ready && !picked && tooDear(h) ? `<div class="ned-status dear">${esc(tooDear(h))}</div>` : ""}
       ${pick && ready ? `<div class="ned-row"><button type="button" class="ned-pickbtn" data-pick="${h.id}" ${!picked && tooDear(h) ? "disabled" : ""}>${picked ? "✓ Flying" : "Fly this one"}</button>${picked && h.routes.length > 1 ? `<button type="button" class="ned-other" data-other="${h.id}">Other route (${((sel.routes[h.id] ?? 0) % h.routes.length) + 1}/${h.routes.length})</button>` : ""}</div>` : ""}</div></div>`;
   }
+  /** A tile that is dimmed but still opens, to look (Klaus, E-144): Refit with 3 modules fitted shows them. */
+  const look = (k) => k === "refit" && view.modulesOn && mine().modules.length >= 3;
   function home() {
     // Ready: a route whose tolls are within your credits (Klaus, E-137); any of its routes, as the Fly screen can choose.
     const ready = view.hand.filter((h) => flyable(h, mine().credits, null)).length;
@@ -601,7 +600,7 @@ export function mount(root, ctx) {
     const last = view.last && view.last.round === view.round - 1 ? results(true) : "";
     // A tap opens the whole round, as the board's log shows it; another tap folds it back to you (Klaus, E-134).
     const all = last && lastOpen ? `<ul class="ned-log">${logEntries(view, view.last, m(), nameOf, esc).map((e) => logItemHTML(e, esc, nameOf, color)).join("")}</ul>` : "";
-    return `${last ? `<div class="ned-card ned-last${lastOpen ? " open" : ""}" data-lastlog role="button" tabindex="0" aria-expanded="${lastOpen}"><b>Round ${view.last.round}: ${lastOpen ? "what everyone did" : "what happened to you"}</b>${lastOpen ? all : last}<span class="ned-small ned-lasthint">${lastOpen ? "Tap to show only yours" : "Tap for the whole round"}</span></div>` : ""}<h2 class="ned-h">Choose this round's order</h2><div class="ned-tiles">${tiles.map(([k, hint, ok]) => `<button type="button" class="ned-tile t-${k}" data-screen="${k}" ${ok ? "" : "disabled"}>${pic(k === "pass" ? "coin.webp" : `order-${k}.webp`, "ned-tilepic")}<b>${k === "pass" ? "Pass: +1¢" : ORDERS[k]}</b><span>${esc(hint)}</span></button>`).join("")}</div>
+    return `${last ? `<div class="ned-card ned-last${lastOpen ? " open" : ""}" data-lastlog role="button" tabindex="0" aria-expanded="${lastOpen}"><b>Round ${view.last.round}: ${lastOpen ? "what everyone did" : "what happened to you"}</b>${lastOpen ? all : last}<span class="ned-small ned-lasthint">${lastOpen ? "Tap to show only yours" : "Tap for the whole round"}</span></div>` : ""}<h2 class="ned-h">Choose this round's order</h2><div class="ned-tiles">${tiles.map(([k, hint, ok]) => `<button type="button" class="ned-tile t-${k}${!ok && look(k) ? " ned-dim" : ""}" data-screen="${k}" ${ok || look(k) ? "" : "disabled"}>${pic(k === "pass" ? "coin.webp" : `order-${k}.webp`, "ned-tilepic")}<b>${k === "pass" ? "Pass: +1¢" : ORDERS[k]}</b><span>${esc(hint)}</span></button>`).join("")}</div>
       <h3 class="ned-h3">Your passengers (${view.hand.length} of ${view.handLimit})</h3>${view.hand.map((h) => passenger(h)).join("") || `<p class="ned-small">None: Recruit some.</p>`}`;
   }
   /**
@@ -689,8 +688,8 @@ export function mount(root, ctx) {
     return `<h2 class="ned-h">Recruit: take ${room} (+1¢)</h2><p class="ned-sub">Pick from the Spaceport or the deck; recruiting also brings 1¢.</p>
       <div class="ned-ports">${view.port.map(card).join("")}<button type="button" class="ned-port deck${deckN ? " on" : ""}" data-deck><b>Mystery passenger</b><span>from the deck${deckN ? ` ×${deckN}` : ""}</span></button></div>
       ${view.hand.length ? `<h3 class="ned-h3">Send back first? (${sel.back.length} of ${view.hand.length})</h3><p class="ned-sub">A passenger you can't fly goes back to the deck and makes room; it costs nothing more than this Recruit.</p>
-      <div class="ned-backs">${view.hand.map((h) => `<button type="button" class="ned-backrow${sel.back.includes(h.id) ? " on" : ""}" data-back="${h.id}"><span class="ned-face" style="--c:${SPECIES_INFO[h.species].tint}">${pic(`alien-${SPECIES_ID[h.species]}.webp`, "")}</span><span><b>${esc(SPECIES_INFO[h.species].name)}</b> ${esc(starName(map, h.from))} → ${esc(starName(map, h.to))}${h.routes.length ? " · route ready" : ""}</span><em>${sel.back.includes(h.id) ? "✓ Sending back" : "Send back"}</em></button>`).join("")}</div>` : ""}
-      ${actions("Lock in: Recruit", sel.recruit.length > 0)}`;
+      <div class="ned-backs">${view.hand.map((h) => passenger(h, { back: true })).join("")}</div>` : ""}
+      ${actions(sel.recruit.length || !sel.back.length ? "Lock in: Recruit" : "Lock in: Send back", sel.recruit.length > 0 || sel.back.length > 0)}`;
   }
   /** Pass (Klaus, E-128): booked out, a company can only take its 1¢ this round. */
   function pass() {
@@ -699,13 +698,16 @@ export function mount(root, ctx) {
       <p>Or <button type="button" class="ned-linkbtn" data-screen="recruit">send some back and recruit</button>: passengers you can't fly go back to the deck.</p></div>${actions("Lock in: Pass", true)}`;
   }
   function refit() {
+    // With 3 fitted there is no room (Klaus, E-144): the screen shows what you have, nothing can be picked.
+    const full = mine().modules.length >= 3;
+    if (full) sel.refit = null;
     const rows = Object.entries(MODULE_INFO).map(([k, mod]) => {
       const owned = mine().modules.includes(k);
       const cost = view.moduleCosts[k];
-      const ok = !owned && cost <= mine().credits;
+      const ok = !full && !owned && cost <= mine().credits;
       return `<button type="button" class="ned-mod${sel.refit === k ? " on" : ""}" data-module="${k}" ${ok ? "" : "disabled"}>${pic(`module-${k}.webp`, "ned-modpic")}<b>${esc(mod.name)}</b><span>${esc(mod.text)}</span><em>${owned ? "fitted" : `${cost}¢`}</em></button>`;
     });
-    return `<h2 class="ned-h">Refit: one module (${mine().modules.length} of 3)</h2>${rows.join("")}${actions("Lock in: Refit", !!sel.refit)}`;
+    return `<h2 class="ned-h">Refit: one module (${mine().modules.length} of 3)</h2>${full ? `<p class="ned-status dear ned-full">Your liner has 3 modules: no more room.</p>` : ""}${rows.join("")}${actions("Lock in: Refit", !full && !!sel.refit)}`;
   }
   const actions = (label, ok) => `<div class="ned-actions"><button type="button" class="ned-back" data-screen="home">Back</button><button type="button" class="primary ned-lock" ${ok ? "" : "disabled"}>${esc(label)}</button></div>`;
   function locked() {
@@ -719,7 +721,7 @@ export function mount(root, ctx) {
     const map = m();
     if (o.kind === "fly") return o.trips.map((t) => SPECIES_INFO[view.hand.find((h) => h.id === t.card)?.species]?.name ?? "a passenger").join(", ");
     if (o.kind === "build") return o.lanes.map((id) => ownLane(id, o.lanes).map((x) => starName(map, x)).join("–")).join(", ");
-    if (o.kind === "recruit") return `${o.take.length} passengers`;
+    if (o.kind === "recruit") return [o.take.length || !o.back?.length ? `${o.take.length} passengers` : "", o.back?.length ? `sending back ${o.back.length}` : ""].filter(Boolean).join(", ");
     if (o.kind === "pass") return "1¢ this round";
     return MODULE_INFO[o.module]?.name ?? "";
   }
@@ -733,7 +735,7 @@ export function mount(root, ctx) {
       if (st.kind === "fly") for (const t of st.trips ?? []) lines.push(`Delivered ${esc(SPECIES_INFO[mine().delivered.find((d) => d.id === t.card)?.species]?.name ?? "a passenger")}: +${t.smiles} <i class="ned-smile"></i>${t.tips ? `, +${t.tips}¢ tip` : ""}${t.cost ? `, −${t.cost}¢ tolls` : ""}`);
       for (const id of st.won ?? []) lines.push(`Claimed ${lane(id)}`);
       for (const id of st.lost ?? []) lines.push(`Sorry: ${lost(id)} went to an earlier company (+1¢)`);
-      if (st.kind === "recruit") lines.push(`Recruited ${(st.took?.length ?? 0) + (st.blind ?? 0)} passengers, +1¢`);
+      if (st.kind === "recruit") lines.push(`${recruitText(st, { verb: ["Recruited", "sent back"] }).replace(/^sent/, "Sent")}, +1¢`);
       if (st.kind === "pass") lines.push("Passed: +1¢");
       if (st.module) lines.push(`Fitted ${esc(MODULE_INFO[st.module].name)}`);
     }

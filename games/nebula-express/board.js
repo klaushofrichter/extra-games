@@ -24,7 +24,7 @@
 import { esc, playerColor, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
-import { describeEvent, drawSteps, eventStars, logEntries, logItemHTML, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ID, SPECIES_INFO, starLabel, sunStars, isLastRound, endText, isFinished } from "/games/nebula-express/assets/shared.js";
+import { describeEvent, drawSteps, eventStars, logEntries, logItemHTML, recruitText, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starLabel, sunStars, isLastRound, endText, isFinished } from "/games/nebula-express/assets/shared.js";
 import { cue, hum, loadSounds, voice } from "/games/nebula-express/assets/sounds.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 
@@ -36,6 +36,8 @@ const SPOT_MS = 2000;
 const NET_MS = 1200;
 /** How long an event card's or a passenger's stars light up after a tap on the board (Klaus, E-129). */
 const TAP_LIGHT_MS = 2000;
+/** A plate's delivered row (E-144): the room it has and each face's size, in board pixels. */
+const DOCK_W = 170, DOCK_ICON = 22;
 /** The status box's heading while a kind of order is carried out (E-143); Pass goes with Recruit. */
 const KIND_TITLE = { fly: "Flying", recruit: "Recruiting", pass: "Recruiting", build: "Building", refit: "Refitting" };
 /** Two taps this close in time (ms) and place (px) are a double tap (Copper Pipes' E-103): a plate's details. */
@@ -272,7 +274,7 @@ export function mount(root, ctx) {
     panelBox($(".ne-left"), wide, left);
     applyMark();
     const cards = view.port
-      .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starLabel(m, c.from))} → ${esc(starLabel(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : `<div class="ne-card empty">—</div>`))
+      .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starLabel(m, c.from))} → ${esc(starLabel(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : "")) // an empty place shows nothing (Klaus, E-144)
       .join("");
     const deck = `<p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span></p>`, gauge = gaugeHTML();
     // With a timer, the gauge and the numbers lead the passengers, in line with them (Klaus, E-141).
@@ -429,11 +431,15 @@ export function mount(root, ctx) {
     const marker = firstSeat === seat ? `<i class="ne-firstmark" title="Goes first"></i>` : "";
     // While everyone chooses, a golden badge says who moves first this round (Klaus, E-135).
     const mover = view.phase === "orders" && !drawing() && firstSeat === seat ? `<span class="ne-badge mover">First Mover</span>` : "";
-    const dock = c.delivered.slice(-8).map((d) => {
+    // The delivered row (Klaus, E-144): up to 10 faces, overlapping (later ones on top) when they would not fit in
+    // DOCK_W board pixels; more as "+n". The details window shows them all.
+    const shownN = Math.min(10, c.delivered.length);
+    const ov = shownN > 1 ? Math.min(2, Math.floor((DOCK_W - DOCK_ICON * shownN) / (shownN - 1))) : 2;
+    const dock = c.delivered.slice(-10).map((d) => {
       const pic = want(`alien-${SPECIES_ID[d.species]}.webp`);
       return pic ? `<img src="${pic}" alt="" data-trip="${d.from},${d.to},${d.species}">` : `<i style="--c:${SPECIES_INFO[d.species].tint}" data-trip="${d.from},${d.to},${d.species}"></i>`;
     });
-    return `${badge}${mover}${marker}<span class="ne-stat smiles"><i class="ne-smile"></i> ${c.smiles}</span> <span class="ne-stat"><i class="ne-coinicon"></i> ${c.credits}</span> <span class="ne-stat"><i class="ne-ticket"></i> ${c.hand}</span>${c.modules.map((mo) => `<i class="ne-mod" style="--m:url(${want(`module-${mo}.webp`) ?? ""})" title="${esc(MODULE_INFO[mo]?.name ?? "")}"></i>`).join("")}<span class="ne-dock">${dock.join("")}${c.delivered.length > 8 ? `<em>+${c.delivered.length - 8}</em>` : ""}</span>`;
+    return `${badge}${mover}${marker}<span class="ne-line"><span class="ne-stat smiles"><i class="ne-smile"></i> ${c.smiles}</span> <span class="ne-stat"><i class="ne-coinicon"></i> ${c.credits}</span> <span class="ne-stat"><i class="ne-ticket"></i> ${c.hand}</span>${c.modules.map((mo) => `<i class="ne-mod" style="--m:url(${want(`module-${mo}.webp`) ?? ""})" title="${esc(MODULE_INFO[mo]?.name ?? "")}"></i>`).join("")}</span><span class="ne-dock" style="--ov:${ov}px">${dock.join("")}${c.delivered.length > 10 ? `<em>+${c.delivered.length - 10}</em>` : ""}</span>`;
   }
 
   // ---------- animations ----------
@@ -613,7 +619,7 @@ export function mount(root, ctx) {
         for (const t of st.trips ?? []) await showFlight(st, t, k++);
         if (!st.trips?.length) await showToPlate(st, "has nobody to fly", "ready");
       } else if (st.kind === "build") await showBuild(st);
-      else if (st.kind === "recruit") await showToPlate(st, `recruits ${(st.took?.length ?? 0) + (st.blind ?? 0)} passengers`, "recruit");
+      else if (st.kind === "recruit") await showToPlate(st, recruitText(st, { verb: ["recruits", "sends back"] }), "recruit");
       else if (st.kind === "pass") await showToPlate(st, "passes: +1¢", "ready");
       else await showToPlate(st, `fits ${MODULE_INFO[st.module]?.name ?? "a module"}`, "module");
       plate?.classList.remove("ne-acting");
@@ -851,29 +857,28 @@ export function mount(root, ctx) {
   }
 
   // ---------- a passenger flung from a phone (Klaus, E-129, E-133; the platform's sling, games-service D-189) ----------
-  /** The trip on a small map: every star a dot, the two ends ringed and joined. */
-  function miniMap(m, from, to) {
-    const xs = m.stars.map((s) => s.x), ys = m.stars.map((s) => s.y);
-    const x0 = Math.min(...xs) - 40, y0 = Math.min(...ys) - 40, w = Math.max(...xs) + 40 - x0, h = Math.max(...ys) + 40 - y0;
-    const A = m.stars[from], B = m.stars[to];
-    if (!A || !B) return "";
-    const lanes = m.lanes.map(([a, b]) => `<line x1="${m.stars[a].x}" y1="${m.stars[a].y}" x2="${m.stars[b].x}" y2="${m.stars[b].y}"/>`).join("");
-    const dots = m.stars.map((s) => `<circle cx="${s.x}" cy="${s.y}" r="9"/>`).join("");
-    return `<svg class="ne-shownmap" viewBox="${x0} ${y0} ${w} ${h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g class="l">${lanes}</g><g class="s">${dots}</g>
-      <line class="trip" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/><circle class="end" cx="${A.x}" cy="${A.y}" r="24"/><circle class="end" cx="${B.x}" cy="${B.y}" r="24"/></svg>`;
-  }
-  /** The whole passenger card, as on the phone (E-133): portrait, name, trip, fare, wish and the trip on a small map. */
+  /** The whole passenger card, as on the phone (E-133, E-144): portrait, name, fare, wish, who they are. */
   const shownCard = (c, { back } = {}) => {
     if (back || !c) return `<div class="ne-shown back"><i class="ne-smile"></i></div>`;
-    const m = MAPS[view.map];
     const sp = SPECIES_INFO[c.species];
     const pic = want(`alien-${SPECIES_ID[c.species]}.webp`);
+    // The passenger, as on the phone's card (Klaus, E-144): who they are, their wish in full, their fare; not the trip.
+    const ab = SPECIES_ABOUT[c.species];
     return `<div class="ne-shown" style="--c:${sp?.tint ?? "#FFE45C"}"><div class="ne-shownpic">${pic ? `<img src="${pic}" alt="">` : ""}</div><b>${esc(sp?.name ?? "")}</b>
-      <div class="ne-showntrip"><span>${esc(m.stars[c.from]?.n ?? "")} → ${esc(m.stars[c.to]?.n ?? "")}</span><em><i class="ne-smile"></i> ${c.fare}</em></div>
-      <p class="ne-shownwish">${esc(sp?.trait ?? "")}</p>${miniMap(m, c.from, c.to)}</div>`;
+      <em class="ne-shownfare"><i class="ne-smile"></i> ${c.fare}</em>
+      <div class="ne-shownwish"><b>${esc(sp?.traitShort ?? "")}</b><span>${esc(sp?.trait ?? "")}</span></div>
+      ${ab ? `<p class="ne-shownlooks">${esc(ab.looks)}</p><p class="ne-shownmanner">“${esc(ab.manner)}”</p>` : ""}</div>`;
   };
   const sling = slingBoard(box, { render: (item, o) => shownCard(item, o), size: { w: SHOWN.w, h: SHOWN.h } });
   let shown = null; // the one card on the board: { el, seat }
+  // A card half out at a seat's edge goes back if its phone falls silent (Klaus, E-144: one stayed stuck under a plate):
+  // a drag sends many gestures a second, so 2.5 s without one means its end was lost.
+  const slingQuiet = new Map();
+  function slingGesture(seat, data) {
+    sling.gesture(seat, data);
+    clearTimeout(slingQuiet.get(seat));
+    if (data && !data.end) slingQuiet.set(seat, setTimeout(() => !gone && sling.gesture(seat, { id: data.id, end: true }), 2500));
+  }
   /** Where a flung card lands: in the open middle of the board, on the flinger's side (clear of the panels and plates), turned by the fling. */
   function landing(seat, turn) {
     const p = plates()[seat];
@@ -892,7 +897,7 @@ export function mount(root, ctx) {
     shown = null;
     if (!s) return;
     const el = s.el;
-    cue(info, "pop", { volume: 0.7 });
+    cue(info, "puff");
     if (reduced()) return void el.remove();
     const r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), k = 1920 / (b.width || 1920);
     const cx = (r.left + r.width / 2 - b.left) * k, cy = (r.top + r.height / 2 - b.top) * k;
@@ -956,13 +961,36 @@ export function mount(root, ctx) {
       pose.y = Math.max(80, Math.min(1000, down.from.y + dy));
       const sx = (e.clientX - down.last.x) * k, sy = (e.clientY - down.last.y) * k;
       if (Math.hypot(sx, sy) > 24) {
-        // Readable for whoever it is pushed to: its foot points along the drag.
+        // Readable for whoever it is pushed to: its foot points along the drag. The card turns there smoothly
+        // (Klaus, E-144: it jumped), easing over about half a second; the place follows the finger at once.
         const aim = (Math.atan2(-sx, sy) * 180) / Math.PI;
-        pose.angle += ((((aim - pose.angle) % 360) + 540) % 360) - 180;
+        aimAngle = (aimAngle ?? pose.angle) + ((((aim - (aimAngle ?? pose.angle)) % 360) + 540) % 360) - 180;
         down.last = { x: e.clientX, y: e.clientY };
+        turnLoop();
       }
       placeCard(el, pose);
     });
+    let aimAngle = null, turning = 0, last = 0;
+    /** Ease the angle toward the aim: a time constant of 0.17 s, so 95 % of the turn takes half a second. */
+    function turnLoop() {
+      if (turning) return;
+      last = performance.now();
+      const step = (t) => {
+        const dt = Math.min(64, t - last);
+        last = t;
+        const left = aimAngle - pose.angle;
+        if (!el.isConnected || Math.abs(left) < 0.3 || reduced()) {
+          pose.angle = aimAngle;
+          placeCard(el, pose);
+          turning = 0;
+          return;
+        }
+        pose.angle += left * (1 - Math.exp(-dt / 170));
+        placeCard(el, pose);
+        turning = requestAnimationFrame(step);
+      };
+      turning = requestAnimationFrame(step);
+    }
     const up = (e) => {
       if (!down || down.id !== e.pointerId) return;
       const tap = !down.moved && e.type === "pointerup";
@@ -995,7 +1023,7 @@ export function mount(root, ctx) {
     const lines = (view.last?.steps ?? []).filter((x) => x.seat === seat).flatMap((x) =>
       x.kind === "fly" ? (x.trips ?? []).map((t) => `flew ${esc(SPECIES_INFO[c.delivered.find((d) => d.id === t.card)?.species]?.name ?? "a passenger")}, +${t.smiles} Smiles`)
       : x.kind === "build" ? [x.won?.length ? `built ${x.won.map(lane).join(", ")}` : "built nothing", ...(x.lost ?? []).map((id) => `lost ${lane(id)}`)]
-      : x.kind === "recruit" ? [`recruited ${(x.took?.length ?? 0) + (x.blind ?? 0)}${x.back ? `, sent ${x.back} back` : ""}`]
+      : x.kind === "recruit" ? [recruitText(x)]
       : x.kind === "pass" ? ["passed, +1¢"] : [`fitted ${esc(MODULE_INFO[x.module]?.name ?? "a module")}`],
     );
     const status = view.phase === "orders" ? (c.locked ? "Ready" : "Choosing…") : view.phase === "over" ? (view.winners.includes(seat) ? "Winner" : "") : "";
@@ -1158,7 +1186,7 @@ export function mount(root, ctx) {
     },
     /** The platform's live sling gestures (a passenger being flung from a phone, E-129). */
     // A phone's event card tapped (E-143): the same card here, marked in the player's colour; else the sling's drags.
-    gesture: (seat, data) => (data?.id === "ne-ev:now" || data?.id === "ne-ev:next" ? markEvent(seat, data.id.slice(6)) : sling.gesture(seat, data)),
+    gesture: (seat, data) => (data?.id === "ne-ev:now" || data?.id === "ne-ev:next" ? markEvent(seat, data.id.slice(6)) : slingGesture(seat, data)),
     whenIdle: () => (busy() ? new Promise((r) => idleWaiters.push(r)) : Promise.resolve()),
     destroy() {
       gone = true;

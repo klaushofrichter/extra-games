@@ -238,6 +238,32 @@ export function drawCard(p: { cards: Card[]; deck: number[]; hands: () => number
   return id;
 }
 const poolOf = (s: State) => ({ cards: s.cards, deck: s.deck, hands: () => Object.values(s.companies).map((c) => c.hand), port: s.port });
+/**
+ * Draw a passenger for the Spaceport or a recruit (E-144, Klaus): when no card left in the deck may come (each is of a
+ * passenger in play, never two at once, E-129), the delivered passengers go back to the bottom of the deck and may
+ * travel again: the oldest deliveries first (each company's first, then each one's second, …, companies in table
+ * order), each card once, none already in the deck, a hand or the Spaceport. They stay in their company's delivered row.
+ */
+function drawFor(s: State): number | null {
+  let pool = poolOf(s);
+  let id = drawCard(pool);
+  s.deck = pool.deck;
+  if (id !== null) return id;
+  const inPlay = new Set<number>([...s.deck, ...Object.values(s.companies).flatMap((c) => c.hand), ...s.port.filter((x): x is number => x !== null)]);
+  const back: number[] = [];
+  const most = Math.max(0, ...Object.values(s.companies).map((c) => c.delivered.length));
+  for (let k = 0; k < most; k++)
+    for (const seat of s.order) {
+      const d = s.companies[seat].delivered[k];
+      if (d !== undefined && !inPlay.has(d) && !back.includes(d)) back.push(d);
+    }
+  if (!back.length) return null;
+  s.deck = [...s.deck, ...back];
+  pool = poolOf(s);
+  id = drawCard(pool);
+  s.deck = pool.deck;
+  return id;
+}
 
 export function setup(seatsIn: SeatIn[], settings: Settings, ctx: Ctx): State {
   const map = mapFor(settings.map, seatsIn.length);
@@ -502,9 +528,11 @@ export function checkOrder(s: State, seat: number, o: unknown): string | null {
       const back = order.back ?? [];
       if (!Array.isArray(back) || back.length > c.hand.length || new Set(back).size !== back.length || back.some((id) => !c.hand.includes(id))) return "You can only send back your own passengers";
       const room = Math.min(recruitTakeOf(s, c), handLimitOf(c) - c.hand.length + back.length);
+      if (!Array.isArray(order.take)) return "Pick a passenger, or one from the deck";
+      // Sending back alone is a Recruit too (Klaus, E-144): it takes nobody, and brings Recruit's 1¢.
+      if (!order.take.length) return back.length ? null : "Pick a passenger, or one from the deck, or send one back";
       if (room <= 0) return `Booked out (${c.hand.length} of ${handLimitOf(c)} passengers): Pass instead, or send some back`;
-      if (!Array.isArray(order.take) || order.take.length > room) return `Take up to ${room} passengers`;
-      if (!order.take.length) return "Pick a passenger, or one from the deck";
+      if (order.take.length > room) return `Take up to ${room} passengers`;
       const idx = new Set<number>();
       for (const t of order.take) {
         if (t === "deck") continue;
@@ -647,9 +675,7 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
           s.port[t] = null;
         } else {
           if (t !== "deck") step.missed++;
-          const pool = poolOf(s);
-          const id = drawCard(pool);
-          s.deck = pool.deck;
+          const id = drawFor(s);
           if (id === null) continue;
           c.hand.push(id);
           step.blind++;
@@ -678,12 +704,7 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
     c.credits += inc;
     c.stats.earned += inc;
   }
-  for (let i = 0; i < RULES.port; i++)
-    if (s.port[i] === null && s.deck.length) {
-      const pool = poolOf(s);
-      s.port[i] = drawCard(pool);
-      s.deck = pool.deck;
-    }
+  for (let i = 0; i < RULES.port; i++) if (s.port[i] === null) s.port[i] = drawFor(s);
   // The first company's marker moves one seat clockwise every round from round 3 on: the first company also goes first
   // in round 2 (E-122's rule, back by Klaus's word, E-129: at 8 players going first was worth 91 % of par without it,
   // 101 % with it, 3,200 games each; at 4 players 108 % and 110 %).
