@@ -3296,5 +3296,5 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *An early end showed a next event (important).* When every lane is claimed or the passengers run out, the game
     reaches `ending` before its last planned round; the board and the phones now show the End of game card then too.
   - *The round timer was cut off facing east or west (important).* In the wide panel the gauge sat in its own row
-    below the cards, out of the 220 px box. It now sits in the third column beside the cards, at 76 px; the browser
-    check measures that the gauge lies inside the Spaceport panel in all four facings.
+    below the cards, out of the 220 px box. It now has its own 96 px column beside the cards (76 px gauge); the browser
+    check measures that the gauge and the numbers lie inside the Spaceport panel and off its cards in all four facings.
