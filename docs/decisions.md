@@ -3352,3 +3352,46 @@ Records are history: an older record is not edited when a newer one changes it. 
   their cost); once a lane is picked, the Build list and map also offer those at the stars it reaches, and unpicking a
   lane drops the lanes that hung on it. how-to-play says so. Checked by a rules test (in order accepted, the other way
   round refused, the view offering it) and the browser check (picking adds lanes, unpicking takes them away).
+- **E-143 · 2026-12-18 · Klaus** — **Nebula Express after Klaus's seventh game.** Klaus: the phone "should not show the
+  Space Events before the game actually starts"; facing east or west "the passenger and lane numbers are clipped. show
+  them in one line, not two, with a bit of space between the text elements"; the status box's "this round's event,
+  next round's … a home": "Do we really need that text?"; the swirls: "remove the black lines to make it more subtle,
+  and have the outer area more transparent … increase the transparency progressively in the outer 20% of the swirl";
+  "When tapping on the event 'Nebula' on the board a map area is highlighted. Also do that when it is tapped on the
+  phone. When tapped on the phone, the corresponding event in the status box should also highlight, e.g. with a thicker
+  border"; "The type of action that is evaluated should be shown in the status box … a title, such as 'Building' and
+  the actual builds underneath"; on the phone a lane reads from "the star that belongs to the player" ("Aldebaran -
+  Gecko" and not "Gecko - Aldebaran"); a lane's map from "What happened to you" shows the names "black and not
+  readable. I suggest we do not show the names - doubletap with enlargement shows it … Check also other places";
+  "Prevent selecting text for the player boxes"; "Make the player detail a one column layout". *Implementation
+  (Claude):*
+  - *Before round 1:* the phones show no event cards while the table chooses who goes first and during the light show.
+  - *Spaceport facing east or west, no timer:* the numbers go on the title's line, one line, 16 px apart; the browser
+    check's facing loop checks they lie inside the panel and off its cards.
+  - *The rings' legend* stays, "a home" included (Klaus, on second thought): the solid ring is this round's event
+    star, the dashed one next round's, the dashed ring in a player's colour that company's home star, where its first
+    lanes must start.
+  - *Swirls:* the turning part is now a picture of its own, made once by `scripts/nebula-swirls.py` from the map's
+    picture: its dark outlines painted over with the colours beside them (wide dark areas stay see-through), dimmed as
+    the veil dims the sky, its outer 20 % fading to transparent (`swirl-ring.webp`, `swirl-spiral.webp`). Under it, a
+    soft disc of the sky's own colour hides the still picture's swirl and outline. The Donut Ring's turning hole the
+    same way (`blackhole-soft.webp`: its black outline and white border gone, its dark middle kept, its edge fading;
+    `blackhole.webp` stays as the script's source). No filter runs while they turn; the board no longer dims the swirl
+    with a CSS filter either. Reduced motion: still.
+  - *Event cards on the phone:* every Now/Next card takes a tap: it shows its stars on the phone's map (a Comet its
+    lane, a Nebula its whole cluster as a lilac haze, the Solar flare the Sun stars as before) and marks the same card
+    in the board's status box for 2 s, a thicker border in the player's colour. The mark travels as a live gesture
+    (`ctx.gesture`, D-189: no rules, not logged; at most every 1.5 s from a phone); the platform passes only a sling's
+    fields, so it goes as the gesture's id (`ne-ev:now`, `ne-ev:next`). The Solar flare still sends `point { flare }`.
+  - *The kind under way:* while the board carries out a round, its caption heads the current action with the kind:
+    Flying, Recruiting (Pass too), Building, Refitting; when the round has been shown, the log shows it all as before.
+  - *Lanes read from your star:* the Build list, the order summary when locked in, and the lanes claimed in "What
+    happened to you" (and the map they open, by its title) name your end first: your home or an end of another of your
+    lanes, or of a lane picked (or built) before it in the same order, so a chained lane starts where the one before it
+    reached. A lane lost to another company stays as the map has it.
+  - *Names on the phone's maps:* only in the detail (a double tap); the whole galaxy on a phone draws none (they were
+    unreadable, black bars on iOS) in every sheet: trips (the rings tell start and end, the trip's button names them),
+    stars and pairs, lanes, events, the Build map.
+  - *No selecting* on the seat plates.
+  - *Details window:* one column (network, modules, delivered, the round's lines under each other), as tall as its
+    content (at most 1,000 px), growing from and shrinking into the plate by its real size.

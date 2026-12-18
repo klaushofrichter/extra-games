@@ -291,12 +291,24 @@ def fling_check(board, k, j):
     k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
     keep(k, "fling-phone")
     info_end(k)
-    bb = k.locator(".ned-info .ned-portrait").bounding_box()
-    push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2, sideways=10)
-    try:
-        board.wait_for_selector(".ne-shownwrap", timeout=6000)
-    except Exception:
-        raise AssertionError(f"the card pushed from its picture did not land; the phone says: {k.locator('.toast, [role=status], [role=alert]').all_text_contents()}")
+    # Once more if the rules said "wait a moment" (the 3 s between a player's gestures, on a slow machine).
+    for attempt in range(2):
+        if attempt:
+            time.sleep(3.5)
+            if k.locator(".ned-info[hidden]").count():
+                k.locator(".ned-main .ned-pass .ned-face").first.click()
+                k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
+            info_end(k)
+        bb = k.locator(".ned-info .ned-portrait").bounding_box()
+        push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2, sideways=10)
+        try:
+            board.wait_for_selector(".ne-shownwrap", timeout=6000)
+            break
+        except Exception:
+            said = k.locator('.toast, [role=status], [role=alert]').all_text_contents()
+            print("the card pushed from its picture did not land; the phone says:", said, flush=True)
+            if attempt or not any("Wait a moment" in t for t in said):
+                raise AssertionError(f"the card pushed from its picture did not land; the phone says: {said}")
     time.sleep(0.6)
     card = board.locator(".ne-shownwrap")
     before = card.get_attribute("style")
@@ -452,6 +464,7 @@ def start_check(board, decks, plates):
     for d in decks:
         d.wait_for_selector(".ned-main :text('Who goes first?')")
         assert not d.locator(".ned-tile").count()
+        assert not d.locator(".ned-ev").count(), "space events on a phone before round 1 (E-143)"
     plate = lambda name: board.locator(".ne-root .kit-plates > .kit-plate", has_text=name).first
     plate(plates[1]).click()
     wait(lambda: plates[1] in board.locator(".ne-pick").inner_text(), 5, f"{plates[1]} picked")
@@ -518,6 +531,19 @@ def main():
             board.wait_for_selector(".ne-badge.mover")
             assert board.locator(".ne-badge.mover").count() == 1 and board.locator(".kit-plate", has_text="Klaus").locator(".ne-badge.mover").count() == 1
             keep(board, "r5-first-mover")
+            # E-143: no space events on the phones before round 1 (checked in start_check); an event card tapped on a
+            # phone marks the same card in the board's status box (a Nebula also shows its cluster on the phone).
+            ev = decks[0].locator(".ned-ev.now")
+            kind_title = ev.locator("b").inner_text()
+            ev.locator("b").click()
+            board.wait_for_selector(".ne-ev.now.ne-evmark", timeout=5000)
+            keep(board, "r7-event-mark")
+            if "Nebula" in kind_title:
+                decks[0].wait_for_selector(".ned-sheet:not([hidden]) .nm-haze")
+                keep(decks[0], "r7-phone-nebula")
+            if decks[0].locator(".ned-sheet:not([hidden]) .ned-close").count():
+                decks[0].locator(".ned-sheet .ned-close").click()
+            wait(lambda: board.locator(".ne-evmark").count() == 0, 5, "the mark fading after 2 s")
             # E-138: the plates 40 % nearer the edge; the panels as near to the side plates (tabs and all).
             gaps = board.evaluate("""() => {
                 const r = (e) => e.getBoundingClientRect();
@@ -563,7 +589,7 @@ def main():
             chip = k.locator(".ned-main .ned-pass .ned-pair").first
             assert "→" in chip.inner_text() and chip.evaluate("e => e.getClientRects().length") == 1, "one chip, one line"
             chip.click()
-            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse.start")
             # The trip's double button (E-134) shows both stars; a star named there shows that one.
             k.locator(".ned-sheet .ned-legend .ned-trippair").click()
             k.wait_for_selector(".ned-sheet:not([hidden]) .ned-sub .ned-star")
@@ -596,13 +622,15 @@ def main():
             before = where()
             assert before > 0, "the page scrolled down"
             last.click()
-            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse.start")
             k.locator(".ned-close").click()
             time.sleep(0.3)
             assert where() == before, f"closing the window scrolled the page ({before} → {where()})"
             k.locator(".ned-main .ned-pass .ned-trait").first.click()
-            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
-            assert k.locator(".ned-sheet .nm-tag.end").count() == 1 and k.locator(".ned-sheet .nm-pulse.start").count() == 1 and k.locator(".ned-sheet .nm-pulse.end").count() == 1, "start and end told apart"
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse.start")
+            # E-143: no names on the whole galaxy (unreadable on a phone); the rings tell start and end apart.
+            assert k.locator(".ned-sheet svg.nm:not([data-detail]) .nm-n").count() == 0, "names on the whole galaxy"
+            assert k.locator(".ned-sheet .nm-pulse.start").count() == 1 and k.locator(".ned-sheet .nm-pulse.end").count() == 1, "start and end told apart"
             assert board.locator(".ne-point").count() == 0, "showing a trip on the phone showed something on the board"
             keep(k, "phone-trip")
             k.locator(".ned-point").click()
@@ -678,7 +706,7 @@ def main():
             ports.first.locator(".ned-take").click()
             assert "Taking" in k.locator(".ned-main .ned-portcard").first.locator(".ned-take").inner_text()
             k.locator(".ned-main .ned-portcard .ned-trait").nth(1).click()
-            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-tag.start")
+            k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse.start")
             assert k.locator(".ned-sheet .ned-take").count() == 1, "taking it from its trip"
             assert k.locator(".ned-sheet .ned-pof").inner_text() == "Spaceport passenger 2 of 4"
             k.locator(".ned-sheet .ned-pstep").nth(1).click()
@@ -784,6 +812,16 @@ def main():
                 if deg:
                     assert f"rotate({deg}" in board.locator(".ne-name").first.get_attribute("transform"), f"names facing {edge}"
                 assert board.locator(".ne-log li").count() >= 1, f"the round log facing {edge}"
+                # E-143: without a timer the Spaceport's numbers lie inside its panel, on one line, off its cards.
+                fits = board.evaluate("""() => {
+                    const d = document.querySelector('.ne-right .ne-deck'), p = d.closest('.ne-inner');
+                    const a = d.getBoundingClientRect(), b = p.getBoundingClientRect();
+                    if (!(a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1)) return 'clipped';
+                    const meets = (c) => a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1;
+                    return [...p.querySelectorAll('.ne-card')].some((c) => meets(c.getBoundingClientRect())) ? 'over a card' : 'ok';
+                }""")
+                assert fits == "ok", f"the Spaceport's numbers facing {edge}: {fits}"
+                time.sleep(0.4)
                 keep(board, f"board-facing-{edge}")
 
             # Play to the end; on the way, a passenger with several routes steps through them (E-126).
@@ -802,6 +840,14 @@ def main():
                     break
                 if not r5["last"] and k.locator(".ned-last").count() and k.locator(".ned-tile").count():
                     r5["last"] = last_box(k)
+                # E-143: while a round is carried out, the kind under way heads the status box's caption.
+                t = board.evaluate("() => document.querySelector('.ne-caption .ne-nowkind')?.textContent ?? ''")  # read at once: it comes and goes
+                if t:
+                    assert t in ("Flying", "Recruiting", "Building", "Refitting"), t
+                    if t not in r5.setdefault("kinds", []):
+                        r5["kinds"].append(t)
+                        if len(r5["kinds"]) == 1:
+                            keep(board, "r7-dispatch-heading")
                 if not r5["log"] and board.locator(".ne-log li").count() >= 10:
                     r5["log"] = log_scroll(board)
                 if not r5["end"] and "End of game" in board.locator(".ne-left").inner_text():
@@ -833,6 +879,7 @@ def main():
             board.wait_for_selector(".ne-win", timeout=3000)
             board.locator(".ne-win").click()
             assert r5["end"], "the End of game card in the last round"
+            assert r5.get("kinds"), "a kind heading while the rounds were carried out (E-143)"
             ending, result, win = k.evaluate("window.__ending"), k.evaluate("window.__result"), board.evaluate("window.__win")
             print("ending, results, announcement (ms):", ending, result, win)
             assert ending and result and win and ending < result, "the phones waited for the board's last round (E-137)"
