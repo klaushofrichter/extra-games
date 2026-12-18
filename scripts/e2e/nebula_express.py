@@ -474,7 +474,10 @@ def play_round(d):
     fly = d.locator(".ned-tile.t-fly")
     if fly.count() and fly.is_enabled():
         fly.click()
-        d.locator(".ned-pickbtn").first.click()
+        # The first passenger it can afford (a too dear one's button is disabled): else the round stalls on it.
+        pick = d.locator(".ned-pickbtn:not([disabled])")
+        if pick.count():
+            pick.first.click()
         if d.locator(".ned-lock").is_enabled():
             d.locator(".ned-lock").click()
             return True
