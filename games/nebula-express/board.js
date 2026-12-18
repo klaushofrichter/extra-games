@@ -1079,7 +1079,7 @@ export function mount(root, ctx) {
     const status = view.phase === "orders" ? (c.locked ? "Ready" : "Choosing…") : view.phase === "over" ? (view.winners.includes(seat) ? "Winner" : "") : "";
     return `<div class="ne-dhead"><b>${esc(nameOf(seat))}</b>${first ? `<span><i class="ne-firsticon"></i> goes first</span>` : ""}${status ? `<em>${status}</em>` : ""}</div>
       <div class="ne-dnums"><span><i class="ne-smile"></i> ${c.smiles} Smiles</span><span><i class="ne-coinicon"></i> ${c.credits}¢</span><span><i class="ne-ticket"></i> ${c.hand} passengers</span></div>
-      <div class="ne-dgrid"><div><small>Network</small><p>Home: <b>${esc(m.stars[c.home].n)}</b> · ${lanes.length} lanes · ${served.size} stars · ${clusters.size} ${clusters.size === 1 ? "cluster" : "clusters"}</p>
+      <div class="ne-dgrid"><div><small>Network</small><p>Home: <b>${esc(m.stars[c.home].n)}</b> · ${lanes.length} ${lanes.length === 1 ? "lane" : "lanes"} · ${served.size} ${served.size === 1 ? "star" : "stars"} · ${clusters.size} ${clusters.size === 1 ? "cluster" : "clusters"}</p>
         <small>Modules</small><ul>${mods}</ul></div>
         <div><small>Delivered (${c.delivered.length})</small><div class="ne-dfaces">${faces || "<p>nobody yet</p>"}</div>
         ${view.last ? `<small>Round ${view.last.round}</small><ul>${lines.map((l) => `<li>${l}</li>`).join("") || "<li>—</li>"}</ul>` : ""}</div></div>

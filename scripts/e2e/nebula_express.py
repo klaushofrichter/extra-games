@@ -902,6 +902,12 @@ def main():
                     return r.slice(1).map((b, i) => Math.round(b.top - r[i].bottom));
                 }""")
                 assert max(gaps) - min(gaps) <= 1, f"uneven gaps in the Build list: {gaps}"
+                # With every lane picked, no more are on offer, on the map or in the list (E-149); freeing one brings them back.
+                j.locator(".ned-lanerow:not(.on)").first.click()
+                assert j.locator("[data-buildmap] .nm-l.can").count() == 0, "no lane on offer when all are picked"
+                assert j.locator(".ned-lanerow").count() == j.locator(".ned-lanerow.on").count() == 2, "only the picked lanes listed"
+                j.locator(".ned-lanerow.on", has_text="2. ").first.click()  # the second pick: the first stays
+                assert j.locator("[data-buildmap] .nm-l.can").count() > 0, "lanes on offer again after freeing one"
                 check(j, "Jo building")
                 keep(j, "phone-build")
                 j.locator(".ned-lock").click()
