@@ -3440,3 +3440,8 @@ Records are history: an older record is not edited when a newer one changes it. 
     table order), each card once, none already in the deck, a hand or the Spaceport; then the draw is made again. They
     stay in their company's delivered row and stats (a passenger delivered twice shows twice). Deterministic. A place
     that still can't be filled shows nothing on the board (no "—"). Tested.
+- **E-145 · 2026-12-18 · Claude** — **Nebula Express's browser check gets a CI shard of its own.** Round 8's run of
+  shard 2 hit its step's 20-minute limit: Copper Pipes' instruments (5.5 min) and Nebula Express (about 10 min, up to
+  20 when the 8-player route carousel needs several games, E-133) no longer fit together. `nebula_express` now runs
+  in shard 4 alone (`scripts/e2e/shards.txt`, the `e2e-shard` matrix and `GATE_CHECKS` in checks.yml), and the check
+  step's limit is 30 minutes. Branch protection still requires only `e2e`, which collects every shard.
