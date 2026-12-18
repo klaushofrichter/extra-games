@@ -643,6 +643,22 @@ describe("sending back alone, and delivered passengers travelling again (E-144)"
   });
 });
 
+describe("AI players' time to choose (E-147)", () => {
+  it("is the same for the same round and seat, 0…1, and differs between seats", () => {
+    const shares = Array.from({ length: 200 }, (_, i) => shared.aiThinkShare(i % 25, Math.floor(i / 25)));
+    expect(shares.every((x) => x >= 0 && x < 1)).toBe(true);
+    expect(shared.aiThinkShare(3, 2)).toBe(shared.aiThinkShare(3, 2));
+    expect(new Set(shares.map((x) => x.toFixed(6))).size).toBeGreaterThan(190);
+    const mean = shares.reduce((a, b) => a + b, 0) / shares.length;
+    expect(mean).toBeGreaterThan(0.4);
+    expect(mean).toBeLessThan(0.6);
+  });
+  it("is the board's: the rules draw no time and no chance for it", () => {
+    const rules = readFileSync(new URL("../games/nebula-express/engine/game.ts", import.meta.url), "utf8");
+    expect(rules).not.toMatch(/Math\.random|Date\.now|aiThink/);
+  });
+});
+
 describe("players and privacy", () => {
   it("no seat sees another hand, selection or unrevealed order; the board sees no hand", () => {
     const { rt } = start(game, 4);
@@ -695,6 +711,36 @@ describe("whole games", () => {
       expect(sum!.text).toMatch(/wins? with/);
       expect((sum!.awards ?? []).length).toBeGreaterThan(4);
     }
+  });
+  it("Eternity (32 rounds, E-147) runs to a proper end at 2 and 8 players: enough events, passengers that travel again", () => {
+    for (const [n, map] of [[2, "pocket"], [8, "spiral"]] as [number, string][]) {
+      const aiOptions = Object.fromEntries(Array.from({ length: n }, (_, i) => [i, { level: ["normal", "hard", "easy"][i % 3], character: ["tycoon", "guide", "baron", "explorer", "shuttle"][i % 5] }]));
+      const { rt, clock } = start(game, n, { map, length: "eternity" }, n * 31, { aiOptions, seats: seats(n, "ai") });
+      const s0 = rt.state as State;
+      expect(s0.rounds).toBe(32);
+      expect(s0.bag.length).toBeGreaterThanOrEqual(32); // an event for every round
+      for (let k = 0; k < 5000 && !rt.over; k++) {
+        const s = rt.state as State;
+        if (s.phase !== "orders") {
+          clock.advance();
+          continue;
+        }
+        for (let seat = 0; seat < n; seat++) {
+          if ((rt.state as State).phase !== "orders") break;
+          const m = rt.aiIntent(seat, () => 0.37);
+          if (m) expect(rt.submit(seat, m, "ai").ok).toBe(true);
+        }
+      }
+      expect(rt.over).toBeTruthy();
+      const t = rt.state as State;
+      // To the last round, or earlier when the last lane went; never for want of passengers.
+      expect(t.ending === "rounds" ? t.round : t.ending).toBe(t.ending === "rounds" ? 32 : "lanes");
+      expect(t.port.every((x) => x !== null) || t.ending === "lanes").toBe(true);
+      expect(replaysExactly(game, rt)).toBe(true);
+      expect(game.def.isOver(t)!.text).toMatch(/wins? with/);
+    }
+    const { rt } = start(game, 2, { map: "pocket", length: "extralong" });
+    expect((rt.state as State).rounds).toBe(24);
   });
   it("ends when the last lane is claimed, with the final scoring", () => {
     const { rt } = start(game, 2, { map: "pocket" });

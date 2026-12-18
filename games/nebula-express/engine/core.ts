@@ -36,7 +36,8 @@ export const RULES = {
   copies: 2,
   subsidy: 2,
   lucky: 2,
-  rounds: { short: 10, standard: 14, long: 18 } as Record<string, number>,
+  // Klaus, E-147: two longer games, Extra long and Eternity.
+  rounds: { short: 10, standard: 14, long: 18, extralong: 24, eternity: 32 } as Record<string, number>,
 };
 export const fareFor = (d: number) => RULES.fare[Math.min(d, RULES.fare.length - 1)];
 

@@ -169,7 +169,7 @@ def board_taps(board, k, j):
     passenger flung from Klaus's phone (glides in, turns when dragged, pops on a tap)."""
     foot = board.locator(".ne-deck").inner_text()
     assert "Deck" not in foot and "passengers" in foot and "free lanes" in foot and len(board.locator(".ne-deck span").all()) == 2, foot
-    assert board.locator(".ne-legend svg").count() == 3, "the rings' legend"
+    assert board.locator(".ne-legend").count() == 0, "no rings' legend in the status box (E-147); the rings stay on the map"
     for which in ("now", "next"):
         card = board.locator(f".ne-left [data-ev='{which}']")
         title = card.locator("b").inner_text()
@@ -486,12 +486,18 @@ def log_scroll(board):
     if not log.evaluate("e => e.scrollHeight > e.clientHeight + 10"):
         return False
     assert log.evaluate("e => getComputedStyle(e.closest('.ne-inner')).userSelect") == "none", "the status box's text is not selectable"
-    b = log.bounding_box()
-    board.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] - 20)
-    board.mouse.down()
-    board.mouse.move(b["x"] + b["width"] / 2, b["y"] + 20, steps=8)
-    board.mouse.up()
-    time.sleep(0.2)
+    # (Up to three tries: the panel may be redrawn under the drag while the round goes on.)
+    for _ in range(3):
+        if not log.evaluate("e => e.scrollHeight > e.clientHeight + 10"):
+            return False
+        b = log.bounding_box()
+        board.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] - 20)
+        board.mouse.down()
+        board.mouse.move(b["x"] + b["width"] / 2, b["y"] + 20, steps=8)
+        board.mouse.up()
+        time.sleep(0.2)
+        if log.evaluate("e => e.scrollTop") > 10:
+            break
     assert log.evaluate("e => e.scrollTop") > 10, "the log scrolled"
     keep(board, "r5-log")
     return True
@@ -566,6 +572,17 @@ def main():
             a("POST", "/ai", {})
             T.start_game(board, "nebula-express", decks, {"length": "short", "map": "ring"})
             start_check(board, decks, ["Klaus", "Jo"])
+            # E-147: the two AI players lock in 2 to 6 s after the round opened, one after the other. Then, for the rest of
+            # the check, the board lets them think a twentieth of that.
+            t0, readies = time.time(), []
+            while time.time() - t0 < 9 and len(readies) < 2:
+                n = board.locator(".ne-root .kit-plate .ne-badge.ready").count()
+                if n > len(readies):
+                    readies += [time.time() - t0] * (n - len(readies))
+                time.sleep(0.05)
+            print("AI players locked in after (s):", [round(x, 1) for x in readies], flush=True)
+            assert len(readies) == 2 and readies[0] >= 1.0 and readies[1] <= 7.5 and readies[1] - readies[0] >= 0.3, f"AI players' time to choose: {readies}"
+            board.evaluate("() => localStorage.setItem('nebula-express.ai-think-scale', '0.05')")
             # E-135: while everyone chooses, the first mover's plate wears a golden badge.
             board.wait_for_selector(".ne-badge.mover")
             assert board.locator(".ne-badge.mover").count() == 1 and board.locator(".kit-plate", has_text="Klaus").locator(".ne-badge.mover").count() == 1
@@ -971,6 +988,7 @@ def eight():
             board.goto(base + "/board/")
             board.wait_for_selector("button.tile")
             BOARD[0] = board
+            board.evaluate("() => localStorage.setItem('nebula-express.ai-think-scale', '0.05')")  # (E-147: fast AI players here)
             t8.a("POST", "/layout", {"seats": 8})
             d = t8.phone(browser, "Klaus", 320, 568)
             for _ in range(7):

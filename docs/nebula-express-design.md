@@ -21,7 +21,7 @@ through it pays you a toll.*
 Each round, every player secretly chooses one order on their phone at the same time: **Build** lanes, **Fly**
 passengers, **Recruit** passengers or **Refit** the ship. When everyone is ready, the board shows all the orders at
 once and carries them out one company after another, in an order that moves one seat on every round, with liners
-flying (a liner shows only while it flies; it has no place on the map between flights), tolls clinking and beams of new lanes. After 10, 14 or 18 rounds (or when the last lane is taken) the company
+flying (a liner shows only while it flies; it has no place on the map between flights), tolls clinking and beams of new lanes. After 10, 14, 18, 24 or 32 rounds (or when the last lane is taken) the company
 with the most **Smiles** (the game's points: happy passengers) wins.
 
 **Goals**
@@ -203,7 +203,7 @@ with *Space events* off in the settings, every round is calm.
 
 ### End of the game and ties
 
-The game ends after the last round of the setting's length (10, 14 or 18 rounds), or at the end of the round in which
+The game ends after the last round of the setting's length (10, 14, 18, 24 or 32 rounds), or at the end of the round in which
 the **last free lane** was claimed, whichever comes first. (Also, should it ever happen, when no passenger is left in
 the deck, the Spaceport or any hand.)
 
@@ -246,7 +246,7 @@ Game settings (chosen on the board before the start; the glossary's *settings*, 
 | Key | Label | Type, values | Default |
 | --- | --- | --- | --- |
 | `map` | Star map | enum with pictures (D-373): `auto` *Suited to the players*, `pocket` *Pocket Cluster*, `ring` *Donut Ring*, `spiral` *Pinwheel Spiral*; each card shows the map drawn from its data and a detail ("22 stars · 37 lanes · best for 2–4") | `auto` |
-| `length` | Game length | enum: `short` *Short (10 rounds)*, `standard` *Standard (14 rounds)*, `long` *Long (18 rounds)* | `standard` |
+| `length` | Game length | enum: `short` *Short (10 rounds)*, `standard` *Standard (14 rounds)*, `long` *Long (18 rounds)*, `extralong` *Extra long (24 rounds)*, `eternity` *Eternity (32 rounds)* (E-147) | `standard` |
 | `roundSeconds` | Time per round | enum, as Copper Pipes' `turnSeconds`: `0` *No limit*, `7`, `10`, `15`, `20`, `30`, `45`, `60`, `90`, `120` seconds | `0` |
 | `events` | Space events (one each round, announced a round ahead) | bool | `true` |
 | `modules` | Ship modules | bool (off: a lighter first game; Refit is not offered) | `true` |
