@@ -3111,3 +3111,214 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Checks:* the browser check reads the footer and the legend, taps the event cards (and waits for their light when
     they name stars), opens and closes a company's details with a double tap, and flings a passenger from Klaus's phone,
     drags it (it moves and turns) and pops it.
+- **E-132 · 2026-12-18 · Claude (tuning)** — **Nebula Express: Hard tuned for crowded maps.** After E-129, Hard's half
+  beat Normal's less than the 60 % aimed at on the 8-player Pocket Cluster (54 %) and the Donut Ring (56–59 %).
+  Klaus: "tune Hard now". Taking Hard apart (docs/nebula-express-ai.md) found two causes:
+  - *The build clash risk* charged a lane an earlier company may claim with the cost of the whole set, though a lost
+    lane is refunded with a 1¢ apology. It now charges only the lane's share of the set's value and counts the refund
+    and the apology back in.
+  - *The look ahead* trusted next round's plans as if their lanes stayed free. Next round now counts 0.6 instead of
+    0.9, and less when fewer than 2 free lanes are left per company (a new level field, `crowd: 2`). It also follows
+    5 replies instead of 3 (`wide`).
+
+  Easy and Normal are unchanged: they have no clash model and no look ahead.
+
+  Measured:
+  - Levels study at the usual size (4,230 games): Hard v Normal is 68/58/60/59/66/67 % on Pocket 4/8, Ring 4/8 and
+    Spiral 4/8, before 68/54/59/56/70/62 %.
+  - A larger Normal–Hard run with the same seeds before and after (5,640 games each): Hard v Normal is
+    63.7/58.1/58.8/62.2/68.6/65.0 %, before 59.6/51.8/58.3/56.0/67.5/61.0 %. Every cell gains.
+  - Normal v Easy: 88–97 %.
+  - Characters: Hard 80–120 % of par.
+
+  **Shortfall:** the 8-player Pocket Cluster (58.1 %) and the 4-player Donut Ring (58.8 %) stay just under 60 %.
+  - Shipped as the coordinator asked overnight (ship the best version if Ring 4 can't reach 60 %): it improves Hard in
+    every cell of the same-seed comparison and makes nothing worse.
+  - Tried and dropped: other discounts, a wider or deeper look ahead, more lane pairs, no rivals' tolls and no clash
+    model.
+
+  The study script gains `--pairs` (e.g. `--pairs normal-hard`) to run only some pairs of levels.
+- **E-133 · 2026-12-17 · Klaus** — **Nebula Express: the first pick's light show, and the whole card flung.** Klaus:
+  "when picking the first randomly, I would like to see the 'lightshow' just as Copper Pipes. It might be in this
+  game, but it's very very fast without effects"; "When flinging a card from the phone, the whole card should be on the
+  board, not only a small subset. The card on the board should be larger. When another card is pushed, the existing
+  should puff away. The whole card can be grabbed on the phone, not only the icon"; and "When the card is on the
+  board, and the player taps the icon, it should puff away on the board". *Implementation (Claude):*
+  - *The light show (Copper Pipes' E-098, E-101):* the rules still draw who goes first with `ctx.random()` when Start is
+    pressed on Random; they keep a seed for the show (from the same draw) and, with people at the table, hold the game
+    in a new phase `drawing` for `DRAW_SHOW_MS` (2.6 s, a timer `go`): round 1 starts after the show, so nobody orders
+    before it ends (orders and selections are refused meanwhile). The board plays `drawSteps` (shared.js, Copper Pipes'
+    sequence: a jump every 70 ms, slowing by ×1.28 after the first second, stopping by 2.3 s on the company drawn), the
+    same on every board from the seed: each plate lights in its player's colour with a soft tick (a 2.2 kHz ping, gain
+    0.15), the last one gets a yellow border, a sparkle and a three-note chime (G, B, E; gain 0.3); then the marker
+    lands on that plate. Reduced motion: only the plate drawn, fading in. AI players alone wait for the show through
+    the board's `whenIdle`. The phones show "Drawing who goes first…" meanwhile, then the round. A first company chosen
+    by a tap on its plate gets the sparkle, no show.
+  - *The whole card on the board:* 320 × 460 board pixels (the side panels are 220 wide): the portrait in the
+    passenger's colour, its name, the trip as one chip ("A → B"), the fare, its wish in full and the trip on a small map
+    of all the stars (both ends ringed, a dotted line between them). Klaus later: it should "move closer to the center of the board. The angle of the card leaving the
+    phone should determine the position of the card. It should not land on the same spot every time." So it lands near
+    the middle, 70 px toward the flinger, moved sideways by the direction it left the phone (straight up: the middle;
+    the most sideways fling: 320 px to that side, in the flinger's frame), turned by the plate and the fling as before,
+    and kept wholly inside the open area between the side panels and the plates (x 400–1520, y 180–900, by its turned
+    outline).
+  - *One card at a time:* the rules keep the card on the board (`shown { seat, card }`, public; a new `show` replaces
+    it). When anyone flings another, the one there goes up in a puff: nine soft smoke clouds and twelve yellow sparkles
+    fly out over 0.9 s while the card swells and fades, with a soft pop (gain 0.21). A tap on the card on the board
+    pops it the same way, on that board only.
+  - *Grabbing the whole card:* the phone no longer uses the platform's `slingDeck` (it captures the finger on the
+    element at once, so the buttons on the card would stop working and the card would not scroll). Our own gesture on
+    the card sends the platform's live gestures the same way (`ctx.gesture`, D-189), so the board's `slingBoard` shows
+    the card coming off the phone's top and flies it in from there. The push starts only with a clear move up (16 px,
+    more up than sideways) once the card cannot scroll further down; the card's `touch-action` gives the browser every
+    move while the card can still scroll, only the move back up at its end, and none when it all fits. Let go with 35 %
+    out, pushed a quarter of the screen up (a tall card), or flicked up (0.8 px/ms), and it is shown; otherwise it settles back. Taps on the card's buttons, chips and
+    faces work as before, and the click after a push does nothing.
+  - *Taking it back:* while your card is on the board, its portrait on your card and its face in your list wear a
+    yellow ring and a badge, "On the board · tap to take back" (on the small face "board"); a tap there sends the quiet
+    intent `hide` and the card on the board puffs away; it opens nothing. Only the company that flung the card may take
+    it back (others push their own over it), within the same 3 s limit as pointing and showing; tested. Without a card
+    on the board the portrait and the face open the card as before. A Spaceport passenger flung by you shows the badge
+    on its card's portrait too.
+  - *Checks:* the browser check screenshots the light show mid-way and waits for it (the phone waits too), scrolls
+    Jo's tall card with a finger (no fling), steps to the next passenger with the arrow, pushes the card from its text
+    and checks the whole card on the board (portrait, trip, wish, map; at least 300 px; clear of the panels), pushes
+    Klaus's over it (a puff, one card), takes it back from the badge, and pushes one from the picture, drags and pops
+    it.
+- **E-134 · 2026-12-18 · Klaus** — **Nebula Express after Klaus's fifth game: the phone.** Klaus: "We should use the
+  'double button' for the passengers Start and End on the trip card, and not show 'Start' and 'End' so that the travel
+  fits in most cases in one line"; on the trip card "we can switch to the next card with the left/right buttons or when
+  swiping on the 'Point at start and end on the board' button. The swipe should also work on the text 'Your passenger 1
+  of N' between the buttons"; "When tapping on the 'What happend to you' box on the phone, the box should expand and show
+  the whole list of things that happened in that round, in the same way as on the board. taping again collapses the
+  list … we need to be able to scroll the whole page up and down with one finger"; and for the Solar flare "When
+  tapped, either on the phone or the board, the Sun Stars should light up with a wood burning sound. 2 seconds."
+  *Implementation (Claude):*
+  - *The trip:* one button, the start's name on mint, an arrow, the end's name on pink (the colours of the map's start
+    and end), no words; a tap shows both stars on the map as other pairs do.
+  - *Swipes:* the window's lower part (the Point button, the arrows and "Your passenger k of n") is one swipe zone, as
+    before; a sideways swipe there steps to the next or previous passenger and a swipe is no tap, so the Point button
+    points only when tapped. The browser check swipes with a finger (Chrome's touch input) on the button and on the text.
+  - *The last round's box:* a tap opens it to "what everyone did": the board's log entries for that round (shared code,
+    `logEntries` in shared.js, so both say the same), each in the company's colour; a tap folds it back to your own
+    lines. Open, it grows with its content; it scrolls with the page (`touch-action: pan-y`), as the browser check
+    shows with a finger.
+  - *Solar flare:* its event card on the phone (Now or Next) is a button: it opens the phone's map with every Sun star
+    and sends the quiet intent `point { flare: true }` (only while a Solar flare is now or next round; the 3 s limit of
+    pointing; tested); every board then lights the Sun stars as a tap on its card there does (E-135). The phone plays no
+    sound (none of its taps do); the board does.
+  - *Last round:* the phone's "Next" event becomes "Then: End of game" with what the end brings (E-136).
+- **E-135 · 2026-12-18 · Klaus** — **Nebula Express after Klaus's fifth game: the board.** Klaus: "The passenger card on
+  the board should not have selectable text"; the status box's log "is clipped … We want to be able to scroll. perhaps
+  without scrollbar, but with one-finger scroll. Also, prevent selecting text"; the Solar flare (E-134); "When we are in
+  the Choosing phase … We also want to see an indicator on the player box. We can use a golden Badge 'First Mover'
+  towards the left side of the player box"; and in the player information "doubletap on another player closes the
+  currently shown player with animation and opens the new player with animation", "the player info in the middle
+  should follow the orientation when a orientation button is pressed", "we should explain the modules when there are
+  some". *Implementation (Claude):*
+  - *No selecting:* the side panels, the flung card and the details window have `user-select: none` (and
+    `-webkit-user-select`, `-webkit-touch-callout: none`).
+  - *The round log* scrolls: wheel as usual, and a one-finger (or mouse) drag in the panel's own up-down direction,
+    whichever way the board is turned (the drag is turned back by the facing), with no scrollbar; a fade at its foot
+    shows only while there is more below; it keeps its place when the panel is redrawn; a drag is no tap on a face in
+    it.
+  - *Solar flare:* a tap on its card (or a phone's, E-134) rings every Sun star in flickering orange for 2 s with a
+    crackling wood fire, synthesised (a low warm roar under twenty short bright crackles, fixed, louder in the middle;
+    gain 0.35); reduced motion: no flicker.
+  - *First Mover:* while the companies choose (phase orders), the plate of the company that goes first this round
+    wears a golden "First Mover" tab on its left (the Ready/Choosing tab stays on the right).
+  - *Details window:* a double tap on another plate while one is open shrinks the open one back into its plate (with
+    its swish) and then grows the other's; a double tap on the same plate closes it. It turns at once (0.45 s) when the
+    board's facing changes. Each module has its line from the module list under its name.
+- **E-136 · 2026-12-18 · Klaus** — **Nebula Express: the end of the game.** Klaus: "When the game ends we want to see a
+  winner announcement in the middle"; "When we have the last round, we should not see a 'next round event'. Instead,
+  this becomes a 'end of game' card. When the winner announcement is shown, this becomes a button 'show again'".
+  *Implementation (Claude),* after the pattern of another of Klaus's games (none of its names or text): when the board has
+  shown the last round, a card in the middle, turned to the board's facing (and with it): why it ended, a cup and who
+  won (or share the win), their Smiles and how the end added up (Smiles in flight, from ¢, for clusters, for passengers
+  left), then everyone else by Smiles; it grows in with sparkles at the winner's plate, after the end fanfare; a tap
+  closes it, and it fades after 15 s. A board opened after the end shows it once. In the last round the status box's
+  second card is "End of game" (what the end brings) instead of the next event; once the announcement has been shown it
+  is a "Show again" button that plays the fanfare and shows it again. The platform's results page with its awards is
+  unchanged.
+- **E-137 · 2026-12-18 · Klaus** — **Nebula Express after Klaus's sixth game: ready to fly, no events, the end.** Klaus:
+  "The FLY button … shows '1 of 3 ready' but … I can't afford to fly is due to lack of funds. It should not show as
+  'ready'"; "when selecting 'no events', we should not show Events. But we should show the 'last round' card … On the
+  phone we should see the 'last round' but don't need to have the ability to replay the winner animation"; and "When the
+  last round starts, the phones show immediately the result table, even while the animations for the round are still
+  going … The winner animation should also start only after the animations for the last round are done."
+  *Implementation (Claude):*
+  - *Ready:* the Fly tile counts a passenger as ready only when its chosen route's tolls are within your credits
+    (`flyable` in shared.js, the test the Fly list uses; a toll holiday's routes cost nothing); none ready disables Fly
+    as before. A passenger with a route it can't afford says "Tolls 3¢, you have 2¢" instead of "Route ready". Tested.
+  - *No events:* the views carry `eventsOn`; without events the board's status box shows no Now and Next cards and no
+    event rings in its legend, only the "End of game" card in the last round (and then "Show again"); the phone shows
+    no event cards, and in the last round only "Then: End of game".
+  - *The end waits for the board:* after the last round the game is in a new phase `ending`, with no final score and no
+    winner yet in any view; the phones say "The last round…" and wait. The board shows the round, and when it is done
+    (nothing left to show) a board that may act for the table fires the timer `over` early (skipTimers, as Start). The
+    rules then score the end and the game is over: the phones' results and the board's fanfare and announcement come
+    together. `ENDING_MS` (45 s) is only the longest wait, for a table whose board has gone. Tested (the phase, no
+    winner, refused orders, the timer).
+- **E-138 · 2026-12-18 · Klaus** — **Nebula Express after Klaus's sixth game: the board.** Klaus: "Try another sound for
+  lane building. A much lower frequency rumble"; "When we have a timer, we need to show the countdown on the board … on
+  the spaceport side underneath the passenger/lanes display" (a picture of a glowing ring of segments), "When the timer
+  has 20% left it should have a glowing frame. At 10% we have a bell"; "The largest map also has a galaxy in the
+  background. it should also rotate slowly"; "reduce the gap between the player box and the edge of the screen even
+  more, perhaps 40%, and move the spaceport and status box also more to the edge - use the same distance between the
+  playerbox and the edge for the distance between the spaceport / status and the right/left playerbox WITH the badges";
+  and "When showing the building of a lane, it should originate from the star that is owned by the player".
+  *Implementation (Claude):*
+  - *Building:* a low rumble, synthesised: a falling 70→42 Hz sawtooth and 55→38 Hz sine over low filtered noise,
+    0.9 s (the recorded laser-like build.mp3 is gone). The beam starts at the end of the lane the company already serves
+    (its home or an end of a lane it had before, lanes of the same order counted as they are drawn); when both or
+    neither end are, as before.
+  - *Timer:* while a round runs with a time limit, a round gauge (92 px) beside the Spaceport's numbers: 24 segments on
+    300° that go out clockwise from the end as time runs out, a glowing cyan ring inside, the seconds in the middle; drawn
+    in SVG and CSS (no picture copied). From 20 % left the segments turn amber and the gauge gets a glowing yellow frame
+    that pulses (reduced motion: steady); at 10 % left the bell rings once per round.
+  - *Galaxy:* the Pinwheel Spiral's galaxy turns slowly as the Donut Ring's swirl (240 s a turn): the sky within 450 px
+    of the galaxy's centre, fading out at its edge; reduced motion: still.
+  - *Layout:* the plates' gap to the edge from about 24 to 14 px (centres 61 px from the edge, was 71); the status box
+    and the Spaceport 22 px further out (left 136, right 1564), so their gap to the side plates' tabs is that same
+    14 px. The browser check measures both gaps.
+- **E-139 · 2026-12-18 · Claude** — **A code review and a simplify pass of Nebula Express**, as Klaus asked, after his
+  fifth and sixth games and the Hard tuning (#236 to #239). *Found and fixed:*
+  - *A scroll of the round log swallowed the next tap (important).* A finger drag on the log set a one-time click
+    blocker on the board; a drag that moves far makes no click, so the blocker stayed and ate the next real tap (a
+    plate, an event card, Start, Show again). Now only a click within 350 ms of the drag's end is swallowed.
+  - *"0 of N ready" with a flyable passenger (important).* The Fly tile counted only a passenger's first route, the
+    best one, not the cheapest. It now counts a passenger as ready when any of its routes fits the credits, and the
+    passenger's card says "A cheaper route is ready" (the trip view steps to it). `flyable(h, credits, null)`.
+  - *The last round showed "Choosing…" (important).* During the `ending` phase (E-137) every plate said "Choosing…"
+    and the first mover's marker and "goes first" line pointed at a round that never comes. `ending` now counts as
+    over for those, and the caption reads "The last round: then the final score".
+  - *An early end showed a next event (important).* When every lane is claimed or the passengers run out, the game
+    reaches `ending` before its last planned round; the board and the phones now show the End of game card then too.
+  - *The round timer was cut off facing east or west (important).* In the wide panel the gauge sat in its own row
+    below the cards, out of the 220 px box. It now has its own 96 px column beside the cards (76 px gauge); the browser
+    check measures that the gauge and the numbers lie inside the Spaceport panel and off its cards in all four facings.
+  *Simplify pass* (no change players see, except where said):
+  - *Rules:* pointing, showing and hiding share one `gesture()` (a company's seat, the 3 s pace, the copy and its
+    stamp), each with its own refusal wording as before.
+  - *Shared helpers* (`assets/shared.js`): `logEntries` takes the escaper and an optional `face(trip)` for the flown
+    passenger's portrait (the board no longer patches "flew " afterwards); `logItemHTML` draws a log line on both the
+    board and the phone; `sunStars`, `isLastRound`, `isFinished` and `endText` ("served" on the board, "you serve" on
+    the phone) replace copies. Checks that mean only "over" (the winner badge, Show again, pointing on the phone) stay so.
+  - *Board:* one `drawing()` and one `busy()`/`releaseIdle()`; `plateOf` for the plates; the light show only moves its
+    classes (`light()`), with a full drawing at its start and end. The round log scrolls with board-kit's `touchScroll`
+    (one finger in every facing, the panel's own direction, a drag is no tap, a fling runs on; the kit's bar hidden)
+    instead of our own drag code. The timer's gauge is drawn once at load; the panel is written with the gauge as it
+    stands, so a redraw while the timer runs keeps the panel, and the tick writes only when a segment or a second
+    changes. A panel also stays when its HTML is the same as written last (the log's scrolling no longer counts as a
+    change).
+  - *Phone:* the push's "no tap" uses board-kit's `noTapAfterDrag` (forgotten with the next press, not after 400 ms);
+    the card's touch-action is written only when it changes; the push measures the card and the info box once at its
+    start.
+  - *AI (same orders):* the network's reach and each passenger's gap are worked out once per ownership in a decision;
+    the look-ahead copies only what an order changes; lane costs and clash risks once per Build; the leaf takes the
+    best value without sorting. 600 games over six setups (2 to 8 players, every level, time-outs and changed orders,
+    no events or modules) give the same logs and results, hash for hash; Hard 22.5 → 19.8 ms a decision.
+  - *Tidied:* dead phone styles (`.ned-tagdot`, `.ned-last summary`), split CSS rules merged, the levels study's pairs
+    in one constant. *Left as they are:* the `$` stand-in after the board is gone, the details' open and close timing,
+    the browser check's retries.

@@ -37,8 +37,9 @@
 
 /* Side panels: a fixed box each; the content turns to the reader (tall facing north or south, wide facing east or west). */
 .ne-panel { position: absolute; top: 205px; width: 220px; height: 670px; z-index: 3; }
-.ne-left { left: 158px; }
-.ne-right { left: 1542px; }
+/* E-138: as far from the side plates (with their tabs) as the plates are from the edge. */
+.ne-left { left: 136px; }
+.ne-right { left: 1564px; }
 .ne-inner { position: absolute; left: 50%; top: 50%; box-sizing: border-box; padding: 14px; border-radius: 22px; background: rgba(255, 246, 224, .95); border: 4px solid #1F1A3D; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
 .ne-inner h2 { margin: 0; font: 800 24px system-ui, sans-serif; text-align: center; }
 .ne-inner small { display: block; font: 800 13px system-ui, sans-serif; text-transform: uppercase; color: #5A5480; letter-spacing: .04em; }
@@ -74,6 +75,7 @@
 .ne-badge.choosing { background: #E8E4FF; }
 .ne-badge.order { background: #4FC3FF; }
 .ne-badge.win { background: #ffd23f; }
+.ne-badge.mover { right: auto; left: 4px; padding: 3px 7px 2px; background: linear-gradient(#FFE98A, #F2B807); border: 1.5px solid #8A5A00; color: #3A2600; text-transform: uppercase; letter-spacing: .02em; font-size: 11px; }
 .ne-stat { white-space: nowrap; }
 .ne-dock { display: flex; gap: 2px; justify-content: center; margin-top: 2px; min-height: 14px; }
 .ne-dock i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); border: 2px solid #1F1A3D; }
@@ -153,7 +155,12 @@ body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url(
 .ne-start { min-height: 52px; border-radius: 14px; border: 3px solid #1F1A3D; background: #5FE3C0; font: 800 22px system-ui, sans-serif; color: #1F1A3D; cursor: pointer; box-shadow: 0 4px 10px rgba(0, 0, 0, .3); }
 .ne-start:active { transform: scale(.97); }
 /* The round log: the last two rounds, newest first; it keeps to the room left in the panel. */
-.ne-log { flex: 1 1 0; min-height: 0; overflow: hidden; font-size: 14px; line-height: 1.25; -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); }
+.ne-log { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: none; cursor: grab; font-size: 14px; line-height: 1.25; }
+.ne-log::-webkit-scrollbar { display: none; }
+.ne-log .scroll-rail { display: none; } /* the kit's bar: the log scrolls by finger alone (E-135) */
+.ne-log.more { -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); }
+/* E-135: the status box and the Spaceport are read, not selected. */
+.ne-panel, .ne-inner, .ne-shownwrap, .ne-details { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ne-log ul { list-style: none; margin: 2px 0 6px; padding: 0; }
 .ne-log li { border-left: 5px solid var(--c, transparent); padding-left: 5px; margin: 1px 0; }
 .ne-log li.ev { color: #5A5480; font-style: italic; border-left-color: #B79CFF; }
@@ -188,24 +195,38 @@ body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url(
 .ne-logface { width: 18px; height: 18px; border-radius: 50%; vertical-align: -0.3em; margin-right: 3px; border: 1.5px solid #1F1A3D; background: #FFF6E0; object-fit: cover; }
 .ne-evtap circle { fill: none; stroke: #FFE45C; stroke-width: 8; transform-box: fill-box; transform-origin: center; animation: ne-ping 1s ease-out 2; filter: drop-shadow(0 0 6px #FFE45C); }
 .ne-evtap .lane { stroke: #FF9F43; stroke-width: 12; stroke-linecap: round; animation: ne-netglow .5s ease-in-out 4 alternate; }
+.ne-evtap .sun { fill: rgba(255, 159, 67, .25); stroke: #FF7A1A; stroke-width: 9; filter: drop-shadow(0 0 10px #FF9F43); animation: ne-flicker .25s ease-in-out 8 alternate; }
+@keyframes ne-flicker { from { opacity: .55; stroke-width: 6; } to { opacity: 1; stroke-width: 11; } }
 .ne-evtap .haze { fill: #B79CFF; opacity: .35; animation: ne-netglow .5s ease-in-out 4 alternate; }
 .ne-evtap .arch { fill: none; stroke-width: 12; stroke-linecap: round; }
 .ne-evtap .arch.dark { stroke: #111; opacity: .85; }
 .ne-evtap .arch.light { stroke: #fff; stroke-dasharray: 18 22; animation: ne-shimmer .5s linear infinite; }
 @keyframes ne-shimmer { to { stroke-dashoffset: -40; } }
 /* A passenger flung onto the board. */
-.ne-shown { width: 150px; height: 210px; box-sizing: border-box; border-radius: 16px; border: 4px solid #1F1A3D; background: #FFF6E0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 8px; font: 15px system-ui, sans-serif; line-height: 1.15; color: #1F1A3D; text-align: center; box-shadow: 0 10px 24px rgba(0, 0, 0, .45); }
-.ne-shown img { width: 92px; height: 92px; border-radius: 50%; border: 3px solid #1F1A3D; object-fit: cover; background: #FFF6E0; }
-.ne-shown b { font-size: 16px; }
-.ne-shown span { font-weight: 800; }
-.ne-shown em { font-style: normal; font-weight: 800; }
-.ne-shown small { font: 800 11px system-ui, sans-serif; text-transform: uppercase; color: #5A5480; }
+.ne-shown { width: 320px; height: 460px; box-sizing: border-box; border-radius: 26px; border: 5px solid #1F1A3D; background: #FFF6E0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 14px 12px; font: 18px system-ui, sans-serif; line-height: 1.15; color: #1F1A3D; text-align: center; box-shadow: 0 14px 32px rgba(0, 0, 0, .5); overflow: hidden; }
+.ne-shownpic { width: 132px; height: 132px; flex: none; border-radius: 50%; border: 4px solid #1F1A3D; background: var(--c); overflow: hidden; }
+.ne-shownpic img { width: 100%; height: 100%; object-fit: cover; display: block; background: #FFF6E0; }
+.ne-shown > b { font-size: 26px; }
+.ne-showntrip { display: flex; align-items: center; gap: 10px; }
+.ne-showntrip span { font-weight: 800; padding: 3px 12px; border-radius: 999px; background: #E9E3FF; border: 2px solid #1F1A3D; white-space: nowrap; }
+.ne-showntrip em { font-style: normal; font-weight: 900; font-size: 22px; white-space: nowrap; }
+.ne-shownwish { margin: 0; font: 700 16px/1.2 system-ui, sans-serif; color: #3B3566; }
+.ne-shownmap { width: 100%; flex: 1; min-height: 0; border-radius: 14px; background: #2A2160; }
+.ne-shownmap .l line { stroke: rgba(255, 255, 255, .25); stroke-width: 5; }
+.ne-shownmap .s circle { fill: rgba(255, 255, 255, .7); }
+.ne-shownmap .trip { stroke: var(--c); stroke-width: 14; stroke-linecap: round; stroke-dasharray: 1 26; }
+.ne-shownmap .end { fill: none; stroke: var(--c); stroke-width: 10; }
 .ne-shown.back { background: #3B2C85; justify-content: center; }
-.ne-shown.back .ne-smile { width: 64px; height: 64px; }
-.ne-shownwrap { position: absolute; z-index: 25; touch-action: none; cursor: grab; transition: opacity .2s; }
-.ne-shownwrap.popping { opacity: 0; transform-origin: center; }
+.ne-shown.back .ne-smile { width: 120px; height: 120px; }
+.ne-shownwrap { position: absolute; z-index: 25; touch-action: none; cursor: grab; transition: opacity .3s, scale .3s; }
+.ne-shownwrap.popping { opacity: 0; scale: 1.25; }
+.ne-puff { position: absolute; z-index: 27; width: 0; height: 0; pointer-events: none; }
+.ne-puff .smoke { position: absolute; left: -70px; top: -70px; width: 140px; height: 140px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .85), rgba(220, 210, 255, .35) 55%, transparent 72%); animation: ne-smoke .9s var(--d) ease-out both; }
+.ne-puff .spark { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; background: #FFE45C; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: ne-spark .8s var(--d) ease-out both; }
+@keyframes ne-smoke { from { transform: translate(0, 0) scale(.5); opacity: .9; } to { transform: translate(var(--dx), var(--dy)) scale(1.6); opacity: 0; } }
+@keyframes ne-spark { from { transform: translate(0, 0) scale(.4) rotate(0); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(180deg); opacity: 0; } }
 /* A company's details in the middle of the board. */
-.ne-details { position: absolute; left: 960px; top: 540px; width: 560px; height: 560px; z-index: 26; box-sizing: border-box; padding: 22px 26px; border-radius: 28px; background: #FFF6E0; border: 6px solid var(--c); box-shadow: 0 18px 48px rgba(0, 0, 0, .55); font: 18px system-ui, sans-serif; line-height: 1.25; color: #1F1A3D; display: flex; flex-direction: column; gap: 10px; cursor: pointer; overflow: hidden; }
+.ne-details { position: absolute; left: 960px; top: 540px; width: 560px; height: 560px; z-index: 26; box-sizing: border-box; padding: 22px 26px; border-radius: 28px; background: #FFF6E0; border: 6px solid var(--c); box-shadow: 0 18px 48px rgba(0, 0, 0, .55); font: 18px system-ui, sans-serif; line-height: 1.25; color: #1F1A3D; display: flex; flex-direction: column; gap: 10px; cursor: pointer; overflow: hidden; transition: transform .45s ease; }
 .ne-dhead { display: flex; align-items: center; gap: 12px; border-left: 10px solid var(--c); padding-left: 10px; }
 .ne-dhead b { font-size: 30px; flex: 1; }
 .ne-dhead em { font-style: normal; font: 700 15px system-ui, sans-serif; background: #E8E4FF; border-radius: 10px; padding: 3px 10px; }
@@ -214,8 +235,54 @@ body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url(
 .ne-dgrid small { display: block; font: 800 13px system-ui, sans-serif; text-transform: uppercase; color: #5A5480; letter-spacing: .04em; margin-top: 4px; }
 .ne-dgrid p { margin: 2px 0 6px; }
 .ne-dgrid ul { list-style: none; margin: 2px 0 6px; padding: 0; font-size: 16px; }
+.ne-modtext { display: block; font-size: 13px; line-height: 1.2; color: #3B3566; margin: 0 0 4px 26px; }
 .ne-dfaces { display: flex; flex-wrap: wrap; gap: 4px; }
 .ne-dfaces img { width: 40px; height: 40px; border-radius: 50%; border: 2px solid #1F1A3D; background: #FFF6E0; object-fit: cover; }
 .ne-dhint { margin: 0; text-align: center; color: #5A5480; font-size: 14px; }
 .ne-root .kit-plate.ne-detailed { opacity: .35; }
-@media (prefers-reduced-motion: reduce) { .ne-evtap circle, .ne-evtap .lane, .ne-evtap .haze, .ne-evtap .arch.light { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ne-evtap circle, .ne-evtap .lane, .ne-evtap .haze, .ne-evtap .arch.light, .ne-evtap .sun { animation: none; } }
+
+/* E-133: the light show of a random first pick (as Copper Pipes' E-098): the plate lit in its player's colour. */
+.ne-root .kit-plates > .kit-plate.ne-lit { box-shadow: 0 0 0 6px var(--seat), 0 0 46px var(--seat), 0 0 90px var(--seat); filter: brightness(1.2); transition: none; }
+.ne-root .kit-plates > .kit-plate.ne-chosen { border: 6px solid #FFE45C; animation: ne-chosen .9s ease-out; }
+@keyframes ne-chosen { from { filter: brightness(1.9); } }
+@media (prefers-reduced-motion: reduce) { .ne-root .kit-plates > .kit-plate.ne-chosen { animation: ne-fadein .4s ease-out; } }
+@keyframes ne-fadein { from { opacity: .3; } }
+/* E-136: the end of the game. In the last round the card under Now says what the end brings; once the winner was
+   announced it plays the announcement again. */
+.ne-ev.ne-end { background: #FFE9A8; border-color: #8A5A00; }
+button.ne-ev.ne-again { font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; box-shadow: 0 0 0 3px #FFD23F inset; }
+.ne-win { position: absolute; left: 960px; top: 540px; z-index: 40; width: 640px; cursor: pointer; user-select: none; -webkit-user-select: none; transition: transform .45s ease; }
+.ne-wincard { box-sizing: border-box; padding: 26px 34px 20px; border-radius: 30px; background: #FFF6E0; border: 7px solid var(--c); box-shadow: 0 0 0 5px #1F1A3D, 0 24px 60px rgba(0, 0, 0, .6), 0 0 80px 10px rgba(255, 228, 92, .45); font: 20px system-ui, sans-serif; color: #1F1A3D; text-align: center; display: flex; flex-direction: column; gap: 10px; }
+.ne-wincard > small { font: 800 15px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .05em; color: #5A5480; }
+.ne-winwho { font: 900 44px/1.1 system-ui, sans-serif; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.ne-cup { width: 48px; height: 48px; color: #E0A800; flex: none; filter: drop-shadow(0 2px 0 #1F1A3D); }
+.ne-winpts { font: 900 30px system-ui, sans-serif; }
+.ne-winpts .ne-smile { width: 32px; height: 32px; vertical-align: -0.2em; }
+.ne-winparts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: 17px; color: #3B3566; }
+.ne-winrule { height: 3px; border-radius: 2px; background: #E9E3FF; margin: 4px 40px; }
+.ne-winrest { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; font-size: 19px; }
+.ne-winrest li { border-left: 6px solid var(--c); padding-left: 6px; }
+.ne-winhint { margin: 0; font-size: 13px; color: #8A84B0; }
+/* E-138: the round's timer under the Spaceport's numbers: a glowing ring of segments that go out as time runs out. */
+.ne-deckrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ne-deckrow .ne-deck { flex: 1; }
+.ne-gauge { position: relative; width: 92px; height: 92px; flex: none; border-radius: 50%; background: radial-gradient(circle, #123a7a 0 55%, #0b1f4a 72%); box-shadow: 0 0 0 3px #1F1A3D; }
+.ne-gauge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ne-gauge .ring { fill: none; stroke: #4FF0FF; stroke-width: 1.6; filter: drop-shadow(0 0 2px #4FF0FF); }
+.ne-gauge .seg { fill: #3AA8F0; filter: drop-shadow(0 0 1.5px #7FD8FF); transition: fill .3s, opacity .3s; }
+.ne-gauge .seg.off { fill: #1B3A66; opacity: .55; filter: none; }
+.ne-gaugesec { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 900 26px system-ui, sans-serif; color: #E8FBFF; text-shadow: 0 0 6px #4FC3FF; }
+.ne-gauge.low { box-shadow: 0 0 0 3px #FFE45C, 0 0 18px 6px rgba(255, 196, 64, .85); animation: ne-gaugeglow .8s ease-in-out infinite alternate; }
+.ne-gauge.low .seg:not(.off) { fill: #FFB020; filter: drop-shadow(0 0 2px #FFD23F); }
+@keyframes ne-gaugeglow { from { box-shadow: 0 0 0 3px #FFE45C, 0 0 8px 2px rgba(255, 196, 64, .5); } to { box-shadow: 0 0 0 3px #FFE45C, 0 0 24px 9px rgba(255, 196, 64, .95); } }
+@media (prefers-reduced-motion: reduce) { .ne-gauge.low { animation: none; } .ne-swirl { animation: none; } }
+/* Facing east or west the panel is only 220 px tall: with a timer, the numbers and the gauge get a column beside the cards. */
+.ne-inner.wide:has(.ne-gauge) { grid-template-columns: minmax(0, 1fr) 96px; }
+.ne-inner.wide:has(.ne-gauge) .ne-cards { grid-column: 1; grid-row: 2; min-width: 0; }
+.ne-inner.wide:has(.ne-gauge) .ne-card { min-width: 0; padding-right: 5px; }
+.ne-inner.wide:has(.ne-gauge) .ne-card small { font-size: 11px; overflow-wrap: anywhere; }
+.ne-inner.wide:has(.ne-gauge) .ne-deckrow { grid-column: 2; grid-row: 2; flex-direction: column; justify-content: center; align-self: stretch; gap: 4px; text-align: center; }
+.ne-inner.wide .ne-deckrow .ne-deck { flex: none; }
+.ne-inner.wide .ne-gauge { width: 76px; height: 76px; }
+.ne-inner.wide .ne-gaugesec { font-size: 21px; }

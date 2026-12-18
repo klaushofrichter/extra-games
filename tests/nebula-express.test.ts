@@ -12,7 +12,7 @@ import { MAPS } from "../games/nebula-express/assets/maps.js";
 // @ts-ignore: a plain browser module of the game, with no types
 import * as shared from "../games/nebula-express/assets/shared.js";
 import { graphOf, hops, judgeTrip, MODULES, RULES, SPECIES, traitText, wishPossible } from "../games/nebula-express/engine/core.ts";
-import { checkOrder, dealCards, onPoint, onShow, publicView, seatNameOf, seatView, type State } from "../games/nebula-express/engine/game.ts";
+import { checkOrder, dealCards, DRAW_SHOW_MS, onPoint, onShow, onHide, publicView, seatNameOf, seatView, type State } from "../games/nebula-express/engine/game.ts";
 import { loadGame, replaysExactly, ROOT, seats, start as startGame, type Game } from "./harness.ts";
 
 /**
@@ -339,6 +339,33 @@ describe("who goes first, the order of the round, Pass (E-128)", () => {
     expect(t.order[t.beacon]).toBe(s.order[1]);
   });
 
+  it("a random pick plays on the board first: round 1 opens after the light show; nobody orders meanwhile (E-133)", () => {
+    const { rt, clock } = startGame(game, 3, { map: "pocket" });
+    rt.skipTimer("start");
+    const s = rt.state as State;
+    expect(s.phase).toBe("drawing");
+    expect(s.draw?.random).toBe(true);
+    expect(s.firstBeacon).toBe(s.draw!.seat);
+    refused(rt, s.order[0], { name: "lock", payload: { round: 0, order: { kind: "pass" } } }, /drawing who goes first/);
+    clock.advance();
+    const t = rt.state as State;
+    expect(t.phase).toBe("orders");
+    expect(t.round).toBe(1);
+    expect(t.order[t.beacon]).toBe(s.draw!.seat);
+  });
+
+  it("the light show ends by 2.3 s on the company drawn, inside the rules' hold (E-133)", () => {
+    for (let seed = 1; seed < 400; seed++)
+      for (const order of [[0, 1], [2, 0, 1, 3], [0, 1, 2, 3, 4, 5, 6, 7]]) {
+        const seat = order[seed % order.length];
+        const steps = shared.drawSteps({ seat, seed, random: true }, order);
+        expect(steps.at(-1).seat).toBe(seat);
+        expect(steps.at(-1).final).toBe(true);
+        expect(steps.at(-1).at).toBeLessThan(2300);
+        expect(steps.at(-1).at + 900 / 3).toBeLessThan(DRAW_SHOW_MS);
+      }
+  });
+
   it("AI players alone start at once; the first company goes first again in round 2, then the marker moves clockwise (E-129)", () => {
     const { rt, clock } = startGame(game, 4, { map: "ring", roundSeconds: "10" }, 3, { seats: seats(4, "ai") });
     const s = rt.state as State;
@@ -474,6 +501,69 @@ describe("a passenger shown on the board (E-129)", () => {
     expect(rt.submit(a, { name: "show", payload: { card: s.port[0], turn: 45 } }, "human").ok).toBe(true);
     refused(rt, a, { name: "show", payload: { card: s.port[0], turn: 45 } }, /Wait a moment/);
   });
+  it("one card on the board at a time; only the company that flung it takes it back (E-133)", () => {
+    const { rt } = start(game, 2, { map: "pocket" });
+    const s = rt.state as State;
+    const [a, b] = s.order;
+    refused(rt, a, { name: "hide", payload: {} }, /No card of yours/);
+    const r1 = onShow(s, a, { card: s.companies[a].hand[0], turn: 0 }, 1_000_000);
+    const s1 = (r1 as any).state as State;
+    expect(s1.shown).toEqual({ seat: a, card: s.companies[a].hand[0] });
+    expect((seatView(s1, b) as any).shown).toEqual({ seat: a, card: s.companies[a].hand[0] });
+    const r2 = onShow(s1, b, { card: s.companies[b].hand[0], turn: 0 }, 1_000_100);
+    const s2 = (r2 as any).state as State;
+    expect(s2.shown).toEqual({ seat: b, card: s.companies[b].hand[0] });
+    expect("reject" in onHide(s2, a, 1_010_000)).toBe(true);
+    expect((onHide(s2, b, 1_001_000) as any).reject).toMatch(/Wait a moment/);
+    const r3 = onHide(s2, b, 1_010_000) as any;
+    expect(r3.state.shown).toBeNull();
+    expect(r3.events).toEqual([{ name: "hide", data: { seat: b } }]);
+  });
+});
+
+describe("the Solar flare's Sun stars pointed at (E-134)", () => {
+  it("only while a Solar flare is now or next; at most every 3 s; nothing else changes", () => {
+    const { rt } = start(game, 2, { map: "pocket" });
+    const s = rt.state as State;
+    const [a] = s.order;
+    const calm = { ...s, event: { kind: "calm" }, next: { kind: "calm" } } as State;
+    expect((onPoint(calm, a, { flare: true }, 1_000_000) as any).reject).toMatch(/No Solar flare/);
+    const flare = { ...s, event: { kind: "calm" }, next: { kind: "flare" } } as State;
+    expect((onPoint(flare, a, { flare: true, star: 1 }, 1_000_000) as any).reject).toMatch(/No such point/);
+    const r = onPoint(flare, a, { flare: true }, 1_000_000) as any;
+    expect(r.events).toEqual([{ name: "point", data: { seat: a, flare: true } }]);
+    expect((onPoint(r.state, a, { flare: true }, 1_001_000) as any).reject).toMatch(/Wait a moment/);
+  });
+});
+
+describe("a passenger ready to fly (E-137)", () => {
+  it("needs a route whose tolls the credits cover, the route chosen counting", () => {
+    const h = { routes: [{ lanes: [1, 2], cost: 3, smiles: 4 }, { lanes: [5], cost: 1, smiles: 3 }] };
+    expect(shared.flyable({ routes: [] }, 10)).toBe(false);
+    expect(shared.flyable(h, 2)).toBe(false); // the first route: 3¢ of tolls, 2¢ on hand
+    expect(shared.flyable(h, 3)).toBe(true);
+    expect(shared.flyable(h, 2, 1)).toBe(true); // the second route is cheap enough
+    expect(shared.flyable(h, 1, 3)).toBe(true); // wraps round to the second
+    expect(shared.flyable(h, 0, 3)).toBe(false);
+    expect(shared.flyable(h, 1, null)).toBe(true); // any route: the second fits
+    expect(shared.flyable(h, 0, null)).toBe(false);
+  });
+  it("the Fly tile counts with it (deck.js uses flyable for 'k ready')", () => {
+    const deck = readFileSync(new URL("../games/nebula-express/deck.js", import.meta.url), "utf8");
+    expect(deck).toMatch(/const ready = view\.hand\.filter\(\(h\) => flyable\(h, mine\(\)\.credits, null\)\)\.length;/);
+  });
+});
+
+describe("no space events (E-137)", () => {
+  it("the views say so, and every event stays calm", () => {
+    const { rt } = start(game, 2, { map: "pocket", events: false });
+    const s = rt.state as State;
+    expect((publicView(s) as any).eventsOn).toBe(false);
+    expect((seatView(s, s.order[0]) as any).eventsOn).toBe(false);
+    expect([s.event.kind, s.next.kind]).toEqual(["calm", "calm"]);
+    const { rt: on } = start(game, 2, { map: "pocket" });
+    expect((publicView(on.state as State) as any).eventsOn).toBe(true);
+  });
 });
 
 describe("players and privacy", () => {
@@ -539,6 +629,14 @@ describe("whole games", () => {
     (rt as any).state = s;
     expect(lock(rt, a, { kind: "build", lanes: [last] }).ok).toBe(true);
     expect(lock(rt, b, { kind: "pass" }).ok).toBe(true);
+    // The end waits for the board to show the last round (E-138): no final score, no winner yet; the phones can't order.
+    const e = rt.state as State;
+    expect(e.phase).toBe("ending");
+    for (const c of Object.values(e.companies)) expect(c.final).toBeNull();
+    expect((seatView(e, a) as any).winners).toEqual([]);
+    refused(rt, a, { name: "lock", payload: { round: e.round, order: { kind: "pass" } } }, /./);
+    // The board fires "over" early when it has shown the round (or the wait runs out).
+    rt.skipTimer("over");
     const t = rt.state as State;
     expect(t.phase).toBe("over");
     expect(t.ending).toBe("lanes");

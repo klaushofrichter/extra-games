@@ -6,6 +6,7 @@
 //                                    [--levels easy,normal,hard] [--variant events:off,modules:off,toll:2,length:short]
 //                                    [--jobs 4] [--out DIR] [--json all.json]
 //   npm run sim:nebula-characters -- --study levels --players 4,8 --maps ring --games 4=480,8=490 [--characters …]
+//                                    [--pairs normal-hard,easy-normal,easy-hard]
 //
 // characters: per level, all five characters at one level, every four of them at 4 players (one each), two each of
 // every four at 8 players, one each at 5, and every ordered pair at 2 players; a character's win rate is over all its
@@ -43,6 +44,8 @@ const variantArgs = (v: string) => {
   if (k === "length") return ["--length", val];
   throw new Error(`unknown variant ${v}`);
 };
+/** The pairs of levels the levels study plays, lower level first, in the report's order. */
+const ALL_PAIRS = [["easy", "normal"], ["normal", "hard"], ["easy", "hard"]];
 /** Round n up to a multiple of the number of distinct orders, so every order is played equally often. */
 const roundUp = (n: number, m: number) => Math.max(m, Math.ceil(n / m) * m);
 
@@ -54,6 +57,8 @@ function plan(args: string[]): Job[] {
   const per = Object.fromEntries((arg(args, "--games") ?? "2=200,4=480,5=480,8=504").split(",").map((x) => x.split("=").map(Number)));
   const levels = (arg(args, "--levels") ?? LEVEL_NAMES.join(",")).split(",");
   const chars = (arg(args, "--characters") ?? CHARACTER_NAMES.join(",")).split(",");
+  // levels: which pairs of levels (--pairs normal-hard,easy-normal); all three by default.
+  const pairs = arg(args, "--pairs")?.split(",").map((x) => x.split("-")) ?? ALL_PAIRS;
   const jobs: Job[] = [];
   // Every job its own seeds: jobs that share seeds share the deals' luck, which then sticks to a position in the pool
   // (and so to the characters that sit there) instead of averaging out.
@@ -74,7 +79,7 @@ function plan(args: string[]): Job[] {
           }
         else
           for (const c of chars)
-            for (const [a, b] of [["easy", "normal"], ["normal", "hard"], ["easy", "hard"]]) {
+            for (const [a, b] of pairs) {
               const pool = Array.from({ length: p }, (_, k) => `${k < p / 2 ? a : b}:${c}`);
               const orders = allOrders(pool, p).length;
               add({ study, players: p, map, variant, pool, games: roundUp(Math.ceil(n / chars.length), orders <= 120 ? orders : 1), meta: { character: c, low: a, high: b } });
@@ -165,8 +170,13 @@ if (import.meta.main) {
       const [map, variant, players, character] = g.split("|");
       const cells: string[] = [];
       const row: any = { map, variant, players: +players, character };
-      for (const [a, b] of [["easy", "normal"], ["normal", "hard"], ["easy", "hard"]]) {
-        const j = js.find((x) => x.meta.low === a && x.meta.high === b)!;
+      for (const [a, b] of ALL_PAIRS) {
+        const j = js.find((x) => x.meta.low === a && x.meta.high === b);
+        // A pair left out with --pairs: no cell.
+        if (!j) {
+          cells.push("–");
+          continue;
+        }
         const r = results.get(j.key)!;
         const won = r.games.reduce((s, x) => s + x.agents.reduce((t, ag, seat) => t + (ag.startsWith(b) ? x.share[seat] : 0), 0), 0);
         const w = wilson(won, r.games.length);

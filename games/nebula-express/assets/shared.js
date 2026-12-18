@@ -133,6 +133,16 @@ export function eventStars(m, ev) {
   return [];
 }
 
+/** The last round (E-136): no next round comes, by the number of rounds or because the game ended early ("ending"). */
+export const isLastRound = (view) => view.round >= view.rounds || view.phase === "ending";
+/** The game is finished: the board shows the last round ("ending") or the final score is in ("over"). */
+export const isFinished = (view) => view.phase === "ending" || view.phase === "over";
+/** What the end brings (E-136), for the End of game card: "you serve" on a phone, "served" on the board. */
+export const endText = (you) => `+1 Smile per 3¢ and per cluster ${you ? "you serve" : "served"}, −1 per passenger left. Most Smiles wins.`;
+
+/** The Sun (yellow) stars: the ones a Solar flare closes. */
+export const sunStars = (m) => m.stars.flatMap((st, i) => (st.c === "yellow" ? [i] : []));
+
 /** An event in words: its title and what it does, naming its stars. */
 export function describeEvent(m, ev) {
   const s = (i) => starName(m, i);
@@ -187,9 +197,10 @@ export function kindGlyph(kind, r = 13) {
 
 /**
  * Where the board draws the seat plates (Klaus, E-127): nearer the table's edges than the platform's places (centres 92 px
- * from the edge), halving the gap between a plate and its edge. Along the edge nothing moves.
+ * from the edge), halving the gap between a plate and its edge; Klaus, E-138: 40 % less again (about 14 px). Along the
+ * edge nothing moves.
  */
-export const PLATE_INSET = 71;
+export const PLATE_INSET = 61;
 export function platePositions(pos) {
   return (pos ?? []).map((p) => {
     if (!p) return p;
@@ -200,4 +211,85 @@ export function platePositions(pos) {
     else if (p.edge === "west") q.x = PLATE_INSET;
     return q;
   });
+}
+
+/** A small seeded random stream (the light show's sequence; the same on every board). As Copper Pipes' geometry.js. */
+export function stream(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * The light show of a random first pick (E-133, Copper Pipes' drawSteps, E-101): the light jumps from plate to plate,
+ * fast, slowing down after a second, and stops on the company drawn, by 2.3 s. Steps { seat, at (ms), final? }.
+ */
+export function drawSteps(draw, order) {
+  const rnd = stream(draw.seed);
+  const steps = [];
+  let at = 0, gap = 70, last = -1;
+  while (at < 1900) {
+    let seat;
+    do seat = order[Math.floor(rnd() * order.length)];
+    while (order.length > 1 && seat === last);
+    steps.push({ seat, at });
+    last = seat;
+    at += gap;
+    if (at > 1000) gap *= 1.28; // slowing down
+  }
+  if (steps.at(-1).seat !== draw.seat) steps.push({ seat: draw.seat, at });
+  steps.at(-1).final = true;
+  return steps;
+}
+
+/**
+ * A round's log entries (E-128, E-134: the same on the board and, expanded, on the phone): the event, then a line per
+ * company and kind as they were carried out. { seat (null: the event or time), text (HTML), trip? { from, to, species } }.
+ * `esc` escapes names for HTML; `face(trip)`, if given, is HTML put before a flown passenger's name (its portrait).
+ */
+export function logEntries(view, lg, m, nameOf, esc, face) {
+  const out = [];
+  const lane = (id) => `${esc(m.stars[m.lanes[id][0]].n)}–${esc(m.stars[m.lanes[id][1]].n)}`;
+  if (lg.event.kind !== "calm") out.push({ seat: null, text: esc(describeEvent(m, lg.event).title) });
+  for (const st of lg.steps) {
+    const line = (text, trip) => out.push({ seat: st.seat, text, ...(trip ? { trip } : {}) });
+    if (st.kind === "fly") {
+      if (!st.trips?.length) line("flew nobody");
+      for (const t of st.trips ?? []) {
+        const d = view.companies.find((c) => c.seat === st.seat)?.delivered.find((x) => x.id === t.card);
+        const trip = d ? { from: d.from, to: d.to, species: d.species } : null;
+        line(`flew ${trip && face ? face(trip) : ""}${esc(SPECIES_INFO[d?.species]?.name ?? "a passenger")} +${t.smiles}`, trip);
+      }
+    } else if (st.kind === "recruit") line(`recruited ${(st.took?.length ?? 0) + (st.blind ?? 0)}`);
+    else if (st.kind === "pass") line("passed +1¢");
+    else if (st.kind === "build") {
+      if (st.won?.length) line(`built ${st.won.map(lane).join(", ")}`);
+      for (const id of st.lost ?? []) line(`lost ${lane(id)} to ${esc(nameOf(view.owner[id]))}`);
+      if (!st.won?.length && !st.lost?.length) line("built nothing");
+    } else if (st.kind === "refit") line(`fitted ${esc(MODULE_INFO[st.module]?.name ?? "a module")}`);
+  }
+  if (lg.timedOut?.length) out.push({ seat: null, text: `Time ran out for ${lg.timedOut.map((x) => esc(nameOf(x))).join(", ")}` });
+  return out;
+}
+/** One log entry as a list item: the event plain, a company's line in its colour after its name. */
+export function logItemHTML(e, esc, nameOf, color, text = e.text) {
+  return e.seat === null ? `<li class="ev">${text}</li>` : `<li style="--c:${color(e.seat)}"><b>${esc(nameOf(e.seat))}</b> ${text}</li>`;
+}
+
+/**
+ * Whether a passenger can be flown now (Klaus, E-137): it has a route (the one chosen, `index`) and its tolls are no
+ * more than the credits on hand. The Fly tile's "k ready" and the Fly list use the same test. `index` null: any of its
+ * routes (the Fly tile: the first route is the best, not the cheapest, and another one can be chosen on the Fly screen).
+ */
+export function flyable(h, credits, index = 0) {
+  const n = h?.routes?.length ?? 0;
+  if (!n) return false;
+  if (index === null) return h.routes.some((r) => (r.cost ?? 0) <= credits);
+  const r = h.routes[((index % n) + n) % n];
+  return (r.cost ?? 0) <= credits;
 }
