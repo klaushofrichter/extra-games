@@ -18,10 +18,10 @@
 // E-129: two stars named together are one chip ("Deneb – Rigel", "Mirfak → Regulus") that never breaks, and shows both;
 // a double tap zooms a map in and out again (a single tap only selects); the zoom keeps the stars' names inside; closing
 // a window keeps the page where it was.
-import { esc, playerColor, remainingMs, useStyles } from "/shared/board-kit.js";
+import { esc, noTapAfterDrag, playerColor, remainingMs, useStyles } from "/shared/board-kit.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
-import { clusterOf, describeEvent, eventStars, flyable, KIND_NAME, logEntries, kindGlyph, MODULE_INFO, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName } from "/games/nebula-express/assets/shared.js";
+import { clusterOf, describeEvent, eventStars, flyable, KIND_NAME, logEntries, logItemHTML, kindGlyph, MODULE_INFO, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName, sunStars, isLastRound, endText, isFinished } from "/games/nebula-express/assets/shared.js";
 
 const ROT = { south: 0, west: 90, north: 180, east: -90 };
 const ORDERS = { fly: "Fly", build: "Build", recruit: "Recruit", refit: "Refit", pass: "Pass" };
@@ -304,14 +304,17 @@ export function mount(root, ctx) {
   // upward drag (FLING_START px, more up than sideways) once the card cannot scroll further down; the card's
   // touch-action leaves the browser only the moves that scroll.
   const FLING_START = 16, FLING_SHARE = 0.35, FLING_FLICK = 0.8;
-  let pull = null, raf = 0, latest = null, pushed = false, pulling = false;
+  let pull = null, raf = 0, latest = null, pushed = false, pulling = false, touchCard = null, touchWas = null;
   const infoEl = () => $(".ned-info");
   const atEnd = (o) => o.scrollTop + o.clientHeight >= o.scrollHeight - 2;
   /** What the browser may do with a finger on the card: nothing when it all fits, only scroll back up at the end. */
   function touchMode() {
     const o = infoEl(), card = o?.querySelector(".ned-infocard");
     if (!card) return;
-    card.style.touchAction = !flingable() ? "" : o.scrollHeight <= o.clientHeight + 2 ? "none" : atEnd(o) ? "pan-up" : "pan-y";
+    const mode = !flingable() ? "" : o.scrollHeight <= o.clientHeight + 2 ? "none" : atEnd(o) ? "pan-up" : "pan-y";
+    if (card === touchCard && mode === touchWas) return; // (it runs on every scroll of the card)
+    card.style.touchAction = touchWas = mode;
+    touchCard = card;
   }
   function sendGesture(data, now = false) {
     latest = data;
@@ -323,11 +326,12 @@ export function mount(root, ctx) {
     p.dy = dy;
     p.a = Math.max(-10, Math.min(10, dx / 25));
     p.el.style.transform = `translate(${dx}px, ${dy}px) rotate(${p.a}deg)`;
-    const top = infoEl().getBoundingClientRect().top;
-    const r = p.el.getBoundingClientRect();
-    p.f = Math.max(0, Math.min(1, (top - (r.top + (r.height - p.h) / 2)) / p.h));
+    // The card turns about its middle, so its middle is where it was at the start, moved by (dx, dy): the share off the
+    // top and the sideways place come from the start's measures, not the layout read every frame.
+    const cy = p.cy + dy, cx = p.cx + dx;
+    p.f = Math.max(0, Math.min(1, (p.top - (cy - p.h / 2)) / p.h));
     const w = window.innerWidth || 1;
-    p.x = Math.max(-1, Math.min(1, (r.left + r.width / 2 - w / 2) / (w / 2)));
+    p.x = Math.max(-1, Math.min(1, (cx - w / 2) / (w / 2)));
     if (p.f > 0 || p.sent) ((p.sent = true), sendGesture({ id: p.id, f: p.f, x: p.x, a: p.a }));
   }
   function glidePull(p, dx, dy, ms, done) {
@@ -359,9 +363,11 @@ export function mount(root, ctx) {
   }
   root.addEventListener("pointerdown", (e) => {
     const card = e.target.closest(".ned-info .ned-infocard");
+    if (!pull?.on) pushed = false; // (a push is forgotten with the next press)
     if (pull?.on || !card || !flingable() || e.target.closest("svg.nm") || (e.pointerType === "mouse" && e.button !== 0)) return void (pull = pull?.on ? pull : null);
     touchMode();
-    pull = { pid: e.pointerId, el: card, id: String(aboutCard), sx: e.clientX, sy: e.clientY, on: false, dx: 0, dy: 0, a: 0, f: 0, x: 0, h: card.offsetHeight, sent: false, samples: [{ t: e.timeStamp, x: e.clientX, y: e.clientY }] };
+    const r = card.getBoundingClientRect();
+    pull = { pid: e.pointerId, el: card, id: String(aboutCard), sx: e.clientX, sy: e.clientY, on: false, dx: 0, dy: 0, a: 0, f: 0, x: 0, h: card.offsetHeight, cx: r.left + r.width / 2, cy: r.top + r.height / 2, top: infoEl().getBoundingClientRect().top, sent: false, samples: [{ t: e.timeStamp, x: e.clientX, y: e.clientY }] };
   }, { signal: off.signal });
   root.addEventListener("pointermove", (e) => {
     const p = pull;
@@ -387,7 +393,6 @@ export function mount(root, ctx) {
     pull = null;
     if (!p.on) return;
     pushed = true;
-    setTimeout(() => (pushed = false), 400);
     const s = p.samples, a = s[0], b = s.at(-1), dt = Math.max(1, b.t - a.t);
     const vy = (b.y - a.y) / dt, vx = (b.x - a.x) / dt;
     // Out: a third of the card off the top, or pushed a quarter of the screen up (a tall card), or flicked up.
@@ -415,7 +420,7 @@ export function mount(root, ctx) {
   root.addEventListener("pointerup", letGo, { signal: off.signal });
   root.addEventListener("pointercancel", letGo, { signal: off.signal });
   // A push is no tap: the click that follows it does nothing.
-  root.addEventListener("click", (e) => pushed && e.target.closest(".ned-info") && ((pushed = false), e.stopPropagation(), e.preventDefault()), { signal: off.signal, capture: true });
+  noTapAfterDrag(infoEl(), () => pushed && !(pushed = false));
   // Scrolling to the end of the card hands the upward move to the push.
   root.addEventListener("scroll", (e) => e.target?.classList?.contains("ned-info") && touchMode(), { signal: off.signal, capture: true });
 
@@ -536,10 +541,10 @@ export function mount(root, ctx) {
       return `<div class="ned-ev ${cls}"${flare}>${pic(`event-${e.kind}.webp`, "ned-evpic")}<b>${label}: ${esc(d.title)}</b> ${chips}<span>${esc(d.text)}</span></div>`;
     };
     // The last round has no next event (Klaus, E-136): the end comes instead.
-    const end = `<div class="ned-ev next ned-end"><b>Then: End of game</b><span>+1 Smile per 3¢ and per cluster you serve, −1 per passenger left. Most Smiles wins.</span></div>`;
+    const end = `<div class="ned-ev next ned-end"><b>Then: End of game</b><span>${endText(true)}</span></div>`;
     // Without space events (Klaus, E-137): only the end's card, in the last round (no replay on the phone).
     // "ending": the game ended early (every lane claimed, no passengers left), so no next round comes either.
-    const last = view.round >= view.rounds || view.phase === "ending";
+    const last = isLastRound(view);
     if (view.eventsOn === false) return last ? end : "";
     return ev(view.event, "Now", "now") + (last ? end : ev(view.next, "Next", "next"));
   }
@@ -577,7 +582,7 @@ export function mount(root, ctx) {
     // Last round, as a plain card (E-128: the folded box looked empty).
     const last = view.last && view.last.round === view.round - 1 ? results(true) : "";
     // A tap opens the whole round, as the board's log shows it; another tap folds it back to you (Klaus, E-134).
-    const all = last && lastOpen ? `<ul class="ned-log">${logEntries(view, view.last, m(), nameOf).map((e) => (e.seat === null ? `<li class="ev">${e.text}</li>` : `<li style="--c:${color(e.seat)}"><b>${esc(nameOf(e.seat))}</b> ${e.text}</li>`)).join("")}</ul>` : "";
+    const all = last && lastOpen ? `<ul class="ned-log">${logEntries(view, view.last, m(), nameOf, esc).map((e) => logItemHTML(e, esc, nameOf, color)).join("")}</ul>` : "";
     return `${last ? `<div class="ned-card ned-last${lastOpen ? " open" : ""}" data-lastlog role="button" tabindex="0" aria-expanded="${lastOpen}"><b>Round ${view.last.round}: ${lastOpen ? "what everyone did" : "what happened to you"}</b>${lastOpen ? all : last}<span class="ned-small ned-lasthint">${lastOpen ? "Tap to show only yours" : "Tap for the whole round"}</span></div>` : ""}<h2 class="ned-h">Choose this round's order</h2><div class="ned-tiles">${tiles.map(([k, hint, ok]) => `<button type="button" class="ned-tile t-${k}" data-screen="${k}" ${ok ? "" : "disabled"}>${pic(k === "pass" ? "coin.webp" : `order-${k}.webp`, "ned-tilepic")}<b>${k === "pass" ? "Pass: +1¢" : ORDERS[k]}</b><span>${esc(hint)}</span></button>`).join("")}</div>
       <h3 class="ned-h3">Your passengers (${view.hand.length} of ${view.handLimit})</h3>${view.hand.map((h) => passenger(h)).join("") || `<p class="ned-small">None: Recruit some.</p>`}`;
   }
@@ -736,7 +741,7 @@ export function mount(root, ctx) {
       if (e.target.closest("[data-lastlog]") && !e.target.closest("button")) return void ((lastOpen = !lastOpen), render());
       if (e.target.closest("[data-flare]")) {
         ctx.send("point", { flare: true }).then((r) => r?.ok === false && ctx.toast?.(r.reason));
-        return showStars(map.stars.flatMap((st, i) => (st.c === "yellow" ? [i] : [])), "The Sun stars (closed in the Solar flare)");
+        return showStars(sunStars(map), "The Sun stars (closed in the Solar flare)");
       }
       // Your banner: your network lights up on the board, and on a map open here (Klaus, E-128).
       if (e.target.closest("[data-network]")) return void showNetwork();

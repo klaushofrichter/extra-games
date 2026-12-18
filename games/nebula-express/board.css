@@ -157,6 +157,7 @@ body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url(
 /* The round log: the last two rounds, newest first; it keeps to the room left in the panel. */
 .ne-log { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: none; cursor: grab; font-size: 14px; line-height: 1.25; }
 .ne-log::-webkit-scrollbar { display: none; }
+.ne-log .scroll-rail { display: none; } /* the kit's bar: the log scrolls by finger alone (E-135) */
 .ne-log.more { -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); }
 /* E-135: the status box and the Spaceport are read, not selected. */
 .ne-panel, .ne-inner, .ne-shownwrap, .ne-details { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -225,7 +226,7 @@ body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url(
 @keyframes ne-smoke { from { transform: translate(0, 0) scale(.5); opacity: .9; } to { transform: translate(var(--dx), var(--dy)) scale(1.6); opacity: 0; } }
 @keyframes ne-spark { from { transform: translate(0, 0) scale(.4) rotate(0); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(180deg); opacity: 0; } }
 /* A company's details in the middle of the board. */
-.ne-details { position: absolute; left: 960px; top: 540px; width: 560px; height: 560px; z-index: 26; box-sizing: border-box; padding: 22px 26px; border-radius: 28px; background: #FFF6E0; border: 6px solid var(--c); box-shadow: 0 18px 48px rgba(0, 0, 0, .55); font: 18px system-ui, sans-serif; line-height: 1.25; color: #1F1A3D; display: flex; flex-direction: column; gap: 10px; cursor: pointer; overflow: hidden; }
+.ne-details { position: absolute; left: 960px; top: 540px; width: 560px; height: 560px; z-index: 26; box-sizing: border-box; padding: 22px 26px; border-radius: 28px; background: #FFF6E0; border: 6px solid var(--c); box-shadow: 0 18px 48px rgba(0, 0, 0, .55); font: 18px system-ui, sans-serif; line-height: 1.25; color: #1F1A3D; display: flex; flex-direction: column; gap: 10px; cursor: pointer; overflow: hidden; transition: transform .45s ease; }
 .ne-dhead { display: flex; align-items: center; gap: 12px; border-left: 10px solid var(--c); padding-left: 10px; }
 .ne-dhead b { font-size: 30px; flex: 1; }
 .ne-dhead em { font-style: normal; font: 700 15px system-ui, sans-serif; background: #E8E4FF; border-radius: 10px; padding: 3px 10px; }
@@ -235,7 +236,6 @@ body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url(
 .ne-dgrid p { margin: 2px 0 6px; }
 .ne-dgrid ul { list-style: none; margin: 2px 0 6px; padding: 0; font-size: 16px; }
 .ne-modtext { display: block; font-size: 13px; line-height: 1.2; color: #3B3566; margin: 0 0 4px 26px; }
-.ne-details { transition: transform .45s ease; }
 .ne-dfaces { display: flex; flex-wrap: wrap; gap: 4px; }
 .ne-dfaces img { width: 40px; height: 40px; border-radius: 50%; border: 2px solid #1F1A3D; background: #FFF6E0; object-fit: cover; }
 .ne-dhint { margin: 0; text-align: center; color: #5A5480; font-size: 14px; }
@@ -280,7 +280,8 @@ button.ne-ev.ne-again { font: inherit; color: inherit; text-align: left; cursor:
 /* Facing east or west the panel is only 220 px tall: with a timer, the numbers and the gauge get a column beside the cards. */
 .ne-inner.wide:has(.ne-gauge) { grid-template-columns: minmax(0, 1fr) 96px; }
 .ne-inner.wide:has(.ne-gauge) .ne-cards { grid-column: 1; grid-row: 2; min-width: 0; }
-.ne-inner.wide:has(.ne-gauge) .ne-card { min-width: 0; }
+.ne-inner.wide:has(.ne-gauge) .ne-card { min-width: 0; padding-right: 5px; }
+.ne-inner.wide:has(.ne-gauge) .ne-card small { font-size: 11px; overflow-wrap: anywhere; }
 .ne-inner.wide:has(.ne-gauge) .ne-deckrow { grid-column: 2; grid-row: 2; flex-direction: column; justify-content: center; align-self: stretch; gap: 4px; text-align: center; }
 .ne-inner.wide .ne-deckrow .ne-deck { flex: none; }
 .ne-inner.wide .ne-gauge { width: 76px; height: 76px; }

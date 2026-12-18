@@ -3298,3 +3298,27 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *The round timer was cut off facing east or west (important).* In the wide panel the gauge sat in its own row
     below the cards, out of the 220 px box. It now has its own 96 px column beside the cards (76 px gauge); the browser
     check measures that the gauge and the numbers lie inside the Spaceport panel and off its cards in all four facings.
+  *Simplify pass* (no change players see, except where said):
+  - *Rules:* pointing, showing and hiding share one `gesture()` (a company's seat, the 3 s pace, the copy and its
+    stamp), each with its own refusal wording as before.
+  - *Shared helpers* (`assets/shared.js`): `logEntries` takes the escaper and an optional `face(trip)` for the flown
+    passenger's portrait (the board no longer patches "flew " afterwards); `logItemHTML` draws a log line on both the
+    board and the phone; `sunStars`, `isLastRound`, `isFinished` and `endText` ("served" on the board, "you serve" on
+    the phone) replace copies. Checks that mean only "over" (the winner badge, Show again, pointing on the phone) stay so.
+  - *Board:* one `drawing()` and one `busy()`/`releaseIdle()`; `plateOf` for the plates; the light show only moves its
+    classes (`light()`), with a full drawing at its start and end. The round log scrolls with board-kit's `touchScroll`
+    (one finger in every facing, the panel's own direction, a drag is no tap, a fling runs on; the kit's bar hidden)
+    instead of our own drag code. The timer's gauge is drawn once at load; the panel is written with the gauge as it
+    stands, so a redraw while the timer runs keeps the panel, and the tick writes only when a segment or a second
+    changes. A panel also stays when its HTML is the same as written last (the log's scrolling no longer counts as a
+    change).
+  - *Phone:* the push's "no tap" uses board-kit's `noTapAfterDrag` (forgotten with the next press, not after 400 ms);
+    the card's touch-action is written only when it changes; the push measures the card and the info box once at its
+    start.
+  - *AI (same orders):* the network's reach and each passenger's gap are worked out once per ownership in a decision;
+    the look-ahead copies only what an order changes; lane costs and clash risks once per Build; the leaf takes the
+    best value without sorting. 600 games over six setups (2 to 8 players, every level, time-outs and changed orders,
+    no events or modules) give the same logs and results, hash for hash; Hard 22.5 → 19.8 ms a decision.
+  - *Tidied:* dead phone styles (`.ned-tagdot`, `.ned-last summary`), split CSS rules merged, the levels study's pairs
+    in one constant. *Left as they are:* the `$` stand-in after the board is gone, the details' open and close timing,
+    the browser check's retries.

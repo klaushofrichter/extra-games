@@ -30,6 +30,8 @@ interface Ctx {
   lambda: number;
   players: number;
   served: boolean[];
+  /** Within one decision: what an ownership (by its array) brings, so it is worked out once (see reachOf). */
+  memo: WeakMap<number[], { conn: { cost: number[]; lanes: number[] }; gaps: Map<Card, { gap: number; free: number }> }>;
 }
 
 const me = (v: PlayerView, seat: number) => v.companies.find((c) => c.seat === seat)!;
@@ -96,6 +98,20 @@ function gapOf(x: Ctx, owner: number[], conn: { cost: number[]; lanes: number[] 
   return { gap: best[card.to] + conn.cost[end], free: free[card.to] + conn.lanes[end] };
 }
 
+/** The network's reach with this ownership (connection), worked out once per ownership array in a decision. */
+function reachOf(x: Ctx, owner: number[]) {
+  let m = x.memo.get(owner);
+  if (!m) x.memo.set(owner, (m = { conn: connection(x, owner, servedSet(x.g, owner, x.seat, me(x.v, x.seat).home)), gaps: new Map() }));
+  return m;
+}
+/** gapOf for a passenger with this ownership, worked out once per passenger and ownership in a decision. */
+function gapFor(x: Ctx, owner: number[], card: Card) {
+  const m = reachOf(x, owner);
+  let r = m.gaps.get(card);
+  if (!r) m.gaps.set(card, (r = gapOf(x, owner, m.conn, card)));
+  return r;
+}
+
 /** A passenger's worth to this character if delivered (Smiles, ¢ at λ), before tolls. */
 function worth(x: Ctx, card: Card) {
   const tr = SPECIES[card.species].trait;
@@ -112,11 +128,9 @@ function worth(x: Ctx, card: Card) {
 /** The potential of the passengers in hand with this ownership and these ¢: worth × affordability × time. */
 function potential(x: Ctx, cards: Card[], owner: number[], credits: number): number {
   if (!cards.length) return 0;
-  const served = servedSet(x.g, owner, x.seat, me(x.v, x.seat).home);
-  const conn = connection(x, owner, served);
   let sum = 0;
   for (const card of cards) {
-    const { gap, free } = gapOf(x, owner, conn, card);
+    const { gap, free } = gapFor(x, owner, card);
     const val = worth(x, card);
     const ready = free === 0 && gap < 0.5 + x.v.toll * 6;
     if (x.lv.planning === "ready" && !ready) {
@@ -210,7 +224,14 @@ function buildCands(x: Ctx, hand: Card[]): Cand[] {
   const servedNow = x.served;
   const clustersNow = new Set(servedNow.flatMap((on, i) => (on ? [g.map.stars[i].k] : [])));
   const hubOf = (id: number) => (x.lv.hub ? g.between[id] * (x.players - 1) * Math.min(x.left, 10) * v.toll * 1.2 * x.lambda * x.w.hub : 0);
+  const costOf = new Map(v.buildable.map((b) => [b.id, b.cost]));
+  const risks = new Map<number, number>();
   const risk = (id: number) => {
+    let r = risks.get(id);
+    if (r === undefined) risks.set(id, (r = riskOf(id)));
+    return r;
+  };
+  const riskOf = (id: number) => {
     if (!x.lv.clash) return 0;
     // Companies before this one in the dispatch order, next to this lane, may claim it first.
     const mine = v.dispatch.indexOf(x.seat);
@@ -230,7 +251,7 @@ function buildCands(x: Ctx, hand: Card[]): Cand[] {
     let cost = 0;
     for (const id of ids) {
       owner[id] = x.seat;
-      cost += v.buildable.find((b) => b.id === id)!.cost;
+      cost += costOf.get(id)!;
     }
     if (cost > x.credits) return null;
     const after = x.lv.planning === "ready" ? crude(x, hand, owner) - crude(x, hand, v.owner) : potential(x, hand, owner, x.credits - cost) - base;
@@ -245,7 +266,7 @@ function buildCands(x: Ctx, hand: Card[]): Cand[] {
       // A lane lost in a clash (E-132): its share of what the set brings is lost, but its ¢ come back with the apology.
       const r = risk(id);
       val -= r * Math.max(0, h + after / ids.length);
-      val += r * ((v.buildable.find((b) => b.id === id)?.cost ?? 0) + RULES.apology) * x.lambda;
+      val += r * ((costOf.get(id) ?? 0) + RULES.apology) * x.lambda;
     }
     return val;
   };
@@ -272,7 +293,7 @@ function buildCands(x: Ctx, hand: Card[]): Cand[] {
       const ids = [first, id];
       const owner = [...v.owner];
       owner[first] = owner[id] = x.seat;
-      const tot = v.buildable.find((l) => l.id === first)!.cost + cost;
+      const tot = costOf.get(first)! + cost;
       if (tot > x.credits) continue;
       const val = (potential(x, hand, owner, x.credits - tot) - base) * x.w.laneFuture - tot * x.lambda + hubOf(first) + hubOf(id);
       out.push({ order: { kind: "build", lanes: ids }, value: val });
@@ -288,11 +309,9 @@ function buildCands(x: Ctx, hand: Card[]): Cand[] {
 
 /** Easy's view of lanes: how many of its passengers they make ready right away. */
 function crude(x: Ctx, hand: Card[], owner: number[]) {
-  const served = servedSet(x.g, owner, x.seat, me(x.v, x.seat).home);
-  const conn = connection(x, owner, served);
   let s = 0;
   for (const c of hand) {
-    const { gap } = gapOf(x, owner, conn, c);
+    const { gap } = gapFor(x, owner, c);
     s += worth(x, c) * Math.max(0, 1 - gap / 6) * 0.5;
   }
   return s;
@@ -300,11 +319,9 @@ function crude(x: Ctx, hand: Card[], owner: number[]) {
 
 /** Passengers this company can't hope to fly before the end (E-129: worth sending back when recruiting). */
 function hopeless(x: Ctx, hand: Card[]): Card[] {
-  const served = servedSet(x.g, x.v.owner, x.seat, me(x.v, x.seat).home);
-  const conn = connection(x, x.v.owner, served);
   return hand.filter((card) => {
     if ((card as { routes?: unknown[] }).routes?.length) return false;
-    const { gap, free } = gapOf(x, x.v.owner, conn, card);
+    const { gap, free } = gapFor(x, x.v.owner, card);
     const shortage = Math.max(0, gap - x.credits);
     const need = 1 + Math.ceil(free / x.v.buildMax) + Math.ceil(shortage / (RULES.income + 1.5));
     return need > x.left;
@@ -402,7 +419,7 @@ function candidates(v: PlayerView, seat: number, w: Weights, lv: Level): Cand[] 
   const g = graphOf(v.map);
   const c = me(v, seat);
   const left = v.rounds - v.round;
-  const x: Ctx = { v, g, seat, w, lv, left, credits: c.credits, modules: c.modules, lambda: lambdaOf(left, w), players: v.companies.length, served: servedSet(g, v.owner, seat, c.home) };
+  const x: Ctx = { v, g, seat, w, lv, left, credits: c.credits, modules: c.modules, lambda: lambdaOf(left, w), players: v.companies.length, served: servedSet(g, v.owner, seat, c.home), memo: new WeakMap() };
   const hand: Card[] = v.hand;
   const cands = [...flyCands(x, hand), ...buildCands(x, hand), ...recruitCands(x, hand), ...refitCands(x)];
   // Value of each order against doing nothing useful: Fly realises Smiles; the rest change the potential.
@@ -418,7 +435,8 @@ function candidates(v: PlayerView, seat: number, w: Weights, lv: Level): Cand[] 
  */
 export function imagine(v: PlayerView, seat: number, order: Order): PlayerView | null {
   if (v.round >= v.rounds) return null;
-  const n = structuredClone(v) as PlayerView;
+  // A shallow copy: what the order changes is copied (this company, the hand, the owners), the rest is shared and only read.
+  const n: PlayerView = { ...v, companies: v.companies.map((cc) => (cc.seat === seat ? { ...cc } : cc)), hand: [...v.hand], owner: [...v.owner] };
   const g = graphOf(v.map);
   const c = me(n, seat);
   const fc: FlyCtx = { g, owner: v.owner, seat, served: servedSet(g, v.owner, seat, c.home), ev: v.event, modules: c.modules, toll: v.toll };
@@ -476,9 +494,10 @@ export function choose(v: PlayerView, seat: number, w: Weights, lv: Level, rando
     const plain = { ...lv, ahead: 0, clash: false };
     /** The best this company can make of the rounds after a view, `depth` rounds deep (its own orders only). */
     const best = (view: PlayerView, depth: number): number => {
-      const follow = candidates(view, seat, w, plain).sort((a, b) => b.value - a.value);
+      const follow = candidates(view, seat, w, plain);
       if (!follow.length) return 0;
-      if (depth <= 1) return Math.max(0, follow[0].value);
+      if (depth <= 1) return follow.reduce((m, f) => Math.max(m, f.value), 0);
+      follow.sort((a, b) => b.value - a.value);
       let top = 0;
       for (const f of follow.slice(0, lv.wide)) {
         const n2 = imagine(view, seat, f.order);
