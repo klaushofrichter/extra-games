@@ -71,6 +71,8 @@ export const MAP_SCALE = 0.94;
 /** Facing east or west the side panels lie across the board, only a panel's width deep: they grow this much toward the
  * map, so the Spaceport's passenger cards fit (Klaus, E-140); the board test keeps the stars clear of them. */
 export const WIDE_GROW = 60;
+/** And this much longer, half at each end (Klaus, E-140): still clear of the plates and the platform's buttons. */
+export const WIDE_LONG = 120;
 /** A point on the board (the plates') in the map's own coordinates. */
 const toMap = (p) => ({ x: 960 + (p.x - 960) / MAP_SCALE, y: 540 + (p.y - 540) / MAP_SCALE });
 
@@ -209,7 +211,7 @@ export function mount(root, ctx) {
   const panelHTML = new WeakMap(); // a panel's inner box → the HTML last written into it
   function panelBox(el, wide, html) {
     const inner = el.querySelector(".ne-inner");
-    inner.style.width = `${wide ? 670 : 220}px`;
+    inner.style.width = `${wide ? 670 + WIDE_LONG : 220}px`;
     inner.style.height = `${wide ? 220 + WIDE_GROW : 670}px`;
     // Grown toward the map only, so the gap to the side plates stays as it is.
     const shift = wide ? (el.classList.contains("ne-left") ? 1 : -1) * (WIDE_GROW / 2) : 0;

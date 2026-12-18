@@ -34,13 +34,14 @@ const css = readFileSync(join(ROOT, "games", "nebula-express", "board.css"), "ut
 const px = (re: RegExp) => Number(css.match(re)![1]);
 const panelTop = px(/\.ne-panel \{[^}]*top: (\d+)px/), panelW = px(/\.ne-panel \{[^}]*width: (\d+)px/), panelH = px(/\.ne-panel \{[^}]*height: (\d+)px/);
 const left = px(/\.ne-left \{ left: (\d+)px/), right = px(/\.ne-right \{ left: (\d+)px/);
-/** board.js's WIDE_GROW: facing east or west the panels grow toward the map (E-140). */
-const WIDE_GROW = Number(readFileSync(join(ROOT, "games", "nebula-express", "board.js"), "utf8").match(/export const WIDE_GROW = (\d+)/)![1]);
+/** board.js's WIDE_GROW and WIDE_LONG: facing east or west the panels grow toward the map and longer (E-140). */
+const boardJs = readFileSync(join(ROOT, "games", "nebula-express", "board.js"), "utf8");
+const WIDE_GROW = Number(boardJs.match(/export const WIDE_GROW = (\d+)/)![1]), WIDE_LONG = Number(boardJs.match(/export const WIDE_LONG = (\d+)/)![1]);
 const PANELS: Box[] = [
   { x0: left, y0: panelTop, x1: left + panelW, y1: panelTop + panelH, what: "left panel" },
   { x0: right, y0: panelTop, x1: right + panelW, y1: panelTop + panelH, what: "right panel" },
-  { x0: left, y0: panelTop, x1: left + panelW + WIDE_GROW, y1: panelTop + panelH, what: "left panel facing east or west" },
-  { x0: right - WIDE_GROW, y0: panelTop, x1: right + panelW, y1: panelTop + panelH, what: "right panel facing east or west" },
+  { x0: left, y0: panelTop - WIDE_LONG / 2, x1: left + panelW + WIDE_GROW, y1: panelTop + panelH + WIDE_LONG / 2, what: "left panel facing east or west" },
+  { x0: right - WIDE_GROW, y0: panelTop - WIDE_LONG / 2, x1: right + panelW, y1: panelTop + panelH + WIDE_LONG / 2, what: "right panel facing east or west" },
 ];
 const PLATFORM: Box[] = [
   ...[[32, 32], [1830, 32], [32, 990], [1830, 990]].map(([x, y]) => ({ x0: x, y0: y, x1: x + 58, y1: y + 58, what: "corner arrow" })),
