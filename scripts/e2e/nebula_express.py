@@ -173,6 +173,18 @@ def board_taps(board, k, j):
     import re as _re
     assert _re.search(r"Coverage \d{1,3}%$", foot.strip().splitlines()[-1].strip()), foot
     assert board.locator(".ne-legend").count() == 0, "no rings' legend in the status box (E-147); the rings stay on the map"
+    # The standings (Klaus, E-161): a tap on the Spaceport's title shows the leading companies (at most four) with their
+    # Smiles and the Smiles they would have at the end; another tap brings the passengers back.
+    board.locator(".ne-porttitle").click()
+    board.wait_for_selector(".ne-standings li")
+    rows = board.locator(".ne-standings li")
+    assert 1 <= rows.count() <= 4 and board.locator(".ne-right .ne-card").count() == 0, rows.count()
+    assert board.locator(".ne-porttitle").inner_text().strip() == "Standings"
+    assert all("at the end" in t for t in rows.all_inner_texts()), rows.all_inner_texts()
+    keep(board, "standings")
+    board.locator(".ne-porttitle").click()
+    board.wait_for_selector(".ne-right .ne-card")
+    assert board.locator(".ne-standings").count() == 0 and board.locator(".ne-porttitle").inner_text().strip() == "Spaceport"
     for which in ("now", "next"):
         card = board.locator(f".ne-left [data-ev='{which}']")
         title = card.locator("b").inner_text()
@@ -1046,6 +1058,12 @@ def main():
             assert ending and result and win and ending < result, "the phones waited for the board's last round (E-137)"
             assert abs(result - win) < 2500, "the phones' results come with the board's announcement (E-137)"
             print("round 5 checks:", r5)
+            assert board.locator(".ne-first").count() == 0, "no first company in the status box once the game is over (E-161)"
+            board.locator(".ne-porttitle").click()
+            board.wait_for_selector(".ne-standings li")
+            assert all("final" in t for t in board.locator(".ne-standings li").all_inner_texts()), "the standings are final at the end"
+            keep(board, "standings-end")
+            board.locator(".ne-porttitle").click()
             keep(board, "board-end")
             keep(k, "phone-end")
             summary = a("GET", "/state").get("lastResult") or {}
