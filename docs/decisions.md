@@ -3681,3 +3681,7 @@ Records are history: an older record is not edited when a newer one changes it. 
     two can't differ); after the end it is the final Smiles and the list says "final". A board choice, kept on that
     board only; every board starts with the passengers.
   - *Status box:* once the winner is shown, the "… goes first, then clockwise" line is gone.
+- **E-162 · 2026-12-19 · Klaus** — **Nebula Express: at the end the Spaceport shows the final standings.** Klaus:
+  "when the game ends, we want to see the top four ranking in the spaceport". When the game is over the box turns to
+  the standings (E-161) by itself, once, also on a board opened later; a tap on the title still switches to the
+  passengers and back.
