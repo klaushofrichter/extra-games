@@ -209,9 +209,17 @@ Lock in back and lock in again), `--seed`, `--replay SEED`, `--json FILE`. Per A
 time per decision; per game the rounds, how games ended, the first beacon holder's win rate and tolls as a share of
 all credits earned; and every problem (a refused order, an AI that never locks in, a stall, a log that does not
 replay). `npm run sim:nebula-characters -- --study characters|levels …` (`scripts/nebula-characters.ts`) runs it over
-maps, player counts, levels and settings in parallel jobs and prints the tables of `docs/nebula-express-ai.md`.
+maps, player counts, levels and settings in parallel jobs and prints the tables of `docs/nebula-express-ai.md`;
+`node scripts/nebula-fair.ts` gives each seat's and the first company's share of the games won on one map. The study
+of 19 Dec 2026 (E-157), with the command lines, is in `docs/nebula-express-ai.md`.
 `npm run nebula:maps` writes the maps (`scripts/nebula-maps.ts`), `npm run nebula:art` lists the art files present
 (`scripts/nebula-art.ts`); tests keep both current.
+
+[![Nebula Express: which AI player wins? The study of 19 Dec 2026 at a glance; click for the results](docs/nebula-express-ai-study.webp)](docs/nebula-express-ai.md)
+
+The infographic above (click it for the results page, with every table and how they were made): at one level no
+character is far ahead or far behind (76–129 % of an even share in every cell), a higher level wins clearly more often
+than a lower one, and the seats are fair enough on every map.
 
 ## Playing them locally
 
