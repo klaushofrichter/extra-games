@@ -37,6 +37,33 @@ export const LAYOUTS: Record<string, { name: string; pos: Pos[] }> = {
     // A short game: 72 tiles in four storeys.
     pos: [...rect(0, 0, 0, 10, 4), ...rect(1, 2, 1, 8, 3), ...rect(2, 6, 2, 3, 2), ...rect(3, 6, 3, 2, 1)],
   },
+  // Phase 2 (E-170). New layouts go at the end: a layout's place in this list is part of its deals' numbers.
+  dragon: {
+    name: "Dragon",
+    // A long body with two humps rising in layers, legs below, a tail to the left and a horned head to the right.
+    pos: [
+      ...row(0, 6, 4, 14), ...row(0, 8, 4, 14), // the body
+      ...row(0, 4, 8, 3), ...row(0, 4, 18, 3), [10, 2, 0], [20, 2, 0], // the humps
+      ...row(0, 10, 8, 2), ...row(0, 10, 22, 2), [8, 12, 0], [24, 12, 0], // the legs
+      [0, 9, 0], [2, 9, 0], // the tail
+      ...rect(0, 32, 4, 3, 4), [34, 2, 0], [36, 2, 0], // the head and its horns
+      ...rect(1, 6, 6, 12, 2), ...rect(1, 32, 6, 2, 2), // the back
+      ...row(2, 7, 8, 10), // the ridge
+      [10, 7, 3], [12, 7, 3], [20, 7, 3], [22, 7, 3], // the humps' tops
+      [11, 7, 4], [21, 7, 4],
+    ],
+  },
+  bridges: {
+    name: "Bridges",
+    // Two towers joined by three bridges, the middle one (two rows wide) built up.
+    pos: [
+      ...rect(0, 0, 0, 5, 6), ...rect(0, 26, 0, 5, 6), // the towers' feet
+      ...row(0, 0, 10, 8), ...row(0, 4, 10, 8), ...row(0, 6, 10, 8), ...row(0, 10, 10, 8), // the bridges
+      ...rect(1, 2, 2, 3, 4), ...rect(1, 28, 2, 3, 4), ...row(1, 5, 12, 6), // the towers, the middle bridge's rail
+      ...rect(2, 3, 3, 2, 2), ...rect(2, 29, 3, 2, 2), [16, 5, 2], [18, 5, 2], // the towers' tops, the bridge's arch
+      [4, 5, 3], [30, 5, 3],
+    ],
+  },
 };
 export const LAYOUT_IDS = Object.keys(LAYOUTS);
 

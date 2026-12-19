@@ -76,6 +76,9 @@ export interface Window {
   opened: number;
   options: Record<string, Opt[]>;
   answers: Record<string, Answer | null>;
+  /** Seats that pulled the tile toward their box on the board with more than one claim to choose (E-170): their
+   *  phone asks which. */
+  pulled?: Record<string, boolean>;
 }
 
 export interface HandResult {
@@ -468,7 +471,17 @@ export function onClaim(s0: HkState, seat: number, name: string, p: Record<strin
   const opts = w.options[seat];
   if (!opts) return { reject: seat === w.from ? "You can't claim your own tile" : "You can't claim this tile" };
   let answer: Answer;
-  if (name === "pass") answer = { type: "pass" };
+  // Pulled on the board (E-170): no type. One claim possible: that one; several: the phone asks which.
+  if (name === "claim" && (p?.type === undefined || p?.type === "any")) {
+    const choices = opts.flatMap((o): Answer[] => (o.type === "chow" ? o.runs.map((run) => ({ type: "chow" as const, run })) : [{ type: o.type }]));
+    if (choices.length !== 1) {
+      if (w.pulled?.[seat] || w.answers[seat]) return { reject: w.answers[seat] ? "You have answered already: change it on your phone" : "Choose your claim on your phone" };
+      const s = structuredClone(s0);
+      s.window!.pulled = { ...(s.window!.pulled ?? {}), [seat]: true };
+      return { state: s, events: [] };
+    }
+    answer = choices[0]!;
+  } else if (name === "pass") answer = { type: "pass" };
   else {
     const type = String(p?.type);
     const o = opts.find((x) => x.type === type);
@@ -787,7 +800,7 @@ export function seatHk(s: HkState, seat: number) {
       canDiscard: myTurn && !s.needDraw,
       win: win ? { faan: win.faan, items: win.items.map((i) => ({ name: i.name, faan: i.faan })) } : null,
       kongs: myTurn && !s.needDraw ? kongOptions(s, seat) : [],
-      claim: opts && s.window ? { options: opts, answer, tile: s.window.tile, from: s.window.from, kind: s.window.kind } : null,
+      claim: opts && s.window ? { options: opts, answer, tile: s.window.tile, from: s.window.from, kind: s.window.kind, pulled: !!s.window.pulled?.[seat] } : null,
       waits: waiting,
     },
     myTurn: (myTurn && s.phase === "turn") || (!!opts && answer === null),

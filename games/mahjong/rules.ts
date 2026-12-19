@@ -252,7 +252,7 @@ export default defineGame<State>({
       case "win":
         return say("Mahjong! (self-drawn)");
       case "claim":
-        return say(`Claims for ${p.type === "win" ? "Mahjong" : String(p.type)}`);
+        return say(p.type === undefined || p.type === "any" ? "Pulls the discard toward their seat to claim it" : `Claims for ${p.type === "win" ? "Mahjong" : String(p.type)}`);
       case "pass":
         return say("Passes");
       case "arrange":

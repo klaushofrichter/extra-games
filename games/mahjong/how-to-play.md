@@ -30,11 +30,12 @@ Every deal can be cleared. On your phone:
 - **Undo** takes the last pair back, as often as you like. **Reset** starts the same deal again.
 - **New deal…** plays another deal number, also on another layout. **Give up** ends the game.
 
-Each asks first. The board's gear has the same, and *Show free tiles* lights the tiles you can take.
+Each asks first. The board's gear has the same, and *Show free tiles* lights the tiles you can take. When a deal
+ends, the board shows your best time on that layout and how many deals of it the table has cleared.
 
 | Setting | What it does |
 | --- | --- |
-| Solo: layout | Turtle (144 tiles), Pyramid (138), Fortress (132) or Little pagoda (72, a short game) |
+| Solo: layout | Turtle (144 tiles), Pyramid (138), Fortress (132), Dragon (102), Bridges (134) or Little pagoda (72, a short game); each with its picture |
 | Deal number (the same number deals the same tiles) | The same number deals the same tiles again |
 
 ![The Turtle](assets/rules/layout-turtle.svg)
@@ -46,12 +47,17 @@ Each asks first. The board's gear has the same, and *Show free tiles* lights the
 The dealer (**East wind**) gets 14 tiles, everyone else 13. Flowers and seasons are set aside at once and replaced from
 the back of the wall. Play passes to the right: seen from above, counter-clockwise.
 
-On your turn, **Draw** a tile (unless you just claimed one), then:
+On your turn, **Draw** a tile (unless you just claimed one): tap **Draw a tile** on your phone, or at the table pull
+the lit tile at the end of the wall on the board toward your seat plate and let go in your box. Then:
 
 - call **Mahjong!** if your hand is complete (the phone shows the faan it is worth), or
 - make a **Kong**: four of a kind from your hand (two of them lie face down), or the fourth tile onto your own pung;
   you then draw a replacement tile, or
-- **discard** a tile: tap it to pick it, tap it again (or **Discard**).
+- **discard** a tile: push it up past the dashed line (or off the top of your phone): it comes onto the board at your
+  seat. Or tap it to pick it and tap it again (or **Discard**).
+
+Drag a tile left or right along your hand to put it somewhere else; **Sort** puts the hand in order. Your order is
+kept by the table.
 
 ![Four sets and a pair](assets/rules/winning-hand.svg)
 
@@ -59,7 +65,9 @@ On your turn, **Draw** a tile (unless you just claimed one), then:
 
 After every discard there is a short window: the phones of players who can claim it show **Mahjong!**, **Kong**,
 **Pung**, **Chow** or **Pass**, with the time left. You can change your answer until the window closes. It is not a
-race: AI players answer too, but every answer counts only when the window closes.
+race: AI players answer too, but every answer counts only when the window closes. At the table you can also pull the
+discard (it has a ring running round it) into your box on the board: if you have more than one claim, your phone asks
+which.
 
 - **Mahjong** before **Pung** or **Kong** before **Chow**. Two Mahjong claims: the player next in turn after the
   discarder wins.
@@ -113,7 +121,9 @@ double. With *The discarder pays all*, the discarder pays for everyone. The high
 | Time per turn | No limit, or 15, 30 or 60 seconds; then your tile is drawn and your picked tile (or the drawn one) discarded |
 | Draw automatically when your turn comes | Your tile is drawn for you |
 | Show the tiles you are waiting for | Your phone shows the tiles that would complete your hand, with their faan |
-| Tap a tile once to discard it | On your turn one tap discards, without picking it first |
+| Tap a tile once to discard it (as well as pushing it off the phone) | On your turn one tap discards, without picking it first |
+
+The board's gear chooses the tiles' design and the background (kept for the next games), and the animation speed.
 
 > AI players come in two levels: **Easy** brings its hand closer and claims what helps; **Normal** also counts the
 > tiles still unseen and aims for a hand worth enough faan.

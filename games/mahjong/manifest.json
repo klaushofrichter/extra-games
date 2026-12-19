@@ -1,7 +1,7 @@
 {
   "id": "mahjong",
   "name": "Mahjong",
-  "version": "2026.12.19.2",
+  "version": "2026.12.19.3",
   "sdk": "^0.1",
   "description": "Two games with one set of tiles. Alone: Mahjong solitaire on the board, matching free pairs until the layout is cleared; every deal can be solved. Four players: the classic Hong Kong game, your tiles on your phone, claims in a fair window after every discard, AI players welcome.",
   "players": [1, 4],
@@ -10,6 +10,7 @@
   "edges": ["north", "south", "east", "west"],
   "dynamicPlayers": false,
   "saveGame": false,
+  "storage": true,
   "facing": "any",
   "test": true,
   "settings": [
@@ -72,19 +73,29 @@
     },
     { "key": "autoDraw", "type": "bool", "default": false, "label": "Draw automatically when your turn comes" },
     { "key": "showWaits", "type": "bool", "default": true, "label": "Show the tiles you are waiting for" },
-    { "key": "tapToDiscard", "type": "bool", "default": false, "label": "Tap a tile once to discard it" },
+    { "key": "tapToDiscard", "type": "bool", "default": false, "label": "Tap a tile once to discard it (as well as pushing it off the phone)" },
     {
       "key": "layout",
       "type": "enum",
-      "values": ["turtle", "pyramid", "fortress", "pagoda"],
+      "values": ["turtle", "pyramid", "fortress", "dragon", "bridges", "pagoda"],
       "default": "turtle",
       "label": "Solo: layout",
-      "labels": { "turtle": "Turtle", "pyramid": "Pyramid", "fortress": "Fortress", "pagoda": "Little pagoda" },
+      "labels": { "turtle": "Turtle", "pyramid": "Pyramid", "fortress": "Fortress", "dragon": "Dragon", "bridges": "Bridges", "pagoda": "Little pagoda" },
       "hints": {
         "turtle": "The classic: 144 tiles in five layers, with a tile on top and three at the ends.",
         "pyramid": "138 tiles rising in five steps to a ridge.",
         "fortress": "132 tiles in a long, low wall with a tower: long rows to open.",
+        "dragon": "102 tiles: a long body with two humps, a tail and a horned head.",
+        "bridges": "134 tiles: two towers joined by three bridges.",
         "pagoda": "A short game: 72 tiles in four storeys."
+      },
+      "pictures": {
+        "turtle": { "image": "assets/layouts/turtle.svg", "detail": "144 tiles · 5 layers · the classic" },
+        "pyramid": { "image": "assets/layouts/pyramid.svg", "detail": "138 tiles · 5 layers" },
+        "fortress": { "image": "assets/layouts/fortress.svg", "detail": "132 tiles · 4 layers · long rows" },
+        "dragon": { "image": "assets/layouts/dragon.svg", "detail": "102 tiles · 5 layers" },
+        "bridges": { "image": "assets/layouts/bridges.svg", "detail": "134 tiles · 4 layers" },
+        "pagoda": { "image": "assets/layouts/pagoda.svg", "detail": "72 tiles · 4 layers · a short game" }
       }
     },
     { "key": "seed", "type": "int", "min": 0, "max": 999999, "default": 0, "random": true, "label": "Deal number (the same number deals the same tiles)" }

@@ -1,23 +1,13 @@
 // Mahjong solitaire on the board (E-166, docs/mahjong-plan.md 6.1): the layout in the middle, as large as fits, layers
 // shifted up and to the left with a side face so their height shows. Tap a free tile, then a matching free tile: both
 // go. A blocked tile shakes. The board turns to the player (`info.rotation`); the tiles are elements that stay, so a
-// match, an undo or a reset only changes which are shown. The phone has Hint, Undo, Reset and New deal; the board's
-// gear has the same.
-import { ping, playSound } from "/shared/board-kit.js";
+// match, an undo or a reset only changes which are shown (a matched pair flies together and fades, E-170). The phone
+// has Hint, Undo, Reset and New deal; the board's gear has the same. The table keeps a few statistics per layout in the
+// game's data (played, cleared, the best time), shown when a deal ends.
 import { tileSvg } from "/games/mahjong/assets/tiles.js";
+import { cue } from "/games/mahjong/assets/sounds.js";
 
-const SOUNDS = {
-  "mj-select": (ctx, t, out) => ping(ctx, out, t, { freq: 1200, partials: [1, 2.1], decay: 0.05, gain: 0.15 }),
-  "mj-match": (ctx, t, out) => {
-    ping(ctx, out, t, { freq: 900, partials: [1, 2.4], decay: 0.06, gain: 0.2 });
-    ping(ctx, out, t + 0.08, { freq: 1760, decay: 0.3, gain: 0.12 });
-  },
-  "mj-blocked": (ctx, t, out) => ping(ctx, out, t, { freq: 180, partials: [1, 1.5], decay: 0.08, gain: 0.25 }),
-  "mj-hint": (ctx, t, out) => [2093, 2637, 3136].forEach((f, i) => ping(ctx, out, t + i * 0.09, { freq: f, decay: 0.4, gain: 0.08 })),
-  "mj-solved": (ctx, t, out) => [1047, 1319, 1568, 2093].forEach((f, i) => ping(ctx, out, t + i * 0.13, { freq: f, decay: 0.5, gain: 0.25 })),
-};
-
-const AREA = { x: 60, y: 90, w: 1800, h: 840 }; // where the layout may lie (the seat plate is below it)
+const AREA = { x: 130, y: 90, w: 1660, h: 840 }; // where the layout may lie (the seat plate is below it)
 
 export function soloBoard(box, ctx) {
   box.innerHTML = `<div class="mjs-field"><div class="mjs-tiles"></div></div>
@@ -28,7 +18,8 @@ export function soloBoard(box, ctx) {
   const note = box.querySelector(".mjs-note");
   let view = null, info = null, key = "", els = [], selected = null, received = 0, idleAt = 0, gone = false;
 
-  const sound = (name) => playSound(info, name, SOUNDS[name]);
+  const sound = (name) => cue(info, name);
+  let stats = null, statsSaved = "";
   const mine = () => !!view && !view.over && !!info?.controlSeats?.includes(view.seat);
 
   /** Lays the tiles out for this layout and facing: a tile's size from the room there is. */
@@ -95,11 +86,13 @@ export function soloBoard(box, ctx) {
     st.classList.toggle("turned", Math.abs(info?.rotation ?? 0) === 90);
     box.querySelector(".mjs-deal").textContent = `${v.layoutName} · Deal #${v.deal}`;
     box.querySelector(".mjs-left").textContent = `${v.left} of ${v.total} tiles left`;
-    box.querySelector(".mjs-pairs").textContent = v.over ? "" : `${v.pairs} ${v.pairs === 1 ? "pair" : "pairs"} free`;
+    box.querySelector(".mjs-pairs").textContent = v.over ? `${v.moves} pairs taken` : `${v.pairs} ${v.pairs === 1 ? "pair" : "pairs"} free`;
     box.querySelector(".mjs-time").textContent = clock();
     let text = "";
-    if (v.over === "won") text = `Cleared! Deal #${v.deal} in ${clock()}.`;
-    else if (v.over === "gaveUp") text = `Deal #${v.deal} given up.`;
+    const kept = stats?.[v.layout];
+    const record = kept && kept.best !== null ? ` Best on ${v.layoutName}: ${mmss(kept.best)} · cleared ${kept.cleared} of ${kept.played}.` : "";
+    if (v.over === "won") text = `Cleared! Deal #${v.deal} in ${clock()}.${record}`;
+    else if (v.over === "gaveUp") text = `Deal #${v.deal} given up.${record}`;
     else if (v.stuck) text = "No free pair is left. Undo, ask for a hint, or reset.";
     else if (v.noWay !== null) text = `No way through from here that I can find: undo ${v.noWay} ${v.noWay === 1 ? "pair" : "pairs"} to get back on a way that works.`;
     note.hidden = !text;
@@ -109,9 +102,66 @@ export function soloBoard(box, ctx) {
   }
   const ticking = setInterval(() => view && !view.over && (box.querySelector(".mjs-time").textContent = clock()), 1000);
 
+  /** A matched pair: copies of both tiles rise, meet between them and fade with a glint (the tiles are already gone). */
+  function flyAway(a, b) {
+    const ea = els[a], eb = els[b];
+    if (!ea || !eb || matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const mid = { x: (ea.offsetLeft + eb.offsetLeft) / 2, y: (ea.offsetTop + eb.offsetTop) / 2 - 40 };
+    for (const el of [ea, eb]) {
+      const c = el.cloneNode(true);
+      c.classList.remove("gone", "free", "sel", "hint");
+      c.classList.add("mjs-fly");
+      c.style.zIndex = "99999";
+      layer.appendChild(c);
+      const dx = mid.x - el.offsetLeft, dy = mid.y - el.offsetTop;
+      c.animate(
+        [
+          { transform: "translate(0, 0) scale(1)", opacity: 1 },
+          { transform: `translate(${dx * 0.3}px, ${dy * 0.3 - 30}px) scale(1.12)`, opacity: 1, offset: 0.35 },
+          { transform: `translate(${dx}px, ${dy}px) scale(.9)`, opacity: 1, offset: 0.8 },
+          { transform: `translate(${dx}px, ${dy - 20}px) scale(.6)`, opacity: 0 },
+        ],
+        { duration: 520, easing: "cubic-bezier(.3,.7,.4,1)" },
+      ).finished.then(() => c.remove(), () => c.remove());
+    }
+    const glint = document.createElement("div");
+    glint.className = "mjs-glint";
+    glint.style.left = `${mid.x + layer.style.getPropertyValue("--tw").replace("px", "") / 2}px`;
+    glint.style.top = `${mid.y + layer.style.getPropertyValue("--th").replace("px", "") / 2}px`;
+    layer.appendChild(glint);
+    glint.animate([{ transform: "translate(-50%,-50%) scale(.2)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 1, offset: 0.75 }, { transform: "translate(-50%,-50%) scale(1.5)", opacity: 0 }], { duration: 640, delay: 300 }).finished.then(() => glint.remove(), () => glint.remove());
+  }
+
+  // ---------- statistics per layout, kept on the table (the game's data, `solo-stats`) ----------
+  const readStats = () => ctx.store?.get("solo-stats").then((x) => ((stats = x && typeof x === "object" ? x : {}), view && status()), () => {});
+  readStats();
+  const stopStats = ctx.store?.onChange?.((key, value) => (key === "solo-stats" ? ((stats = value ?? {}), view && status()) : key === null ? readStats() : null));
+  /** A deal that ended: counted once, by the table's own board. */
+  function keepStats(v) {
+    if (!ctx.store || !stats || !info?.boardControl || v.firstAt === null) return;
+    const id = `${v.layout}|${v.deal}|${v.firstAt}`;
+    const entry = { played: 0, cleared: 0, best: null, bestDeal: null, last: "", ...(stats[v.layout] ?? {}) };
+    if (entry.last === id || statsSaved === id) return;
+    statsSaved = id;
+    const ms = v.lastAt - v.firstAt;
+    entry.played++;
+    entry.last = id;
+    if (v.over === "won") {
+      entry.cleared++;
+      if (entry.best === null || ms < entry.best) (entry.best = ms), (entry.bestDeal = v.deal);
+    }
+    stats = { ...stats, [v.layout]: entry };
+    ctx.store.set("solo-stats", stats).catch?.(() => {});
+    status();
+  }
+  const mmss = (ms) => {
+    const t = Math.max(0, Math.floor(ms / 1000));
+    return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+  };
+
   function shake(el) {
     el.animate([{ transform: "translateX(0)" }, { transform: "translateX(-5px)" }, { transform: "translateX(5px)" }, { transform: "translateX(0)" }], { duration: 220 });
-    sound("mj-blocked");
+    sound("blocked");
   }
 
   layer.addEventListener("click", async (e) => {
@@ -133,7 +183,7 @@ export function soloBoard(box, ctx) {
       return;
     }
     selected = i;
-    sound("mj-select");
+    sound("select");
     draw();
   });
 
@@ -143,11 +193,18 @@ export function soloBoard(box, ctx) {
       info = i;
       received = performance.now();
       for (const e of events ?? []) {
-        if (e.name === "match") (sound("mj-match"), (idleAt = performance.now() + 250));
-        if (e.name === "hint" && e.data?.pair) sound("mj-hint");
-        if (e.name === "solved") sound("mj-solved");
+        if (e.name === "match") {
+          sound("match");
+          flyAway(e.data?.a, e.data?.b);
+          idleAt = performance.now() + 450;
+        }
+        if (e.name === "hint" && e.data?.pair) sound("hint");
+        if (e.name === "solved") sound("solved");
+        if (e.name === "undo" || e.name === "reset") sound("undo");
+        if (e.name === "deal") sound("wash");
         if (e.name === "undo" || e.name === "reset" || e.name === "deal") selected = null;
       }
+      if (v.over) keepStats(v);
       draw();
     },
     whenIdle() {
@@ -176,8 +233,13 @@ export function soloBoard(box, ctx) {
         { type: "button", label: "Give up", action: "Give up this deal", onChange: () => ask("Give up this deal?", "The game ends with the tiles cleared so far.", "Give up", "giveUp") },
       ];
     },
+    redraw() {
+      for (const el of els) el.dataset.t = "";
+      draw();
+    },
     destroy() {
       gone = true;
+      stopStats?.();
       clearInterval(ticking);
     },
   };

@@ -442,7 +442,7 @@ animation speed, solo *Show free tiles*. AI options: `level` (Easy, Normal, Hard
 | Phase | Content | Size |
 | --- | --- | --- |
 | 1 | Engines (Hong Kong four-player, solitaire with three layouts), `rules.ts`, Easy and Normal AI, simulation tool, all rules tests; a plain but complete board and phone in the *Clear* design drawn by script; `how-to-play.md`; `test: true` (hidden from lobbies) | L (about 3,000 lines of game code, 1,500 of tests) |
-| 2 | The full UI: board layouts in four facings, the wall, the sling discard, pulling on the board, drag to rearrange, claim panel, results and awards, solo polish, all six layouts with pictures; Web Audio stand-in sounds | L |
+| 2 | *Done (E-170).* The full UI: board layouts in four facings, the wall, the sling discard, pulling on the board, drag to rearrange, claim panel, results and awards, solo polish, all six layouts with pictures; Web Audio stand-in sounds | L |
 | 3 | Art and sound with Higgsfield (after Klaus agrees): three designs, five backgrounds, ~15 sounds, cover and rules pictures | M |
 | 4 | Hard AI, characters if the simulations show them, a study; three players (3.9) | M |
 | 5 | Chinese Official rules, if wanted | L |
