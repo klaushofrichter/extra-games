@@ -3685,3 +3685,40 @@ Records are history: an older record is not edited when a newer one changes it. 
   "when the game ends, we want to see the top four ranking in the spaceport". When the game is over the box turns to
   the standings (E-161) by itself, once, also on a board opened later; a tap on the title still switches to the
   passengers and back.
+- **E-163 · 2026-12-19 · Klaus** — **Mahjong: a new game, planned.** Klaus wants Mahjong for the table and decided:
+  one game, "Mahjong", in this repository, whose number of players picks the mode: one player plays the solo tile
+  matching game (Mahjong solitaire) on the board, seat south; four play the classic game, with AI players allowed;
+  two or three only if the game can really be played that way, else the lobby fills the seats. The rules chosen in the
+  game settings, Hong Kong (simple scoring) the default, or the only one if more is not manageable. Game length a
+  setting (one round of the winds by default). Flowers and seasons included. Claims are not first-come: a claim window
+  after every discard, Mahjong before pung/kong before chow (chow only by the next player), a tie for a win to the
+  player nearest after the discarder; AI players decide at once but count only when the window closes. The win is
+  detected by the game. Solo: tiles tapped on the board; Hint, Undo and Reset on the phone, each confirmed; unlimited
+  undo; several layouts; every deal solvable, proved by a test; a deal number in the settings and also at the start.
+  The classic game: secret tiles on the phone, rearranged by drag and drop; a tile pulled on the board toward one's
+  box is drawn or claimed; a tile pushed off the phone is discarded, as Nebula Express's cards. One tile set for both
+  modes, existing sets researched first (with a licence fit for a public repository), else made with Higgsfield; an
+  Asian theme with backgrounds to choose; sound effects for the tiles and the win.
+  *The plan:* `docs/mahjong-plan.md` (no game folder yet, no version). E-164 records the proposals in it.
+- **E-164 · 2026-12-19 · Claude** — **Mahjong: the plan's proposals** (`docs/mahjong-plan.md`), for Klaus to confirm
+  or change; the questions are in its section 14.
+  - *Players:* `players` 1, 3 and 4 (3 from phase 4), seat layouts 1 and 4, `facing: "any"`. Three players are a real,
+    established variant (sanma); the plan applies its changes (characters 2–8 out, no chows, three seat winds) to the
+    Hong Kong rules. Two players have no established form for these rules (only house suggestions and American mah
+    jongg's own two-player game), so two seated players add AI players.
+  - *Rule sets:* Hong Kong only until the game is approved (the `rules` setting exists from the start); Chinese
+    Official next if wanted (shares the engine and the flowers); Riichi only on demand (new mechanics, no flowers);
+    American rules are not possible (a yearly copyrighted card).
+  - *Claim window:* 5 s by default (a setting, 3–20 s), closed early when every seat with a choice has answered, but
+    never before about 1 s, so the board does not show whether anyone could claim.
+  - *Solo deals* are built backwards (pairs placed so that both are free, no row stretch closed at both ends), so the
+    reversed placement clears the board. A scratch proof over 10,000 deal numbers on three layouts replayed every
+    solution; the turtle needs 6.5 tries on average, at most 57 of 200. Hint follows a known way through, repaired
+    or searched again (bounded) after each move, and says how far to undo when none is known.
+  - *Art:* no existing set has a rich look, flowers and seasons, and a licence without duties (FluffyStuff's is CC0
+    but has no bonus tiles and is plain; KDE's are GPL; the Commons set CC BY-SA). Recommended: our own designs with
+    Higgsfield after Klaus agrees (no text in generated images), with the characters drawn from Noto Serif CJK
+    outlines (OFL) by a script, and a plain *Clear* design drawn by script for phase 1. Sounds with Higgsfield's
+    text-to-audio as for Copper Pipes (E-089), chimes with Web Audio. Five backgrounds as a display choice.
+  - *Phases:* 1 engines, AI, tests, plain UI (hidden, `test: true`); 2 the full UI; 3 art and sound; 4 Hard AI and
+    three players; 5 Chinese Official if wanted.
