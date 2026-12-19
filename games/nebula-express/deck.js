@@ -85,7 +85,17 @@ export function mount(root, ctx) {
   const FLAG = `<line x1="0" y1="0" x2="0" y2="26" stroke="#1F1A3D" stroke-width="4"/><path d="M0,0 L20,6 L0,13Z" fill="#FF7AC6" stroke="#1F1A3D" stroke-width="3"/>`;
   /** The whole map's viewBox, turned the way the player sits. */
   // A margin round the map (E-129: the names below the lowest stars were cut off in the detail).
-  const fullBox = () => (Math.abs(turn()) === 90 ? [560, -40, 800, 1160] : [390, 150, 1140, 790]);
+  // E-153: grown to hold every star with its name, for maps that use the board's edges (the first three fit the box).
+  function fullBox() {
+    const t = turn(), a = (t * Math.PI) / 180, cos = Math.round(Math.cos(a)), sin = Math.round(Math.sin(a));
+    const [bx, by, bw, bh] = Math.abs(t) === 90 ? [560, -40, 800, 1160] : [390, 150, 1140, 790];
+    let x0 = bx, y0 = by, x1 = bx + bw, y1 = by + bh;
+    for (const st of m().stars) {
+      const dx = st.x - 960, dy = st.y - 540, x = 960 + dx * cos - dy * sin, y = 540 + dx * sin + dy * cos;
+      (x0 = Math.min(x0, x - 60)), (x1 = Math.max(x1, x + 60)), (y0 = Math.min(y0, y - 40)), (y1 = Math.max(y1, y + 70));
+    }
+    return [x0, y0, x1 - x0, y1 - y0];
+  }
   /** The detail's viewBox: ZOOM times closer around (x, y), kept inside the whole map. */
   function detailBox(x, y) {
     const [fx, fy, fw, fh] = fullBox();

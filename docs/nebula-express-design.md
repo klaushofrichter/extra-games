@@ -245,7 +245,7 @@ Game settings (chosen on the board before the start; the glossary's *settings*, 
 
 | Key | Label | Type, values | Default |
 | --- | --- | --- | --- |
-| `map` | Star map | enum with pictures (D-373): `auto` *Suited to the players*, `pocket` *Pocket Cluster*, `ring` *Donut Ring*, `spiral` *Pinwheel Spiral*; each card shows the map drawn from its data and a detail ("22 stars · 37 lanes · best for 2–4") | `auto` |
+| `map` | Star map | enum with pictures (D-373): `auto` *Suited to the players* (one of the two maps for the player count, drawn, E-153), `pocket` *Pocket Cluster*, `twin` *Twin Moons*, `ring` *Donut Ring*, `heart` *Nebula Heart*, `spiral` *Pinwheel Spiral*, `wheel` *Star Wheel*; each card shows the map drawn from its data and a detail ("22 stars · 42 lanes · best for 2–4") | `auto` |
 | `length` | Game length | enum: `short` *Short (10 rounds)*, `standard` *Standard (14 rounds)*, `long` *Long (18 rounds)*, `extralong` *Extra long (24 rounds)*, `eternity` *Eternity (32 rounds)* (E-147) | `standard` |
 | `roundSeconds` | Time per round | enum, as Copper Pipes' `turnSeconds`: `0` *No limit*, `7`, `10`, `15`, `20`, `30`, `45`, `60`, `90`, `120` seconds | `0` |
 | `events` | Space events (one each round, announced a round ahead) | bool | `true` |
@@ -268,7 +268,7 @@ Display choices on the board's game items (`settings()`, prefs): *Animation spee
 
 ## 4. Maps
 
-Three maps, each defined as data (section 10): stars with position, kind, cluster and name; lanes with length;
+Six maps (three more since E-153, below), each defined as data (section 10): stars with position, kind, cluster and name; lanes with length;
 clusters with name and nebula tint; the eight home stars by seat name; sights; the map's centre feature. The draft
 data in `docs/nebula-express/maps-draft.json` was made by a small script: stars placed by formula with seeded jitter
 at least 82 px apart, lanes from the Gabriel graph (planar: no lanes cross, no star sits on a lane), lanes longer than
@@ -295,6 +295,46 @@ The Donut Ring, drawn from the draft data (lane lengths in the circles, homes da
 
 The other two: [Pocket Cluster](nebula-express/map-pocket-cluster.svg),
 [Pinwheel Spiral](nebula-express/map-pinwheel-spiral.svg).
+
+### The second three maps (E-153)
+
+Three more maps, one per size, so every size has two; *Suited to the players* draws one of the two at the start
+(`ctx.random`, so a replay plays the same map): 2–3 players Pocket Cluster or Twin Moons, 4–6 Donut Ring or Nebula
+Heart, 7–8 Pinwheel Spiral or Star Wheel. They are placed by hand in `scripts/nebula-maps.ts` (stars from a list, moved a
+few pixels by seeded jitter, the kinds dealt evenly from a shuffled deck; lanes from the Gabriel graph as before) and use
+the room the smaller plate margins freed: their stars reach to within 40 px of where `scripts/nebula-room.ts` (the
+board layout test's geometry) still lets a star with its name keep 6 px from every plate, panel and platform button in
+every seat layout (map x 375–1545, y 158–922; the first three stay in x 450–1470, y 215–865).
+
+| Map | Stars | Clusters | Lanes (length 1/2/3) | Suits | Character |
+| --- | --- | --- | --- | --- | --- |
+| **Twin Moons** | 26 | 4 (two moons, the strait's north and south halves) | 53 (25/8/20) | 2–3 | Two dense moons, each a hexagon round a middle star under its own small galaxy (the two turn opposite ways), joined by three bridges, top, middle and bottom; the homes on thin edges of long lanes. |
+| **Nebula Heart** | 32 | 6 (the heart's two halves, four rim sides) | 62 (33/10/19) | 4–6 | Thin outside, dense inside: a heart of 16 stars and short lanes under a wide galaxy with a core turning faster; the homes on a rim of 16 stars and long lanes, the rim joined to the heart by long lanes, so long rim trips pay well. |
+| **Star Wheel** | 49 | 9 (the hub, eight sectors) | 92 (46/24/22) | 7–8 | A hub (a hexagon round a middle star) under a big pinwheel galaxy, a ring of 12 round it, eight spokes of short lanes, bent like a pinwheel's arms, out to the homes, and outer stars joining the homes: ring, spokes and the outer ring cross, so there are many ways round. The board is wide, so the north and south spokes are one long lane, the others chains of short ones. |
+
+No single way in: on these maps no lane is a bridge, in the stars' graph or in the clusters' graph, every cluster has two
+lanes out at least, and every home two lanes (tests/nebula-express.test.ts). Each cluster with a sight on the Twin
+Moons and the Nebula Heart; on the Star Wheel the hub and the four diagonal sectors.
+
+The galaxies are pictures of their own (Higgsfield, `docs/nebula-express/art/`), made into turning layers by
+`scripts/nebula-swirls.py`: the plain violet sky keyed out, dimmed as the veil dims the sky, the outer 35 % of the
+radius fading smoothly to fully transparent, so no edge shows. The still sky under them (`bg-<map>.webp`) is a plain sky
+with soft clouds at the edges and a soft glow under each galaxy. Twin Moons: two small galaxies (cyan and pink) turning
+opposite ways in 160 s; Nebula Heart: a wide feathery galaxy in 300 s and a bright core over it in 110 s; Star Wheel:
+an eight-armed pinwheel in 240 s. With reduced motion they stand still.
+
+### Map ideas for later
+
+Ideas Klaus did not choose for the second three maps (E-153), kept for later ones:
+
+- **Comet Trail:** a dense head and a fanning tail, with cross-links between the tail's strands.
+- **Star Necklace:** a figure-eight of two loops, with a knot in the middle where they cross.
+- **Twin Galaxies:** two galaxies with bridges, as the Twin Moons, at mid or large size.
+- **Archipelago:** islands in a net with no centre; 3 × 3 islands at large size.
+- **A black hole** (Klaus): a map round a black hole, which may come close to the Donut Ring.
+- **Permanent wormholes** (Klaus): two or more wormholes joining edges of the map with each other. That is an engine
+  change, not only a map: a wormhole is no straight lane between two stars, so drawing it, routing through it and its
+  tolls need rules of their own (the Wormhole event's arch is a one-round version). Later, not now.
 
 ## 5. The board
 

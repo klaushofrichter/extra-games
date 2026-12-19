@@ -343,3 +343,65 @@ it was weakest. Two cells stay a little under 60 % in the larger run: the 8-play
 4-player Donut Ring (58.8 %).
 What is left there seems to be luck rather than foresight: with 22 stars for 8 companies, or a ring where the first
 company's lanes cut the others off, one round of look ahead buys little.
+
+## After E-153: the second three maps
+
+`scripts/nebula-fair.ts` plays AI-only games on one map at one number of players: Normal AI players, every character in
+every seat (`--orders`, the five characters as a pool), and reports each seat's (home's) share of the games won against
+par, the first company's share, and the games' health. Standard length (14 rounds), events and modules on, toll 1¢.
+The first three maps ran beside them as the yardstick (same tool, same seeds).
+
+Seats' win rates against par (about ±4 points per seat at 2 players and 2,000 games, ±8 at 6 players and 1,200
+games, ±9 at 8 players and 1,200 games; the first three maps with 800–1,000 games):
+
+| Map, players (games) | Seats, % of par | Spread | First company |
+| --- | --- | --- | --- |
+| **Twin Moons 2** (2,000) | south 103 · north 97 | 6 | 102 % (98–106) |
+| Pocket Cluster 2 (1,000) | south 110 · north 90 | 20 | 101 % (94–107) |
+| **Twin Moons 3** (2,000) | south 100 · west 98 · north 102 | 4 | 100 % (94–107) |
+| Pocket Cluster 3 (1,000) | south 94 · west 122 · north 84 | 38 | 101 % (93–110) |
+| **Nebula Heart 4** (1,200) | south 92 · west 100 · north 97 · east 112 | 20 | 97 % (87–107) |
+| Donut Ring 4 (800) | south 89 · west 122 · north 92 · east 98 | 33 | 106 % (94–118) |
+| **Nebula Heart 6** (1,200) | southwest 98 · southeast 72 · northeast 87 · northwest 94 · east 136 · west 114 | 64 | 88 % (76–100) |
+| Donut Ring 6 (800) | southwest 62 · southeast 95 · northeast 152 · northwest 77 · east 85 · west 129 | 90 | 100 % (86–117) |
+| **Star Wheel 7** (1,200) | southwest 121 · south 115 · southeast 90 · northeast 86 · north 92 · northwest 105 · east 90 | 35 | 86 % (74–100) |
+| Pinwheel Spiral 7 (800) | southwest 126 · south 95 · southeast 123 · northeast 69 · north 104 · northwest 98 · east 84 | 57 | 81 % (67–98) |
+| **Star Wheel 8** (1,200) | southwest 113 · south 115 · southeast 83 · northeast 108 · north 115 · northwest 85 · east 90 · west 92 | 32 | 74 % (62–88) |
+| Pinwheel Spiral 8 (800) | southwest 108 · south 90 · southeast 149 · northeast 76 · north 122 · northwest 105 · east 101 · west 50 | 99 | 90 % (73–108) |
+
+The games' health (per company; lanes left at the end of all lanes):
+
+| Map, players | Rounds | Lanes left | Delivered | Smiles | Tolls of ¢ earned |
+| --- | --- | --- | --- | --- | --- |
+| Twin Moons 2 / 3 | 14 / 14 | 35 / 27 of 53 | 5.3 / 6.0 | 69 / 74 | 9 % / 16 % |
+| Pocket Cluster 2 / 3 | 14 / 14 | 23 / 16 of 42 | 6.5 / 7.1 | 80 / 86 | 15 % / 23 % |
+| Nebula Heart 4 / 6 | 14 / 14 | 25 / 13 of 62 | 5.8 / 6.2 | 72 / 75 | 19 % / 24 % |
+| Donut Ring 4 / 6 | 14 / 14 | 18 / 10 of 53 | 6.2 / 6.2 | 77 / 76 | 21 % / 25 % |
+| Star Wheel 7 / 8 | 14 / 14 | 27 / 22 of 92 | 5.0 / 5.1 | 64 / 64 | 24 % / 26 % |
+| Pinwheel Spiral 7 / 8 | 14 / 14 | 19 / 14 of 83 | 5.9 / 5.9 | 75 / 75 | 26 % / 28 % |
+
+No problems in any game (every order legal, every game ended and replayed exactly). Every passenger's wish is possible on
+every map (tests: in a hurry within 3 lanes, sights, kinds; a trip dealt only where its wish can be met).
+
+**How the maps were tuned.** The Twin Moons were even from the start (95–106 %); their four clusters (the strait
+split in two) keep the clusters' graph without a bridge. The Star Wheel's first draft (spokes of one or two lanes, a hub
+hexagon pointing north and south) gave the north and south homes 140–149 % at 8 players: the board is wide, so they
+sat two lane lengths nearer the hub. Spokes of one long lane north and south and chains of short lanes elsewhere
+overshot (north and south 56–72 %); spokes of short lanes everywhere, bent like a pinwheel's arms, give 83–121 %. On the
+Nebula Heart, taking away the side homes' lanes straight into the heart (to calm the east seat at 6 players) turned
+4 players uneven (east 63 %, north 142 %), so it was put back.
+
+**Hard v Normal** (`--study levels --pairs normal-hard --games 4=480,8=490`, 3,540 games, no problems), Hard's half's
+share of the games won, mean over the characters (about ±4 points at 4 players, ±3.5 at 8):
+
+| | Twin Moons 4 | Twin Moons 8 | Nebula Heart 4 | Nebula Heart 8 | Star Wheel 4 | Star Wheel 8 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hard v Normal | 70.7 % | 62.8 % | 65.8 % | 64.3 % | 67.4 % | 64.6 % |
+
+As on the first three maps after E-132 (58–69 %), Hard beats Normal everywhere, 63–71 %.
+
+**Open:** the Nebula Heart at 6 players still favours the east seat (136 %) over the southeast (72 %), though less than
+the Donut Ring's spread at 6 (62–152 %). The Star Wheel at 8 players gives the company that goes first 74 % of par
+(62–88), less than the Pinwheel Spiral's 90 % (73–108): going first is a little worse there, not better. The new maps
+leave more lanes unclaimed and give a few Smiles less (their long lanes cost more), and the Twin Moons at 2 players have
+few tolls (9 %, under the 10–30 % target; 16 % at 3 players).
