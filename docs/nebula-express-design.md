@@ -304,7 +304,9 @@ Heart, 7–8 Pinwheel Spiral or Star Wheel. They are placed by hand in `scripts/
 few pixels by seeded jitter, the kinds dealt evenly from a shuffled deck; lanes from the Gabriel graph as before) and use
 the room the smaller plate margins freed: their stars reach to within 40 px of where `scripts/nebula-room.ts` (the
 board layout test's geometry) still lets a star with its name keep 6 px from every plate, panel and platform button in
-every seat layout (map x 375–1545, y 158–922; the first three stay in x 450–1470, y 215–865).
+every seat layout (map x 375–1545, y 158–922). The first three, placed in x 450–1470, y 215–865, are stretched into the
+same room since E-155 (the same stars, names and lanes, only larger: Pocket Cluster × 1.37 and 48 px up, Donut Ring
+× 1.19, Pinwheel Spiral × 1.18).
 
 | Map | Stars | Clusters | Lanes (length 1/2/3) | Suits | Character |
 | --- | --- | --- | --- | --- | --- |

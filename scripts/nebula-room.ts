@@ -1,6 +1,7 @@
 // Where Nebula Express's map may put a star (E-123, E-153): in every seat layout (2, 4, 6, 8) a star with its name (a
 // disc of 48 px about it) keeps 6 px from the side panels, the seat plates with their badges and the platform's buttons.
-// tests/nebula-express-board.test.ts checks every map with it; scripts/nebula-maps.ts places the new maps' stars by it.
+// tests/nebula-express-board.test.ts checks every map with it; scripts/nebula-maps.ts places the new maps' stars by it
+// and stretches the first three as far as it allows (E-155).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { seatEdges, type SeatLayout } from "../.games-service/packages/protocol/src/index.ts";

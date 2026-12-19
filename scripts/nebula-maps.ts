@@ -223,6 +223,23 @@ function build(spec: Spec) {
   };
 }
 
+/**
+ * E-155 (Klaus): the first three maps, built as before (the same stars, names, lanes and their lengths, homes, sights),
+ * then stretched about the board's middle into the room the plates' smaller margins freed (E-153): every coordinate
+ * and size times `k`, and moved `dy` px down (the Pocket Cluster, which sat low, 48 px up). A scale keeps lanes from crossing and stars
+ * off lanes; every star still fits the board in every layout (nebula-room.ts), with 2 px to spare.
+ */
+function stretch(m: ReturnType<typeof build>, k: number, dy = 0) {
+  const X = (x: number) => Math.round(960 + (x - 960) * k), Y = (y: number) => Math.round(540 + (y - 540) * k + dy);
+  const disc = (d: { x: number; y: number; r: number } | null) => d && { x: X(d.x), y: Y(d.y), r: Math.round(d.r * k) };
+  for (const s of m.stars) {
+    (s.x = X(s.x)), (s.y = Y(s.y));
+    if (!starFits(s.x, s.y, 2)) throw new Error(`${m.id}: ${s.n} at ${s.x}, ${s.y} does not fit the board`);
+  }
+  // `sky`: the board stretches the map's sky picture the same way (board.js), so its clouds stay under the clusters.
+  return { ...m, hole: disc(m.hole), core: disc(m.core), clusters: m.clusters.map((c) => ({ ...c, x: X(c.x), y: Y(c.y), rx: Math.round(c.rx * k), ry: Math.round(c.ry * k) })), sky: { k, dy } };
+}
+
 function pocket() {
   const tints = ["pink", "mint", "cyan"];
   const cols: Kind[] = ["red", "green", "blue"];
@@ -230,7 +247,7 @@ function pocket() {
     const a = (deg * Math.PI) / 180;
     return { tint: TINT[tints[i]], colour: cols[i], x: 960 + Math.cos(a) * 250, y: 540 + Math.sin(a) * 175, r: 175, sx: 1.25, n: 7 };
   });
-  return build({ id: "pocket", name: "Pocket Cluster", seed: 8, clusters: cl, maxLane: 240, players: "2–4", best: [2, 3], character: "Three tight clusters nudging each other: little room, quick clashes, every lane counts.", extra: [{ x: 960, y: 540, cluster: 0, colour: "yellow" }] });
+  return stretch(build({ id: "pocket", name: "Pocket Cluster", seed: 8, clusters: cl, maxLane: 240, players: "2–4", best: [2, 3], character: "Three tight clusters nudging each other: little room, quick clashes, every lane counts.", extra: [{ x: 960, y: 540, cluster: 0, colour: "yellow" }] }), 1.37, -48);
 }
 function ring() {
   const tints = ["cyan", "pink", "mint", "tangerine", "lemon", "lavender"];
@@ -239,16 +256,16 @@ function ring() {
     const a = (deg * Math.PI) / 180;
     return { tint: TINT[tints[i]], colour: cols[i], x: 960 + Math.cos(a) * 400, y: 540 + Math.sin(a) * 255, r: 105, n: 5 };
   });
-  return build({
+  return stretch(build({
     id: "ring", name: "Donut Ring", seed: 11, clusters: cl, hole: { x: 960, y: 540, r: 120 }, maxLane: 260, players: "3–6", best: [4, 6],
     character: "Six clusters on a ring around the Big Donut; no lane crosses the middle, so the two ways round compete.",
     extra: [{ x: 960, y: 830, cluster: 1, colour: "green" }, { x: 960, y: 250, cluster: 4, colour: "blue" }],
-  });
+  }), 1.19);
 }
 function spiral() {
   const P: [number, number, string, Kind][] = [[960, 540, "lemon", "yellow"], [1165, 600, "pink", "red"], [1095, 805, "tangerine", "yellow"], [770, 815, "mint", "green"], [560, 650, "lemon", "green"], [755, 480, "mint", "green"], [825, 275, "cyan", "blue"], [1150, 265, "lavender", "blue"], [1360, 430, "cyan", "blue"]];
   const cl = P.map(([x, y, tint, colour], i) => ({ tint: TINT[tint], colour, x, y, r: i ? 100 : 80, n: i ? 5 : 4 }));
-  return build({ id: "spiral", name: "Pinwheel Spiral", seed: 23, clusters: cl, maxLane: 250, players: "5–8", best: [7, 8], core: { x: 960, y: 540, r: 60 }, character: "Two long arms round a bright core: the core is the crossroads, the arm tips are far-away resorts." });
+  return stretch(build({ id: "spiral", name: "Pinwheel Spiral", seed: 23, clusters: cl, maxLane: 250, players: "5–8", best: [7, 8], core: { x: 960, y: 540, r: 60 }, character: "Two long arms round a bright core: the core is the crossroads, the arm tips are far-away resorts." }), 1.18);
 }
 
 // ---------- The second three maps (E-153): placed by hand, using the room the plates' smaller margins freed ----------
@@ -365,12 +382,11 @@ function wheel() {
 const MAPS = [pocket(), ring(), spiral(), twin(), heart(), wheel()];
 const STAR_FILL: Record<Kind, string> = { blue: "#5BC0FF", yellow: "#FFD93D", red: "#FF6B6B", green: "#6BE38A" };
 
-/** The part of the board a map's picture shows: the first three's middle, the second three's wider room (E-153). */
-const VIEWS: Record<string, [number, number, number, number]> = { twin: [360, 140, 1200, 790], heart: [360, 140, 1200, 790], wheel: [360, 140, 1200, 790] };
-const viewOf = (id: string) => VIEWS[id] ?? [430, 190, 1060, 700];
+/** The part of the board a map's picture shows: the wider room the plates' smaller margins freed (E-153; all six, E-155). */
+const VIEW: [number, number, number, number] = [360, 140, 1200, 790];
 /** A small picture of a map for the setting's picture choice: no text, no images, no outside references. */
 function picture(m: (typeof MAPS)[number]) {
-  const [x0, y0, w, h] = viewOf(m.id);
+  const [x0, y0, w, h] = VIEW;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${w} ${h}" width="320" height="211">${drawing(m)}</svg>\n`;
 }
 /**
@@ -381,17 +397,17 @@ function autoPicture() {
   const x0 = 430, y0 = 190, w = 1060, h = 700;
   let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${w} ${h}" width="320" height="211">`;
   const cards: [string, number, number, number][] = [["twin", -10, -300, -85], ["heart", -2, 0, -105], ["wheel", 8, 300, -85], ["pocket", -9, -270, 80], ["spiral", 9, 270, 80], ["ring", 0, 0, 60]];
-  s += `<defs>${cards.map(([id]) => { const [vx, vy, vw, vh] = viewOf(id); return `<clipPath id="card-${id}"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" rx="40"/></clipPath>`; }).join("")}</defs>`;
+  s += `<defs>${cards.map(([id]) => { const [vx, vy, vw, vh] = VIEW; return `<clipPath id="card-${id}"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" rx="40"/></clipPath>`; }).join("")}</defs>`;
   for (const [id, angle, dx, dy] of cards) {
     const m = MAPS.find((x) => x.id === id)!;
-    const [vx, vy, vw, vh] = viewOf(id);
+    const [vx, vy, vw, vh] = VIEW;
     const k = (0.44 * 1060) / vw;
     s += `<g transform="translate(${960 + dx} ${540 + dy}) rotate(${angle}) scale(${k.toFixed(3)}) translate(-960 -540)"><rect x="${vx - 16}" y="${vy - 16}" width="${vw + 32}" height="${vh + 32}" rx="54" fill="#FFF6E0" stroke="#1F1A3D" stroke-width="8"/><g clip-path="url(#card-${id})">${drawing(m)}</g></g>`;
   }
   return s + "</svg>\n";
 }
 function drawing(m: (typeof MAPS)[number]) {
-  const [x0, y0, w, h] = viewOf(m.id);
+  const [x0, y0, w, h] = VIEW;
   let s = "";
   s += `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="40" fill="#2f3a8f"/>`;
   for (const c of m.clusters) s += `<ellipse cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}" fill="${c.tint}" opacity="0.22"/>`;
@@ -402,8 +418,9 @@ function drawing(m: (typeof MAPS)[number]) {
   return s;
 }
 
-const header = `// Generated by scripts/nebula-maps.ts: do not edit by hand (E-122). The three maps of Nebula Express: stars { x, y on
-// the 1920 × 1080 board, c kind, n name, k cluster }, lanes [a, b, length], homes by seat name, sights, clusters.
+const header = `// Generated by scripts/nebula-maps.ts: do not edit by hand (E-122). The six maps of Nebula Express: stars { x, y on
+// the 1920 × 1080 board, c kind, n name, k cluster }, lanes [a, b, length], homes by seat name, sights, clusters; the
+// first three also sky { k, dy }: how far they were stretched (E-155), for the board to stretch their sky picture alike.
 `;
 const js = `${header}export const MAPS = ${JSON.stringify(Object.fromEntries(MAPS.map((m) => [m.id, m])))};\nexport const MAP_IDS = ${JSON.stringify(MAPS.map((m) => m.id))};\n`;
 const files: Record<string, string> = { [join(OUT, "maps.js")]: js };

@@ -28,8 +28,8 @@ describe("Nebula Express board layout", () => {
     });
 
   it("the second three maps use the room the smaller margins freed, on all four edges (E-153)", () => {
-    // The room a star may use: the first three maps stay inside x 450–1470, y 215–865; the new ones reach out to within
-    // 40 px of where a star still fits, left, right, top and bottom.
+    // The room a star may use: the new ones reach out to within 40 px of where a star still fits, left, right, top and
+    // bottom.
     const fits = (x: number, y: number) => starFits(x, y);
     const edge = (from: number, step: number, at: (v: number) => [number, number]) => {
       let v = from;
@@ -45,6 +45,17 @@ describe("Nebula Express board layout", () => {
       expect(room.x1 - Math.max(...xs), `${id} right`).toBeLessThan(40);
       expect(Math.min(...ys) - room.y0, `${id} top`).toBeLessThan(40);
       expect(room.y1 - Math.max(...ys), `${id} bottom`).toBeLessThan(40);
+    }
+  });
+
+  it("the first three maps are stretched past the area they were placed in, on all four edges (E-155)", () => {
+    // build() places them inside x 450–1470, y 215–865; stretched into the room the plates' smaller margins freed.
+    for (const id of ["pocket", "ring", "spiral"]) {
+      const xs = MAPS[id].stars.map((s) => s.x), ys = MAPS[id].stars.map((s) => s.y);
+      expect(Math.min(...xs), `${id} left`).toBeLessThan(450);
+      expect(Math.max(...xs), `${id} right`).toBeGreaterThan(1470);
+      expect(Math.min(...ys), `${id} top`).toBeLessThan(215);
+      expect(Math.max(...ys), `${id} bottom`).toBeGreaterThan(865);
     }
   });
 });

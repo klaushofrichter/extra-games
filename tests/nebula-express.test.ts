@@ -292,6 +292,9 @@ describe("orders", () => {
       expect(f.pictures[v]?.image, v).toMatch(/^assets\/maps\/\w+\.svg$/);
       expect(readFileSync(join(ROOT, "games", "nebula-express", f.pictures[v].image), "utf8")).toContain("<svg");
     }
+    // Each map's detail counts its stars and lanes as maps.js has them (E-155: Twin Moons and Star Wheel said less).
+    for (const [id, m] of Object.entries(MAPS) as [string, any][])
+      expect(f.pictures[id].detail, id).toMatch(new RegExp(`^${m.stars.length} stars · ${m.lanes.length} lanes · `));
   });
 
   it("the game length's labels say the rounds the rules play", () => {
