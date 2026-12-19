@@ -108,6 +108,7 @@ export function mount(root, ctx) {
   const $ = (s) => root.querySelector(s) ?? (gone ? document.createElement("div") : null);
   let view = null, info = null, drawnMap = null, rot = 0, gone = false;
   let showStandings = false; // the Spaceport box shows the standings instead of the passengers (Klaus, E-161)
+  let endStandings = false; // at the end the box turns to the standings once by itself (Klaus, E-162)
   let now = "", nowKind = ""; // what the board is showing just now (the dispatch caption)
   const queue = [];
   let running = false;
@@ -336,6 +337,7 @@ export function mount(root, ctx) {
     // A tap on the title switches the box to the standings and back (Klaus, E-161): the four leading companies by
     // Smiles, each with the Smiles it would have if the game ended now (the final score from credits, passengers left
     // and clusters served).
+    if (isFinished(view) !== endStandings) (endStandings = isFinished(view)), (showStandings = endStandings);
     const ranked = [...view.companies].sort((p, q) => q.smiles - p.smiles || q.outlook - p.outlook || view.order.indexOf(p.seat) - view.order.indexOf(q.seat)).slice(0, 4);
     const standings = `<ol class="ne-standings">${ranked.map((c) => `<li style="--c:${color(c.seat)}"><b>${esc(nameOf(c.seat))}</b><span class="ne-now"><i class="ne-smile"></i> ${c.smiles}</span><span class="ne-then">${isFinished(view) ? "final" : `${c.outlook} at the end`}</span></li>`).join("")}</ol>`;
     const title = `<h2 class="ne-porttitle" data-standings role="button">${showStandings ? "Standings" : "Spaceport"}</h2>`;

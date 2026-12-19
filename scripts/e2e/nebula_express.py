@@ -1059,11 +1059,15 @@ def main():
             assert abs(result - win) < 2500, "the phones' results come with the board's announcement (E-137)"
             print("round 5 checks:", r5)
             assert board.locator(".ne-first").count() == 0, "no first company in the status box once the game is over (E-161)"
-            board.locator(".ne-porttitle").click()
-            board.wait_for_selector(".ne-standings li")
+            # At the end the Spaceport shows the final standings by itself (E-162); a tap brings the passengers, another back.
+            board.wait_for_selector(".ne-standings li", timeout=3000)
+            assert board.locator(".ne-porttitle").inner_text().strip() == "Standings"
             assert all("final" in t for t in board.locator(".ne-standings li").all_inner_texts()), "the standings are final at the end"
             keep(board, "standings-end")
             board.locator(".ne-porttitle").click()
+            board.wait_for_selector(".ne-right .ne-card")
+            board.locator(".ne-porttitle").click()
+            board.wait_for_selector(".ne-standings li")
             keep(board, "board-end")
             keep(k, "phone-end")
             summary = a("GET", "/state").get("lastResult") or {}
