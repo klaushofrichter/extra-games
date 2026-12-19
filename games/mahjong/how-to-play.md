@@ -77,23 +77,24 @@ A hand scores faan for its patterns; a hand of *f* faan is worth 2^f points.
 | Pattern | Faan |
 | --- | --- |
 | Self-drawn | 1 |
-| Concealed hand (nothing claimed), won on a discard | 1 |
-| All chows (with a pair that scores nothing) | 1 |
+| Concealed hand (nothing claimed) | 1 |
+| All chows | 1 |
 | Pung of dragons | 1 each |
 | Pung of your seat wind; of the prevailing wind | 1 each |
-| Last tile of the wall; a kong's replacement tile; robbing a kong | 1 |
+| The last tile of the wall or the last discard; a replacement tile (after a kong or a flower); robbing a kong | 1 |
 | No flowers or seasons; your own flower; your own season | 1 each |
 | All four flowers or all four seasons | 2 |
 | Mixed terminals (only 1s, 9s and honours) | 1 |
 | All pungs | 3 |
 | Mixed one suit (one suit and honours) | 3 |
 | Small three dragons | 5 |
-| Small four winds | 6 |
+| Small four winds (with Mixed one suit included) | 6 |
 | Pure one suit | 7 |
 | Big three dragons | 8 |
-| Limit hands: Thirteen orphans, Nine gates, All honours, All terminals, Four concealed pungs, Four kongs, Big four winds, Heavenly and Earthly hands, all eight flowers and seasons | the limit |
+| Limit hands: All honours, All terminals, Four concealed pungs, Nine gates | 10 |
+| Limit hands: Thirteen orphans, Four kongs, Big four winds, Heavenly and Earthly hands, all eight flowers and seasons | 13 |
 
-Flowers and seasons don't count toward the faan needed to win. Your own flower or season has your seat wind's
+A limit hand adds only how it was won (self-drawn, concealed and the like), and no hand scores more than the game's limit (10 unless the settings say 13). Flowers and seasons don't count toward the faan needed to win. Your own flower or season has your seat wind's
 number: East 1, South 2, West 3, North 4.
 
 **Who pays:** on a discard, the discarder pays double and the others once each; a self-drawn win, everyone pays

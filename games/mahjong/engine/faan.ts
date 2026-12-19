@@ -108,6 +108,13 @@ export const NAMES: Record<string, string> = {
   eightBonus: "All eight flowers and seasons",
 };
 
+/** The limit hands' values (Wikipedia's Hong Kong table, E-167); a game's limit setting caps them. */
+export const LIMITS: Record<string, number> = {
+  allHonours: 10, fourConcealedPungs: 10, allTerminals: 10, nineGates: 10,
+  bigWinds: 13, fourKongs: 13, thirteenOrphans: 13, heavenly: 13, earthly: 13, eightBonus: 13,
+};
+const NATURALLY_CONCEALED = ["thirteenOrphans", "nineGates", "fourConcealedPungs"];
+
 const item = (id: keyof typeof FAAN, times = 1): FaanItem => ({ id, name: NAMES[id]!, faan: FAAN[id] * times });
 
 /** The flowers and seasons' items (bonus faan). */
@@ -160,13 +167,13 @@ function shapeItems(ctx: WinContext, shape: Shape, all: number[]): FaanItem[] {
   const out: FaanItem[] = [];
   const exposedOpen = ctx.melds.some((m) => !m.concealed);
   if (ctx.selfDrawn) out.push(item("selfDrawn"));
-  else if (!exposedOpen) out.push(item("concealed"));
+  // A fully concealed hand scores whether the winning tile is drawn or claimed (Wikipedia's "Win from Wall", E-167).
+  if (!exposedOpen) out.push(item("concealed"));
   const pungs = shape.sets.filter((s) => s.type !== "chow");
   const dragonPungs = pungs.filter((s) => isDragon(s.kind)).length;
   const windPungs = pungs.filter((s) => isWind(s.kind)).length;
   const seatKind = 27 + ctx.seatWind, prevKind = 27 + ctx.prevailing;
-  const valuablePair = isDragon(shape.pair) || shape.pair === seatKind || shape.pair === prevKind;
-  if (pungs.length === 0 && !valuablePair) out.push(item("allChows"));
+  if (pungs.length === 0) out.push(item("allChows"));
   if (pungs.length === 4) out.push(item("allPungs"));
   // The dragons: Big and Small three dragons include the dragon pungs' faan.
   if (dragonPungs === 3) out.push(item("bigDragons"));
@@ -184,7 +191,8 @@ function shapeItems(ctx: WinContext, shape: Shape, all: number[]): FaanItem[] {
   const suits = new Set(all.filter((k) => k < 27).map(suitOf));
   const honours = all.some(isHonour);
   if (suits.size === 1 && !honours) out.push(item("pureOneSuit"));
-  else if (suits.size === 1 && honours) out.push(item("mixedOneSuit"));
+  // Small four winds already includes Mixed one suit's 3 faan (E-167).
+  else if (suits.size === 1 && honours && !(windPungs === 3 && isWind(shape.pair))) out.push(item("mixedOneSuit"));
   if (all.every((k) => isTerminal(k) || isHonour(k)) && honours && all.some(isTerminal)) out.push(item("mixedTerminals"));
   return out;
 }
@@ -220,7 +228,19 @@ export function score(ctx: WinContext, limit: number): Score | null {
   const consider = (s: Score) => {
     if (!best || s.faan > best.faan || (s.faan === best.faan && s.base > best.base)) best = s;
   };
-  const limitScore = (ids: string[]): Score => ({ items: ids.map((id) => ({ id, name: NAMES[id]!, faan: limit })), faan: limit, base: limit, limit: true });
+  // A limit hand scores its own value plus the winning condition's faan, at most the limit; the best one counts when it
+  // is several (Wikipedia, E-167). A hand that is concealed by its nature gets no "concealed" faan.
+  const limitScore = (ids: string[]): Score => {
+    const id = ids.reduce((a, b) => (LIMITS[b]! > LIMITS[a]! ? b : a));
+    const items: FaanItem[] = [{ id, name: NAMES[id]!, faan: LIMITS[id]! }];
+    if (ctx.selfDrawn && !["heavenly", "eightBonus"].includes(id)) items.push(item("selfDrawn"));
+    if (!ctx.melds.some((m) => !m.concealed) && !NATURALLY_CONCEALED.includes(id) && !["heavenly", "earthly", "eightBonus"].includes(id)) items.push(item("concealed"));
+    if (ctx.robbingKong) items.push(item("robbingKong"));
+    if (ctx.lastTile) items.push(item("lastTile"));
+    if (ctx.kongReplacement) items.push(item("kongReplacement"));
+    const f = Math.min(limit, sum(items));
+    return { items, faan: f, base: f, limit: true };
+  };
   if (orphans) consider(limitScore(limits(ctx, null, all)));
   for (const shape of list) {
     const lim = limits(ctx, shape, all);

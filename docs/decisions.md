@@ -3783,3 +3783,18 @@ Records are history: an older record is not edited when a newer one changes it. 
   average; all games ended and replayed exactly. With 3 faan to win the AI players seldom get there (82 % of hands
   are draws, so the dealer keeps the deal and games run into the 16-hand cap): aiming for value is phase 4's Hard
   level. 100 solitaire deals a layout were cleared by following the hints.
+- **E-167 · 2026-12-19 · Claude** — **Mahjong: the faan table checked against Wikipedia's Hong Kong scoring rules.**
+  Klaus made wikipedia.org reachable; E-166's doubts were checked against "Hong Kong mahjong scoring rules"
+  (en.wikipedia.org) and the table follows it where they differed:
+  - *Concealed hand* (Win from wall) scores also when self-drawn, not only on a discard.
+  - *All chows* (Common hand) asks for no particular pair.
+  - *Last tile*: the last tile of the wall or the last discard.
+  - *Replacement tile*: after a kong or a flower, both count (1 faan; with Self-drawn 2, as the page's "Win by Kong").
+  - *Small four winds* (6) already includes Mixed one suit's 3; it is no longer added.
+  - *Limit hands* have their own values: All honours, All terminals, Four concealed pungs and Nine gates 10; Thirteen
+    orphans, Four kongs, Big four winds, Heavenly and Earthly hands and all eight flowers and seasons 13. A limit hand
+    adds the winning condition's faan (self-drawn, concealed unless the hand is concealed by its nature, robbing a
+    kong, last tile, replacement tile) and no winds, dragons or flowers; the game's limit (10 by default) caps it.
+  - Kept as they were: Mixed terminals 1, Small three dragons 5 and Big three dragons 8 (not limits), all four flowers
+    2 replacing the own flower, the Earthly hand on the dealer's first discard. Not added: Win by double kong (8), Seven
+    pairs (a variant), seven flowers' 3-faan win (a custom rule). Flowers still don't count toward the minimum (E-166).
