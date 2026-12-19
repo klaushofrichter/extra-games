@@ -747,6 +747,16 @@ export const clustersServed = (s: State, seat: number) => {
   return new Set(served.flatMap((on, i) => (on ? [g.map.stars[i].k] : []))).size;
 };
 
+/**
+ * The Smiles a company would have if the game ended now (Klaus, E-161): what the final score adds to its Smiles, from
+ * its credits, the passengers left in its hand and the clusters it serves. After the end, its Smiles.
+ */
+export function outlook(s: State, seat: number) {
+  const c = s.companies[seat];
+  if (c.final) return c.smiles;
+  return c.smiles + Math.floor(c.credits / RULES.convert) - c.hand.length * RULES.penalty + clustersServed(s, seat) * RULES.grand;
+}
+
 function finalScore(s: State) {
   for (const c of Object.values(s.companies)) {
     const credits = Math.floor(c.credits / RULES.convert);
@@ -922,7 +932,7 @@ export function publicView(s: State) {
     dispatch: dispatchOrder(s),
     companies: s.order.map((x) => {
       const c = s.companies[x];
-      return { seat: x, name: c.name, home: c.home, smiles: c.smiles, credits: c.credits, modules: c.modules, hand: c.hand.length, delivered: c.delivered.map((id) => ({ id, ...s.cards[id] })), locked: !!s.locked[x], final: c.final };
+      return { seat: x, name: c.name, home: c.home, smiles: c.smiles, credits: c.credits, modules: c.modules, hand: c.hand.length, delivered: c.delivered.map((id) => ({ id, ...s.cards[id] })), locked: !!s.locked[x], final: c.final, outlook: outlook(s, x) };
     }),
     owner: s.owner,
     port: s.port.map((id) => (id === null ? null : { id, ...s.cards[id] })),
