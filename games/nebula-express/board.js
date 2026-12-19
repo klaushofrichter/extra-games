@@ -180,15 +180,20 @@ export function mount(root, ctx) {
     if (drawnMap === `${view.map}:${rot}`) return;
     drawnMap = `${view.map}:${rot}`;
     // The sky (E-127): the map's picture under a dark blue veil; the Donut Ring's outer swirl, dimmed, turns on its own.
+    // E-155: a stretched map's sky is stretched with it (`m.sky`: its scale and shift), so its clouds stay under the
+    // clusters and the swirl round the Donut.
     const bg = want(`bg-${view.map}.webp`);
-    let back = bg ? `<image href="${bg}" x="0" y="0" width="1920" height="1080" preserveAspectRatio="xMidYMid slice"/>` : "";
+    const k = m.sky?.k ?? 1, dy = (m.sky?.dy ?? 0) * MAP_SCALE;
+    const sx = (x) => 960 + (x - 960) * k, sy = (y) => 540 + (y - 540) * k + dy;
+    let back = bg ? `<image href="${bg}" x="${sx(0)}" y="${sy(0)}" width="${1920 * k}" height="${1080 * k}" preserveAspectRatio="xMidYMid slice"/>` : "";
     back += `<rect class="ne-veil" x="0" y="0" width="1920" height="1080"/>`;
     const sw = SWIRL[view.map];
     if (bg && sw) {
       // Under the veil, the sky's colour over the still picture's swirl; over it, the turning swirl without outlines.
-      back = back.replace(`<rect class="ne-veil"`, `<circle cx="${sw.x}" cy="${sw.y}" r="${sw.bed}" fill="url(#ne-swirlbed-${view.map})"/><rect class="ne-veil"`);
+      const [x, y, r] = [sx(sw.x), sy(sw.y), sw.r * k];
+      back = back.replace(`<rect class="ne-veil"`, `<circle cx="${x}" cy="${y}" r="${sw.bed * k}" fill="url(#ne-swirlbed-${view.map})"/><rect class="ne-veil"`);
       const pic = want(`swirl-${view.map}.webp`);
-      if (pic) back += `<g class="ne-swirl" style="transform-origin:${sw.x}px ${sw.y}px"><image href="${pic}" x="${sw.x - sw.r}" y="${sw.y - sw.r}" width="${2 * sw.r}" height="${2 * sw.r}"/></g>`;
+      if (pic) back += `<g class="ne-swirl" style="transform-origin:${x}px ${y}px"><image href="${pic}" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}"/></g>`;
     }
     $(".ne-backdrop").innerHTML = back;
     let s = "";

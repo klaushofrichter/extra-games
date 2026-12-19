@@ -5,7 +5,8 @@
   - every map starts and draws on the board (all its stars, no browser errors), with the second three maps' turning
     galaxies; the new maps at their player counts (Twin Moons 2 and 3, Nebula Heart 4 and 6, Star Wheel 7 and 8), a few
     rounds played, screenshots of each (NEBULA_SHOTS=dir copies them there, as nebula-maps2-<map>-<n>p.png);
-  - the phone's map holds every star of the new maps (its Build map, at the smallest phone);
+  - the first three maps, stretched into the same room (E-155), at 3, 6 and 8 players, played and shot the same way;
+  - the phone's map holds every star of every map (its Build map, at the smallest phone), and its detail zooms in;
   - Suited to the players at 2 players: one of Pocket Cluster and Twin Moons.
 
 Starts its own Table Host from .games-service (PORT, default 8142).
@@ -30,7 +31,7 @@ SHOTS = os.environ.get("NEBULA_SHOTS")
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
 MAPS = json.loads(subprocess.run(["node", "-e", 'import("./games/nebula-express/assets/maps.js").then(({MAPS}) => console.log(JSON.stringify(Object.fromEntries(Object.values(MAPS).map((m) => [m.id, m.stars.length])))))'], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
 GALAXIES = {"twin": 2, "heart": 2, "wheel": 1}
-RUNS = [("twin", 2), ("twin", 3), ("heart", 4), ("heart", 6), ("wheel", 7), ("wheel", 8), ("pocket", 4), ("ring", 4), ("spiral", 4)]
+RUNS = [("twin", 2), ("twin", 3), ("heart", 4), ("heart", 6), ("wheel", 7), ("wheel", 8), ("pocket", 3), ("ring", 6), ("spiral", 8)]
 
 
 def keep(page, name):
@@ -38,6 +39,19 @@ def keep(page, name):
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True)
         shutil.copy(os.path.join(OUT, f"nebula-maps-{name}.png"), os.path.join(SHOTS, f"nebula-maps2-{name}.png"))
+
+
+def clear_spot(svg, busy=False):
+    """A spot on a phone's map off every star (a tap on a star selects it and draws the map again): the farthest from
+    any star, or (busy) the one nearest the middle that is 24-40 px from the nearest star, so the detail shows stars."""
+    return svg.evaluate("""(s, busy) => { const b = s.getBoundingClientRect(), cs = [...s.querySelectorAll('.nm-s')].map((g) => g.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => [r.left + r.width / 2, r.top + r.height / 2]);
+        let best = null, bv = -Infinity;
+        for (let x = b.left + 30; x < b.right - 30; x += 4) for (let y = b.top + 30; y < b.bottom - 30; y += 4) {
+          const d = Math.min(...cs.map(([cx, cy]) => Math.hypot(cx - x, cy - y)));
+          const v = busy ? (d >= 24 && d <= 40 ? -Math.hypot(x - (b.left + b.right) / 2, y - (b.top + b.bottom) / 2) : -Infinity) : d;
+          if (v > bv) (bv = v), (best = { x: x - b.left, y: y - b.top });
+        }
+        return best; }""", busy)
 
 
 def to_lobby(board):
@@ -142,27 +156,34 @@ def main():
                     assert gx.count() == GALAXIES[mid], f"{mid}: {gx.count()} galaxies"
                     turning = gx.first.evaluate("e => getComputedStyle(e).animationName")
                     assert turning == "ne-spin", f"{mid}: the galaxy turns ({turning})"
-                    for _ in range(3):
-                        d.wait_for_selector(".ned-tile", timeout=60000)
-                        build_round(d)
-                        time.sleep(1)
-                        wait(lambda: d.locator(".ned-change").count() == 0, 60, "the round to be carried out")
+                for _ in range(3):
                     d.wait_for_selector(".ned-tile", timeout=60000)
-                    time.sleep(1.5)
-                    keep(board, f"{mid}-{n}p")
-                    T.check(d, f"Klaus on {mid}")
-                    if n in (3, 6, 8):
-                        # The phone's Build map holds every star (its box grows for the wider maps, E-153).
-                        d.locator(".ned-tile.t-build").click()
-                        svg = d.locator(".ned-main svg.nm").first
-                        svg.wait_for()
-                        out = svg.evaluate("""s => { const b = s.getBoundingClientRect(); return [...s.querySelectorAll('circle')].filter((c) => {
-                            const r = c.getBoundingClientRect(); return r.width > 0 && (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1); }).length; }""")
-                        assert out == 0, f"{mid}: {out} stars outside the phone's map"
-                        keep(d, f"{mid}-{n}p-phone")
-                        d.locator(".ned-back").click()
-                else:
-                    keep(board, f"{mid}-{n}p")
+                    build_round(d)
+                    time.sleep(1)
+                    wait(lambda: d.locator(".ned-change").count() == 0, 60, "the round to be carried out")
+                d.wait_for_selector(".ned-tile", timeout=60000)
+                time.sleep(1.5)
+                keep(board, f"{mid}-{n}p")
+                T.check(d, f"Klaus on {mid}")
+                if n in (3, 6, 8):
+                    # The phone's Build map holds every star (its box grows for the maps that use the edges, E-153, E-155).
+                    d.locator(".ned-tile.t-build").click()
+                    svg = d.locator(".ned-main svg.nm").first
+                    svg.wait_for()
+                    out = svg.evaluate("""s => { const b = s.getBoundingClientRect(); return [...s.querySelectorAll('circle')].filter((c) => {
+                        const r = c.getBoundingClientRect(); return r.width > 0 && (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1); }).length; }""")
+                    assert out == 0, f"{mid}: {out} stars outside the phone's map"
+                    keep(d, f"{mid}-{n}p-phone")
+                    # Its detail: a double tap near the middle, off any star, zooms in, the names shown.
+                    zm = d.locator("[data-buildmap] svg.nm")
+                    zm.dblclick(position=clear_spot(zm, busy=True))
+                    d.wait_for_selector("[data-buildmap] svg.nm[data-detail]")
+                    time.sleep(0.6)  # the glide
+                    keep(d, f"{mid}-{n}p-phone-detail")
+                    time.sleep(0.4)
+                    zm.dblclick(position=clear_spot(zm))
+                    d.wait_for_selector("[data-buildmap] svg.nm:not([data-detail])")
+                    d.locator(".ned-back").click()
                 to_lobby(board)
             browser.close()
     finally:
