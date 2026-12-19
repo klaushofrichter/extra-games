@@ -1,0 +1,118 @@
+# Mahjong
+
+Alone, clear the board by matching free pairs of tiles; with four players, be the first to make a winning hand of four sets and a pair.
+
+## In short
+
+- **One player** plays Mahjong solitaire on the board: tap two free tiles that match, and they go.
+- **Four players** play the classic Hong Kong game: your tiles are on your phone, the table is on the board.
+- On your turn draw a tile, then discard one. Anyone may claim a discard in the short window after it.
+- Four sets (pungs, kongs, chows) and a pair win the hand: call **Mahjong!** The winner is paid by faan.
+
+## The tiles
+
+![The tiles: three suits of 1 to 9, winds and dragons, flowers and seasons](assets/rules/tiles.svg)
+
+144 tiles: three suits (characters, dots, bamboo) numbered 1 to 9, four of each; the four winds and the three
+dragons, four of each; and one each of the four flowers and the four seasons. Every tile has a small index in its
+corner (3, E, R …), so you can play without reading Chinese.
+
+## Alone: Mahjong solitaire
+
+The tiles lie in a layout of layers on the board. A tile is **free** when nothing lies on it and its left or its
+right side is open. Tap a free tile, then a free tile that matches it: both leave the board. Tiles match when they are
+the same; any flower matches any flower, any season any season. Clear the whole board to win.
+
+Every deal can be cleared. On your phone:
+
+- **Hint** lights up two tiles that go together on a way that clears the board. If no way is left from where you are,
+  it says how many pairs to undo.
+- **Undo** takes the last pair back, as often as you like. **Reset** starts the same deal again.
+- **New deal…** plays another deal number, also on another layout. **Give up** ends the game.
+
+Each asks first. The board's gear has the same, and *Show free tiles* lights the tiles you can take.
+
+| Setting | What it does |
+| --- | --- |
+| Solo: layout | Turtle (144 tiles), Pyramid (138), Fortress (132) or Little pagoda (72, a short game) |
+| Deal number (the same number deals the same tiles) | The same number deals the same tiles again |
+
+![The Turtle](assets/rules/layout-turtle.svg)
+
+## Four players: the Hong Kong game
+
+### A hand
+
+The dealer (**East wind**) gets 14 tiles, everyone else 13. Flowers and seasons are set aside at once and replaced from
+the back of the wall. Play passes to the right: seen from above, counter-clockwise.
+
+On your turn, **Draw** a tile (unless you just claimed one), then:
+
+- call **Mahjong!** if your hand is complete (the phone shows the faan it is worth), or
+- make a **Kong**: four of a kind from your hand (two of them lie face down), or the fourth tile onto your own pung;
+  you then draw a replacement tile, or
+- **discard** a tile: tap it to pick it, tap it again (or **Discard**).
+
+![Four sets and a pair](assets/rules/winning-hand.svg)
+
+### Claiming a discard
+
+After every discard there is a short window: the phones of players who can claim it show **Mahjong!**, **Kong**,
+**Pung**, **Chow** or **Pass**, with the time left. You can change your answer until the window closes. It is not a
+race: AI players answer too, but every answer counts only when the window closes.
+
+- **Mahjong** before **Pung** or **Kong** before **Chow**. Two Mahjong claims: the player next in turn after the
+  discarder wins.
+- A **chow** (a run of three in one suit) only by the next player; a **pung** (three alike) or **kong** (four) by anyone.
+- After a pung or chow you discard; after a kong you draw a replacement first.
+- **Robbing a kong:** when someone adds the fourth tile to their pung, anyone who wins with that tile may take it.
+
+The hand is a draw when the wall is empty. The dealer keeps the deal after winning or a draw; otherwise it passes to
+the next player. When it has gone round the table, the prevailing wind moves on (East, South, West, North).
+
+### Faan and points
+
+A hand scores faan for its patterns; a hand of *f* faan is worth 2^f points.
+
+| Pattern | Faan |
+| --- | --- |
+| Self-drawn | 1 |
+| Concealed hand (nothing claimed), won on a discard | 1 |
+| All chows (with a pair that scores nothing) | 1 |
+| Pung of dragons | 1 each |
+| Pung of your seat wind; of the prevailing wind | 1 each |
+| Last tile of the wall; a kong's replacement tile; robbing a kong | 1 |
+| No flowers or seasons; your own flower; your own season | 1 each |
+| All four flowers or all four seasons | 2 |
+| Mixed terminals (only 1s, 9s and honours) | 1 |
+| All pungs | 3 |
+| Mixed one suit (one suit and honours) | 3 |
+| Small three dragons | 5 |
+| Small four winds | 6 |
+| Pure one suit | 7 |
+| Big three dragons | 8 |
+| Limit hands: Thirteen orphans, Nine gates, All honours, All terminals, Four concealed pungs, Four kongs, Big four winds, Heavenly and Earthly hands, all eight flowers and seasons | the limit |
+
+Flowers and seasons don't count toward the faan needed to win. Your own flower or season has your seat wind's
+number: East 1, South 2, West 3, North 4.
+
+**Who pays:** on a discard, the discarder pays double and the others once each; a self-drawn win, everyone pays
+double. With *The discarder pays all*, the discarder pays for everyone. The highest score at the end wins.
+
+### Settings
+
+| Setting | What it does |
+| --- | --- |
+| Rules | Hong Kong (more rule sets later) |
+| Game length | One round of the winds (at least 4 hands), One hand, Two winds, or a Full game of four winds |
+| Faan needed to win | 1 by default; 0 lets any complete hand win; 3 is the usual Hong Kong minimum |
+| Limit (faan) | The most a hand can score: 10, 8 or 13 faan |
+| Who pays | Shared (the discarder pays double) or The discarder pays all |
+| Time to claim a discard | How long the window after a discard stays open: 3 to 20 seconds |
+| Time per turn | No limit, or 15, 30 or 60 seconds; then your tile is drawn and your picked tile (or the drawn one) discarded |
+| Draw automatically when your turn comes | Your tile is drawn for you |
+| Show the tiles you are waiting for | Your phone shows the tiles that would complete your hand, with their faan |
+| Tap a tile once to discard it | On your turn one tap discards, without picking it first |
+
+> AI players come in two levels: **Easy** brings its hand closer and claims what helps; **Normal** also counts the
+> tiles still unseen and aims for a hand worth enough faan.
