@@ -240,6 +240,48 @@ function stretch(m: ReturnType<typeof build>, k: number, dy = 0) {
   return { ...m, hole: disc(m.hole), core: disc(m.core), clusters: m.clusters.map((c) => ({ ...c, x: X(c.x), y: Y(c.y), rx: Math.round(c.rx * k), ry: Math.round(c.ry * k) })), sky: { k, dy } };
 }
 
+/**
+ * E-159 (Klaus): the second three maps look irregular, not symmetric: each star placed anew by a search that kept the
+ * map's rules: the same stars, names, lanes and their lengths, homes and sights; only the positions changed, by up to
+ * 80 px. Every lane is still drawn at a distance that fits its length (1: under 125 px, 2: 125 to 185, 3: longer), no
+ * lanes cross, no star sits within 40 px of another star's lane, no two stars are nearer than on the map before, and
+ * every star fits the board in every layout. A cluster's cloud moves with its stars (by their mean shift).
+ */
+function moved(m: ReturnType<typeof build>, at: [number, number][]) {
+  if (at.length !== m.stars.length) throw new Error(`${m.id}: ${at.length} positions for ${m.stars.length} stars`);
+  const before = m.stars.map((s) => [s.x, s.y]);
+  let near = Infinity;
+  for (let i = 0; i < before.length; i++) for (let j = i + 1; j < before.length; j++) near = Math.min(near, Math.hypot(before[i][0] - before[j][0], before[i][1] - before[j][1]));
+  m.stars.forEach((s, i) => ((s.x = at[i][0]), (s.y = at[i][1])));
+  const P = m.stars;
+  const segDist = (p: Star, a: Star, b: Star) => {
+    const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
+  };
+  const side = (p: Star, q: Star, r: Star) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  for (const s of P) if (!starFits(s.x, s.y, 2)) throw new Error(`${m.id}: ${s.n} at ${s.x}, ${s.y} does not fit the board`);
+  for (let i = 0; i < P.length; i++)
+    for (let j = i + 1; j < P.length; j++)
+      if (Math.hypot(P[i].x - P[j].x, P[i].y - P[j].y) < Math.floor(near)) throw new Error(`${m.id}: ${P[i].n} and ${P[j].n} are nearer than before`);
+  for (const [a, b, len] of m.lanes) {
+    const d = Math.hypot(P[a].x - P[b].x, P[a].y - P[b].y);
+    if (len !== (d < 125 ? 1 : d < 185 ? 2 : 3)) throw new Error(`${m.id}: the lane ${P[a].n}–${P[b].n} (${Math.round(d)} px) no longer looks length ${len}`);
+    P.forEach((s, k) => {
+      if (k !== a && k !== b && segDist(s, P[a], P[b]) < 40) throw new Error(`${m.id}: ${s.n} is on the lane ${P[a].n}–${P[b].n}`);
+    });
+    for (const [c, e] of m.lanes)
+      if (c !== a && c !== b && e !== a && e !== b && side(P[a], P[b], P[c]) * side(P[a], P[b], P[e]) < 0 && side(P[c], P[e], P[a]) * side(P[c], P[e], P[b]) < 0)
+        throw new Error(`${m.id}: the lanes ${P[a].n}–${P[b].n} and ${P[c].n}–${P[e].n} cross`);
+  }
+  const clusters = m.clusters.map((c, k) => {
+    const mine = P.map((s, i) => [s, i] as const).filter(([s]) => s.k === k);
+    const dx = mine.reduce((t, [s, i]) => t + s.x - before[i][0], 0) / mine.length;
+    const dy = mine.reduce((t, [s, i]) => t + s.y - before[i][1], 0) / mine.length;
+    return { ...c, x: Math.round(c.x + dx), y: Math.round(c.y + dy) };
+  });
+  return { ...m, clusters };
+}
+
 function pocket() {
   const tints = ["pink", "mint", "cyan"];
   const cols: Kind[] = ["red", "green", "blue"];
@@ -273,6 +315,13 @@ function spiral() {
 /** A star at `deg` degrees (0 = east, 90 = north) `d` px from (cx, cy). */
 const at = (cx: number, cy: number, d: number, deg: number): [number, number] => [Math.round(cx + Math.cos((deg * Math.PI) / 180) * d), Math.round(cy - Math.sin((deg * Math.PI) / 180) * d)];
 
+/** E-159: where the twin map's stars are, in the order build() makes them. */
+const TWIN_AT: [number, number][] = [[694,563],[812,565],[724,480],[623,464],[571,569],[636,669],[736,643],[1167,566],[1271,502],[1152,469],[1059,508],[1090,609],[1158,686],[1242,617],[899,367],[929,509],[909,620],[931,766],[900,192],[929,911],[401,493],[1512,582],[698,213],[1137,224],[751,820],[1157,914]];
+/** E-159: where the heart map's stars are, in the order build() makes them. */
+const HEART_AT: [number, number][] = [[729,426],[833,437],[932,483],[1047,463],[1170,473],[649,508],[772,517],[874,553],[984,561],[1099,574],[1199,569],[692,603],[796,618],[915,639],[1035,669],[1156,684],[1523,590],[1464,412],[1366,297],[1233,171],[905,182],[608,207],[472,266],[408,376],[455,498],[463,724],[594,809],[743,914],[998,837],[1250,846],[1377,855],[1506,770]];
+/** E-159: where the wheel map's stars are, in the order build() makes them. */
+const WHEEL_AT: [number, number][] = [[983,574],[1087,591],[1024,486],[929,454],[864,557],[884,643],[1003,676],[1192,518],[1152,423],[1058,393],[969,375],[839,437],[725,445],[684,566],[747,699],[830,726],[922,740],[1121,691],[1218,685],[1294,583],[1383,602],[1463,508],[1209,340],[1305,269],[1369,185],[940,285],[892,199],[672,352],[585,330],[559,236],[576,516],[491,471],[402,496],[628,708],[530,778],[482,891],[910,828],[993,918],[1257,771],[1350,800],[1454,838],[1445,360],[1130,161],[704,219],[394,324],[463,667],[738,899],[1249,910],[1518,656]];
+
 function twin() {
   // Two dense moons, each a hexagon round a middle star, under its own small galaxy; three bridges (top, middle,
   // bottom) across the strait between them; thin edges where the homes sit.
@@ -286,7 +335,7 @@ function twin() {
     [400, 540, W], [1520, 540, E], // 20 west, 21 east
     [720, 205, N], [1200, 205, N], [720, 875, S], [1200, 875, S], // 22 NW, 23 NE, 24 SW, 25 SE
   ];
-  return build({
+  return moved(build({
     sights: [0, 1, 2, 3],
     id: "twin", name: "Twin Moons", seed: 31, maxLane: 300, players: "2–4", best: [2, 3],
     character: "Two dense moons, each round its own little galaxy, joined by three bridges: the homes wait on the thin edges.",
@@ -299,7 +348,7 @@ function twin() {
     fixed: { at: fx, jitter: 4 },
     homes: { north: 18, south: 19, west: 20, east: 21, northwest: 22, northeast: 23, southwest: 24, southeast: 25 },
     names: MORE,
-  });
+  }), TWIN_AT);
 }
 
 function heart() {
@@ -314,7 +363,7 @@ function heart() {
     fx.push([Math.round(960 + 565 * Math.sign(c) * Math.abs(c) ** 0.7), Math.round(540 - 362 * Math.sign(sn) * Math.abs(sn) ** 0.7), side(deg)]);
   }
   const R = (deg: number) => 16 + deg / 22.5;
-  return build({
+  return moved(build({
     sights: [0, 1, 2, 3],
     id: "heart", name: "Nebula Heart", seed: 37, maxLane: 330, players: "3–6", best: [4, 6],
     character: "A dense heart of short lanes under a big galaxy, the homes on a thin rim: long rim trips pay well.",
@@ -329,7 +378,7 @@ function heart() {
     fixed: { at: fx, jitter: 8 },
     homes: { east: R(0), northeast: R(67.5), north: R(90), northwest: R(112.5), west: R(180), southwest: R(247.5), south: R(270), southeast: R(292.5) },
     names: MORE,
-  });
+  }), HEART_AT);
 }
 
 function wheel() {
@@ -368,7 +417,7 @@ function wheel() {
     const cx = mine.reduce((t, f) => t + f[0], 0) / mine.length, cy = mine.reduce((t, f) => t + f[1], 0) / mine.length;
     clusters.push({ tint: tints[i + 1], colour: cols[i + 1], x: Math.round(cx), y: Math.round(cy), r: 115, n: 0 });
   });
-  return build({
+  return moved(build({
     sights: [0, 2, 4, 6, 8],
     id: "wheel", name: "Star Wheel", seed: 41, maxLane: 300, players: "5–8", best: [7, 8],
     character: "A busy hub under a big galaxy, a ring round it and eight spokes out to the homes: rings and spokes cross, so there are many ways round.",
@@ -376,7 +425,7 @@ function wheel() {
     fixed: { at: fx, jitter: 3 },
     homes,
     names: MORE,
-  });
+  }), WHEEL_AT);
 }
 
 const MAPS = [pocket(), ring(), spiral(), twin(), heart(), wheel()];

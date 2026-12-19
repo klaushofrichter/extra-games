@@ -168,7 +168,10 @@ def board_taps(board, k, j):
     """E-129 on the board: the Spaceport's footer, the rings' legend, event cards, a plate's details (double tap), and a
     passenger flung from Klaus's phone (glides in, turns when dragged, pops on a tap)."""
     foot = board.locator(".ne-deck").inner_text()
-    assert "Deck" not in foot and "passengers" in foot and "free lanes" in foot and len(board.locator(".ne-deck span").all()) == 2, foot
+    assert "Deck" not in foot and "passengers" in foot and "free lanes" in foot and len(board.locator(".ne-deck span").all()) == 3, foot
+    # Coverage (Klaus, E-160): the share of stars a claimed lane touches, a whole per cent (0 % before any lane).
+    import re as _re
+    assert _re.search(r"Coverage \d{1,3}%$", foot.strip().splitlines()[-1].strip()), foot
     assert board.locator(".ne-legend").count() == 0, "no rings' legend in the status box (E-147); the rings stay on the map"
     for which in ("now", "next"):
         card = board.locator(f".ne-left [data-ev='{which}']")
