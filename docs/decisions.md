@@ -3798,6 +3798,10 @@ Records are history: an older record is not edited when a newer one changes it. 
   - Kept as they were: Mixed terminals 1, Small three dragons 5 and Big three dragons 8 (not limits), all four flowers
     2 replacing the own flower, the Earthly hand on the dealer's first discard. Not added: Win by double kong (8), Seven
     pairs (a variant), seven flowers' 3-faan win (a custom rule). Flowers still don't count toward the minimum (E-166).
+- **E-168 · 2026-12-19 · Klaus** — **Nebula Express: equal Smiles share a rank in the standings.** Klaus: "when two
+  or more have the same points, they should have the same ranking", e.g. two with 4 Smiles both 1st and the next with
+  1 Smile 3rd. The standings (E-161) number each company 1 + the companies with more Smiles (1, 1, 3); the order of
+  equal companies stays as before (the outlook, then playing order).
 - **E-170 · 2026-12-19 · Claude** — **Mahjong, phase 2: the full table** (`docs/mahjong-plan.md` sections 6 and 13,
   E-163–E-167). Still hidden (`test: true`). Choices made on the way, for Klaus to confirm or change:
   - *The phone:* the hand in two rows of seven, the tile just drawn ringed and last. A tile dragged along the hand

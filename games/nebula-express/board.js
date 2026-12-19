@@ -339,7 +339,9 @@ export function mount(root, ctx) {
     // and clusters served).
     if (isFinished(view) !== endStandings) (endStandings = isFinished(view)), (showStandings = endStandings);
     const ranked = [...view.companies].sort((p, q) => q.smiles - p.smiles || q.outlook - p.outlook || view.order.indexOf(p.seat) - view.order.indexOf(q.seat)).slice(0, 4);
-    const standings = `<ol class="ne-standings">${ranked.map((c) => `<li style="--c:${color(c.seat)}"><b>${esc(nameOf(c.seat))}</b><span class="ne-now"><i class="ne-smile"></i> ${c.smiles}</span><span class="ne-then">${isFinished(view) ? "final" : `${c.outlook} at the end`}</span></li>`).join("")}</ol>`;
+    // Equal Smiles share a rank, and the next rank skips the shared places: 1, 1, 3 (Klaus, E-168).
+    const rankOf = (c) => 1 + view.companies.filter((o) => o.smiles > c.smiles).length;
+    const standings = `<ol class="ne-standings">${ranked.map((c) => `<li style="--c:${color(c.seat)}" data-rank="${rankOf(c)}"><b>${esc(nameOf(c.seat))}</b><span class="ne-now"><i class="ne-smile"></i> ${c.smiles}</span><span class="ne-then">${isFinished(view) ? "final" : `${c.outlook} at the end`}</span></li>`).join("")}</ol>`;
     const title = `<h2 class="ne-porttitle" data-standings role="button">${showStandings ? "Standings" : "Spaceport"}</h2>`;
     const deck = `<p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span><span>Coverage ${coverage}%</span></p>`, gauge = gaugeHTML();
     // With a timer, the gauge and the numbers lead the passengers, in line with them (Klaus, E-141).

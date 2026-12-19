@@ -180,6 +180,9 @@ def board_taps(board, k, j):
     rows = board.locator(".ne-standings li")
     assert 1 <= rows.count() <= 4 and board.locator(".ne-right .ne-card").count() == 0, rows.count()
     assert board.locator(".ne-porttitle").inner_text().strip() == "Standings"
+    # Equal Smiles share a rank, the next skips the shared places (E-168): rank = 1 + how many have more Smiles.
+    shown = board.evaluate("() => [...document.querySelectorAll('.ne-standings li')].map((li) => [Number(li.dataset.rank), Number(li.querySelector('.ne-now').textContent.trim())])")
+    assert all(r == 1 + sum(1 for _, o in shown if o > m) for r, m in shown), shown
     assert all("at the end" in t for t in rows.all_inner_texts()), rows.all_inner_texts()
     keep(board, "standings")
     board.locator(".ne-porttitle").click()

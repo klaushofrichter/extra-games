@@ -299,9 +299,9 @@ button.ne-ev.ne-again { font: inherit; color: inherit; text-align: left; cursor:
 @media (prefers-reduced-motion: reduce) { .ne-clustertap ellipse { animation: none; opacity: .3; } }
 /* The standings in the Spaceport box (Klaus, E-161): a tap on the title switches to them and back. */
 .ne-porttitle { cursor: pointer; }
-.ne-standings { margin: 0; padding: 0; list-style: none; counter-reset: rank; display: flex; flex-direction: column; gap: 8px; }
-.ne-standings li { counter-increment: rank; position: relative; background: #fff; border: 3px solid #1F1A3D; border-left: 10px solid var(--c); border-radius: 12px; padding: 6px 8px 6px 40px; display: flex; flex-direction: column; gap: 1px; font-size: 15px; line-height: 1.2; }
-.ne-standings li::before { content: counter(rank); position: absolute; left: 10px; top: 8px; font-weight: 800; font-size: 22px; }
+.ne-standings { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.ne-standings li { position: relative; background: #fff; border: 3px solid #1F1A3D; border-left: 10px solid var(--c); border-radius: 12px; padding: 6px 8px 6px 40px; display: flex; flex-direction: column; gap: 1px; font-size: 15px; line-height: 1.2; }
+.ne-standings li::before { content: attr(data-rank); position: absolute; left: 10px; top: 8px; font-weight: 800; font-size: 22px; }
 .ne-standings b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ne-standings .ne-now { font-weight: 800; font-size: 18px; }
 .ne-standings .ne-then { font-size: 13px; opacity: 0.8; }
