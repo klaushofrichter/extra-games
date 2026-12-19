@@ -1,0 +1,44 @@
+/* Mahjong's phone (E-166): within the platform's cards; designed for 360 px wide and short screens. */
+.mjd { position: relative; display: flex; flex-direction: column; gap: 10px; user-select: none; -webkit-user-select: none; }
+.mjd-body { display: flex; flex-direction: column; gap: 10px; }
+.mjd-big { font-size: 1.25em; line-height: 1.2; }
+.mjd-status.go { box-shadow: 0 0 0 2px var(--brass, #d6a94a) inset; }
+.mjd-line { margin: 6px 0 2px; font-weight: 600; }
+.mjd-solo-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mjd-solo-buttons button { min-height: 56px; font-size: 1.05em; }
+.mjd-solo-buttons .mjd-quiet { opacity: .8; }
+.mjd-counts { text-align: center; font-variant-numeric: tabular-nums; }
+.mjd-actions, .mjd-claim-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.mjd-actions button, .mjd-claim-buttons button { flex: 1 1 30%; min-height: 52px; }
+.mjd-claim { display: flex; gap: 10px; align-items: center; }
+.mjd-claim-tile { position: relative; flex: none; }
+.mjd-count { position: absolute; right: -8px; top: -8px; min-width: 22px; height: 22px; border-radius: 11px; background: #d6a94a; color: #1b1407; font-weight: 800; font-size: 13px; display: grid; place-items: center; }
+.mjd-claim-buttons button.on { box-shadow: 0 0 0 3px #ffd23f inset; }
+.mjd-win small { opacity: .8; font-weight: 600; }
+.mjd-open { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.mjd-meld { display: inline-flex; gap: 1px; }
+.mjd-bonus { display: inline-flex; gap: 2px; margin-left: auto; }
+.mjd-hand { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; padding: 6px 0; }
+.mjd-tile { padding: 0; border: 0; background: none; min-height: 0; width: 46px; height: 61px; border-radius: 6px; transition: transform .12s;
+  box-shadow: 1px 2px 0 #b6a274, 1px 3px 5px rgba(0,0,0,.4); touch-action: manipulation; }
+.mjd-tile svg { width: 46px; height: 61px; display: block; }
+.mjd-tile.sel { transform: translateY(-10px); box-shadow: 0 0 0 3px #ffd23f, 1px 3px 6px rgba(0,0,0,.4); }
+.mjd-tile.drawn { margin-left: 4px; }
+.mjd-sep { width: 8px; }
+.mjd-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mjd-tools button { min-height: 44px; padding: 0 18px; }
+.mjd-waits { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .9em; }
+.mjd-wait { display: inline-flex; flex-direction: column; align-items: center; }
+.mjd-wait small { font-size: .75em; opacity: .8; }
+.mjd-result table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.mjd-result td { padding: 3px 2px; text-align: right; border-top: 1px solid rgba(255,255,255,.1); }
+.mjd-result td:first-child { text-align: left; }
+.mjd-result tr.me td { font-weight: 700; }
+.mjd-items { list-style: none; margin: 4px 0; padding: 0; }
+.mjd-items li { display: flex; justify-content: space-between; }
+.mjd-ask { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(0,0,0,.6); }
+.mjd-ask-box { width: min(330px, 92vw); padding: 18px; border-radius: 18px; background: #12262a; display: grid; gap: 10px; }
+.mjd-ask-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mjd-ask-buttons button { min-height: 52px; }
+.mjd-field { display: grid; gap: 4px; font-weight: 600; }
+.mjd-field input, .mjd-field select { min-height: 44px; font-size: 1.1em; }

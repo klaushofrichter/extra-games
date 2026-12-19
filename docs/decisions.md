@@ -3685,3 +3685,101 @@ Records are history: an older record is not edited when a newer one changes it. 
   "when the game ends, we want to see the top four ranking in the spaceport". When the game is over the box turns to
   the standings (E-161) by itself, once, also on a board opened later; a tap on the title still switches to the
   passengers and back.
+- **E-163 · 2026-12-19 · Klaus** — **Mahjong: a new game, planned.** Klaus wants Mahjong for the table and decided:
+  one game, "Mahjong", in this repository, whose number of players picks the mode: one player plays the solo tile
+  matching game (Mahjong solitaire) on the board, seat south; four play the classic game, with AI players allowed;
+  two or three only if the game can really be played that way, else the lobby fills the seats. The rules chosen in the
+  game settings, Hong Kong (simple scoring) the default, or the only one if more is not manageable. Game length a
+  setting (one round of the winds by default). Flowers and seasons included. Claims are not first-come: a claim window
+  after every discard, Mahjong before pung/kong before chow (chow only by the next player), a tie for a win to the
+  player nearest after the discarder; AI players decide at once but count only when the window closes. The win is
+  detected by the game. Solo: tiles tapped on the board; Hint, Undo and Reset on the phone, each confirmed; unlimited
+  undo; several layouts; every deal solvable, proved by a test; a deal number in the settings and also at the start.
+  The classic game: secret tiles on the phone, rearranged by drag and drop; a tile pulled on the board toward one's
+  box is drawn or claimed; a tile pushed off the phone is discarded, as Nebula Express's cards. One tile set for both
+  modes, existing sets researched first (with a licence fit for a public repository), else made with Higgsfield; an
+  Asian theme with backgrounds to choose; sound effects for the tiles and the win.
+  *The plan:* `docs/mahjong-plan.md` (no game folder yet, no version). E-164 records the proposals in it.
+- **E-164 · 2026-12-19 · Claude** — **Mahjong: the plan's proposals** (`docs/mahjong-plan.md`), for Klaus to confirm
+  or change; the questions are in its section 14.
+  - *Players:* `players` 1, 3 and 4 (3 from phase 4), seat layouts 1 and 4, `facing: "any"`. Three players are a real,
+    established variant (sanma); the plan applies its changes (characters 2–8 out, no chows, three seat winds) to the
+    Hong Kong rules. Two players have no established form for these rules (only house suggestions and American mah
+    jongg's own two-player game), so two seated players add AI players.
+  - *Rule sets:* Hong Kong only until the game is approved (the `rules` setting exists from the start); Chinese
+    Official next if wanted (shares the engine and the flowers); Riichi only on demand (new mechanics, no flowers);
+    American rules are not possible (a yearly copyrighted card).
+  - *Claim window:* 5 s by default (a setting, 3–20 s), closed early when every seat with a choice has answered, but
+    never before about 1 s, so the board does not show whether anyone could claim.
+  - *Solo deals* are built backwards (pairs placed so that both are free, no row stretch closed at both ends), so the
+    reversed placement clears the board. A scratch proof over 10,000 deal numbers on three layouts replayed every
+    solution; the turtle needs 6.5 tries on average, at most 57 of 200. Hint follows a known way through, repaired
+    or searched again (bounded) after each move, and says how far to undo when none is known.
+  - *Art:* no existing set has a rich look, flowers and seasons, and a licence without duties (FluffyStuff's is CC0
+    but has no bonus tiles and is plain; KDE's are GPL; the Commons set CC BY-SA). Recommended: our own designs with
+    Higgsfield after Klaus agrees (no text in generated images), with the characters drawn from Noto Serif CJK
+    outlines (OFL) by a script, and a plain *Clear* design drawn by script for phase 1. Sounds with Higgsfield's
+    text-to-audio as for Copper Pipes (E-089), chimes with Web Audio. Five backgrounds as a display choice.
+  - *Phases:* 1 engines, AI, tests, plain UI (hidden, `test: true`); 2 the full UI; 3 art and sound; 4 Hard AI and
+    three players; 5 Chinese Official if wanted.
+- **E-165 · 2026-12-19 · Klaus** — **Mahjong: the plan's proposals confirmed** (E-164, `docs/mahjong-plan.md`
+  section 14), with Higgsfield for the art and the sounds: "Ok to the recommendations and Higgsfield usage. Make them
+  beautiful." Faan to win a setting with 1 as the default (3 the usual minimum); a 10-faan limit and *Shared* payment;
+  a 5 s claim window, never under about 1 s; three players in phase 4; our own tile designs, the characters from Noto
+  Serif CJK outlines (SIL OFL, third-party, confirmed); drawing by pulling or the phone's Draw button, an automatic
+  draw an option off by default; Chinese Official as the second rule set once Hong Kong has been played.
+- **E-166 · 2026-12-19 · Claude** — **Mahjong, phase 1** (`docs/mahjong-plan.md` section 13, E-163–E-165): the game
+  `games/mahjong` with both engines, the rules adapter, Easy and Normal AI players, the simulation tool, the tests, a
+  plain *Clear* board and phone that play both modes to the end, and the rules for players; hidden with `test: true`.
+  Choices made on the way, for Klaus to confirm or change:
+  - *Players:* `players` 1 and 4 (3 comes in phase 4). Turn order comes from the seats' edges (south, east, north,
+    west), not from seat numbers.
+  - *Deal number:* one setting for both modes (`seed`, 0 to 999,999, `random: true`). In the four-player game every
+    hand's wall, and the first dealer's dice, come from a stream of the number and the hand, so the same number deals
+    the same tiles (as Last Card's seed, E-080). 0 (a simulation, or an older table) draws a number from the game's own
+    random numbers.
+  - *Solo layouts in phase 1:* Turtle (144), Pyramid (138), Fortress (132, the scratch proof's long flat wall) and
+    Little pagoda (72); Dragon and Bridges come with the layouts' pictures in phase 2. Every deal is built backwards
+    from the deal number (the plan's proof, in `engine/solo.ts`); `tests/mahjong-solo.test.ts` replays 2,000 deal
+    numbers a layout (`MAHJONG_SOLVE_SEEDS=20000` ran 20,000 a layout: all cleared, every deal in fewer than
+    200 tries). Hint follows the deal's way through, re-paired after a move or searched again with
+    a budget of 20,000 positions; when none is known it says how many pairs to undo (the move that lost the way keeps
+    it, so Undo brings it back exactly). `deal {n, layout}` works at any time (the board asks first: the deal that is
+    on ends without a result), Give up ends the game. Only for simulations, a solo AI follows the hints.
+  - *The claim window:* every discard opens one; each seat with a choice answers (and may change its answer) until it
+    closes, after the claim time or when all have answered, never before 1 s; a discard nobody can take waits the 1 s
+    too, so the board shows nobody whether anyone could. AI answers are in the state only, and count at the close like
+    anyone's. Answers don't move the step number `v`, so a person's answer is never refused as stale because an AI
+    answered first. With the wall empty a discard can be claimed only for Mahjong; a kong needs a tile left for its
+    replacement. An added kong opens a window for robbing it (Mahjong on that tile only), also at least 1 s.
+  - *Flowers:* set aside at once, replaced from the dead end; whoever completes all eight wins at once at the limit
+    (Hong Kong's usual rule), paid as self-drawn.
+  - *The game's length:* the plan's four lengths; as a safety net a game ends after 16 hands per wind's round (a game of
+    dealers winning or draws without end; the simulations never reached it).
+  - *Faan table:* `engine/faan.ts`, one row each as in the plan's 3.6, each tested with a hand
+    (`tests/mahjong-hands.test.ts`). The plan's sources (Wikipedia's *Hong Kong mahjong scoring rules*, Shirriff's
+    rules) could not be reached from this session (its network allows neither host), so the rows were checked against
+    the plan's table and the common Hong Kong practice as known, not re-read. Doubts, where tables differ: *Mixed
+    terminals* is 1 here, some tables give 3 or 4; *Small three dragons* (5) and *Small four winds* (6) include their
+    pungs' faan here (some add them, some make Small four winds a limit); *Big three dragons* is 8, some make it a limit;
+    *Concealed hand* counts only on a discard (a concealed self-drawn hand scores Self-drawn only), some tables give
+    both; *All chows* asks only for a pair that scores nothing (some also want no flowers and a two-sided wait); *All
+    four flowers* replaces the own flower (2, not 3); *Last tile* is a self-drawn win only (not the last discard);
+    *Earthly hand* is a win on the dealer's first discard, as the plan says (another common reading is a non-dealer's
+    win on their first own draw). Each is one line to change.
+  - *Phone in phase 1:* a tap picks a tile (the quiet `select`, discarded if the turn time runs out), a second tap or
+    *Discard* discards it; *Sort* sends the hand's order (the quiet `arrange`). Dragging, pushing a tile off the phone
+    and pulling on the board are phase 2, so the setting's label is *Tap a tile once to discard it* until then.
+  - *The tiles:* the *Clear* design drawn by `assets/tiles.js` (dots and bamboo by script, an index on every face); the
+    characters are outlines of Noto Serif TC Bold, the Google Fonts form of Noto Serif CJK TC (SIL OFL 1.1, the
+    licence in `assets/OFL.txt`), made by `scripts/mahjong-glyphs.py` from a subset of the font (not in the
+    repository). The rules' pictures are drawn from the same code (`scripts/mahjong-art.ts`, checked by a test).
+  - *AI players:* Easy keeps the hand as close to ready as it can (shanten), claims what brings it closer and slips now
+    and then; Normal also counts the useful tiles still unseen from its view, keeps valuable honours and a suit it
+    collects, and claims a set only when it brings the hand closer and the hand can reach the faan needed.
+  *Simulations* (`npm run sim:mahjong`, One round of the winds, faan to win 1): Normal against Easy in 400 games
+  (every level in every seat) took 33.4 % of first places against 16.6 % (an even share 25 %) and won 30.3 % of
+  hands against 18.9 %; 5.6 hands a game, 1.8 % draws, about 46 discards a hand, winning hands of 2.1 faan on
+  average; all games ended and replayed exactly. With 3 faan to win the AI players seldom get there (82 % of hands
+  are draws, so the dealer keeps the deal and games run into the 16-hand cap): aiming for value is phase 4's Hard
+  level. 100 solitaire deals a layout were cleared by following the hints.

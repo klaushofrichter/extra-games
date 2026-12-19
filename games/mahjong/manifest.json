@@ -1,0 +1,117 @@
+{
+  "id": "mahjong",
+  "name": "Mahjong",
+  "version": "2026.12.19.1",
+  "sdk": "^0.1",
+  "description": "Two games with one set of tiles. Alone: Mahjong solitaire on the board, matching free pairs until the layout is cleared; every deal can be solved. Four players: the classic Hong Kong game, your tiles on your phone, claims in a fair window after every discard, AI players welcome.",
+  "players": [1, 4],
+  "turnModel": "simultaneous",
+  "seatLayouts": [1, 4],
+  "edges": ["north", "south", "east", "west"],
+  "dynamicPlayers": false,
+  "saveGame": false,
+  "facing": "any",
+  "test": true,
+  "settings": [
+    {
+      "key": "rules",
+      "type": "enum",
+      "values": ["hk"],
+      "default": "hk",
+      "label": "Rules",
+      "labels": { "hk": "Hong Kong" },
+      "hints": { "hk": "Hong Kong Old Style with flowers and seasons: four sets and a pair, faan for the hand's patterns, simple payments." }
+    },
+    {
+      "key": "length",
+      "type": "enum",
+      "values": ["east", "hand", "two", "full"],
+      "default": "east",
+      "label": "Game length",
+      "labels": { "east": "One round of the winds (at least 4 hands)", "hand": "One hand", "two": "Two winds (East and South)", "full": "Full game (four winds)" }
+    },
+    {
+      "key": "minFaan",
+      "type": "enum",
+      "values": ["1", "0", "3"],
+      "default": "1",
+      "label": "Faan needed to win",
+      "labels": { "0": "0 (any complete hand)", "1": "1", "3": "3 (the usual Hong Kong minimum)" }
+    },
+    {
+      "key": "limit",
+      "type": "enum",
+      "values": ["10", "8", "13"],
+      "default": "10",
+      "label": "Limit (faan)",
+      "labels": { "8": "8 faan", "10": "10 faan", "13": "13 faan" }
+    },
+    {
+      "key": "payment",
+      "type": "enum",
+      "values": ["shared", "discarder"],
+      "default": "shared",
+      "label": "Who pays",
+      "labels": { "shared": "Shared (the discarder pays double)", "discarder": "The discarder pays all" }
+    },
+    {
+      "key": "claimSeconds",
+      "type": "enum",
+      "values": ["5", "3", "8", "12", "20"],
+      "default": "5",
+      "label": "Time to claim a discard",
+      "labels": { "3": "3 seconds", "5": "5 seconds", "8": "8 seconds", "12": "12 seconds", "20": "20 seconds" }
+    },
+    {
+      "key": "turnSeconds",
+      "type": "enum",
+      "values": ["0", "15", "30", "60"],
+      "default": "0",
+      "label": "Time per turn",
+      "labels": { "0": "No limit", "15": "15 seconds", "30": "30 seconds", "60": "60 seconds" }
+    },
+    { "key": "autoDraw", "type": "bool", "default": false, "label": "Draw automatically when your turn comes" },
+    { "key": "showWaits", "type": "bool", "default": true, "label": "Show the tiles you are waiting for" },
+    { "key": "tapToDiscard", "type": "bool", "default": false, "label": "Tap a tile once to discard it" },
+    {
+      "key": "layout",
+      "type": "enum",
+      "values": ["turtle", "pyramid", "fortress", "pagoda"],
+      "default": "turtle",
+      "label": "Solo: layout",
+      "labels": { "turtle": "Turtle", "pyramid": "Pyramid", "fortress": "Fortress", "pagoda": "Little pagoda" },
+      "hints": {
+        "turtle": "The classic: 144 tiles in five layers, with a tile on top and three at the ends.",
+        "pyramid": "138 tiles rising in five steps to a ridge.",
+        "fortress": "132 tiles in a long, low wall with a tower: long rows to open.",
+        "pagoda": "A short game: 72 tiles in four storeys."
+      }
+    },
+    { "key": "seed", "type": "int", "min": 0, "max": 999999, "default": 0, "random": true, "label": "Deal number (the same number deals the same tiles)" }
+  ],
+  "ai": {
+    "supported": true,
+    "options": [
+      {
+        "key": "level",
+        "type": "enum",
+        "values": ["easy", "normal"],
+        "default": "normal",
+        "label": "Level",
+        "labels": { "easy": "Easy", "normal": "Normal" },
+        "hints": {
+          "easy": "Brings its hand closer to a win, claims what helps, and misses a chance now and then.",
+          "normal": "Counts the tiles still unseen and aims for a hand worth enough faan."
+        }
+      }
+    ],
+    "hostConfig": []
+  },
+  "simulation": { "supported": true, "headless": true },
+  "viewer": { "columns": [] },
+  "lobbyButton": "top-right",
+  "boardIntents": ["remove", "undo", "reset", "hint", "giveUp", "deal", "draw", "claim"],
+  "quietIntents": ["arrange", "select"],
+  "skipTimers": ["hand"],
+  "permissions": []
+}
