@@ -328,7 +328,11 @@ export function mount(root, ctx) {
     const cards = view.port
       .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starName(m, c.from))} → ${esc(starName(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : "")) // an empty place shows nothing (Klaus, E-144)
       .join("");
-    const deck = `<p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span></p>`, gauge = gaugeHTML();
+    // Coverage (Klaus, E-160): the share of the map's stars that a claimed lane touches, whoever owns it, in whole per cent.
+    const touched = new Set();
+    view.owner.forEach((o, id) => o >= 0 && id < m.lanes.length && (touched.add(m.lanes[id][0]), touched.add(m.lanes[id][1])));
+    const coverage = Math.round((100 * touched.size) / m.stars.length);
+    const deck = `<p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span><span>Coverage ${coverage}%</span></p>`, gauge = gaugeHTML();
     // With a timer, the gauge and the numbers lead the passengers, in line with them (Klaus, E-141).
     panelBox($(".ne-right"), wide, gauge
       ? `<h2>Spaceport</h2><div class="ne-cards"><div class="ne-timertile">${gauge}${deck}</div>${cards}</div>`

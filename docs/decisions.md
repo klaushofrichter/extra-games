@@ -3652,3 +3652,22 @@ Records are history: an older record is not edited when a newer one changes it. 
     clearly more often (Pocket Cluster at 4, Donut Ring at 6, Pinwheel Spiral at 6 and 8, the best two to three times
     as often as the weakest), while the three newer maps are even. New version of Nebula Express.
   - *The website:* games-service's news entry about the study says the same about the homes (Klaus: keep it).
+- **E-159 · 2026-12-19 · Klaus** — **Nebula Express: the second three maps look irregular, and the launch sound ends
+  before its "yeah".** Klaus: the new maps "have a symmetrical look"; they should look as if they were not symmetric,
+  "without changing the connections, and still having the stars not too close to each other". He chose one of four
+  versions per map (Twin Moons 7, Nebula Heart 19, Star Wheel 19, made by a search in a scratch script).
+  - *The maps* (`scripts/nebula-maps.ts`, `moved()`): the same stars, names, kinds, clusters, lanes and their lengths,
+    homes and sights; only the positions changed, each star by up to 80 px. The generator checks what the search kept:
+    every lane drawn at a distance that fits its length (1: under 125 px, 2: 125 to 185, 3: longer), no lanes crossing,
+    no star within 40 px of another star's lane, no two stars nearer than on the map before, every star fitting the
+    board in every layout (nebula-room.ts). A cluster's cloud moves with its stars (their mean shift). The rules and
+    the AI read only the lanes, so games play as before. The galaxies stay where they are: they are painted into the
+    maps' sky pictures, and the stars moved at most about 55 px from their middles.
+  - *The launch sound* (Klaus, from a recording on the table): `launch.mp3` ended in a rising, voice-like glide that
+    on short flights sounded right after a passenger's "whee-ding", like a dark "yeah" or "arr". It keeps its hiss and
+    fades out by 1.25 s, cut at 1.3 s (it was 2 s). New version of Nebula Express.
+- **E-160 · 2026-12-19 · Klaus** — **Nebula Express: the Spaceport shows the map's coverage.** Klaus: beside the
+  passengers and the free lanes, "coverage", the percentage of stars that are reachable, in whole per cent. Read as:
+  the share of the map's stars that at least one claimed lane touches, whoever owns it (a third line in the
+  Spaceport's numbers, "Coverage 42%"; 0% before the first lane). Drawn by the board from the view (`view.owner`), no
+  rule change.
