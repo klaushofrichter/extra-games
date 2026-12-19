@@ -3567,3 +3567,31 @@ Records are history: an older record is not edited when a newer one changes it. 
   ran out of it ("Send back", "✓ Sending back" clipped). It now spans the card like Take this one, and turns green
   when on. A passenger's trip window, opened from that list, has a "Send this back" button, as the Fly list's has
   "Fly this one"; it toggles the same choice.
+- **E-155 · 2026-12-19 · Klaus** — **Nebula Express: the first three maps stretched into the room the plates freed.**
+  Klaus: "review the 'old maps' and stretch them so that they use the available space due to the reduced margin of the
+  player boxes. Do not change the map layout or connections, this is just for larger maps. Make sure it reflects on the
+  phone maps as well." *Implementation (Claude):*
+  - *Stretched, not rebuilt:* `scripts/nebula-maps.ts` builds Pocket Cluster, Donut Ring and Pinwheel Spiral as before
+    (the same seeded stars, names, kinds, clusters, lanes with their lengths 1/2/3, homes and sights), then scales every
+    coordinate and size about the board's middle (`stretch`): stars, clusters' centres and sizes, the Ring's Big Donut
+    and the Spiral's core. A uniform scale keeps the picture's shape, keeps lanes from crossing, stars off lanes and
+    lanes clear of the Donut. **Pocket Cluster × 1.37, moved 48 px up** (its stars sat low; centred, it gains 1.37
+    against 1.23 about the middle), **Donut Ring × 1.19, Pinwheel Spiral × 1.18**: as large as the room allows, every
+    star with its name keeping 6 px (and 2 px to spare) from every plate, panel and platform button in every seat layout
+    (`scripts/nebula-room.ts`; a wider than high stretch gained the Ring and the Spiral nothing). They now reach x
+    390–1541, y 160–919, like the second three (E-153).
+  - *Only coordinates change:* maps.js differs from before in x, y, sizes and the Donut's and core's radii only, and a
+    `sky` for the board (a check with the coordinates taken out finds the same maps; lanes still cross nowhere and pass
+    no star); the rules and AI players never read coordinates, so games play exactly as before (the simulations give the
+    same games).
+  - *Pictures and phone:* the Star map's pictures of the first three show the same wider part of the board as the second
+    three's. The phone's map already grew to hold every star (E-153); its box now also holds the names at the map's
+    edges (`fullBox`, about 11 px a letter, upright in every turn), which the detail shows: stretched, a long name at
+    the edge (Betelgeuse on the Spiral, turned) would have been cut off by an estimated 35 px (on the new maps by up to
+    18). On the board, each map's sky picture (its clouds, the Ring's swirl round the Donut, the Spiral's galaxy, the
+    Pocket's moon) is stretched and moved with it (maps.js `sky`), so the clouds stay under the clusters as before.
+  - *Checks:* a board layout test that the three reach past their old area on every side; the maps' browser check now
+    plays Pocket Cluster at 3, the Ring at 6 and the Spiral at 8 players (as the new maps), checks that the phone's
+    Build map holds every star and zooms into its detail, with screenshots.
+  - *On the way:* the Star map's details said 25 stars · 52 lanes for Twin Moons and 41 · 91 for Star Wheel; they now
+    count what maps.js has (26 · 53, 49 · 92), and a test keeps every map's detail in step with its stars and lanes.

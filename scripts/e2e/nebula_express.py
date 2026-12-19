@@ -849,7 +849,15 @@ def main():
             k.locator(".ned-sheet .ned-close").click()
             box = backs.first.locator(".ned-sendback").bounding_box()
             assert box and box["width"] > backs.first.bounding_box()["width"] * 0.8, "Send back spans the card (E-154)"
-            backs.first.scroll_into_view_if_needed()
+            # The phone may draw its screen again meanwhile (a new view): scroll to the card as it is then.
+            for attempt in range(3):
+                try:
+                    backs.first.scroll_into_view_if_needed(timeout=3000)
+                    break
+                except Exception:
+                    if attempt == 2:
+                        raise
+                    time.sleep(0.3)
             keep(k, "phone-send-back")
             keep(k, "r8-send-back")
             # E-144: sending back alone is a Recruit too: without the Spaceport passenger taken, Lock in still lights.
