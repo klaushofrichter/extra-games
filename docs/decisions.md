@@ -3643,3 +3643,12 @@ Records are history: an older record is not edited when a newer one changes it. 
     text is with him), and whether the first three maps' uneven seats at the sizes *Suited to the players* does not
     draw (Pocket Cluster at 4, Pinwheel Spiral at 6) or does (Donut Ring at 6, Pinwheel Spiral at 8) call for a change.
     No game folder changed; no new version.
+- **E-158 · 2026-12-19 · Klaus** — **Nebula Express: the game stays as it is; the rules for players say what the
+  levels and characters do, and that not every home is as good.** Klaus, on E-157's results: "we don't change the game.
+  It is what it is", and "let's be transparent". No retuning, no map change, *Suited to the players* unchanged.
+  - *The rules for players* (`how-to-play.md`, AI players): the level is how well it plays, with the level-against-level
+    shares in round numbers; the character is a style, with a table of the strongest and weakest character per level
+    and what events and modules off do (as E-119 for Copper Pipes); and that on the three older maps some homes win
+    clearly more often (Pocket Cluster at 4, Donut Ring at 6, Pinwheel Spiral at 6 and 8, the best two to three times
+    as often as the weakest), while the three newer maps are even. New version of Nebula Express.
+  - *The website:* games-service's news entry about the study says the same about the homes (Klaus: keep it).
