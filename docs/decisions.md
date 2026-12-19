@@ -3515,6 +3515,13 @@ Records are history: an older record is not edited when a newer one changes it. 
   "Arcturus – Kochab": when one end of a lane is a star the company already serves and the other only a star that a lane
   picked this round reaches, the served star comes first. This changes the names and the list's order only, not the
   game. (E-149 still applies: the list is sorted by these names.)
+- **E-151 · 2026-12-18 · Klaus** — **Copper Pipes: a tap on the fitting on the phone's map turns it.** Klaus: the picked
+  fitting turns with a tap on the tray below the map, and he wants the same tap on the fitting where the close-up map
+  shows it (on the cell your front faces). Now a tap on the held fitting, or its cell, turns it a sixth at once, as the
+  tray does. The close-up is centred on that cell, so a double tap there must still show the whole board (E-103): a
+  quick second tap on it takes the first tap's turn back and switches the view. The route, trails and front marks drawn
+  over the cell let a tap through to it. The browser check taps it twice, apart, and checks both turns; its double-tap
+  check in the middle of the close-up still switches to the whole board.
 - **E-152 · 2026-12-18 · Klaus** — **Nebula Express: a cheerful "whee-ding" when a passenger arrives.** Klaus heard the
   arrival chorus (E-129's "aah") as a "yeah" and asked for something more cheerful. He chose, from three synthesised
   candidates (a twinkle arpeggio, a ta-da, a whee-ding), the whee-ding: a short rising slide-whistle (C5 to G6 in 0.32 s)

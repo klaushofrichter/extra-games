@@ -1,6 +1,6 @@
 // Copper Pipes phone (E-088, E-089, E-090, E-091): the board around your front, turned the way you sit at the table, and your
 // three fittings on a brass tray (seen by nobody else). Tap a fitting to pick it; tap it again, swipe across it, or
-// use the arrows to turn it: it turns visibly, a sixth at a time, and the preview follows. The map shows the fitting
+// use the arrows to turn it, or tap it where it is shown on the map (E-151): it turns visibly, a sixth at a time, and the preview follows. The map shows the fitting
 // on the cell your front faces, where your steam would go and how it would end, and what it does to other fronts
 // there. One finger or two move the map (no zoom); a double tap switches to the whole board, and a tap there (or a
 // double tap) back to the close-up around your front, which it centres again (E-094, E-103, E-109). Place puts the fitting on the board. Panning stays on
@@ -282,7 +282,9 @@ export function mount(root, ctx) {
     if (e.target.closest(".cpd-map") && (e.pointerType !== "mouse" || e.button === 0)) {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { map.setPointerCapture?.(e.pointerId); } catch {}
-      if (touches.size === 1) gesture = { x: e.clientX, y: e.clientY, moved: false, fingers: 1 };
+      // A tap on the fitting you hold, on its cell in the close-up, turns it (Klaus, E-151), as a tap on the tray does.
+      const held = !whole && picked !== null && !!root.querySelector(".cpd-held") && !!e.target.closest(".cpd-held, .cpd-cell.target");
+      if (touches.size === 1) gesture = { x: e.clientX, y: e.clientY, moved: false, fingers: 1, held };
       else if (gesture) gesture.fingers = Math.max(gesture.fingers, touches.size);
       pan = gesture?.moved || touches.size > 1 ? { at: middle(), from: frame() } : null;
     }
@@ -320,6 +322,17 @@ export function mount(root, ctx) {
     if (!tap) return void (lastTap = null);
     const now = performance.now();
     const near = (p) => p && now - p.t <= DOUBLE_TAP_MS && Math.hypot(at.x - p.x, at.y - p.y) <= DOUBLE_TAP_PX;
+    // On the held fitting a tap turns it at once; a quick second tap there takes that turn back and switches the view,
+    // so a double tap means the whole board everywhere (E-103, E-151).
+    if (at.held) {
+      if (near(lastTap) && lastTap.held) {
+        lastTap = null;
+        turnPicked(-1);
+        return void tapMap();
+      }
+      turnPicked(1);
+      return void (lastTap = { t: now, x: at.x, y: at.y, held: true });
+    }
     // The second tap of a double tap whose first tap already brought the close-up back: nothing more.
     if (near(swallow)) return void ((swallow = null), (lastTap = null));
     swallow = null;

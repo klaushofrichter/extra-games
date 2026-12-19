@@ -47,6 +47,8 @@
 .cpd-route.other { stroke: var(--c); stroke-width: 5; opacity: .85; }
 @keyframes cpd-flow { to { stroke-dashoffset: -18; } }
 .cpd-front { fill: var(--c); stroke: #fff; stroke-width: 2; }
+/* Routes, trails and front marks are for the eye only: a tap goes through them to the fitting or cell below (E-151). */
+.cpd-trail, .cpd-partner, .cpd-route, .cpd-route-end, .cpd-front { pointer-events: none; }
 .cpd-front.me { stroke-width: 3.5; }
 .cpd .cp-plate { fill: #6e5330; stroke: #2c1d0d; stroke-width: 2; }
 .cpd .cp-pipe-under { fill: none; stroke: #1c1108; stroke-linecap: round; }
