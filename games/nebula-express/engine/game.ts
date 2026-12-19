@@ -461,12 +461,15 @@ function startRound(s0: State, ctx: Ctx, first = false): State {
 }
 
 export const dispatchOrder = (s: State) => s.order.map((_, i) => s.order[(s.beacon + i) % s.order.length]);
-export const capacityOf = (s: State, c: Company) => RULES.cabins + (c.modules.includes("cabin") ? 1 : 0) + (s.event.kind === "rush" ? 1 : 0);
-export const handLimitOf = (c: Company) => (c.modules.includes("office") ? RULES.officeLimit : RULES.handLimit);
-export const recruitTakeOf = (s: State, c: Company) => RULES.recruitTake + (c.modules.includes("office") ? 1 : 0) + (s.event.kind === "boom" ? 1 : 0);
-export const buildMaxOf = (c: Company) => (c.modules.includes("drone") ? RULES.droneBuild : RULES.build);
-export const moduleCostOf = (s: State, m: string) => Math.max(1, MODULES[m].cost - (s.event.kind === "sale" ? 1 : 0));
-export function laneCostOf(s: State, c: Company, id: number) {
+// Each reads only the event, the map and the company's modules, so the AI can ask them of its own view (ai/agent.ts).
+type EventOf = Pick<State, "event">;
+type ModulesOf = Pick<Company, "modules">;
+export const capacityOf = (s: EventOf, c: ModulesOf) => RULES.cabins + (c.modules.includes("cabin") ? 1 : 0) + (s.event.kind === "rush" ? 1 : 0);
+export const handLimitOf = (c: ModulesOf) => (c.modules.includes("office") ? RULES.officeLimit : RULES.handLimit);
+export const recruitTakeOf = (s: EventOf, c: ModulesOf) => RULES.recruitTake + (c.modules.includes("office") ? 1 : 0) + (s.event.kind === "boom" ? 1 : 0);
+export const buildMaxOf = (c: ModulesOf) => (c.modules.includes("drone") ? RULES.droneBuild : RULES.build);
+export const moduleCostOf = (s: EventOf, m: string) => Math.max(1, MODULES[m].cost - (s.event.kind === "sale" ? 1 : 0));
+export function laneCostOf(s: Pick<State, "event" | "map">, c: ModulesOf, id: number) {
   const g = graphOf(s.map);
   const nebula = s.event.kind === "nebula" && g.laneCluster[id] === s.event.cluster && !c.modules.includes("shield");
   return g.lanes[id][2] + (nebula ? 1 : 0);

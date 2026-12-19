@@ -122,7 +122,14 @@ export const MODULE_INFO = {
 
 export const starName = (m, i) => m.stars[i]?.n ?? "?";
 export const clusterOf = (m, i) => m.clusters[m.stars[i]?.k]?.name ?? "";
-export const starLabel = (m, i) => starName(m, i);
+/** A lane by its two stars, "Deneb–Rigel"; `esc` escapes the names for HTML. */
+export const laneName = (m, id, esc) => `${esc(m.stars[m.lanes[id][0]].n)}–${esc(m.stars[m.lanes[id][1]].n)}`;
+/** The lanes a company owns. */
+export const lanesOf = (view, seat) => view.owner.flatMap((o, id) => (o === seat ? [id] : []));
+/** A player's name: the table's, else the company's. */
+export const playerName = (info, view, seat) => info?.players?.find((p) => p.seat === seat)?.name ?? view?.companies.find((c) => c.seat === seat)?.name ?? "";
+/** A file in the game's assets folder. */
+export const assetUrl = (ctx, p) => ctx.assetUrl?.(p) ?? `/games/nebula-express/assets/${p}`;
 
 /** The stars an event mentions (to highlight them). */
 export function eventStars(m, ev) {
@@ -149,30 +156,30 @@ export function describeEvent(m, ev) {
   switch (ev?.kind) {
     case "comet": {
       const [a, b] = m.lanes[ev.lane];
-      return { title: "Comet!", text: `The lane ${s(a)}–${s(b)} is closed.`, stars: [a, b] };
+      return { title: "Comet!", text: `The lane ${s(a)}–${s(b)} is closed.` };
     }
     case "nebula":
-      return { title: "Nebula", text: `${m.clusters[ev.cluster].name}: lanes cost 1¢ more, tolls double.`, stars: [] };
+      return { title: "Nebula", text: `${m.clusters[ev.cluster].name}: lanes cost 1¢ more, tolls double.` };
     case "festival":
-      return { title: `Festival at ${s(ev.star)}`, text: `Fares to or from ${s(ev.star)} (${clusterOf(m, ev.star)}) double.`, stars: [ev.star] };
+      return { title: `Festival at ${s(ev.star)}`, text: `Fares to or from ${s(ev.star)} (${clusterOf(m, ev.star)}) double.` };
     case "boom":
-      return { title: "Tourist boom", text: "Recruit takes one more passenger.", stars: [] };
+      return { title: "Tourist boom", text: "Recruit takes one more passenger." };
     case "subsidy":
-      return { title: "Subsidy day", text: "Every company gets 2¢.", stars: [] };
+      return { title: "Subsidy day", text: "Every company gets 2¢." };
     case "holiday":
-      return { title: "Toll holiday", text: "No tolls are paid.", stars: [] };
+      return { title: "Toll holiday", text: "No tolls are paid." };
     case "sale":
-      return { title: "Shipyard sale", text: "Modules cost 1¢ less.", stars: [] };
+      return { title: "Shipyard sale", text: "Modules cost 1¢ less." };
     case "wormhole":
-      return { title: "Wormhole", text: `${s(ev.a)} and ${s(ev.b)} are joined for a round: free to fly.`, stars: [ev.a, ev.b] };
+      return { title: "Wormhole", text: `${s(ev.a)} and ${s(ev.b)} are joined for a round: free to fly.` };
     case "flare":
-      return { title: "Solar flare", text: "No route may pass through a Sun star.", stars: [] };
+      return { title: "Solar flare", text: "No route may pass through a Sun star." };
     case "lucky":
-      return { title: "Lucky stars", text: "The company with the fewest Smiles gets 2¢.", stars: [] };
+      return { title: "Lucky stars", text: "The company with the fewest Smiles gets 2¢." };
     case "rush":
-      return { title: "Rush hour", text: "Fly carries one more cabin.", stars: [] };
+      return { title: "Rush hour", text: "Fly carries one more cabin." };
     default:
-      return { title: "Calm skies", text: "Nothing special.", stars: [] };
+      return { title: "Calm skies", text: "Nothing special." };
   }
 }
 
@@ -254,7 +261,7 @@ export function drawSteps(draw, order) {
  */
 export function logEntries(view, lg, m, nameOf, esc, face) {
   const out = [];
-  const lane = (id) => `${esc(m.stars[m.lanes[id][0]].n)}–${esc(m.stars[m.lanes[id][1]].n)}`;
+  const lane = (id) => laneName(m, id, esc);
   if (lg.event.kind !== "calm") out.push({ seat: null, text: esc(describeEvent(m, lg.event).title) });
   for (const st of lg.steps) {
     const line = (text, trip) => out.push({ seat: st.seat, text, ...(trip ? { trip } : {}) });

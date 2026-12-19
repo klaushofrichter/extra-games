@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { join } from "node:path";
 import { CHARACTER_NAMES, LEVEL_NAMES } from "../games/nebula-express/ai/agent.ts";
-import { allOrders, wilson, type GameFacts, type SimResult } from "./nebula-sim.ts";
+import { allOrders, arg, wilson, type GameFacts, type SimResult } from "./nebula-sim.ts";
 
 interface Job {
   key: string;
@@ -31,10 +31,6 @@ interface Job {
   meta: Record<string, string>;
 }
 
-function arg(args: string[], k: string) {
-  const i = args.indexOf(k);
-  return i >= 0 ? args[i + 1] : undefined;
-}
 const variantArgs = (v: string) => {
   if (v === "default") return [];
   const [k, val] = v.split(":");

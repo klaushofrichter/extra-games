@@ -151,10 +151,6 @@ export interface Ev {
 }
 /** The event deck (before Calm skies fill it): each kind once or twice. */
 export const EVENT_BAG: EventKind[] = ["comet", "comet", "nebula", "nebula", "festival", "festival", "boom", "subsidy", "holiday", "sale", "wormhole", "flare", "lucky", "rush", "calm", "calm", "calm"];
-export const EVENT_TITLE: Record<EventKind, string> = {
-  calm: "Calm skies", comet: "Comet!", nebula: "Nebula", festival: "Festival", boom: "Tourist boom", subsidy: "Subsidy day",
-  holiday: "Toll holiday", sale: "Shipyard sale", wormhole: "Wormhole", flare: "Solar flare", lucky: "Lucky stars", rush: "Rush hour",
-};
 
 // ---------- the map's graph ----------
 

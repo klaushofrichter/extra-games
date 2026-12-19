@@ -2,8 +2,8 @@
 // Spaceport, the events, their own passengers): never another hand, never another company's order before the reveal.
 // One evaluator for everyone: every legal order is valued as the Smiles it is worth, by features weighted per
 // character (ai/characters.ts); the levels differ in what they compute. Randomness only from the AI's own stream.
-import { bestRoutes, graphOf, judgeTrip, MODULE_IDS, MODULES, MAX_MODULES, RULES, SPECIES, wormId, type Card, type FlyCtx, type Graph } from "../engine/core.ts";
-import type { Order, PlayerView, SeatView } from "../engine/game.ts";
+import { bestRoutes, graphOf, judgeTrip, MODULE_IDS, MAX_MODULES, RULES, servedBy, SPECIES, wormId, type Card, type FlyCtx, type Graph } from "../engine/core.ts";
+import { buildMaxOf, capacityOf, handLimitOf, laneCostOf, moduleCostOf, recruitTakeOf, type Order, type PlayerView, type SeatView } from "../engine/game.ts";
 import { base, CHARACTERS, LEVELS, type Level, type Weights } from "./characters.ts";
 
 export { CHARACTERS, LEVELS };
@@ -39,13 +39,6 @@ const me = (v: PlayerView, seat: number) => v.companies.find((c) => c.seat === s
 /** The ¢'s worth in Smiles now: 1/3 at the end, more while lanes and modules can still be bought. */
 function lambdaOf(_left: number, w: Weights) {
   return (1 / RULES.convert) * w.credit;
-}
-
-function servedSet(g: Graph, owner: number[], seat: number, home: number) {
-  const s = new Array(g.n).fill(false);
-  s[home] = true;
-  owner.forEach((o, id) => o === seat && (s[g.lanes[id][0]] = s[g.lanes[id][1]] = true));
-  return s;
 }
 
 /** Cost (¢-ish) and lanes to build to bring the network to each star: own lanes are free, free lanes cost their
@@ -101,7 +94,7 @@ function gapOf(x: Ctx, owner: number[], conn: { cost: number[]; lanes: number[] 
 /** The network's reach with this ownership (connection), worked out once per ownership array in a decision. */
 function reachOf(x: Ctx, owner: number[]) {
   let m = x.memo.get(owner);
-  if (!m) x.memo.set(owner, (m = { conn: connection(x, owner, servedSet(x.g, owner, x.seat, me(x.v, x.seat).home)), gaps: new Map() }));
+  if (!m) x.memo.set(owner, (m = { conn: connection(x, owner, servedBy(x.g, owner, x.seat, me(x.v, x.seat).home)), gaps: new Map() }));
   return m;
 }
 /** gapOf for a passenger with this ownership, worked out once per passenger and ownership in a decision. */
@@ -231,21 +224,26 @@ function buildCands(x: Ctx, hand: Card[]): Cand[] {
     if (r === undefined) risks.set(id, (r = riskOf(id)));
     return r;
   };
+  // Companies before this one in the dispatch order may claim a lane next to their network first: each one's network
+  // and the free lanes next to it, worked out once.
+  let rivals: { sv: boolean[]; near: number }[] | undefined;
   const riskOf = (id: number) => {
     if (!x.lv.clash) return 0;
-    // Companies before this one in the dispatch order, next to this lane, may claim it first.
-    const mine = v.dispatch.indexOf(x.seat);
-    let p = 0;
-    for (const c of v.companies) {
-      if (c.seat === x.seat || v.dispatch.indexOf(c.seat) > mine || c.locked === undefined) continue;
-      const sv = servedSet(g, v.owner, c.seat, c.home);
-      const [a, b] = g.lanes[id];
-      if (!sv[a] && !sv[b]) continue;
-      const near = g.lanes.filter(([p1, p2], j) => v.owner[j] < 0 && (sv[p1] || sv[p2])).length;
-      p += Math.min(0.6, 1.6 / Math.max(1, near));
+    if (!rivals) {
+      const mine = v.dispatch.indexOf(x.seat);
+      rivals = v.companies
+        .filter((c) => !(c.seat === x.seat || v.dispatch.indexOf(c.seat) > mine || c.locked === undefined))
+        .map((c) => {
+          const sv = servedBy(g, v.owner, c.seat, c.home);
+          return { sv, near: g.lanes.filter(([p1, p2], j) => v.owner[j] < 0 && (sv[p1] || sv[p2])).length };
+        });
     }
+    const [a, b] = g.lanes[id];
+    let p = 0;
+    for (const { sv, near } of rivals) if (sv[a] || sv[b]) p += Math.min(0.6, 1.6 / Math.max(1, near));
     return Math.min(0.9, p);
   };
+  const crudeNow = x.lv.planning === "ready" ? crude(x, hand, v.owner) : 0;
   const evalSet = (ids: number[]) => {
     const owner = [...v.owner];
     let cost = 0;
@@ -254,8 +252,8 @@ function buildCands(x: Ctx, hand: Card[]): Cand[] {
       cost += costOf.get(id)!;
     }
     if (cost > x.credits) return null;
-    const after = x.lv.planning === "ready" ? crude(x, hand, owner) - crude(x, hand, v.owner) : potential(x, hand, owner, x.credits - cost) - base;
-    const sv = servedSet(g, owner, x.seat, home);
+    const after = x.lv.planning === "ready" ? crude(x, hand, owner) - crudeNow : potential(x, hand, owner, x.credits - cost) - base;
+    const sv = servedBy(g, owner, x.seat, home);
     const clusters = new Set(sv.flatMap((on, i) => (on ? [g.map.stars[i].k] : [])));
     const newStars = sv.filter(Boolean).length - servedNow.filter(Boolean).length;
     const reach = x.lv.hub ? ((clusters.size - clustersNow.size) * RULES.grand * (x.left > 0 ? 1 : 1) + newStars * 0.25) * x.w.reach : 0;
@@ -285,10 +283,9 @@ function buildCands(x: Ctx, hand: Card[]): Cand[] {
   if (top.length) {
     const first = top[0].ids[0];
     const [a, b] = g.lanes[first];
-    for (const [id, o] of [...g.adj[a], ...g.adj[b]]) {
-      void o;
+    for (const [id] of [...g.adj[a], ...g.adj[b]]) {
       if (id === first || v.owner[id] >= 0 || lanes.some((l) => l.id === id)) continue;
-      const cost = (v.event.kind === "nebula" && g.laneCluster[id] === v.event.cluster && !x.modules.includes("shield") ? 1 : 0) + g.lanes[id][2];
+      const cost = laneCostOf(v, x, id);
       if (v.event.kind === "comet" && v.event.lane === id && !x.modules.includes("shield")) continue;
       const ids = [first, id];
       const owner = [...v.owner];
@@ -419,7 +416,7 @@ function candidates(v: PlayerView, seat: number, w: Weights, lv: Level): Cand[] 
   const g = graphOf(v.map);
   const c = me(v, seat);
   const left = v.rounds - v.round;
-  const x: Ctx = { v, g, seat, w, lv, left, credits: c.credits, modules: c.modules, lambda: lambdaOf(left, w), players: v.companies.length, served: servedSet(g, v.owner, seat, c.home), memo: new WeakMap() };
+  const x: Ctx = { v, g, seat, w, lv, left, credits: c.credits, modules: c.modules, lambda: lambdaOf(left, w), players: v.companies.length, served: servedBy(g, v.owner, seat, c.home), memo: new WeakMap() };
   const hand: Card[] = v.hand;
   const cands = [...flyCands(x, hand), ...buildCands(x, hand), ...recruitCands(x, hand), ...refitCands(x)];
   // Value of each order against doing nothing useful: Fly realises Smiles; the rest change the potential.
@@ -439,7 +436,7 @@ export function imagine(v: PlayerView, seat: number, order: Order): PlayerView |
   const n: PlayerView = { ...v, companies: v.companies.map((cc) => (cc.seat === seat ? { ...cc } : cc)), hand: [...v.hand], owner: [...v.owner] };
   const g = graphOf(v.map);
   const c = me(n, seat);
-  const fc: FlyCtx = { g, owner: v.owner, seat, served: servedSet(g, v.owner, seat, c.home), ev: v.event, modules: c.modules, toll: v.toll };
+  const fc: FlyCtx = { g, owner: v.owner, seat, served: servedBy(g, v.owner, seat, c.home), ev: v.event, modules: c.modules, toll: v.toll };
   if (order.kind === "fly") {
     for (const t of order.trips) {
       const card = v.hand.find((h) => h.id === t.card)!;
@@ -468,16 +465,16 @@ export function imagine(v: PlayerView, seat: number, order: Order): PlayerView |
   n.round += 1;
   n.event = v.next;
   n.next = { kind: "calm" };
-  const served = servedSet(g, n.owner, seat, c.home);
+  const served = servedBy(g, n.owner, seat, c.home);
   const fc2: FlyCtx = { g, owner: n.owner, seat, served, ev: n.event, modules: c.modules, toll: v.toll };
   n.hand = n.hand.map((h) => ({ ...h, routes: bestRoutes(fc2, h) }));
   const comet = n.event.kind === "comet" && !c.modules.includes("shield") ? n.event.lane : -1;
-  n.buildable = g.lanes.flatMap(([a, b, len], id) => (n.owner[id] < 0 && (served[a] || served[b]) && id !== comet ? [{ id, cost: len + (n.event.kind === "nebula" && g.laneCluster[id] === n.event.cluster && !c.modules.includes("shield") ? 1 : 0) }] : []));
-  n.capacity = RULES.cabins + (c.modules.includes("cabin") ? 1 : 0) + (n.event.kind === "rush" ? 1 : 0);
-  n.handLimit = c.modules.includes("office") ? RULES.officeLimit : RULES.handLimit;
-  n.recruitTake = RULES.recruitTake + (c.modules.includes("office") ? 1 : 0) + (n.event.kind === "boom" ? 1 : 0);
-  n.buildMax = c.modules.includes("drone") ? RULES.droneBuild : RULES.build;
-  n.moduleCosts = Object.fromEntries(MODULE_IDS.map((m) => [m, Math.max(1, MODULES[m].cost - (n.event.kind === "sale" ? 1 : 0))]));
+  n.buildable = g.lanes.flatMap(([a, b], id) => (n.owner[id] < 0 && (served[a] || served[b]) && id !== comet ? [{ id, cost: laneCostOf(n, c, id) }] : []));
+  n.capacity = capacityOf(n, c);
+  n.handLimit = handLimitOf(c);
+  n.recruitTake = recruitTakeOf(n, c);
+  n.buildMax = buildMaxOf(c);
+  n.moduleCosts = Object.fromEntries(MODULE_IDS.map((m) => [m, moduleCostOf(n, m)]));
   return n;
 }
 

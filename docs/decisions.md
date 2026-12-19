@@ -3599,4 +3599,6 @@ Records are history: an older record is not edited when a newer one changes it. 
   review Klaus asked for: a passenger card flung to the board (E-129, E-133) stayed there after its passenger was
   delivered, sent back or recruited by another company, and the phone, no longer holding the card, could not take it
   back. At the end of a round the card now goes when its passenger is neither in the flinger's hand nor at the
-  Spaceport; the board puffs it away as when it is taken back.
+  Spaceport; the board puffs it away as when it is taken back. The review also found the phone's map kept room for
+  names at the whole map's size; names show only in the detail (E-143), so the room is now 8 px a letter each side
+  (deck.js fullBox), and the maps come out larger.
