@@ -3555,3 +3555,8 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Ideas not used*, recorded in docs/nebula-express-design.md for later maps: Comet Trail, Star Necklace, Twin
     Galaxies, Archipelago, and Klaus's black hole map and permanent wormholes joining the map's edges (an engine change:
     a wormhole is not a straight lane; later).
+- **E-154 · 2026-12-19 · Klaus** — **Nebula Express: Send back spans its card, and the trip window sends back too.**
+  On Recruit, the Send back button of a passenger in the send-back list sat in the mini-map's column and its label
+  ran out of it ("Send back", "✓ Sending back" clipped). It now spans the card like Take this one, and turns green
+  when on. A passenger's trip window, opened from that list, has a "Send this back" button, as the Fly list's has
+  "Fly this one"; it toggles the same choice.

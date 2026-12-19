@@ -225,6 +225,8 @@ export function mount(root, ctx) {
       const choose = mineToo
         ? n && canChoose() ? `${!picked && tooDear(h) ? `<p class="ned-status dear">${esc(tooDear(h))}</p>` : ""}<button type="button" class="ned-pickbtn ned-tripfly" data-pick="${h.id}" ${!picked && tooDear(h) ? "disabled" : ""}>${picked ? "✓ Flying this route" : "Fly this route"}${warpIcon(h.id)}</button>` : ""
         : port >= 0 && view.phase === "orders" && !view.myLocked && screen === "recruit" ? `<button type="button" class="ned-pickbtn ned-take" data-port="${port}">${taking ? "✓ Taking this one" : "Take this one"}</button>` : "";
+      // Opened from Recruit's send-back list, your own passenger can be sent back from here too (Klaus, E-154).
+      const sendBack = mineToo && view.phase === "orders" && !view.myLocked && screen === "recruit" ? `<button type="button" class="ned-pickbtn ned-sendback ned-tripback${sel.back.includes(h.id) ? " on" : ""}" data-back="${h.id}">${sel.back.includes(h.id) ? "✓ Sending this back" : "Send this back"}</button>` : "";
       el.innerHTML = `<div class="ned-card ned-sheetcard ned-tripcard"><div class="ned-row">${face(h.species, h.id)}${who(h.species, "ned-title", h.id)}<button type="button" class="ned-close" aria-label="Close">✕</button></div>
         <p class="ned-legend">${tripPair(h.from, h.to)}</p>
         <div class="ned-carousel${n > 1 ? " many" : ""}">${mapSVG({ w: 340, h: 300, from: h.from, to: h.to, lanes: route?.lanes ?? [], zkey: "sheet", trip: true })}${steps}</div>
@@ -232,7 +234,7 @@ export function mount(root, ctx) {
         <div class="ned-swipe" data-swipe="sheet">${passengerNav(h.id, "sheet")}
         ${!mineToo ? `<p class="ned-small">At the Spaceport: ${n ? "you could fly it now" : "you could not fly it yet"}.</p>` : ""}
         <p class="ned-small">${n > 1 ? "Swipe the map or tap its sides for the other routes. " : ""}Double tap the map to zoom in or out; drag it when zoomed.</p>
-        ${choose}
+        ${choose}${sendBack}
         ${view.phase !== "over" ? `<button type="button" class="ned-point" data-point="${h.from}" data-to="${h.to}"${route ? ` data-lanes="${route.lanes.join(",")}"` : ""}>Point at start and end on the board</button><p class="ned-small">Everyone sees both${route ? " and this route" : ""} in your colour.</p>` : ""}</div></div>`;
       return lockScroll();
     }
