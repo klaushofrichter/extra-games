@@ -78,3 +78,17 @@ After the last round, or at the end of the round in which the last lane is claim
 ## AI players
 
 AI players have a **character** (Tycoon: long fares; Tour guide: passengers' wishes; Toll baron: lanes others need; Explorer: many clusters; Shuttle: many short trips) and a **level** (Easy, Normal, Hard). They see only what a player in their seat sees.
+
+**The level is how well it plays.** In about 120,000 simulated games a higher level won clearly more often, on every map: with half the table Normal and half Easy, the Normal players won about 9 games in 10 (8 with two players on the Twin Moons); Hard against Easy, 9 to 10 in 10; Hard against Normal, 6 to 7 in 10.
+
+**The character is its style.** At the same level none is far ahead and none always loses: the strongest wins up to about a quarter more often than an even share, the weakest about a fifth less. At Easy and Hard the five are nearly even; at Normal the style shows most.
+
+| Level | Strongest character | Weakest character |
+| --- | --- | --- |
+| Easy | Shuttle (a little) | Toll baron (a little) |
+| Normal | Explorer, then Toll baron | Tour guide |
+| Hard | all about even | Tour guide (a little, with 2 to 4 players) |
+
+Without space events the Toll baron leads at Normal; without ship modules the Tour guide catches up and the Toll baron falls behind.
+
+**Not every home is as good.** In the same games, on Twin Moons, Nebula Heart and Star Wheel every home won about as often as the others. On the three older maps some homes won clearly more often than others: on Pocket Cluster with 4 players, Donut Ring with 6, and most of all Pinwheel Spiral with 6 or 8, where the best home won two to three times as often as the weakest. The company that goes first wins about its share, a little less with 8 players.

@@ -9,9 +9,10 @@
 //                                    [--pairs normal-hard,easy-normal,easy-hard]
 //
 // characters: per level, all five characters at one level, every four of them at 4 players (one each), two each of
-// every four at 8 players, one each at 5, and every ordered pair at 2 players; a character's win rate is over all its
-// seats. levels: one character at a time, half the table at each of two levels (Easy–Normal, Normal–Hard, Easy–Hard);
-// the higher half's share of the games won. --out keeps each job's result and skips jobs already done.
+// every four at 8 players, one each at 5, all five and each in turn twice at 6, and every ordered pair at 2 players; a
+// character's win rate is over all its seats. levels: one character at a time, half the table at each of two levels
+// (Easy–Normal, Normal–Hard, Easy–Hard); the higher half's share of the games won. --out keeps each job's result and
+// skips jobs already done.
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
@@ -66,7 +67,13 @@ function plan(args: string[]): Job[] {
         if (study === "characters")
           for (const lv of levels) {
             const pools: string[][] =
-              p === 2 ? chars.flatMap((a, i) => chars.slice(i + 1).map((b) => [a, b])) : p === 5 ? [chars] : chars.map((_, skip) => chars.filter((__, k) => k !== skip));
+              p === 2
+                ? chars.flatMap((a, i) => chars.slice(i + 1).map((b) => [a, b]))
+                : p === 5
+                  ? [chars]
+                  : p === 6
+                    ? chars.map((twice) => [...chars, twice])
+                    : chars.map((_, skip) => chars.filter((__, k) => k !== skip));
             for (const pool of pools) {
               const full = p === 8 ? [...pool, ...pool] : pool;
               const orders = allOrders(full.map((c) => `${lv}:${c}`), p).length;

@@ -45,6 +45,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-122 | E-128 | Nebula Express: the table chooses who goes first (no longer drawn), and the first company's marker moves every round (no longer staying for round 2) |
 | E-121, E-122 | E-128 | Nebula Express: the orders are carried out by kind (Fly, Recruit and Pass, Build, Refit), no longer company by company; Pass is an order; Recruit needs a pick |
 | E-128 | E-129 | Nebula Express: the first company goes first again in round 2 (E-122's rule back); the marker moves from round 3 |
+| E-122 | E-157 | Nebula Express' character comparison at 6 players seats all five characters and each in turn twice, no longer every four of them with the first two doubled (two characters were doubled in three line-ups of five, two in none) |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -3602,3 +3603,52 @@ Records are history: an older record is not edited when a newer one changes it. 
   Spaceport; the board puffs it away as when it is taken back. The review also found the phone's map kept room for
   names at the whole map's size; names show only in the detail (E-143), so the room is now 8 px a letter each side
   (deck.js fullBox), and the maps come out larger.
+
+- **E-157 · 2026-12-19 · Claude** — **Nebula Express: the AI study on the current game, as Copper Pipes' (E-118).**
+  Klaus asked for "an analysis of the levels and strategies similar to the copper pipe game analysis". The results in
+  `docs/nebula-express-ai.md` were from older versions (before E-129's passengers, E-132's Hard, E-153's maps); they are
+  replaced, with the method kept and the tuning history (E-122 to E-153) in short. No retuning, no rule change.
+  *Implementation:*
+  - *The game:* 2026.12.18.15 (the AI's decisions as in production), default settings (14 rounds, events and modules
+    on, toll 1¢); every map at the sizes it is offered for (Pocket Cluster and Twin Moons at 2 and 4 players, Donut
+    Ring and Nebula Heart at 4 and 6, Pinwheel Spiral and Star Wheel at 6 and 8), each map on its own rather than
+    *Suited to the players*' draw.
+  - *Seating:* balanced (`--orders`, E-118), each job its own seeds. `scripts/nebula-characters.ts` now seats 6
+    players as all five characters and each in turn twice; before, every four of the five with the first two doubled,
+    which doubled two characters in three line-ups of five and two in none.
+  - *Size:* 119,660 games in 3 h 25 min (three jobs on four cores), no problem in any (every order legal, every game
+    ended and replayed exactly). Study 1, the five characters at one level: 77,060 games; Easy and Normal 6,000, 3,000,
+    1,800 and 1,200 games per table at 2, 4, 6 and 8 players (±1.3–2 points of win rate), Hard 1,500, 1,080, 500 or 350,
+    and 420 (±2.4–4 points; Hard is 10 to 20 times slower). Study 2, level against level, half the table each, one
+    character at a time, at 2 players (Pocket Cluster, Twin Moons), 4 (Donut Ring, Nebula Heart) and 8 (Pinwheel
+    Spiral, Star Wheel): 11,400 games (±1–4 points over the five characters). Seats: Study 1's games and
+    `nebula-fair` (Normal, 1,200 games per table, 14,400). Events off and modules off at Normal: 16,800.
+  - *Characters:* every one of the 180 values (5 characters × 12 tables × 3 levels) lies between 76 % and 129 % of
+    par; none below 70 %. Easy and Hard are even (pooled over the maps 96–107 % and 95–104 %); Normal spreads most: the
+    Explorer 111 % (104–127 % in every table) and the Toll baron 106 % lead, the Tour guide trails at 87 % (76–96 %,
+    the weakest in 9 of 12 tables). Two players are the most even (88–110 %). Without events the Toll baron gains
+    (107–119 %); without modules the Tour guide recovers (90–104 %) and the Toll baron drops (75–96 %).
+  - *Levels:* Normal's half beats Easy's in 78–96 % of games, Hard's beats Easy's in 87–98 %, Hard's beats Normal's in
+    59–68 %; under E-122's 60 % target only on the 4-player Donut Ring (58.6 % ±3.9, as in E-132). A level is worth far
+    more than a character.
+  - *Seats:* the second three maps are much more even than the first three (every home 70–124 % of par at Normal);
+    the Pocket Cluster at 4 players (west 146 %, east 71 %), the Donut Ring at 6 (southwest 62 %, northeast 146 %) and
+    the Pinwheel Spiral at 6 and 8 (west 59 % and 45 %, southeast 140 % and 155 %) are not. Going first: about par at
+    2 and 4 players, 96 % at 6, 89 % at 8 (83–96); on the Star Wheel at 8 players 83 % (75–93, 2,820 games), against
+    E-153's 74 % (62–88).
+  - *The infographic:* `docs/nebula-express-ai-study.webp` (1600 px), in the style of Copper Pipes' (an HTML page
+    with inline SVG, outside the repository), on the results page and in the README's simulation section; a 2400 px
+    and a 720 px version for the website are with Klaus.
+  - *For Klaus to decide (as E-119):* what the rules for players say about the levels and characters (a suggested
+    text is with him), and whether the first three maps' uneven seats at the sizes *Suited to the players* does not
+    draw (Pocket Cluster at 4, Pinwheel Spiral at 6) or does (Donut Ring at 6, Pinwheel Spiral at 8) call for a change.
+    No game folder changed; no new version.
+- **E-158 · 2026-12-19 · Klaus** — **Nebula Express: the game stays as it is; the rules for players say what the
+  levels and characters do, and that not every home is as good.** Klaus, on E-157's results: "we don't change the game.
+  It is what it is", and "let's be transparent". No retuning, no map change, *Suited to the players* unchanged.
+  - *The rules for players* (`how-to-play.md`, AI players): the level is how well it plays, with the level-against-level
+    shares in round numbers; the character is a style, with a table of the strongest and weakest character per level
+    and what events and modules off do (as E-119 for Copper Pipes); and that on the three older maps some homes win
+    clearly more often (Pocket Cluster at 4, Donut Ring at 6, Pinwheel Spiral at 6 and 8, the best two to three times
+    as often as the weakest), while the three newer maps are even. New version of Nebula Express.
+  - *The website:* games-service's news entry about the study says the same about the homes (Klaus: keep it).
