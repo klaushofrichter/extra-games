@@ -86,15 +86,15 @@ export function mount(root, ctx) {
   /** The whole map's viewBox, turned the way the player sits. */
   // A margin round the map (E-129: the names below the lowest stars were cut off in the detail).
   // E-153: grown to hold every star with its name, for maps that use the board's edges (all six since E-155). E-155: as
-  // wide as the star's name too: the whole map's names are 34 px bold and centred (42 at a trip's ends), about 11 px a
-  // letter each side of the star, upright in every turn; the detail's (22 px) fit within that.
+  // wide as the star's name too: names show only in the detail (E-143), 22 px bold and centred (26 at a trip's ends),
+  // about 8 px a letter each side of the star with its stroke, upright in every turn.
   function fullBox() {
     const t = turn(), a = (t * Math.PI) / 180, cos = Math.round(Math.cos(a)), sin = Math.round(Math.sin(a));
     const [bx, by, bw, bh] = Math.abs(t) === 90 ? [560, -40, 800, 1160] : [390, 150, 1140, 790];
     let x0 = bx, y0 = by, x1 = bx + bw, y1 = by + bh;
     for (const st of m().stars) {
       const dx = st.x - 960, dy = st.y - 540, x = 960 + dx * cos - dy * sin, y = 540 + dx * sin + dy * cos;
-      const half = Math.max(60, st.n.length * 11 + 12);
+      const half = Math.max(60, st.n.length * 8 + 12);
       (x0 = Math.min(x0, x - half)), (x1 = Math.max(x1, x + half)), (y0 = Math.min(y0, y - 40)), (y1 = Math.max(y1, y + 70));
     }
     return [x0, y0, x1 - x0, y1 - y0];
