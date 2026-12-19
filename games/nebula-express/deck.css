@@ -146,6 +146,8 @@ svg.nm[data-detail] .nm-l.route { stroke-width: 7; }
 /* The Spaceport's passengers on the Recruit screen, like your own. */
 .ned-portcard .ned-take { width: 100%; min-height: 48px; font-weight: 800; }
 .ned-portcard.picked .ned-take { background: #C6F5E8; }
+.ned-sendback { width: 100%; min-height: 48px; font-weight: 800; }
+.ned-backcard.picked .ned-sendback, .ned-tripback.on { background: #C6F5E8; }
 /* The passenger's card. */
 .ned-info { position: fixed; inset: 0; z-index: 30; background: rgba(20, 16, 46, .75); padding: 12px; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; }
 .ned-infocard { display: flex; flex-direction: column; gap: 8px; }
@@ -167,7 +169,7 @@ svg.nm[data-detail] .nm-l.route { stroke-width: 7; }
 .ned-pass .ned-whorow { grid-column: 1 / -1; grid-row: 1; }
 .ned-pass .ned-mini { grid-column: 1; grid-row: 2; }
 .ned-pass .ned-trip { grid-column: 2; grid-row: 2; align-self: center; }
-.ned-pass .ned-trait, .ned-pass .ned-status, .ned-pass .ned-pbody > .ned-row:not(.ned-whorow), .ned-pass .ned-take { grid-column: 1 / -1; }
+.ned-pass .ned-trait, .ned-pass .ned-status, .ned-pass .ned-pbody > .ned-row:not(.ned-whorow), .ned-pass .ned-take, .ned-pass .ned-sendback { grid-column: 1 / -1; }
 .ned .ned-sp.ned-whobtn { white-space: normal; line-height: 1.15; font-size: 18px; font-weight: 700; color: var(--ink); }
 .ned-portrait { width: min(180px, 55vw); }
 .ned svg.nm { -webkit-user-select: none; user-select: none; }
