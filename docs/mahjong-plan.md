@@ -450,17 +450,16 @@ animation speed, solo *Show free tiles*. AI options: `level` (Easy, Normal, Hard
 Each phase is one pull request with its decision record and a new version of the game. Klaus approves the game
 before `test: true` goes.
 
-## 14. Open questions for Klaus
+## 14. Klaus's answers (E-165)
 
-1. **Faan to win:** default 1 (easy to learn), or 3 (the usual Hong Kong minimum), or 0?
-2. **Limit and payment:** 10 faan and *Shared* as defaults? (13 is also common; *Discarder pays all* is the stricter
-   Hong Kong way.)
-3. **Claim window:** 5 s by default, and the 1 s minimum after every discard (which hides whether anyone could claim)?
-4. **Three players** in phase 4 with the sanma changes (3.9)? Or not at all?
-5. **Art:** our own designs with Higgsfield (with characters from Noto Serif CJK outlines), as recommended, or the CC0
-   FluffyStuff set (plus our own flowers and seasons) as one more design?
-6. **Draw:** pulling on the board and the phone's Draw button, or also an option to draw automatically?
-7. **Second rule set:** Chinese Official next (recommended), Riichi, or Hong Kong only?
+1. **Faan to win:** a setting (0, 1 or 3); default 1, easy to learn; 3 is the usual Hong Kong minimum.
+2. **Limit and payment:** 10 faan and *Shared* as the defaults.
+3. **Claim window:** 5 s by default (a setting, 3–20 s), never closed before about 1 s after a discard.
+4. **Three players:** yes, in phase 4, with the sanma changes (3.9).
+5. **Art:** our own designs with Higgsfield, with the characters from Noto Serif CJK outlines (SIL OFL, confirmed).
+   Klaus: "Make them beautiful."
+6. **Draw:** pulling on the board or the phone's Draw button; an automatic draw is an option, off by default.
+7. **Second rule set:** Chinese Official, after the Hong Kong game has been played a few times.
 
 ## 15. Sources
 

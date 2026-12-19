@@ -3722,3 +3722,9 @@ Records are history: an older record is not edited when a newer one changes it. 
     text-to-audio as for Copper Pipes (E-089), chimes with Web Audio. Five backgrounds as a display choice.
   - *Phases:* 1 engines, AI, tests, plain UI (hidden, `test: true`); 2 the full UI; 3 art and sound; 4 Hard AI and
     three players; 5 Chinese Official if wanted.
+- **E-165 · 2026-12-19 · Klaus** — **Mahjong: the plan's proposals confirmed** (E-164, `docs/mahjong-plan.md`
+  section 14), with Higgsfield for the art and the sounds: "Ok to the recommendations and Higgsfield usage. Make them
+  beautiful." Faan to win a setting with 1 as the default (3 the usual minimum); a 10-faan limit and *Shared* payment;
+  a 5 s claim window, never under about 1 s; three players in phase 4; our own tile designs, the characters from Noto
+  Serif CJK outlines (SIL OFL, third-party, confirmed); drawing by pulling or the phone's Draw button, an automatic
+  draw an option off by default; Chinese Official as the second rule set once Hong Kong has been played.
