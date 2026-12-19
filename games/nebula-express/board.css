@@ -120,6 +120,8 @@
 .ne-veil { fill: #070c2e; opacity: .5; }
 .ne-swirl { transform-box: view-box; transform-origin: 960px 540px; animation: ne-spin 240s linear infinite; }
 .ne-neb { filter: brightness(.7); }
+/* The second three maps' galaxies (E-153): their pictures turn about their own middle; see-through towards the rim. */
+.ne-galaxy { transform-box: fill-box; transform-origin: center; animation: ne-spin 200s linear infinite; }
 .ne-point .ne-triproute { fill: none; stroke: var(--c); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; opacity: .85; animation: ne-route .7s ease-in-out infinite alternate; filter: drop-shadow(0 0 6px var(--c)); }
 @keyframes ne-route { from { opacity: .45; } to { opacity: .95; } }
 /* A Spaceport passenger tapped on the board (E-127): its start and end, 2 s. */
@@ -136,7 +138,7 @@
 .ne-face { width: 34px; height: 34px; }
 .ne-face.pic { border: 3px solid #1F1A3D; }
 .ne-sightpic { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
-@media (prefers-reduced-motion: reduce) { .ne-hole, .ne-swirl, .ne-point .ne-triproute, .ne-spot circle { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ne-hole, .ne-swirl, .ne-galaxy, .ne-point .ne-triproute, .ne-spot circle { animation: none; } }
 /* The platform's end-of-game button in the game's style while the game is on the board (as Copper Pipes, E-097). */
 body:has(.ne-root) :is(#stats-button, #result-button) { background: #5FE3C0 url("assets/button.webp") center / 100% 100% no-repeat; color: #1F1A3D; border: 3px solid #1F1A3D; border-radius: 999px; font-weight: 800; text-shadow: 0 1px 0 rgba(255, 255, 255, .6); box-shadow: 0 8px 20px rgba(0, 0, 0, .5); }
 

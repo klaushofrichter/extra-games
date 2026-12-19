@@ -9,6 +9,7 @@ import { seatEdges, type SeatLayout } from "../.games-service/packages/protocol/
 // @ts-ignore: a plain browser module of the platform, with no types
 import { seatName } from "../.games-service/apps/table-host/public/shared/board-kit.js";
 import { MAPS } from "../games/nebula-express/assets/maps.js";
+import { starFits } from "../scripts/nebula-room.ts";
 // @ts-ignore: a plain browser module of the game, with no types
 import * as shared from "../games/nebula-express/assets/shared.js";
 import { graphOf, hops, judgeTrip, MODULES, RULES, SPECIES, traitText, wishPossible } from "../games/nebula-express/engine/core.ts";
@@ -43,6 +44,16 @@ function refused(rt: any, seat: number, intent: { name: string; payload?: unknow
   if (why) expect(r.reason).toMatch(why);
   expect(hashOf(rt.state)).toBe(before);
 }
+/** The edges whose removal leaves the graph of n nodes in pieces. */
+function bridges(n: number, edges: [number, number][]) {
+  return edges.filter((_, k) => {
+    const adj: number[][] = Array.from({ length: n }, () => []);
+    edges.forEach(([a, b], j) => j !== k && (adj[a].push(b), adj[b].push(a)));
+    const seen = new Set([0]), todo = [0];
+    while (todo.length) for (const o of adj[todo.pop()!]) if (!seen.has(o)) (seen.add(o), todo.push(o));
+    return seen.size < n;
+  });
+}
 const lock = (rt: any, seat: number, order: unknown) => rt.submit(seat, { name: "lock", payload: { round: rt.state.round, order } }, "human");
 
 describe("the maps", () => {
@@ -68,8 +79,18 @@ describe("the maps", () => {
       expect(new Set(names.map((n) => n.slice(0, 3).toLowerCase())).size).toBe(names.length);
       // Every cluster is named after one of its own stars.
       m.clusters.forEach((c, k) => expect(m.stars.some((s) => s.k === k && c.name.startsWith(s.n))).toBe(true));
-      // Stars in the map area, clear of the side panels (x 205–425 and 1495–1715).
-      for (const s of m.stars) expect(s.x > 440 && s.x < 1480 && s.y > 200 && s.y < 880).toBe(true);
+      // Stars in the map's room, clear of the side panels, the plates and the platform's buttons (scripts/nebula-room.ts).
+      for (const s of m.stars) expect(starFits(s.x, s.y), `${m.id} ${s.n}`).toBe(true);
+      // No single way in (E-153): every cluster has at least two lanes to the rest of the map; on the second three
+      // maps also no single lane cuts a star or a cluster off (no bridge in the star graph or in the clusters' graph),
+      // and every home has two lanes at least.
+      m.clusters.forEach((_, k) => expect(m.lanes.filter(([a, b]) => (m.stars[a].k === k) !== (m.stars[b].k === k)).length, `${m.id} cluster ${k}`).toBeGreaterThanOrEqual(2));
+      if (["twin", "heart", "wheel"].includes(m.id)) {
+        expect(bridges(m.stars.length, m.lanes.map(([a, b]) => [a, b] as [number, number])), `${m.id} star bridges`).toEqual([]);
+        const between = [...new Set(m.lanes.map(([a, b]) => [m.stars[a].k, m.stars[b].k].sort((p, q) => p - q).join(",")).filter((x) => x.split(",")[0] !== x.split(",")[1]))];
+        expect(bridges(m.clusters.length, between.map((x) => x.split(",").map(Number) as [number, number])), `${m.id} cluster bridges`).toEqual([]);
+        for (const h of Object.values(m.homes)) expect(m.lanes.filter(([a, b]) => a === h || b === h).length, `${m.id} home ${m.stars[h].n}`).toBeGreaterThanOrEqual(2);
+      }
     });
   it("real stars keep their real colour where the kinds allow (Antares and Betelgeuse Ember, Vega and Rigel Ice…)", () => {
     const real: Record<string, string> = { Antares: "red", Betelgeuse: "red", Aldebaran: "red", Arcturus: "red", Vega: "blue", Rigel: "blue", Sirius: "blue", Deneb: "blue", Spica: "blue", Capella: "yellow", Polaris: "yellow", Procyon: "yellow" };
@@ -88,7 +109,7 @@ describe("setup", () => {
     for (const n of [2, 3, 4, 5, 6, 7, 8]) {
       const { rt } = start(game, n);
       const s = rt.state as State;
-      expect(s.map).toBe(n <= 3 ? "pocket" : n <= 6 ? "ring" : "spiral");
+      expect(n <= 3 ? ["pocket", "twin"] : n <= 6 ? ["ring", "heart"] : ["spiral", "wheel"]).toContain(s.map);
       const layout = (n <= 2 ? 2 : n <= 4 ? 4 : n <= 6 ? 6 : 8) as SeatLayout;
       const edges = seatEdges(layout);
       for (const c of Object.values(s.companies)) {
@@ -236,7 +257,7 @@ describe("orders", () => {
   });
 
   it("every passenger's wish can be met on its map: in a hurry is never more than 3 lanes (E-127)", () => {
-    for (const id of ["pocket", "ring", "spiral"]) {
+    for (const id of Object.keys(MAPS)) {
       const g = graphOf(id);
       for (let seed = 1; seed <= 6; seed++) {
         let x = seed * 9301;
@@ -248,6 +269,21 @@ describe("orders", () => {
         }
       }
     }
+  });
+
+  it("Suited to the players draws one of the two maps for the player count, the same for the same game (E-153)", () => {
+    for (const [n, pair] of [[2, ["pocket", "twin"]], [3, ["pocket", "twin"]], [5, ["ring", "heart"]], [8, ["spiral", "wheel"]]] as [number, string[]][]) {
+      const seen = new Set<string>();
+      for (let seed = 1; seed <= 12; seed++) {
+        const map = (startGame(game, n, {}, seed).rt.state as State).map;
+        expect(pair).toContain(map);
+        expect((startGame(game, n, {}, seed).rt.state as State).map).toBe(map);
+        seen.add(map);
+      }
+      expect([...seen].sort()).toEqual([...pair].sort());
+    }
+    // A map chosen is the map played, at any number of players.
+    for (const id of Object.keys(MAPS)) expect((start(game, 4, { map: id }).rt.state as State).map).toBe(id);
   });
 
   it("every value of the star map's picture choice has a picture that exists (E-127)", () => {

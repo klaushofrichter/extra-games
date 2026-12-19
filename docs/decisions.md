@@ -3515,8 +3515,55 @@ Records are history: an older record is not edited when a newer one changes it. 
   "Arcturus – Kochab": when one end of a lane is a star the company already serves and the other only a star that a lane
   picked this round reaches, the served star comes first. This changes the names and the list's order only, not the
   game. (E-149 still applies: the list is sorted by these names.)
+- **E-151 · 2026-12-18 · Klaus** — **Copper Pipes: a tap on the fitting on the phone's map turns it.** Klaus: the picked
+  fitting turns with a tap on the tray below the map, and he wants the same tap on the fitting where the close-up map
+  shows it (on the cell your front faces). Now a tap on the held fitting, or its cell, turns it a sixth at once, as the
+  tray does. The close-up is centred on that cell, so a double tap there must still show the whole board (E-103): a
+  quick second tap on it takes the first tap's turn back and switches the view. The route, trails and front marks drawn
+  over the cell let a tap through to it. The browser check taps it twice, apart, and checks both turns; its double-tap
+  check in the middle of the close-up still switches to the whole board.
 - **E-152 · 2026-12-18 · Klaus** — **Nebula Express: a cheerful "whee-ding" when a passenger arrives.** Klaus heard the
   arrival chorus (E-129's "aah") as a "yeah" and asked for something more cheerful. He chose, from three synthesised
   candidates (a twinkle arpeggio, a ta-da, a whee-ding), the whee-ding: a short rising slide-whistle (C5 to G6 in 0.32 s)
   into a bright double ding (G6, then C7) with six soft sparkles, about a second, with no voices. It stays synthesised
   (`whee` in assets/sounds.js), at the same gain as before.
+- **E-153 · 2026-12-18 · Klaus** — **Nebula Express: three new star maps, one per size.** Klaus: "I would like to
+  create three new maps: one for each player size so that we have options … pick one randomly for the player size for
+  the auto-option. The new maps should use the little extra space that we have on all four edges … subtle animation
+  including the rotating galaxies … the transparency gradient is getting more transparent towards the edge … We should
+  avoid 'single path' from one area to another … it must fit with the current engine." He chose the designs: **Twin
+  Moons** (small: two centres joined by three bridges), **Nebula Heart** (mid: thin outside, dense inside), **Star
+  Wheel** (large: eight spokes from a ring round a hub). *Implementation (Claude):*
+  - *The maps* (`scripts/nebula-maps.ts`, placed by hand; maps.js stays generated, the first three unchanged): Twin
+    Moons 26 stars, 4 clusters, 53 lanes, best for 2–3; Nebula Heart 32 stars, 6 clusters, 62 lanes, best for 4–6; Star
+    Wheel 49 stars, 9 clusters, 92 lanes, best for 7–8. The same engine: the four kinds (dealt evenly), lengths 1–3 by
+    distance, Gabriel-graph lanes (no crossings), sights, homes for all eight seat names near their seats. More star
+    names for them (real stars in their colour, and fantasy ones), so the first three keep theirs.
+  - *The room:* their stars reach to within 40 px of the room's edges on all four sides, which
+    `scripts/nebula-room.ts` (now the board layout test's geometry too) works out: a star with its name keeps 6 px from
+    every plate, panel and platform button in every seat layout. The phone's map grows to hold them (the first three
+    keep their frame).
+  - *No single way in* (tests): no lane is a bridge in the stars' graph or the clusters' graph; every cluster has two
+    lanes out at least, every home two lanes.
+  - *Suited to the players* draws one of the two maps for the player count with the game's randomness (replays play the
+    same map): 2–3 Pocket Cluster or Twin Moons, 4–6 Donut Ring or Nebula Heart, 7–8 Pinwheel Spiral or Star Wheel. The
+    Star map setting lists all six, with pictures and details; *Suited to the players*' picture shows the six cards.
+  - *Art and animation* (Higgsfield, preapproved; 6 pictures, 10.5 credits; the existing Pinwheel Spiral background
+    as the style reference): a plain sky with soft clouds at the edges, and five galaxies, cut by
+    `scripts/nebula-swirls.py` into turning layers (the sky keyed out, dimmed as the veil, the outer 35 % fading smoothly
+    to fully transparent). Twin Moons: two small galaxies turning opposite ways; Nebula Heart: a wide galaxy (300 s a
+    turn) and a core over it (110 s); Star Wheel: a pinwheel over the hub (240 s). Reduced motion: still.
+  - *Fairness* (`scripts/nebula-fair.ts`, Normal AI players, every character in every seat; docs/nebula-express-ai.md):
+    seats' win rates against par, new map v the old one of its size: Twin Moons 97–103 % at 2 and 98–102 % at 3
+    (Pocket 90–110, 84–122); Nebula Heart 92–112 % at 4 and 72–136 % at 6 (Ring 89–122, 62–152); Star Wheel 86–121 %
+    at 7 and 83–115 % at 8 (Spiral 69–126, 50–149). The first company: 100–102 % on the Twin Moons, 97 % and 88 % on the
+    Heart, 86 % and 74 % on the Wheel (Spiral 81 % and 90 %). Hard v Normal 63–71 % on the new maps (the first three
+    58–69 %, E-132). Every game ran its 14 rounds; every wish is possible on every map.
+  - *Ideas not used*, recorded in docs/nebula-express-design.md for later maps: Comet Trail, Star Necklace, Twin
+    Galaxies, Archipelago, and Klaus's black hole map and permanent wormholes joining the map's edges (an engine change:
+    a wormhole is not a straight lane; later).
+- **E-154 · 2026-12-19 · Klaus** — **Nebula Express: Send back spans its card, and the trip window sends back too.**
+  On Recruit, the Send back button of a passenger in the send-back list sat in the mini-map's column and its label
+  ran out of it ("Send back", "✓ Sending back" clipped). It now spans the card like Take this one, and turns green
+  when on. A passenger's trip window, opened from that list, has a "Send this back" button, as the Fly list's has
+  "Fly this one"; it toggles the same choice.

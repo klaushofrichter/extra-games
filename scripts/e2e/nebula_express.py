@@ -840,7 +840,15 @@ def main():
             assert "Sending back" in backs.first.inner_text() and "(1 of 3)" in k.locator(".ned-main").inner_text()
             backs.first.locator(".ned-trip .ned-pair").click()
             k.wait_for_selector(".ned-sheet:not([hidden]) .nm-pulse.start")
+            # E-154: the trip window of a passenger in the send-back list sends it back too, and takes it off again.
+            assert "Sending this back" in k.locator(".ned-sheet .ned-tripback").inner_text()
+            k.locator(".ned-sheet .ned-tripback").click()
+            assert "Send this back" in k.locator(".ned-sheet .ned-tripback").inner_text() and "(0 of 3)" in k.locator(".ned-main").inner_text()
+            k.locator(".ned-sheet .ned-tripback").click()
+            assert "(1 of 3)" in k.locator(".ned-main").inner_text()
             k.locator(".ned-sheet .ned-close").click()
+            box = backs.first.locator(".ned-sendback").bounding_box()
+            assert box and box["width"] > backs.first.bounding_box()["width"] * 0.8, "Send back spans the card (E-154)"
             backs.first.scroll_into_view_if_needed()
             keep(k, "phone-send-back")
             keep(k, "r8-send-back")
