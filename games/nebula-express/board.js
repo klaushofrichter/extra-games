@@ -16,19 +16,18 @@
 // kind (Fly, Recruit and Pass, Build, Refit); the left panel keeps a log of the last two rounds; a company's network
 // lights up when its player taps the phone's banner, or anyone taps its plate here.
 // E-129: taps on the event cards (the wormhole's arch with a drain, a star or a lane or a cluster lit) and on passengers'
-// faces (plates, log) light their stars; a legend for the rings; a cheerful "aah" when a passenger arrives; a passenger
-// flung from a phone (the platform's sling) glides onto the board, can be dragged (it turns to read along the drag) and
-// popped with a tap; a double tap on a plate opens that company's details in the middle of the board.
+// faces (plates, log) light their stars; a legend for the rings; a cheerful "whee-ding" when a passenger arrives
+// (E-152); a passenger flung from a phone (the platform's sling) glides onto the board, can be dragged (it turns to read
+// along the drag) and popped with a tap; a double tap on a plate opens that company's details in the middle of the board.
 // E-133: a random first pick runs a light show round the plates (as Copper Pipes'); a flung passenger is the whole card,
 // one at a time (the last one puffs away), and its flinger can take it back from the phone (intent hide).
-import { esc, playerColor, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
+import { esc, playerColor, remainingMs, ROT, seatPlates, svg, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
-import { describeEvent, drawSteps, eventStars, aiThinkShare, logEntries, logItemHTML, recruitText, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starLabel, sunStars, isLastRound, endText, isFinished } from "/games/nebula-express/assets/shared.js";
+import { describeEvent, drawSteps, eventStars, aiThinkShare, logEntries, logItemHTML, recruitText, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName, sunStars, isLastRound, endText, isFinished, laneName, lanesOf, playerName, assetUrl } from "/games/nebula-express/assets/shared.js";
 import { cue, hum, loadSounds, voice } from "/games/nebula-express/assets/sounds.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 
-const ROT = { south: 0, west: 90, north: 180, east: -90 };
 const POINT_MS = 4000;
 /** How long a Spaceport passenger tapped on the board shows its trip (Klaus, E-127). */
 const SPOT_MS = 2000;
@@ -44,14 +43,12 @@ const KIND_TITLE = { fly: "Flying", recruit: "Recruiting", pass: "Recruiting", b
 const DOUBLE_TAP_MS = 300, DOUBLE_TAP_PX = 30;
 /** How long a company's details take to open from its plate, and to close back into it. */
 const DETAILS_MS = 900;
-/** A passenger card flung from a phone (E-129): its size on the board, and how far from the flinger's edge it lands. */
 /**
  * A flung passenger card on the board (E-133): the whole card, a side panel's width and more. It lands near the middle,
  * a little toward the flinger (`near`), moved sideways by the fling's direction (up to `side` px), and kept inside the
  * open area between the side panels and the plates (`area`).
  */
 const SHOWN = { w: 320, h: 460, near: 70, side: 320, area: { x0: 400, x1: 1520, y0: 180, y1: 900 } };
-/** The Donut Ring's outer swirl in its background picture: a disc about the middle (E-127), turned on its own. */
 /**
  * The part of a map's sky that turns slowly (E-127; the Pinwheel Spiral's galaxy too, Klaus, E-138): its centre and
  * radius on the picture. Subtler (Klaus, E-143): the turning part is its own picture (scripts/nebula-swirls.py: the
@@ -81,7 +78,6 @@ const GAUGE_PATHS = Array.from({ length: GAUGE_SEGS }, (_, i) => {
 });
 const KIND_FILE = { blue: "star-ice", yellow: "star-sun", red: "star-ember", green: "star-garden" };
 const TINT_FILE = { "#FF7AC6": "pink", "#FFE45C": "lemon", "#5FE3C0": "mint", "#FF9F43": "tangerine", "#4FC3FF": "cyan", "#B79CFF": "lavender" };
-const SVGNS = "http://www.w3.org/2000/svg";
 /** The map is drawn a little smaller than its data about the board's middle, so every star and its name keeps 6 px
  * from the plates and the side panels in every layout and facing (tests/nebula-express-board.test.ts). */
 export const MAP_SCALE = 0.94;
@@ -93,7 +89,7 @@ const toMap = (p) => ({ x: 960 + (p.x - 960) / MAP_SCALE, y: 540 + (p.y - 540) /
 
 export function mount(root, ctx) {
   useStyles("/games/nebula-express/board.css");
-  const asset = (p) => ctx.assetUrl?.(p) ?? `/games/nebula-express/assets/${p}`;
+  const asset = (p) => assetUrl(ctx, p);
   loadSounds(asset);
   root.innerHTML = `<div class="ne-root">
     <svg class="ne-svg" viewBox="0 0 1920 1080" aria-hidden="true">
@@ -158,7 +154,7 @@ export function mount(root, ctx) {
   const ms = (x) => (reduced() ? 1 : x);
   const wait = (x) => new Promise((r) => setTimeout(r, ms(x)));
   const color = (seat) => playerColor(info, seat);
-  const nameOf = (seat) => info?.players?.find((p) => p.seat === seat)?.name ?? view?.companies.find((c) => c.seat === seat)?.name ?? "";
+  const nameOf = (seat) => playerName(info, view, seat);
 
   /** Use a picture when its file exists (phase 2's art); redraw when it arrives. */
   function want(name) {
@@ -226,6 +222,13 @@ export function mount(root, ctx) {
 
   /** Lanes claimed so far; a lane being beamed in is drawn by its animation, not here. */
   const pending = new Set();
+  const layerHTML = new WeakMap(); // a map layer → the SVG last written into it
+  /** Write a map layer's SVG only when it changed (every update redraws the lanes and the highlights). */
+  function drawLayer(el, html) {
+    if (layerHTML.get(el) === html) return;
+    layerHTML.set(el, html);
+    el.innerHTML = html;
+  }
   function drawLanes() {
     const m = MAPS[view.map];
     let s = "";
@@ -244,7 +247,7 @@ export function mount(root, ctx) {
       const A = m.stars[view.event.a], B = m.stars[view.event.b];
       s += `<line class="ne-worm" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
     }
-    $(".ne-lanes").innerHTML = s;
+    drawLayer($(".ne-lanes"), s);
   }
 
   /** The event's and the forecast's stars glow (Klaus, E-122: whatever is named can be found on the board). */
@@ -264,7 +267,7 @@ export function mount(root, ctx) {
       s += station ? `<image href="${station}" x="${st.x - 30}" y="${st.y - 30}" width="60" height="60"/>` : "";
       s += `<circle class="ne-home" cx="${st.x}" cy="${st.y}" r="21" style="--c:${color(c.seat)}"/>`;
     }
-    $(".ne-fx-under").innerHTML = s;
+    drawLayer($(".ne-fx-under"), s);
   }
 
   const panelHTML = new WeakMap(); // a panel's inner box → the HTML last written into it
@@ -304,9 +307,7 @@ export function mount(root, ctx) {
   function renderPanels() {
     const m = MAPS[view.map];
     const wide = rot === 90 || rot === -90;
-    const dispatch = view.dispatch.map((s, i) => `<li style="--c:${color(s)}"><b>${i + 1}.</b> ${esc(nameOf(s))}</li>`).join("");
     const ev = describeEvent(m, view.event), nx = describeEvent(m, view.next);
-    void dispatch;
     const first = view.dispatch[0];
     const left =
       drawing()
@@ -325,7 +326,7 @@ export function mount(root, ctx) {
     panelBox($(".ne-left"), wide, left);
     applyMark();
     const cards = view.port
-      .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starLabel(m, c.from))} → ${esc(starLabel(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : "")) // an empty place shows nothing (Klaus, E-144)
+      .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starName(m, c.from))} → ${esc(starName(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : "")) // an empty place shows nothing (Klaus, E-144)
       .join("");
     const deck = `<p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span></p>`, gauge = gaugeHTML();
     // With a timer, the gauge and the numbers lead the passengers, in line with them (Klaus, E-141).
@@ -502,12 +503,8 @@ export function mount(root, ctx) {
   const plateAt = (seat) => toMap(plates()[seat] ?? { x: 960, y: 540 });
   /** A company's seat plate (render() marks each with its seat). */
   const plateOf = (seat) => box.querySelector(`.kit-plate[data-ne-seat="${seat}"]`);
-  function el(tag, attrs, parent = $(".ne-anim")) {
-    const e = document.createElementNS(SVGNS, tag);
-    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-    parent.appendChild(e);
-    return e;
-  }
+  /** An SVG element in the animation layer. */
+  const el = (tag, attrs) => svg(tag, attrs, $(".ne-anim"));
   function liner(seat) {
     const g = el("g", { class: "ne-liner" });
     g.style.setProperty("--c", color(seat));
@@ -587,7 +584,7 @@ export function mount(root, ctx) {
     });
     await ship.animate(frames, { duration: dur, easing: "ease-in-out", fill: "forwards" }).finished.catch(() => {});
     const end = pts[pts.length - 1];
-    cue(info, "smile"); // a happy "aah" (Klaus, E-129)
+    cue(info, "smile"); // a cheerful "whee-ding" (Klaus, E-152)
     voice(info, card.species, view.round * 31 + k);
     sparkle(end, step.seat);
     pop(end, `+${t.smiles} ☺`, step.seat);
@@ -600,7 +597,7 @@ export function mount(root, ctx) {
   async function showBuild(step) {
     const m = MAPS[view.map];
     const lanes = [...(step.won ?? []).map((id) => [id, true]), ...(step.lost ?? []).map((id) => [id, false])];
-    now = `<span style="--c:${color(step.seat)}">${esc(nameOf(step.seat))} builds ${lanes.map(([id]) => `${esc(m.stars[m.lanes[id][0]].n)}–${esc(m.stars[m.lanes[id][1]].n)}`).join(", ")}</span>`;
+    now = `<span style="--c:${color(step.seat)}">${esc(nameOf(step.seat))} builds ${lanes.map(([id]) => laneName(m, id, esc)).join(", ")}</span>`;
     renderPanels();
     for (const [id, won] of lanes) {
       // From the star the company already serves (Klaus, E-138): its home or an end of a lane it had before this one.
@@ -622,9 +619,10 @@ export function mount(root, ctx) {
         sparkle(B, step.seat, 5);
         beam.remove();
       } else {
-        sparkle({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, step.seat, 9);
-        pop({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, "Taken!", step.seat);
-        coinTo({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, step.seat);
+        const mid = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+        sparkle(mid, step.seat, 9);
+        pop(mid, "Taken!", step.seat);
+        coinTo(mid, step.seat);
         await beam.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms(350), fill: "forwards" }).finished.catch(() => {});
         beam.remove();
       }
@@ -683,7 +681,7 @@ export function mount(root, ctx) {
       nowKind = "";
     } else if (job.name === "round") {
       const ev = job.data.event?.kind;
-      cue(info, ev === "comet" ? "comet" : ev === "festival" ? "festival" : ev === "nebula" ? "nebula" : "round");
+      cue(info, ["comet", "festival", "nebula"].includes(ev) ? ev : "round");
       await wait(300);
     } else if (job.name === "final") {
       now = "";
@@ -726,8 +724,7 @@ export function mount(root, ctx) {
       const l = at(p);
       return `<text class="${cls}" x="${l.x}" y="${l.y}" transform="rotate(${rot} ${l.x} ${l.y})">${text}</text>`;
     };
-    const g = document.createElementNS(SVGNS, "g");
-    g.setAttribute("class", `ne-point${end ? " trip" : ""}`);
+    const g = svg("g", { class: `ne-point${end ? " trip" : ""}` });
     g.dataset.seat = String(seat);
     g.dataset.star = String(star);
     if (end) g.dataset.to = String(to);
@@ -770,8 +767,7 @@ export function mount(root, ctx) {
       const x = p.x + Math.sin(a) * 54, y = p.y - Math.cos(a) * 54;
       return `<text class="${cls}" x="${x}" y="${y}" transform="rotate(${rot} ${x} ${y})">${text}</text>`;
     };
-    const g = document.createElementNS(SVGNS, "g");
-    g.setAttribute("class", "ne-spot");
+    const g = svg("g", { class: "ne-spot" });
     g.dataset.port = String(i);
     g.innerHTML = `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/><circle class="start" cx="${A.x}" cy="${A.y}" r="30"/><circle class="end" cx="${B.x}" cy="${B.y}" r="30"/>${label(A, `${esc(SPECIES_INFO[c.species].name)}: from ${esc(A.n)}`, "start")}${label(B, `to ${esc(B.n)}`, "end")}`;
     $(".ne-fx").appendChild(g);
@@ -793,11 +789,10 @@ export function mount(root, ctx) {
     const m = MAPS[view?.map];
     const c = view?.companies.find((x) => x.seat === seat);
     if (!m || !c) return;
-    const lanes = view.owner.flatMap((o, id) => (o === seat ? [id] : []));
+    const lanes = lanesOf(view, seat);
     const stars = lanes.length ? [...new Set(lanes.flatMap((id) => m.lanes[id].slice(0, 2)))] : [c.home];
     $(`.ne-net[data-seat="${seat}"]`)?.remove();
-    const g = document.createElementNS(SVGNS, "g");
-    g.setAttribute("class", "ne-net");
+    const g = svg("g", { class: "ne-net" });
     g.dataset.seat = String(seat);
     g.style.setProperty("--c", color(seat));
     g.innerHTML =
@@ -865,8 +860,7 @@ export function mount(root, ctx) {
     const m = MAPS[view.map];
     const c = m.clusters[m.stars[star]?.k];
     if (!c) return;
-    const g = document.createElementNS(SVGNS, "g");
-    g.setAttribute("class", "ne-clustertap");
+    const g = svg("g", { class: "ne-clustertap" });
     g.innerHTML = `<ellipse cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}" style="--c:${c.tint}"/>`;
     $(".ne-bg").appendChild(g); // under the lanes and stars
     cue(info, "glow", { volume: 0.5 });
@@ -894,8 +888,7 @@ export function mount(root, ctx) {
   function eventTap(ev) {
     const m = MAPS[view.map];
     if (!ev || !m) return;
-    const g = document.createElementNS(SVGNS, "g");
-    g.setAttribute("class", `ne-evtap k-${ev.kind}`);
+    const g = svg("g", { class: `ne-evtap k-${ev.kind}` });
     const ring = (i) => `<circle cx="${m.stars[i].x}" cy="${m.stars[i].y}" r="30"/>`;
     let sound;
     if (ev.kind === "wormhole") {
@@ -1079,7 +1072,7 @@ export function mount(root, ctx) {
     const c = view.companies.find((x) => x.seat === seat);
     if (!c) return "";
     const m = MAPS[view.map];
-    const lanes = view.owner.flatMap((o, id) => (o === seat ? [id] : []));
+    const lanes = lanesOf(view, seat);
     const served = new Set([c.home, ...lanes.flatMap((id) => m.lanes[id].slice(0, 2))]);
     const clusters = new Set([...served].map((i) => m.stars[i].k));
     const first = view.phase === "orders" && view.dispatch[0] === seat;
@@ -1089,7 +1082,7 @@ export function mount(root, ctx) {
       const pic = want(`alien-${SPECIES_ID[d.species]}.webp`);
       return pic ? `<img src="${pic}" alt="" title="${esc(SPECIES_INFO[d.species].name)}">` : "";
     }).join("");
-    const lane = (id) => `${esc(m.stars[m.lanes[id][0]].n)}–${esc(m.stars[m.lanes[id][1]].n)}`;
+    const lane = (id) => laneName(m, id, esc);
     const lines = (view.last?.steps ?? []).filter((x) => x.seat === seat).flatMap((x) =>
       x.kind === "fly" ? (x.trips ?? []).map((t) => `flew ${esc(SPECIES_INFO[c.delivered.find((d) => d.id === t.card)?.species]?.name ?? "a passenger")}, +${t.smiles} Smiles`)
       : x.kind === "build" ? [x.won?.length ? `built ${x.won.map(lane).join(", ")}` : "built nothing", ...(x.lost ?? []).map((id) => `lost ${lane(id)}`)]
@@ -1254,8 +1247,10 @@ export function mount(root, ctx) {
       if (queue.length) pump();
       else endWhenShown();
     },
-    /** The platform's live sling gestures (a passenger being flung from a phone, E-129). */
-    // A phone's event card tapped (E-143): the same card here, marked in the player's colour; else the sling's drags.
+    /**
+     * The platform's live gestures: a passenger being flung from a phone (the sling's drags, E-129), or a phone's event
+     * card tapped (E-143): the same card here, marked in the player's colour.
+     */
     gesture: (seat, data) => (data?.id === "ne-ev:now" || data?.id === "ne-ev:next" ? markEvent(seat, data.id.slice(6)) : slingGesture(seat, data)),
     whenIdle: () => (busy() ? new Promise((r) => idleWaiters.push(r)) : Promise.resolve()).then(aiThink),
     destroy() {

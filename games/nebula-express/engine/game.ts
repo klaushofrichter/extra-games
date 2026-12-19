@@ -461,12 +461,15 @@ function startRound(s0: State, ctx: Ctx, first = false): State {
 }
 
 export const dispatchOrder = (s: State) => s.order.map((_, i) => s.order[(s.beacon + i) % s.order.length]);
-export const capacityOf = (s: State, c: Company) => RULES.cabins + (c.modules.includes("cabin") ? 1 : 0) + (s.event.kind === "rush" ? 1 : 0);
-export const handLimitOf = (c: Company) => (c.modules.includes("office") ? RULES.officeLimit : RULES.handLimit);
-export const recruitTakeOf = (s: State, c: Company) => RULES.recruitTake + (c.modules.includes("office") ? 1 : 0) + (s.event.kind === "boom" ? 1 : 0);
-export const buildMaxOf = (c: Company) => (c.modules.includes("drone") ? RULES.droneBuild : RULES.build);
-export const moduleCostOf = (s: State, m: string) => Math.max(1, MODULES[m].cost - (s.event.kind === "sale" ? 1 : 0));
-export function laneCostOf(s: State, c: Company, id: number) {
+// Each reads only the event, the map and the company's modules, so the AI can ask them of its own view (ai/agent.ts).
+type EventOf = Pick<State, "event">;
+type ModulesOf = Pick<Company, "modules">;
+export const capacityOf = (s: EventOf, c: ModulesOf) => RULES.cabins + (c.modules.includes("cabin") ? 1 : 0) + (s.event.kind === "rush" ? 1 : 0);
+export const handLimitOf = (c: ModulesOf) => (c.modules.includes("office") ? RULES.officeLimit : RULES.handLimit);
+export const recruitTakeOf = (s: EventOf, c: ModulesOf) => RULES.recruitTake + (c.modules.includes("office") ? 1 : 0) + (s.event.kind === "boom" ? 1 : 0);
+export const buildMaxOf = (c: ModulesOf) => (c.modules.includes("drone") ? RULES.droneBuild : RULES.build);
+export const moduleCostOf = (s: EventOf, m: string) => Math.max(1, MODULES[m].cost - (s.event.kind === "sale" ? 1 : 0));
+export function laneCostOf(s: Pick<State, "event" | "map">, c: ModulesOf, id: number) {
   const g = graphOf(s.map);
   const nebula = s.event.kind === "nebula" && g.laneCluster[id] === s.event.cluster && !c.modules.includes("shield");
   return g.lanes[id][2] + (nebula ? 1 : 0);
@@ -714,6 +717,9 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
   // in round 2 (E-122's rule, back by Klaus's word, E-129: at 8 players going first was worth 91 % of par without it,
   // 101 % with it, 3,200 games each; at 4 players 108 % and 110 %).
   if (s.round !== 1) s.beacon = (s.beacon + 1) % s.order.length;
+  // A card flung to the board goes once its passenger has left the flinger's hand and the Spaceport (delivered, sent
+  // back, recruited by another): the phone could no longer take it back.
+  if (s.shown && !s.companies[s.shown.seat]?.hand.includes(s.shown.card) && !s.port.includes(s.shown.card)) s.shown = null;
   s.prev = s.last;
   s.last = log;
   for (const seat of s.order) s.locked[seat] = null;

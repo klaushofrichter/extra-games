@@ -4,13 +4,12 @@
 //
 //   node scripts/nebula-fair.ts --map wheel --players 8 --games 400 [--seed 1] [--ai normal:tycoon,…] [--json out.json]
 import { writeFileSync } from "node:fs";
-import { seatEdges, type SeatLayout } from "../.games-service/packages/protocol/src/index.ts";
 import { MAPS } from "../games/nebula-express/assets/maps.js";
 import { seatNameOf } from "../games/nebula-express/engine/game.ts";
-import { gameStats, loadNebula, simulate, wilson } from "./nebula-sim.ts";
+import { arg as argOf, gameStats, loadNebula, simulate, tableSeats, wilson } from "./nebula-sim.ts";
 
 const args = process.argv.slice(2);
-const arg = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
+const arg = (k: string) => argOf(args, k);
 const map = arg("--map") ?? "twin";
 const players = Number(arg("--players") ?? 2);
 const games = Number(arg("--games") ?? 200);
@@ -18,10 +17,8 @@ const seed = Number(arg("--seed") ?? 1);
 const ai = (arg("--ai") ?? "normal:tycoon,normal:guide,normal:baron,normal:explorer,normal:shuttle").split(",");
 const game = await loadNebula();
 const r = simulate(game, { players, games, map, ai, orders: true, seed });
-const layout = (players <= 2 ? 2 : players <= 4 ? 4 : players <= 6 ? 6 : 8) as SeatLayout;
-const edges = seatEdges(layout);
-const seatsIn = Array.from({ length: players }, (_, i) => ({ seat: i, edge: edges[i] }));
-const homes = seatsIn.map((s) => seatNameOf(seatsIn as any, s.seat));
+const seatsIn = tableSeats(players);
+const homes = seatsIn.map((s) => seatNameOf(seatsIn, s.seat));
 const n = r.games.length;
 const bySeat = homes.map((home, i) => {
   const w = r.games.reduce((a, g) => a + g.share[i], 0);

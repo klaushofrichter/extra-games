@@ -27,6 +27,7 @@ import { GameRuntime, replay, VirtualClock } from "../.games-service/apps/table-
 import { settingsWithDefaults } from "../.games-service/apps/table-host/src/games.ts";
 import type { Manifest } from "../.games-service/packages/protocol/src/index.ts";
 import { CHARACTER_NAMES, LEVEL_NAMES } from "../games/nebula-express/ai/agent.ts";
+import { tableOrder } from "../games/nebula-express/engine/game.ts";
 
 export interface SimOptions {
   players: number;
@@ -87,12 +88,12 @@ export function parseAgent(s: string): { level: string; character: string; label
   return { level, character, label: `${level}:${character}` };
 }
 
-const EDGE_ORDER = ["south", "west", "north", "east"];
-const tableOrder = (seats: SeatInfo[]) => [...seats].sort((a, b) => EDGE_ORDER.indexOf(a.edge ?? "south") - EDGE_ORDER.indexOf(b.edge ?? "south") || b.seat - a.seat).map((s) => s.seat);
 const NAMES = ["Ann", "Ben", "Cleo", "Dev", "Eli", "Fay", "Gus", "Hal"];
-function tableSeats(n: number): SeatInfo[] {
-  const layout = (n <= 2 ? 2 : n <= 4 ? 4 : n <= 6 ? 6 : 8) as SeatLayout;
-  const edges = seatEdges(layout);
+/** The table's seat layout for n players: the smallest that seats them. */
+export const layoutOf = (n: number) => (n <= 2 ? 2 : n <= 4 ? 4 : n <= 6 ? 6 : 8) as SeatLayout;
+/** n AI players around the table, in the layout's seats. */
+export function tableSeats(n: number): SeatInfo[] {
+  const edges = seatEdges(layoutOf(n));
   return Array.from({ length: n }, (_, i) => ({ seat: i, playerId: `p${i}`, name: NAMES[i], kind: "ai" as const, edge: edges[i] }));
 }
 
@@ -396,7 +397,7 @@ export function report(o: SimOptions, r: SimResult, ms: number): string {
   return lines.join("\n");
 }
 
-function arg(args: string[], k: string) {
+export function arg(args: string[], k: string) {
   const i = args.indexOf(k);
   return i >= 0 ? args[i + 1] : undefined;
 }
