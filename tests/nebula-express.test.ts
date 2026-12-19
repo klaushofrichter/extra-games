@@ -580,6 +580,18 @@ describe("a passenger shown on the board (E-129)", () => {
     expect(r3.state.shown).toBeNull();
     expect(r3.events).toEqual([{ name: "hide", data: { seat: b } }]);
   });
+  it("a card on the board goes once its passenger leaves the flinger's hand and the Spaceport", () => {
+    const { rt } = start(game, 2, { map: "pocket" });
+    const s = rt.state as State;
+    const [a, b] = s.order;
+    const card = s.companies[a].hand[0];
+    expect(rt.submit(a, { name: "show", payload: { card, turn: 0 } }, "human").ok).toBe(true);
+    expect(lock(rt, a, { kind: "recruit", take: ["deck"], back: [card] }).ok).toBe(true);
+    expect(lock(rt, b, { kind: "pass" }).ok).toBe(true);
+    const t = rt.state as State;
+    expect(t.companies[a].hand).not.toContain(card);
+    expect(t.shown).toBeNull();
+  });
 });
 
 describe("the Solar flare's Sun stars pointed at (E-134)", () => {

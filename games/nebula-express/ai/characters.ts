@@ -29,7 +29,6 @@ export const CHARACTERS: Record<string, Weights> = {
   explorer: { ...base, fare: 1.0, long: 0.3, count: 0, own: 1.0, trait: 1.0, credit: 1.0, tollPaid: 0.9, laneFuture: 1.15, hub: 1.0, reach: 1.5, event: 1.3, tempo: 0.75, modules: ["warp", "shield"] },
   shuttle: { ...base, fare: 1.0, long: 0.0, count: 0.4, own: 1.0, trait: 0.9, credit: 1.0, tollPaid: 1.2, laneFuture: 1.25, hub: 1.0, reach: 0.9, event: 1.0, tempo: 0.7, recruit: 1.1, modules: ["cabin", "sails"] },
 };
-export const CHARACTER_LABELS: Record<string, string> = { tycoon: "Tycoon", guide: "Tour guide", baron: "Toll baron", explorer: "Explorer", shuttle: "Shuttle" };
 
 export interface Level {
   /** "ready": only passengers ready now count (Easy); "plan": the whole potential */
