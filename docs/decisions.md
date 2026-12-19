@@ -3595,3 +3595,8 @@ Records are history: an older record is not edited when a newer one changes it. 
     Build map holds every star and zooms into its detail, with screenshots.
   - *On the way:* the Star map's details said 25 stars · 52 lanes for Twin Moons and 41 · 91 for Star Wheel; they now
     count what maps.js has (26 · 53, 49 · 92), and a test keeps every map's detail in step with its stars and lanes.
+- **E-156 · 2026-12-19 · Klaus** — **Nebula Express: a flung card leaves the board with its passenger.** From the code
+  review Klaus asked for: a passenger card flung to the board (E-129, E-133) stayed there after its passenger was
+  delivered, sent back or recruited by another company, and the phone, no longer holding the card, could not take it
+  back. At the end of a round the card now goes when its passenger is neither in the flinger's hand nor at the
+  Spaceport; the board puffs it away as when it is taken back.

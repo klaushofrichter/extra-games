@@ -714,6 +714,9 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
   // in round 2 (E-122's rule, back by Klaus's word, E-129: at 8 players going first was worth 91 % of par without it,
   // 101 % with it, 3,200 games each; at 4 players 108 % and 110 %).
   if (s.round !== 1) s.beacon = (s.beacon + 1) % s.order.length;
+  // A card flung to the board goes once its passenger has left the flinger's hand and the Spaceport (delivered, sent
+  // back, recruited by another): the phone could no longer take it back.
+  if (s.shown && !s.companies[s.shown.seat]?.hand.includes(s.shown.card) && !s.port.includes(s.shown.card)) s.shown = null;
   s.prev = s.last;
   s.last = log;
   for (const seat of s.order) s.locked[seat] = null;
