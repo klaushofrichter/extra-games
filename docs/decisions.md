@@ -3666,3 +3666,8 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *The launch sound* (Klaus, from a recording on the table): `launch.mp3` ended in a rising, voice-like glide that
     on short flights sounded right after a passenger's "whee-ding", like a dark "yeah" or "arr". It keeps its hiss and
     fades out by 1.25 s, cut at 1.3 s (it was 2 s). New version of Nebula Express.
+- **E-160 · 2026-12-19 · Klaus** — **Nebula Express: the Spaceport shows the map's coverage.** Klaus: beside the
+  passengers and the free lanes, "coverage", the percentage of stars that are reachable, in whole per cent. Read as:
+  the share of the map's stars that at least one claimed lane touches, whoever owns it (a third line in the
+  Spaceport's numbers, "Coverage 42%"; 0% before the first lane). Drawn by the board from the view (`view.owner`), no
+  rule change.
