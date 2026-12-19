@@ -809,6 +809,8 @@ describe("whole games", () => {
     for (const c of Object.values(e.companies)) expect(c.final).toBeNull();
     expect((seatView(e, a) as any).winners).toEqual([]);
     refused(rt, a, { name: "lock", payload: { round: e.round, order: { kind: "pass" } } }, /./);
+    // The standings' outlook (E-161): the Smiles each company has once the final score is added.
+    const outlook = Object.fromEntries(publicView(e).companies.map((c) => [c.seat, c.outlook]));
     // The board fires "over" early when it has shown the round (or the wait runs out).
     rt.skipTimer("over");
     const t = rt.state as State;
@@ -816,5 +818,6 @@ describe("whole games", () => {
     expect(t.ending).toBe("lanes");
     for (const c of Object.values(t.companies)) expect(c.final).not.toBeNull();
     expect(t.companies[a].final!.penalty).toBe(t.companies[a].hand.length);
+    for (const c of publicView(t).companies) expect([c.smiles, c.outlook]).toEqual([outlook[c.seat], outlook[c.seat]]);
   });
 });

@@ -107,6 +107,7 @@ export function mount(root, ctx) {
   // After destroy (a game ended mid-show) a late animation step writes into a detached element, not into nothing.
   const $ = (s) => root.querySelector(s) ?? (gone ? document.createElement("div") : null);
   let view = null, info = null, drawnMap = null, rot = 0, gone = false;
+  let showStandings = false; // the Spaceport box shows the standings instead of the passengers (Klaus, E-161)
   let now = "", nowKind = ""; // what the board is showing just now (the dispatch caption)
   const queue = [];
   let running = false;
@@ -320,7 +321,7 @@ export function mount(root, ctx) {
         : `<h2>Round ${view.round} of ${view.rounds}</h2>
       ${view.eventsOn === false ? "" : `<div class="ne-ev now" data-ev="now">${evPic(view.event.kind)}<small>Now</small><b>${esc(ev.title)}</b><span>${esc(ev.text)}</span></div>`}
       ${nextCard(nx)}
-      ${view.phase === "ending" ? "" : `<div class="ne-first" style="--c:${color(first)}"><i class="ne-firsticon"></i> <b>${esc(nameOf(first))}</b> goes first${view.round === 2 ? " again" : ""}<span>then clockwise · Fly, Recruit, Build, Refit</span></div>`}
+      ${view.phase === "ending" || isFinished(view) ? "" : `<div class="ne-first" style="--c:${color(first)}"><i class="ne-firsticon"></i> <b>${esc(nameOf(first))}</b> goes first${view.round === 2 ? " again" : ""}<span>then clockwise · Fly, Recruit, Build, Refit</span></div>`}
       <div class="ne-log">${logHTML()}</div>
       <div class="ne-caption">${captionText()}</div>`;
     panelBox($(".ne-left"), wide, left);
@@ -332,11 +333,17 @@ export function mount(root, ctx) {
     const touched = new Set();
     view.owner.forEach((o, id) => o >= 0 && id < m.lanes.length && (touched.add(m.lanes[id][0]), touched.add(m.lanes[id][1])));
     const coverage = Math.round((100 * touched.size) / m.stars.length);
+    // A tap on the title switches the box to the standings and back (Klaus, E-161): the four leading companies by
+    // Smiles, each with the Smiles it would have if the game ended now (the final score from credits, passengers left
+    // and clusters served).
+    const ranked = [...view.companies].sort((p, q) => q.smiles - p.smiles || q.outlook - p.outlook || view.order.indexOf(p.seat) - view.order.indexOf(q.seat)).slice(0, 4);
+    const standings = `<ol class="ne-standings">${ranked.map((c) => `<li style="--c:${color(c.seat)}"><b>${esc(nameOf(c.seat))}</b><span class="ne-now"><i class="ne-smile"></i> ${c.smiles}</span><span class="ne-then">${isFinished(view) ? "final" : `${c.outlook} at the end`}</span></li>`).join("")}</ol>`;
+    const title = `<h2 class="ne-porttitle" data-standings role="button">${showStandings ? "Standings" : "Spaceport"}</h2>`;
     const deck = `<p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span><span>Coverage ${coverage}%</span></p>`, gauge = gaugeHTML();
     // With a timer, the gauge and the numbers lead the passengers, in line with them (Klaus, E-141).
     panelBox($(".ne-right"), wide, gauge
-      ? `<h2>Spaceport</h2><div class="ne-cards"><div class="ne-timertile">${gauge}${deck}</div>${cards}</div>`
-      : `<h2>Spaceport</h2><div class="ne-cards">${cards}</div><div class="ne-deckrow">${deck}</div>`);
+      ? `${title}<div class="ne-cards"><div class="ne-timertile">${gauge}${deck}</div>${showStandings ? standings : cards}</div>`
+      : `${title}<div class="ne-cards">${showStandings ? standings : cards}</div><div class="ne-deckrow">${deck}</div>`);
     tickGauge();
   }
 
@@ -839,6 +846,7 @@ export function mount(root, ctx) {
       return spot(-1, { from, to, species }, "smile");
     }
     if (e.target.closest("[data-showwin]")) return void (cue(info, "end"), showWin());
+    if (e.target.closest("[data-standings]")) return void ((showStandings = !showStandings), cue(info, "tick"), renderPanels());
     const evCard = e.target.closest("[data-ev]");
     if (evCard) return eventTap(evCard.dataset.ev === "now" ? view.event : view.next);
     // A star (or its name) on the map: its cluster glows for a moment (Klaus, E-148).

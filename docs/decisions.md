@@ -3671,3 +3671,13 @@ Records are history: an older record is not edited when a newer one changes it. 
   the share of the map's stars that at least one claimed lane touches, whoever owns it (a third line in the
   Spaceport's numbers, "Coverage 42%"; 0% before the first lane). Drawn by the board from the view (`view.owner`), no
   rule change.
+- **E-161 · 2026-12-19 · Klaus** — **Nebula Express: standings behind the Spaceport's title; no first company once
+  the game is over.**
+  - *Standings:* a tap on the word "Spaceport" on the board switches the box to the standings and back: the four
+    leading companies (fewer at a smaller table) ranked by Smiles, each with its Smiles now and the Smiles it would
+    have if the game ended now (the final score added: a Smile per 3 credits, minus one per passenger left in hand,
+    plus one per cluster served; E-122's scoring). The title reads "Standings" while they show; the timer and the
+    numbers stay. The rules give the number in the view (`outlook`, the same arithmetic as the final score, so the
+    two can't differ); after the end it is the final Smiles and the list says "final". A board choice, kept on that
+    board only; every board starts with the passengers.
+  - *Status box:* once the winner is shown, the "… goes first, then clockwise" line is gone.
