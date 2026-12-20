@@ -3798,6 +3798,21 @@ Records are history: an older record is not edited when a newer one changes it. 
   - Kept as they were: Mixed terminals 1, Small three dragons 5 and Big three dragons 8 (not limits), all four flowers
     2 replacing the own flower, the Earthly hand on the dealer's first discard. Not added: Win by double kong (8), Seven
     pairs (a variant), seven flowers' 3-faan win (a custom rule). Flowers still don't count toward the minimum (E-166).
+- **E-168 · 2026-12-19 · Klaus** — **Nebula Express: equal Smiles share a rank in the standings.** Klaus: "when two
+  or more have the same points, they should have the same ranking", e.g. two with 4 Smiles both 1st and the next with
+  1 Smile 3rd. The standings (E-161) number each company 1 + the companies with more Smiles (1, 1, 3); the order of
+  equal companies stays as before (the outlook, then playing order).
+- **E-169 · 2026-12-20 · Klaus** — **Nebula Express: the standings stay at the end; the round log keeps five
+  rounds.** Klaus: "once there is a winner we are switching from the Spaceport view to the Standing view. We also
+  disable the spaceport view, as we don't need to look at the passengers again", and "make the available log longer?
+  At least the last five rounds". When the game is over the Spaceport box shows the final standings (E-162) and its
+  title no longer switches back to the passengers. The rules keep the three rounds before the last two (`older`, in
+  the view); the board's round log shows the last five, and scrolls as before.
+  Also Klaus, the same day: the standings list **every company** (not only four), scrolling with one finger in the
+  panel's own direction (along its reading direction, also when the board faces east or west); each row shows **how
+  its end figure is made** ("+3 from ¢, +2 clusters / −1 left = 16 at the end"; at the end "12 in flight, −1 left / +3 from ¢, +2 clusters"),
+  from the view's `parts` (the final score's arithmetic, `outlookParts`); and facing north or south, while the
+  standings show, the three numbers (passengers, free lanes, coverage) sit **under the title** instead of at the foot.
 - **E-170 · 2026-12-19 · Claude** — **Mahjong, phase 2: the full table** (`docs/mahjong-plan.md` sections 6 and 13,
   E-163–E-167). Still hidden (`test: true`). Choices made on the way, for Klaus to confirm or change:
   - *The phone:* the hand in two rows of seven, the tile just drawn ringed and last. A tile dragged along the hand
