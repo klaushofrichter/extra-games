@@ -31,6 +31,10 @@
 .mjs-status[hidden], .mjs-status > [hidden] { display: none; }
 .mjs-note { position: absolute; left: 960px; bottom: 170px; max-width: 900px; padding: 14px 26px; border-radius: 14px;
   background: rgba(10,25,18,.85); color: #fff; font: 600 26px system-ui, sans-serif; text-align: center; transform-origin: 50% 0; }
+/* the music's note when the board's audio waits for a first touch (E-189): small and quiet, bottom left */
+.mjs-music-hint { position: absolute; left: 24px; bottom: 20px; padding: 6px 14px; border-radius: 10px; background: rgba(8,22,15,.55);
+  color: #f3ead2; font: 500 17px system-ui, sans-serif; opacity: .75; cursor: pointer; }
+.mjs-music-hint[hidden] { display: none; }
 .mjs-note.won { background: #ffd23f; color: #1b1407; font-size: 34px; }
 
 /* ---------- four players ---------- */
