@@ -33,6 +33,10 @@ Four players (Hong Kong rules, One hand), phase 2 (E-170):
   - E-182–E-184: the settings in order (Solo's layout first, the time to claim listing 3, 5, 8, 12, 20 with 5 chosen,
     Hard the AI players' level); the background Random by default, showing the one the game drew; Claim on the
     phone, with the tile, and the claimed set on the phone and the board; the rules' part on a seat's tiles.
+  - E-191: the phone's Tiles, Background, Music and Volume pulldowns (no Random; two to a row at 360 px) change the
+    board and the gear agrees; Random from the gear shows on the phone as the style playing and the drawn background;
+    Highlight free tiles from the phone and the gear; the status centred; a repeat peek not counted; a tap on the empty
+    board lets go of a picked tile. E-192: no turn bar on the four-player board.
 Everywhere: no browser console error or uncaught exception; the phone layout rules of games-service (D-065); the
 rules sheet with its picture.
 
@@ -243,6 +247,14 @@ def peek(board, d, T):
     wait(lambda: board.locator(".mjs-peeks").is_visible() and board.text_content(".mjs-peeks") == "1 peek", 5, "the board counts the peek")
     T.shot(d, "solo-phone-peek")
     T.shot(board, "solo-board-peek-status")
+    # E-191: the same tile again counts no more; another tile counts.
+    drag(i, -120, 20)
+    time.sleep(0.8)
+    assert "1 peek" in d.text_content(".mjd-line-text") and board.text_content(".mjs-peeks") == "1 peek", d.text_content(".mjd-line-text")
+    j = next(x for x in board.locator(".mjs-tile.lift").evaluate_all("els => els.map(e => e.dataset.i)") if x != i)
+    drag(j, 120, 40)
+    wait(lambda: "2 peeks" in d.text_content(".mjd-line-text"), 5, "another tile counted")
+    wait(lambda: board.text_content(".mjs-peeks") == "2 peeks", 5, "the board counts two")
     # A tap still selects: a short press without moving.
     free = board.locator(".mjs-tile.free").first.get_attribute("data-i")
     T.tap(board, f'.mjs-tile[data-i="{free}"]')
@@ -257,20 +269,29 @@ def peek(board, d, T):
 
 
 MUSIC = "() => window.__mjMusic ?? null"
-SHOTS = os.environ.get("MJ_MUSIC_SHOTS")  # also save the phone's Music card here (for the pull request)
+SHOTS = os.environ.get("MJ_SHOTS")  # also save the pull request's screenshots here
+
+
+def phone_value(d, cls):
+    return d.locator(f".{cls}").input_value()
+
+
+def phone_options(d, cls):
+    return [x.strip() for x in d.locator(f".{cls} option").all_inner_texts()]
 
 
 def music(board, d, T):
-    """E-189: the music off at first; Water at 3 from the phone plays on the board; 0 stops it; Random at 2 last."""
-    card = d.locator(".mjd-music")
+    """E-189, E-191: the music off at first; the phone's pulldowns (no Random): Water at 3 plays on the board; 0 stops
+    it; Random at 2 from the board's gear plays one of the four, and the phone's pulldown names the one that plays."""
+    card = d.locator(".mjd-looks")
     card.scroll_into_view_if_needed()
-    assert d.locator('[data-music-volume="0"].on').count() == 1, "the music is not off at first"
-    assert d.locator('[data-music-style="random"].on').count() == 1, "Random is not the first style"
-    assert [x.strip() for x in d.locator("[data-music-style]").all_inner_texts()] == ["Forest", "Water", "Zither", "Bells", "Random"]
+    assert phone_value(d, "mjd-volume-pick") == "0", "the music is not off at first"
+    assert phone_options(d, "mjd-music-pick") == ["Forest", "Water", "Zither", "Bells"], phone_options(d, "mjd-music-pick")
+    assert phone_options(d, "mjd-volume-pick") == ["Off", "1", "2", "3", "4", "5"]
     m = board.evaluate(MUSIC)
     assert not m or not m.get("playing"), m
-    d.locator('[data-music-style="water"]').click()
-    d.locator('[data-music-volume="3"]').click()
+    d.locator(".mjd-music-pick").select_option("water")
+    d.locator(".mjd-volume-pick").select_option("3")
     wait(lambda: (board.evaluate(MUSIC) or {}).get("volume") == 3 and board.evaluate(MUSIC).get("choice") == "water", 5, "the board to hear Water at 3")
     if board.locator(".mjs-music-hint").is_visible():
         T.shot(board, "solo-board-music-hint")
@@ -281,19 +302,112 @@ def music(board, d, T):
     time.sleep(1.2)
     now = board.evaluate(MUSIC)
     assert now["events"] > before and now["nodes"] > 5, (before, now)
+    # The gear agrees with the phone.
+    board.click("#settings-button")
+    style_row = board.locator(".overlay.settings .game-settings .row", has_text=re.compile(r"^\s*Music style"))
+    style_row.wait_for()
+    assert "Water" in style_row.locator("select option:checked").inner_text(), style_row.inner_text()
+    vol_row = board.locator(".overlay.settings .game-settings .row", has_text=re.compile(r"^\s*Music volume"))
+    assert vol_row.locator("select option:checked").inner_text().strip() == "3"
+    board.click(".overlay.settings [data-close-overlay]")
     time.sleep(0.4)
     card.scroll_into_view_if_needed()
     T.shot(d, "solo-phone-music")
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True)
-        d.screenshot(path=os.path.join(SHOTS, "phone-music.png"))
-        card.screenshot(path=os.path.join(SHOTS, "phone-music-card.png"))
-    d.locator('[data-music-volume="0"]').click()
+        d.screenshot(path=os.path.join(SHOTS, "phone-390.png"))
+        card.screenshot(path=os.path.join(SHOTS, "phone-settings-card-390.png"))
+        d.set_viewport_size({"width": 360, "height": 780})
+        time.sleep(0.5)
+        card.scroll_into_view_if_needed()
+        d.screenshot(path=os.path.join(SHOTS, "phone-360.png"))
+        card.screenshot(path=os.path.join(SHOTS, "phone-settings-card-360.png"))
+        d.set_viewport_size({"width": 390, "height": 844})
+        time.sleep(0.3)
+    # Two pulldowns to a row on a 360 px phone, Tiles first, nothing wider than the card.
+    d.set_viewport_size({"width": 360, "height": 780})
+    time.sleep(0.3)
+    boxes = d.evaluate("() => [...document.querySelectorAll('.mjd-pick')].map(e => { const r = e.getBoundingClientRect(); return [e.querySelector('span').textContent, r.left, r.top, r.right]; })")
+    assert [b[0] for b in boxes][:1] == ["Tiles"], boxes
+    assert all(b[3] <= 360 for b in boxes), boxes
+    assert abs(boxes[0][2] - boxes[1][2]) < 2 and boxes[2][2] > boxes[0][2] + 20, f"not two to a row at 360 px: {boxes}"
+    d.set_viewport_size({"width": 390, "height": 844})
+    time.sleep(0.3)
+    d.locator(".mjd-volume-pick").select_option("0")
     wait(lambda: board.evaluate(MUSIC).get("playing") is None, 5, "volume 0 to stop the music")
-    d.locator('[data-music-style="random"]').click()
-    d.locator('[data-music-volume="2"]').click()
+    # Random only in the gear (E-191); the phone shows the style that plays.
+    gear_pick(board, "Music style", "Random")
+    gear_pick(board, "Music volume", "2")
     wait(lambda: board.evaluate(MUSIC).get("playing") in ("forest", "water", "guzheng", "bells"), 8, "Random playing one of the four")
-    print("music:", board.evaluate(MUSIC))
+    playing = board.evaluate(MUSIC)["playing"]
+    wait(lambda: phone_value(d, "mjd-music-pick") == playing and phone_value(d, "mjd-volume-pick") == "2", 5, "the phone to name Random's style")
+    assert "Random" not in phone_options(d, "mjd-music-pick")
+    print("music:", board.evaluate(MUSIC), "phone shows", phone_value(d, "mjd-music-pick"))
+
+
+def phone_looks(board, d, T):
+    """E-191: the background chosen on the phone changes the board and the gear; Random (from the gear) shows on the
+    phone as the background in use; Highlight free tiles on the phone and in the gear are one choice."""
+    assert "Random" not in phone_options(d, "mjd-bg-pick"), phone_options(d, "mjd-bg-pick")
+    drawn = board.locator(".mj-root").get_attribute("data-background")
+    assert board.locator(".mj-root").get_attribute("data-background-choice") == "random"
+    assert phone_value(d, "mjd-bg-pick") == drawn, (phone_value(d, "mjd-bg-pick"), drawn)
+    d.locator(".mjd-bg-pick").select_option("ink")
+    wait(lambda: board.locator(".mj-root[data-background=ink][data-background-choice=ink]").count() == 1, 5, "the phone's background on the board")
+    board.click("#settings-button")
+    row = board.locator(".overlay.settings .game-settings .row", has_text=re.compile(r"^\s*Background"))
+    row.wait_for()
+    assert "Ink mountains" in row.locator("select option:checked").inner_text()
+    board.click(".overlay.settings [data-close-overlay]")
+    gear_pick(board, "Background", "Random")
+    wait(lambda: board.locator(f".mj-root[data-background-choice=random][data-background={drawn}]").count() == 1, 5, "Random again")
+    wait(lambda: phone_value(d, "mjd-bg-pick") == drawn, 5, "the phone to show Random's background")
+    # Highlight free tiles: on at first; off from the phone, the gear says off; on from the gear, the phone says on.
+    assert board.locator(".mjs-tile.lit").count() > 0, "free tiles not lit at first"
+    d.locator(".mjd-free.on").click()
+    wait(lambda: board.locator(".mjs-tile.lit").count() == 0 and board.locator(".mjs-tile.free").count() > 0, 5, "the free tiles no longer lit")
+    d.wait_for_selector(".mjd-free:not(.on)", timeout=5000)
+    board.click("#settings-button")
+    row = board.locator(".overlay.settings .game-settings .row", has_text=re.compile(r"^\s*Highlight free tiles"))
+    row.wait_for()
+    assert row.locator("[role=switch]").get_attribute("aria-checked") == "false"
+    row.scroll_into_view_if_needed()
+    time.sleep(0.3)
+    T.shot(board, "solo-gear-highlight")
+    if SHOTS:
+        board.screenshot(path=os.path.join(SHOTS, "board-gear-highlight-free.png"))
+    assert board.locator(".overlay.settings .row", has_text="Show free tiles").count() == 0
+    row.locator("[role=switch]").click()
+    board.click(".overlay.settings [data-close-overlay]")
+    wait(lambda: board.locator(".mjs-tile.lit").count() > 0, 5, "the free tiles lit again")
+    d.wait_for_selector(".mjd-free.on", timeout=5000)
+
+
+def status_centred(board, d, T):
+    """E-191: the solo status, when shown, centred on the board."""
+    d.locator("[data-status-toggle]").click()
+    board.wait_for_selector(".mjs-status", state="visible", timeout=5000)
+    time.sleep(0.3)
+    b = board.locator(".mjs-status").bounding_box()
+    mid = b["x"] + b["width"] / 2
+    assert abs(mid - 960) < 2, f"the status is not centred: {b}"
+    T.shot(board, "solo-board-status-centred")
+    if SHOTS:
+        board.screenshot(path=os.path.join(SHOTS, "board-status-centred.png"))
+    d.locator("[data-status-toggle]").click()
+    board.wait_for_selector(".mjs-status", state="hidden", timeout=5000)
+
+
+def deselect(board, T):
+    """E-191: a tile picked, then a tap on the board where there is no tile or button: no tile picked any more."""
+    free = board.locator(".mjs-tile.free").first.get_attribute("data-i")
+    T.tap(board, f'.mjs-tile[data-i="{free}"]')
+    wait(lambda: board.locator(".mjs-tile.sel").count() == 1, 5, "a tap selects")
+    n = left(board)
+    assert board.evaluate("() => document.elementFromPoint(250, 540)?.closest('.mjs-tile:not(.gone), button') ?? null") is None
+    board.mouse.click(250, 540)  # empty felt left of the layout
+    wait(lambda: board.locator(".mjs-tile.sel").count() == 0, 5, "a tap on the empty board to deselect")
+    assert left(board) == n
 
 
 def music_kept(board, d, T):
@@ -305,7 +419,7 @@ def music_kept(board, d, T):
     board.wait_for_selector(".mjs-tile", timeout=20000)
     wait(lambda: (board.evaluate(MUSIC) or {}).get("volume") == 2 and board.evaluate(MUSIC).get("choice") == "random", 10, "the next game to keep the music")
     wait(lambda: board.evaluate(MUSIC).get("playing") in ("forest", "water", "guzheng", "bells"), 8, "the kept music playing")
-    d.wait_for_selector('.mjd-music [data-music-volume="2"].on', timeout=5000)
+    wait(lambda: phone_value(d, "mjd-volume-pick") == "2", 5, "the phone to show the kept volume")
     print("music kept:", board.evaluate(MUSIC))
 
 
@@ -343,8 +457,11 @@ def solo(browser):
         T.check(d, "solo phone")
         T.shot(d, "solo-phone")
         music(board, d, T)
+        phone_looks(board, d, T)
+        status_centred(board, d, T)
         rules_sheet(T, d)
         peek(board, d, T)
+        deselect(board, T)
 
         # A blocked tile: a shake, nothing taken.
         blocked = board.locator(".mjs-tile:not(.free):not(.gone)").first
@@ -874,6 +991,10 @@ def four(browser):
         board.wait_for_selector(".mjb-compass")
         time.sleep(1.0)
         T.shot(board, "board-start")
+        # E-192: no yellow turn bar in front of the seat whose turn it is; the plate's own highlight shows it.
+        assert board.locator(".mjb-lamp").count() == 0
+        if SHOTS:
+            board.screenshot(path=os.path.join(SHOTS, "four-board-no-turn-bar.png"))
         assert board.locator(".mj-root .kit-plate").count() == 4, "four seat plates"
         assert board.locator(".mjb-stack").count() == 72, board.locator(".mjb-stack").count()
         assert board.locator(".mjd-tile").count() == 0, "the board shows a hand"

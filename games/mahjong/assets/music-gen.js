@@ -20,12 +20,13 @@ export const STYLES = [
   { id: "bells", name: "Bells", text: "Wind chimes, and now and then a singing bowl." },
 ];
 export const RANDOM = "random";
-/** The phone's choices, Random last (engine/music.ts's MUSIC_STYLES: a test keeps the two the same). */
+/** The choices, Random last (engine/music.ts's MUSIC_STYLES: a test keeps the two the same). The phone offers the
+ *  four styles, the board's gear Random too (E-191). */
 export const MUSIC_CHOICES = [...STYLES.map((s) => s.id), RANDOM];
 export const CHOICE_NAMES = { ...Object.fromEntries(STYLES.map((s) => [s.id, s.name])), [RANDOM]: "Random" };
 export const MAX_VOLUME = 5;
 export const DEFAULT_MUSIC = { style: RANDOM, volume: 0 };
-/** Random plays one style a deal, and another after this many seconds. */
+/** Random plays one style a deal, and another after this many seconds (the rules' timer moves it on, E-191). */
 export const RANDOM_EVERY = 8 * 60;
 
 /** The table's music choice, or null when it is none (an old or broken entry). */

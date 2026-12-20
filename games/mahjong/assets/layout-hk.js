@@ -1,6 +1,7 @@
 // Where things lie on the four-player board (E-177): pure geometry, shared by assets/board-hk.js and the tests. Every
 // seat has its own frame: x along its edge (positive to the player's right), y from the board's middle toward the
-// player. The seat plate sits 92 px in from the edge (the platform's place); in front of it, toward the middle, the
+// player. The seat plate sits 61 px in from the edge (E-193: further out than the platform's 92, as Nebula Express';
+// board-hk.js hands seatPlates these places, PLATE_INSET); in front of it, toward the middle, the
 // player's discards in rows, the first row nearest the plate; to the plate's right the hidden tiles standing, with the
 // flowers and seasons above them; to its left the sets laid down, two to a row. The north and south edges are long and
 // shallow (540 px from the middle, 960 along), the east and west ones deep and short (960 and 540), so each kind has its
@@ -10,14 +11,30 @@
 export const C = { x: 960, y: 540 };
 /** A discard, the same at every edge. */
 export const DT = { w: 46, h: 61, gap: 3 };
-/** A stack of the wall: 72 in a square, 18 to a side. */
-export const ST = { w: 22, h: 29, step: 23 };
+/** A stack of the wall: 72 in a square, 18 to a side. E-193: about 13 % larger than before (22 × 29, step 23, at 212
+ *  px), the room the plates gave by moving out: the live end's beckoning glow at its widest (3 px ring, 4 px spread, 20
+ *  px blur) still ends 7 px or more short of the north and south discards' innermost row in the worst case. */
+export const ST = { w: 25, h: 33, step: 26 };
 export const WALL_HALF = 9 * ST.step;
-export const WALL_Y = 212;
+export const WALL_Y = 240;
+/** How far the live stack's glow reaches beyond the stack at most (board.css, mjb-beckon). */
+export const WALL_GLOW = 24;
 /** The wall's outer edge, with its shadow. */
 export const WALL_OUT = WALL_Y + ST.h / 2 + 6;
-/** The seat plate (its size is set in board.css): centre 92 px from the edge. */
-export const PLATE = { w: 280, h: 84, inset: 92 };
+/** The seat plate (its size is set in board.css): centre 61 px from the edge (E-193). */
+export const PLATE = { w: 280, h: 84, inset: 61 };
+/** Where the seat plates go (E-193): the platform's places for the seats, moved out to PLATE.inset from their edge. */
+export function platePositions(pos) {
+  return (pos ?? []).map((p) => {
+    if (!p) return p;
+    const q = { ...p };
+    if (p.edge === "south") q.y = 1080 - PLATE.inset;
+    else if (p.edge === "north") q.y = PLATE.inset;
+    else if (p.edge === "east") q.x = 1920 - PLATE.inset;
+    else if (p.edge === "west") q.x = PLATE.inset;
+    return q;
+  });
+}
 /** A badge sticks out 18 px above the plate, near its right end (games-service's badge convention), 6 px kept clear. */
 const BADGE = { up: 18, clear: 6 };
 /** The most a seat can have in front of it (E-177): discards in one hand (26 in theory, see docs/decisions.md E-177;
@@ -61,7 +78,7 @@ export function discardAt(edge, i, n) {
  *  set's tiles from left to right; returns one box per tile, by set. */
 export function meldsAt(edge, melds) {
   const g = geo(edge), t = g.MT;
-  const top0 = plateTop(g) - 14;
+  const top0 = plateTop(g) - 16; // (E-193: two rows end level with the plate, which now lies near the edge)
   const out = [];
   let right = -SIDE, row = 0;
   melds.forEach((m, k) => {
@@ -144,5 +161,5 @@ export function matAt(edge) {
   const g = geo(edge);
   const y = plateTop(g) - 22;
   const w = g.kind === "long" ? 1010 : 880;
-  return { x: -w / 2, y, w, h: plateBottom(g) + 16 - y };
+  return { x: -w / 2, y, w, h: plateBottom(g) + 10 - y }; // (E-193: 10 px below the plate, which lies near the edge)
 }

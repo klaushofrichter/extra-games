@@ -76,8 +76,9 @@ describe("Peek (E-188)", () => {
     refused({ i: "x" });
     refused({ i: top, v: view.v + 5 });
     const v = (rt.state as SoloState).v;
+    const other = view.peekable.find((x) => x !== top)!;
     expect(rt.submit(0, { name: "peek", payload: { i: top, v } }, "board").ok).toBe(true);
-    expect(rt.submit(0, { name: "peek", payload: { i: top } }, "board").ok).toBe(true);
+    expect(rt.submit(0, { name: "peek", payload: { i: other } }, "board").ok).toBe(true);
     expect(board(rt).peeks).toBe(2);
     expect(phone(rt).peeks).toBe(2);
     // Nothing moved: a peek is not a move.
@@ -102,8 +103,10 @@ describe("Peek (E-188)", () => {
 
     const { rt } = start(game, 1, { layout: "pagoda", seed: 4321 });
     expect(rt.submit(0, { name: "peekMode", payload: { on: true } }, "human").ok).toBe(true);
-    const top = board(rt).peekable[0]!;
-    for (let k = 0; k < 3; k++) expect(rt.submit(0, { name: "peek", payload: { i: top } }, "board").ok).toBe(true);
+    const tops = board(rt).peekable.slice(0, 3);
+    expect(tops).toHaveLength(3);
+    for (const i of tops) expect(rt.submit(0, { name: "peek", payload: { i } }, "board").ok).toBe(true);
+    expect(rt.submit(0, { name: "peek", payload: { i: tops[0] } }, "board").ok).toBe(true); // again: not counted (E-191)
     finish(rt);
     const sum = rt.summary as unknown as { text: string; awards: { id: string; blurb: string; value?: string }[]; highlights: { peeks: number } };
     const got = sum.awards.map((a) => a.id);
@@ -127,5 +130,40 @@ describe("Peek (E-188)", () => {
     const sum = rt.summary as { text: string; awards: { id: string; blurb: string }[] };
     expect(sum.awards.find((a) => a.id === "cheater")?.blurb).toMatch(/once/);
     expect(sum.text).toMatch(/after one peek\.$/);
+  });
+
+  it("E-191: a tile peeked at again in the same deal counts once, also after Undo and Reset; a new deal counts afresh", () => {
+    const { rt } = start(game, 1, { layout: "turtle", seed: 12 });
+    expect(rt.submit(0, { name: "peekMode", payload: { on: true } }, "human").ok).toBe(true);
+    const [a, b] = board(rt).peekable;
+    const peek = (i: number) => expect(rt.submit(0, { name: "peek", payload: { i } }, "board").ok).toBe(true);
+    peek(a!);
+    peek(a!); // allowed, not counted
+    expect(board(rt).peeks).toBe(1);
+    expect((rt.state as SoloState).peeked).toEqual([a]);
+    peek(b!);
+    expect(phone(rt).peeks).toBe(2);
+    // Undo and Reset keep the deal's list.
+    const way = (rt.state as SoloState).solution;
+    expect(rt.submit(0, { name: "remove", payload: { a: way[0], b: way[1] } }, "board").ok).toBe(true);
+    expect(rt.submit(0, { name: "undo" }, "human").ok).toBe(true);
+    peek(a!);
+    expect(rt.submit(0, { name: "remove", payload: { a: way[0], b: way[1] } }, "board").ok).toBe(true);
+    expect(rt.submit(0, { name: "reset" }, "human").ok).toBe(true);
+    peek(b!);
+    expect(board(rt).peeks).toBe(2);
+    // A refused peek leaves the list as it was.
+    const before = structuredClone(rt.state);
+    expect(rt.submit(0, { name: "peek", payload: { i: -3 } }, "board").ok).toBe(false);
+    expect(rt.state).toEqual(before);
+    // A new deal of the same layout and number: its tiles count again.
+    expect(rt.submit(0, { name: "deal", payload: { n: 12 } }, "human").ok).toBe(true);
+    expect((rt.state as SoloState).peeked).toBeUndefined();
+    peek(a!);
+    peek(a!);
+    expect(board(rt).peeks).toBe(3);
+    expect(rt.submit(0, { name: "giveUp" }, "human").ok).toBe(true);
+    expect((rt.summary as { text: string }).text).toMatch(/after three peeks\.$/);
+    expect(replaysExactly(game, rt)).toBe(true);
   });
 });

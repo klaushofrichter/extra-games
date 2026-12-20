@@ -12,7 +12,7 @@ import { slingBoard } from "/shared/sling.js";
 import { kindName, kindOf, tileSvg, WIND_CHARS, WIND_NAMES } from "/games/mahjong/assets/tiles.js";
 import { cue } from "/games/mahjong/assets/sounds.js";
 import {
-  bonusAt, boxAt, C, discardAt, matAt, DT, geo, hiddenAt, inShare, meldsAt, nextMeldAt, ST, toBoard, toLocal, WALL_HALF, WALL_Y,
+  bonusAt, boxAt, C, discardAt, matAt, DT, geo, hiddenAt, inShare, meldsAt, nextMeldAt, platePositions, ST, toBoard, toLocal, WALL_HALF, WALL_Y,
 } from "/games/mahjong/assets/layout-hk.js";
 
 const FLY = { w: 48, h: 64 }; // a tile in flight
@@ -125,8 +125,7 @@ export function hkBoard(box, ctx) {
       const p = v.players[seat];
       const last = v.lastDiscard?.seat === seat ? v.lastDiscard.tile : null;
       const open = v.window && v.window.kind === "discard" && v.window.from === seat;
-      const turn = v.phase === "turn" && v.turn === seat;
-      const key = JSON.stringify([p.discards, p.melds, p.bonus, p.count, last, open, s.edge, turn, [...landing], canPullClaim()]);
+      const key = JSON.stringify([p.discards, p.melds, p.bonus, p.count, last, open, s.edge, [...landing], canPullClaim()]);
       if (key === s.g.key && !force) continue;
       s.g.key = key;
       const n = p.discards.length, g = geo(s.edge);
@@ -142,10 +141,9 @@ export function hkBoard(box, ctx) {
         .join("");
       const bonus = p.bonus.map((t, i) => at(bonusAt(s.edge, i), tile(t, g.BT.w, g.BT.h))).join("");
       const hidden = Array.from({ length: p.count }, (_, i) => at(hiddenAt(s.edge, i), `<div class="mjb-stand" style="width:${g.HT.w}px;height:${g.HT.h}px"></div>`)).join("");
-      const lamp = `<div class="mjb-lamp ${turn ? "on" : ""}" style="top:${WALL_Y + ST.h / 2 + 9}px"></div>`;
       const m = matAt(s.edge);
       const mat = `<div class="mjb-mat" style="left:${m.x}px;top:${m.y}px;width:${m.w}px;height:${m.h}px"></div>`;
-      s.g.el.innerHTML = mat + lamp + discards + melds + bonus + `<div class="mjb-hidden" title="${p.count} tiles">${hidden}</div>`;
+      s.g.el.innerHTML = mat + discards + melds + bonus + `<div class="mjb-hidden" title="${p.count} tiles">${hidden}</div>`;
     }
   }
 
@@ -181,7 +179,8 @@ export function hkBoard(box, ctx) {
 
   function plates() {
     const v = view;
-    seatPlates(box, info, (seat) => {
+    // The plates further out than the platform puts them (E-193), so the wall in the middle has room.
+    seatPlates(box, { ...info, seatPositions: platePositions(info?.seatPositions) }, (seat) => {
       const p = v.players[seat];
       if (!p) return "";
       const winner = v.phase === "over" && v.order.every((x) => v.players[x].score <= p.score);
