@@ -6,11 +6,14 @@
 // down, all on the seat's mat (E-177, E-179; where everything lies: assets/layout-hk.js). A tile pushed off a phone comes in at its seat
 // (the platform's sling) and flies onto the discards; a drawn tile flies from the wall to the seat. People at the
 // table pull the wall's live end into their box to draw, or the open discard to claim it. After a hand the winning
-// hand with its faan and everyone's payment; at the end the final standings.
+// hand with its faan and everyone's payment; at the end the final standings. At the start of every hand the deal is
+// played (E-194, assets/deal-hk.js): the dice roll, the break lights up, the tiles fly to the seats in blocks of four,
+// the flowers go out and are replaced from the dead end.
 import { esc, remainingMs, seatPlates } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { kindName, kindOf, tileSvg, WIND_CHARS, WIND_NAMES } from "/games/mahjong/assets/tiles.js";
 import { cue } from "/games/mahjong/assets/sounds.js";
+import { dealElapsed, dealSchedule, dealSig, PACE, reducedMotion, shortened, shownAt } from "/games/mahjong/assets/deal-hk.js";
 import {
   bonusAt, boxAt, C, discardAt, matAt, DT, geo, hiddenAt, inShare, meldsAt, nextMeldAt, platePositions, ST, toBoard, toLocal, WALL_HALF, WALL_Y,
 } from "/games/mahjong/assets/layout-hk.js";
@@ -39,6 +42,8 @@ export function hkBoard(box, ctx) {
   /** Discards on their way in: drawn hidden until their flight lands. */
   const landing = new Set();
   let flights = Promise.resolve(), busyUntil = 0;
+  /** The deal being played (E-194): its schedule, when it began here, what it shows now; null when none is. */
+  let dealing = null, dealtKey = "";
   const track = (p, ms = 0) => {
     busyUntil = Math.max(busyUntil, performance.now() + ms);
     flights = Promise.all([flights, p]).then(() => {});
@@ -85,15 +90,18 @@ export function hkBoard(box, ctx) {
     const v = view;
     const key = `${v.handNo}|${v.dealer}|${v.dice}|${v.order}|${JSON.stringify(info?.seatPositions)}|${box.dataset.design}`;
     if (key !== wallKey) (wallKey = key), buildWall(v);
-    const live = 144 - v.wall - v.dead, dead = v.dead;
-    const drawable = canPullDraw();
+    const d = dealing?.shown;
+    const live = d ? d.live : 144 - v.wall - v.dead, dead = d ? d.dead : v.dead;
+    const drawable = !d && canPullDraw();
     stacks.forEach((s, i) => {
       // Tiles 2i (top) and 2i + 1 at the live end; the dead end takes from the other end, top first.
       let n = 0;
       for (const t of [2 * i, 2 * i + 1]) if (t >= live && t < 144 - dead) n++;
       s.el.dataset.n = String(n);
       s.el.classList.toggle("dead", i >= 65 && n > 0);
-      s.el.classList.toggle("live", n > 0 && i === Math.floor(live / 2) && v.phase !== "handOver" && v.phase !== "over");
+      s.el.classList.toggle("live", !d && n > 0 && i === Math.floor(live / 2) && v.phase !== "handOver" && v.phase !== "over");
+      // (the deal: where the dice broke the wall, lit while the dice settle)
+      s.el.classList.toggle("break", !!d?.breakLit && i === 0);
       s.el.classList.toggle("pull", drawable && s.el.classList.contains("live"));
     });
   }
@@ -125,7 +133,11 @@ export function hkBoard(box, ctx) {
       const p = v.players[seat];
       const last = v.lastDiscard?.seat === seat ? v.lastDiscard.tile : null;
       const open = v.window && v.window.kind === "discard" && v.window.from === seat;
-      const key = JSON.stringify([p.discards, p.melds, p.bonus, p.count, last, open, s.edge, [...landing], canPullClaim()]);
+      // (during the deal, E-194: the hidden tiles and flowers that have arrived so far)
+      const d = dealing?.shown;
+      const count = d ? Math.max(0, d.count[seat] ?? 0) : p.count;
+      const shownBonus = d ? p.bonus.slice(0, d.bonus[seat] ?? 0) : p.bonus;
+      const key = JSON.stringify([p.discards, p.melds, shownBonus, count, last, open, s.edge, [...landing], canPullClaim()]);
       if (key === s.g.key && !force) continue;
       s.g.key = key;
       const n = p.discards.length, g = geo(s.edge);
@@ -139,11 +151,11 @@ export function hkBoard(box, ctx) {
       const melds = p.melds
         .map((m, k) => m.tiles.map((t, i) => at(sets[k][i], m.concealed && (i === 0 || i === 3) ? back(g.MT.w, g.MT.h) : tile(t, g.MT.w, g.MT.h, t === m.claimed ? "claimed" : ""))).join(""))
         .join("");
-      const bonus = p.bonus.map((t, i) => at(bonusAt(s.edge, i), tile(t, g.BT.w, g.BT.h))).join("");
-      const hidden = Array.from({ length: p.count }, (_, i) => at(hiddenAt(s.edge, i), `<div class="mjb-stand" style="width:${g.HT.w}px;height:${g.HT.h}px"></div>`)).join("");
+      const bonus = shownBonus.map((t, i) => at(bonusAt(s.edge, i), tile(t, g.BT.w, g.BT.h))).join("");
+      const hidden = Array.from({ length: count }, (_, i) => at(hiddenAt(s.edge, i), `<div class="mjb-stand" style="width:${g.HT.w}px;height:${g.HT.h}px"></div>`)).join("");
       const m = matAt(s.edge);
       const mat = `<div class="mjb-mat" style="left:${m.x}px;top:${m.y}px;width:${m.w}px;height:${m.h}px"></div>`;
-      s.g.el.innerHTML = mat + discards + melds + bonus + `<div class="mjb-hidden" title="${p.count} tiles">${hidden}</div>`;
+      s.g.el.innerHTML = mat + discards + melds + bonus + `<div class="mjb-hidden" title="${count} tiles" data-n="${count}">${hidden}</div>`;
     }
   }
 
@@ -154,8 +166,8 @@ export function hkBoard(box, ctx) {
     const turn = v.phase === "turn" ? `${esc(name(v.turn))}'s turn` : windowOpen ? (v.window.kind === "rob" ? "The kong may be robbed…" : "The tile may be claimed…") : v.phase === "handOver" ? "The hand is over" : v.phase === "over" ? "Game over" : "";
     compass.innerHTML = `<div class="mjb-wind" title="${WIND_NAMES[v.prevailing % 4]} round">${WIND_CHARS[v.prevailing % 4]}</div>
       <div class="mjb-round">${WIND_NAMES[v.prevailing % 4]} round · hand ${v.handNo}</div>
-      <div class="mjb-count"><b>${v.wall}</b> tiles in the wall</div>
-      <div class="mjb-dealer">Dealer ${esc(name(v.dealer))} <span class="mjb-dice">${die(v.dice[0])}${die(v.dice[1])}</span></div>
+      <div class="mjb-count"><b>${dealing ? 144 - dealing.shown.live - dealing.shown.dead : v.wall}</b> tiles in the wall</div>
+      <div class="mjb-dealer">Dealer ${esc(name(v.dealer))} <span class="mjb-dice ${dealing?.shown.rolling ? "rolling" : ""}">${die(v.dice[0])}${die(v.dice[1])}</span></div>
       <div class="mjb-turn ${windowOpen ? "window" : ""}">${turn}</div>`;
   }
 
@@ -330,6 +342,95 @@ export function hkBoard(box, ctx) {
   box.addEventListener("pointerup", letGo);
   box.addEventListener("pointercancel", letGo);
 
+  // ---------------------------------------------------------------- the deal (E-194, Klaus)
+
+  /** The middle of a seat's hidden tiles i … i + n − 1 on the board, facing the seat. */
+  function hiddenPose(seat, i, n = 1) {
+    const edge = info?.seatPositions?.[seat]?.edge;
+    const a = hiddenAt(edge, i), b = hiddenAt(edge, i + n - 1);
+    return { ...toBoard(rotOf(seat), (a.x + b.x + b.w) / 2, a.y + a.h / 2), angle: rotOf(seat), scale: 1 };
+  }
+  function bonusPose(seat, i) {
+    const edge = info?.seatPositions?.[seat]?.edge;
+    const b = bonusAt(edge, i);
+    return { ...toBoard(rotOf(seat), b.x + b.w / 2, b.y + b.h / 2), angle: rotOf(seat), scale: geo(edge).BT.w / FLY.w };
+  }
+  /** Stacks i … j of the wall, their middle (a block of four is two stacks side by side). */
+  function stacksPose(i, j) {
+    const a = stackPose(stacks[i]), b = stackPose(stacks[j] ?? stacks[i]);
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: a.angle };
+  }
+  /** What flies: n stacks' backs (a block: two stacks of two), in the wall's size. */
+  const backs = (n) => `<div class="mjb-dealfly">${Array.from({ length: n }, () => `<div class="mjb-dealfly-stack" style="width:${ST.w}px;height:${ST.h}px">${tileSvg(0, ST.w, ST.h, { back: true })}</div>`).join("")}</div>`;
+
+  /**
+   * Plays the deal from `elapsed` ms into it (the deal timer's clock, shared with the phones). The rules have dealt
+   * already: the wall, the hidden tiles and the flowers are drawn from the schedule (`dealing.shown`) until it ends,
+   * then from the view again. Reduced motion: the whole deal in a second, nothing flying.
+   */
+  function startDeal(v, elapsed) {
+    const bonus = Object.fromEntries(v.order.map((s) => [s, v.players[s]?.bonus?.length ?? 0]));
+    const short = reducedMotion();
+    const sched = short ? shortened(dealSchedule({ order: v.order, dealer: v.dealer, bonus })) : dealSchedule({ order: v.order, dealer: v.dealer, bonus });
+    const t0 = performance.now() - (short ? 0 : elapsed);
+    let done;
+    const finished = new Promise((r) => (done = r));
+    dealing = { sched, t0, sig: dealSig(v), timers: [], done, short, rolling: null, shown: shownAt(sched, performance.now() - t0) };
+    box.classList.add("mjb-dealing");
+    box.classList.toggle("mjb-dealing-short", short);
+    if (performance.now() - t0 < 300) cue(info, "wash");
+    const later = (ms, f) => dealing.timers.push(setTimeout(f, Math.max(0, ms - (performance.now() - t0))));
+    for (const st of sched.steps) {
+      if (st.at >= performance.now() - t0) later(st.at, () => dealStep(st));
+      if (st.land > st.at) later(st.land, refreshDeal);
+    }
+    later(sched.end + 20, () => finishDeal());
+    track(finished, Math.max(0, sched.end - (performance.now() - t0)));
+    refreshDeal();
+  }
+
+  function refreshDeal() {
+    if (!dealing || gone) return;
+    dealing.shown = shownAt(dealing.sched, performance.now() - dealing.t0);
+    drawWall();
+    drawSeats();
+    if (dealing.rolling !== dealing.shown.rolling) (dealing.rolling = dealing.shown.rolling), drawCompass();
+    // (the tiles in the wall counting down with it)
+    const left = compass.querySelector(".mjb-count b");
+    if (left) left.textContent = String(144 - dealing.shown.live - dealing.shown.dead);
+  }
+
+  function dealStep(st) {
+    if (!dealing || gone) return;
+    refreshDeal();
+    if (st.kind === "block" || st.kind === "single" || st.kind === "replace") cue(info, "deal", { volume: st.n === 4 ? 1 : 0.7 });
+    if (st.kind === "flower") cue(info, "flower");
+    if (dealing.short || !info?.seatPositions?.[st.seat ?? view.dealer]) return;
+    const shown = dealing.shown;
+    const fly = (markup, from, to) => track(sling.flight(markup, from, to, PACE.fly));
+    if (st.kind === "block" || st.kind === "single") {
+      const first = st.live - st.n;
+      fly(backs(st.n === 4 ? 2 : 1), stacksPose(Math.floor(first / 2), Math.floor((st.live - 1) / 2)), hiddenPose(st.seat, shown.count[st.seat], st.n));
+    } else if (st.kind === "replace") {
+      fly(backs(1), stackPose(stacks[71 - Math.floor((st.dead - 1) / 2)]), hiddenPose(st.seat, shown.count[st.seat]));
+    } else if (st.kind === "flower") {
+      const t = view.players[st.seat]?.bonus?.[st.i];
+      if (t !== undefined) fly(`<div class="mjb-dealfly">${tileSvg(t, FLY.w, FLY.h)}</div>`, hiddenPose(st.seat, Math.max(0, shown.count[st.seat])), bonusPose(st.seat, st.i));
+    }
+  }
+
+  /** The deal is over, or cut short (the game moved on, the board goes): everything as the view has it. */
+  function finishDeal(cut = false) {
+    if (!dealing) return;
+    const d = dealing;
+    dealing = null;
+    d.timers.forEach(clearTimeout);
+    if (cut) for (const el of box.querySelectorAll(".sling-flight")) if (el.querySelector(".mjb-dealfly")) el.getAnimations().forEach((a) => a.cancel());
+    box.classList.remove("mjb-dealing", "mjb-dealing-short");
+    d.done();
+    if (!gone && view) redraw();
+  }
+
   // ---------------------------------------------------------------- events
 
   /** A discard's place on the board, facing its seat. */
@@ -346,7 +447,8 @@ export function hkBoard(box, ctx) {
   function animate(events, before) {
     for (const e of events ?? []) {
       const d = e.data ?? {};
-      if (e.name === "deal") cue(info, "wash");
+      // (the deal's sounds come with its animation when it plays, E-194)
+      if (e.name === "deal") !dealing && cue(info, "wash");
       else if (e.name === "discard") {
         cue(info, "setdown", { delay: 0.25 * speed() });
         const p = view.players[d.seat];
@@ -365,7 +467,7 @@ export function hkBoard(box, ctx) {
         }
         cue(info, "draw");
         if (info?.seatPositions?.[d.seat]) track(sling.toSeat(d.seat, { from: stackPose(d.end === "dead" ? deadStack() : before.live ?? liveStack()) }));
-      } else if (e.name === "flower") cue(info, "flower", { delay: 0.2 });
+      } else if (e.name === "flower") !dealing && cue(info, "flower", { delay: 0.2 });
       else if (e.name === "claim") {
         cue(info, d.type === "kong" ? "kong" : d.type === "win" ? "setdown" : "meld");
         const from = before.discard;
@@ -395,9 +497,19 @@ export function hkBoard(box, ctx) {
         if (k >= 0) before.discard = discardPose(view.lastDiscard.seat, k, p.discards.length);
       }
       if (view && stacks.length) before.live = liveStack();
+      // The game moved on during the deal (a move from elsewhere, a timer): the deal ends at once (E-194).
+      if (dealing && dealSig(v) !== dealing.sig) finishDeal(true);
       view = v;
       info = i;
       sling.info(i);
+      // A new hand: its deal is played once, when first seen within a moment of its start (a board loaded mid-deal
+      // shows it dealt). The deal timer's deadline is the clock the phones use too.
+      const dealKey = `${v.handNo}|${v.dealer}|${v.dice}`;
+      if (!dealing && dealKey !== dealtKey && v.mode === "hk" && i?.seatPositions) {
+        const elapsed = dealElapsed(v, remainingMs(i, "deal"));
+        dealtKey = dealKey;
+        if (elapsed !== null) startDeal(v, elapsed);
+      }
       if (pull && (v.v !== pull.v || (pull.what === "draw" ? !canPullDraw() : !canPullClaim()))) {
         dragEl.hidden = true;
         boxesEl.innerHTML = "";
@@ -440,6 +552,7 @@ export function hkBoard(box, ctx) {
     },
     destroy() {
       gone = true;
+      if (dealing) dealing.timers.forEach(clearTimeout), dealing.done(), (dealing = null);
       clearInterval(ticking);
       cancelAnimationFrame(ring);
       sling.destroy();

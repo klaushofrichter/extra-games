@@ -4423,3 +4423,39 @@ Records are history: an older record is not edited when a newer one changes it. 
   Tests: `tests/mahjong-ui.test.ts`'s worst case in every facing (the plates where `platePositions` puts them; nothing
   further out than the plates, on the wall, in the live stack's glow, under the platform's corner arrows, gear, tools
   or Lobby button, or on another seat's things); the browser check's facings and worst cases. New version of Mahjong.
+- **E-194 · 2026-12-20 · Klaus** — **Mahjong: the deal, shown.** Klaus: "When the game starts, can we play the
+  animation of distributing the tiles to the various players?" and "ok, go ahead with the deal animation".
+  *Implementation (Claude):* at the start of every hand of the four-player game (not only the first) the board plays
+  the classic Hong Kong deal, and the phones reveal their hands in step with it. Presentation only: the rules deal as
+  before (`engine/hk.ts` `deal`), and one schedule, `assets/deal-hk.js`, says when each part is shown, on the board and
+  the phones alike.
+  - *Choreography* (about 6.5–7.5 s): the dice roll in the compass (0.8 s), the break they make lights up (0.6 s);
+    from the break, the dealer first and then the others in turn order, each takes a block of four tiles (two stacks),
+    three rounds, one block every 0.32 s; then one tile each, the dealer first, and the dealer's extra tile last (the
+    engine's order); then, from the dealer round, each player's flowers and seasons fly face up to the bonus row, each
+    replaced from the dead end at once (as the engine did, a replacement that is a flower again goes out before the
+    next player's). The tiles fly as backs from their stacks, which leave the wall as they go, to the seat's hidden
+    tiles beside the plate, whose count grows; the compass counts the wall down. A soft clack per block (a new cue,
+    `deal`, a Web Audio stand-in, through `playSound`, so the table's sound setting applies).
+  - *One clock:* every deal starts a rules timer, `deal`, of `DEAL_MS` (8 s); its deadline reaches the board and every
+    phone in `info.timers` at the same time, and each plays the schedule from it, so they stay in step. A deal first
+    seen more than 1.5 s after it began (a board or phone loaded mid-deal) is shown dealt at once, never replayed.
+    Reduced motion: the same steps in about a second, nothing flying on the board and no arrival on the phone.
+  - *The phones:* each phone's places (E-177) fill as its seat's blocks land on the board, four at a time with a light
+    arrival; flowers show when they go out. A phone shows only tiles the rules have dealt: it only paces the reveal.
+  - *Input during the deal:* the phones hold the hand and the buttons (no draw, discard, kong, Mahjong, sort or drag;
+    the status says "Dealing…") until the deal is over, and the board offers no pull. So the dealer's turn time starts
+    after the deal: a turn timer, when set, gets `DEAL_MS` on top for the dealer's first turn. The AI players wait for
+    the deal too: the state keeps `dealing` from the deal until the timer, and the AI hook answers nothing meanwhile
+    (the timer brings them back). The board's `whenIdle` also covers the deal, but at a game's start the platform
+    reports the first message shown before the game's board has mounted, so an AI dealer would otherwise discard at
+    once (a platform question for games-service). Should the game move on anyway (a remote board's or a reloaded phone's player),
+    the board and the phones end the deal at once and show the state as it is; a discard clears `dealing`, so the AI
+    players answer its claim window as always.
+  Tests: `tests/mahjong-deal.test.ts` (the schedule follows the engine's deal over 300 deals: who takes how many tiles
+  and in which order, the flowers in the engine's order with their replacements, the end matching the view; the wall
+  only shrinking; the phone never ahead of the board; reduced motion; a deal seen late is not played; the deal timer,
+  the dealer's turn time after it, the AI players waiting until it runs out, and a discard ending the wait). The
+  browser check samples the board's deal (dice, break, flights, the wall shrinking, no discard meanwhile, 6–8 s, then
+  13, 13, 13 and 14 hidden tiles) and the phones (four at a time to 13 or 14, no buttons meanwhile), and a reduced-motion
+  board with three AI players (about a second, nothing flying, the AI players playing on). New version of Mahjong.

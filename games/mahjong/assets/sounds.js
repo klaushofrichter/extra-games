@@ -24,6 +24,8 @@ export const GAINS = {
   // Peek (E-188): subtle, below the tiles' own sounds.
   thunder: 0.22,
   settle: 0.3,
+  // The deal (E-194): a soft clack per block, below a tile set down.
+  deal: 0.28,
 };
 export const CUES = Object.keys(GAINS);
 /** The recordings present in assets/sounds/ (the tick has none). */
@@ -123,6 +125,8 @@ const STAND_IN = {
   thunder: (ac, t, out) => rumble(ac, out, t),
   // The tile back in its place: a soft, low wooden knock and a tiny second tap as it settles.
   settle: (ac, t, out) => (knock(ac, out, t, 0.75), noise(ac, out, t + 0.05, 0.02, { from: 2000, to: 1500, gain: 0.25, q: 2 })),
+  // A block of the deal (E-194): two tiles knocking together as they leave the wall, soft.
+  deal: (ac, t, out) => (knock(ac, out, t, 1.25), knock(ac, out, t + 0.045, 1.35)),
   solved: (ac, t, out) => (gong(ac, out, t, 110, 3), [0, 1, 2, 3, 4, 5, 6, 7, 8, 6, 8].forEach((n, i) => ping(ac, out, t + 0.25 + i * 0.1, { freq: PENTA[n], partials: [1, 2.01], decay: i > 8 ? 1.6 : 0.7, gain: 0.2 }))),
 };
 
