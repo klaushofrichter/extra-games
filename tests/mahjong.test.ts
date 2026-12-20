@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { createRng } from "../.games-service/packages/sdk/src/index.ts";
 import {
-  CLAIM_SECONDS, HAND_PAUSE_MS, MIN_WINDOW_MS, onArrange, onClaim, onRule, onClaimTimer, onDiscard, onDraw, onHandTimer, onKong, onTurnTimer, onWin, publicHk, seatHk, setupHk,
+  CLAIM_SECONDS, SLOTS, syncSlots, HAND_PAUSE_MS, MIN_WINDOW_MS, onArrange, onClaim, onRule, onClaimTimer, onDiscard, onDraw, onHandTimer, onKong, onTurnTimer, onWin, publicHk, seatHk, setupHk,
   type HkSettings, type HkState, type Result,
 } from "../games/mahjong/engine/hk.ts";
 import { isBonus, kindOf, parseKinds } from "../games/mahjong/engine/tiles.ts";
@@ -335,6 +335,109 @@ describe("the claim window (E-163, E-165)", () => {
       expect(v.me!.claim?.answer ?? null).toBeNull();
     }
     expect(seatHk(s, 2).me!.claim!.answer).toEqual({ type: "pung" });
+  });
+});
+
+describe("the hand's places on the phone (E-178)", () => {
+  const synced = (s: HkState) => (syncSlots(s), s);
+  const slotsOf = (s: HkState, seat: number) => s.players[seat]!.slots!;
+
+  it("a hand is laid out from the first place; a discard leaves its place empty and the next tile takes it", () => {
+    const f = fake();
+    // Ann (0) to discard; then Dev (3) draws, discards; ... Ann's own next draw.
+    let s = synced(table({ hands: { 0: "1234z 1234z 66z 77z 9d 5b", 3: "19c 19d 19b 1234z 5z 6z 7z", 2: "258c 258d 258b 147c 7z", 1: "369c 369d 369b 147d 6z" }, turn: 0 }));
+    expect(slotsOf(s, 0)).toHaveLength(SLOTS);
+    expect(slotsOf(s, 0).slice(0, 14)).toEqual(s.players[0]!.hand);
+    expect(slotsOf(s, 0)[14]).toBeNull();
+    const tile = slotsOf(s, 0)[2]!;
+    s = synced(ok(onDiscard(s, 0, { tile }, f.ctx)).state);
+    expect(slotsOf(s, 0)[2]).toBeNull();
+    expect(slotsOf(s, 0).filter((t) => t !== null)).toEqual(s.players[0]!.hand); // nothing moved up
+    expect(slotsOf(s, 0)[3]).not.toBeNull();
+    // Nobody claims; Dev (3) draws and discards the tile it drew: it lands in Dev's first empty place and leaves it.
+    f.advance(MIN_WINDOW_MS);
+    s = synced(ok(onClaimTimer(s, f.ctx)).state);
+    s = synced(ok(onDraw(s, 3, {}, f.ctx)).state);
+    expect(slotsOf(s, 3)[13]).toBe(s.drawn);
+    expect(s.drawn).not.toBeNull();
+    // Ann's next draw goes into the place she emptied, not at the end.
+    const t = table({ hands: { 0: "1234z 1234z 66z 77z 9d" }, turn: 0, needDraw: true });
+    t.players[0]!.slots = [...t.players[0]!.hand.slice(0, 2), null, ...t.players[0]!.hand.slice(2), null];
+    t.players[0]!.gaps = [2];
+    t.players[0]!.slotsHand = t.hand;
+    const u = synced(ok(onDraw(t, 0, {}, f.ctx)).state);
+    expect(slotsOf(u, 0)[2]).toBe(u.drawn);
+    expect(slotsOf(u, 0)[14]).toBeNull();
+  });
+
+  it("the place emptied last is filled first; a set laid down leaves its places empty", () => {
+    const f = fake();
+    // Ben (1) holds three 5b: Ann's 5b discard is punged; then a concealed kong's replacement takes the kong's last place.
+    let s = synced(table({ hands: { 0: "1234z 1234z 66z 77z 9d 5b", 1: "555b 123c 456c 789d 5z", 3: "19c 19d 19b 11z 5z 6z 7z", 2: "258c 258d 369b 147c 7z" }, turn: 0 }));
+    s = synced(ok(onDiscard(s, 0, { tile: s.players[0]!.hand.at(-1) }, f.ctx)).state);
+    for (const seat of [3, 2]) if (s.window!.options[seat]) s = ok(onClaim(s, seat, "pass", {}, f.ctx)).state;
+    f.advance(MIN_WINDOW_MS);
+    s = synced(ok(onClaim(s, 1, "claim", { type: "pung" }, f.ctx)).state);
+    expect(s.players[1]!.melds).toHaveLength(1);
+    expect(slotsOf(s, 1).slice(0, 2)).toEqual([null, null]); // two 5b left their places
+    expect(slotsOf(s, 1).filter((t) => t !== null)).toEqual(s.players[1]!.hand);
+  });
+
+  it("a tile moves to an empty place or swaps with another; out of turn too; anything else is refused unchanged", () => {
+    const f = fake();
+    const s = synced(table({ hands: { 0: "1234z 1234z 66z 77z 9d 5b", 3: "34b 789c 1z 3z 222d 456d", 2: "55b 789d 123c 444c 7z", 1: "123c 456c 789c 111d 5b" }, turn: 0 }));
+    const d = synced(ok(onDiscard(s, 0, { tile: s.players[0]!.hand.at(-1) }, f.ctx)).state); // a claim window
+    const mine = slotsOf(d, 2);
+    // Cleo (2), not her turn: her first tile to the last place (empty), then a swap of two tiles.
+    const moved = [null, ...mine.slice(1, 14), mine[0]!];
+    let r = ok(onArrange(d, 2, { slots: moved }));
+    expect(slotsOf(r.state, 2)).toEqual(moved);
+    expect(r.state.players[2]!.hand).toEqual(moved.filter((t) => t !== null));
+    expect(r.state.window).toEqual(d.window);
+    const swapped = [...moved];
+    [swapped[1], swapped[2]] = [swapped[2]!, swapped[1]!];
+    r = ok(onArrange(r.state, 2, { slots: swapped }));
+    expect(slotsOf(r.state, 2)).toEqual(swapped);
+    // The old form, an order: laid out from the first place (Sort).
+    const order = [...d.players[2]!.hand].sort((a, b) => a - b);
+    expect(slotsOf(ok(onArrange(d, 2, { order })).state, 2)).toEqual([...order, ...Array(SLOTS - order.length).fill(null)]);
+    // Refused: a tile not in the hand, one missing, a wrong length, a doubled tile.
+    const before = JSON.stringify(d);
+    for (const bad of [[...mine.slice(0, 14), 999], [null, ...mine.slice(1)], mine.slice(0, 14), [mine[0]!, ...mine.slice(0, 14)]])
+      expect(refusal(onArrange(d, 2, { slots: bad }))).toMatch(/hand changed/);
+    expect(JSON.stringify(d)).toBe(before);
+    // A tile comes when no place was emptied by play: the first empty one (here the one the player left free).
+    const g = structuredClone(r.state);
+    g.players[2]!.hand.push(999 as never);
+    syncSlots(g);
+    expect(slotsOf(g, 2)[0]).toBe(999);
+  });
+
+  it("two places emptied, then two tiles come: the last emptied is filled first", () => {
+    const s = synced(table({ hands: { 0: "123c 456c 789c 123d 5z" } }));
+    const p = s.players[0]!;
+    const [a, b] = [p.slots![3]!, p.slots![7]!];
+    p.hand = p.hand.filter((t) => t !== a);
+    syncSlots(s);
+    p.hand = p.hand.filter((t) => t !== b);
+    syncSlots(s);
+    p.hand.push(500 as never);
+    syncSlots(s);
+    expect(p.slots![7]).toBe(500);
+    expect(p.slots![3]).toBeNull();
+    p.hand.push(501 as never);
+    syncSlots(s);
+    expect(p.slots![3]).toBe(501);
+  });
+
+  it("a seat sees only its own places; the board none", () => {
+    const { rt } = start(game, 4, { seed: 5 });
+    const s = rt.state as HkState;
+    for (const seat of s.order) {
+      expect((rt.view(seat) as any).me.slots).toEqual(s.players[seat]!.slots);
+      for (const other of s.order) if (other !== seat) expect(JSON.stringify(rt.view(seat))).not.toContain(JSON.stringify(s.players[other]!.slots));
+    }
+    expect(JSON.stringify(rt.boardView())).not.toMatch(/"slots"|"gaps"/);
   });
 });
 

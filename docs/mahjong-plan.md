@@ -258,7 +258,7 @@ start.
 
 *Since E-177 (Klaus):* each seat's discards lie in rows from its plate toward the middle, the hidden tiles stand to the
 plate's right with the flowers above them, the sets lie to its left (`assets/layout-hk.js`, sized for the worst case of a
-hand); the phone's tiles are as large as fit, four to a row on a tall phone. The plates and the Lobby button are a
+hand); the phone shows the hand as 15 fixed places, three rows of five, one size for the game (E-178). The plates and the Lobby button are a
 rosewood plaque (E-179).
 
 - **Board** (1920 × 1080, readable from all four edges, `facing: "any"`): in the middle the **wall** as a square of

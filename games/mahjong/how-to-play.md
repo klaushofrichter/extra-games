@@ -58,8 +58,9 @@ the lit tile at the end of the wall on the board toward your seat plate and let 
 - **discard** a tile: push it up past the dashed line (or off the top of your phone): it comes onto the board at your
   seat. Or tap it to pick it and tap it again (or **Discard**).
 
-Drag a tile along your hand to put it somewhere else, at any time, also while the others play; **Sort** puts the hand
-in order. Your order is kept by the table.
+Your hand has 15 places. Drag a tile to an empty place to move it there, or onto another tile to swap the two, at
+any time, also while the others play. A tile you discard leaves its place empty, and the next tile you get goes there;
+nothing else moves. **Sort** puts the hand in order from the first place. The table keeps your places.
 
 ![Four sets and a pair](assets/rules/winning-hand.svg)
 

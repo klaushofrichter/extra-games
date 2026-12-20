@@ -3919,9 +3919,8 @@ Records are history: an older record is not edited when a newer one changes it. 
     Results) button; the browser check draws it on the real board in all four facings and finds no overlap there
     either. Past 30 a row grows wider (never in a real hand). Where a tile pulled on the board lands follows the
     board's diagonals, so no point is in two seats' boxes.
-  - *The phone:* the hand's tiles are as large as fit between the hand's top and the screen's bottom (with the tools
-    under it), for the most the hand can hold now (14 less 3 a set): four to a row on a tall phone (84 px wide on a
-    390 × 844 phone), five or more when a claim panel or a short screen leaves less room; nothing scrolls.
+  - *The phone:* the hand's tiles are larger, one size for the whole game on a phone (E-178 below): 69 px wide on a
+    390 × 844 phone (were 46), 56 px on a 360 × 640 one.
   - *Sorting while others play:* the rules always took `arrange` at any time; the phone lost the drag. Every update
     redrew the hand, and a finger that had touched a tile but not yet moved 8 px had its drag dropped: with AI players
     moving every second, a drag hardly ever started out of turn. The phone now leaves the hand as it is while a finger
@@ -3949,6 +3948,36 @@ Records are history: an older record is not edited when a newer one changes it. 
     person. When every person who may claim declines, the window closes then (once the AI players have answered). It
     keeps its least time (1 s), so an early close never shows whether anyone could claim (plan section 4). Tests: the
     window closes on the last decline; a claim among declines is carried out; the time changes from the next window.
+  - *The hand on the phone, fixed (Klaus on the first version, which put four to a row and five while a claim panel
+    showed): "we don't want dynamic jumps on the phone, so if five per row is needed, we should always use 5 instead
+    of resorting", and "the slots should not dynamically fill up: when I drop the third tile, that slot should be
+    empty, and the tile picked up goes there. The reason is that players might move tiles where it makes sense for
+    them, and don't want to lose it".*
+    - *One grid, one size:* the hand is **15 places, three rows of five**, always. A hand holds 14 tiles at most, so a
+      place is free at the fullest, two between turns, three more for every set laid down; a fourth row would make
+      every tile smaller on most phones (a larger tile was Klaus's first wish). The size comes from the phone's screen
+      alone, once (again only when the phone turns): five places across, three rows below 40 % of the height kept for
+      what is above. The hand, the line above it and the tools sit at the bottom; the status, a claim panel, the
+      buttons and a hand's result share the space above it and scroll there when long, so nothing in the hand moves
+      or changes size when they come or go (with a claim panel the status card steps aside, since the panel says the
+      same).
+    - *Places in the rules' state:* every player has `slots` (15, a tile or null), part of the state, so it survives
+      a reload and the table keeps it; each seat's view has its own (`me.slots`), the board's none. After every step
+      (`syncSlots`, called by the adapter for every intent and timer of the four-player game) a tile that left the hand
+      (a discard, the tiles of a set, a kong) leaves its place empty, remembered as emptied; a tile that comes (a draw,
+      a flower's or kong's replacement, the winning tile) takes the place emptied last that is still empty, else the
+      first empty place. Nothing moves up to fill a gap. A new hand is laid out from the first place. `hand` (what the
+      AI players read) stays the tiles in place order, so they are unaffected.
+    - *Moving a tile:* dropped on an empty place it moves there; **dropped on another tile the two change places** (a
+      swap: the tile there goes where the dragged one came from, so no tile the player placed is pushed elsewhere).
+      The phone sends the quiet `arrange` with all 15 places (`{ slots }`; the older `{ order }` still works and lays
+      the order out from the first place), at any time; anything but exactly the hand's tiles in 15 places is refused
+      and changes nothing. **Sort** is the player's own choice: the tiles in order from the first place, the gaps after.
+    - Tests: a discard leaves its place empty and the next tile takes it; the place emptied last is filled first; a
+      set laid down leaves its places; a move to an empty place, a swap, Sort's order, out of turn; refusals leave the
+      state as it was; each seat sees only its own places. The browser check: the hand's position and size the same
+      all game (with and without the claim panel), a discard's place left empty and Jo's next draw landing in it,
+      a drag that swaps two tiles while the others play.
 - **E-179 · 2026-12-20 · Klaus** — **Mahjong: seat plates and the platform's buttons in the board's style.** Klaus:
   "style the player box more suitable for the chosen background of the board. Perhaps even integrate into the board
   background itself?" and "style the 'Lobby' button and later the 'awards and results' button more suitable for the

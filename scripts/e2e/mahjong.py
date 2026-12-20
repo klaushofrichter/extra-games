@@ -241,22 +241,37 @@ def hand_ids(d):
     return [t.get_attribute("data-tile") for t in d.locator(".mjd-hand .mjd-tile").all()]
 
 
+def slot_ids(d):
+    """The hand's places on the phone (E-178): a tile id or None for each of the 15."""
+    return d.evaluate("() => [...document.querySelectorAll('.mjd-hand .mjd-slot')].map((c) => c.querySelector('.mjd-tile')?.dataset.tile ?? null)")
+
+
+def hand_box(d):
+    """Where the hand is and how large its places are: the same all game long (E-178)."""
+    return d.evaluate("""() => { const h = document.querySelector('.mjd-hand').getBoundingClientRect(), c = document.querySelector('.mjd-slot').getBoundingClientRect();
+      return [Math.round(h.x), Math.round(h.y), Math.round(h.width), Math.round(c.width), Math.round(c.height)]; }""")
+
+
 def reorder(d):
-    """Drag the first tile of the hand onto the fourth place: it moves there and stays."""
-    before = hand_ids(d)
-    tiles = d.locator(".mjd-hand .mjd-tile")
-    a, b = tiles.nth(0).bounding_box(), tiles.nth(3).bounding_box()
+    """Drag the tile in the first occupied place onto the fourth place after it: the two change places (E-178), nothing
+    else moves, and it stays."""
+    before = slot_ids(d)
+    i = next(k for k, t in enumerate(before) if t is not None)
+    j = i + 3
+    cells = d.locator(".mjd-hand .mjd-slot")
+    a, b = cells.nth(i).bounding_box(), cells.nth(j).bounding_box()
     d.mouse.move(a["x"] + a["width"] / 2, a["y"] + a["height"] / 2)
     d.mouse.down()
-    for i in range(1, 13):
-        d.mouse.move(a["x"] + a["width"] / 2 + (b["x"] - a["x"]) * i / 12, a["y"] + a["height"] / 2 + 3)
+    for k in range(1, 13):
+        d.mouse.move(a["x"] + a["width"] / 2 + (b["x"] - a["x"]) * k / 12, a["y"] + a["height"] / 2 + 3)
         time.sleep(0.02)
     T4.shot(d, f"phone-drag-{d.label}")
     d.mouse.up()
-    want = before[1:4] + [before[0]] + before[4:]
-    wait(lambda: hand_ids(d) == want, 5, "the tile dragged to its new place")
-    time.sleep(1.2)  # (the table has the order: another update keeps it)
-    assert hand_ids(d) == want, (hand_ids(d), want)
+    want = list(before)
+    want[i], want[j] = want[j], want[i]
+    wait(lambda: slot_ids(d) == want, 5, "the tiles changed places")
+    time.sleep(1.2)  # (the table has the places: another update keeps them)
+    assert slot_ids(d) == want, (slot_ids(d), want)
 
 
 def take_turn(board, d, seen):
@@ -265,6 +280,7 @@ def take_turn(board, d, seen):
     if d.locator(".mjd-claim").count():
         if d.locator(".mjd-claim-buttons button.on").count():
             return False
+        assert hand_box(d) == HAND_AT[d.label], f"{d.label}: the hand moved with the claim panel: {hand_box(d)} vs {HAND_AT[d.label]}"
         if not seen["claimShot"]:
             T4.shot(d, f"phone-claim-{d.label}")
             seen["claimShot"] = True
@@ -283,6 +299,8 @@ def take_turn(board, d, seen):
             if d.locator(f".mjd-claim-buttons {sel}").count():
                 d.locator(f".mjd-claim-buttons {sel}").first.click()
                 seen["claimed"] += 1
+                if not klaus:
+                    seen["gap"] = None  # (a set laid down leaves places of its own)
                 return True
         assert d.inner_text(".mjd-claim-buttons [data-pass]").strip() == "Decline"
         hand_fits(d)
@@ -309,10 +327,23 @@ def take_turn(board, d, seen):
             wait(lambda: d.locator(".mjd-tile").count() == n + 1 or not d.locator('.mjd-actions [data-do="draw"]').count(), 5, "a tile drawn by pulling on the board")
             seen["pulledDraws"] += 1
         else:
+            gap = seen.get("gap") if not klaus else None
+            n = d.locator(".mjd-tile").count()
             d.locator('.mjd-actions [data-do="draw"]').click()
+            if gap is not None:
+                # The tile drawn lands in the place the discard left empty (E-178), nothing else moved.
+                wait(lambda: d.locator(".mjd-tile").count() == n + 1, 5, "Jo's tile drawn")
+                after = slot_ids(d)
+                k, old = gap
+                assert after[k] is not None and after[k] not in old, (k, old, after)
+                assert [t for i, t in enumerate(after) if i != k] == [t for i, t in enumerate(old) if i != k], (old, after)
+                T4.shot(d, "phone-gap-filled-Jo")
+                seen["gapFilled"] = True
+                seen["gap"] = None
         seen["drew"] += 1
         return True
     if d.locator(".mjd-hand.can").count():
+        assert hand_box(d) == HAND_AT[d.label], f"{d.label}: the hand moved: {hand_box(d)} vs {HAND_AT[d.label]}"
         tiles = d.locator(".mjd-tile")
         n = tiles.count()
         assert n in (14, 11, 8, 5, 2), f"{d.label} discards from {n} tiles"
@@ -335,19 +366,30 @@ def take_turn(board, d, seen):
             wait(lambda: board.locator(f'.mjb-seat .mjb-t[data-tile="{tid}"]:not(.landing)').count() == 1, 6, "the slung tile on the board")
             seen["slung"] += 1
         else:
+            if not seen.get("gapMade"):
+                # Once, a tile from the middle of the hand: its place stays empty (E-178).
+                t = tiles.nth(1)
+                tid = t.get_attribute("data-tile")
             t.click()  # pick
             d.locator(f'.mjd-tile.sel[data-tile="{tid}"]').wait_for(timeout=3000)
             if not seen["pickShot"]:
                 T4.check(d, f"{d.label} on turn")
                 T4.shot(d, f"phone-turn-{d.label}")
                 seen["pickShot"] = True
+            k = slot_ids(d).index(tid)
             d.locator(f'.mjd-tile[data-tile="{tid}"]').click()  # and again: discard
+            if not seen.get("gapMade"):
+                wait(lambda: slot_ids(d)[k] is None, 5, "the discard's place left empty")
+                T4.shot(d, "phone-gap-Jo")
+                seen["gapMade"] = True
+                seen["gap"] = (k, slot_ids(d))
         seen["discarded"] += 1
         return True
     return False
 
 
 T4 = None
+HAND_AT = {}
 
 
 def facings(board, T):
@@ -450,7 +492,7 @@ def claim_time(board, T):
 
 
 def hand_fits(d):
-    """The hand on the phone (E-177): large tiles, all on screen without scrolling; four to a row on a tall phone."""
+    """The hand on the phone (E-177, E-178): its places all on screen without scrolling."""
     r = d.evaluate("""() => { const t = [...document.querySelectorAll('.mjd-hand .mjd-tile')].map((e) => e.getBoundingClientRect());
       return { w: Math.min(...t.map((x) => x.width)), bottom: Math.max(...t.map((x) => x.bottom)), rows: new Set(t.map((x) => Math.round(x.top))).size, n: t.length, h: innerHeight }; }""")
     assert r["bottom"] <= r["h"], f"{d.label}: the hand goes below the screen: {r}"
@@ -530,8 +572,9 @@ def four(browser):
             T.shot(d, f"phone-start-{d.label}")
         for d in decks:
             r = hand_fits(d)
-            print(f"{d.label}'s hand: tiles {r['w']:.0f} px wide, {r['rows']} rows")
-        assert hand_fits(decks[0])["rows"] <= 4 and hand_fits(decks[0])["w"] >= 70, hand_fits(decks[0])
+            HAND_AT[d.label] = hand_box(d)
+            assert d.locator(".mjd-hand .mjd-slot").count() == 15
+            print(f"{d.label}'s hand: tiles {r['w']:.0f} px wide, 15 places in rows of 5")
         facings(board, T)
         themed_buttons(board)
         worst_case(board, T)
@@ -576,6 +619,7 @@ def four(browser):
         assert seen["pulledDraws"] > 0, f"no tile was drawn by pulling on the board: {seen}"
         assert seen["reordered"], "the hand was never rearranged"
         assert seen["reorderedOff"], "the hand was never rearranged while the others played"
+        assert seen.get("gapMade"), "no discard left its place empty"
         assert seen["panel"], "no result panel on the board"
         board.close()
         for d in decks:
