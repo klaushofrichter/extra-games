@@ -196,9 +196,9 @@ def board_taps(board, k, j):
             board.wait_for_selector(".ne-evtap", timeout=2000)
             keep(board, "board-event-tap")
             wait(lambda: board.locator(".ne-evtap").count() == 0, 5, "the event's stars fading")
-    # E-148: a tap on a star lights its cluster for about 1.5 s.
+    # E-148, E-195: a tap on a star lights its cluster for about 1.5 s (its outline and its stars ringed).
     board.locator(".ne-star[data-star]").nth(5).click()
-    board.wait_for_selector(".ne-clustertap ellipse", state="attached", timeout=2000)
+    board.wait_for_selector(".ne-clustertap path.edge", state="attached", timeout=2000)
     time.sleep(0.4)
     keep(board, "r10-cluster-tap")
     wait(lambda: board.locator(".ne-clustertap").count() == 0, 4, "the cluster's light fading")

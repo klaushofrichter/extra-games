@@ -24,7 +24,7 @@
 import { esc, playerColor, remainingMs, ROT, seatPlates, svg, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
-import { describeEvent, drawSteps, eventStars, aiThinkShare, logEntries, logItemHTML, recruitText, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName, sunStars, isLastRound, endText, isFinished, laneName, lanesOf, playerName, assetUrl } from "/games/nebula-express/assets/shared.js";
+import { describeEvent, drawSteps, smoothPath, starInfo, homeText, eventStars, aiThinkShare, logEntries, logItemHTML, recruitText, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName, sunStars, isLastRound, endText, isFinished, laneName, lanesOf, playerName, assetUrl } from "/games/nebula-express/assets/shared.js";
 import { cue, hum, loadSounds, voice } from "/games/nebula-express/assets/sounds.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 
@@ -99,7 +99,7 @@ export function mount(root, ctx) {
       <radialGradient id="ne-core"><stop offset="0" stop-color="#FFF6E0"/><stop offset=".5" stop-color="#FFE45C" stop-opacity=".6"/><stop offset="1" stop-color="#FFE45C" stop-opacity="0"/></radialGradient>
       ${Object.entries(SWIRL).map(([k, w]) => `<radialGradient id="ne-swirlbed-${k}"><stop offset=".88" stop-color="${w.sky}"/><stop offset="1" stop-color="${w.sky}" stop-opacity="0"/></radialGradient>`).join("")}</defs>
       <g class="ne-backdrop"></g>
-      <g class="ne-world" transform="translate(960 540) scale(${MAP_SCALE}) translate(-960 -540)"><g class="ne-bg"></g><g class="ne-fx-under"></g><g class="ne-lanes"></g><g class="ne-stars"></g><g class="ne-names"></g><g class="ne-anim"></g><g class="ne-fx"></g></g>
+      <g class="ne-world" transform="translate(960 540) scale(${MAP_SCALE}) translate(-960 -540)"><g class="ne-bg"></g><g class="ne-lit"></g><g class="ne-fx-under"></g><g class="ne-lanes"></g><g class="ne-glow"></g><g class="ne-stars"></g><g class="ne-names"></g><g class="ne-anim"></g><g class="ne-fx"></g></g>
     </svg>
     <div class="ne-panel ne-left"><div class="ne-inner"></div></div>
     <div class="ne-panel ne-right"><div class="ne-inner"></div></div>
@@ -170,6 +170,7 @@ export function mount(root, ctx) {
       art[name] = asset(name);
       drawnMap = null;
       if (view) render();
+      if (starPanel && view) starPanel.el.innerHTML = starPanelHTML(starPanel.star);
     };
     img.src = asset(name);
     return null;
@@ -274,6 +275,35 @@ export function mount(root, ctx) {
     drawLayer($(".ne-fx-under"), s);
   }
 
+  /**
+   * The standings facing east or west (Klaus, E-195): one finger drags them along the panel's length (its own x axis,
+   * however the panel is turned: up and down on the screen), a wheel too. Only while the panel lies along its length.
+   */
+  function rowScroll(el, inner) {
+    let down = null;
+    const along = (dx, dy) => {
+      const a = (rot * Math.PI) / 180, k = box.getBoundingClientRect().width / 1920 || 1;
+      return (dx * Math.cos(a) + dy * Math.sin(a)) / k;
+    };
+    el.addEventListener("pointerdown", (e) => {
+      if (!inner.classList.contains("wide")) return;
+      down = { id: e.pointerId, x: e.clientX, y: e.clientY, left: el.scrollLeft };
+      try { el.setPointerCapture(e.pointerId); } catch {}
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (!down || down.id !== e.pointerId) return;
+      el.scrollLeft = down.left - along(e.clientX - down.x, e.clientY - down.y);
+    });
+    const up = (e) => down?.id === e.pointerId && (down = null);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("wheel", (e) => {
+      if (!inner.classList.contains("wide")) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY + e.deltaX;
+    }, { passive: false });
+  }
+
   const panelHTML = new WeakMap(); // a panel's inner box → the HTML last written into it
   function panelBox(el, wide, html) {
     const inner = el.querySelector(".ne-inner");
@@ -287,11 +317,13 @@ export function mount(root, ctx) {
     // The round log keeps where it was scrolled to (E-135).
     const top = inner.querySelector(".ne-log")?.scrollTop ?? 0;
     const listTop = inner.querySelector(".ne-standings")?.scrollTop ?? 0;
+    const listLeft = inner.querySelector(".ne-standings")?.scrollLeft ?? 0;
     inner.innerHTML = html;
     panelHTML.set(inner, html);
-    // The standings scroll like the round log (Klaus, E-169), and keep where they were scrolled to.
+    // The standings scroll like the round log (Klaus, E-169), and keep where they were scrolled to. Facing east or west
+    // the companies stand side by side along the panel's length and scroll along it (Klaus, E-195).
     const list = inner.querySelector(".ne-standings");
-    if (list) (list.scrollTop = listTop), touchScroll(list);
+    if (list) (list.scrollTop = listTop), (list.scrollLeft = listLeft), touchScroll(list), rowScroll(list, inner);
     const log = inner.querySelector(".ne-log");
     if (!log) return;
     log.scrollTop = top;
@@ -334,7 +366,7 @@ export function mount(root, ctx) {
     panelBox($(".ne-left"), wide, left);
     applyMark();
     const cards = view.port
-      .map((c, i) => (c ? `<div class="ne-card" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starName(m, c.from))} → ${esc(starName(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small></div>` : "")) // an empty place shows nothing (Klaus, E-144)
+      .map((c, i) => (c ? `<div class="ne-card${c.linked ? " ne-linked" : ""}" data-port="${i}">${face(c.species)}<b>${esc(SPECIES_INFO[c.species].name)}</b><span class="ne-trip">${esc(starName(m, c.from))} → ${esc(starName(m, c.to))}</span><span class="ne-fare"><i class="ne-smile"></i> ${c.fare}</span><small>${esc(SPECIES_INFO[c.species].traitShort)}</small><small class="ne-homeline">${esc(homeText(m, c.species))}</small></div>` : "")) // an empty place shows nothing (Klaus, E-144)
       .join("");
     // Coverage (Klaus, E-160): the share of the map's stars that a claimed lane touches, whoever owns it, in whole per cent.
     const touched = new Set();
@@ -858,6 +890,8 @@ export function mount(root, ctx) {
       if (seat !== undefined && seat !== null) (cue(info, "ready"), ctx.skipTimer?.(`pick${seat}`));
       return;
     }
+    // The star panel (E-195): any tap closes it (and is used for nothing else).
+    if (starPanel) return void closeStarPanel();
     if (details) {
       // A tap closes the window; on another plate it may be the first of a double tap that opens that one (E-135).
       const plate = e.target.closest(".kit-plates > .kit-plate");
@@ -877,9 +911,18 @@ export function mount(root, ctx) {
     if (e.target.closest("[data-standings]")) return void ((showStandings = !showStandings), cue(info, "tick"), renderPanels());
     const evCard = e.target.closest("[data-ev]");
     if (evCard) return eventTap(evCard.dataset.ev === "now" ? view.event : view.next);
-    // A star (or its name) on the map: its cluster glows for a moment (Klaus, E-148).
+    // A star (or its name) on the map: its cluster glows for a moment (Klaus, E-148, E-195); a second tap on it within
+    // 300 ms and 30 px opens its panel, facing whoever tapped (E-195).
     const starEl = e.target.closest(".ne-star[data-star], .ne-name[data-star]");
-    if (starEl) return clusterTap(Number(starEl.dataset.star));
+    if (starEl) {
+      const star = Number(starEl.dataset.star), t = performance.now();
+      if (lastStarTap && lastStarTap.star === star && t - lastStarTap.t <= DOUBLE_TAP_MS && Math.hypot(e.clientX - lastStarTap.x, e.clientY - lastStarTap.y) <= DOUBLE_TAP_PX) {
+        lastStarTap = null;
+        return openStarPanel(star, e);
+      }
+      lastStarTap = { star, t, x: e.clientX, y: e.clientY };
+      return clusterTap(star);
+    }
     const plate = e.target.closest(".kit-plates > .kit-plate");
     const seat = plate && plateSeat(plate);
     if (seat === undefined || seat === null) return;
@@ -892,19 +935,140 @@ export function mount(root, ctx) {
     lastPlateTap = { seat, t, x: e.clientX, y: e.clientY };
     network(seat);
   });
-  let lastPlateTap = null;
+  let lastPlateTap = null, lastStarTap = null;
 
-  // ---------- a star tapped: its cluster glows (Klaus, E-148) ----------
+  // ---------- a star tapped: its cluster lights up (Klaus, E-148, E-195) ----------
+  // E-195: the cluster's own outline (scripts/nebula-shapes.ts, in maps.js), a soft fill in its colour that fades out
+  // over the outline's last band (the inset filled and blurred, clipped to the outline), a faint edge, and every star
+  // of the cluster ringed in its colour, the tapped one stronger. It goes after 1.5 s or at the next star tapped; with
+  // the star's panel open it stays until the panel closes.
   const CLUSTER_LIGHT_MS = 1500;
-  function clusterTap(star) {
+  let clusterLit = null, clusterTimer = 0, clusterSeq = 0;
+  function clearCluster() {
+    clearTimeout(clusterTimer);
+    for (const g of clusterLit ?? []) g.remove();
+    clusterLit = null;
+  }
+  function clusterTap(star, { hold = false, sound = true } = {}) {
     const m = MAPS[view.map];
-    const c = m.clusters[m.stars[star]?.k];
+    const k = m.stars[star]?.k;
+    const c = m.clusters[k];
     if (!c) return;
-    const g = svg("g", { class: "ne-clustertap" });
-    g.innerHTML = `<ellipse cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}" style="--c:${c.tint}"/>`;
-    $(".ne-bg").appendChild(g); // under the lanes and stars
-    cue(info, "glow", { volume: 0.5 });
-    setTimeout(() => g.remove(), CLUSTER_LIGHT_MS);
+    clearCluster();
+    const id = `ne-ct${++clusterSeq}`;
+    const sh = c.shape;
+    const out = sh ? sh.out.map(smoothPath).join("") : "";
+    const inner = sh && sh.inner.length ? sh.inner.map(smoothPath).join("") : out;
+    const shape = svg("g", { class: `ne-clustertap${hold ? " held" : ""}` });
+    shape.style.setProperty("--c", c.tint);
+    shape.innerHTML = out
+      ? `<defs><clipPath id="${id}c"><path d="${out}" clip-rule="evenodd"/></clipPath><filter id="${id}f" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${(sh.fade / 2).toFixed(1)}"/></filter></defs>
+        <g clip-path="url(#${id}c)"><path class="fill" d="${inner}" fill-rule="evenodd" filter="url(#${id}f)"/></g><path class="edge" d="${out}" fill-rule="evenodd"/>`
+      : `<ellipse class="fill" cx="${c.x}" cy="${c.y}" rx="${c.rx}" ry="${c.ry}"/>`;
+    const rings = svg("g", { class: `ne-clusterstars${hold ? " held" : ""}` });
+    rings.style.setProperty("--c", c.tint);
+    rings.innerHTML = m.stars.map((st, i) => (st.k === k ? `<circle class="${i === star ? "tapped" : ""}" cx="${st.x}" cy="${st.y}" r="${i === star ? 33 : 29}"/>` : "")).join("");
+    $(".ne-lit").appendChild(shape); // over the clouds, under the lanes and stars (its own layer: the map is redrawn when a picture arrives)
+    $(".ne-glow").appendChild(rings); // over the lanes, under the stars
+    clusterLit = [shape, rings];
+    if (sound) cue(info, "glow", { volume: 0.5 });
+    if (!hold) clusterTimer = setTimeout(clearCluster, CLUSTER_LIGHT_MS);
+  }
+
+  // ---------- a star's panel (Klaus, E-195): a double tap on a star; any tap closes it, or 30 s ----------
+  const STAR_PANEL_MS = 30000;
+  let starPanel = null; // { star, el, rot, timer }
+  /** The board point (1920 × 1080) under a screen point. */
+  function boardPoint(e) {
+    const el = $(".ne-svg");
+    const mx = el?.getScreenCTM?.();
+    if (!mx) return null;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(mx.inverse());
+    return { x: p.x, y: p.y };
+  }
+  /**
+   * Which way a star's panel faces (E-195): what belongs to a player faces that player. A remote board turns to its
+   * player already; on the table's board it is whoever sits clearly nearest to the tap (the nearest seated plate's turn,
+   * when the next is a quarter further away), else the board's facing.
+   */
+  function facingFor(p) {
+    const seats = info?.controlSeats ?? [];
+    const remote = seats.length === 1 && info?.players?.find((x) => x.seat === seats[0])?.location === "remote";
+    if (remote || !p) return rot;
+    const near = plates()
+      .filter((q, seat) => q && info?.players?.some((x) => x.seat === seat))
+      .map((q) => ({ q, d: Math.hypot(q.x - p.x, q.y - p.y) }))
+      .sort((a, b) => a.d - b.d);
+    // Clearly nearer to one plate than to any other (a fifth); a tap in the middle faces the board's way.
+    if (!near.length || (near.length > 1 && near[0].d > 0.8 * near[1].d)) return rot;
+    return near[0].q.rot ?? rot;
+  }
+  function starPanelHTML(star) {
+    const m = MAPS[view.map];
+    const s = starInfo(m, view, star);
+    if (!s) return "";
+    const face = (sp) => {
+      const pic = want(`alien-${SPECIES_ID[sp]}.webp`);
+      return `<span class="ne-spface" style="--c:${SPECIES_INFO[sp].tint}" title="${esc(SPECIES_INFO[sp].name)}">${pic ? `<img src="${pic}" alt="">` : ""}</span>`;
+    };
+    const faces = (list) => (list.length ? `<span class="ne-spfaces">${list.map(face).join("")}</span>` : `<span class="ne-spnone">none</span>`);
+    const who = (seat) => `<span class="ne-spwho" style="--c:${color(seat)}"><i></i>${esc(nameOf(seat))}</span>`;
+    const lane = (l) => `<li><span class="ne-spto">→ <b>${esc(m.stars[l.to].n)}</b></span><span class="ne-splen">${l.len === 3 ? "hyperlane" : `length ${l.len}`}</span>${l.owner !== null ? who(l.owner) : `<span class="ne-spopen">open</span>`}${l.comet ? `<em>comet: closed</em>` : ""}</li>`;
+    const sightPics = s.sights.map((n) => { const pic = want(`sight-${SIGHT_FILE[n] ?? "cafe"}.webp`); return `<li>${pic ? `<img src="${pic}" alt="">` : ""}<b>${esc(n)}</b></li>`; }).join("");
+    const t = s.travels;
+    const kindPic = want(`${KIND_FILE[s.kind]}.webp`);
+    const sp = s.species;
+    const spPic = sp && want(`alien-${SPECIES_ID[sp.index]}.webp`);
+    const spNote = sp ? (sp.waiting ? `One of them waits at the Spaceport to leave from here.` : sp.delivered ? `One of them has been flown home here.` : "") : "";
+    return `<div class="ne-sphead">${kindPic ? `<img class="ne-spkind" src="${kindPic}" alt="">` : `<svg class="ne-spkind" viewBox="-26 -26 52 52" aria-hidden="true">${kindGlyph(s.kind, 14)}</svg>`}<div><b>${esc(s.name)}</b><span>${esc(s.kindName)} star · <i class="ne-spswatch" style="--t:${s.cluster.tint}"></i>${esc(s.cluster.name)}</span></div></div>
+      ${s.homes.length ? `<p class="ne-sphome">Home of ${s.homes.map(who).join(" ")}</p>` : ""}
+      ${sightPics ? `<small>Sights</small><ul class="ne-spsights">${sightPics}</ul>` : ""}
+      <small>Lanes (${s.lanes.length})</small><ul class="ne-splanes">${s.lanes.map(lane).join("")}${s.wormhole !== null ? `<li><span class="ne-spto">→ <b>${esc(m.stars[s.wormhole].n)}</b></span><span class="ne-splen">wormhole, this round</span></li>` : ""}</ul>
+      <small>Travels</small><p class="ne-spnums"><b>${t.total}</b> ${t.total === 1 ? "trip" : "trips"}: ${t.started} started, ${t.ended} ended, ${t.through} passed through</p>
+      <small>Passengers</small><div class="ne-sppass">
+        <span>Waiting here</span>${faces(s.waiting)}
+        <span>Want to come here</span>${faces(s.wanting)}
+        <span>Left from here</span><b>${s.departed}</b>
+        <span>Delivered here</span><b>${s.arrived}</b></div>
+      ${sp ? `<small>At home here</small><div class="ne-spspecies"><span class="ne-spface big" style="--c:${SPECIES_INFO[sp.index].tint}">${spPic ? `<img src="${spPic}" alt="">` : ""}</span><div><b>${esc(sp.name)}</b><p>${esc(sp.lore)}</p>${spNote ? `<p class="ne-spnote">${esc(spNote)}</p>` : ""}</div></div>` : ""}
+      <p class="ne-dhint">Tap to close</p>`;
+  }
+  /** Where the panel sits: in the open middle, on the side away from the star (so the star and its cluster stay in view). */
+  function starPanelPlace(star, turn) {
+    const st = MAPS[view.map].stars[star];
+    const x = 960 + (st.x - 960) * MAP_SCALE, y = 540 + (st.y - 540) * MAP_SCALE;
+    const across = Math.abs(turn) % 180 === 90; // lying along the long side: its height runs left to right
+    return across ? { x: x < 960 ? 1250 : 670, y: 540 } : { x: x < 960 ? 1210 : 710, y: y < 540 ? 600 : 480 };
+  }
+  function openStarPanel(star, e) {
+    closeStarPanel(true);
+    const turn = facingFor(boardPoint(e));
+    const el = document.createElement("div");
+    el.className = "ne-starpanel";
+    el.dataset.star = String(star);
+    el.dataset.facing = String(turn);
+    const c = MAPS[view.map].clusters[MAPS[view.map].stars[star].k];
+    el.style.setProperty("--c", c?.tint ?? "#FFE45C");
+    el.innerHTML = starPanelHTML(star);
+    const at = starPanelPlace(star, turn);
+    el.style.left = `${at.x}px`;
+    el.style.top = `${at.y}px`;
+    el.style.transform = `translate(-50%, -50%) rotate(${turn}deg)`;
+    box.appendChild(el);
+    clusterTap(star, { hold: true, sound: false });
+    cue(info, "swish");
+    if (reduced()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+    else el.animate([{ opacity: 0, transform: `translate(-50%, -50%) rotate(${turn}deg) scale(.6)` }, { opacity: 1, transform: `translate(-50%, -50%) rotate(${turn}deg) scale(1)` }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
+    starPanel = { star, el, rot: turn, timer: setTimeout(() => closeStarPanel(), STAR_PANEL_MS) };
+  }
+  function closeStarPanel(now = false) {
+    if (!starPanel) return;
+    const { el, timer } = starPanel;
+    starPanel = null;
+    clearTimeout(timer);
+    clearCluster();
+    if (now || reduced()) return void el.remove();
+    el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 }).finished.then(() => el.remove(), () => el.remove());
   }
 
   // ---------- an event card tapped on a phone (Klaus, E-143): its card in the status box, a thicker border, 2 s ----------
@@ -970,6 +1134,7 @@ export function mount(root, ctx) {
     return `<div class="ne-shown" style="--c:${sp?.tint ?? "#FFE45C"}"><div class="ne-shownpic">${pic ? `<img src="${pic}" alt="">` : ""}</div><b>${esc(sp?.name ?? "")}</b>
       <em class="ne-shownfare"><i class="ne-smile"></i> ${c.fare}</em>
       <div class="ne-shownwish"><b>${esc(sp?.traitShort ?? "")}</b><span>${esc(sp?.trait ?? "")}</span></div>
+      <p class="ne-shownhome">${esc(homeText(MAPS[view?.map], c.species))}</p>
       ${ab ? `<p class="ne-shownlooks">${esc(ab.looks)}</p><p class="ne-shownmanner">“${esc(ab.manner)}”</p>` : ""}</div>`;
   };
   const sling = slingBoard(box, { render: (item, o) => shownCard(item, o), size: { w: SHOWN.w, h: SHOWN.h } });
@@ -1274,6 +1439,10 @@ export function mount(root, ctx) {
       sling.info(info);
       if (!before && v.draw?.random && v.round <= 1 && v.phase !== "over" && !(events ?? []).some((e) => e.name === "started")) showDraw(v.draw);
       render(!running);
+      if (starPanel) {
+        if (MAPS[v.map]?.stars[starPanel.star]) starPanel.el.innerHTML = starPanelHTML(starPanel.star);
+        else closeStarPanel(true);
+      }
       if (details) {
         details.el.innerHTML = detailsHTML(details.seat);
         // It turns with the board's facing (the orientation buttons) while open (E-135).
