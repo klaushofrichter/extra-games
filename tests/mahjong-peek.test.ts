@@ -84,10 +84,12 @@ describe("Peek (E-188)", () => {
     // Nothing moved: a peek is not a move.
     expect((rt.state as SoloState).v).toBe(v);
     expect((rt.state as SoloState).on.every(Boolean)).toBe(true);
-    // The count stays when Peek goes off again, and with a new deal (like hints, for the whole game).
+    // The count stays when Peek goes off again; a new deal starts it from none (E-199).
     expect(rt.submit(0, { name: "peekMode", payload: { on: false } }, "human").ok).toBe(true);
-    expect(rt.submit(0, { name: "deal", payload: { n: 13 } }, "human").ok).toBe(true);
     expect((rt.state as SoloState).peeks).toBe(2);
+    expect(rt.submit(0, { name: "deal", payload: { n: 13 } }, "human").ok).toBe(true);
+    expect((rt.state as SoloState).peeks ?? 0).toBe(0);
+    expect(phone(rt).peeks).toBe(0);
     expect(rt.submit(0, { name: "giveUp" }, "human").ok).toBe(true);
     expect(replaysExactly(game, rt)).toBe(true);
   });
@@ -156,14 +158,15 @@ describe("Peek (E-188)", () => {
     const before = structuredClone(rt.state);
     expect(rt.submit(0, { name: "peek", payload: { i: -3 } }, "board").ok).toBe(false);
     expect(rt.state).toEqual(before);
-    // A new deal of the same layout and number: its tiles count again.
+    // A new deal of the same layout and number: its tiles count again, from none (E-199).
     expect(rt.submit(0, { name: "deal", payload: { n: 12 } }, "human").ok).toBe(true);
     expect((rt.state as SoloState).peeked).toBeUndefined();
+    expect(board(rt).peeks).toBe(0);
     peek(a!);
     peek(a!);
-    expect(board(rt).peeks).toBe(3);
+    expect(board(rt).peeks).toBe(1);
     expect(rt.submit(0, { name: "giveUp" }, "human").ok).toBe(true);
-    expect((rt.summary as { text: string }).text).toMatch(/after three peeks\.$/);
+    expect((rt.summary as { text: string }).text).toMatch(/after one peek\.$/);
     expect(replaysExactly(game, rt)).toBe(true);
   });
 });

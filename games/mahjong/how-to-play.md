@@ -34,7 +34,8 @@ Every deal can be cleared. On your phone:
   says *No win possible* with the pairs to undo.
 - **Undo** takes the last pair back, as often as you like; on the board each pair rises back into its place, one after
   another, when several go back at once. **Reset** starts the same deal again.
-- **New deal…** plays another deal number, also on another layout. **Give up** ends the game.
+- **New deal…** plays another deal number, also on another layout, and starts its counts (pairs, hints, undos, peeks)
+  and its time from zero; a Reset keeps them. **Give up** ends the game.
 
 Each asks first. The board's gear has the same. A tile you picked is let go by another tap on it, or by a tap on the
 board where there is no tile. The board keeps to the tiles: a tap on the status box on your phone shows the deal, the
@@ -44,8 +45,8 @@ ends, the board shows your best time on that layout and how many deals of it the
 **Peek** (a switch on your phone, off at first) lets you cheat a little: with it on, drag the top tile of a stack
 aside on the board to see the tile beneath it, one level down. Only a tile with nothing on it and another tile under
 it lifts. Let go and it glides back to its place; a peek never moves or takes a tile. Your phone counts the peeks, and
-so does the board's status when it is shown: each tile once per deal, however often you look under it again. A game with a peek earns no *No Second Thoughts* and no *Purist*, but it
-does earn *Cheater*.
+so does the board's status when it is shown: each tile once per deal, however often you look under it again. The awards at the end are about the deal you finished: a peek in
+it costs *No Second Thoughts* and *Purist*, but it does earn *Cheater*.
 
 **Your phone's choices.** Under the counts, in one block: **Tiles** (the design), **Background**, **Music** and
 **Volume**, and **Highlight free tiles** (on at first: the tiles you can take stand forward in a gold outline, and the others step back). The board's gear

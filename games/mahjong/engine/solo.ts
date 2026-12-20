@@ -323,8 +323,8 @@ export interface SoloState {
   status?: boolean;
   /** Peek is on (E-188): the board lets the player lift a stack's top tile to see the tile beneath. Off at first. */
   peekMode?: boolean;
-  /** How often the player peeked (E-188), over the whole game like hints; absent: none. Since E-191 a tile counts once
-   *  per deal: the count adds up, deal by deal, the different tiles peeked at. */
+  /** How often the player peeked in this deal (E-188); absent: none. A tile counts once (E-191); a new deal starts
+   *  from none again (E-199), like the hints, undos and resets. */
   peeks?: number;
   /** The tiles peeked at in this deal (E-191): another peek at one of them is not counted again. Undo and Reset keep
    *  it; a new deal starts without. Absent: none. */
@@ -344,10 +344,12 @@ export interface SoloState {
   hint: [number, number] | null;
   /** Hint found no way: how many moves to undo to get back on a way that works. */
   noWay: number | null;
+  /** The counts of this deal (E-199): a new deal starts them from 0, a reset keeps them. */
   moves: number;
   hints: number;
   undos: number;
   resets: number;
+  /** The deals played before this one in the game (a new deal adds one); for the game, not shown as a deal's count. */
   deals: number;
   attempts: number;
   firstAt: number | null;
@@ -360,12 +362,13 @@ export function newDeal(base: Pick<SoloState, "seat" | "name"> & Partial<SoloSta
   return {
     mode: "solo", v: (base.v ?? 0) + 1, seat: base.seat, name: base.name, layout, deal: n,
     tiles: d.tiles, on: d.tiles.map(() => true), solution: d.solution, plan: d.solution, history: [], hint: null, noWay: null,
-    moves: 0, hints: base.hints ?? 0, undos: base.undos ?? 0, resets: base.resets ?? 0, deals: (base.deals ?? 0) + (base.v ? 1 : 0), attempts: d.attempts,
+    // E-199 (Klaus: "when select 'new deal', the stats like peeks and undos should reset"): the deal's counts and its
+    // clock start again; only `deals` runs on for the game.
+    moves: 0, hints: 0, undos: 0, resets: 0, deals: (base.deals ?? 0) + (base.v ? 1 : 0), attempts: d.attempts,
     firstAt: null, lastAt: 0, over: null,
     ...(base.background ? { background: base.background } : {}),
     ...(base.status ? { status: true } : {}),
     ...(base.peekMode ? { peekMode: true } : {}),
-    ...(base.peeks ? { peeks: base.peeks } : {}),
     ...(base.music ? { music: base.music } : {}),
   };
 }
