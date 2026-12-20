@@ -136,6 +136,24 @@ describe("hint, undo and reset", () => {
     expect("reject" in onReset(s, {})).toBe(true);
   });
 
+  it("an undo's event names the pairs put back, the last taken first, for the board to play back (E-197)", () => {
+    let s = newDeal({ seat: 0, name: "Ann" }, "turtle", 77);
+    const taken: [number, number][] = [];
+    for (let k = 0; k < 4; k++) {
+      const [a, b] = freePairs(s.layout, s.tiles, s.on)[0]!;
+      taken.push([a, b]);
+      s = ok(onRemove(s, { a, b }, k));
+    }
+    const three = onUndo(s, { steps: 3 });
+    if ("reject" in three) throw new Error(three.reject);
+    expect(three.events).toEqual([{ name: "undo", data: { steps: 3, pairs: [taken[3], taken[2], taken[1]] } }]);
+    const one = onUndo(three.state, {});
+    if ("reject" in one) throw new Error(one.reject);
+    expect(one.events[0]!.data).toEqual({ steps: 1, pairs: [taken[0]] });
+    // Every pair named is back on the board.
+    for (const [a, b] of [taken[3]!, taken[2]!, taken[1]!]) expect(three.state.on[a] && three.state.on[b]).toBe(true);
+  });
+
   it("refuses a blocked tile, tiles that don't match, a gone tile and a stale move", () => {
     const s = newDeal({ seat: 0, name: "Ann" }, "turtle", 3);
     const g = geometry("turtle");
