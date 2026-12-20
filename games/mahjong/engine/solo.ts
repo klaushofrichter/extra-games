@@ -320,6 +320,10 @@ export interface SoloState {
   background?: string;
   /** The status at the board's north side is shown (E-185): off unless the player taps it on with the phone. */
   status?: boolean;
+  /** Peek is on (E-188): the board lets the player lift a stack's top tile to see the tile beneath. Off at first. */
+  peekMode?: boolean;
+  /** How often the player peeked (E-188), over the whole game like hints; absent: none. */
+  peeks?: number;
   seat: number;
   name: string;
   layout: string;
@@ -353,6 +357,8 @@ export function newDeal(base: Pick<SoloState, "seat" | "name"> & Partial<SoloSta
     firstAt: null, lastAt: 0, over: null,
     ...(base.background ? { background: base.background } : {}),
     ...(base.status ? { status: true } : {}),
+    ...(base.peekMode ? { peekMode: true } : {}),
+    ...(base.peeks ? { peeks: base.peeks } : {}),
   };
 }
 
@@ -480,6 +486,42 @@ export function onStatus(s0: SoloState, p: Record<string, unknown> | undefined):
   return { state: s, events: [] };
 }
 
+/**
+ * Peek on or off (E-188, Klaus: "in solo game, on the phone, there is a 'peek' mode toggle, per default it is 'off'"):
+ * `{ on }`, or no payload to turn it over. A quiet intent like the status (E-185); a new deal keeps it.
+ */
+export function onPeekMode(s0: SoloState, p: Record<string, unknown> | undefined): R {
+  if (p?.on !== undefined && typeof p.on !== "boolean") return { reject: "Peek is on or off" };
+  const on = typeof p?.on === "boolean" ? p.on : !s0.peekMode;
+  const s = structuredClone(s0);
+  if (on) s.peekMode = true;
+  else delete s.peekMode;
+  return { state: s, events: [] };
+}
+
+/** A tile that can be lifted to peek (E-188): there, nothing on it, and a tile directly beneath. */
+export function peekable(g: Geometry, on: readonly boolean[], i: number) {
+  return !!on[i] && !g.above[i]!.some((j) => on[j]) && g.below[i]!.some((j) => on[j]);
+}
+
+/**
+ * A peek (E-188): the board lifted the top tile `i` of a stack aside, to see the tile beneath, and it glides back.
+ * Counted when the drag begins; nothing on the board moves. A quiet intent from the board; the step number stays.
+ */
+export function onPeek(s0: SoloState, p: Record<string, unknown> | undefined): R {
+  if (!s0.peekMode) return { reject: "Peek is off: turn it on with your phone" };
+  if (s0.over) return { reject: "This deal is over" };
+  if (stale(s0, p)) return { reject: STALE };
+  const i = Number(p?.i);
+  const g = geometry(s0.layout);
+  if (!Number.isInteger(i) || i < 0 || i >= g.n || !s0.on[i]) return { reject: "Pick a tile" };
+  if (g.above[i]!.some((j) => s0.on[j])) return { reject: "Only the top tile of a stack can be lifted" };
+  if (!g.below[i]!.some((j) => s0.on[j])) return { reject: "There is no tile under that one" };
+  const s = structuredClone(s0);
+  s.peeks = (s.peeks ?? 0) + 1;
+  return { state: s, events: [] };
+}
+
 export function publicSolo(s: SoloState) {
   const g = geometry(s.layout);
   const free: number[] = [];
@@ -513,6 +555,10 @@ export function publicSolo(s: SoloState) {
     over: s.over,
     /** The status shown on the board (E-185). */
     showStatus: !!s.status,
+    /** Peek is on (E-188), how often the player peeked, and the tiles that can be lifted now (none when off). */
+    peekMode: !!s.peekMode,
+    peeks: s.peeks ?? 0,
+    peekable: s.peekMode && !s.over ? s.on.flatMap((_, i) => (peekable(g, s.on, i) ? [i] : [])) : [],
   };
 }
 export type SoloView = ReturnType<typeof publicSolo>;

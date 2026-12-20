@@ -39,6 +39,12 @@ to the tiles: a tap on the status box on your phone shows the deal, the tiles le
 top of the board, and another tap hides them again. When a deal
 ends, the board shows your best time on that layout and how many deals of it the table has cleared.
 
+**Peek** (a switch on your phone, off at first) lets you cheat a little: with it on, drag the top tile of a stack
+aside on the board to see the tile beneath it, one level down. Only a tile with nothing on it and another tile under
+it lifts. Let go and it glides back to its place; a peek never moves or takes a tile. Your phone counts the peeks, and
+so does the board's status when it is shown. A game with a peek earns no *No Second Thoughts* and no *Purist*, but it
+does earn *Cheater*.
+
 | Setting | What it does |
 | --- | --- |
 | Solo: layout | Turtle (144 tiles), Pyramid (138), Fortress (132), Dragon (102), Bridges (134) or Little pagoda (72, a short game); each with its picture |

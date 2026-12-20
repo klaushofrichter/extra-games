@@ -24,6 +24,9 @@ Four players (Hong Kong rules, One hand), phase 2 (E-170):
   - E-187: the Lobby button in the style of the background shown, a look of its own on each (Random's drawn one too),
     its ornament loaded; a close-up of it on every background.
   - E-185: the solo status on the board hidden at first, shown and hidden again by a tap on the phone's status box.
+  - E-188: Peek. Off at first: a drag on a stack's top tile moves nothing. Turned on from the phone: the tile follows
+    the mouse, the tile beneath shows, and on release it glides back to its place; the peek is counted on the phone
+    and on the board's status, and selects nothing.
   - E-182–E-184: the settings in order (Solo's layout first, the time to claim listing 3, 5, 8, 12, 20 with 5 chosen,
     Hard the AI players' level); the background Random by default, showing the one the game drew; Claim on the
     phone, with the tile, and the claimed set on the phone and the board; the rules' part on a seat's tiles.
@@ -169,6 +172,87 @@ def off_way(board, d, T):
         wait(lambda: left(board) == start, 5, "reset puts every tile back")
 
 
+def peek(board, d, T):
+    """Peek (E-188): a stack's top tile dragged aside shows the tile beneath and glides back; off, a drag does nothing."""
+    def center(i):
+        b = board.locator(f'.mjs-tile[data-i="{i}"]').bounding_box()
+        return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+
+    def under(x, y):
+        return board.evaluate("([x, y]) => document.elementFromPoint(x, y)?.closest('.mjs-tile')?.dataset.i ?? null", [x, y])
+
+    def switch():
+        d.locator('.mjd-peek').click()
+
+    assert d.locator(".mjd-peek:not(.on)").count() == 1, "Peek is on at the start"
+    assert board.locator(".mjs-tile.lift").count() == 0, "tiles lift with Peek off"
+    switch()
+    board.wait_for_selector(".mjs-tile.lift", timeout=5000)
+    d.wait_for_selector(".mjd-peek.on", timeout=5000)
+    i = board.locator(".mjs-tile.lift").last.get_attribute("data-i")
+    switch()
+    wait(lambda: board.locator(".mjs-tile.lift").count() == 0, 5, "Peek off again")
+
+    def drag(i, dx, dy, hold=None):
+        x0, y0 = center(i)
+        board.mouse.move(x0, y0)
+        board.mouse.down()
+        for k in range(1, 13):
+            board.mouse.move(x0 + dx * k / 12, y0 + dy * k / 12)
+            time.sleep(0.02)
+        time.sleep(0.15)
+        got = hold(x0, y0) if hold else None
+        board.mouse.up()
+        return got
+
+    # Off: the drag moves nothing and counts nothing.
+    x0, y0 = center(i)
+    moved = drag(i, 140, 30, lambda x, y: (center(i), under(x, y)))
+    assert abs(moved[0][0] - x0) < 2 and abs(moved[0][1] - y0) < 2, f"a tile moved with Peek off: {moved}"
+    assert moved[1] == i, f"another tile showed with Peek off: {moved}"
+    time.sleep(0.3)
+    assert "peek" not in d.text_content(".mjd-solo"), d.text_content(".mjd-solo")
+
+    # On: the tile follows the mouse, the tile beneath shows; on release it glides back.
+    switch()
+    d.wait_for_selector(".mjd-peek.on", timeout=5000)
+    wait(lambda: "0 peeks" in d.text_content(".mjd-line-text"), 5, "the phone's count at 0")
+    d.locator("[data-status-toggle]").click()
+    board.wait_for_selector(".mjs-status", state="visible", timeout=5000)
+
+    def mid(x, y):
+        c = center(i)
+        beneath = under(x, y)
+        peeking = board.locator(f'.mjs-tile[data-i="{i}"].peeking').count()
+        T.shot(board, "solo-board-peek")
+        return c, beneath, peeking
+
+    c, beneath, peeking = drag(i, 140, 30, mid)
+    assert peeking == 1, "the tile isn't lifted"
+    assert abs(c[0] - x0) > 100, f"the tile didn't follow the mouse: {c} from {(x0, y0)}"
+    assert beneath is not None and beneath != i, f"no tile beneath shows: {beneath}"
+    time.sleep(0.6)
+    back = center(i)
+    assert abs(back[0] - x0) < 1.5 and abs(back[1] - y0) < 1.5, f"the tile didn't glide back: {back} vs {(x0, y0)}"
+    assert board.locator(".mjs-tile.peeking").count() == 0
+    assert board.locator(".mjs-tile.sel").count() == 0, "a peek selected a tile"
+    wait(lambda: "1 peek" in d.text_content(".mjd-line-text"), 5, "the phone counts the peek")
+    wait(lambda: board.locator(".mjs-peeks").is_visible() and board.text_content(".mjs-peeks") == "1 peek", 5, "the board counts the peek")
+    T.shot(d, "solo-phone-peek")
+    T.shot(board, "solo-board-peek-status")
+    # A tap still selects: a short press without moving.
+    free = board.locator(".mjs-tile.free").first.get_attribute("data-i")
+    T.tap(board, f'.mjs-tile[data-i="{free}"]')
+    wait(lambda: board.locator(".mjs-tile.sel").count() == 1, 5, "a tap selects")
+    T.tap(board, f'.mjs-tile[data-i="{free}"]')
+    wait(lambda: board.locator(".mjs-tile.sel").count() == 0, 5, "a second tap deselects")
+    # Back as it was: Peek off, the status hidden (the count stays).
+    switch()
+    d.wait_for_selector(".mjd-peek:not(.on)", timeout=5000)
+    d.locator("[data-status-toggle]").click()
+    board.wait_for_selector(".mjs-status", state="hidden", timeout=5000)
+
+
 def solo(browser):
     proc, T = table(PORT)
     try:
@@ -203,6 +287,7 @@ def solo(browser):
         T.check(d, "solo phone")
         T.shot(d, "solo-phone")
         rules_sheet(T, d)
+        peek(board, d, T)
 
         # A blocked tile: a shake, nothing taken.
         blocked = board.locator(".mjs-tile:not(.free):not(.gone)").first

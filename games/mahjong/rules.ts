@@ -8,7 +8,7 @@ import {
   onArrange, onClaim, onRule, syncSlots, onClaimTimer, onDiscard, onDraw, onHandTimer, onKong, onSelect, onTurnTimer, onWin, publicHk, seatHk, setupHk, deal,
   type HkSettings, type HkState, type Length,
 } from "./engine/hk.ts";
-import { LAYOUTS, newDeal, onDeal, onGiveUp, onHint, onRemove, onReset, onStatus, onUndo, publicSolo, type SoloState } from "./engine/solo.ts";
+import { LAYOUTS, newDeal, onDeal, onGiveUp, onHint, onPeek, onPeekMode, onRemove, onReset, onStatus, onUndo, publicSolo, type SoloState } from "./engine/solo.ts";
 import { kindName, RANDOM_BACKGROUNDS } from "./engine/tiles.ts";
 
 export type State = HkState | SoloState;
@@ -76,17 +76,20 @@ function soloAwards(s: SoloState): GameAward[] {
   const seats = [s.seat];
   const t = s.firstAt === null ? 0 : s.lastAt - s.firstAt;
   const cleared = s.on.filter((x) => !x).length;
+  const peeks = s.peeks ?? 0;
   const all: (GameAward | false)[] = [
     won && { id: "solved", icon: "🏆", title: "Cleared", blurb: "Every tile off the board.", seats, value: `${LAYOUTS[s.layout]!.name} #${s.deal}` },
     won && s.hints === 0 && { id: "no-hint", icon: "🧠", title: "On Your Own", blurb: "Cleared without a hint.", seats },
-    won && s.undos === 0 && s.resets === 0 && { id: "no-undo", icon: "🎯", title: "No Second Thoughts", blurb: "Cleared without taking a pair back.", seats },
-    won && s.hints === 0 && s.undos === 0 && s.resets === 0 && { id: "purist", icon: "💎", title: "Purist", blurb: "No hints, no undo, no reset.", seats },
+    // A peek (E-188) costs No Second Thoughts and Purist, and earns Cheater.
+    won && s.undos === 0 && s.resets === 0 && !peeks && { id: "no-undo", icon: "🎯", title: "No Second Thoughts", blurb: "Cleared without taking a pair back.", seats },
+    won && s.hints === 0 && s.undos === 0 && s.resets === 0 && !peeks && { id: "purist", icon: "💎", title: "Purist", blurb: "No hints, no undo, no reset, no peeks.", seats },
     won && t <= 10 * 60000 && { id: "swift", icon: "⚡", title: "Swift Hands", blurb: "Cleared within ten minutes.", seats, value: clock(t) },
     won && t >= 30 * 60000 && { id: "tea-time", icon: "🍵", title: "Tea Time", blurb: "Took half an hour or more, and got there.", seats, value: clock(t) },
     won && s.layout === "turtle" && { id: "turtle", icon: "🐢", title: "Turtle Tamer", blurb: "Cleared the Turtle.", seats },
     won && s.undos >= 10 && { id: "second-thoughts", icon: "↩️", title: "Second Thoughts", blurb: "Took back ten pairs or more on the way.", seats, value: count(s.undos, "undo") },
     won && s.resets > 0 && { id: "fresh-start", icon: "🔁", title: "Fresh Start", blurb: "Reset the deal, and cleared it.", seats },
     won && s.hints >= 5 && { id: "good-advice", icon: "💡", title: "Good Advice", blurb: "Asked for five hints or more.", seats, value: count(s.hints, "hint") },
+    peeks > 0 && { id: "cheater", icon: "🙈", title: "Cheater", blurb: `Peeked under a tile ${peeks === 1 ? "once" : `${peeks} times`}. We saw nothing.`, seats, value: count(peeks, "peek") },
     !won && cleared * 2 >= s.on.length && { id: "so-close", icon: "🥈", title: "Half Way", blurb: "Half the tiles or more were cleared.", seats, value: `${cleared} of ${s.on.length}` },
   ];
   return all.filter((a): a is GameAward => !!a);
@@ -96,13 +99,16 @@ function soloOver(s: SoloState) {
   const name = LAYOUTS[s.layout]!.name;
   const t = s.firstAt === null ? 0 : s.lastAt - s.firstAt;
   const left = s.on.filter(Boolean).length;
+  const peeks = s.peeks ?? 0;
   const text =
     s.over === "won"
-      ? `${s.name} cleared ${name} #${s.deal} in ${clock(t)} with ${count(s.hints, "hint")} and ${count(s.undos, "undo")}.`
-      : `${s.name} gave up ${name} #${s.deal} with ${count(left, "tile")} left.`;
+      ? peeks
+        ? `${s.name} cleared ${name} #${s.deal} in ${clock(t)} with ${count(s.hints, "hint")}, ${count(s.undos, "undo")} and ${count(peeks, "peek")}.`
+        : `${s.name} cleared ${name} #${s.deal} in ${clock(t)} with ${count(s.hints, "hint")} and ${count(s.undos, "undo")}.`
+      : `${s.name} gave up ${name} #${s.deal} with ${count(left, "tile")} left${peeks ? ` after ${count(peeks, "peek")}` : ""}.`;
   return {
     text,
-    highlights: { solved: s.over === "won", deal: s.deal, layout: s.layout, seconds: Math.round(t / 1000), hints: s.hints, undos: s.undos, left },
+    highlights: { solved: s.over === "won", deal: s.deal, layout: s.layout, seconds: Math.round(t / 1000), hints: s.hints, undos: s.undos, peeks, left },
     table: { columns: ["Player", "Layout", "Deal", "Tiles cleared", "Hints", "Undos", "Time"], rows: [[s.name, name, s.deal, s.on.length - left, s.hints, s.undos, clock(t)]] },
     awards: soloAwards(s),
   };
@@ -155,6 +161,10 @@ function hkIntent(state: State, seat: number, intent: { name: string; payload?: 
           return onDeal(state, p);
         case "status":
           return onStatus(state, p);
+        case "peekMode":
+          return onPeekMode(state, p);
+        case "peek":
+          return onPeek(state, p);
       }
       return { reject: "That is not a move in Mahjong solitaire" };
     }
@@ -298,6 +308,10 @@ export default defineGame<State>({
         return say(`Starts deal #${p.n}`);
       case "status":
         return say(p.on === false ? "Hides the status on the board" : p.on === true ? "Shows the status on the board" : "Shows or hides the status on the board");
+      case "peekMode":
+        return say(p.on === false ? "Turns Peek off" : p.on === true ? "Turns Peek on" : "Turns Peek on or off");
+      case "peek":
+        return say("Peeks under a tile");
     }
     return null;
   },

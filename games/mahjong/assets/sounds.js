@@ -21,6 +21,9 @@ export const GAINS = {
   win: 0.6,
   drawgame: 0.45,
   solved: 0.6,
+  // Peek (E-188): subtle, below the tiles' own sounds.
+  thunder: 0.22,
+  settle: 0.3,
 };
 export const CUES = Object.keys(GAINS);
 /** The recordings present in assets/sounds/ (the tick has none). */
@@ -70,6 +73,29 @@ function gong(ac, out, t, freq, decay) {
   ping(ac, out, t, { freq, partials: [1, 1.48, 2.02, 2.74, 3.9], decay, gain: 0.5 });
   noise(ac, out, t, 0.08, { from: 900, to: 300, gain: 0.2, q: 0.7 });
 }
+/** Distant thunder (E-188): low, filtered noise rolling in and dying away, with a faint second roll. */
+function rumble(ac, out, t, dur = 1.6) {
+  const n = Math.max(1, Math.floor(ac.sampleRate * dur));
+  const buf = ac.createBuffer(1, n, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  // (a fixed sequence, so every board sounds the same; smoothed into a rumble)
+  let x = 12345, y = 0;
+  for (let i = 0; i < n; i++) {
+    x = (x * 1103515245 + 12345) >>> 0;
+    y = y * 0.97 + ((x / 4294967296) * 2 - 1) * 0.03;
+    const p = i / n;
+    const env = Math.min(1, p / 0.12) * (1 - p) ** 1.6 * (1 + 0.5 * Math.exp(-(((p - 0.45) / 0.08) ** 2)));
+    d[i] = y * 9 * env;
+  }
+  const src = ac.createBufferSource(), lp = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = buf;
+  lp.type = "lowpass";
+  lp.frequency.setValueAtTime(220, t);
+  lp.frequency.exponentialRampToValueAtTime(90, t + dur);
+  g.gain.setValueAtTime(0.9, t);
+  src.connect(lp).connect(g).connect(out);
+  src.start(t);
+}
 const PENTA = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568];
 
 const STAND_IN = {
@@ -94,6 +120,9 @@ const STAND_IN = {
   undo: (ac, t, out) => noise(ac, out, t, 0.35, { from: 3500, to: 500, gain: 0.4, q: 0.9 }),
   win: (ac, t, out) => (gong(ac, out, t, 98, 3.2), [0, 2, 4, 5, 7, 8].forEach((n, i) => ping(ac, out, t + 0.35 + i * 0.11, { freq: PENTA[n], partials: [1, 2], decay: 0.8, gain: 0.22 }))),
   drawgame: (ac, t, out) => gong(ac, out, t, 82, 2.4),
+  thunder: (ac, t, out) => rumble(ac, out, t),
+  // The tile back in its place: a soft, low wooden knock and a tiny second tap as it settles.
+  settle: (ac, t, out) => (knock(ac, out, t, 0.75), noise(ac, out, t + 0.05, 0.02, { from: 2000, to: 1500, gain: 0.25, q: 2 })),
   solved: (ac, t, out) => (gong(ac, out, t, 110, 3), [0, 1, 2, 3, 4, 5, 6, 7, 8, 6, 8].forEach((n, i) => ping(ac, out, t + 0.25 + i * 0.1, { freq: PENTA[n], partials: [1, 2.01], decay: i > 8 ? 1.6 : 0.7, gain: 0.2 }))),
 };
 

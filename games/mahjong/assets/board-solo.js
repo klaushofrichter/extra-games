@@ -12,7 +12,7 @@ const AREA = { x: 130, y: 90, w: 1660, h: 840 }; // where the layout may lie (th
 
 export function soloBoard(box, ctx) {
   box.innerHTML = `<div class="mjs-field"><div class="mjs-tiles"></div></div>
-    <div class="mjs-status"><span class="mjs-deal"></span><span class="mjs-left"></span><span class="mjs-pairs"></span><span class="mjs-time"></span></div>
+    <div class="mjs-status"><span class="mjs-deal"></span><span class="mjs-left"></span><span class="mjs-pairs"></span><span class="mjs-time"></span><span class="mjs-peeks" hidden></span></div>
     <div class="mjs-note" hidden></div>`;
   const field = box.querySelector(".mjs-field");
   const layer = box.querySelector(".mjs-tiles");
@@ -59,6 +59,7 @@ export function soloBoard(box, ctx) {
     const free = new Set(view.free);
     const hint = new Set(view.hint ?? []);
     const showFree = info?.prefs?.showFree !== false;
+    const lift = new Set(mine() ? view.peekable ?? [] : []);
     view.tiles.forEach((t, i) => {
       const el = els[i];
       if (!el) return;
@@ -68,8 +69,11 @@ export function soloBoard(box, ctx) {
       el.classList.toggle("free", here && free.has(i) && showFree && mine());
       el.classList.toggle("hint", here && hint.has(i));
       el.classList.toggle("sel", here && selected === i);
+      el.classList.toggle("lift", here && lift.has(i));
     });
     if (selected !== null && view.tiles[selected] === null) selected = null;
+    // Peek (E-188): the tiles take a drag, not the browser's panning.
+    layer.classList.toggle("peek", !!view.peekMode && mine());
     status();
   }
 
@@ -92,6 +96,9 @@ export function soloBoard(box, ctx) {
     box.querySelector(".mjs-left").textContent = `${v.left} of ${v.total} tiles left`;
     box.querySelector(".mjs-pairs").textContent = v.over ? `${v.moves} pairs taken` : `${v.pairs} ${v.pairs === 1 ? "pair" : "pairs"} free`;
     box.querySelector(".mjs-time").textContent = clock();
+    const peeks = box.querySelector(".mjs-peeks");
+    peeks.hidden = !v.peekMode;
+    peeks.textContent = `${v.peeks ?? 0} ${v.peeks === 1 ? "peek" : "peeks"}`;
     let text = "";
     const kept = stats?.[v.layout];
     const record = kept && kept.best !== null ? ` Best on ${v.layoutName}: ${mmss(kept.best)} · cleared ${kept.cleared} of ${kept.played}.` : "";
@@ -168,6 +175,79 @@ export function soloBoard(box, ctx) {
     sound("blocked");
   }
 
+  // ---------- Peek (E-188): with Peek on, the top tile of a stack can be dragged aside; it glides back on release ----------
+  const PEEK_START = 8; // px on the screen before a press becomes a peek, so a tap still selects
+  let press = null, afterPeek = false;
+  const off = new AbortController();
+  layer.addEventListener("pointerdown", (e) => {
+    afterPeek = false;
+    const el = e.target.closest(".mjs-tile");
+    if (!el || press || !view?.peekMode || !mine() || e.button > 0) return;
+    const i = Number(el.dataset.i);
+    if (!view.peekable?.includes(i)) return;
+    press = { i, el, id: e.pointerId, x: e.clientX, y: e.clientY, moving: false, dx: 0, dy: 0 };
+  });
+  /** The screen's movement in the layer's own pixels (the board is scaled and turned to the player). */
+  function local(dx, dy) {
+    const rot = ((info?.rotation ?? 0) * Math.PI) / 180;
+    const r = layer.getBoundingClientRect();
+    const scale = (Math.abs(info?.rotation ?? 0) === 90 ? r.height : r.width) / Math.max(1, layer.offsetWidth) || 1;
+    const c = Math.cos(-rot), s = Math.sin(-rot);
+    return { x: (dx * c - dy * s) / scale, y: (dx * s + dy * c) / scale };
+  }
+  addEventListener("pointermove", (e) => {
+    if (!press || e.pointerId !== press.id) return;
+    const dx = e.clientX - press.x, dy = e.clientY - press.y;
+    if (!press.moving) {
+      if (Math.hypot(dx, dy) < PEEK_START) return;
+      press.moving = true;
+      press.el.classList.add("peeking");
+      press.el.style.transition = "none";
+      press.el.dataset.z = press.el.style.zIndex;
+      press.el.style.zIndex = "99990";
+      try { press.el.setPointerCapture?.(e.pointerId); } catch {}
+      sound("thunder");
+      ctx.act(view.seat, "peek", { i: press.i, v: view.v });
+    }
+    const d = local(dx, dy);
+    press.dx = d.x;
+    press.dy = d.y;
+    press.el.style.transform = `translate(${d.x}px, ${d.y}px) scale(1.04)`;
+  }, { signal: off.signal });
+  function letGo(e) {
+    if (!press || e.pointerId !== press.id) return;
+    const p = press;
+    press = null;
+    if (!p.moving) return;
+    afterPeek = true;
+    const { el } = p;
+    const done = () => {
+      el.style.transform = "";
+      el.style.transition = "";
+      el.style.zIndex = el.dataset.z ?? el.style.zIndex;
+      el.classList.remove("peeking");
+    };
+    const reduce = matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const back = 340;
+    el.style.transform = "";
+    if (reduce || !el.animate) {
+      done();
+      sound("settle");
+      return;
+    }
+    el.animate([{ transform: `translate(${p.dx}px, ${p.dy}px) scale(1.04)` }, { transform: "translate(0, 0) scale(1)" }], { duration: back, easing: "cubic-bezier(.2,.75,.3,1)" })
+      .finished.then(done, done);
+    setTimeout(() => sound("settle"), back - 40);
+  }
+  addEventListener("pointerup", letGo, { signal: off.signal });
+  addEventListener("pointercancel", letGo, { signal: off.signal });
+  // A peek is not a tap: the click that follows the drag selects nothing.
+  layer.addEventListener("click", (e) => {
+    if (!afterPeek) return;
+    afterPeek = false;
+    e.stopImmediatePropagation();
+  }, true);
+
   layer.addEventListener("click", async (e) => {
     const el = e.target.closest(".mjs-tile");
     if (!el || !mine() || el.classList.contains("gone")) return;
@@ -243,6 +323,7 @@ export function soloBoard(box, ctx) {
     },
     destroy() {
       gone = true;
+      off.abort();
       stopStats?.();
       clearInterval(ticking);
     },
