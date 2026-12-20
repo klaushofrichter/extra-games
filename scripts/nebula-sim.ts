@@ -42,6 +42,8 @@ export interface SimOptions {
   timeouts?: number;
   change?: number;
   seed?: number;
+  /** The seats' edges, if not the layout's first seats (E-180: three players at other seats, e.g. south, north, east). */
+  edges?: string[];
 }
 export interface GameFacts {
   seed: number;
@@ -91,9 +93,9 @@ export function parseAgent(s: string): { level: string; character: string; label
 const NAMES = ["Ann", "Ben", "Cleo", "Dev", "Eli", "Fay", "Gus", "Hal"];
 /** The table's seat layout for n players: the smallest that seats them. */
 export const layoutOf = (n: number) => (n <= 2 ? 2 : n <= 4 ? 4 : n <= 6 ? 6 : 8) as SeatLayout;
-/** n AI players around the table, in the layout's seats. */
-export function tableSeats(n: number): SeatInfo[] {
-  const edges = seatEdges(layoutOf(n));
+/** n AI players around the table, in the layout's first seats, or on the given edges (in seat-number order). */
+export function tableSeats(n: number, on?: string[]): SeatInfo[] {
+  const edges = (on ?? seatEdges(layoutOf(n))) as SeatInfo["edge"][];
   return Array.from({ length: n }, (_, i) => ({ seat: i, playerId: `p${i}`, name: NAMES[i], kind: "ai" as const, edge: edges[i] }));
 }
 
@@ -146,7 +148,7 @@ export function settingsOf(game: { manifest: Manifest }, o: SimOptions) {
 
 /** One game: its runtime and its facts, or problems. */
 export function playGame(game: { manifest: Manifest; def: GameDefinition<any> }, o: SimOptions, seed: number, rotate: number, trace?: (line: string) => void) {
-  const seats = tableSeats(o.players);
+  const seats = tableSeats(o.players, o.edges);
   const order = tableOrder(seats);
   const pool = o.ai?.length ? o.ai : ["normal:tycoon"];
   const lineup = (o.orders ? orderFor(pool, o.players, seed) : pool).map(parseAgent);

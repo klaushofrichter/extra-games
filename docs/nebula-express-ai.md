@@ -16,13 +16,20 @@ replayed exactly). It follows Copper Pipes' study (E-118). Nothing was retuned.
 
 ![The study at a glance: win rates as a percentage of an even share](nebula-express-ai-study.webp)
 
+**Since then (E-175, 20 Dec 2026): the characters' habits.** The characters now differ in *what they do first* and
+*when they clear their hand*, so a table of AI players no longer builds, refits and recruits in step. Studies 1 and 2
+were played again with the same command lines and seeds; [the results are below](#e-175-characters-choose-differently).
+The tables of Studies 1 to 4 and the infographic above are from before E-175.
+
+
 ## Method
 
 - **Tables.** The default settings unless said otherwise: standard length (14 rounds), events and modules on, toll 1¢,
   no time limit. Each map at the sizes it is offered for: Pocket Cluster and Twin Moons (2–4 players) at 2 and 4, Donut
   Ring and Nebula Heart (3–6) at 4 and 6, Pinwheel Spiral and Star Wheel (5–8) at 6 and 8. *Suited to the players* draws
   one of two maps by size (E-153): Pocket Cluster or Twin Moons up to 3 players, Donut Ring or Nebula Heart up to 6,
-  Pinwheel Spiral or Star Wheel at 7 and 8; the study plays each map on its own.
+  Pinwheel Spiral or Star Wheel at 7 and 8; the study plays each map on its own. Since E-180 it plays the Trefoil
+  Galaxy at 3 players (its seats below, *The Trefoil Galaxy at three players*).
 - **Seating.** Balanced as for Copper Pipes (E-118, `nebula-sim --orders`): each game seats one of all the distinct
   orders of its line-up, stepping through them, so every character sits in every seat, and every pair at every distance,
   equally often; the rules draw the first company (AI players alone). Line-ups at one level: 2 players, the ten pairs of
@@ -290,6 +297,74 @@ Wheel at 8 players** gives the first company **83 % of par** (75–93, 2,820 gam
 games, which `nebula-fair` plays again): less than par, as E-153 found, though less far below. The Pinwheel Spiral's
 95 % (85–105) is within chance of par.
 
+### The Trefoil Galaxy at three players (E-180)
+
+The map made for three players (E-180), against the two maps that played three before, with the AI players of E-175
+(characters with habits; run on that pull request's AI on top of the new map): `nebula-fair` with the five characters
+as a pool at one level, every character in every seat (`--orders`), seed 1 for every map, so the maps meet the same
+line-ups. Three players sit in the four-seat layout's first three seats (south, west, north) unless `--edges` names
+others: south, north and east, or any three of the four-seat layout; southwest, southeast and north are the six-seat
+layout's first three (two on the south edge, one alone on the north edge, named "north"); southwest, south and
+southeast the eight-seat layout's. About ±4 points of % of par per seat with 3,000 games, ±6 with 1,800, ±8 with 1,200.
+Every game ran its 14 rounds and replayed exactly; 52,200 games.
+
+| Map, players, level (games) | Seats, % of par | Spread | First company | Lanes left |
+| --- | --- | --- | --- | --- |
+| Trefoil Galaxy 3, Easy (3,000) | south 100 · west 103 · north 97 | 6 | 94 % (89–99) | 26 of 45 |
+| Twin Moons 3, Easy (3,000) | south 116 · west 67 · north 117 | 51 | 100 % (95–105) | 34 of 53 |
+| Pocket Cluster 3, Easy (3,000) | south 98 · west 104 · north 98 | 6 | 96 % (91–101) | 22 of 42 |
+| Trefoil Galaxy 3, Normal (3,000) | south 97 · west 101 · north 102 | 5 | 99 % (94–104) | 20 of 45 |
+| Twin Moons 3, Normal (3,000) | south 99 · west 99 · north 102 | 3 | 97 % (92–102) | 27 of 53 |
+| Pocket Cluster 3, Normal (3,000) | south 95 · west 123 · north 82 | 41 | 99 % (94–104) | 16 of 42 |
+| Trefoil Galaxy 3, Hard (1,800) | south 98 · west 100 · north 103 | 5 | 100 % (93–106) | 18 of 45 |
+| Twin Moons 3, Hard (1,800) | south 107 · west 82 · north 111 | 28 | 90 % (84–97) | 24 of 53 |
+| Pocket Cluster 3, Hard (1,800) | south 96 · west 119 · north 84 | 35 | 93 % (86–99) | 15 of 42 |
+| Trefoil Galaxy 3 (south, north, east), Easy (1,200) | south 84 · north 97 · east 119 | 35 | 90 % (83–98) | 26 of 45 |
+| Twin Moons 3 (south, north, east), Easy (1,200) | south 110 · north 117 · east 72 | 45 | 101 % (93–109) | 34 of 53 |
+| Trefoil Galaxy 3 (south, north, east), Normal (1,200) | south 99 · north 110 · east 91 | 19 | 106 % (98–114) | 20 of 45 |
+| Twin Moons 3 (south, north, east), Normal (1,200) | south 96 · north 104 · east 100 | 8 | 101 % (93–109) | 27 of 53 |
+| Trefoil Galaxy 3 (south, south, north), Easy (1,200) | southwest 108 · southeast 106 · north 86 | 22 | 96 % (88–104) | 26 of 45 |
+| Twin Moons 3 (south, south, north), Easy (1,200) | southwest 101 · southeast 109 · north 91 | 18 | 103 % (95–111) | 32 of 53 |
+| Trefoil Galaxy 3 (south, south, north), Normal (1,200) | southwest 97 · southeast 108 · north 94 | 14 | 99 % (91–107) | 19 of 45 |
+| Twin Moons 3 (south, south, north), Normal (1,200) | southwest 93 · southeast 105 · north 102 | 13 | 109 % (101–117) | 28 of 53 |
+| Trefoil Galaxy 3 (south, south, south), Easy (1,200) | southwest 118 · south 84 · southeast 98 | 34 | 97 % (89–105) | 26 of 45 |
+| Twin Moons 3 (south, south, south), Easy (1,200) | southwest 103 · south 91 · southeast 106 | 14 | 102 % (94–110) | 32 of 53 |
+| Trefoil Galaxy 3 (south, south, south), Normal (1,200) | southwest 113 · south 70 · southeast 117 | 48 | 107 % (99–115) | 20 of 45 |
+| Twin Moons 3 (south, south, south), Normal (1,200) | southwest 99 · south 100 · southeast 102 | 3 | 104 % (96–112) | 27 of 53 |
+| Trefoil Galaxy 3 (south, west, east), Easy (1,200) | south 88 · west 97 · east 115 | 27 | 97 % (90–105) | 26 of 45 |
+| Twin Moons 3 (south, west, east), Easy (1,200) | south 138 · west 80 · east 82 | 58 | 101 % (93–109) | 35 of 53 |
+| Trefoil Galaxy 3 (south, west, east), Normal (1,200) | south 86 · west 115 · east 100 | 29 | 100 % (93–109) | 20 of 45 |
+| Twin Moons 3 (south, west, east), Normal (1,200) | south 97 · west 101 · east 102 | 6 | 102 % (94–110) | 26 of 53 |
+| Trefoil Galaxy 3 (west, north, east), Easy (1,200) | west 86 · north 94 · east 120 | 34 | 92 % (85–100) | 26 of 45 |
+| Twin Moons 3 (west, north, east), Easy (1,200) | west 76 · north 143 · east 81 | 67 | 96 % (88–104) | 35 of 53 |
+| Trefoil Galaxy 3 (west, north, east), Normal (1,200) | west 108 · north 92 · east 100 | 17 | 104 % (96–112) | 20 of 45 |
+| Twin Moons 3 (west, north, east), Normal (1,200) | west 96 · north 98 · east 105 | 9 | 107 % (99–115) | 26 of 53 |
+| Trefoil Galaxy 2, Normal (1,200) | south 101 · north 99 | 2 | 99 % (93–104) | 26 of 45 |
+| Trefoil Galaxy 4, Normal (1,200) | south 93 · west 116 · north 103 · east 88 | 29 | 98 % (89–108) | 14 of 45 |
+| Twin Moons 2, Normal (1,200) | south 100 · north 100 | 1 | 102 % (97–108) | 35 of 53 |
+| Twin Moons 4, Normal (1,200) | south 96 · west 99 · north 108 · east 97 | 13 | 92 % (83–102) | 20 of 53 |
+
+- **At the seats three players get, the Trefoil Galaxy is even at every level** (97–103 % of par), as its symmetry
+  says it must be; what is left is chance. The Twin Moons are even at Normal (99–102 %) but not at Easy (west 67 %,
+  south and north 116–117 %) or Hard (west 82 %); Pocket Cluster's west home wins 119–123 % and its north 82–84 % at
+  Normal and Hard. *Suited to the players* therefore plays the Trefoil Galaxy alone at three players (E-180).
+- **Other seatings of three** are less even, as no map can be the same from every edge: at Normal 86–115 % in the
+  four- and six-seat layouts (the Twin Moons 93–105 %), at Easy 84–120 % (the Twin Moons 72–143 %): the east outpost
+  is strong at Easy (115–120 %). Three players in the eight-seat layout's first seats (southwest, south, southeast)
+  are uneven on the Trefoil Galaxy (south 70 % at Normal), since the southeast home beside the south arm's tip shares
+  its arm; with the Twin Moons 99–102 %.
+- **Going first** is worth about par everywhere (90–107 %).
+- **At 2 and 4 players** (not what it is made for) the Trefoil Galaxy plays as the Twin Moons do: 2 players 99–101 %,
+  4 players 88–116 % (the Twin Moons 96–108 %). Its 45 lanes run out sooner: about 20 left at 3 players at Normal,
+  14 at 4 (the Twin Moons 27 and 20 of 53); every game still ran its 14 rounds.
+
+Reproduce (one line per table; `--ai easy:tycoon,easy:guide,…` for Easy and Hard):
+
+```sh
+node scripts/nebula-fair.ts --map trefoil --players 3 --games 3000 --ai normal:tycoon,normal:guide,normal:baron,normal:explorer,normal:shuttle
+node scripts/nebula-fair.ts --map twin --players 3 --games 1200 --edges south,north,east
+```
+
 ## Study 4: events off, modules off (Normal)
 
 % of par; the default game's numbers from Study 1 for comparison:
@@ -333,6 +408,118 @@ shrinks (95–113 %), and the Toll baron drops (91–96 %, 75 % on the 8-player 
 Every game ran its 14 rounds (none ended by the last lane). Tolls are 15–28 % of the credits earned, inside E-122's
 10–30 % target, except the 2-player Twin Moons (9 %): two companies on 53 lanes seldom need each other's. Ties: 1–4 % of
 games.
+
+## E-175: characters choose differently
+
+Klaus watched an 8-player Eternity game (32 rounds) of AI players with random characters: they were "quite
+synchronized", all eight building together, all eight recruiting together, even late. Klaus: "Make them differ".
+
+**Why they agreed.** All characters share one evaluator (`ai/agent.ts`); a character's weights move an order's worth
+only a little. When one kind of order clearly leads, everyone takes it: in a long game a module is worth its rounds
+(`MODULE_WORTH`), so every company refitted in rounds 1 to 3; at 4 rounds before the end every company recruited to send
+back the passengers it could no longer fly (E-129); in the last round everyone flies. Random characters chose almost
+exactly as eight Tycoons.
+
+**The habits** (`ai/characters.ts`, `habits`), no rule change and nothing else retuned:
+
+- *In the opening* (an eighth of the game, at least two rounds: rounds 1–2 of a standard game, 1–4 of Eternity) a
+  Build, Refit or Recruit order's worth is multiplied by the character's habit while it is worth something:
+
+  | Character | Build | Refit | Recruit | Sends back hopeless passengers from |
+  | --- | --- | --- | --- | --- |
+  | Tycoon | ×1.2 | – | – | 4 rounds before the end (as before) |
+  | Tour guide | ×1.8 | ×0.5 | ×1.8 | 4 rounds |
+  | Toll baron | – | ×1.1 | – | 6 rounds |
+  | Explorer | – | ×1.15 | – | 5 rounds |
+  | Shuttle | ×1.5 | ×0.6 | – | 3 rounds |
+
+  The Tour guide builds and recruits before it refits, the Shuttle mostly builds first, the Toll baron and the
+  Explorer refit first. Easy draws the habits half-way back to none, as its other weights (E-122).
+- *Why these and not others.* Building before refitting wins lanes that others would claim: the first try gave the
+  build-first habit to the strongest characters (Explorer, Toll baron) and widened the spread at Normal (Tycoon and
+  Shuttle 79–88 % of par on some tables); giving it to the weaker ones (Tour guide, Shuttle) and refit-first to the
+  stronger ones narrowed it. Smaller habits than these don't change a long game's opening, where a refit's worth is two
+  to three times a lane's.
+- *Not done:* a lasting bias per AI player drawn from its random stream: an AI player keeps nothing between decisions
+  (`ai()` gets the view and a fresh `ctx.random`), so it would need state or a seed from the view. Eight AI players of
+  the *same* character still choose alike (below).
+
+**Synchronization** (`node scripts/nebula-sync.ts`: 8 players, Eternity, random characters, 30 games; the share of
+rounds in which all companies, or all but one, gave the same kind of order, and the average largest group of 8):
+
+| Rounds | Normal before | Normal after | Hard before | Hard after |
+| --- | --- | --- | --- | --- |
+| 1–8 | 44 % · 62 % · 6.8 | 9 % · 27 % · 5.5 | 31 % · 55 % · 6.3 | 1 % · 9 % · 4.8 |
+| 9–16 | 1 % · 2 % · 4.3 | 0 % · 3 % · 4.0 | 0 % · 1 % · 4.1 | 0 % · 0 % · 4.1 |
+| 17–24 | 0 % · 2 % · 4.1 | 0 % · 0 % · 3.9 | 0 % · 0 % · 3.8 | 0 % · 0 % · 3.8 |
+| 25–32 | 23 % · 41 % · 6.0 | 10 % · 25 % · 5.4 | 21 % · 36 % · 5.8 | 10 % · 28 % · 5.5 |
+| 1–32 | 17 % · 27 % · 5.3 | 5 % · 14 % · 4.7 | 13 % · 23 % · 5.0 | 3 % · 9 % · 4.5 |
+
+Most of what is left in rounds 25–32 is the last round, in which everyone with a ready passenger flies (19 of the 30
+games at Normal), as it should. Eight Tycoons (`--character tycoon`, 20 games) choose as before: 41 % of rounds 1–8 and
+22 % of rounds 25–32 all alike.
+
+**Balance: same level, different characters** (Study 1 again, Easy and Normal: 67,200 games, the same tables and
+seeds as E-157; Hard: 9,860 games; 77,060 in all, no problem in any). % of par, Tycoon / Tour guide / Toll baron /
+Explorer / Shuttle:
+
+| Map | Players | Easy | Normal | Hard |
+| --- | --- | --- | --- | --- |
+| Pocket Cluster | 2 | 98 / 98 / 104 / 102 / 98 | 101 / 104 / 90 / 93 / 111 | 107 / 95 / 86 / 97 / 115 |
+| Twin Moons | 2 | 100 / 96 / 101 / 98 / 106 | 96 / 95 / 101 / 103 / 105 | 99 / 98 / 93 / 101 / 109 |
+| Pocket Cluster | 4 | 100 / 100 / 100 / 95 / 105 | 96 / 92 / 92 / 96 / 123 | 102 / 96 / 96 / 89 / 118 |
+| Twin Moons | 4 | 98 / 100 / 98 / 101 / 103 | 95 / 92 / 102 / 97 / 113 | 110 / 92 / 91 / 100 / 106 |
+| Donut Ring | 4 | 98 / 97 / 108 / 103 / 94 | 103 / 97 / 95 / 104 / 101 | 93 / 87 / 100 / 114 / 105 |
+| Nebula Heart | 4 | 94 / 102 / 93 / 105 / 106 | 97 / 94 / 106 / 90 / 113 | 102 / 93 / 98 / 94 / 112 |
+| Donut Ring | 6 | 97 / 100 / 102 / 102 / 99 | 102 / 96 / 96 / 96 / 109 | 95 / 98 / 97 / 115 / 94 |
+| Nebula Heart | 6 | 106 / 97 / 103 / 90 / 104 | 84 / 86 / 108 / 109 / 113 | 105 / 94 / 87 / 106 / 108 |
+| Pinwheel Spiral | 6 | 98 / 97 / 103 / 99 / 103 | 94 / 102 / 93 / 91 / 120 | 100 / 85 / 112 / 83 / 120 |
+| Star Wheel | 6 | 93 / 93 / 113 / 111 / 90 | 93 / 100 / 105 / 85 / 117 | 103 / 101 / 94 / 112 / 89 |
+| Pinwheel Spiral | 8 | 102 / 99 / 101 / 100 / 99 | 100 / 105 / 91 / 93 / 111 | 104 / 89 / 92 / 108 / 107 |
+| Star Wheel | 8 | 95 / 91 / 111 / 101 / 102 | 100 / 103 / 92 / 105 / 101 | 106 / 100 / 91 / 94 / 110 |
+
+Pooled over the maps of each size (% of par, 95 % interval; E-157's table is in Study 1 above):
+
+| Players | Level | Tycoon | Tour guide | Toll baron | Explorer | Shuttle |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 | Easy | 99 % (96–102) | 97 % (94–100) | 102 % (100–105) | 100 % (97–103) | 102 % (99–105) |
+| 2 | Normal | 99 % (96–101) | 99 % (97–102) | *96 % (93–99)* | 98 % (95–101) | **108 % (105–111)** |
+| 2 | Hard | 103 % (97–109) | 96 % (90–102) | *90 % (84–95)* | 99 % (94–105) | **112 % (106–118)** |
+| 4 | Easy | 98 % (94–101) | 100 % (96–103) | 100 % (96–103) | 101 % (98–105) | 102 % (99–106) |
+| 4 | Normal | 98 % (94–101) | *94 % (91–97)* | 99 % (95–102) | 97 % (93–100) | **113 % (109–116)** |
+| 4 | Hard | 102 % (96–108) | *92 % (86–98)* | 96 % (91–102) | 99 % (94–105) | **110 % (105–116)** |
+| 6 | Easy | 99 % (94–103) | 97 % (92–101) | 105 % (100–110) | 101 % (96–106) | 99 % (94–104) |
+| 6 | Normal | *94 % (89–98)* | 96 % (92–101) | 100 % (96–105) | 95 % (91–100) | **115 % (110–120)** |
+| 6 | Hard | 101 % (91–111) | 95 % (86–105) | 97 % (88–107) | 105 % (96–115) | 103 % (93–113) |
+| 8 | Easy | 98 % (90–107) | 95 % (87–103) | 106 % (97–114) | 100 % (92–109) | 101 % (93–109) |
+| 8 | Normal | 100 % (92–109) | 104 % (96–113) | 92 % (84–100) | 99 % (91–107) | 106 % (98–115) |
+| 8 | Hard | 105 % (91–120) | 95 % (82–109) | 91 % (79–106) | 101 % (87–116) | 108 % (95–124) |
+
+At Easy every value lies within 90–113 % of par (E-157: 88–114 %). At Normal the spread is narrower at the bottom:
+84–123 % (E-157: 76–127 %); the Tour guide is no longer the weakest (pooled 94–104 %, E-157 83–94 %), the Explorer and
+the Toll baron no longer lead (pooled 92–100 %), and the **Shuttle** is now the strongest (pooled 106–115 %; 123 % on the
+4-player Pocket Cluster). At Hard 83–120 % (E-157: 84–129 %): the Shuttle leads a little (pooled 103–112 %), the Toll baron trails a little (90–97 %). No character is below 70 % of par anywhere.
+
+**Balance: levels against each other** (Study 2 again, 11,400 games, the same seeds as E-157; the higher half's share
+of the games won, over the five characters, ± half the 95 % interval; E-157 in brackets):
+
+| Map | Players | Normal v Easy | Hard v Normal | Hard v Easy |
+| --- | --- | --- | --- | --- |
+| Pocket Cluster | 2 | **88.9 ±2.5** (88.2) | **67.0 ±3.8** (67.9) | **93.5 ±2.0** (93.7) |
+| Twin Moons | 2 | **77.3 ±3.3** (78.3) | **65.8 ±3.8** (65.0) | **86.8 ±2.7** (86.5) |
+| Donut Ring | 4 | **92.9 ±2.1** (92.5) | **59.6 ±3.9** (58.6) | **94.5 ±1.8** (95.9) |
+| Nebula Heart | 4 | **85.4 ±2.8** (85.4) | **62.3 ±3.9** (64.1) | **93.7 ±2.0** (92.2) |
+| Pinwheel Spiral | 8 | **97.4 ±1.2** (96.4) | **66.0 ±3.5** (67.0) | **96.3 ±1.4** (98.4) |
+| Star Wheel | 8 | **96.4 ±1.4** (96.3) | **61.2 ±3.6** (61.0) | **97.6 ±1.2** (97.2) |
+
+The levels stand as they did: Normal beats Easy in 77–97 % of games, Hard beats Easy in 87–98 %, Hard beats Normal in
+60–67 %.
+
+Reproduce: the command lines of Studies 1 and 2 above (`--out` to a new folder), and
+
+```sh
+node scripts/nebula-sync.ts --games 30 [--level hard] [--character tycoon]
+```
 
 ## How the AI was tuned (E-122 to E-132)
 

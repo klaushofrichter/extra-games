@@ -328,7 +328,7 @@ function hopeless(x: Ctx, hand: Card[]): Card[] {
 function recruitCands(x: Ctx, hand: Card[]): Cand[] {
   const v = x.v;
   // Late in the game, passengers it can't fly go back first (each would cost a Smile at the end).
-  const back = x.left <= 4 ? hopeless(x, hand) : [];
+  const back = x.left <= x.w.habits.cleanup ? hopeless(x, hand) : [];
   if (back.length) hand = hand.filter((c) => !back.includes(c));
   const room = v.handLimit - hand.length;
   const take = Math.min(v.recruitTake, Math.max(0, room));
@@ -396,7 +396,8 @@ function refitCands(x: Ctx): Cand[] {
 function blendOf(w: Weights, t: number): Weights {
   if (!t) return w;
   // A careless player has no favourite modules either.
-  const out = { ...w, modules: t >= 0.5 ? [] : w.modules };
+  const out = { ...w, modules: t >= 0.5 ? [] : w.modules, habits: { ...w.habits } };
+  for (const k of ["build", "refit", "recruit"] as const) out.habits[k] = w.habits[k] * (1 - t) + t;
   for (const k of Object.keys(base) as (keyof Weights)[]) if (typeof base[k] === "number") (out as any)[k] = (w[k] as number) * (1 - t) + (base[k] as number) * t;
   return out;
 }
@@ -411,6 +412,9 @@ export function decide(view: SeatView, seat: number, random: () => number, optio
   return { name: "lock", payload: { round: v.round, order } };
 }
 
+/** The opening's last round (E-175): an eighth of the game, at least two rounds. */
+export const openingOf = (rounds: number) => Math.max(2, Math.ceil(rounds / 8));
+
 /** Every order this company may give now, each valued against doing nothing (Smiles). */
 function candidates(v: PlayerView, seat: number, w: Weights, lv: Level): Cand[] {
   const g = graphOf(v.map);
@@ -422,6 +426,12 @@ function candidates(v: PlayerView, seat: number, w: Weights, lv: Level): Cand[] 
   // Value of each order against doing nothing useful: Fly realises Smiles; the rest change the potential.
   const base = potential(x, hand, v.owner, x.credits);
   for (const k of cands) if (k.order.kind === "fly") k.value -= base;
+  // The character's habits in the opening (E-175): what it does first when several orders are worth doing.
+  if (v.round <= openingOf(v.rounds))
+    for (const k of cands) {
+      const kind = k.order.kind;
+      if (k.value > 0 && (kind === "build" || kind === "refit" || kind === "recruit")) k.value *= w.habits[kind];
+    }
   return cands;
 }
 

@@ -46,6 +46,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-121, E-122 | E-128 | Nebula Express: the orders are carried out by kind (Fly, Recruit and Pass, Build, Refit), no longer company by company; Pass is an order; Recruit needs a pick |
 | E-128 | E-129 | Nebula Express: the first company goes first again in round 2 (E-122's rule back); the marker moves from round 3 |
 | E-122 | E-157 | Nebula Express' character comparison at 6 players seats all five characters and each in turn twice, no longer every four of them with the first two doubled (two characters were doubled in three line-ups of five, two in none) |
+| E-153 | E-180 | Nebula Express: *Suited to the players* plays the Trefoil Galaxy at 3 players, no longer Pocket Cluster or Twin Moons (still both at 2) |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -3883,6 +3884,34 @@ Records are history: an older record is not edited when a newer one changes it. 
     the jade felt, a fan of the flowers and seasons above a winning hand; no generated text.
   - *Weight in `games/`:* about 2.2 MB of pictures and sounds (tiles 700 KB, backgrounds 830 KB, sounds 169 KB,
     cover 95 KB); a test keeps it under 3 MB. The rules' pictures stay the crisp Clear drawings.
+- **E-175 · 2026-12-20 · Klaus** — **Nebula Express: the AI characters choose differently (habits).** Klaus watched an
+  8-player Eternity game of AI players with random characters: "quite synchronized", all eight building together and
+  recruiting together, even late; asked whether they really had different characters (they had, but the characters
+  share one evaluator and their weights moved the choice of order little), Klaus decided: "Make them differ".
+  *Implementation (Claude):*
+  - *Habits* (`ai/characters.ts`): in the opening (an eighth of the game, at least two rounds) a Build, Refit or Recruit
+    order's worth is multiplied by the character's habit while it is worth something: Tycoon builds ×1.2; Tour guide
+    builds ×1.8, recruits ×1.8, refits ×0.5; Toll baron refits ×1.1; Explorer refits ×1.15; Shuttle builds ×1.5, refits
+    ×0.6. Each character starts sending back the passengers it can no longer fly (E-129) at its own time: 6 rounds
+    before the end (Toll baron), 5 (Explorer), 4 (Tycoon, Tour guide, as before for all), 3 (Shuttle). Easy draws the
+    multipliers half-way back to none (E-122). No rule change; the AI still reads only its seat's view; same seed, same
+    game.
+  - *Synchronization* (`scripts/nebula-sync.ts`, new: 8 players, Eternity, random characters, 30 games): rounds 1–8 in
+    which all eight gave the same kind of order 44 % → 9 % at Normal (31 % → 1 % at Hard), all but one 62 % → 27 %,
+    average largest group 6.8 → 5.5 of 8; rounds 25–32 23 % → 10 % (Hard 21 % → 10 %), mostly the last round, when
+    everyone flies. Not done: a lasting bias per AI player (an AI player keeps nothing between decisions); eight AI
+    players of the same character still choose alike.
+  - *Balance* (E-157's Studies 1 and 2 again, same command lines and seeds, 88,460 games with no problem;
+    `docs/nebula-express-ai.md`): every character at every level on every table between 83 % and 123 % of par (E-157:
+    76–129 %), none below 70 %. At Normal the Tour guide is no longer the weakest (pooled 94–104 %, was 83–94 %), the
+    Shuttle is now the strongest (pooled 106–115 %); at Easy 90–113 %; at Hard 83–120 % (E-157: 84–129 %), the Shuttle
+    a little ahead, the Toll baron a little behind. Levels unchanged within the intervals: Normal beats Easy in 77–97 %
+    of games, Hard beats Easy in 87–98 %, Hard beats Normal in 60–67 % (the 4-player Donut Ring 59.6 % ±3.9, E-157
+    58.6 %).
+  - *Tried first:* build-first for the Explorer and the Toll baron, already the strongest at Normal; it widened the
+    spread (Tycoon and Shuttle 79–88 % of par on some tables), so the build-first habit went to the weaker characters.
+  - The rules for players say what the habits are and that the Shuttle is now the strongest at Normal. The infographic
+    (E-157) predates this; `docs/nebula-express-ai.md` says so. New version of Nebula Express.
 - **E-176 · 2026-12-20 · Klaus** — **Mahjong solo: tiles stack in the right order, and their sides are solid.** Klaus
   found a tile whose side lay over its right-hand neighbour (Turtle's right wing, a tile half a row lower) and saw
   that the tiles' sides were a shifted copy of the face, open at the top-right and bottom-left corners.
@@ -4001,3 +4030,65 @@ Records are history: an older record is not edited when a newer one changes it. 
     50 px); the place, label, focus outline and what a tap does stay the platform's. extra-games has no
     `docs/platform-overrides.md`; this record is the override's note. A generic way (a game's theme for the platform's
     buttons, say CSS variables the board reads) would belong to games-service.
+- **E-180 · 2026-12-20 · Klaus** — **Nebula Express: the Trefoil Galaxy, a map made for three players.** Klaus: "design
+  a map that is specifically working for three players. The current maps appear symmetrical and might do good for
+  2,4,8 and possibly six players. Three may be a frequent usecase … Build it around a center with three extensions.
+  Make it symmetric for the three players, but then distort so that it does not look symmetric. Run the usual fairness
+  simulation to ensure that it works for the different levels." *Implementation (Claude):*
+  - *The map* (`scripts/nebula-maps.ts`, `trefoil()`): **Trefoil Galaxy**, 24 stars, 7 clusters (the hub, three
+    ladders, three rims), 45 lanes (15/6/24), the four kinds 6 each, 3 sights. One arm of eight stars (`TREFOIL_ARM`):
+    a hub star (the hub is a triangle of three Sun stars round the galaxy), two pairs of ladder stars, the home at the
+    tip, a star beside the tip and an outpost between this arm and the next; turned by 120° for the other two arms.
+    Lanes from the Gabriel graph as on the other maps, less those from the ladders' first stars to the outposts (so
+    the arms stand apart). Size: 24 stars, 8 an arm, between Pocket Cluster (22) and the Twin Moons (26), the maps
+    that played 3 so far; 24 is the size at which three equal arms still deal the four kinds evenly (two of each per
+    arm). The game is as long as the others' (every game ran its 14 rounds), with about 20 of the 45 lanes left at
+    the end at Normal (Twin Moons 27 of 53).
+  - *Symmetric:* every arm the same stars, kinds, lanes and lengths, cluster and sight; a test turns the map by one arm
+    and finds every lane, length, kind, cluster, sight and the three homes again. *Homes:* the arms point west, north
+    and south, the seats three players get in the four-seat layout (the platform's first three; the design's "3
+    players sit in the 4-seat layout"): their homes are the arms' tips, the same star in each arm. The outposts are
+    east, northwest and southwest; northeast is a ladder star of the north arm, southeast the star beside the south
+    arm's tip. Of the assignments tried (east the north arm's side star; southeast a ladder star of the south arm;
+    the template mirrored), this one keeps other seatings of three most even (below). No lane is a bridge, every
+    cluster and home has three lanes or more.
+  - *Then distorted* (E-159's `moved()`, `TREFOIL_AT`): the same stars, lanes, lengths, homes and sights, every star
+    placed anew by a search in a scratch script (simulated annealing towards bent arm axes and random offsets, with
+    E-159's checks as hard limits: lane lengths by distance, 1 under 125 px, 2 125–185, 3 longer; no lanes crossing; no
+    star within 40 px of another star's lane; no two stars nearer than in the symmetric map; every star fitting the
+    board in every layout); within 40 px of the room's edges on all four sides (the board layout test). Klaus can
+    see the symmetric map and the variants considered in the contact sheet with the PR.
+  - *Art and animation* (Higgsfield, preapproved; 6 pictures, the existing galaxies and plain sky as
+    style references, each checked on light and dark and for text or watermarks): a three-armed galaxy with arms of
+    unequal length over the hub (`swirl-trefoil`, 600 px, a turn in 260 s), a small three-armed one in the room east
+    of it turning the other way (130 s), a sky of its own with its clouds at other places (`bg-trefoil.webp`), made by
+    `scripts/nebula-swirls.py` as the others (keyed, dimmed, the outer 35 % fading out); still with reduced motion.
+    Not used: a regular three-armed galaxy, a galaxy with a face, a lopsided one off centre. About 100 KB more in
+    `games/`.
+  - *Suited to the players* at 3 players plays the Trefoil Galaxy alone (`SUITED`), no longer Pocket Cluster or Twin
+    Moons (2 players: one of those two, as before). The proposal was the Twin Moons or the Trefoil Galaxy; the numbers
+    favour the Trefoil Galaxy alone: at the seats three players get its homes are even at every level, while the Twin
+    Moons' west home wins only 67 % of par at Easy and 82 % at Hard, and Pocket Cluster's west 119–123 % at Normal and
+    Hard.
+    Klaus may want the pair back for variety: `SUITED`'s `[3, ["twin", "trefoil"]]`. The Star map setting lists it
+    with its picture and "24 stars · 45 lanes · made for 3"; *Suited to the players*' picture shows seven cards.
+  - *Fairness* (`nebula-fair`, the five characters at one level, every character in every seat by `--orders`, the
+    same seeds for every map; the AI players of E-175, its pull request's AI over this map; 52,200 games, every one
+    ran its 14 rounds and replayed exactly, every wish possible; the tables in `docs/nebula-express-ai.md`, *The
+    Trefoil Galaxy at three players*). Seats' win rates as % of par at 3 players (south, west, north):
+
+    | Level (games) | Trefoil Galaxy | Twin Moons | Pocket Cluster |
+    | --- | --- | --- | --- |
+    | Easy (3,000) | 100 · 103 · 97 | 116 · 67 · 117 | 98 · 104 · 98 |
+    | Normal (3,000) | 97 · 101 · 102 | 99 · 99 · 102 | 95 · 123 · 82 |
+    | Hard (1,800) | 98 · 100 · 103 | 107 · 82 · 111 | 96 · 119 · 84 |
+
+    The first company 94–100 % of par on the Trefoil Galaxy (the Twin Moons 90–100 %). Three players at other seats
+    (`nebula-fair --edges`, new): at Normal 86–115 % in the four- and six-seat layouts (Twin Moons 93–105 %), at Easy
+    84–120 % (Twin Moons 72–143 %); in the eight-seat layout's first three seats the south home wins 70 % at Normal
+    (its southeast neighbour shares the south arm), a seating three players seldom choose. At 2 players 99–101 %, at
+    4 players 88–116 % (Twin Moons 96–108 %). About 20 of the 45 lanes are left at the end with three players at
+    Normal (Twin Moons 27 of 53).
+  - *Rules for players* (`how-to-play.md`): the Star map line, and that the three homes three players get on the
+    Trefoil Galaxy win equally often. `docs/nebula-express-design.md` section 4 and `docs/nebula-express-ai.md`
+    (Study 3) describe the map and the numbers. New version of Nebula Express.

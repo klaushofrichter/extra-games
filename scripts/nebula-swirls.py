@@ -9,7 +9,7 @@ beside them (a thin dark line is filled from its edges, a few pixels a step; wid
 middle, stay see-through), dimmed as the veil dims the sky, and its outer 20 % fading to transparent.
 
 The second three maps (E-153) turn galaxies drawn on their own (docs/nebula-express/art/galaxy-*.webp, made with
-Higgsfield on a plain violet sky): the violet keyed out, dimmed as the veil, and see-through towards the rim (the outer
+Higgsfield on a plain violet sky; E-180's Trefoil Galaxy two more, and a sky of its own): the violet keyed out, dimmed as the veil, and see-through towards the rim (the outer
 35 % fading to fully transparent, no hard edge). Their still sky (bg-<map>.webp) is the plain sky
 (docs/nebula-express/art/sky-plain.webp) with a soft glow under each galaxy. board.js's GALAXIES places and turns them.
 """
@@ -82,7 +82,12 @@ GALAXIES = {
     "twin": [("galaxy-cyan", "swirl-twin-a", 700, 540, 210, 0.62), ("galaxy-pink", "swirl-twin-b", 1220, 540, 210, 0.62)],
     "heart": [("galaxy-wide", "swirl-heart", 960, 540, 430, 0.55), ("galaxy-core", "swirl-heart-core", 960, 540, 200, 0.6)],
     "wheel": [("galaxy-pinwheel", "swirl-wheel", 960, 540, 410, 0.55)],
+    # E-180: a three-armed galaxy over the hub (its arms of unequal length, like the map's), and a small one in the
+    # room east of it, turning the other way.
+    "trefoil": [("galaxy-trefoil", "swirl-trefoil", 978, 523, 300, 0.55), ("galaxy-trefoil-small", "swirl-trefoil-b", 1350, 545, 130, 0.6)],
 }
+# A map's own still sky (Higgsfield, E-180: clouds at other places), else the plain one.
+SKY = {"trefoil": "sky-trefoil"}
 FADE = 0.35  # the outer share of the radius that fades out
 
 
@@ -109,7 +114,7 @@ def sky(name, layers):
     """The still sky of a map: the plain sky, a soft glow under each galaxy (on the board, so at the map's scale)."""
     from PIL import ImageFilter
 
-    base = Image.open(os.path.join(ART, "sky-plain.webp")).convert("RGB").resize((1920, 1080))
+    base = Image.open(os.path.join(ART, f"{SKY.get(name, 'sky-plain')}.webp")).convert("RGB").resize((1920, 1080))
     for src, _, cx, cy, r, _ in layers:
         g = Image.open(os.path.join(ART, f"{src}.webp")).convert("RGB")
         n = g.size[0]
