@@ -1,0 +1,27 @@
+{
+ "inputs": {
+  "art/mahjong/bird.webp": "3871e5254fdc2814a31617c367990cf10d0327f88887abc2c22d598e3be62b1c",
+  "art/mahjong/flower-bamboo.webp": "90f668384ecfb0784f6b03af6ca9f4b2a791ac086fb4f0a57b8cba9c522cd2a7",
+  "art/mahjong/flower-orchid.webp": "89e3b910da68bdb637ec84302c4af0999c28bb1f1588753c1f59fdaaacdc07d8",
+  "art/mahjong/flower-plum.webp": "a63930e0fcb34916790c28c44a4f211af14950204c065414b6bb2a81889e374f",
+  "art/mahjong/ivory-back.webp": "16f35f80898691bfd264c406e4ece0de69bd24f7139f307971217528bdb2e023",
+  "art/mahjong/ivory-face.webp": "618c55dc6a83838d3c55900107a37c0aa8b179a71fc27f7490f7a345476a515d",
+  "art/mahjong/jade-back.webp": "9e6a59beda357ac64f0b2bacb7e7d2a95ba81f42aad708986f0fe164950d6aae",
+  "art/mahjong/jade-face.webp": "4b57710b664fa6d7df880e9dd7fae8effd3becee1e6964b3a4fb520a5a9a6e53",
+  "art/mahjong/lacquer-back.webp": "5606d6ff3922f9a0ad0c83f7c7db2c2a0003322afe386abb5f81e13d02403f35",
+  "art/mahjong/lacquer-face.webp": "58d7966611093df6807dcfbfa678b49c15eced0d72ca5e1b0863578bd8ee7d64",
+  "art/mahjong/season-autumn.webp": "0ba7fa2842303aac09da0882f002bb065a31ba412d97b2f531cf76fa4ecaa0af",
+  "art/mahjong/season-spring.webp": "54d16f06201e0b547ba4070e630028ae24c8ebb69f50fcf5a009dbdc0b0dc8a3",
+  "art/mahjong/season-summer.webp": "2fe0ff844f71d97d3fe448f7073e0be78b6b84ba83b37255db33496a4aff80f7",
+  "art/mahjong/season-winter.webp": "0ccc66e33e7db6362ec71a49b583deab81d59cb525f221c30235181664086df2",
+  "games/mahjong/assets/bg/jade.webp": "a9720517dbb23f4f9d224c30cd6d2a08e58ba6145ae7a042c0fca1037af157b4",
+  "games/mahjong/assets/glyphs.js": "eaff36532243eaeb8c3add6aa0123cf77fb4047719ab14318b233ae4c800f82c",
+  "scripts/mahjong-tiles.py": "5e0fc6c4d1f70eb2df55b3204a406305efc5d076e4fd4d306f8643d26a64a401"
+ },
+ "outputs": {
+  "games/mahjong/assets/cover.webp": "43b2c13a66522891788cc4442cf0bb071193559a5090915eef520594f38e0fe1",
+  "games/mahjong/assets/tiles/ivory.webp": "4d6caf2090cf301f57b06c1f0c4ad5487a66e6dc52b3c4d29c750f16b0f1f5bc",
+  "games/mahjong/assets/tiles/jade.webp": "3d73ea762311907fe1f7f5c964cb3c8a32e0737245692301778918a6405db6a5",
+  "games/mahjong/assets/tiles/lacquer.webp": "65f69b142b64ab379945bb53665e038a12ad4853871186eb3fb1545bebe87594"
+ }
+}

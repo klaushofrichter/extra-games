@@ -1,8 +1,8 @@
 // Mahjong's tiles (E-166, E-170, docs/mahjong-plan.md section 9). The Clear design is drawn here as SVG, crisp at
 // every size: dots and bamboo pips by script, the Chinese characters as outlines of Noto Serif CJK (glyphs.js, SIL
 // OFL), a small index (3 / E / R) on every face for players who don't read Chinese. Designs made from art
-// (assets/looks.js lists them) are one picture per kind, `assets/tiles/<design>/<kind>.webp` and `back.webp`, made by
-// scripts/mahjong-tiles.py. The design shown is the table's choice: setTileDesign() switches every tile drawn after it.
+// (assets/looks.js lists them) are one sheet of pictures per design, `assets/tiles/<design>.webp` (kind k in column
+// k % 11, row k // 11, the back in cell 42), made by scripts/mahjong-tiles.py. The design shown is the table's choice: setTileDesign() switches every tile drawn after it.
 import { GLYPHS } from "./glyphs.js";
 
 export const W = 60, H = 80; // a tile's face, in the SVG's units (3:4)
@@ -12,6 +12,8 @@ let design = "clear";
 /** The design every tile drawn from now on shows (an id of looks.js's DESIGNS; unknown ids: Clear). */
 export function setTileDesign(id) {
   design = DESIGNS.some((d) => d.id === id) ? id : "clear";
+  // (the sheet asked for at once, so the tiles drawn next show without a gap)
+  if (DESIGNS.find((d) => d.id === design)?.images && typeof Image !== "undefined") new Image().src = `/games/mahjong/assets/tiles/${design}.webp`;
 }
 export const tileDesign = () => design;
 
@@ -132,8 +134,9 @@ const cache = new Map();
 export function tileSvg(id, w = 60, h = 80, opts = {}) {
   const d = DESIGNS.find((x) => x.id === design);
   if (d?.images) {
-    const file = opts.back ? "back" : String(kindOf(id));
-    return `<img class="mj-tile-img" src="/games/mahjong/assets/tiles/${design}/${file}.webp" width="${w}" height="${h}" alt="" draggable="false">`;
+    // A cell of the design's sheet (11 x 4 pictures, the back last), scaled to the size asked for.
+    const i = opts.back ? 42 : kindOf(id);
+    return `<span class="mj-tile-img" style="width:${w}px;height:${h}px;background:url(/games/mahjong/assets/tiles/${design}.webp) ${((i % 11) / 10) * 100}% ${(Math.floor(i / 11) / 3) * 100}% / 1100% 400% no-repeat" aria-hidden="true"></span>`;
   }
   const key = `${opts.back ? "b" : kindOf(id)}`;
   let body = cache.get(key);

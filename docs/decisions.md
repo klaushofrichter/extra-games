@@ -3835,3 +3835,35 @@ Records are history: an older record is not edited when a newer one changes it. 
     (`assets/layouts/`, drawn by `scripts/mahjong-art.ts` from the layout data). A matched pair rises, meets and fades
     with a glint. The table keeps per layout the deals played and cleared and the best time (`solo-stats` in the
     game's data, counted once by the table's own board), shown when a deal ends.
+- **E-171 · 2026-12-20 · Claude** — **Mahjong, phase 3: the approved art and sounds** (`docs/mahjong-plan.md`
+  sections 9, 10 and 13; Klaus approved the generated art and sounds, E-165: "Ok to the recommendations and Higgsfield
+  usage. Make them beautiful"; the generated set was approved: "Ok"). Choices made on the way, for Klaus to confirm
+  or change:
+  - *Tiles:* three designs from the generated bodies, *Ivory* (the new default), *Jade* and *Lacquer*, beside *Clear*.
+    `scripts/mahjong-tiles.py build` draws on each body, as SVG rendered by Chromium: dots in the traditional
+    arrangements (the 1 a large medallion; coloured concentric rings with a cream eye), bamboo sticks with three
+    joints (2–9 in the usual patterns, the 8 as an M over a W, red sticks in the 5, 7 and 9), the bird painting for
+    the 1 bamboo, characters as numeral (navy) over 萬 (red), winds black, 中 red, 發 green, the white dragon a blue
+    double frame, flowers and seasons with their painting, their character in a corner and a red (flowers) or blue
+    (seasons) number; every tile keeps Clear's small corner index. The characters are the Noto Serif CJK outlines of
+    `assets/glyphs.js` (E-166).
+  - *One sheet a design:* the platform takes at most 500 files from a repository (this one now has 383), so a
+    design is one WebP of 11 × 4 tiles of 180 × 240 (the back last), shown with CSS background positions: 210–270 KB
+    a design. The sources (`art/mahjong/`, 1.2 MB: bodies at 600 × 800, paintings at 640 px) are in the repository
+    outside `games/`, so the tiles can be made again; `art/mahjong/stamp.json` and a test check that the sheets and the
+    cover are what the script made from them. The originals stay outside.
+  - *The chrysanthemum* (flower 3) came with a stock image site's watermark painted into it, so it is not used: its
+    tile shows a drawn flower until a clean painting is generated.
+  - *Backgrounds:* the five generated ones, 1920 × 1080 WebP at quality 82 (95–270 KB): *Jade felt* (the default),
+    *Lantern night*, *Bamboo mat*, *Red lacquer* (its photo's grey margin cut off), *Ink mountains*; and *Plain* (a CSS
+    gradient, lightest for a slow board). Phase 2's plain night goes. The solo status bar is darker, to read on the
+    light backgrounds.
+  - *Sounds:* the 14 clips, made ready by the same script (`prepare`): room noise taken down (ffmpeg's afftdn), cut to
+    the sound (the loudest knock of a click-type clip, which came as several over a second of noise; the start of
+    a running one), faded, brought to about −18 LUFS (measured where a clip is long enough; a short click by the RMS
+    of its loud part) under a limiter at −1 dBFS, mono 64 kb/s MP3: 169 KB in all. The claim window's tick stays Web
+    Audio.
+  - *The cover* (`assets/cover.webp`, 1280 × 720, 95 KB, at the top of the rules for players): our own Ivory tiles on
+    the jade felt, a fan of the flowers and seasons above a winning hand; no generated text.
+  - *Weight in `games/`:* about 2.2 MB of pictures and sounds (tiles 700 KB, backgrounds 830 KB, sounds 169 KB,
+    cover 95 KB); a test keeps it under 3 MB. The rules' pictures stay the crisp Clear drawings.

@@ -7,7 +7,7 @@
 // tiles show in the table's design.
 import { esc, noTapAfterDrag, useStyles } from "/shared/board-kit.js";
 import { kindName, kindOf, setTileDesign, tileSvg, WIND_CHARS, WIND_NAMES } from "/games/mahjong/assets/tiles.js";
-import { DESIGNS, watchLooks } from "/games/mahjong/assets/looks.js";
+import { DESIGNS, sideOf, watchLooks } from "/games/mahjong/assets/looks.js";
 
 const LAYOUTS = { turtle: "Turtle", pyramid: "Pyramid", fortress: "Fortress", dragon: "Dragon", bridges: "Bridges", pagoda: "Little pagoda" };
 const TW = 46, TH = 61;
@@ -26,6 +26,7 @@ export function mount(root, ctx) {
 
   const looks = watchLooks(ctx, ({ design }) => {
     setTileDesign(design);
+    area.style.setProperty("--mj-side", sideOf(design));
     if (view && !drag) render();
   });
 

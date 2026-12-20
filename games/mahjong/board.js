@@ -5,7 +5,7 @@
 import { useStyles } from "/shared/board-kit.js";
 import { soloBoard } from "/games/mahjong/assets/board-solo.js";
 import { hkBoard } from "/games/mahjong/assets/board-hk.js";
-import { backgroundCss, BACKGROUNDS, DESIGNS, watchLooks } from "/games/mahjong/assets/looks.js";
+import { backgroundCss, BACKGROUNDS, DESIGNS, sideOf, watchLooks } from "/games/mahjong/assets/looks.js";
 import { setTileDesign } from "/games/mahjong/assets/tiles.js";
 import { loadSounds } from "/games/mahjong/assets/sounds.js";
 
@@ -21,6 +21,7 @@ export function mount(root, ctx) {
     box.dataset.design = design;
     box.dataset.background = background;
     box.style.background = backgroundCss(background);
+    box.style.setProperty("--mj-side", sideOf(design));
     if (inner && view) inner.redraw();
   });
   return {
