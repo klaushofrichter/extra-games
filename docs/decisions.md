@@ -3883,3 +3883,14 @@ Records are history: an older record is not edited when a newer one changes it. 
     the jade felt, a fan of the flowers and seasons above a winning hand; no generated text.
   - *Weight in `games/`:* about 2.2 MB of pictures and sounds (tiles 700 KB, backgrounds 830 KB, sounds 169 KB,
     cover 95 KB); a test keeps it under 3 MB. The rules' pictures stay the crisp Clear drawings.
+- **E-176 · 2026-12-20 · Klaus** — **Mahjong solo: tiles stack in the right order, and their sides are solid.** Klaus
+  found a tile whose side lay over its right-hand neighbour (Turtle's right wing, a tile half a row lower) and saw
+  that the tiles' sides were a shifted copy of the face, open at the top-right and bottom-left corners.
+  - *Order:* the board stacked a layer by rows, then columns, so a tile one column right and half a row higher went
+    below its left neighbour's side (two pairs in the Turtle, one in the Dragon). A tile's side shows below and to the
+    right of its face, so within a layer the board now orders by x + y (in half tiles), then x; higher layers stay
+    above (`assets/stack.js`). A test checks every layout: each tile lies above every tile of its layer whose side
+    it covers.
+  - *Sides:* the thickness is drawn as one shadow per pixel (`sideShadows`), so the side walls run from the face's
+    edge to the back with its rounded corners, in the design's side colour, with a faint darker rim. No 3D models:
+    the tiles are flat pictures with a CSS side, which is all a top-down board needs.
