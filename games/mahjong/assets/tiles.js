@@ -1,11 +1,19 @@
-// Mahjong's tiles in the Clear design (E-166, docs/mahjong-plan.md section 9): drawn by script as SVG, crisp at
-// every size. Dots and bamboo pips are drawn here; the Chinese characters are outlines of Noto Serif CJK (glyphs.js,
-// SIL OFL). Every face carries a small index (3 / E / R) for players who don't read Chinese. The later designs (Ivory,
-// Jade, Lacquer) add generated art behind the same function: face(kind, design).
+// Mahjong's tiles (E-166, E-170, docs/mahjong-plan.md section 9). The Clear design is drawn here as SVG, crisp at
+// every size: dots and bamboo pips by script, the Chinese characters as outlines of Noto Serif CJK (glyphs.js, SIL
+// OFL), a small index (3 / E / R) on every face for players who don't read Chinese. Designs made from art
+// (assets/looks.js lists them) are one picture per kind, `assets/tiles/<design>/<kind>.webp` and `back.webp`, made by
+// scripts/mahjong-tiles.py. The design shown is the table's choice: setTileDesign() switches every tile drawn after it.
 import { GLYPHS } from "./glyphs.js";
 
 export const W = 60, H = 80; // a tile's face, in the SVG's units (3:4)
-export const DESIGNS = [{ id: "clear", name: "Clear", text: "High contrast, large marks: easy to read from far away." }];
+import { DESIGNS } from "./looks.js";
+
+let design = "clear";
+/** The design every tile drawn from now on shows (an id of looks.js's DESIGNS; unknown ids: Clear). */
+export function setTileDesign(id) {
+  design = DESIGNS.some((d) => d.id === id) ? id : "clear";
+}
+export const tileDesign = () => design;
 
 const INK = "#1d2a44", RED = "#c62828", GREEN = "#1b7a3e", BLUE = "#1f5fa8";
 const NUM = "一二三四五六七八九";
@@ -118,10 +126,15 @@ export function faceBody(k) {
 
 const cache = new Map();
 /**
- * A tile face as an SVG element's markup, `w` × `h` CSS pixels. `opts.back`: the tile's back instead. The face is the
- * tile's top: the board adds the tile's thickness with CSS.
+ * A tile's face (or with `opts.back` its back) as markup, `w` × `h` CSS pixels, in the table's design. The face is
+ * the tile's top: boards add the tile's thickness with CSS.
  */
 export function tileSvg(id, w = 60, h = 80, opts = {}) {
+  const d = DESIGNS.find((x) => x.id === design);
+  if (d?.images) {
+    const file = opts.back ? "back" : String(kindOf(id));
+    return `<img class="mj-tile-img" src="/games/mahjong/assets/tiles/${design}/${file}.webp" width="${w}" height="${h}" alt="" draggable="false">`;
+  }
   const key = `${opts.back ? "b" : kindOf(id)}`;
   let body = cache.get(key);
   if (!body) {

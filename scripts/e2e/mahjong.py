@@ -6,10 +6,16 @@ Solo (one player, the Little pagoda, deal #4321):
   - Hint on the phone (asked first) lights two tiles on the board; tapping them takes them;
   - Undo and Reset on the phone (each asked first) put tiles back; New deal… with another number and layout;
   - Give up ends the game with a summary.
-Four players (Hong Kong rules, One hand):
-  - each phone shows only its own 13 or 14 tiles; the board shows no hand, the compass and four seat plates;
-  - the phones draw, pick and discard, answer claim windows (Pass, and Pung or Chow when offered), call Mahjong when
-    they can; the hand ends with the board's result panel and the game with a summary.
+Four players (Hong Kong rules, One hand), phase 2 (E-170):
+  - each phone shows only its own 13 or 14 tiles; the board shows no hand, the wall's 72 stacks, the compass and four
+    seat plates; the board in all four facings, nothing of the game under the platform's buttons;
+  - a tile dragged along the hand on the phone moves there and stays (the quiet `arrange`);
+  - Klaus discards by pushing tiles up off his phone (the sling: the board shows it coming in at his seat, then on his
+    discards), Jo by tapping; Klaus draws by pulling the wall's live end into his box on the board, and pulls an open
+    discard he can claim into his box;
+  - the phones answer claim windows (Pass, and Pung or Chow when offered), call Mahjong when they can; the hand ends
+    with the board's result panel and the game with a summary;
+  - the background chosen in the board's gear changes the board and is kept on the table.
 Everywhere: no browser console error or uncaught exception; the phone layout rules of games-service (D-065); the
 rules sheet with its picture.
 
@@ -23,7 +29,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 from playwright.sync_api import sync_playwright  # noqa: E402
 from common import errors, start_table, watch, wait  # noqa: E402
-from game_check import TableCheck, layout_check  # noqa: E402
+from game_check import TableCheck, layout_check, sling  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
 os.makedirs(OUT, exist_ok=True)
@@ -126,10 +132,26 @@ def solo(browser):
         wait(lambda: board.locator(".mjs-tile").count() == 144 and "Deal #777" in board.inner_text(".mjs-status"), 8, "deal #777 on the turtle")
         time.sleep(0.5)
         T.shot(board, "solo-board-turtle")
+        # The phase-2 layouts (E-170), and a pair matched (it flies away).
+        for n, layout, count in ((888, "dragon", 102), (999, "bridges", 134)):
+            d.locator('.mjd-solo-buttons [data-do="deal"]').click()
+            d.locator(".mjd-ask-extra input").fill(str(n))
+            d.locator(".mjd-ask-extra select").select_option(layout)
+            d.locator(".mjd-ask:not([hidden]) .mjd-yes").click()
+            wait(lambda: board.locator(".mjs-tile").count() == count and f"Deal #{n}" in board.inner_text(".mjs-status"), 8, f"deal #{n} on the {layout}")
+            time.sleep(0.5)
+            T.shot(board, f"solo-board-{layout}")
+        confirm(d, "hint")
+        wait(lambda: board.locator(".mjs-tile.hint").count() == 2, 5, "the hint's two tiles")
+        for el in board.locator(".mjs-tile.hint").all():
+            T.tap(board, f'.mjs-tile[data-i="{el.get_attribute("data-i")}"]')
+        time.sleep(0.12)
+        T.shot(board, "solo-board-match")
+        wait(lambda: left(board) == 132, 5, "the pair taken")
         confirm(d, "giveUp")
         wait(lambda: T.a("GET", "/state")["phase"] == "finished", 10, "the game to end")
         summary = T.a("GET", "/state")["summary"]["text"]
-        assert "gave up Turtle #777" in summary, summary
+        assert "gave up Bridges #999" in summary, summary
         print("solo:", summary)
         board.close()
         d.context.close()
@@ -138,53 +160,166 @@ def solo(browser):
         proc.terminate()
 
 
-def take_turn(d, seen):
-    """One action on this phone, if it has one. True if it acted."""
+PLATFORM = "#corners .corner, #lobby-button, #settings-button, #tools-button, #flip-button"
+# Rectangles of the game's tiles that lie under a platform button (corner arrows, Lobby, gear, tools).
+COVERED = """(sel) => { const plat = [...document.querySelectorAll(sel)].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect());
+  const out = []; for (const e of document.querySelectorAll('.mjb-t, .mjb-stand, .mjb-stack:not([data-n="0"]), .mjb-compass')) {
+    const r = e.getBoundingClientRect(); if (!r.width) continue;
+    for (const p of plat) if (r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top) out.push(e.className); }
+  return out; }"""
+
+
+def drag_on_board(board, src, dst, steps=16, shot=None):
+    """A finger on the board: from the middle of `src` to the middle of `dst` (locators), let go there."""
+    a, b = src.bounding_box(), dst.bounding_box()
+    x0, y0 = a["x"] + a["width"] / 2, a["y"] + a["height"] / 2
+    x1, y1 = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    board.mouse.move(x0, y0)
+    board.mouse.down()
+    for i in range(1, steps + 1):
+        board.mouse.move(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps)
+        time.sleep(0.015)
+    if shot:
+        T4.shot(board, shot)
+    board.mouse.up()
+
+
+def plate(board, name):
+    return board.locator(".mj-root .kit-plate", has_text=name).first
+
+
+def hand_ids(d):
+    return [t.get_attribute("data-tile") for t in d.locator(".mjd-hand .mjd-tile").all()]
+
+
+def reorder(d):
+    """Drag the first tile of the hand onto the fourth place: it moves there and stays."""
+    before = hand_ids(d)
+    tiles = d.locator(".mjd-hand .mjd-tile")
+    a, b = tiles.nth(0).bounding_box(), tiles.nth(3).bounding_box()
+    d.mouse.move(a["x"] + a["width"] / 2, a["y"] + a["height"] / 2)
+    d.mouse.down()
+    for i in range(1, 13):
+        d.mouse.move(a["x"] + a["width"] / 2 + (b["x"] - a["x"]) * i / 12, a["y"] + a["height"] / 2 + 3)
+        time.sleep(0.02)
+    T4.shot(d, f"phone-drag-{d.label}")
+    d.mouse.up()
+    want = before[1:4] + [before[0]] + before[4:]
+    wait(lambda: hand_ids(d) == want, 5, "the tile dragged to its new place")
+    time.sleep(1.2)  # (the table has the order: another update keeps it)
+    assert hand_ids(d) == want, (hand_ids(d), want)
+
+
+def take_turn(board, d, seen):
+    """One action on this phone (Klaus by pushing and pulling, Jo by tapping), if it has one. True if it acted."""
+    klaus = d.label == "Klaus"
     if d.locator(".mjd-claim").count():
-        btns = d.locator(".mjd-claim-buttons button")
         if d.locator(".mjd-claim-buttons button.on").count():
             return False
         if not seen["claimShot"]:
             T4.shot(d, f"phone-claim-{d.label}")
             seen["claimShot"] = True
+        win = d.locator('.mjd-claim-buttons [data-claim="win"]')
+        others = d.locator('.mjd-claim-buttons [data-claim="pung"], .mjd-claim-buttons [data-claim="chow"]')
+        if klaus and not win.count() and others.count() and not seen["claimPulled"] and board.locator(".mjb-t.open.pull").count():
+            drag_on_board(board, board.locator(".mjb-t.open.pull").first, plate(board, "Klaus"), shot="board-pull-claim")
+            seen["claimPulled"] = True
+            wait(lambda: d.locator(".mjd-claim-buttons button.on, .mjd-claim.pulled").count() > 0 or not d.locator(".mjd-claim").count(), 5, "the pulled claim on the phone")
+            if d.locator(".mjd-claim.pulled").count():
+                T4.shot(d, "phone-claim-pulled")
+                others.first.click()
+            seen["claimed"] += 1
+            return True
         for sel in ['[data-claim="win"]', '[data-claim="pung"]', '[data-claim="chow"]']:
             if d.locator(f".mjd-claim-buttons {sel}").count():
                 d.locator(f".mjd-claim-buttons {sel}").first.click()
                 seen["claimed"] += 1
                 return True
-        btns.last.click()  # Pass
+        d.locator(".mjd-claim-buttons [data-pass]").click()
         seen["passed"] += 1
         return True
     acts = d.locator(".mjd-actions")
-    if not acts.count():
-        return False
-    if d.locator('.mjd-actions [data-do="win"]').count():
+    if acts.count() and d.locator('.mjd-actions [data-do="win"]').count():
         d.locator('.mjd-actions [data-do="win"]').click()
         seen["won"] = True
         return True
-    if d.locator('.mjd-actions [data-do="draw"]').count():
-        d.locator('.mjd-actions [data-do="draw"]').click()
+    if acts.count() and d.locator('.mjd-actions [data-do="draw"]').count():
+        live = board.locator(".mjb-stack.pull")
+        if klaus and seen["pulledDraws"] < 2 and live.count():
+            n = d.locator(".mjd-tile").count()
+            drag_on_board(board, live.first, plate(board, "Klaus"), shot="board-pull-draw" if not seen["pulledDraws"] else None)
+            wait(lambda: d.locator(".mjd-tile").count() == n + 1 or not d.locator('.mjd-actions [data-do="draw"]').count(), 5, "a tile drawn by pulling on the board")
+            seen["pulledDraws"] += 1
+        else:
+            d.locator('.mjd-actions [data-do="draw"]').click()
         seen["drew"] += 1
         return True
-    if d.locator('.mjd-actions [data-do="discard"]').count():
+    if d.locator(".mjd-hand.can").count():
         tiles = d.locator(".mjd-tile")
         n = tiles.count()
         assert n in (14, 11, 8, 5, 2), f"{d.label} discards from {n} tiles"
         t = d.locator(".mjd-tile.drawn") if d.locator(".mjd-tile.drawn").count() else tiles.nth(n - 1)
         tid = t.get_attribute("data-tile")
-        t.click()  # pick
-        d.locator(f'.mjd-tile.sel[data-tile="{tid}"]').wait_for(timeout=3000)
-        if not seen["pickShot"]:
-            T4.check(d, f"{d.label} on turn")
-            T4.shot(d, f"phone-turn-{d.label}")
-            seen["pickShot"] = True
-        d.locator(f'.mjd-tile[data-tile="{tid}"]').click()  # and again: discard
+        before = board.locator(".mjb-seat .mjb-slot").count()
+        if klaus:
+            if not seen["reordered"] and n == 14:
+                reorder(d)
+                seen["reordered"] = True
+                return True
+            if not seen["slingShot"]:
+                T4.check(d, f"{d.label} on turn")
+                T4.shot(d, f"phone-turn-{d.label}")
+            sling(d, d.locator(f'.mjd-tile[data-tile="{tid}"]'), ".mjd-hand")
+            if not seen["slingShot"]:
+                time.sleep(0.15)
+                T4.shot(board, "board-sling-landing")
+                seen["slingShot"] = True
+            wait(lambda: board.locator(f'.mjb-seat .mjb-t[data-tile="{tid}"]:not(.landing)').count() == 1, 6, "the slung tile on the board")
+            seen["slung"] += 1
+        else:
+            t.click()  # pick
+            d.locator(f'.mjd-tile.sel[data-tile="{tid}"]').wait_for(timeout=3000)
+            if not seen["pickShot"]:
+                T4.check(d, f"{d.label} on turn")
+                T4.shot(d, f"phone-turn-{d.label}")
+                seen["pickShot"] = True
+            d.locator(f'.mjd-tile[data-tile="{tid}"]').click()  # and again: discard
         seen["discarded"] += 1
         return True
     return False
 
 
 T4 = None
+
+
+def facings(board, T):
+    """The board in all four facings: screenshots, and no tile under a platform button."""
+    for face in ("east", "north", "west", "south"):
+        board.click(f"#corners .corner[data-face={face}]")
+        wait(lambda: T.a("GET", "/state")["gameFacing"] == face, 5, f"the game to face {face}")
+        time.sleep(0.8)
+        T.shot(board, f"board-facing-{face}")
+        covered = board.evaluate(COVERED, PLATFORM)
+        assert not covered, f"facing {face}: under a platform button: {covered}"
+
+
+def background(board, T):
+    """The gear's Background: the board changes at once, and the choice is kept in the game's data."""
+    board.click("#settings-button")
+    row = board.locator(".overlay.settings .game-settings .row", has_text="Background")
+    row.wait_for()
+    T.shot(board, "board-gear")
+    row.locator("button", has_text="Plain night").click()
+    wait(lambda: board.locator(".mj-root[data-background=night]").count() == 1, 5, "the night background")
+    board.click(".overlay.settings [data-close-overlay]")
+    time.sleep(0.4)
+    T.shot(board, "board-background-night")
+    board.reload()
+    board.wait_for_selector(".mj-root[data-background=night]", timeout=15000)
+    board.click("#settings-button")
+    board.locator(".overlay.settings .game-settings .row", has_text="Background").locator("button", has_text="Plain jade").click()
+    wait(lambda: board.locator(".mj-root[data-background=plain]").count() == 1, 5, "the jade background again")
+    board.click(".overlay.settings [data-close-overlay]")
 
 
 def four(browser):
@@ -203,13 +338,17 @@ def four(browser):
         time.sleep(1.0)
         T.shot(board, "board-start")
         assert board.locator(".mj-root .kit-plate").count() == 4, "four seat plates"
+        assert board.locator(".mjb-stack").count() == 72, board.locator(".mjb-stack").count()
         assert board.locator(".mjd-tile").count() == 0, "the board shows a hand"
         for d in decks:
             n = d.locator(".mjd-tile").count()
             assert n in (13, 14), f"{d.label} shows {n} tiles"
             T.check(d, f"{d.label} at the start")
             T.shot(d, f"phone-start-{d.label}")
-        seen = {"claimShot": False, "pickShot": False, "claimed": 0, "passed": 0, "drew": 0, "discarded": 0, "won": False, "panel": False}
+        facings(board, T)
+        background(board, T)
+        seen = {"claimShot": False, "pickShot": False, "slingShot": False, "claimPulled": False, "pulledDraws": 0, "reordered": False, "slung": 0,
+                "claimed": 0, "passed": 0, "drew": 0, "discarded": 0, "won": False, "panel": False}
         end = time.time() + 600
         while time.time() < end:
             st = T.a("GET", "/state")
@@ -224,11 +363,11 @@ def four(browser):
             acted = False
             for d in decks:
                 try:
-                    if take_turn(d, seen):
+                    if take_turn(board, d, seen):
                         acted = True
                         time.sleep(0.25)
                 except Exception as e:  # the view moved on under a tap: look again
-                    if "Timeout" not in type(e).__name__ and "detached" not in str(e):
+                    if "Timeout" not in type(e).__name__ and "detached" not in str(e) and "the slung tile" not in str(e) and "pulling" not in str(e):
                         raise
             if not acted:
                 time.sleep(0.15)
@@ -237,10 +376,14 @@ def four(browser):
                 T.shot(board, "board-play")
         time.sleep(0.8)
         T.shot(board, "board-final")
+        seen["panel"] = seen["panel"] or board.locator(".mjb-panel:not([hidden])").count() > 0
         st = T.a("GET", "/state")
         assert st["phase"] == "finished", f"the game did not finish (phase {st['phase']})"
         assert seen["drew"] > 0 and seen["discarded"] > 0, seen
-        assert seen["panel"] or st["summary"], "no result"
+        assert seen["slung"] > 0, f"no tile was pushed off the phone: {seen}"
+        assert seen["pulledDraws"] > 0, f"no tile was drawn by pulling on the board: {seen}"
+        assert seen["reordered"], "the hand was never rearranged"
+        assert seen["panel"], "no result panel on the board"
         board.close()
         for d in decks:
             d.context.close()

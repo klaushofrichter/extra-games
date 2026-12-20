@@ -1,27 +1,24 @@
-/* Mahjong's phone (E-166): within the platform's cards; designed for 360 px wide and short screens. */
+/* Mahjong's phone (E-166, E-170): within the platform's cards; designed for 360 px wide and short screens. */
 .mjd { position: relative; display: flex; flex-direction: column; gap: 10px; user-select: none; -webkit-user-select: none; }
 .mjd-body { display: flex; flex-direction: column; gap: 10px; }
 .mjd-big { font-size: 1.25em; line-height: 1.2; }
 .mjd-status.go { box-shadow: 0 0 0 2px var(--brass, #d6a94a) inset; }
-.mjd-line { margin: 6px 0 2px; font-weight: 600; }
+.mjd-line-text { margin: 6px 0 2px; font-weight: 600; }
 .mjd-solo-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .mjd-solo-buttons button { min-height: 56px; font-size: 1.05em; }
 .mjd-solo-buttons .mjd-quiet { opacity: .8; }
 .mjd-counts { text-align: center; font-variant-numeric: tabular-nums; }
-.mjd-actions, .mjd-claim-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-.mjd-actions button, .mjd-claim-buttons button { flex: 1 1 30%; min-height: 52px; }
-.mjd-claim { display: flex; gap: 10px; align-items: center; }
-.mjd-claim-tile { position: relative; flex: none; }
-.mjd-count { position: absolute; right: -8px; top: -8px; min-width: 22px; height: 22px; border-radius: 11px; background: #d6a94a; color: #1b1407; font-weight: 800; font-size: 13px; display: grid; place-items: center; }
-.mjd-claim-buttons button.on { box-shadow: 0 0 0 3px #ffd23f inset; }
 .mjd-win small { opacity: .8; font-weight: 600; }
 .mjd-open { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .mjd-meld { display: inline-flex; gap: 1px; }
 .mjd-bonus { display: inline-flex; gap: 2px; margin-left: auto; }
-.mjd-hand { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; padding: 6px 0; }
-.mjd-tile { padding: 0; border: 0; background: none; min-height: 0; width: 46px; height: 61px; border-radius: 6px; transition: transform .12s;
-  box-shadow: 1px 2px 0 #b6a274, 1px 3px 5px rgba(0,0,0,.4); touch-action: manipulation; }
-.mjd-tile svg { width: 46px; height: 61px; display: block; }
+.mjd-hand { display: grid; --tw: min(46px, calc((100vw - 56px) / 7)); grid-template-columns: repeat(7, var(--tw)); gap: 8px 3px; justify-content: center; padding: 8px 0 4px; }
+.mjd-tile { position: relative; padding: 0; border: 0; background: none; min-height: 0; width: var(--tw, 46px); height: calc(var(--tw, 46px) * 4 / 3); border-radius: 6px; transition: transform .16s ease;
+  box-shadow: 1px 2px 0 #b6a274, 1px 3px 5px rgba(0,0,0,.4); touch-action: none; cursor: grab; }
+.mjd-tile svg, .mjd-tile img { width: 100%; height: 100%; display: block; }
+.mjd-tile.lift { z-index: 20; transition: none; cursor: grabbing; box-shadow: 0 0 0 2px rgba(255,255,255,.6), 2px 10px 16px rgba(0,0,0,.55); }
+.mjd-tile.armed { box-shadow: 0 0 0 3px #ffd23f, 0 0 18px rgba(255,210,63,.8), 2px 10px 16px rgba(0,0,0,.55); }
+.mjd-tile.blocked { opacity: .75; box-shadow: 0 0 0 3px #e5484d, 2px 10px 16px rgba(0,0,0,.55); }
 .mjd-tile.sel { transform: translateY(-10px); box-shadow: 0 0 0 3px #ffd23f, 1px 3px 6px rgba(0,0,0,.4); }
 .mjd-tile.drawn { margin-left: 4px; }
 .mjd-sep { width: 8px; }
@@ -42,3 +39,35 @@
 .mjd-ask-buttons button { min-height: 52px; }
 .mjd-field { display: grid; gap: 4px; font-weight: 600; }
 .mjd-field input, .mjd-field select { min-height: 44px; font-size: 1.1em; }
+.mjd-tile.drawn { margin-left: 0; box-shadow: 0 0 0 2px rgba(232,198,106,.9), 1px 3px 5px rgba(0,0,0,.4); }
+.mjd-progress { height: 8px; margin: 8px 0 2px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+.mjd-progress i { display: block; height: 100%; background: linear-gradient(90deg, #3aa56e, #e8c66a); }
+.mjd-design { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.mjd-design select { min-height: 40px; }
+.mjd-line { position: relative; height: 22px; margin-top: 2px; border-bottom: 2px dashed transparent; text-align: center; font-size: .85em; color: transparent; transition: color .2s, border-color .2s; }
+.mjd-line.on { border-color: rgba(232,198,106,.55); color: rgba(232,198,106,.95); }
+.sling-armed .mjd-line.on { border-color: #ffd23f; color: #ffd23f; }
+.mjd-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mjd-actions button { flex: 1 1 30%; min-height: 56px; font-size: 1.05em; }
+.mjd-draw { font-size: 1.15em !important; }
+.mjd-claim { display: grid; gap: 10px; }
+.mjd-claim.pulled { box-shadow: 0 0 0 3px #ffd23f inset; }
+.mjd-claim-head { display: flex; gap: 12px; align-items: center; }
+.mjd-claim-tile { flex: none; border-radius: 6px; box-shadow: 1px 2px 0 #b6a274, 0 0 0 3px rgba(255,210,63,.7), 1px 4px 8px rgba(0,0,0,.4); }
+.mjd-claim-tile svg, .mjd-claim-tile img { display: block; }
+.mjd-claim-what { flex: 1; min-width: 0; }
+.mjd-claim-name { font-size: 1.2em; font-weight: 700; margin: 2px 0 6px; }
+.mjd-bar { position: relative; height: 10px; border-radius: 5px; background: rgba(255,255,255,.14); }
+.mjd-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: linear-gradient(90deg, #e5484d, #ffd23f 40%, #7fd18b); transition: width .1s linear; }
+.mjd-count { position: absolute; right: 0; top: -20px; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; color: #ffd23f; }
+.mjd-claim-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mjd-claim-buttons button { min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.mjd-claim-buttons .wide { grid-column: 1 / -1; font-size: 1.15em; }
+.mjd-claim-buttons button.on { box-shadow: 0 0 0 3px #ffd23f inset; }
+.mjd-minis { display: inline-flex; gap: 1px; }
+.mjd-mini svg, .mjd-mini img { display: block; border-radius: 3px; }
+.mjd-mini.hot { outline: 2px solid #ffd23f; border-radius: 3px; }
+.mjd-claim-note { margin: 0; font-size: .85em; }
+.mjd-result-head { font-weight: 700; font-size: 1.1em; margin: 2px 0 4px; }
+.mjd-result .up { color: #7fe08a; } .mjd-result .down { color: #ff8a80; }
+.mjd-sum { margin: 4px 0; }

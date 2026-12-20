@@ -214,6 +214,32 @@ describe("the claim window (E-163, E-165)", () => {
     expect(refusal(onClaim(s, 3, "claim", { type: "win" }, f.ctx))).toMatch(/doesn't complete/);
   });
 
+  it("pulled on the board (E-170): one claim is answered at once; with several the phone asks which", () => {
+    const f = fake();
+    let s = discard5b(f);
+    s = ok(onClaim(s, 2, "claim", {}, f.ctx)).state; // Cleo can only pung
+    expect(s.window!.answers[2]).toEqual({ type: "pung" });
+    // Dev, next, can chow 345b or 567b: asked on the phone, no answer yet.
+    const t = table({
+      hands: { 0: "1234z 1234z 66z 77z 9d 5b", 3: "34b 67b 789c 1z 3z 22d 45d", 2: "123d 789d 123c 444c 7z", 1: "123c 456c 789c 111d 9z" },
+      turn: 0,
+    });
+    let w = ok(onDiscard(t, 0, { tile: t.players[0]!.hand.at(-1) }, f.ctx)).state;
+    w = ok(onClaim(w, 3, "claim", { v: w.v }, f.ctx)).state;
+    expect(w.window!.answers[3]).toBeNull();
+    const me = (seatHk(w, 3) as { me: { claim: { pulled: boolean } } }).me;
+    expect(me.claim.pulled).toBe(true);
+    expect(JSON.stringify(publicHk(w))).not.toMatch(/pulled/);
+    expect((seatHk(w, 2) as { me: { claim: unknown } }).me.claim).toBeNull();
+    // Pulled again: refused, nothing changed; then answered on the phone.
+    const again = onClaim(w, 3, "claim", {}, f.ctx);
+    expect(refusal(again)).toMatch(/phone/);
+    w = ok(onClaim(w, 3, "claim", { type: "chow", run: K("5b") }, f.ctx)).state;
+    expect(w.window!.answers[3]).toEqual({ type: "chow", run: K("5b") });
+    // Nothing to claim: refused as before.
+    expect(refusal(onClaim(w, 2, "claim", {}, f.ctx))).toMatch(/can't claim/);
+  });
+
   it("two Mahjong claims: the player nearest after the discarder wins (the head bump)", () => {
     const f = fake();
     // Ann (0) discards 5b; Cleo (2) and Ben (1) both wait on it; Cleo comes first after Ann (0 → 3 → 2 → 1).
