@@ -4545,7 +4545,7 @@ Records are history: an older record is not edited when a newer one changes it. 
   is too subtle. Make it more pronounced, but measured."
   *Implementation (Claude):*
   - *No win possible:* while the solo view's `offWay` (E-186) is set and the board's status bar is shown (E-185), the
-    bar says "No win possible · undo N pairs" in amber in place of the free pairs; the phone's notice and the board's
+    bar says "No win possible · undo N pairs" in amber in place of the free pairs, and the tiles-left count steps aside meanwhile; the phone's notice and the board's
     note stay as they were. The bar keeps to one line, under 1000 px, so it still fits a turned board's side (E-191).
   - *Undo played back:* the rules stay one `undo {steps}` intent; its event now also names the pairs put back, the
     last taken first (`pairs`). The board holds those tiles back and shows them one pair at a time, 0.5 s apart: both

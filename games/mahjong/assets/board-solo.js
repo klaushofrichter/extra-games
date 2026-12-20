@@ -115,6 +115,8 @@ export function soloBoard(box, ctx, looks) {
     const noWin = !v.over && v.offWay !== null && v.offWay !== undefined;
     const pairsEl = box.querySelector(".mjs-pairs");
     pairsEl.classList.toggle("noway", noWin);
+    // The tiles left make way for it, so the bar still fits along a turned board's side (1080 px).
+    box.querySelector(".mjs-left").hidden = noWin;
     pairsEl.textContent = v.over ? `${v.moves} pairs taken`
       : noWin ? `No win possible · undo ${v.offWay} ${v.offWay === 1 ? "pair" : "pairs"}`
       : `${v.pairs} ${v.pairs === 1 ? "pair" : "pairs"} free`;
