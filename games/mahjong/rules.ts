@@ -10,8 +10,11 @@ import {
 } from "./engine/hk.ts";
 import { LAYOUTS, newDeal, onDeal, onGiveUp, onHint, onPeek, onPeekMode, onRemove, onReset, onStatus, onUndo, publicSolo, type SoloState } from "./engine/solo.ts";
 import { kindName, RANDOM_BACKGROUNDS } from "./engine/tiles.ts";
+import { onMusic } from "./engine/music.ts";
 
 export type State = HkState | SoloState;
+
+const MUSIC_NAMES: Record<string, string> = { forest: "Forest", water: "Water", guzheng: "Zither", bells: "Bells", random: "Random" };
 
 /** The background for a table whose choice is Random (E-182): drawn once, from the game's own random numbers. */
 const drawBackground = (ctx: GameContext) => RANDOM_BACKGROUNDS[ctx.randomInt(0, RANDOM_BACKGROUNDS.length - 1)]!;
@@ -165,9 +168,12 @@ function hkIntent(state: State, seat: number, intent: { name: string; payload?: 
           return onPeekMode(state, p);
         case "peek":
           return onPeek(state, p);
+        case "music":
+          return onMusic(state, p);
       }
       return { reject: "That is not a move in Mahjong solitaire" };
     }
+    if (intent.name === "music") return { reject: "The music is for the game alone" };
     if (!state.players[seat]) return { reject: "You have no seat in this game" };
     if (state.phase === "over") return { reject: "The game is over" };
     switch (intent.name) {
@@ -306,6 +312,8 @@ export default defineGame<State>({
         return say("Gives up");
       case "deal":
         return say(`Starts deal #${p.n}`);
+      case "music":
+        return say(Number(p.volume) > 0 ? `Sets the music to ${MUSIC_NAMES[String(p.style)] ?? String(p.style)} at ${Number(p.volume)} of 5` : "Turns the music off");
       case "status":
         return say(p.on === false ? "Hides the status on the board" : p.on === true ? "Shows the status on the board" : "Shows or hides the status on the board");
       case "peekMode":

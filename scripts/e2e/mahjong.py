@@ -23,6 +23,9 @@ Four players (Hong Kong rules, One hand), phase 2 (E-170):
     panel's Decline.
   - E-187: the Lobby button in the style of the background shown, a look of its own on each (Random's drawn one too),
     its ornament loaded; a close-up of it on every background.
+  - E-189: the solo game's music: set on the phone (a style and a volume), the board's audio graph playing it (after a
+    tap on its note, when the board's audio waits for one), volume 0 stopping it, the deal's end stopping it, and the
+    next game on the same table starting with the kept choice.
   - E-185: the solo status on the board hidden at first, shown and hidden again by a tap on the phone's status box.
   - E-188: Peek. Off at first: a drag on a stack's top tile moves nothing. Turned on from the phone: the tile follows
     the mouse, the tile beneath shows, and on release it glides back to its place; the peek is counted on the phone
@@ -253,6 +256,59 @@ def peek(board, d, T):
     board.wait_for_selector(".mjs-status", state="hidden", timeout=5000)
 
 
+MUSIC = "() => window.__mjMusic ?? null"
+SHOTS = os.environ.get("MJ_MUSIC_SHOTS")  # also save the phone's Music card here (for the pull request)
+
+
+def music(board, d, T):
+    """E-189: the music off at first; Water at 3 from the phone plays on the board; 0 stops it; Random at 2 last."""
+    card = d.locator(".mjd-music")
+    card.scroll_into_view_if_needed()
+    assert d.locator('[data-music-volume="0"].on').count() == 1, "the music is not off at first"
+    assert d.locator('[data-music-style="random"].on').count() == 1, "Random is not the first style"
+    assert [x.strip() for x in d.locator("[data-music-style]").all_inner_texts()] == ["Forest", "Water", "Zither", "Bells", "Random"]
+    m = board.evaluate(MUSIC)
+    assert not m or not m.get("playing"), m
+    d.locator('[data-music-style="water"]').click()
+    d.locator('[data-music-volume="3"]').click()
+    wait(lambda: (board.evaluate(MUSIC) or {}).get("volume") == 3 and board.evaluate(MUSIC).get("choice") == "water", 5, "the board to hear Water at 3")
+    if board.locator(".mjs-music-hint").is_visible():
+        T.shot(board, "solo-board-music-hint")
+        board.locator(".mjs-music-hint").click()
+    wait(lambda: board.evaluate(MUSIC).get("playing") == "water" and board.evaluate(MUSIC).get("context") == "running", 8, "Water playing")
+    assert board.locator(".mjs-music-hint").is_hidden()
+    before = board.evaluate(MUSIC)["events"]
+    time.sleep(1.2)
+    now = board.evaluate(MUSIC)
+    assert now["events"] > before and now["nodes"] > 5, (before, now)
+    time.sleep(0.4)
+    card.scroll_into_view_if_needed()
+    T.shot(d, "solo-phone-music")
+    if SHOTS:
+        os.makedirs(SHOTS, exist_ok=True)
+        d.screenshot(path=os.path.join(SHOTS, "phone-music.png"))
+        card.screenshot(path=os.path.join(SHOTS, "phone-music-card.png"))
+    d.locator('[data-music-volume="0"]').click()
+    wait(lambda: board.evaluate(MUSIC).get("playing") is None, 5, "volume 0 to stop the music")
+    d.locator('[data-music-style="random"]').click()
+    d.locator('[data-music-volume="2"]').click()
+    wait(lambda: board.evaluate(MUSIC).get("playing") in ("forest", "water", "guzheng", "bells"), 8, "Random playing one of the four")
+    print("music:", board.evaluate(MUSIC))
+
+
+def music_kept(board, d, T):
+    """E-189: the deal's end stops the music; a new game on the same table starts with the kept choice (Random at 2)."""
+    wait(lambda: (board.evaluate(MUSIC) or {}).get("playing") is None, 8, "the music to stop at the end")
+    T.a("POST", "/game/close")  # back to the games, as the lobby's close does
+    board.wait_for_selector("button.tile", timeout=20000)
+    T.start_game(board, "mahjong", [d], {"layout": "pagoda", "seed": 1234})
+    board.wait_for_selector(".mjs-tile", timeout=20000)
+    wait(lambda: (board.evaluate(MUSIC) or {}).get("volume") == 2 and board.evaluate(MUSIC).get("choice") == "random", 10, "the next game to keep the music")
+    wait(lambda: board.evaluate(MUSIC).get("playing") in ("forest", "water", "guzheng", "bells"), 8, "the kept music playing")
+    d.wait_for_selector('.mjd-music [data-music-volume="2"].on', timeout=5000)
+    print("music kept:", board.evaluate(MUSIC))
+
+
 def solo(browser):
     proc, T = table(PORT)
     try:
@@ -286,6 +342,7 @@ def solo(browser):
         T.shot(board, "solo-board-start")
         T.check(d, "solo phone")
         T.shot(d, "solo-phone")
+        music(board, d, T)
         rules_sheet(T, d)
         peek(board, d, T)
 
@@ -343,6 +400,7 @@ def solo(browser):
         summary = T.a("GET", "/state")["summary"]["text"]
         assert "gave up Bridges #999" in summary, summary
         print("solo:", summary)
+        music_kept(board, d, T)
         board.close()
         d.context.close()
         return T.problems

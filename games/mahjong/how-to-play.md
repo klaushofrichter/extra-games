@@ -45,6 +45,13 @@ it lifts. Let go and it glides back to its place; a peek never moves or takes a 
 so does the board's status when it is shown. A game with a peek earns no *No Second Thoughts* and no *Purist*, but it
 does earn *Cheater*.
 
+**Music.** Under the counts on your phone, *Music on the board* plays quiet background sound on the board while you
+play: **Forest** (birds, wind and leaves), **Water** (a flowing stream), **Zither** (a guzheng playing slow phrases),
+**Bells** (wind chimes and now and then a singing bowl) or **Random** (one of the four for each deal, another after a
+while). The volume goes from **Off** (no background sound, the start) to 5, always below the sounds of the tiles. It
+is made on the board as it plays, so it never repeats. The table remembers your choice for the next game. When the
+table's sound is off there is no music; on a board nobody has touched yet, a small note asks for a tap first.
+
 | Setting | What it does |
 | --- | --- |
 | Solo: layout | Turtle (144 tiles), Pyramid (138), Fortress (132), Dragon (102), Bridges (134) or Little pagoda (72, a short game); each with its picture |
