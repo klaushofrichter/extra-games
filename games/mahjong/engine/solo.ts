@@ -464,6 +464,22 @@ export function onHint(s0: SoloState, p: Record<string, unknown> | undefined): R
   return { state: s, events: [{ name: "hint", data: { pair: s.hint, undo: s.noWay } }] };
 }
 
+/** How long the hint's halo stays (E-198, Klaus: "the halo should disappear after 10 seconds or when a move is made"). */
+export const HINT_MS = 10_000;
+/** The rules' timer that ends the hint's halo. */
+export const HINT_TIMER = "hint";
+
+/**
+ * The hint's time is up (E-198): the halo goes. The step number stays, so a pair the player is picking is not refused
+ * as stale; a hint already gone (a move took it) leaves the state as it is.
+ */
+export function onHintTimer(s0: SoloState): R {
+  if (!s0.hint) return { state: s0, events: [] };
+  const s = structuredClone(s0);
+  s.hint = null;
+  return { state: s, events: [] };
+}
+
 export function onGiveUp(s0: SoloState): R {
   if (s0.over) return { reject: "This deal is over" };
   const s = structuredClone(s0);
@@ -531,6 +547,8 @@ export function onPeek(s0: SoloState, p: Record<string, unknown> | undefined): R
   if (g.above[i]!.some((j) => s0.on[j])) return { reject: "Only the top tile of a stack can be lifted" };
   if (!g.below[i]!.some((j) => s0.on[j])) return { reject: "There is no tile under that one" };
   const s = structuredClone(s0);
+  // A peek is a move as far as the hint goes (E-198): its halo goes, as after a pair taken or an undo.
+  s.hint = null;
   if (s.peeked?.includes(i)) return { state: s, events: [] };
   s.peeks = (s.peeks ?? 0) + 1;
   s.peeked = [...(s.peeked ?? []), i];

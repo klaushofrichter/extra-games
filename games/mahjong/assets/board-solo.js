@@ -22,7 +22,7 @@ export function soloBoard(box, ctx, looks) {
   let view = null, info = null, key = "", els = [], selected = null, received = 0, idleAt = 0, gone = false;
   // Undo played back (E-197): tiles the rules have put back that the board still holds back, shown one pair at a time.
   const held = new Set();
-  let backQueue = [], backTimer = 0;
+  let backQueue = [], backTimer = 0, lastBack = -Infinity;
 
   const sound = (name) => cue(info, name);
   // The background music the phone chose (E-189).
@@ -199,6 +199,7 @@ export function soloBoard(box, ctx, looks) {
     const pair = backQueue.shift();
     if (!pair) return;
     comeBack(pair);
+    lastBack = performance.now();
     if (backQueue.length) backTimer = setTimeout(nextBack, BACK_MS);
   }
   /** The pairs an undo put back, the last taken first: held back now, then shown one after another. */
@@ -208,8 +209,12 @@ export function soloBoard(box, ctx, looks) {
     if (reduced()) return void sound("undo"); // reduced motion: all back at once, one sound
     for (const [a, b] of ok) held.add(a), held.add(b);
     backQueue.push(...ok);
-    if (!backTimer) nextBack();
-    idleAt = Math.max(idleAt, performance.now() + backQueue.length * BACK_MS + 450);
+    // Another undo while one plays back (E-198): its pairs wait their turn, BACK_MS after the pair before them, also
+    // when that pair was the last of the queue and is still landing.
+    const due = Math.max(0, lastBack + BACK_MS - performance.now());
+    if (!backTimer && due) backTimer = setTimeout(nextBack, due);
+    else if (!backTimer) nextBack();
+    idleAt = Math.max(idleAt, performance.now() + due + backQueue.length * BACK_MS + 450);
   }
   /** Everything held back shown at once (a new deal, a reset, a pair taken meanwhile). */
   function endBack() {
