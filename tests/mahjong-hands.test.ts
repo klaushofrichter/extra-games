@@ -62,10 +62,16 @@ describe("the faan table: every row with a hand", () => {
     expect(ids(win("123c 456c 789d 55b", [kong("2b", true)]))).toEqual(named("concealed"));
     expect(ids(win("123c 456c 789d 55b", [pung("2b")]))).toEqual([]);
   });
-  it("All chows, with a pair that scores nothing", () => {
+  it("All chows, whatever the pair (Wikipedia's Common hand, E-167)", () => {
     expect(ids(win("456c 789d 234b 55b", [chow("1c")]))).toEqual(named("allChows"));
-    expect(ids(win("456c 789d 234b 55z", [chow("1c")]))).toEqual([]);
-    expect(ids(win("456c 789d 234b 11z", [chow("1c")]))).toEqual([]); // the own (and prevailing) wind's pair
+    expect(ids(win("456c 789d 234b 55z", [chow("1c")]))).toEqual(named("allChows"));
+    expect(ids(win("456c 789d 234b 11z", [chow("1c")]))).toEqual(named("allChows"));
+  });
+  it("Concealed hand also when self-drawn (Wikipedia's Win from wall, E-167)", () => {
+    expect(ids(win("123c 456c 789d 222b 55b", [], { selfDrawn: true }))).toEqual(named("selfDrawn", "concealed"));
+  });
+  it("Last tile: also the last discard (E-167)", () => {
+    expect(ids(win("123c 456c 789d 55b", [pung("2d")], { lastTile: true }))).toEqual(named("lastTile"));
   });
   it("Pung or kong of dragons, one each", () => {
     expect(ids(win("123c 456c 789d 55b", [pung("5z")]))).toEqual(named("dragonPung"));
@@ -108,8 +114,7 @@ describe("the faan table: every row with a hand", () => {
     expect(ids(win("222c 333d 444b 66d", [pung("5c")]))).toEqual(named("allPungs"));
   });
   it("Mixed one suit", () => {
-    expect(ids(win("123c 456c 789c 55z", [chow("2c")]))).toEqual(named("mixedOneSuit"));
-    // (with a pair that scores nothing it is All chows too)
+    expect(ids(win("123c 456c 789c 55z", [chow("2c")]))).toEqual(named("mixedOneSuit", "allChows"));
     expect(ids(win("123c 456c 789c 33z", [chow("2c")]))).toEqual(named("mixedOneSuit", "allChows"));
   });
   it("Small three dragons (the dragon pungs' faan included)", () => {
@@ -117,10 +122,10 @@ describe("the faan table: every row with a hand", () => {
     expect(ids(s)).toEqual(named("smallDragons"));
     expect(s.faan).toBe(FAAN.smallDragons);
   });
-  it("Small four winds (the wind pungs' faan included)", () => {
+  it("Small four winds (the wind pungs' and Mixed one suit's faan included, E-167)", () => {
     const s = win("123c 44z", [pung("1z"), pung("2z"), pung("3z")], { seatWind: 0, prevailing: 0 })!;
-    expect(ids(s)).toEqual(named("smallWinds", "mixedOneSuit"));
-    expect(s.faan).toBe(FAAN.smallWinds + FAAN.mixedOneSuit);
+    expect(ids(s)).toEqual(named("smallWinds"));
+    expect(s.faan).toBe(FAAN.smallWinds);
   });
   it("Pure one suit", () => {
     const s = win("123c 456c 789c 55c", [chow("2c")])!;
@@ -133,12 +138,18 @@ describe("the faan table: every row with a hand", () => {
   });
 });
 
-describe("limit hands score the limit and nothing else", () => {
+describe("limit hands score their own value and the winning condition, at most the limit (E-167)", () => {
   const limit = (s: ReturnType<typeof win>, ...keys: string[]) => {
     expect(s!.limit).toBe(true);
     expect(s!.faan).toBe(10);
-    expect(ids(s)).toEqual(named(...keys));
+    expect(ids(s)).toEqual(expect.arrayContaining(named(...keys)));
   };
+  it("their values under a limit of 13: 10 for most, 13 for the rarest; winning conditions add up to the limit", () => {
+    expect(win("19c 19d 19b 12345677z", [], { limit: 13, bonus: [] })!.faan).toBe(13);
+    expect(win("111z 222z 333z 555z 66z", [], { limit: 13, seatWind: 2 })!.faan).toBe(11); // + concealed
+    expect(win("111z 222z 333z 555z 66z", [], { limit: 13, seatWind: 2, selfDrawn: true })!.faan).toBe(12);
+    expect(win("55b", [pung("1z"), pung("2z"), pung("3z"), pung("4z")], { limit: 13 })!.faan).toBe(13);
+  });
   it("Thirteen orphans", () => limit(win("19c 19d 19b 12345677z", [], { limit: 10, bonus: [] }), "thirteenOrphans"));
   it("Nine gates", () => limit(win("11123455678999c", [], { limit: 10 }), "nineGates"));
   it("All honours", () => limit(win("111z 222z 333z 555z 66z", [], { limit: 10, seatWind: 2 }), "allHonours"));

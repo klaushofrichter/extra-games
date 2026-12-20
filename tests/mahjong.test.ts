@@ -327,9 +327,9 @@ describe("winning and paying", () => {
   it("a self-drawn win: everyone pays twice the hand's points", () => {
     const f = fake();
     const s = ok(onDraw(selfWin(), 0, {}, f.ctx)).state;
-    expect(seatHk(s, 0).me!.win!.faan).toBe(2);
+    expect(seatHk(s, 0).me!.win!.faan).toBe(3); // with Concealed hand, also self-drawn (E-167)
     const r = ok(onWin(s, 0, {}, f.ctx));
-    const pts = 2 ** 2;
+    const pts = 2 ** 3;
     expect(r.state.last!.changes).toEqual({ 0: 6 * pts, 1: -2 * pts, 2: -2 * pts, 3: -2 * pts });
     expect(Object.values(r.state.players).reduce((a, p) => a + p.score, 0)).toBe(0);
     expect(r.state.phase).toBe("handOver");
@@ -359,13 +359,13 @@ describe("winning and paying", () => {
     s = table({ hands: { 0: "456c 789d 234b 5z 9b" }, melds: { 0: [{ type: "chow", kinds: "123c" }] }, turn: 0, needDraw: true, front: ["5z"] });
     s.players[0]!.hand = s.players[0]!.hand.filter((t) => kindOf(t) !== K("9b"));
     s.players[0]!.bonus = [];
-    // Hand: 456c 789d 234b 5z + draw 5z = complete, Self-drawn 1 faan, bonus "no flowers" 1.
+    // Hand: 456c 789d 234b 5z + draw 5z = complete: Self-drawn 1 and All chows 1 (any pair, E-167), bonus "no flowers" 1.
     const d = ok(onDraw(s, 0, {}, f.ctx)).state;
     expect(seatHk(d, 0).me!.win).not.toBeNull();
     const strict = structuredClone(d);
     strict.settings.minFaan = 3;
     expect(seatHk(strict, 0).me!.win).toBeNull();
-    expect(refusal(onWin(strict, 0, {}, f.ctx))).toMatch(/1 faan; 3 are needed/);
+    expect(refusal(onWin(strict, 0, {}, f.ctx))).toMatch(/2 faan; 3 are needed/);
   });
 
   it("refuses Mahjong with an incomplete hand", () => {

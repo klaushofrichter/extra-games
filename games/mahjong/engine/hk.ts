@@ -118,7 +118,8 @@ export interface HkState {
   needDraw: boolean;
   /** The tile the player whose turn it is has just drawn (a self-drawn win is possible). */
   drawn: number | null;
-  replacement: "kong" | null;
+  /** The tile just drawn replaced a kong or a flower (Wikipedia's "Win by Kong" counts both, E-167). */
+  replacement: "kong" | "flower" | null;
   discards: number;
   claimed: boolean;
   window: Window | null;
@@ -255,8 +256,8 @@ function drawTile(s: HkState, events: Ev[], ctx: Ctx, dead: boolean): boolean {
         win(s, p.seat, null, null, events, ctx, { selfDrawn: true });
         return false;
       }
-      // After a flower the replacement is self-drawn only (not a kong's replacement).
-      if (!dead) s.replacement = null;
+      // A flower's replacement counts as a replacement tile, like a kong's (E-167).
+      s.replacement = "flower";
       continue;
     }
     p.hand.push(t);
@@ -296,7 +297,7 @@ export function selfWin(s: HkState, seat: number): Score | null {
     winContext(s, seat, handKinds(p), winKind, {
       selfDrawn: true,
       lastTile: s.wall.length === 0,
-      kongReplacement: s.replacement === "kong",
+      kongReplacement: s.replacement !== null,
       heavenly: dealerFirst,
     }),
     s.settings.limit,
@@ -323,7 +324,7 @@ function claimOptions(s: HkState, seat: number, tile: number, from: number, kind
   const out: Opt[] = [];
   const kinds = [...handKinds(p), k];
   const earthly = kind === "discard" && from === s.dealer && s.discards === 1 && !s.claimed;
-  const sc = score(winContext(s, seat, kinds, k, { robbingKong: kind === "rob", earthly, lastTile: false }), s.settings.limit);
+  const sc = score(winContext(s, seat, kinds, k, { robbingKong: kind === "rob", earthly, lastTile: kind === "discard" && s.wall.length === 0 }), s.settings.limit);
   if (sc && sc.base >= s.settings.minFaan) out.push({ type: "win", faan: sc.faan });
   if (kind === "rob" || !s.wall.length) return out;
   if (c[k]! >= 3) out.push({ type: "kong" });
@@ -445,7 +446,7 @@ export function onWin(s0: HkState, seat: number, p: Record<string, unknown> | un
   win(s, seat, null, s.drawn ?? pl.hand[pl.hand.length - 1]!, events, ctx, {
     selfDrawn: true,
     lastTile: s.wall.length === 0,
-    kongReplacement: s.replacement === "kong",
+    kongReplacement: s.replacement !== null,
     heavenly: dealerFirst,
   });
   return { state: s, events };
@@ -581,7 +582,7 @@ function closeWindow(s: HkState, events: Ev[], ctx: Ctx) {
     const from = P(s, w.from);
     from.discards = from.discards.filter((t) => t !== w.tile);
     const earthly = w.from === s.dealer && s.discards === 1 && !s.claimed;
-    win(s, winner, w.from, w.tile, events, ctx, { earthly });
+    win(s, winner, w.from, w.tile, events, ctx, { earthly, lastTile: s.wall.length === 0 });
     return;
   }
   const taker = pick(["kong", "pung"]) ?? pick(["chow"]);
