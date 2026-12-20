@@ -178,12 +178,12 @@ def board_taps(board, k, j):
     board.locator(".ne-porttitle").click()
     board.wait_for_selector(".ne-standings li")
     rows = board.locator(".ne-standings li")
-    assert 1 <= rows.count() <= 4 and board.locator(".ne-right .ne-card").count() == 0, rows.count()
+    assert rows.count() == board.locator(".kit-plates > .kit-plate").count() and board.locator(".ne-right .ne-card").count() == 0, rows.count()
     assert board.locator(".ne-porttitle").inner_text().strip() == "Standings"
     # Equal Smiles share a rank, the next skips the shared places (E-168): rank = 1 + how many have more Smiles.
     shown = board.evaluate("() => [...document.querySelectorAll('.ne-standings li')].map((li) => [Number(li.dataset.rank), Number(li.querySelector('.ne-now').textContent.trim())])")
     assert all(r == 1 + sum(1 for _, o in shown if o > m) for r, m in shown), shown
-    assert all("at the end" in t for t in rows.all_inner_texts()), rows.all_inner_texts()
+    assert all("at the end" in t and "from ¢" in t for t in rows.all_inner_texts()), rows.all_inner_texts()
     keep(board, "standings")
     board.locator(".ne-porttitle").click()
     board.wait_for_selector(".ne-right .ne-card")
@@ -1062,15 +1062,18 @@ def main():
             assert abs(result - win) < 2500, "the phones' results come with the board's announcement (E-137)"
             print("round 5 checks:", r5)
             assert board.locator(".ne-first").count() == 0, "no first company in the status box once the game is over (E-161)"
-            # At the end the Spaceport shows the final standings by itself (E-162); a tap brings the passengers, another back.
+            # At the end the Spaceport shows the final standings by itself (E-162) and keeps them: a tap on the title
+            # no longer brings the passengers back (E-169).
             board.wait_for_selector(".ne-standings li", timeout=3000)
             assert board.locator(".ne-porttitle").inner_text().strip() == "Standings"
-            assert all("final" in t for t in board.locator(".ne-standings li").all_inner_texts()), "the standings are final at the end"
+            assert all("in flight" in t for t in board.locator(".ne-standings li").all_inner_texts()), "the standings are final at the end"
             keep(board, "standings-end")
             board.locator(".ne-porttitle").click()
-            board.wait_for_selector(".ne-right .ne-card")
-            board.locator(".ne-porttitle").click()
-            board.wait_for_selector(".ne-standings li")
+            time.sleep(0.4)
+            assert board.locator(".ne-standings li").count() >= 1 and board.locator(".ne-right .ne-card").count() == 0, "the standings stay at the end"
+            # The round log keeps the last five rounds (E-169): a 10-round game shows rounds 6 to 10.
+            heads = board.locator(".ne-log small").all_inner_texts()
+            assert len([h for h in heads if h.lower().startswith("round ")]) == 5, heads
             keep(board, "board-end")
             keep(k, "phone-end")
             summary = a("GET", "/state").get("lastResult") or {}
