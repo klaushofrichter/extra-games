@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { createRng } from "../.games-service/packages/sdk/src/index.ts";
 import {
-  HAND_PAUSE_MS, MIN_WINDOW_MS, onClaim, onClaimTimer, onDiscard, onDraw, onHandTimer, onKong, onTurnTimer, onWin, publicHk, seatHk, setupHk,
+  CLAIM_SECONDS, HAND_PAUSE_MS, MIN_WINDOW_MS, onArrange, onClaim, onRule, onClaimTimer, onDiscard, onDraw, onHandTimer, onKong, onTurnTimer, onWin, publicHk, seatHk, setupHk,
   type HkSettings, type HkState, type Result,
 } from "../games/mahjong/engine/hk.ts";
 import { isBonus, kindOf, parseKinds } from "../games/mahjong/engine/tiles.ts";
@@ -259,6 +259,68 @@ describe("the claim window (E-163, E-165)", () => {
     const r = ok(onClaimTimer(s, f.ctx));
     expect(r.state.turn).toBe(3);
     expect(r.state.players[3]!.melds).toHaveLength(1);
+  });
+
+  it("Decline (E-178): once everyone who may claim has declined, the window closes at once; nobody draws early before its least time", () => {
+    const f = fake();
+    let s = discard5b(f);
+    f.advance(1200);
+    s = ok(onClaim(s, 3, "pass", { v: s.v }, f.ctx)).state;
+    s = ok(onClaim(s, 2, "pass", { v: s.v }, f.ctx)).state;
+    expect(s.phase).toBe("claim"); // Ben may still claim
+    const r = ok(onClaim(s, 1, "pass", { v: s.v }, f.ctx));
+    expect(r.state.phase).toBe("turn");
+    expect(r.state.turn).toBe(3); // the next player draws now, not after the 5 s
+    expect(r.state.needDraw).toBe(true);
+    expect(f.timers.claim).toBeUndefined();
+    // Declined within the first second: the window still keeps its least time, so an early close shows nothing.
+    const g = fake();
+    let t = discard5b(g);
+    for (const seat of [3, 2, 1]) t = ok(onClaim(t, seat, "pass", { v: t.v }, g.ctx)).state;
+    expect(t.phase).toBe("claim");
+    expect(g.timers.claim).toBe(MIN_WINDOW_MS);
+    // A claim among the declines is carried out when the window closes, whoever answered first.
+    const h = fake();
+    let u = discard5b(h);
+    h.advance(1500);
+    u = ok(onClaim(u, 2, "claim", { type: "pung" }, h.ctx)).state;
+    u = ok(onClaim(u, 3, "pass", {}, h.ctx)).state;
+    const done = ok(onClaim(u, 1, "pass", {}, h.ctx)).state;
+    expect(done.turn).toBe(2);
+    expect(done.players[2]!.melds[0]!.type).toBe("pung");
+  });
+
+  it("the time to claim changes during the game (E-178): from the next window on, the open one keeps its time", () => {
+    const f = fake();
+    let s = discard5b(f);
+    expect(publicHk(s).claimSeconds).toBe(5);
+    expect(CLAIM_SECONDS).toEqual([3, 5, 8, 12, 20]);
+    const r = ok(onRule(s, { claimSeconds: 12 }));
+    expect(r.events).toEqual([{ name: "rule", data: { claimSeconds: 12 } }]);
+    expect(r.state.v).toBe(s.v); // an answer sent meanwhile still counts
+    expect(f.timers.claim).toBe(5000);
+    s = r.state;
+    expect(publicHk(s).claimSeconds).toBe(12);
+    expect((seatHk(s, 3) as { claimSeconds: number }).claimSeconds).toBe(12);
+    for (const seat of [3, 2, 1]) s = ok(onClaim(s, seat, "pass", {}, f.ctx)).state;
+    f.advance(1000);
+    s = ok(onClaimTimer(s, f.ctx)).state;
+    s = ok(onDraw(s, 3, {}, f.ctx)).state;
+    s = ok(onDiscard(s, 3, { tile: s.players[3]!.hand.at(-1) }, f.ctx)).state;
+    if (Object.keys(s.window!.options).length) expect(f.timers.claim).toBe(f.t + 12000);
+    for (const bad of [0, 4, 21, "x", undefined]) expect(refusal(onRule(s, { claimSeconds: bad }))).toMatch(/one of 3, 5, 8, 12, 20/);
+  });
+
+  it("a hand can be rearranged at any time (E-177): during another's turn and in a claim window", () => {
+    const f = fake();
+    const s = discard5b(f);
+    for (const seat of [0, 1, 2, 3]) {
+      const order = [...s.players[seat]!.hand].reverse();
+      const r = ok(onArrange(s, seat, { order }));
+      expect(r.state.players[seat]!.hand).toEqual(order);
+      expect(r.state.window).toEqual(s.window);
+      expect(r.state.v).toBe(s.v);
+    }
   });
 
   it("nobody else's answer, nor who may claim, is in any other view or the board's", () => {
@@ -535,6 +597,7 @@ describe("on the runtime", () => {
     refused(other, { name: "arrange", payload: { order: [1, 2, 3] } });
     refused(other, { name: "remove", payload: { a: 0, b: 1 } });
     refused(other, { name: "nonsense" });
+    refused(other, { name: "rule", payload: { claimSeconds: 7 } });
     expect(rt.submit(s.dealer, { name: "discard", payload: { tile: s.players[s.dealer]!.hand[0], v: s.v } }, "human").ok).toBe(true);
     refused(s.dealer, { name: "discard", payload: { tile: (rt.state as HkState).players[s.dealer]!.hand[0] } });
     clock.advance();

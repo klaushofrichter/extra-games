@@ -3894,3 +3894,81 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Sides:* the thickness is drawn as one shadow per pixel (`sideShadows`), so the side walls run from the face's
     edge to the back with its rounded corners, in the design's side colour, with a faint darker rim. No 3D models:
     the tiles are flat pictures with a CSS side, which is all a top-down board needs.
+- **E-177 · 2026-12-20 · Klaus** — **Mahjong for four: larger tiles on the board and the phone, the hand sortable at
+  any time, the wall steady while a tile is pulled.** Klaus after a game: "the tiles on the phone should be larger. I
+  think 4 in one row would work?", "sortable even when it's not the players turn", "The tiles on the board should be
+  larger: move the row of white tiles that belong to a player to the right of the player box, providing more space in
+  the middle; make the tiles in front of the player box larger, and closer to the player. What is the maximum number of
+  tiles there? We need to make sure that it fits for all orientations", and "when I start dragging a tile from the
+  wall, all wall tiles have a subtle change in the rendering. That should not be". *Implementation (Claude):*
+  - *What lies in front of a plate:* the player's discards (sets laid down, flowers and the hidden tiles lay beside
+    them). They now lie in rows from the plate toward the middle, the first row next to the plate, 46 × 61 px (were
+    38 × 50, starting at the wall). The hidden tiles stand to the plate's right (from the player's side) with the
+    flowers and seasons above them; the sets lie to the plate's left, two to a row. The north and south edges are long
+    and shallow, the east and west ones short and deep, so each has its own rows: 15 discards a row in two rows, or 8
+    a row in four rows; sets 36 × 48 or 32 × 43 px, flowers 34 × 45 or 30 × 40, hidden tiles 22 × 36 or 18 × 30. The
+    wall's stacks are a little larger (22 × 29). The geometry is one module, `assets/layout-hk.js`.
+  - *The most there can be:* discards are the most. A player discards once per turn; their turns come after a draw
+    (83 tiles at most can be drawn after the deal, when every flower was dealt) or a claim; others' claims skip seats.
+    The most a player can get: dealer's first discard, four pungs claimed from the next player's discards, four turns
+    where the player before them punged that player's discard (skipping the one opposite), and every fourth draw of
+    the rest: 1 + 4 + 4 + 17 = 26. 600 simulated hands had at most 24. Designed for **30 discards**, with four kongs
+    (16 tiles), eight flowers and seasons and 14 hidden tiles at the same time, a *Winner* or *Dealer* badge on every
+    plate. A test (`tests/mahjong-ui.test.ts`) checks that this worst case fits at every edge on the table, clear of the
+    wall, every other seat's tiles, the badges, the corner arrows, the gear and tools and the Lobby (or Awards and
+    Results) button; the browser check draws it on the real board in all four facings and finds no overlap there
+    either. Past 30 a row grows wider (never in a real hand). Where a tile pulled on the board lands follows the
+    board's diagonals, so no point is in two seats' boxes.
+  - *The phone:* the hand's tiles are as large as fit between the hand's top and the screen's bottom (with the tools
+    under it), for the most the hand can hold now (14 less 3 a set): four to a row on a tall phone (84 px wide on a
+    390 × 844 phone), five or more when a claim panel or a short screen leaves less room; nothing scrolls.
+  - *Sorting while others play:* the rules always took `arrange` at any time; the phone lost the drag. Every update
+    redrew the hand, and a finger that had touched a tile but not yet moved 8 px had its drag dropped: with AI players
+    moving every second, a drag hardly ever started out of turn. The phone now leaves the hand as it is while a finger
+    is on a tile, sends an order only for the hand it shows, and keeps the player's order until the table's view has
+    it (no jump back).
+  - *The wall:* the live end beckoned with an endless transform animation; Chrome lifts everything drawn after a
+    running transform animation into layers of its own, and a pull stopped it, so the whole board was drawn into one
+    layer again, a little differently (measured: hundreds of pixels across the wall, the compass and the discards).
+    The live end now glows (a box-shadow animation, drawn in place), and the wall and the tiles in front of the seats
+    have no transform or opacity transitions left. The browser check compares the board before and while a tile is
+    held: nothing changes but the stack pulled, the tile in the hand and the boxes.
+- **E-178 · 2026-12-20 · Klaus** — **Mahjong: the time to claim changes during the game; Decline on the phone.** Klaus:
+  "The 'time to claim' should be editable during the game in the settings. The phone should have a 'decline' button
+  to accelerate that - if all phone users decline, the claim is gone". *Implementation (Claude):*
+  - *The time:* the board's gear has *Time to claim a discard* (3, 5, 8, 12, 20 seconds) while a game runs, as the
+    developer guide has a rule that may change (FreeCell's house rule): the board sends the intent `rule`
+    (`{ claimSeconds }`, a board intent) for a player at the table, and the table remembers it for the next game. It
+    counts from the next discard; a window that is open keeps its time, and the step number stays, so an answer sent
+    meanwhile still counts. Any other value is refused and changes nothing. The views carry `claimSeconds`, and the
+    phone's countdown bar uses it. Without a player at the table (a board that may only watch) the row stays the
+    locked setting.
+  - *Decline:* the claim panel's *Pass* is now **Decline** (the intent stays `pass`). The window already closed as soon
+    as every seat that may claim had answered: AI players answer on their own, through the platform, at once after
+    its short pause, and their answers still count only when the window closes, so they are never faster than a
+    person. When every person who may claim declines, the window closes then (once the AI players have answered). It
+    keeps its least time (1 s), so an early close never shows whether anyone could claim (plan section 4). Tests: the
+    window closes on the last decline; a claim among declines is carried out; the time changes from the next window.
+- **E-179 · 2026-12-20 · Klaus** — **Mahjong: seat plates and the platform's buttons in the board's style.** Klaus:
+  "style the player box more suitable for the chosen background of the board. Perhaps even integrate into the board
+  background itself?" and "style the 'Lobby' button and later the 'awards and results' button more suitable for the
+  theme of the board. OK to use Higgsfield for new designs". *Implementation (Claude):*
+  - *The plaque:* a carved rosewood plaque with a gold inlay and cloud-scroll corners on a black-green lacquer panel,
+    made with Higgsfield (GPT Image 2.6, two variants, one used; no text in it), its grey background cut away, checked
+    on light and dark backgrounds (no watermark, no stray text): `assets/plaque.webp` (640 × 246, 13 KB), source
+    `art/mahjong/board/plaque.webp`. It matches the jade felt's rosewood frame and the red and gold of the other
+    backgrounds.
+  - *Seat plates:* the platform's plates are drawn by `seatPlates()` in the game's own layer, so the game styles them
+    in `board.css` under `.mj-root`, as other games do: the plaque as a border image, a serif name in cream, one size
+    at every seat (280 × 84 px, a long name cut with an ellipsis) so the tiles beside it have their place. The player's
+    colour stays (the dot, the glow on their turn). *Integrated:* each seat has a mat, a darker inlay with a thin gold
+    line under its plate, hidden tiles, flowers and sets, so they read as one rack at the player's edge (lighter on the
+    bamboo and ink backgrounds).
+  - *Lobby, Show result, Awards and Results:* the developer guide offers no way for a game to style them, so this is a
+    **platform override touching no other game**, done as Copper Pipes' E-097: every rule is scoped
+    `body:has(.mj-root[data-mahjong])` (Mahjong's own board root; the platform empties the game layer when another game
+    or the lobby comes), the picture's URL is set on `body` as `--mj-plaque` by the board's `mount` through `assetUrl`
+    (so remote boards get it too) and removed in `destroy`. Only the looks change (border image, colour, font, height
+    50 px); the place, label, focus outline and what a tap does stay the platform's. extra-games has no
+    `docs/platform-overrides.md`; this record is the override's note. A generic way (a game's theme for the platform's
+    buttons, say CSS variables the board reads) would belong to games-service.

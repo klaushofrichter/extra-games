@@ -517,6 +517,22 @@ export function onArrange(s0: HkState, seat: number, p: Record<string, unknown> 
   return { state: s, events: [] };
 }
 
+/** The times a table may give to claim a discard, in seconds (the manifest's `claimSeconds`). */
+export const CLAIM_SECONDS = [3, 5, 8, 12, 20];
+
+/**
+ * A rule changed during the game (E-178): the time to claim a discard, from the board's gear. Any seated player may
+ * change it (the board sends it for a player at the table); it counts from the next window, so a window that is open
+ * keeps its time, and the step number stays (an answer sent meanwhile still counts).
+ */
+export function onRule(s0: HkState, p: Record<string, unknown> | undefined): Result {
+  const secs = Number(p?.claimSeconds);
+  if (!CLAIM_SECONDS.includes(secs)) return { reject: `The time to claim is one of ${CLAIM_SECONDS.join(", ")} seconds` };
+  const s = structuredClone(s0);
+  s.settings.claimMs = secs * 1000;
+  return { state: s, events: [{ name: "rule", data: { claimSeconds: secs } }] };
+}
+
 export function onSelect(s0: HkState, seat: number, p: Record<string, unknown> | undefined): Result {
   const pl = P(s0, seat);
   if (!pl) return { reject: "You have no hand" };
@@ -765,6 +781,8 @@ export function publicHk(s: HkState) {
     last: s.phase === "handOver" || s.phase === "over" ? s.last : null,
     length: s.settings.length,
     limit: s.settings.limit,
+    /** The time to claim a discard now (it may change during the game, E-178). */
+    claimSeconds: s.settings.claimMs / 1000,
     minFaan: s.settings.minFaan,
     over: s.phase === "over",
   };

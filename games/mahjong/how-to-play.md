@@ -58,16 +58,17 @@ the lit tile at the end of the wall on the board toward your seat plate and let 
 - **discard** a tile: push it up past the dashed line (or off the top of your phone): it comes onto the board at your
   seat. Or tap it to pick it and tap it again (or **Discard**).
 
-Drag a tile left or right along your hand to put it somewhere else; **Sort** puts the hand in order. Your order is
-kept by the table.
+Drag a tile along your hand to put it somewhere else, at any time, also while the others play; **Sort** puts the hand
+in order. Your order is kept by the table.
 
 ![Four sets and a pair](assets/rules/winning-hand.svg)
 
 ### Claiming a discard
 
 After every discard there is a short window: the phones of players who can claim it show **Mahjong!**, **Kong**,
-**Pung**, **Chow** or **Pass**, with the time left. You can change your answer until the window closes. It is not a
-race: AI players answer too, but every answer counts only when the window closes. At the table you can also pull the
+**Pung**, **Chow** or **Decline**, with the time left. You can change your answer until the window closes. Once
+everyone who could claim has answered, the window closes at once, so **Decline** lets the game go on without waiting.
+It is not a race: AI players answer too, but every answer counts only when the window closes. At the table you can also pull the
 discard (it has a ring running round it) into your box on the board: if you have more than one claim, your phone asks
 which.
 
@@ -119,7 +120,7 @@ double. With *The discarder pays all*, the discarder pays for everyone. The high
 | Faan needed to win | 1 by default; 0 lets any complete hand win; 3 is the usual Hong Kong minimum |
 | Limit (faan) | The most a hand can score: 10, 8 or 13 faan |
 | Who pays | Shared (the discarder pays double) or The discarder pays all |
-| Time to claim a discard | How long the window after a discard stays open: 3 to 20 seconds |
+| Time to claim a discard | How long the window after a discard stays open: 3 to 20 seconds; it can be changed during the game in the board's settings (the gear) |
 | Time per turn | No limit, or 15, 30 or 60 seconds; then your tile is drawn and your picked tile (or the drawn one) discarded |
 | Draw automatically when your turn comes | Your tile is drawn for you |
 | Show the tiles you are waiting for | Your phone shows the tiles that would complete your hand, with their faan |

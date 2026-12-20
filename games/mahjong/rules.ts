@@ -5,7 +5,7 @@
 import { count, defineGame, leastAward, list, mostAward, type GameAward, type GameContext, type StepInfo } from "@game-table/sdk";
 import { decide, type AiOptions } from "./ai/agent.ts";
 import {
-  onArrange, onClaim, onClaimTimer, onDiscard, onDraw, onHandTimer, onKong, onSelect, onTurnTimer, onWin, publicHk, seatHk, setupHk, deal,
+  onArrange, onClaim, onRule, onClaimTimer, onDiscard, onDraw, onHandTimer, onKong, onSelect, onTurnTimer, onWin, publicHk, seatHk, setupHk, deal,
   type HkSettings, type HkState, type Length,
 } from "./engine/hk.ts";
 import { LAYOUTS, newDeal, onDeal, onGiveUp, onHint, onRemove, onReset, onUndo, publicSolo, type SoloState } from "./engine/solo.ts";
@@ -181,6 +181,8 @@ export default defineGame<State>({
         return onArrange(state, seat, p);
       case "select":
         return onSelect(state, seat, p);
+      case "rule":
+        return onRule(state, p);
     }
     return { reject: "That is not a move in Mahjong" };
   },
@@ -254,7 +256,9 @@ export default defineGame<State>({
       case "claim":
         return say(p.type === undefined || p.type === "any" ? "Pulls the discard toward their seat to claim it" : `Claims for ${p.type === "win" ? "Mahjong" : String(p.type)}`);
       case "pass":
-        return say("Passes");
+        return say("Declines the discard");
+      case "rule":
+        return say(`Sets the time to claim a discard to ${Number(p.claimSeconds)} seconds`);
       case "arrange":
         return say("Arranges the hand");
       case "select":

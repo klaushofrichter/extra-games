@@ -176,7 +176,7 @@ bonus tiles. The AI and the tests are the same with these switches.
    score); the phone shows them as large buttons with a countdown, and buzzes. A seat with nothing to claim is
    answered for at once.
 2. A player answers with **Mahjong**, **Kong**, **Pung**, **Chow** (choosing which run if there are two or three) or
-   **Pass**, by phone, or on the board by dragging the discard toward their seat (section 6). An answer can be changed
+   **Decline** (*Pass* before E-178), by phone, or on the board by dragging the discard toward their seat (section 6). An answer can be changed
    until the window closes.
 3. **AI players decide at once, but their claim counts only when the window closes**, so a person is never beaten on
    speed. Their answers are in the state, not in any view.
@@ -256,6 +256,11 @@ start.
 
 ### 6.2 Three and four players
 
+*Since E-177 (Klaus):* each seat's discards lie in rows from its plate toward the middle, the hidden tiles stand to the
+plate's right with the flowers above them, the sets lie to its left (`assets/layout-hk.js`, sized for the worst case of a
+hand); the phone's tiles are as large as fit, four to a row on a tall phone. The plates and the Lobby button are a
+rosewood plaque (E-179).
+
 - **Board** (1920 × 1080, readable from all four edges, `facing: "any"`): in the middle the **wall** as a square of
   stacks (small tiles, the live end marked; the remaining count on it), and in its centre a **compass**: prevailing
   wind, hand number of the round, the dealer's seat, dice. In front of each seat, toward the middle: that player's
@@ -277,7 +282,7 @@ start.
   `line()`), or with a tap when *Tap a tile to discard it* is on. Above the hand: own exposed melds and flowers, seat
   wind, the prevailing wind, tiles left in the wall; with *Show the tiles you are waiting for* (default on) the waits
   and the faan a win would bring. The **action bar** shows only what is legal now: Draw · Mahjong! (with its faan) ·
-  Kong · and in a claim window Mahjong / Kong / Pung / Chow / Pass with the countdown. Rules and settings behind the
+  Kong · and in a claim window Mahjong / Kong / Pung / Chow / Decline with the countdown. Rules and settings behind the
   platform's Rules button.
 - **Three players:** the empty edge shows a calm decoration (a dragon screen); the wall has fewer stacks.
 
@@ -406,7 +411,7 @@ Game settings (manifest; locked while a game runs; the label says which mode):
 | `minFaan` | Faan needed to win | 1 · 0 · 3 |
 | `limit` | Limit (faan) | 10 · 8 · 13 |
 | `payment` | Who pays | Shared (discarder double) · Discarder pays all |
-| `claimSeconds` | Time to claim a discard | 5 s · 3 · 8 · 12 · 20 |
+| `claimSeconds` | Time to claim a discard (may change during the game in the board's gear, E-178) | 5 s · 3 · 8 · 12 · 20 |
 | `turnSeconds` | Time per turn | No limit · 15 · 30 · 60 s |
 | `showWaits` | Show the tiles you are waiting for | on |
 | `tapToDiscard` | Tap a tile to discard it (as well as pushing it off) | off |

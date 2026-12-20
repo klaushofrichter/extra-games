@@ -184,3 +184,75 @@ describe("the solo board's stacking (E-176)", () => {
     expect(sideShadows(3)).toBe("1px 1px 0 var(--mj-side, #b6a274), 2px 2px 0 var(--mj-side, #b6a274), 3px 3px 0 var(--mj-side, #b6a274), 3px 3px 0 1px rgba(0,0,0,.18)");
   });
 });
+
+describe("the four-player board's layout (E-177)", () => {
+  type Box = { x: number; y: number; w: number; h: number };
+  const EDGES = ["south", "west", "north", "east"] as const;
+  const ROT = { south: 0, west: 90, north: 180, east: -90 } as const;
+  const meet = (a: Box, b: Box, keep = 0) => a.x < b.x + b.w + keep && b.x < a.x + a.w + keep && a.y < b.y + b.h + keep && b.y < a.y + a.h + keep;
+  /** The platform's buttons on the table's board during a game (games-service's board.css; Mahjong's Lobby is top-right,
+   *  beside its corner arrow; the gear stays at the bottom-left whichever way the game faces, D-127), with room for
+   *  the tools, the watchers' eye and a wider "Awards and Results" button. */
+  const PLATFORM: Record<string, Box> = {
+    "corner arrow top-left": { x: 32, y: 32, w: 58, h: 58 },
+    "corner arrow top-right": { x: 1830, y: 32, w: 58, h: 58 },
+    "corner arrow bottom-left": { x: 32, y: 990, w: 58, h: 58 },
+    "corner arrow bottom-right": { x: 1830, y: 990, w: 58, h: 58 },
+    "gear, tools, watchers": { x: 102, y: 990, w: 290, h: 58 },
+    "Lobby, Awards and Results": { x: 1560, y: 26, w: 258, h: 64 },
+  };
+
+  it("the worst case fits at every edge: 30 discards, four kongs, eight flowers, 14 hidden tiles, a badge on every plate", async () => {
+    // @ts-ignore: a plain browser module of the game
+    const L = await import("../games/mahjong/assets/layout-hk.js");
+    const kongs = Array.from({ length: 4 }, () => ({ tiles: [0, 0, 0, 0] }));
+    const all: { seat: string; what: string; b: Box }[] = [];
+    for (const edge of EDGES) {
+      const r = ROT[edge];
+      const put = (what: string, b: Box) => all.push({ seat: edge, what, b: L.boxOnBoard(r, b) });
+      for (let i = 0; i < L.MAX.discards; i++) put(`discard ${i}`, L.discardAt(edge, i, L.MAX.discards));
+      L.meldsAt(edge, kongs).forEach((set: Box[], k: number) => set.forEach((b, i) => put(`set ${k} tile ${i}`, b)));
+      for (let i = 0; i < L.MAX.bonus; i++) put(`flower ${i}`, L.bonusAt(edge, i));
+      for (let i = 0; i < L.MAX.hidden; i++) put(`hidden ${i}`, L.hiddenAt(edge, i));
+      put("plate", L.plateAt(edge));
+      put("badge", L.badgeAt(edge));
+    }
+    // The plate's box is where the platform puts it: centred 92 px in from its edge.
+    const pos = { south: [960, 988], north: [960, 92], west: [92, 540], east: [1828, 540] };
+    for (const t of all.filter((x) => x.what === "plate")) {
+      const [x, y] = pos[t.seat as keyof typeof pos];
+      expect(t.b.x + t.b.w / 2, t.seat).toBeCloseTo(x!, 5);
+      expect(t.b.y + t.b.h / 2, t.seat).toBeCloseTo(y!, 5);
+    }
+    const wall = { x: 960 - L.WALL_OUT, y: 540 - L.WALL_OUT, w: 2 * L.WALL_OUT, h: 2 * L.WALL_OUT };
+    const problems: string[] = [];
+    for (const [i, a] of all.entries()) {
+      // (no further out than the plates themselves, 50 px from the edges: the backgrounds' frames lie outside)
+      if (a.b.x < 48 || a.b.y < 48 || a.b.x + a.b.w > 1872 || a.b.y + a.b.h > 1032) problems.push(`${a.seat} ${a.what} leaves the table`);
+      if (meet(a.b, wall, 6)) problems.push(`${a.seat} ${a.what} on the wall`);
+      for (const [name, p] of Object.entries(PLATFORM)) if (meet(a.b, p, 4)) problems.push(`${a.seat} ${a.what} under the ${name}`);
+      for (const b of all.slice(i + 1)) {
+        // Within a seat, tiles of a kind sit side by side (a gap of 1 px or more); a badge may touch only its plate.
+        if (a.seat === b.seat && a.what.split(" ")[0] === b.what.split(" ")[0] && a.what !== "plate") continue;
+        if (a.seat === b.seat && [a.what, b.what].sort().join() === "badge,plate") continue;
+        if (meet(a.b, b.b, a.what === "badge" || b.what === "badge" ? 6 : 0)) problems.push(`${a.seat} ${a.what} meets ${b.seat} ${b.what}`);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it("a tile pulled anywhere into a seat's share goes to that seat only; the shares are those of the board's diagonals", async () => {
+    // @ts-ignore
+    const L = await import("../games/mahjong/assets/layout-hk.js");
+    for (let x = 0; x <= 1920; x += 40)
+      for (let y = 0; y <= 1080; y += 40) {
+        const owners = EDGES.filter((e) => L.inShare(e, L.toLocal(ROT[e], x, y)));
+        expect(owners.length, `${x},${y}`).toBeLessThanOrEqual(1);
+      }
+    for (const edge of EDGES) {
+      const p = L.plateAt(edge), d = L.discardAt(edge, 0, 1);
+      expect(L.inShare(edge, { x: p.x + p.w / 2, y: p.y + p.h / 2 })).toBe(true);
+      expect(L.inShare(edge, { x: d.x + d.w / 2, y: d.y + d.h / 2 })).toBe(true);
+    }
+  });
+});

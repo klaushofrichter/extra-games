@@ -16,7 +16,11 @@ Four players (Hong Kong rules, One hand), phase 2 (E-170):
   - the phones answer claim windows (Pass, and Pung or Chow when offered), call Mahjong when they can; the hand ends
     with the board's result panel and the game with a summary;
   - the tiles' design and the background chosen in the board's gear change the board and the phones and are kept
-    on the table (every design and background shot, solo and four players).
+    on the table (every design and background shot, solo and four players);
+  - E-177–E-179: the hand on each phone fits the screen (four to a row on the tall one), and Klaus rearranges it while
+    the others play; a pull from the wall changes nothing else on the board; the worst case of a hand drawn on the
+    board in all four facings meets nothing; the time to claim set in the gear; the plates and the Lobby button in
+    the plaque; the claim panel's Decline.
 Everywhere: no browser console error or uncaught exception; the phone layout rules of games-service (D-065); the
 rules sheet with its picture.
 
@@ -171,6 +175,49 @@ COVERED = """(sel) => { const plat = [...document.querySelectorAll(sel)].filter(
   return out; }"""
 
 
+# Pixels that differ between two screenshots (PNG bytes, base64), outside some boxes (screenshot coordinates).
+PIXELS_DIFF = """async ([a, b, masks]) => { const load = async (s) => createImageBitmap(await (await fetch('data:image/png;base64,' + s)).blob());
+  const [x, y] = await Promise.all([load(a), load(b)]); const c = new OffscreenCanvas(x.width, x.height), g = c.getContext('2d');
+  g.drawImage(x, 0, 0); const p = g.getImageData(0, 0, x.width, x.height).data; g.clearRect(0, 0, x.width, x.height); g.drawImage(y, 0, 0);
+  const q = g.getImageData(0, 0, x.width, x.height).data; let n = 0, box = null;
+  for (let j = 0; j < x.height; j++) for (let i = 0; i < x.width; i++) {
+    if (masks.some((m) => i >= m.x && i < m.x + m.w && j >= m.y && j < m.y + m.h)) continue;
+    const k = 4 * (j * x.width + i);
+    if (Math.max(Math.abs(p[k] - q[k]), Math.abs(p[k + 1] - q[k + 1]), Math.abs(p[k + 2] - q[k + 2])) > 6) { n++; box ??= [i, j]; } }
+  return { n, first: box }; }"""
+
+
+def pull_steady(board, live, dst):
+    """Klaus's bug (E-177): a pull from the wall starts, and nothing else on the board is drawn any differently. The
+    middle of the board before and while the tile is held, apart from the stack pulled (it fades), the tile in the hand,
+    and the seats' boxes that light up."""
+    import base64
+    clip = {"x": 500, "y": 120, "width": 920, "height": 840}
+    s = live.bounding_box()
+    x0, y0 = s["x"] + s["width"] / 2, s["y"] + s["height"] / 2
+    board.mouse.move(x0, y0)
+    time.sleep(0.3)
+    a = base64.b64encode(board.screenshot(clip=clip)).decode()
+    board.mouse.down()
+    b = dst.bounding_box()
+    for i in range(1, 7):
+        board.mouse.move(x0 + (b["x"] + b["width"] / 2 - x0) * i / 40, y0 + (b["y"] + b["height"] / 2 - y0) * i / 40)
+        time.sleep(0.02)
+    time.sleep(0.5)
+    after = base64.b64encode(board.screenshot(clip=clip)).decode()
+    rects = board.evaluate("""() => [...document.querySelectorAll('.mjb-stack.pulling, .mjb-drag:not([hidden]), .mjb-box > div')]
+      .map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height }))""")
+    masks = [{"x": r["x"] - clip["x"] - 30, "y": r["y"] - clip["y"] - 30, "w": r["w"] + 60, "h": r["h"] + 60} for r in rects]
+    d = board.evaluate(PIXELS_DIFF, [a, after, masks])
+    T4.shot(board, "board-pull-draw")
+    assert d["n"] <= 12, f"starting a pull changed {d['n']} pixels elsewhere on the board (first at {d['first']})"
+    for i in range(7, 41):
+        board.mouse.move(x0 + (b["x"] + b["width"] / 2 - x0) * i / 40, y0 + (b["y"] + b["height"] / 2 - y0) * i / 40)
+        time.sleep(0.012)
+    board.mouse.up()
+    print("pull from the wall: nothing else changed", d)
+
+
 def drag_on_board(board, src, dst, steps=16, shot=None):
     """A finger on the board: from the middle of `src` to the middle of `dst` (locators), let go there."""
     a, b = src.bounding_box(), dst.bounding_box()
@@ -237,8 +284,14 @@ def take_turn(board, d, seen):
                 d.locator(f".mjd-claim-buttons {sel}").first.click()
                 seen["claimed"] += 1
                 return True
+        assert d.inner_text(".mjd-claim-buttons [data-pass]").strip() == "Decline"
+        hand_fits(d)
         d.locator(".mjd-claim-buttons [data-pass]").click()
         seen["passed"] += 1
+        return True
+    if klaus and not seen["reorderedOff"] and not d.locator(".mjd-hand.can").count() and not d.locator(".mjd-actions").count() and d.locator(".mjd-tile").count() >= 13:
+        reorder(d)  # while the others play (E-177)
+        seen["reorderedOff"] = True
         return True
     acts = d.locator(".mjd-actions")
     if acts.count() and d.locator('.mjd-actions [data-do="win"]').count():
@@ -249,7 +302,10 @@ def take_turn(board, d, seen):
         live = board.locator(".mjb-stack.pull")
         if klaus and seen["pulledDraws"] < 2 and live.count():
             n = d.locator(".mjd-tile").count()
-            drag_on_board(board, live.first, plate(board, "Klaus"), shot="board-pull-draw" if not seen["pulledDraws"] else None)
+            if not seen["pulledDraws"]:
+                pull_steady(board, live.first, plate(board, "Klaus"))
+            else:
+                drag_on_board(board, live.first, plate(board, "Klaus"))
             wait(lambda: d.locator(".mjd-tile").count() == n + 1 or not d.locator('.mjd-actions [data-do="draw"]').count(), 5, "a tile drawn by pulling on the board")
             seen["pulledDraws"] += 1
         else:
@@ -303,6 +359,102 @@ def facings(board, T):
         T.shot(board, f"board-facing-{face}")
         covered = board.evaluate(COVERED, PLATFORM)
         assert not covered, f"facing {face}: under a platform button: {covered}"
+
+
+# A busy last part of a hand, drawn by the game's own board module over the running game (its own root hidden): the
+# most a seat can have in front of it (E-177), long names, a badge on a plate, at the board's facing.
+WORST = """async ([rot, front]) => {
+  const { mount } = await import('/games/mahjong/board.js');
+  const kit = await import('/shared/board-kit.js');
+  const real = document.querySelector('.mj-root:not(.mj-worst .mj-root)');
+  const layer = real.parentElement;
+  real.style.display = 'none';
+  const host = document.createElement('div'); host.className = 'mj-worst'; host.style.cssText = 'position:absolute;inset:0';
+  layer.appendChild(host);
+  const edges = ['south', 'west', 'north', 'east'];
+  const names = ['Player 1 with a long name', 'Cleo (AI)', 'Noah (AI)', 'Anna (AI)'];
+  let id = 0; const ids = (n) => Array.from({ length: n }, () => id++ % 136);
+  const kong = (concealed) => { const t = ids(4); return { type: 'kong', kind: t[0] >> 2, concealed, tiles: t, from: concealed ? null : 1, claimed: concealed ? null : t[2] }; };
+  const pung = () => { const t = ids(3); return { type: 'pung', kind: t[0] >> 2, concealed: false, tiles: t, from: 2, claimed: t[1] }; };
+  const seat = (s, discards, melds, bonus) => ({ seat: s, name: names[s], wind: (s + 1) % 4, count: 14 - 3 * melds.length - (s === 0 ? 0 : 1), melds,
+    bonus: Array.from({ length: bonus }, (_, i) => 136 + ((s * 2 + i) % 8)), discards: ids(discards), score: [1284, -96, -544, -644][s] });
+  const players = { 0: seat(0, 30, [kong(true), kong(false), kong(false), kong(false)], 7), 1: seat(1, 26, [pung(), pung(), kong(false)], 5),
+    2: seat(2, 24, [pung(), pung()], 3), 3: seat(3, 25, [kong(false), pung(), pung(), pung()], 6) };
+  const view = { mode: 'hk', v: 300, phase: 'claim', order: [0, 3, 2, 1], handNo: 4, prevailing: 0, dealer: 2, dice: [3, 5], turn: 3, needDraw: false,
+    wall: 6, dead: 12, players, window: { kind: 'discard', tile: players[3].discards.at(-1), from: 3 }, lastDiscard: { seat: 3, tile: players[3].discards.at(-1) },
+    last: null, length: 'east', limit: 10, minFaan: 1, claimSeconds: 8, over: false };
+  const info = { players: edges.map((e, s) => ({ id: 'p' + s, name: names[s], kind: s ? 'ai' : 'human', location: 'local', seat: s, connected: true, ready: true, color: ['#ffd23f', '#4fc3f7', '#ef5350', '#66bb6a'][s] })),
+    seatColors: {}, seatEdges: edges, seatPositions: kit.seatPositions(edges), frontEdge: front, rotation: rot, controlSeats: [], boardControl: true,
+    settings: {}, prefs: {}, timers: { claim: Date.now() + 6000 }, now: Date.now(), receivedAt: Date.now(), over: false, sound: false };
+  const ctx = { gameId: 'mahjong', assetUrl: (p) => '/games/mahjong/assets/' + p, act: async () => ({ ok: false }), skipTimer: async () => ({ ok: false }) };
+  const m = mount(host, ctx);
+  m.update(view, [], info);
+  window.__worst = () => { m.destroy(); host.remove(); real.style.display = ''; };
+}"""
+# Tiles and plates of the worst case that meet each other, the compass, the wall or a platform button.
+WORST_OVERLAPS = """() => { const root = document.querySelector('.mj-worst');
+  const box = (e) => e.getBoundingClientRect();
+  const meet = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  const tiles = [...root.querySelectorAll('.mjb-seat .mjb-slot > *')].map((e) => ({ e, r: box(e), what: e.className }));
+  const plates = [...root.querySelectorAll('.kit-plate')].map((e) => ({ e, r: box(e), what: 'plate ' + e.textContent.trim().slice(0, 12) }));
+  const badges = [...root.querySelectorAll('.mjb-badge')].map((e) => ({ e, r: box(e), what: 'badge' }));
+  const fixed = [...root.querySelectorAll('.mjb-compass, .mjb-stack:not([data-n="0"])')].map((e) => ({ e, r: box(e), what: e.className }));
+  const plat = [...document.querySelectorAll('#corners .corner, #lobby-button, #settings-button, #tools-button, #flip-button')].filter((e) => e.offsetParent).map((e) => ({ r: box(e), what: e.id || e.className }));
+  const out = []; const all = [...tiles, ...plates, ...badges];
+  for (let i = 0; i < all.length; i++) {
+    const a = all[i];
+    if (a.r.left < 0 || a.r.top < 0 || a.r.right > innerWidth || a.r.bottom > innerHeight) out.push(a.what + ' off the board');
+    for (const p of [...plat, ...fixed]) if (meet(a.r, p.r)) out.push(a.what + ' meets ' + p.what);
+    for (const b of all.slice(i + 1)) {
+      if ((a.what === 'badge' && b.what.startsWith('plate')) || (b.what === 'badge' && a.what.startsWith('plate'))) continue;
+      if (meet(a.r, b.r)) out.push(a.what + ' meets ' + b.what);
+    } }
+  return { problems: out.slice(0, 20), tiles: tiles.length }; }"""
+
+
+def worst_case(board, T):
+    """The busiest a seat can be (E-177), in all four facings: nothing meets anything, nor a platform button."""
+    for face, rot in (("east", -90), ("north", 180), ("west", 90), ("south", 0)):
+        board.click(f"#corners .corner[data-face={face}]")
+        wait(lambda: T.a("GET", "/state")["gameFacing"] == face, 5, f"the game to face {face}")
+        time.sleep(0.5)
+        board.evaluate(WORST, [rot, face])
+        time.sleep(0.8)
+        T.shot(board, f"board-worst-{face}")
+        r = board.evaluate(WORST_OVERLAPS)
+        board.evaluate("() => window.__worst()")
+        assert r["tiles"] > 150, r
+        assert not r["problems"], f"facing {face}: {r['problems']}"
+
+
+def themed_buttons(board):
+    """The seat plates and the Lobby button in the board's plaque (E-179)."""
+    for sel in (".mj-root .kit-plate", "#lobby-button"):
+        src = board.locator(sel).first.evaluate("(e) => getComputedStyle(e).borderImageSource")
+        assert "plaque.webp" in src, f"{sel}: {src}"
+    url = board.evaluate("() => getComputedStyle(document.body).getPropertyValue('--mj-plaque')")
+    path = re.search(r'url\("?([^")]+)', url).group(1)
+    assert board.evaluate("(u) => fetch(u).then((r) => r.ok)", path), f"the plaque picture {url}"
+
+
+def claim_time(board, T):
+    """The time to claim changes during the game in the board's gear (E-178): the gear shows the table's new time."""
+    gear_pick(board, "Time to claim a discard", "8 seconds")
+    time.sleep(0.6)
+    board.click("#settings-button")
+    row = board.locator(".overlay.settings .game-settings .row", has_text=re.compile(r"^\s*Time to claim"))
+    row.wait_for()
+    chosen = row.locator("select").evaluate("(s) => s.selectedOptions[0].textContent.trim()")
+    assert chosen == "8 seconds", chosen
+    board.click(".overlay.settings [data-close-overlay]")
+
+
+def hand_fits(d):
+    """The hand on the phone (E-177): large tiles, all on screen without scrolling; four to a row on a tall phone."""
+    r = d.evaluate("""() => { const t = [...document.querySelectorAll('.mjd-hand .mjd-tile')].map((e) => e.getBoundingClientRect());
+      return { w: Math.min(...t.map((x) => x.width)), bottom: Math.max(...t.map((x) => x.bottom)), rows: new Set(t.map((x) => Math.round(x.top))).size, n: t.length, h: innerHeight }; }""")
+    assert r["bottom"] <= r["h"], f"{d.label}: the hand goes below the screen: {r}"
+    return r
 
 
 DESIGNS = ["ivory", "jade", "lacquer", "clear"]
@@ -376,9 +528,18 @@ def four(browser):
             assert n in (13, 14), f"{d.label} shows {n} tiles"
             T.check(d, f"{d.label} at the start")
             T.shot(d, f"phone-start-{d.label}")
+        for d in decks:
+            r = hand_fits(d)
+            print(f"{d.label}'s hand: tiles {r['w']:.0f} px wide, {r['rows']} rows")
+        assert hand_fits(decks[0])["rows"] <= 4 and hand_fits(decks[0])["w"] >= 70, hand_fits(decks[0])
         facings(board, T)
+        themed_buttons(board)
+        worst_case(board, T)
+        claim_time(board, T)
+        gear_pick(board, "Time to claim a discard", "3 seconds")
         looks(board, T, decks, "board")
-        seen = {"claimShot": False, "pickShot": False, "slingShot": False, "claimPulled": False, "pulledDraws": 0, "reordered": False, "slung": 0,
+        themed_buttons(board)  # still, after the worst case's board came and went
+        seen = {"claimShot": False, "pickShot": False, "slingShot": False, "claimPulled": False, "pulledDraws": 0, "reordered": False, "reorderedOff": False, "slung": 0,
                 "claimed": 0, "passed": 0, "drew": 0, "discarded": 0, "won": False, "panel": False}
         end = time.time() + 600
         while time.time() < end:
@@ -414,6 +575,7 @@ def four(browser):
         assert seen["slung"] > 0, f"no tile was pushed off the phone: {seen}"
         assert seen["pulledDraws"] > 0, f"no tile was drawn by pulling on the board: {seen}"
         assert seen["reordered"], "the hand was never rearranged"
+        assert seen["reorderedOff"], "the hand was never rearranged while the others played"
         assert seen["panel"], "no result panel on the board"
         board.close()
         for d in decks:

@@ -12,7 +12,8 @@
 .mjd-open { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .mjd-meld { display: inline-flex; gap: 1px; }
 .mjd-bonus { display: inline-flex; gap: 2px; margin-left: auto; }
-.mjd-hand { display: grid; --tw: min(46px, calc((100vw - 56px) / 7)); grid-template-columns: repeat(7, var(--tw)); gap: 8px 3px; justify-content: center; padding: 8px 0 4px; }
+/* The hand (E-177): tiles as large as fit, four to a row on a tall phone; deck.js sets --tw and --cols. */
+.mjd-hand { display: grid; --tw: 46px; --cols: 7; grid-template-columns: repeat(var(--cols), var(--tw)); gap: 6px; justify-content: center; padding: 8px 0 4px; }
 .mjd-tile { position: relative; padding: 0; border: 0; background: none; min-height: 0; width: var(--tw, 46px); height: calc(var(--tw, 46px) * 4 / 3); border-radius: 6px; transition: transform .16s ease;
   box-shadow: 1px 2px 0 var(--mj-side, #b6a274), 1px 3px 5px rgba(0,0,0,.4); touch-action: none; cursor: grab; }
 .mjd-tile svg, .mjd-tile img { width: 100%; height: 100%; display: block; }
