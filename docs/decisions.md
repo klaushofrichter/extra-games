@@ -3883,6 +3883,34 @@ Records are history: an older record is not edited when a newer one changes it. 
     the jade felt, a fan of the flowers and seasons above a winning hand; no generated text.
   - *Weight in `games/`:* about 2.2 MB of pictures and sounds (tiles 700 KB, backgrounds 830 KB, sounds 169 KB,
     cover 95 KB); a test keeps it under 3 MB. The rules' pictures stay the crisp Clear drawings.
+- **E-175 · 2026-12-20 · Klaus** — **Nebula Express: the AI characters choose differently (habits).** Klaus watched an
+  8-player Eternity game of AI players with random characters: "quite synchronized", all eight building together and
+  recruiting together, even late; asked whether they really had different characters (they had, but the characters
+  share one evaluator and their weights moved the choice of order little), Klaus decided: "Make them differ".
+  *Implementation (Claude):*
+  - *Habits* (`ai/characters.ts`): in the opening (an eighth of the game, at least two rounds) a Build, Refit or Recruit
+    order's worth is multiplied by the character's habit while it is worth something: Tycoon builds ×1.2; Tour guide
+    builds ×1.8, recruits ×1.8, refits ×0.5; Toll baron refits ×1.1; Explorer refits ×1.15; Shuttle builds ×1.5, refits
+    ×0.6. Each character starts sending back the passengers it can no longer fly (E-129) at its own time: 6 rounds
+    before the end (Toll baron), 5 (Explorer), 4 (Tycoon, Tour guide, as before for all), 3 (Shuttle). Easy draws the
+    multipliers half-way back to none (E-122). No rule change; the AI still reads only its seat's view; same seed, same
+    game.
+  - *Synchronization* (`scripts/nebula-sync.ts`, new: 8 players, Eternity, random characters, 30 games): rounds 1–8 in
+    which all eight gave the same kind of order 44 % → 9 % at Normal (31 % → 1 % at Hard), all but one 62 % → 27 %,
+    average largest group 6.8 → 5.5 of 8; rounds 25–32 23 % → 10 % (Hard 21 % → 10 %), mostly the last round, when
+    everyone flies. Not done: a lasting bias per AI player (an AI player keeps nothing between decisions); eight AI
+    players of the same character still choose alike.
+  - *Balance* (E-157's Studies 1 and 2 again, same command lines and seeds, 88,460 games with no problem;
+    `docs/nebula-express-ai.md`): every character at every level on every table between 83 % and 123 % of par (E-157:
+    76–129 %), none below 70 %. At Normal the Tour guide is no longer the weakest (pooled 94–104 %, was 83–94 %), the
+    Shuttle is now the strongest (pooled 106–115 %); at Easy 90–113 %; at Hard 83–120 % (E-157: 84–129 %), the Shuttle
+    a little ahead, the Toll baron a little behind. Levels unchanged within the intervals: Normal beats Easy in 77–97 %
+    of games, Hard beats Easy in 87–98 %, Hard beats Normal in 60–67 % (the 4-player Donut Ring 59.6 % ±3.9, E-157
+    58.6 %).
+  - *Tried first:* build-first for the Explorer and the Toll baron, already the strongest at Normal; it widened the
+    spread (Tycoon and Shuttle 79–88 % of par on some tables), so the build-first habit went to the weaker characters.
+  - The rules for players say what the habits are and that the Shuttle is now the strongest at Normal. The infographic
+    (E-157) predates this; `docs/nebula-express-ai.md` says so. New version of Nebula Express.
 - **E-176 · 2026-12-20 · Klaus** — **Mahjong solo: tiles stack in the right order, and their sides are solid.** Klaus
   found a tile whose side lay over its right-hand neighbour (Turtle's right wing, a tile half a row lower) and saw
   that the tiles' sides were a shifted copy of the face, open at the top-right and bottom-left corners.

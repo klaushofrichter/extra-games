@@ -16,6 +16,12 @@ replayed exactly). It follows Copper Pipes' study (E-118). Nothing was retuned.
 
 ![The study at a glance: win rates as a percentage of an even share](nebula-express-ai-study.webp)
 
+**Since then (E-175, 20 Dec 2026): the characters' habits.** The characters now differ in *what they do first* and
+*when they clear their hand*, so a table of AI players no longer builds, refits and recruits in step. Studies 1 and 2
+were played again with the same command lines and seeds; [the results are below](#e-175-characters-choose-differently).
+The tables of Studies 1 to 4 and the infographic above are from before E-175.
+
+
 ## Method
 
 - **Tables.** The default settings unless said otherwise: standard length (14 rounds), events and modules on, toll 1¢,
@@ -333,6 +339,118 @@ shrinks (95–113 %), and the Toll baron drops (91–96 %, 75 % on the 8-player 
 Every game ran its 14 rounds (none ended by the last lane). Tolls are 15–28 % of the credits earned, inside E-122's
 10–30 % target, except the 2-player Twin Moons (9 %): two companies on 53 lanes seldom need each other's. Ties: 1–4 % of
 games.
+
+## E-175: characters choose differently
+
+Klaus watched an 8-player Eternity game (32 rounds) of AI players with random characters: they were "quite
+synchronized", all eight building together, all eight recruiting together, even late. Klaus: "Make them differ".
+
+**Why they agreed.** All characters share one evaluator (`ai/agent.ts`); a character's weights move an order's worth
+only a little. When one kind of order clearly leads, everyone takes it: in a long game a module is worth its rounds
+(`MODULE_WORTH`), so every company refitted in rounds 1 to 3; at 4 rounds before the end every company recruited to send
+back the passengers it could no longer fly (E-129); in the last round everyone flies. Random characters chose almost
+exactly as eight Tycoons.
+
+**The habits** (`ai/characters.ts`, `habits`), no rule change and nothing else retuned:
+
+- *In the opening* (an eighth of the game, at least two rounds: rounds 1–2 of a standard game, 1–4 of Eternity) a
+  Build, Refit or Recruit order's worth is multiplied by the character's habit while it is worth something:
+
+  | Character | Build | Refit | Recruit | Sends back hopeless passengers from |
+  | --- | --- | --- | --- | --- |
+  | Tycoon | ×1.2 | – | – | 4 rounds before the end (as before) |
+  | Tour guide | ×1.8 | ×0.5 | ×1.8 | 4 rounds |
+  | Toll baron | – | ×1.1 | – | 6 rounds |
+  | Explorer | – | ×1.15 | – | 5 rounds |
+  | Shuttle | ×1.5 | ×0.6 | – | 3 rounds |
+
+  The Tour guide builds and recruits before it refits, the Shuttle mostly builds first, the Toll baron and the
+  Explorer refit first. Easy draws the habits half-way back to none, as its other weights (E-122).
+- *Why these and not others.* Building before refitting wins lanes that others would claim: the first try gave the
+  build-first habit to the strongest characters (Explorer, Toll baron) and widened the spread at Normal (Tycoon and
+  Shuttle 79–88 % of par on some tables); giving it to the weaker ones (Tour guide, Shuttle) and refit-first to the
+  stronger ones narrowed it. Smaller habits than these don't change a long game's opening, where a refit's worth is two
+  to three times a lane's.
+- *Not done:* a lasting bias per AI player drawn from its random stream: an AI player keeps nothing between decisions
+  (`ai()` gets the view and a fresh `ctx.random`), so it would need state or a seed from the view. Eight AI players of
+  the *same* character still choose alike (below).
+
+**Synchronization** (`node scripts/nebula-sync.ts`: 8 players, Eternity, random characters, 30 games; the share of
+rounds in which all companies, or all but one, gave the same kind of order, and the average largest group of 8):
+
+| Rounds | Normal before | Normal after | Hard before | Hard after |
+| --- | --- | --- | --- | --- |
+| 1–8 | 44 % · 62 % · 6.8 | 9 % · 27 % · 5.5 | 31 % · 55 % · 6.3 | 1 % · 9 % · 4.8 |
+| 9–16 | 1 % · 2 % · 4.3 | 0 % · 3 % · 4.0 | 0 % · 1 % · 4.1 | 0 % · 0 % · 4.1 |
+| 17–24 | 0 % · 2 % · 4.1 | 0 % · 0 % · 3.9 | 0 % · 0 % · 3.8 | 0 % · 0 % · 3.8 |
+| 25–32 | 23 % · 41 % · 6.0 | 10 % · 25 % · 5.4 | 21 % · 36 % · 5.8 | 10 % · 28 % · 5.5 |
+| 1–32 | 17 % · 27 % · 5.3 | 5 % · 14 % · 4.7 | 13 % · 23 % · 5.0 | 3 % · 9 % · 4.5 |
+
+Most of what is left in rounds 25–32 is the last round, in which everyone with a ready passenger flies (19 of the 30
+games at Normal), as it should. Eight Tycoons (`--character tycoon`, 20 games) choose as before: 41 % of rounds 1–8 and
+22 % of rounds 25–32 all alike.
+
+**Balance: same level, different characters** (Study 1 again, Easy and Normal: 67,200 games, the same tables and
+seeds as E-157; Hard: 9,860 games; 77,060 in all, no problem in any). % of par, Tycoon / Tour guide / Toll baron /
+Explorer / Shuttle:
+
+| Map | Players | Easy | Normal | Hard |
+| --- | --- | --- | --- | --- |
+| Pocket Cluster | 2 | 98 / 98 / 104 / 102 / 98 | 101 / 104 / 90 / 93 / 111 | 107 / 95 / 86 / 97 / 115 |
+| Twin Moons | 2 | 100 / 96 / 101 / 98 / 106 | 96 / 95 / 101 / 103 / 105 | 99 / 98 / 93 / 101 / 109 |
+| Pocket Cluster | 4 | 100 / 100 / 100 / 95 / 105 | 96 / 92 / 92 / 96 / 123 | 102 / 96 / 96 / 89 / 118 |
+| Twin Moons | 4 | 98 / 100 / 98 / 101 / 103 | 95 / 92 / 102 / 97 / 113 | 110 / 92 / 91 / 100 / 106 |
+| Donut Ring | 4 | 98 / 97 / 108 / 103 / 94 | 103 / 97 / 95 / 104 / 101 | 93 / 87 / 100 / 114 / 105 |
+| Nebula Heart | 4 | 94 / 102 / 93 / 105 / 106 | 97 / 94 / 106 / 90 / 113 | 102 / 93 / 98 / 94 / 112 |
+| Donut Ring | 6 | 97 / 100 / 102 / 102 / 99 | 102 / 96 / 96 / 96 / 109 | 95 / 98 / 97 / 115 / 94 |
+| Nebula Heart | 6 | 106 / 97 / 103 / 90 / 104 | 84 / 86 / 108 / 109 / 113 | 105 / 94 / 87 / 106 / 108 |
+| Pinwheel Spiral | 6 | 98 / 97 / 103 / 99 / 103 | 94 / 102 / 93 / 91 / 120 | 100 / 85 / 112 / 83 / 120 |
+| Star Wheel | 6 | 93 / 93 / 113 / 111 / 90 | 93 / 100 / 105 / 85 / 117 | 103 / 101 / 94 / 112 / 89 |
+| Pinwheel Spiral | 8 | 102 / 99 / 101 / 100 / 99 | 100 / 105 / 91 / 93 / 111 | 104 / 89 / 92 / 108 / 107 |
+| Star Wheel | 8 | 95 / 91 / 111 / 101 / 102 | 100 / 103 / 92 / 105 / 101 | 106 / 100 / 91 / 94 / 110 |
+
+Pooled over the maps of each size (% of par, 95 % interval; E-157's table is in Study 1 above):
+
+| Players | Level | Tycoon | Tour guide | Toll baron | Explorer | Shuttle |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 | Easy | 99 % (96–102) | 97 % (94–100) | 102 % (100–105) | 100 % (97–103) | 102 % (99–105) |
+| 2 | Normal | 99 % (96–101) | 99 % (97–102) | *96 % (93–99)* | 98 % (95–101) | **108 % (105–111)** |
+| 2 | Hard | 103 % (97–109) | 96 % (90–102) | *90 % (84–95)* | 99 % (94–105) | **112 % (106–118)** |
+| 4 | Easy | 98 % (94–101) | 100 % (96–103) | 100 % (96–103) | 101 % (98–105) | 102 % (99–106) |
+| 4 | Normal | 98 % (94–101) | *94 % (91–97)* | 99 % (95–102) | 97 % (93–100) | **113 % (109–116)** |
+| 4 | Hard | 102 % (96–108) | *92 % (86–98)* | 96 % (91–102) | 99 % (94–105) | **110 % (105–116)** |
+| 6 | Easy | 99 % (94–103) | 97 % (92–101) | 105 % (100–110) | 101 % (96–106) | 99 % (94–104) |
+| 6 | Normal | *94 % (89–98)* | 96 % (92–101) | 100 % (96–105) | 95 % (91–100) | **115 % (110–120)** |
+| 6 | Hard | 101 % (91–111) | 95 % (86–105) | 97 % (88–107) | 105 % (96–115) | 103 % (93–113) |
+| 8 | Easy | 98 % (90–107) | 95 % (87–103) | 106 % (97–114) | 100 % (92–109) | 101 % (93–109) |
+| 8 | Normal | 100 % (92–109) | 104 % (96–113) | 92 % (84–100) | 99 % (91–107) | 106 % (98–115) |
+| 8 | Hard | 105 % (91–120) | 95 % (82–109) | 91 % (79–106) | 101 % (87–116) | 108 % (95–124) |
+
+At Easy every value lies within 90–113 % of par (E-157: 88–114 %). At Normal the spread is narrower at the bottom:
+84–123 % (E-157: 76–127 %); the Tour guide is no longer the weakest (pooled 94–104 %, E-157 83–94 %), the Explorer and
+the Toll baron no longer lead (pooled 92–100 %), and the **Shuttle** is now the strongest (pooled 106–115 %; 123 % on the
+4-player Pocket Cluster). At Hard 83–120 % (E-157: 84–129 %): the Shuttle leads a little (pooled 103–112 %), the Toll baron trails a little (90–97 %). No character is below 70 % of par anywhere.
+
+**Balance: levels against each other** (Study 2 again, 11,400 games, the same seeds as E-157; the higher half's share
+of the games won, over the five characters, ± half the 95 % interval; E-157 in brackets):
+
+| Map | Players | Normal v Easy | Hard v Normal | Hard v Easy |
+| --- | --- | --- | --- | --- |
+| Pocket Cluster | 2 | **88.9 ±2.5** (88.2) | **67.0 ±3.8** (67.9) | **93.5 ±2.0** (93.7) |
+| Twin Moons | 2 | **77.3 ±3.3** (78.3) | **65.8 ±3.8** (65.0) | **86.8 ±2.7** (86.5) |
+| Donut Ring | 4 | **92.9 ±2.1** (92.5) | **59.6 ±3.9** (58.6) | **94.5 ±1.8** (95.9) |
+| Nebula Heart | 4 | **85.4 ±2.8** (85.4) | **62.3 ±3.9** (64.1) | **93.7 ±2.0** (92.2) |
+| Pinwheel Spiral | 8 | **97.4 ±1.2** (96.4) | **66.0 ±3.5** (67.0) | **96.3 ±1.4** (98.4) |
+| Star Wheel | 8 | **96.4 ±1.4** (96.3) | **61.2 ±3.6** (61.0) | **97.6 ±1.2** (97.2) |
+
+The levels stand as they did: Normal beats Easy in 77–97 % of games, Hard beats Easy in 87–98 %, Hard beats Normal in
+60–67 %.
+
+Reproduce: the command lines of Studies 1 and 2 above (`--out` to a new folder), and
+
+```sh
+node scripts/nebula-sync.ts --games 30 [--level hard] [--character tycoon]
+```
 
 ## How the AI was tuned (E-122 to E-132)
 
