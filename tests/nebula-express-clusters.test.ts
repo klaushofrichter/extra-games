@@ -90,7 +90,7 @@ describe("the passengers' home stars (E-195)", () => {
     expect(shared.homeText(m, kai)).toBe(at.length ? `Home: ${at.map((i) => m.stars[i].n).join(", ")}` : "A wanderer");
     const scrimpy = SPECIES.findIndex((s) => s.id === "scrimpy"); // a Penny-pincher: never a home
     expect(shared.homeText(m, scrimpy)).toBe("A wanderer");
-    for (const [i, s] of m.stars.entries()) if (s.h) expect(shared.homeLore(m, i)).toMatch(new RegExp(SPECIES.find((x) => x.id === s.h)!.name.replace(/[.]/g, "\\.")));
+    for (const [i, s] of m.stars.entries()) if (s.h) expect(shared.homeLore(m, i)).toContain(SPECIES.find((x) => x.id === s.h)!.name);
   });
 });
 
