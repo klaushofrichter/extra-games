@@ -214,6 +214,32 @@ describe("the claim window (E-163, E-165)", () => {
     expect(refusal(onClaim(s, 3, "claim", { type: "win" }, f.ctx))).toMatch(/doesn't complete/);
   });
 
+  it("pulled on the board (E-170): one claim is answered at once; with several the phone asks which", () => {
+    const f = fake();
+    let s = discard5b(f);
+    s = ok(onClaim(s, 2, "claim", {}, f.ctx)).state; // Cleo can only pung
+    expect(s.window!.answers[2]).toEqual({ type: "pung" });
+    // Dev, next, can chow 345b or 567b: asked on the phone, no answer yet.
+    const t = table({
+      hands: { 0: "1234z 1234z 66z 77z 9d 5b", 3: "34b 67b 789c 1z 3z 22d 45d", 2: "123d 789d 123c 444c 7z", 1: "123c 456c 789c 111d 9z" },
+      turn: 0,
+    });
+    let w = ok(onDiscard(t, 0, { tile: t.players[0]!.hand.at(-1) }, f.ctx)).state;
+    w = ok(onClaim(w, 3, "claim", { v: w.v }, f.ctx)).state;
+    expect(w.window!.answers[3]).toBeNull();
+    const me = (seatHk(w, 3) as { me: { claim: { pulled: boolean } } }).me;
+    expect(me.claim.pulled).toBe(true);
+    expect(JSON.stringify(publicHk(w))).not.toMatch(/pulled/);
+    expect((seatHk(w, 2) as { me: { claim: unknown } }).me.claim).toBeNull();
+    // Pulled again: refused, nothing changed; then answered on the phone.
+    const again = onClaim(w, 3, "claim", {}, f.ctx);
+    expect(refusal(again)).toMatch(/phone/);
+    w = ok(onClaim(w, 3, "claim", { type: "chow", run: K("5b") }, f.ctx)).state;
+    expect(w.window!.answers[3]).toEqual({ type: "chow", run: K("5b") });
+    // Nothing to claim: refused as before.
+    expect(refusal(onClaim(w, 2, "claim", {}, f.ctx))).toMatch(/can't claim/);
+  });
+
   it("two Mahjong claims: the player nearest after the discarder wins (the head bump)", () => {
     const f = fake();
     // Ann (0) discards 5b; Cleo (2) and Ben (1) both wait on it; Cleo comes first after Ann (0 → 3 → 2 → 1).
@@ -327,9 +353,9 @@ describe("winning and paying", () => {
   it("a self-drawn win: everyone pays twice the hand's points", () => {
     const f = fake();
     const s = ok(onDraw(selfWin(), 0, {}, f.ctx)).state;
-    expect(seatHk(s, 0).me!.win!.faan).toBe(2);
+    expect(seatHk(s, 0).me!.win!.faan).toBe(3); // with Concealed hand, also self-drawn (E-167)
     const r = ok(onWin(s, 0, {}, f.ctx));
-    const pts = 2 ** 2;
+    const pts = 2 ** 3;
     expect(r.state.last!.changes).toEqual({ 0: 6 * pts, 1: -2 * pts, 2: -2 * pts, 3: -2 * pts });
     expect(Object.values(r.state.players).reduce((a, p) => a + p.score, 0)).toBe(0);
     expect(r.state.phase).toBe("handOver");
@@ -359,13 +385,13 @@ describe("winning and paying", () => {
     s = table({ hands: { 0: "456c 789d 234b 5z 9b" }, melds: { 0: [{ type: "chow", kinds: "123c" }] }, turn: 0, needDraw: true, front: ["5z"] });
     s.players[0]!.hand = s.players[0]!.hand.filter((t) => kindOf(t) !== K("9b"));
     s.players[0]!.bonus = [];
-    // Hand: 456c 789d 234b 5z + draw 5z = complete, Self-drawn 1 faan, bonus "no flowers" 1.
+    // Hand: 456c 789d 234b 5z + draw 5z = complete: Self-drawn 1 and All chows 1 (any pair, E-167), bonus "no flowers" 1.
     const d = ok(onDraw(s, 0, {}, f.ctx)).state;
     expect(seatHk(d, 0).me!.win).not.toBeNull();
     const strict = structuredClone(d);
     strict.settings.minFaan = 3;
     expect(seatHk(strict, 0).me!.win).toBeNull();
-    expect(refusal(onWin(strict, 0, {}, f.ctx))).toMatch(/1 faan; 3 are needed/);
+    expect(refusal(onWin(strict, 0, {}, f.ctx))).toMatch(/2 faan; 3 are needed/);
   });
 
   it("refuses Mahjong with an incomplete hand", () => {

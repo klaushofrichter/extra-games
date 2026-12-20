@@ -1,30 +1,64 @@
-// Mahjong's board (E-163, E-166): one game, two modes by the number of players. Alone: Mahjong solitaire, played on the
-// board (assets/board-solo.js). Four players: the table of the Hong Kong game (assets/board-hk.js). This module picks
-// the one the view is for and passes everything on.
+// Mahjong's board (E-163, E-166, E-170): one game, two modes by the number of players. Alone: Mahjong solitaire,
+// played on the board (assets/board-solo.js). Four players: the table of the Hong Kong game (assets/board-hk.js). This
+// module picks the one the view is for and passes everything on; it keeps the table's looks (the tile design and the
+// background, assets/looks.js) for both, and offers them in the board's gear.
 import { useStyles } from "/shared/board-kit.js";
 import { soloBoard } from "/games/mahjong/assets/board-solo.js";
 import { hkBoard } from "/games/mahjong/assets/board-hk.js";
+import { backgroundCss, BACKGROUNDS, DESIGNS, watchLooks } from "/games/mahjong/assets/looks.js";
+import { setTileDesign } from "/games/mahjong/assets/tiles.js";
+import { loadSounds } from "/games/mahjong/assets/sounds.js";
 
 export function mount(root, ctx) {
   useStyles("/games/mahjong/board.css");
   const box = document.createElement("div");
   box.className = "mj-root";
   root.appendChild(box);
-  let mode = null, inner = null;
+  if (ctx.assetUrl) loadSounds(ctx.assetUrl);
+  let mode = null, inner = null, view = null, events = [], info = null;
+  const looks = watchLooks(ctx, ({ design, background }) => {
+    setTileDesign(design);
+    box.dataset.design = design;
+    box.dataset.background = background;
+    box.style.background = backgroundCss(background);
+    if (inner && view) inner.redraw();
+  });
   return {
-    update(view, events, info) {
-      if (!view) return;
-      if (view.mode !== mode) {
+    update(v, ev, i) {
+      if (!v) return;
+      view = v;
+      info = i;
+      events = ev;
+      looks.info(i);
+      if (v.mode !== mode) {
         inner?.destroy();
-        mode = view.mode;
+        mode = v.mode;
         box.dataset.mode = mode;
         inner = mode === "solo" ? soloBoard(box, ctx) : hkBoard(box, ctx);
       }
-      inner.update(view, events, info);
+      inner.update(v, events, i);
     },
     whenIdle: () => inner?.whenIdle() ?? Promise.resolve(),
-    settings: (a) => inner?.settings(a) ?? [],
+    gesture: (seat, data) => inner?.gesture?.(seat, data),
+    settings(a) {
+      const now = looks.current();
+      const items = [];
+      if (DESIGNS.length > 1)
+        items.push({
+          type: "choice", label: "Tiles", value: now.design, hint: "The tiles' design, on the board and the phones. Kept for the next games.",
+          options: DESIGNS.map((d) => ({ value: d.id, label: d.name, hint: d.text })),
+          onChange: (id) => looks.choose("design", id, a?.setPrefs),
+        });
+      if (BACKGROUNDS.length > 1)
+        items.push({
+          type: "choice", label: "Background", value: now.background, hint: "The table under the tiles. Kept for the next games.",
+          options: BACKGROUNDS.map((b) => ({ value: b.id, label: b.name, hint: b.text })),
+          onChange: (id) => looks.choose("background", id, a?.setPrefs),
+        });
+      return [...items, ...(inner?.settings(a) ?? [])];
+    },
     destroy() {
+      looks.destroy();
       inner?.destroy();
       box.remove();
     },

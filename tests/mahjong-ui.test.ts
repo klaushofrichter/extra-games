@@ -9,6 +9,12 @@ import { describe, expect, it } from "vitest";
 import { faceBody, kindName, tileSvg } from "../games/mahjong/assets/tiles.js";
 // @ts-ignore
 import { GLYPHS } from "../games/mahjong/assets/glyphs.js";
+// @ts-ignore
+import { BACKGROUNDS, backgroundCss, DEFAULT_BACKGROUND, DEFAULT_DESIGN, DESIGNS } from "../games/mahjong/assets/looks.js";
+// @ts-ignore
+import { setTileDesign, tileDesign } from "../games/mahjong/assets/tiles.js";
+import { existsSync, readdirSync } from "node:fs";
+import { LAYOUT_IDS, LAYOUTS } from "../games/mahjong/engine/solo.ts";
 import { kindName as engineKindName } from "../games/mahjong/engine/tiles.ts";
 import { ROOT } from "./harness.ts";
 
@@ -40,10 +46,79 @@ describe("the tiles (Clear design)", () => {
 });
 
 describe("the screens", () => {
+  it("every browser module parses", () => {
+    for (const f of ["board.js", "deck.js", ...readdirSync(join(dir, "assets")).filter((x) => x.endsWith(".js")).map((x) => `assets/${x}`)])
+      execFileSync("node", ["--check", join(dir, f)]);
+  });
+
+
   it("load their modules from the game's own folder and the platform's shared kit only", () => {
-    for (const f of ["board.js", "deck.js", "assets/board-solo.js", "assets/board-hk.js", "assets/tiles.js"]) {
+    for (const f of ["board.js", "deck.js", "assets/board-solo.js", "assets/board-hk.js", "assets/tiles.js", "assets/looks.js", "assets/sounds.js"]) {
       const src = readFileSync(join(dir, f), "utf8");
       for (const m of src.matchAll(/from\s+"([^"]+)"/g)) expect(m[1], `${f}: ${m[1]}`).toMatch(/^(\/shared\/|\/games\/mahjong\/|\.\/)/);
     }
+  });
+});
+
+describe("the looks: tile designs and backgrounds (E-170)", () => {
+  it("every design and background has an id, a name and words; the defaults exist", () => {
+    for (const list of [DESIGNS, BACKGROUNDS]) {
+      expect(new Set(list.map((x: { id: string }) => x.id)).size).toBe(list.length);
+      for (const x of list) expect(x.name && x.text, x.id).toBeTruthy();
+    }
+    expect(DESIGNS.some((d: { id: string }) => d.id === DEFAULT_DESIGN)).toBe(true);
+    expect(BACKGROUNDS.some((b: { id: string }) => b.id === DEFAULT_BACKGROUND)).toBe(true);
+  });
+
+  it("a design made of pictures has one for every kind and a back; a background's picture exists", () => {
+    for (const d of DESIGNS.filter((x: { images?: boolean }) => x.images))
+      for (const f of [...Array.from({ length: 42 }, (_, k) => `${k}.webp`), "back.webp"]) expect(existsSync(join(dir, "assets", "tiles", d.id, f)), `${d.id}/${f}`).toBe(true);
+    for (const b of BACKGROUNDS) {
+      if (b.image) expect(existsSync(join(dir, "assets", "bg", b.image)), b.image).toBe(true);
+      expect(backgroundCss(b.id)).toContain(b.css);
+    }
+  });
+
+  it("the tiles follow the design chosen; an unknown one shows Clear", () => {
+    for (const d of DESIGNS) {
+      setTileDesign(d.id);
+      expect(tileDesign()).toBe(d.id);
+      expect(tileSvg(5, 46, 61)).toMatch(d.images ? new RegExp(`tiles/${d.id}/1\\.webp`) : /<svg/);
+    }
+    setTileDesign("nonsense");
+    expect(tileDesign()).toBe("clear");
+  });
+});
+
+describe("the sounds (E-170)", () => {
+  const src = readFileSync(join(dir, "assets", "sounds.js"), "utf8");
+  const cues = [...src.match(/export const GAINS = \{([\s\S]*?)\};/)![1]!.matchAll(/^\s+(\w+):/gm)].map((m) => m[1]!);
+  const standIns = [...src.match(/const STAND_IN = \{([\s\S]*?)\n\};/)![1]!.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]!);
+  const files = JSON.parse(src.match(/export const FILES = new Set\((\[[^\]]*\])\)/)![1]!.replace(/'/g, '"')) as string[];
+
+  it("every cue of the plan has a stand-in made with Web Audio", () => {
+    expect(cues.sort()).toEqual(["blocked", "draw", "drawgame", "flower", "hint", "kong", "match", "meld", "select", "setdown", "solved", "tick", "undo", "wash", "win"]);
+    expect(standIns.sort()).toEqual(cues);
+  });
+
+  it("the recordings listed are there, and only those", () => {
+    const there = existsSync(join(dir, "assets", "sounds")) ? readdirSync(join(dir, "assets", "sounds")).filter((f) => f.endsWith(".mp3")).map((f) => f.slice(0, -4)) : [];
+    expect(there.sort()).toEqual([...files].sort());
+    expect(files).not.toContain("tick");
+  });
+});
+
+describe("the solo layouts' pictures (E-170)", () => {
+  it("every layout is a setting's value with its picture, and the phone offers it", () => {
+    const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+    const layout = manifest.settings.find((x: { key: string }) => x.key === "layout");
+    expect([...layout.values].sort()).toEqual([...LAYOUT_IDS].sort());
+    for (const id of LAYOUT_IDS) {
+      expect(layout.labels[id]).toBe(LAYOUTS[id]!.name);
+      expect(existsSync(join(dir, layout.pictures[id].image)), id).toBe(true);
+      expect(layout.pictures[id].detail).toContain(`${LAYOUTS[id]!.pos.length} tiles`);
+    }
+    const deck = readFileSync(join(dir, "deck.js"), "utf8");
+    for (const id of LAYOUT_IDS) expect(deck).toContain(`${id}: "${LAYOUTS[id]!.name}"`);
   });
 });

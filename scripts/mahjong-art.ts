@@ -1,6 +1,7 @@
 // Mahjong's pictures for the rules for players (E-166), drawn from the game's own tiles (games/mahjong/assets/tiles.js):
-// the tile set, a winning hand, and the solo layouts' plans. `--check` fails when the files are not what this script
-// writes (tests/mahjong-ui.test.ts runs it).
+// the tile set, a winning hand, and the solo layouts' plans; and the layouts' pictures for the settings' picture choice
+// (assets/layouts/, E-170). `--check` fails when the files are not what this script writes (tests/mahjong-ui.test.ts
+// runs it).
 //
 //   node scripts/mahjong-art.ts [--check]
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -9,7 +10,7 @@ import { LAYOUT_IDS, LAYOUTS } from "../games/mahjong/engine/solo.ts";
 // @ts-ignore: a plain browser module of the game, with no types
 import { faceBody } from "../games/mahjong/assets/tiles.js";
 
-const OUT = join(import.meta.dirname, "..", "games", "mahjong", "assets", "rules");
+const ASSETS = join(import.meta.dirname, "..", "games", "mahjong", "assets");
 const FONT = `font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif"`;
 
 function tile(k: number, x: number, y: number, w = 40) {
@@ -65,18 +66,41 @@ function layoutPlan(id: string) {
   return svg(w, h, body);
 }
 
+/**
+ * A layout's picture for the settings (D-373): its tiles seen from above, layers lifted up and to the left with a side
+ * face, higher layers lighter, on the jade table; no text (the card shows the name).
+ */
+function layoutPicture(id: string) {
+  const pos = LAYOUTS[id]!.pos;
+  const W = 320, H = 200;
+  const maxX = Math.max(...pos.map((p) => p[0])) + 2, maxY = Math.max(...pos.map((p) => p[1])) + 2, maxZ = Math.max(...pos.map((p) => p[2]));
+  const u = Math.min((W - 40) / maxX, (H - 36) / (maxY * 1.333));
+  const tw = 2 * u, th = 2 * u * 1.333, dz = Math.max(1.5, u * 0.35);
+  const ox = (W - maxX * u) / 2 + (maxZ * dz) / 2, oy = (H - maxY * u * 1.333) / 2 + (maxZ * dz) / 2;
+  const faces = ["#e9dcb8", "#f1e7cb", "#f7f0dc", "#fbf7ea", "#ffffff"];
+  const tiles = [...pos].sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]);
+  let body = `<rect width="${W}" height="${H}" rx="16" fill="#1f5d43"/><rect x="4" y="4" width="${W - 8}" height="${H - 8}" rx="13" fill="none" stroke="#e8c66a" stroke-opacity=".45" stroke-width="2"/>`;
+  for (const [x, y, z] of tiles) {
+    const px = ox + x * u - z * dz, py = oy + y * u * 1.333 - z * dz;
+    body += `<rect x="${(px + dz * 0.8).toFixed(1)}" y="${(py + dz * 0.8).toFixed(1)}" width="${(tw - 1).toFixed(1)}" height="${(th - 1).toFixed(1)}" rx="${(u * 0.3).toFixed(1)}" fill="#a8925f"/>`;
+    body += `<rect x="${px.toFixed(1)}" y="${py.toFixed(1)}" width="${(tw - 1).toFixed(1)}" height="${(th - 1).toFixed(1)}" rx="${(u * 0.3).toFixed(1)}" fill="${faces[Math.min(z, 4)]}" stroke="#7a6a44" stroke-width=".6"/>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${body}</svg>\n`;
+}
+
 export function files(): Record<string, string> {
-  const out: Record<string, string> = { "tiles.svg": tileSet(), "winning-hand.svg": winningHand() };
-  for (const id of LAYOUT_IDS) out[`layout-${id}.svg`] = layoutPlan(id);
+  const out: Record<string, string> = { "rules/tiles.svg": tileSet(), "rules/winning-hand.svg": winningHand() };
+  for (const id of LAYOUT_IDS) out[`rules/layout-${id}.svg`] = layoutPlan(id);
+  for (const id of LAYOUT_IDS) out[`layouts/${id}.svg`] = layoutPicture(id);
   return out;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const check = process.argv.includes("--check");
-  mkdirSync(OUT, { recursive: true });
+  for (const d of ["rules", "layouts"]) mkdirSync(join(ASSETS, d), { recursive: true });
   let stale = 0;
   for (const [name, text] of Object.entries(files())) {
-    const path = join(OUT, name);
+    const path = join(ASSETS, name);
     if (check) {
       let now = "";
       try {

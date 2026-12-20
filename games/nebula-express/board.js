@@ -284,8 +284,12 @@ export function mount(root, ctx) {
     if (panelHTML.get(inner) === html || inner.innerHTML === html) return;
     // The round log keeps where it was scrolled to (E-135).
     const top = inner.querySelector(".ne-log")?.scrollTop ?? 0;
+    const listTop = inner.querySelector(".ne-standings")?.scrollTop ?? 0;
     inner.innerHTML = html;
     panelHTML.set(inner, html);
+    // The standings scroll like the round log (Klaus, E-169), and keep where they were scrolled to.
+    const list = inner.querySelector(".ne-standings");
+    if (list) (list.scrollTop = listTop), touchScroll(list);
     const log = inner.querySelector(".ne-log");
     if (!log) return;
     log.scrollTop = top;
@@ -337,14 +341,33 @@ export function mount(root, ctx) {
     // A tap on the title switches the box to the standings and back (Klaus, E-161): the four leading companies by
     // Smiles, each with the Smiles it would have if the game ended now (the final score from credits, passengers left
     // and clusters served).
+    // Once there is a winner the box shows the standings for good: the passengers are no longer needed (Klaus, E-169).
     if (isFinished(view) !== endStandings) (endStandings = isFinished(view)), (showStandings = endStandings);
-    const ranked = [...view.companies].sort((p, q) => q.smiles - p.smiles || q.outlook - p.outlook || view.order.indexOf(p.seat) - view.order.indexOf(q.seat)).slice(0, 4);
-    const standings = `<ol class="ne-standings">${ranked.map((c) => `<li style="--c:${color(c.seat)}"><b>${esc(nameOf(c.seat))}</b><span class="ne-now"><i class="ne-smile"></i> ${c.smiles}</span><span class="ne-then">${isFinished(view) ? "final" : `${c.outlook} at the end`}</span></li>`).join("")}</ol>`;
-    const title = `<h2 class="ne-porttitle" data-standings role="button">${showStandings ? "Standings" : "Spaceport"}</h2>`;
-    const deck = `<p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span><span>Coverage ${coverage}%</span></p>`, gauge = gaugeHTML();
+    const gauge = gaugeHTML();
+    // Every company (Klaus, E-169); the list scrolls with one finger in the panel's own direction.
+    const ranked = [...view.companies].sort((p, q) => q.smiles - p.smiles || q.outlook - p.outlook || view.order.indexOf(p.seat) - view.order.indexOf(q.seat));
+    // Equal Smiles share a rank, and the next rank skips the shared places: 1, 1, 3 (Klaus, E-168).
+    // How the end figure is made (Klaus, E-169): what the final score adds to the Smiles.
+    const signed = (n) => (n < 0 ? `−${-n}` : `+${n}`);
+    const partsText = (c) => {
+      const p = c.parts;
+      // Two short lines, so nothing breaks in the middle of a part.
+      const adds = `${signed(p.credits)} from ¢, ${signed(p.grand)} clusters`;
+      return isFinished(view)
+        ? `${c.smiles - p.credits - p.grand + p.penalty} in flight, −${p.penalty} left<br>${adds}`
+        : `${adds}<br>−${p.penalty} left = ${c.outlook} at the end`;
+    };
+    const rankOf = (c) => 1 + view.companies.filter((o) => o.smiles > c.smiles).length;
+    const standings = `<ol class="ne-standings">${ranked.map((c) => `<li style="--c:${color(c.seat)}" data-rank="${rankOf(c)}"><b>${esc(nameOf(c.seat))}</b><span class="ne-now"><i class="ne-smile"></i> ${c.smiles}</span><span class="ne-then">${partsText(c)}</span></li>`).join("")}</ol>`;
+    // The numbers under the title while the standings show, facing north or south (Klaus, E-169): more room for the list.
+    const top = showStandings && !wide && !gauge;
+    const title = endStandings ? `<h2 class="ne-porttitle">Standings</h2>` : `<h2 class="ne-porttitle" data-standings role="button">${showStandings ? "Standings" : "Spaceport"}</h2>`;
+    const deck = `<p class="ne-deck"><span>${view.deck} passengers</span><span>${view.lanesLeft} free lanes</span><span>Coverage ${coverage}%</span></p>`;
     // With a timer, the gauge and the numbers lead the passengers, in line with them (Klaus, E-141).
     panelBox($(".ne-right"), wide, gauge
       ? `${title}<div class="ne-cards"><div class="ne-timertile">${gauge}${deck}</div>${showStandings ? standings : cards}</div>`
+      : top
+      ? `${title}<div class="ne-deckrow ne-decktop">${deck}</div><div class="ne-cards">${standings}</div>`
       : `${title}<div class="ne-cards">${showStandings ? standings : cards}</div><div class="ne-deckrow">${deck}</div>`);
     tickGauge();
   }
@@ -460,9 +483,10 @@ export function mount(root, ctx) {
     const m = MAPS[view.map];
     // While the board still shows the last round, its lines wait until it has been shown.
     const showing = running || queue.length > 0;
-    const logs = (showing ? [view.prev] : [view.last, view.prev]).filter(Boolean);
+    // The last five rounds (Klaus, E-169); the log scrolls.
+    const logs = (showing ? [view.prev, ...(view.older ?? [])] : [view.last, view.prev, ...(view.older ?? [])]).filter(Boolean);
     const out = [];
-    for (const lg of logs.slice(0, 2)) {
+    for (const lg of logs.slice(0, 5)) {
       const face = (t) => {
         const pic = want(`alien-${SPECIES_ID[t.species]}.webp`);
         return pic ? `<img class="ne-logface" src="${pic}" alt="" data-trip="${t.from},${t.to},${t.species}">` : "";

@@ -76,6 +76,9 @@ export interface Window {
   opened: number;
   options: Record<string, Opt[]>;
   answers: Record<string, Answer | null>;
+  /** Seats that pulled the tile toward their box on the board with more than one claim to choose (E-170): their
+   *  phone asks which. */
+  pulled?: Record<string, boolean>;
 }
 
 export interface HandResult {
@@ -118,7 +121,8 @@ export interface HkState {
   needDraw: boolean;
   /** The tile the player whose turn it is has just drawn (a self-drawn win is possible). */
   drawn: number | null;
-  replacement: "kong" | null;
+  /** The tile just drawn replaced a kong or a flower (Wikipedia's "Win by Kong" counts both, E-167). */
+  replacement: "kong" | "flower" | null;
   discards: number;
   claimed: boolean;
   window: Window | null;
@@ -255,8 +259,8 @@ function drawTile(s: HkState, events: Ev[], ctx: Ctx, dead: boolean): boolean {
         win(s, p.seat, null, null, events, ctx, { selfDrawn: true });
         return false;
       }
-      // After a flower the replacement is self-drawn only (not a kong's replacement).
-      if (!dead) s.replacement = null;
+      // A flower's replacement counts as a replacement tile, like a kong's (E-167).
+      s.replacement = "flower";
       continue;
     }
     p.hand.push(t);
@@ -296,7 +300,7 @@ export function selfWin(s: HkState, seat: number): Score | null {
     winContext(s, seat, handKinds(p), winKind, {
       selfDrawn: true,
       lastTile: s.wall.length === 0,
-      kongReplacement: s.replacement === "kong",
+      kongReplacement: s.replacement !== null,
       heavenly: dealerFirst,
     }),
     s.settings.limit,
@@ -323,7 +327,7 @@ function claimOptions(s: HkState, seat: number, tile: number, from: number, kind
   const out: Opt[] = [];
   const kinds = [...handKinds(p), k];
   const earthly = kind === "discard" && from === s.dealer && s.discards === 1 && !s.claimed;
-  const sc = score(winContext(s, seat, kinds, k, { robbingKong: kind === "rob", earthly, lastTile: false }), s.settings.limit);
+  const sc = score(winContext(s, seat, kinds, k, { robbingKong: kind === "rob", earthly, lastTile: kind === "discard" && s.wall.length === 0 }), s.settings.limit);
   if (sc && sc.base >= s.settings.minFaan) out.push({ type: "win", faan: sc.faan });
   if (kind === "rob" || !s.wall.length) return out;
   if (c[k]! >= 3) out.push({ type: "kong" });
@@ -445,7 +449,7 @@ export function onWin(s0: HkState, seat: number, p: Record<string, unknown> | un
   win(s, seat, null, s.drawn ?? pl.hand[pl.hand.length - 1]!, events, ctx, {
     selfDrawn: true,
     lastTile: s.wall.length === 0,
-    kongReplacement: s.replacement === "kong",
+    kongReplacement: s.replacement !== null,
     heavenly: dealerFirst,
   });
   return { state: s, events };
@@ -467,7 +471,17 @@ export function onClaim(s0: HkState, seat: number, name: string, p: Record<strin
   const opts = w.options[seat];
   if (!opts) return { reject: seat === w.from ? "You can't claim your own tile" : "You can't claim this tile" };
   let answer: Answer;
-  if (name === "pass") answer = { type: "pass" };
+  // Pulled on the board (E-170): no type. One claim possible: that one; several: the phone asks which.
+  if (name === "claim" && (p?.type === undefined || p?.type === "any")) {
+    const choices = opts.flatMap((o): Answer[] => (o.type === "chow" ? o.runs.map((run) => ({ type: "chow" as const, run })) : [{ type: o.type }]));
+    if (choices.length !== 1) {
+      if (w.pulled?.[seat] || w.answers[seat]) return { reject: w.answers[seat] ? "You have answered already: change it on your phone" : "Choose your claim on your phone" };
+      const s = structuredClone(s0);
+      s.window!.pulled = { ...(s.window!.pulled ?? {}), [seat]: true };
+      return { state: s, events: [] };
+    }
+    answer = choices[0]!;
+  } else if (name === "pass") answer = { type: "pass" };
   else {
     const type = String(p?.type);
     const o = opts.find((x) => x.type === type);
@@ -581,7 +595,7 @@ function closeWindow(s: HkState, events: Ev[], ctx: Ctx) {
     const from = P(s, w.from);
     from.discards = from.discards.filter((t) => t !== w.tile);
     const earthly = w.from === s.dealer && s.discards === 1 && !s.claimed;
-    win(s, winner, w.from, w.tile, events, ctx, { earthly });
+    win(s, winner, w.from, w.tile, events, ctx, { earthly, lastTile: s.wall.length === 0 });
     return;
   }
   const taker = pick(["kong", "pung"]) ?? pick(["chow"]);
@@ -786,7 +800,7 @@ export function seatHk(s: HkState, seat: number) {
       canDiscard: myTurn && !s.needDraw,
       win: win ? { faan: win.faan, items: win.items.map((i) => ({ name: i.name, faan: i.faan })) } : null,
       kongs: myTurn && !s.needDraw ? kongOptions(s, seat) : [],
-      claim: opts && s.window ? { options: opts, answer, tile: s.window.tile, from: s.window.from, kind: s.window.kind } : null,
+      claim: opts && s.window ? { options: opts, answer, tile: s.window.tile, from: s.window.from, kind: s.window.kind, pulled: !!s.window.pulled?.[seat] } : null,
       waits: waiting,
     },
     myTurn: (myTurn && s.phase === "turn") || (!!opts && answer === null),

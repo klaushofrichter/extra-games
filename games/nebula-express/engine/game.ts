@@ -131,6 +131,8 @@ export interface State {
   last: RoundLog | null;
   /** the round before `last` (E-128: the board's round log shows two) */
   prev: RoundLog | null;
+  /** the rounds before `prev`, newest first, so the board's round log shows five (Klaus, E-169) */
+  older?: RoundLog[];
   lastPoint: Record<number, number>;
   /** lane → how often it was flown (Busiest Lane) */
   traffic: number[];
@@ -326,6 +328,7 @@ export function setup(seatsIn: SeatIn[], settings: Settings, ctx: Ctx): State {
     locked: {},
     last: null,
     prev: null,
+    older: [],
     lastPoint: {},
     traffic: g.lanes.map(() => 0),
     ending: null,
@@ -720,6 +723,7 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
   // A card flung to the board goes once its passenger has left the flinger's hand and the Spaceport (delivered, sent
   // back, recruited by another): the phone could no longer take it back.
   if (s.shown && !s.companies[s.shown.seat]?.hand.includes(s.shown.card) && !s.port.includes(s.shown.card)) s.shown = null;
+  if (s.prev) s.older = [s.prev, ...(s.older ?? [])].slice(0, 3);
   s.prev = s.last;
   s.last = log;
   for (const seat of s.order) s.locked[seat] = null;
@@ -754,7 +758,13 @@ export const clustersServed = (s: State, seat: number) => {
 export function outlook(s: State, seat: number) {
   const c = s.companies[seat];
   if (c.final) return c.smiles;
-  return c.smiles + Math.floor(c.credits / RULES.convert) - c.hand.length * RULES.penalty + clustersServed(s, seat) * RULES.grand;
+  const p = outlookParts(s, seat);
+  return c.smiles + p.credits - p.penalty + p.grand;
+}
+/** What the final score adds (Klaus, E-169: the standings show it): Smiles from credits, passengers left, clusters. */
+export function outlookParts(s: State, seat: number) {
+  const c = s.companies[seat];
+  return c.final ?? { credits: Math.floor(c.credits / RULES.convert), penalty: c.hand.length * RULES.penalty, grand: clustersServed(s, seat) * RULES.grand };
 }
 
 function finalScore(s: State) {
@@ -932,7 +942,7 @@ export function publicView(s: State) {
     dispatch: dispatchOrder(s),
     companies: s.order.map((x) => {
       const c = s.companies[x];
-      return { seat: x, name: c.name, home: c.home, smiles: c.smiles, credits: c.credits, modules: c.modules, hand: c.hand.length, delivered: c.delivered.map((id) => ({ id, ...s.cards[id] })), locked: !!s.locked[x], final: c.final, outlook: outlook(s, x) };
+      return { seat: x, name: c.name, home: c.home, smiles: c.smiles, credits: c.credits, modules: c.modules, hand: c.hand.length, delivered: c.delivered.map((id) => ({ id, ...s.cards[id] })), locked: !!s.locked[x], final: c.final, outlook: outlook(s, x), parts: outlookParts(s, x) };
     }),
     owner: s.owner,
     port: s.port.map((id) => (id === null ? null : { id, ...s.cards[id] })),
@@ -941,6 +951,7 @@ export function publicView(s: State) {
     next: s.next,
     last: s.last,
     prev: s.prev,
+    older: s.older ?? [],
     starter: s.phase === "starter" ? s.starter : null,
     draw: s.draw,
     shown: s.shown,
