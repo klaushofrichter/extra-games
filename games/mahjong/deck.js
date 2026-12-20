@@ -1,10 +1,11 @@
 // Mahjong's phone (E-163, E-166, E-170). Solo: where the deal stands, and Hint, Undo, Reset, New deal and Give up, each
 // asked first (the tiles are tapped on the board). Four players: your hidden tiles, your sets and flowers, and only the
-// actions that are legal now: Draw, Mahjong! with its faan, Kong; in a claim window Mahjong, Kong, Pung, Chow or Pass
-// with the time left. Drag a tile along the hand to put it elsewhere (the order is kept by the table); push it up past
-// the line, or off the top of the phone, to discard it: it comes onto the board at your seat (the platform's sling, as
-// Nebula Express's cards). A tap picks a tile, a second tap or Discard discards it (one tap with the setting). The
-// tiles show in the table's design.
+// actions that are legal now: Draw, Mahjong! with its faan, Kong; in a claim window Claim (with the tile) and Decline,
+// with the time left; Claim takes the one claim there is, or opens the choices (Mahjong, Kong, Pung, Chow) (E-183).
+// Drag a tile along the hand to put it elsewhere (the order is kept by the table); push it up past the line, or off the
+// top of the phone, to discard it: it comes onto the board at your seat (the platform's sling, as Nebula Express's
+// cards). A tap picks a tile, a second tap or Discard discards it (one tap with the setting). The tiles show in the
+// table's design.
 import { esc, noTapAfterDrag, useStyles } from "/shared/board-kit.js";
 import { kindName, kindOf, setTileDesign, tileSvg, WIND_CHARS, WIND_NAMES } from "/games/mahjong/assets/tiles.js";
 import { DESIGNS, sideOf, watchLooks } from "/games/mahjong/assets/looks.js";
@@ -27,6 +28,8 @@ export function mount(root, ctx) {
   let drag = null, pending = false, entering = null, wasDrag = false, leaving = null;
   /** The order the player gave the hand, until the table's view has it (E-177: no jump back meanwhile). */
   let ordered = null;
+  /** The claim window whose choices Claim opened on this phone (E-183): its kind and tile. */
+  let opened = null;
 
   const looks = watchLooks(ctx, ({ design }) => {
     setTileDesign(design);
@@ -66,11 +69,14 @@ export function mount(root, ctx) {
     const s = v.firstAt === null ? 0 : Math.floor((v.lastAt - v.firstAt) / 1000);
     const state = v.over === "won" ? "Cleared!" : v.over === "gaveUp" ? "Given up" : v.stuck ? "No free pair left" : v.noWay !== null ? `Undo ${v.noWay} to get back on a way` : `${v.pairs} ${v.pairs === 1 ? "pair" : "pairs"} free`;
     const share = Math.round((100 * (v.total - v.left)) / Math.max(1, v.total));
-    body.innerHTML = `<div class="card mjd-solo"><div class="eyebrow">Mahjong solitaire · ${esc(v.layoutName)}</div>
+    // A tap on this box shows or hides the status on the board (E-185); off at first.
+    const on = !!v.showStatus;
+    body.innerHTML = `<div class="card mjd-solo mjd-status-toggle ${on ? "on" : ""}" role="button" tabindex="0" aria-pressed="${on}" data-status-toggle><div class="eyebrow">Mahjong solitaire · ${esc(v.layoutName)}</div>
         <div class="display mjd-big">Deal #${v.deal}</div>
         <div class="mjd-progress" aria-label="${share}% cleared"><i style="width:${share}%"></i></div>
         <p class="mjd-line-text">${v.left} of ${v.total} tiles left · ${state}</p>
-        <p class="muted">Tap two free tiles that match on the board. A tile is free when nothing lies on it and its left or right side is open.</p></div>
+        <p class="muted">Tap two free tiles that match on the board. A tile is free when nothing lies on it and its left or right side is open.</p>
+        <p class="mjd-status-note"><span class="mjd-status-dot"></span>${on ? "Shown on the board · tap here to hide it" : "Not shown on the board · tap here to show it"}</p></div>
       <div class="mjd-solo-buttons">
         <button type="button" data-do="hint" ${v.over ? "disabled" : ""}>Hint</button>
         <button type="button" data-do="undo" ${v.canUndo ? "" : "disabled"}>Undo</button>
@@ -125,7 +131,39 @@ export function mount(root, ctx) {
   }
 
   const mini = (kind, hot = false) => `<span class="mjd-mini ${hot ? "hot" : ""}">${tileSvg(kind * 4, 24, 32)}</span>`;
+  /** Every claim the window offers this seat, one per answer (a chow per run). */
+  const claimChoices = (c) => c.options.flatMap((o) => (o.type === "chow" ? o.runs.map((run) => ({ type: "chow", run })) : [{ type: o.type, faan: o.faan }]));
+  const windowKey = (c) => `${c.kind}:${c.tile}:${c.from}`;
+  const claimName = (x) => (x.type === "win" ? "Mahjong" : x.type[0].toUpperCase() + x.type.slice(1));
+  /**
+   * The claim window (E-183, Klaus: "a 'claim' button on the phone while the claim window is open … show the tile that
+   * can be claimed"): first **Claim**, with the tile, and **Decline**. One claim possible: Claim makes it. Several:
+   * Claim opens them (Mahjong with its faan, Kong, Pung, each Chow with its run), as a pull on the board does. Once a
+   * claim is made, the choices stay open so it can be changed until the time is up.
+   */
   function claimPanel(v) {
+    const c = v.me.claim;
+    const a = c.answer;
+    const open = c.pulled || opened === windowKey(c) || (a && a.type !== "pass");
+    return open ? claimChoicesPanel(v) : claimAsk(v);
+  }
+  function claimAsk(v) {
+    const c = v.me.claim, a = c.answer;
+    const k = kindOf(c.tile);
+    const choices = claimChoices(c);
+    const one = choices.length === 1 ? choices[0] : null;
+    const what = one ? (one.type === "win" ? `Mahjong · ${one.faan} faan` : claimName(one)) : `${choices.length} ways`;
+    const who = c.kind === "rob" ? `Rob ${esc(v.players[c.from]?.name ?? "")}'s kong?` : `${esc(v.players[c.from]?.name ?? "")} discarded`;
+    const note = a ? "You declined. You may still claim until the time is up." : "Claim, or decline to let the game go on at once. Nobody sees whether you could claim.";
+    return `<div class="card mjd-claim mjd-claim-ask"><div class="mjd-claim-what"><div class="eyebrow">${who} · ${esc(kindName(k))}</div>
+        <div class="mjd-bar"><i></i><span class="mjd-count"></span></div></div>
+      <div class="mjd-claim-buttons"><button type="button" class="primary mjd-claim-go" data-claim-go="1" aria-label="Claim ${esc(kindName(k))}">
+          <span class="mjd-claim-go-tile" data-claim-tile="${c.tile}">${tileSvg(c.tile, 46, 61)}</span><span class="mjd-claim-go-text">Claim<small>${esc(what)}</small></span></button>
+        <button type="button" class="mjd-pass ${a?.type === "pass" ? "on" : ""}" data-pass="1">Decline</button></div>
+      <p class="mjd-claim-note muted">${note}</p></div>`;
+  }
+
+  function claimChoicesPanel(v) {
     const me = v.me, c = me.claim;
     const a = c.answer;
     const on = (t, run) => (a && a.type === t && (run === undefined || a.run === run) ? "on" : "");
@@ -145,8 +183,8 @@ export function mount(root, ctx) {
       ? `You chose <b>${a.type === "win" ? "Mahjong" : a.type === "pass" ? "to decline" : a.type[0].toUpperCase() + a.type.slice(1)}</b>. You may change it until the time is up.`
       : c.pulled
         ? "You pulled the tile to your seat: which claim?"
-        : "Claim, or decline to let the game go on at once. Nobody sees whether you could claim.";
-    return `<div class="card mjd-claim ${c.pulled && !a ? "pulled" : ""}"><div class="mjd-claim-head"><div class="mjd-claim-tile">${tileSvg(c.tile, 52, 69)}</div>
+        : "Which claim? Or decline to let the game go on at once.";
+    return `<div class="card mjd-claim ${(c.pulled || opened === windowKey(c)) && !a ? "pulled" : ""}"><div class="mjd-claim-head"><div class="mjd-claim-tile">${tileSvg(c.tile, 52, 69)}</div>
         <div class="mjd-claim-what"><div class="eyebrow">${what}</div><div class="mjd-claim-name">${esc(kindName(k))}</div>
         <div class="mjd-bar"><i></i><span class="mjd-count"></span></div></div></div>
       <div class="mjd-claim-buttons">${b.join("")}</div><p class="mjd-claim-note muted">${note}</p></div>`;
@@ -435,6 +473,12 @@ export function mount(root, ctx) {
   // A turned or resized phone: the hand's one size is worked out again.
   addEventListener("resize", () => !drag && render(), { signal: off.signal });
 
+  area.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches?.("[data-status-toggle]") && view?.mode === "solo") {
+      e.preventDefault();
+      ctx.send("status", { on: !view.showStatus });
+    }
+  }, { signal: off.signal });
   area.addEventListener("change", (e) => {
     const pick = e.target.closest(".mjd-design-pick");
     if (pick) looks.choose("design", pick.value);
@@ -444,6 +488,10 @@ export function mount(root, ctx) {
     if (e.target.closest(".mjd-yes")) return answer(true);
     if (e.target.closest(".mjd-no")) return answer(false);
     if (!view) return;
+    if (view.mode === "solo" && e.target.closest("[data-status-toggle]") && !e.target.closest("button, select, input")) {
+      // The status on the board, on or off (E-185): the table keeps it, so the board and this phone agree.
+      return void ctx.send("status", { on: !view.showStatus });
+    }
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
     if (view.mode === "solo") return b.dataset.do && soloAction(b.dataset.do);
@@ -457,6 +505,14 @@ export function mount(root, ctx) {
       }
       selected = selected === t ? null : t;
       ctx.send("select", { tile: selected });
+      return render();
+    }
+    if (b.dataset.claimGo && v.me?.claim) {
+      // Claim (E-183): the one claim there is, or the choices.
+      const c = v.me.claim, choices = claimChoices(c);
+      const x = choices[0];
+      if (choices.length === 1) return void ctx.send("claim", { type: x.type, ...(x.type === "chow" ? { run: x.run } : {}), v: v.v });
+      opened = windowKey(c);
       return render();
     }
     if (b.dataset.claim) return void ctx.send("claim", { type: b.dataset.claim, ...(b.dataset.run ? { run: Number(b.dataset.run) } : {}), v: v.v });

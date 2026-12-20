@@ -32,7 +32,9 @@ Every deal can be cleared. On your phone:
 - **Undo** takes the last pair back, as often as you like. **Reset** starts the same deal again.
 - **New deal…** plays another deal number, also on another layout. **Give up** ends the game.
 
-Each asks first. The board's gear has the same, and *Show free tiles* lights the tiles you can take. When a deal
+Each asks first. The board's gear has the same, and *Show free tiles* lights the tiles you can take. The board keeps
+to the tiles: a tap on the status box on your phone shows the deal, the tiles left, the free pairs and the time at the
+top of the board, and another tap hides them again. When a deal
 ends, the board shows your best time on that layout and how many deals of it the table has cleared.
 
 | Setting | What it does |
@@ -64,10 +66,23 @@ nothing else moves. **Sort** puts the hand in order from the first place. The ta
 
 ![Four sets and a pair](assets/rules/winning-hand.svg)
 
+### At your seat on the board
+
+Each player's tiles lie around their seat plate, as seen from that player's side of the table:
+
+- **Left of the plate:** the sets laid down (chows, pungs, kongs), two to a row. A claimed tile has a gold rim; a
+  kong made from the hand shows two tiles face down.
+- **Right of the plate:** the hidden tiles, standing with their backs up, one for every tile in the hand; **just above
+  them** the flowers and seasons set aside.
+- **Just above the plate,** toward the middle of the table: the discards, in rows, the first row nearest the plate.
+  The newest one has a ring round it while it can be claimed; a claimed tile leaves the row.
+
 ### Claiming a discard
 
-After every discard there is a short window: the phones of players who can claim it show **Mahjong!**, **Kong**,
-**Pung**, **Chow** or **Decline**, with the time left. You can change your answer until the window closes. Once
+After every discard there is a short window: the phones of players who can claim it show **Claim**, with the tile,
+and **Decline**, with the time left. If there is one claim you can make, Claim makes it; if there are several, it
+opens them: **Mahjong!** with its faan, **Kong**, **Pung**, or each **Chow** you could make. You can change your answer
+until the window closes. Once
 everyone who could claim has answered, the window closes at once, so **Decline** lets the game go on without waiting.
 It is not a race: AI players answer too, but every answer counts only when the window closes. At the table you can also pull the
 discard (it has a ring running round it) into your box on the board: if you have more than one claim, your phone asks
@@ -121,17 +136,18 @@ double. With *The discarder pays all*, the discarder pays for everyone. The high
 | Faan needed to win | 1 by default; 0 lets any complete hand win; 3 is the usual Hong Kong minimum |
 | Limit (faan) | The most a hand can score: 10, 8 or 13 faan |
 | Who pays | Shared (the discarder pays double) or The discarder pays all |
-| Time to claim a discard | How long the window after a discard stays open: 3 to 20 seconds; it can be changed during the game in the board's settings (the gear) |
+| Time to claim a discard | How long the window after a discard stays open: 5 seconds, or 3, 8, 12 or 20; it can be changed during the game in the board's settings (the gear) |
 | Time per turn | No limit, or 15, 30 or 60 seconds; then your tile is drawn and your picked tile (or the drawn one) discarded |
 | Draw automatically when your turn comes | Your tile is drawn for you |
 | Show the tiles you are waiting for | Your phone shows the tiles that would complete your hand, with their faan |
 | Tap a tile once to discard it (as well as pushing it off the phone) | On your turn one tap discards, without picking it first |
 
 The board's gear chooses the tiles' design (Ivory, Jade, Lacquer, or Clear with large marks for reading from far away;
-your phone can choose it too) and the table's background (Jade felt, Lantern night, Bamboo mat, Red lacquer, Ink
-mountains or Plain), both kept for the next games, and the animation speed.
+your phone can choose it too) and the table's background (**Random**, a different one of the five pictures every
+game, or Jade felt, Lantern night, Bamboo mat, Red lacquer, Ink mountains or Plain), both kept for the next games, and
+the animation speed.
 
-> AI players come in three levels: **Easy** brings its hand closer and claims what helps; **Normal** also counts the
+> AI players come in three levels, **Hard** unless chosen otherwise: **Easy** brings its hand closer and claims what helps; **Normal** also counts the
 > tiles still unseen and aims for a hand worth enough faan; **Hard** plays to finish first: it weighs how fast a hand
 > can win against what it is worth, goes for one suit or all pungs when they pay, and plays safer tiles when an
 > opponent looks ready.

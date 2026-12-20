@@ -5,7 +5,7 @@
 import { useStyles } from "/shared/board-kit.js";
 import { soloBoard } from "/games/mahjong/assets/board-solo.js";
 import { hkBoard } from "/games/mahjong/assets/board-hk.js";
-import { backgroundCss, BACKGROUNDS, DESIGNS, sideOf, watchLooks } from "/games/mahjong/assets/looks.js";
+import { BACKGROUND_CHOICES, backgroundCss, BACKGROUNDS, DESIGNS, RANDOM, sideOf, watchLooks } from "/games/mahjong/assets/looks.js";
 import { setTileDesign } from "/games/mahjong/assets/tiles.js";
 import { loadSounds } from "/games/mahjong/assets/sounds.js";
 
@@ -20,10 +20,11 @@ export function mount(root, ctx) {
   if (plaque) box.style.setProperty("--mj-plaque", plaque), document.body.style.setProperty("--mj-plaque", plaque);
   if (ctx.assetUrl) loadSounds(ctx.assetUrl);
   let mode = null, inner = null, view = null, events = [], info = null;
-  const looks = watchLooks(ctx, ({ design, background }) => {
+  const looks = watchLooks(ctx, ({ design, background, choice }) => {
     setTileDesign(design);
     box.dataset.design = design;
     box.dataset.background = background;
+    box.dataset.backgroundChoice = choice;
     box.style.background = backgroundCss(background);
     box.style.setProperty("--mj-side", sideOf(design));
     if (inner && view) inner.redraw();
@@ -35,6 +36,7 @@ export function mount(root, ctx) {
       info = i;
       events = ev;
       looks.info(i);
+      looks.drawn(v.background);
       if (v.mode !== mode) {
         inner?.destroy();
         mode = v.mode;
@@ -57,7 +59,10 @@ export function mount(root, ctx) {
       if (BACKGROUNDS.length > 1)
         items.push({
           type: "choice", label: "Background", value: now.background, hint: "The table under the tiles. Kept for the next games.",
-          options: BACKGROUNDS.map((b) => ({ value: b.id, label: b.name, hint: b.text })),
+          options: BACKGROUND_CHOICES.map((b) => ({
+            value: b.id, label: b.name,
+            hint: b.id === RANDOM && view?.background ? `${b.text} This game: ${BACKGROUNDS.find((x) => x.id === view.background)?.name ?? "Jade felt"}.` : b.text,
+          })),
           onChange: (id) => looks.choose("background", id, a?.setPrefs),
         });
       return [...items, ...(inner?.settings(a) ?? [])];

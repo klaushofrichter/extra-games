@@ -24,6 +24,7 @@
 .mjs-status { position: absolute; left: 340px; top: 18px; display: flex; gap: 28px; padding: 8px 18px; border-radius: 12px;
   background: rgba(8,22,15,.78); color: #f3ead2; font: 600 22px system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.3); transform-origin: 620px 22px; }
 .mjs-status.turned { left: 640px; }
+.mjs-status[hidden] { display: none; }
 .mjs-note { position: absolute; left: 960px; bottom: 170px; max-width: 900px; padding: 14px 26px; border-radius: 14px;
   background: rgba(10,25,18,.85); color: #fff; font: 600 26px system-ui, sans-serif; text-align: center; transform-origin: 50% 0; }
 .mjs-note.won { background: #ffd23f; color: #1b1407; font-size: 34px; }

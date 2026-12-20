@@ -5,6 +5,9 @@
 //
 // A design with `images` is a sheet of pictures, assets/tiles/<id>.webp (scripts/mahjong-tiles.py); one without is drawn
 // by tiles.js. A background with `image` is assets/bg/<image>; one without is its `css` alone.
+//
+// The background's choice may also be Random (E-182, the default): then the board shows the one the game drew at its
+// start (the board view's `background`, drawn by the rules from the game's random numbers), a new one every game.
 
 export const DESIGNS = [
   { id: "ivory", name: "Ivory", text: "Polished ivory with inked characters, painted flowers and seasons, a deep green back.", images: true, side: "#cbb58a" },
@@ -23,8 +26,17 @@ export const BACKGROUNDS = [
   { id: "plain", name: "Plain", text: "A calm green table, no picture.", css: "radial-gradient(ellipse at 50% 45%, #2e7a58 0%, #1f5d43 55%, #133d2c 100%)" },
 ];
 
+/** The background's choices: Random first, then every background. */
+export const RANDOM = "random";
+export const BACKGROUND_CHOICES = [
+  { id: RANDOM, name: "Random", text: "A different picture for every game: one of the five made for Mahjong." },
+  ...BACKGROUNDS,
+];
+/** What Random draws from (engine/tiles.ts's RANDOM_BACKGROUNDS; a test keeps the two the same). */
+export const RANDOM_BACKGROUNDS = BACKGROUNDS.filter((b) => b.image).map((b) => b.id);
+
 export const DEFAULT_DESIGN = "ivory";
-export const DEFAULT_BACKGROUND = "jade";
+export const DEFAULT_BACKGROUND = RANDOM;
 
 /** The colour of a tile's side (its thickness) in a design. */
 export const sideOf = (id) => (DESIGNS.find((d) => d.id === id) ?? DESIGNS[0]).side;
@@ -37,23 +49,28 @@ export function backgroundCss(id) {
   return b.image ? `url("/games/mahjong/assets/bg/${b.image}") center / cover no-repeat, ${b.css}` : b.css;
 }
 
+/** The background to show for a choice: Random shows the game's drawn one (Jade felt until the game says). */
+export const shownBackground = (choice, drawn) => (choice === RANDOM ? valid(BACKGROUNDS, drawn) ?? BACKGROUNDS[0].id : choice);
+
 /**
- * Follows the table's looks: `apply({ design, background })` now and after every change (from this screen, another
- * screen, or the display choices). `choose(key, id, setPrefs?)` changes one for the whole table.
+ * Follows the table's looks: `apply({ design, background, choice })` now and after every change (from this screen,
+ * another screen, or the display choices); `background` is the one to show, `choice` the table's (maybe Random).
+ * `choose(key, id, setPrefs?)` changes one for the whole table; `drawn(id)` gives the game's drawn background.
  */
 export function watchLooks(ctx, apply) {
-  let gone = false, retry = 0, prefs = {}, shown = "";
+  let gone = false, retry = 0, prefs = {}, shown = "", drawnBg = null;
   const stored = { design: undefined, background: undefined };
   const current = () => ({
     design: valid(DESIGNS, stored.design) ?? valid(DESIGNS, prefs.design) ?? DEFAULT_DESIGN,
-    background: valid(BACKGROUNDS, stored.background) ?? valid(BACKGROUNDS, prefs.background) ?? DEFAULT_BACKGROUND,
+    background: valid(BACKGROUND_CHOICES, stored.background) ?? valid(BACKGROUND_CHOICES, prefs.background) ?? DEFAULT_BACKGROUND,
   });
   const emit = () => {
     const c = current();
-    const key = `${c.design}|${c.background}`;
+    const background = shownBackground(c.background, drawnBg);
+    const key = `${c.design}|${c.background}|${background}`;
     if (key === shown || gone) return;
     shown = key;
-    apply(c);
+    apply({ design: c.design, background, choice: c.background });
   };
   const read = () => {
     if (!ctx.store) return;
@@ -81,6 +98,11 @@ export function watchLooks(ctx, apply) {
       emit();
     },
     current,
+    /** The background the game drew (the board view's `background`), shown while the choice is Random. */
+    drawn(id) {
+      drawnBg = id ?? null;
+      emit();
+    },
     async choose(key, id, setPrefs) {
       if (!ctx.store) return setPrefs?.({ [key]: id });
       const before = stored[key];

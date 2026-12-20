@@ -109,6 +109,8 @@ export interface HandResult {
 export interface HkState {
   mode: "hk";
   v: number;
+  /** The background drawn for this game (E-182), shown when the table's choice is Random. */
+  background?: string;
   settings: HkSettings;
   order: number[];
   players: Record<string, Player>;

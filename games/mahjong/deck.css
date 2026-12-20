@@ -77,6 +77,15 @@
 .mjd-mini svg, .mjd-mini img { display: block; border-radius: 3px; }
 .mjd-mini.hot { outline: 2px solid #ffd23f; border-radius: 3px; }
 .mjd-claim-note { margin: 0; font-size: .85em; }
+/* Claim with the tile, and Decline (E-183) */
+.mjd-claim-ask .mjd-claim-what .eyebrow { margin-bottom: 26px; }
+.mjd-claim-ask .mjd-claim-buttons { grid-template-columns: 3fr 2fr; }
+.mjd-claim-buttons .mjd-claim-go { min-height: 84px; flex-wrap: nowrap; gap: 12px; font-size: 1.3em; font-weight: 800; }
+.mjd-claim-go-tile { flex: none; border-radius: 6px; box-shadow: 1px 2px 0 var(--mj-side, #b6a274), 0 0 0 2px rgba(255,210,63,.8), 1px 3px 6px rgba(0,0,0,.35); }
+.mjd-claim-go-tile svg, .mjd-claim-go-tile img { display: block; }
+.mjd-claim-go-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
+.mjd-claim-go-text small { font-size: .62em; font-weight: 600; opacity: .85; margin-top: 3px; }
+.mjd-claim-ask .mjd-pass { min-height: 84px; font-size: 1.1em; }
 .mjd-result-head { font-weight: 700; font-size: 1.1em; margin: 2px 0 4px; }
 .mjd-result .up { color: #7fe08a; } .mjd-result .down { color: #ff8a80; }
 .mjd-sum { margin: 4px 0; }
@@ -84,3 +93,9 @@
 .mj-tile-img { pointer-events: none; }
 .mjd-tile > .mj-tile-img { width: 100% !important; height: 100% !important; }
 .mjd-meld .mj-tile-img, .mjd-bonus .mj-tile-img, .mjd-wait .mj-tile-img, .mjd-minis .mj-tile-img { display: inline-block; }
+/* Solo: the status box shows or hides the status on the board (E-185) */
+.mjd-status-toggle { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mjd-status-toggle:active { filter: brightness(1.12); }
+.mjd-status-note { margin: 8px 0 0; font-size: .85em; display: flex; align-items: center; gap: 8px; opacity: .85; }
+.mjd-status-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; flex: none; }
+.mjd-status-toggle.on .mjd-status-dot { background: #ffd23f; border-color: #ffd23f; }

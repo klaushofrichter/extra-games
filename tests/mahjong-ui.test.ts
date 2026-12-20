@@ -68,7 +68,7 @@ describe("the looks: tile designs and backgrounds (E-170)", () => {
       for (const x of list) expect(x.name && x.text, x.id).toBeTruthy();
     }
     expect(DESIGNS.some((d: { id: string }) => d.id === DEFAULT_DESIGN)).toBe(true);
-    expect(BACKGROUNDS.some((b: { id: string }) => b.id === DEFAULT_BACKGROUND)).toBe(true);
+    expect(DEFAULT_BACKGROUND).toBe("random");
   });
 
   it("a design made of pictures has one for every kind and a back; a background's picture exists", () => {
