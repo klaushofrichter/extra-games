@@ -4298,3 +4298,34 @@ Records are history: an older record is not edited when a newer one changes it. 
   also when given up); the browser check drags a top tile with Peek off (nothing moves) and on (it follows, the tile
   beneath shows, it glides back, counted on the phone and the board's status, nothing selected). New version of
   Mahjong.
+- **E-189 · 2026-12-20 · Klaus** — **Mahjong solo: background music, made on the board.** Klaus: "we will need an extra
+  volume selection for the music. 0 would mean 'no background sound'. The extra volume is on the phone screen. Default
+  is '0'. We drop the 'blend'. We add a 'random' to the selection. The choice of the sound and the volume is saved for
+  the board." From the sample study (generative styles forest, water, guzheng, bells and blend, and two from
+  Higgsfield stems), the generative approach: no audio files, nothing to license, never a loop.
+  *Implementation (Claude):* `assets/music-gen.js` ports the study's offline synthesizer (gen.py) to Web Audio, with
+  the same seeded mulberry32 generator: **Forest** (pink-noise wind in four wandering bands, leaves in the gusts, three
+  to five resident birds), **Water** (a rushing bed and about forty bubbles a second), **Zither** (Karplus–Strong guzheng
+  phrases in a pentatonic mode with bends, glissandi, a low root and long rests; the key moves a fifth every 90–150 s)
+  and **Bells** (pentatonic wind chimes in gusts, a singing bowl every 45–90 s). Blend is dropped. The beds are three
+  looped noise buffers made once per page through native filters whose gains wander; each pluck, chime or bird call is
+  rendered once in JS into a small stereo buffer and played by one buffer source; the bubbles of each scheduling step
+  share one buffer; one convolver for the 3.8 s reverb, a slow compressor on the musical layer. The board schedules
+  two seconds ahead every quarter second. Seeds: the style, the deal number and Random's period. **Random** picks one
+  of the four from the deal number, and another every 8 minutes (never the same twice in a row).
+  *The choice:* the solo state's `music` (`{ style, volume }`, volume 0–5, absent until set), set by the quiet intent
+  `music` (not a move; any other payload is refused unchanged; refused in the four-player game); a new deal keeps it.
+  The phone's solo panel has a *Music on the board* card: Forest, Water, Zither, Bells, Random, and the volume Off, 1–5.
+  *Kept for the board:* the phone also writes the choice to the table's game data (`ctx.store`, key `music`, like the
+  looks of E-170/E-182 and the solo statistics), and at the start of the next solo game the player's phone sends the
+  kept choice as the game's first `music` intent (not the board: the manifest allows ten `boardIntents`, and Mahjong
+  has them all); Random at 0 (the default) is not sent. The rules never read the store. *Playback* (`assets/music.js`, in the solo board only): the board kit's shared
+  AudioContext, a bus of its own (volume steps −18, −13.5, −9, −4.5 and 0 dB; each style trimmed to about −31 LUFS at
+  5, peaks around −19 to −11 dBFS, below the tile sounds' −19 to −13 dBFS peaks); silent when the table's sound is off,
+  at 0, when the deal ends and when the solo board goes (a four-player game); 4 s fade-in, 2.5 s fade-out, 3 s
+  cross-fade on a change of style. A board whose audio the browser keeps suspended shows a small *♪ Tap the board for
+  music* at the bottom left and starts on the next touch. `window.__mjMusic` tells the browser check what plays.
+  CPU: rendering 60 s offline in headless Chromium takes 2–6 % of one core per style (JS rendering of events
+  included); 11–30 nodes per style. Tests: `tests/mahjong-music.test.ts` (the intent, the defaults, a new game on the
+  same table starting with the kept choice, Random, the generator's seeds and instruments); the browser check sets the
+  music on the phone, sees the board's graph play, 0 stop it and the next game keep it. New version of Mahjong.

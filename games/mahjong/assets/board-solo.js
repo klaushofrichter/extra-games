@@ -6,6 +6,7 @@
 // game's data (played, cleared, the best time), shown when a deal ends.
 import { tileSvg } from "/games/mahjong/assets/tiles.js";
 import { cue } from "/games/mahjong/assets/sounds.js";
+import { musicPlayer } from "/games/mahjong/assets/music.js";
 import { sideShadows, stackIndex } from "/games/mahjong/assets/stack.js";
 
 const AREA = { x: 130, y: 90, w: 1660, h: 840 }; // where the layout may lie (the seat plate is below it)
@@ -20,6 +21,8 @@ export function soloBoard(box, ctx) {
   let view = null, info = null, key = "", els = [], selected = null, received = 0, idleAt = 0, gone = false;
 
   const sound = (name) => cue(info, name);
+  // The background music the phone chose (E-189).
+  const music = musicPlayer(box);
   let stats = null, statsSaved = "";
   const mine = () => !!view && !view.over && !!info?.controlSeats?.includes(view.seat);
 
@@ -290,6 +293,7 @@ export function soloBoard(box, ctx) {
       }
       if (v.over) keepStats(v);
       draw();
+      music.update(v, i);
     },
     whenIdle() {
       const wait = idleAt - performance.now();
@@ -324,6 +328,7 @@ export function soloBoard(box, ctx) {
     destroy() {
       gone = true;
       off.abort();
+      music.destroy();
       stopStats?.();
       clearInterval(ticking);
     },

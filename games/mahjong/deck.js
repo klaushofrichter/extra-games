@@ -9,6 +9,7 @@
 import { esc, noTapAfterDrag, useStyles } from "/shared/board-kit.js";
 import { kindName, kindOf, setTileDesign, tileSvg, WIND_CHARS, WIND_NAMES } from "/games/mahjong/assets/tiles.js";
 import { DESIGNS, sideOf, watchLooks } from "/games/mahjong/assets/looks.js";
+import { CHOICE_NAMES, DEFAULT_MUSIC, MAX_VOLUME, MUSIC_CHOICES, restorePayload, validMusic } from "/games/mahjong/assets/music-gen.js";
 
 const LAYOUTS = { turtle: "Turtle", pyramid: "Pyramid", fortress: "Fortress", dragon: "Dragon", bridges: "Bridges", pagoda: "Little pagoda" };
 const TW = 46, TH = 61; // a tile's picture size; the hand's tiles are drawn larger by CSS (--tw)
@@ -63,6 +64,39 @@ export function mount(root, ctx) {
     return `<label class="mjd-design">Tiles <select class="mjd-design-pick">${DESIGNS.map((d) => `<option value="${d.id}" ${d.id === now ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select></label>`;
   }
 
+  // ---------- the solo game's music (E-189): a style and a volume, kept on the table for the next games ----------
+  /** The choice this phone just made, until the table's view has it; and the one the table kept (the game's data). */
+  let musicSent = null, musicKept = null, musicRead = false, musicRestored = false;
+  const readMusic = () => ctx.store?.get("music").then((x) => ((musicKept = validMusic(x)), (musicRead = true), restoreMusic(), view?.mode === "solo" && !drag && render()), () => {});
+  /** A new game starts without music: this phone sends what the table kept, once (E-189: "saved for the board"). */
+  function restoreMusic() {
+    if (musicRestored || !musicRead || view?.mode !== "solo" || view.over || view.seat !== ctx.seat) return;
+    musicRestored = true;
+    const p = restorePayload(view.music, musicKept);
+    if (p && !musicSent) ctx.send("music", p);
+  }
+  readMusic();
+  const stopMusic = ctx.store?.onChange?.((key, value) => (key === "music" ? ((musicKept = validMusic(value)), view?.mode === "solo" && render()) : key === null ? readMusic() : null));
+  const music = () => musicSent ?? validMusic(view?.music) ?? musicKept ?? DEFAULT_MUSIC;
+  function musicRow() {
+    const m = music();
+    const styles = MUSIC_CHOICES.map((id) => `<button type="button" class="mjd-chip ${id === m.style ? "on" : ""}" aria-pressed="${id === m.style}" data-music-style="${id}">${esc(CHOICE_NAMES[id])}</button>`).join("");
+    const steps = Array.from({ length: MAX_VOLUME + 1 }, (_, k) => `<button type="button" class="mjd-chip ${k === m.volume ? "on" : ""}" aria-pressed="${k === m.volume}" aria-label="Volume ${k}" data-music-volume="${k}">${k === 0 ? "Off" : k}</button>`).join("");
+    return `<div class="card mjd-music"><div class="eyebrow">Music on the board${m.volume === 0 ? " · off" : ""}</div>
+        <div class="mjd-chips mjd-music-styles" role="group" aria-label="Music">${styles}</div>
+        <div class="mjd-chips mjd-music-volume" role="group" aria-label="Music volume">${steps}</div></div>`;
+  }
+  function setMusic(change) {
+    const m = { ...music(), ...change };
+    musicSent = m;
+    render();
+    ctx.send("music", m).then((r) => {
+      if (r && !r.ok && !r.replaced) (musicSent = null), render();
+    }, () => {});
+    // kept on the table, so the next game starts with it (the board sends it then)
+    ctx.store?.set("music", m).then((r) => r?.ok && (musicKept = m), () => {});
+  }
+
   // ---------- solo ----------
   function solo() {
     const v = view;
@@ -86,6 +120,7 @@ export function mount(root, ctx) {
         <button type="button" data-do="giveUp" class="mjd-quiet" ${v.over ? "disabled" : ""}>Give up</button></div>
       <button type="button" class="mjd-peek ${v.peekMode ? "on" : ""}" role="switch" aria-checked="${!!v.peekMode}" data-do="peek"><span class="mjd-peek-knob"></span><span><b>Peek</b> ${v.peekMode ? "on · drag a stack's top tile aside on the board to see the tile beneath" : "off · turn on to look under a stack's top tile (it counts)"}</span></button>
       <p class="muted mjd-counts">${v.moves} pairs taken · ${v.hints} hints · ${v.undos} undos · ${v.peeks ? `${v.peeks} ${v.peeks === 1 ? "peek" : "peeks"} · ` : ""}${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</p>
+      ${musicRow()}
       ${designRow()}`;
   }
 
@@ -509,6 +544,8 @@ export function mount(root, ctx) {
     }
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
+    if (view.mode === "solo" && b.dataset.musicStyle) return setMusic({ style: b.dataset.musicStyle });
+    if (view.mode === "solo" && b.dataset.musicVolume) return setMusic({ volume: Number(b.dataset.musicVolume) });
     if (view.mode === "solo") return b.dataset.do && soloAction(b.dataset.do);
     const v = view;
     if (b.dataset.tile) {
@@ -565,6 +602,8 @@ export function mount(root, ctx) {
       view = v;
       info = i;
       looks.info(i);
+      if (musicSent && v.music && v.music.style === musicSent.style && v.music.volume === musicSent.volume) musicSent = null;
+      restoreMusic();
       if (leaving !== null && !v.me?.hand?.includes(leaving)) leaving = null;
       if (v.mode !== mode) (mode = v.mode), (selected = null);
       if (v.mode === "hk" && v.me && (events ?? []).some((e) => e.name === "draw" && e.data?.seat === v.seat)) {
@@ -588,6 +627,7 @@ export function mount(root, ctx) {
       clearTimeout(timer);
       cancelAnimationFrame(raf);
       looks.destroy();
+      stopMusic?.();
       asking?.(null);
     },
   };

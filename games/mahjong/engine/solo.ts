@@ -2,6 +2,7 @@
 // free-tile rule, matching pairs, deals built backwards so that every deal can be cleared, Hint from a known way
 // through (kept, re-paired or searched again after every move), unlimited Undo, Reset and a new deal by number.
 import { kindOf, matchClass, rng, shuffle } from "./tiles.ts";
+import type { Music } from "./music.ts";
 
 /** A tile's place: x and y in half-tile units (a tile is 2 × 2), z its layer. */
 export type Pos = [number, number, number];
@@ -324,6 +325,8 @@ export interface SoloState {
   peekMode?: boolean;
   /** How often the player peeked (E-188), over the whole game like hints; absent: none. */
   peeks?: number;
+  /** The background music (E-189): none until the phone or the table's board sets it; a new deal keeps it. */
+  music?: Music;
   seat: number;
   name: string;
   layout: string;
@@ -359,6 +362,7 @@ export function newDeal(base: Pick<SoloState, "seat" | "name"> & Partial<SoloSta
     ...(base.status ? { status: true } : {}),
     ...(base.peekMode ? { peekMode: true } : {}),
     ...(base.peeks ? { peeks: base.peeks } : {}),
+    ...(base.music ? { music: base.music } : {}),
   };
 }
 
@@ -559,6 +563,8 @@ export function publicSolo(s: SoloState) {
     peekMode: !!s.peekMode,
     peeks: s.peeks ?? 0,
     peekable: s.peekMode && !s.over ? s.on.flatMap((_, i) => (peekable(g, s.on, i) ? [i] : [])) : [],
+    /** The background music (E-189), null until set in this game. */
+    music: s.music ?? null,
   };
 }
 export type SoloView = ReturnType<typeof publicSolo>;
