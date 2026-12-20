@@ -292,11 +292,8 @@ button.ne-ev.ne-again { font: inherit; color: inherit; text-align: left; cursor:
 .ne-inner.wide > .ne-deckrow .ne-deck span { display: inline; }
 .ne-inner.wide > .ne-deckrow .ne-deck span + span { margin-left: 16px; }
 .ne-inner.wide > .ne-cards { grid-row: 2; }
-/* E-148: a star tapped lights its cluster for 1.5 s; the stars and their names take taps. */
+/* E-148: a star tapped lights its cluster for 1.5 s (E-195: its outline, below); the stars and their names take taps. */
 .ne-star[data-star], .ne-name[data-star] { cursor: pointer; }
-.ne-clustertap ellipse { fill: var(--c); stroke: #FFF6E0; stroke-width: 6; opacity: 0; animation: ne-clusterglow 1.5s ease-in-out forwards; filter: drop-shadow(0 0 18px var(--c)); }
-@keyframes ne-clusterglow { 0% { opacity: 0; } 25% { opacity: .42; } 60% { opacity: .32; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .ne-clustertap ellipse { animation: none; opacity: .3; } }
 /* The standings in the Spaceport box (Klaus, E-161): a tap on the title switches to them and back. */
 .ne-porttitle[data-standings] { cursor: pointer; }
 .ne-standings { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
@@ -312,4 +309,60 @@ button.ne-ev.ne-again { font: inherit; color: inherit; text-align: left; cursor:
 .ne-standings .scroll-rail { display: none; }
 .ne-standings li { flex: none; }
 .ne-inner.wide .ne-standings { grid-column: 1 / -1; width: 100%; }
+/* E-195 (Klaus): facing east or west the companies stand side by side along the panel's length, four in view, and
+   scroll along it (up and down on the screen); each card a quarter of the length, its lines wrapping. */
+.ne-inner.wide .ne-standings { flex-direction: row; overflow-x: auto; overflow-y: hidden; align-items: stretch; }
+.ne-inner.wide .ne-standings li { flex: 0 0 calc((100% - 24px) / 4); box-sizing: border-box; min-width: 0; }
+.ne-inner.wide .ne-standings b { white-space: normal; overflow-wrap: anywhere; }
+.ne-inner.wide .ne-standings .ne-then { white-space: normal; }
 .ne-decktop { margin: -4px 0 8px; }
+/* E-195: a star tapped lights its cluster: its outline, a soft fill fading out towards the edge, its stars ringed. */
+.ne-clustertap { opacity: 0; animation: ne-clusterglow 1.5s ease-in-out forwards; pointer-events: none; }
+.ne-clustertap.held { animation: ne-clusterhold .5s ease-out forwards; }
+.ne-clustertap .fill { fill: var(--c); opacity: .5; }
+.ne-clustertap .edge { fill: none; stroke: var(--c); stroke-width: 3; stroke-opacity: .7; }
+.ne-clusterstars { opacity: 0; animation: ne-clusterglow 1.5s ease-in-out forwards; pointer-events: none; }
+.ne-clusterstars.held { animation: ne-clusterhold .5s ease-out forwards; }
+.ne-clusterstars circle { fill: var(--c); fill-opacity: .22; stroke: var(--c); stroke-width: 5; filter: drop-shadow(0 0 8px var(--c)); }
+.ne-clusterstars circle.tapped { fill-opacity: .4; stroke: #FFF6E0; stroke-width: 7; }
+@keyframes ne-clusterglow { 0% { opacity: 0; } 20% { opacity: 1; } 65% { opacity: .85; } 100% { opacity: 0; } }
+@keyframes ne-clusterhold { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ne-clustertap, .ne-clusterstars, .ne-clustertap.held, .ne-clusterstars.held { animation: none; opacity: 1; } }
+/* E-195: a star's panel (a double tap on a star), facing whoever tapped. */
+.ne-starpanel { position: absolute; width: 440px; max-height: 620px; z-index: 27; box-sizing: border-box; padding: 18px 22px; border-radius: 26px; background: #FFF6E0; border: 6px solid var(--c); box-shadow: 0 18px 48px rgba(0, 0, 0, .55); font: 16px system-ui, sans-serif; line-height: 1.25; color: #1F1A3D; display: flex; flex-direction: column; gap: 4px; cursor: pointer; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.ne-starpanel small { display: block; font: 800 12px system-ui, sans-serif; text-transform: uppercase; color: #5A5480; letter-spacing: .04em; margin-top: 6px; }
+.ne-starpanel p { margin: 0; }
+.ne-sphead { display: flex; align-items: center; gap: 12px; }
+.ne-sphead > div { display: flex; flex-direction: column; min-width: 0; }
+.ne-sphead b { font-size: 28px; line-height: 1.1; }
+.ne-sphead span { font-size: 15px; color: #3B3566; }
+.ne-spkind { width: 52px; height: 52px; flex: none; }
+.ne-spswatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--t); border: 2px solid #1F1A3D; vertical-align: -2px; margin-right: 5px; }
+.ne-sphome { font-weight: 700; }
+.ne-spwho { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; white-space: nowrap; }
+.ne-spwho i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); border: 2px solid #1F1A3D; }
+.ne-starpanel ul { list-style: none; margin: 0; padding: 0; }
+.ne-splanes li { display: flex; gap: 8px; align-items: baseline; font-size: 15px; }
+.ne-spto { min-width: 120px; }
+.ne-splen { color: #5A5480; min-width: 82px; }
+.ne-spopen { color: #5A5480; font-style: italic; }
+.ne-splanes em { color: #C0392B; font-style: normal; font-weight: 700; }
+.ne-spsights li { display: flex; align-items: center; gap: 8px; }
+.ne-spsights img { width: 32px; height: 32px; }
+.ne-spnums b { font-size: 20px; }
+.ne-sppass { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; font-size: 15px; }
+.ne-spfaces { display: flex; gap: 3px; flex-wrap: wrap; }
+.ne-spface { display: inline-block; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #1F1A3D; background: var(--c); overflow: hidden; flex: none; }
+.ne-spface img { width: 100%; height: 100%; object-fit: cover; }
+.ne-spface.big { width: 72px; height: 72px; }
+.ne-spnone { color: #5A5480; font-style: italic; }
+.ne-spspecies { display: flex; gap: 12px; align-items: center; }
+.ne-spspecies b { font-size: 18px; }
+.ne-spspecies p { font-size: 14px; }
+.ne-spnote { color: #3B3566; font-style: italic; }
+/* E-195: a passenger's home star on its card. */
+.ne-card .ne-homeline { opacity: .85; font-style: italic; text-transform: none; letter-spacing: 0; }
+.ne-shownhome { margin: 0; font-style: italic; text-align: center; }
+/* E-195 (Klaus): a Spaceport passenger whose start and end are joined by claimed lanes, as it wishes: a light green
+   tint, visible but quiet. */
+.ne-card.ne-linked { background: #EAF8EA; }

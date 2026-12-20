@@ -20,6 +20,7 @@ while read -r check shard _; do
   game=${check%_seats}
   game=${game%_instruments}
   game=${game%_maps}
+  game=${game%_stars}
   game=${game//_/-}
   [[ "$GAMES" == " all " || "$GAMES" == *" $game "* ]] || continue
   script=scripts/e2e/$check.py

@@ -4459,3 +4459,80 @@ Records are history: an older record is not edited when a newer one changes it. 
   browser check samples the board's deal (dice, break, flights, the wall shrinking, no discard meanwhile, 6–8 s, then
   13, 13, 13 and 14 hidden tiles) and the phones (four at a time to 13 or 14, no buttons meanwhile), and a reduced-motion
   board with three AI players (about a second, nothing flying, the AI players playing on). New version of Mahjong.
+- **E-195 · 2026-12-20 · Klaus** — **Nebula Express: a star's cluster lit by its own outline, a star's card, home
+  stars, and Spaceport cards that are joined.** Klaus: "in Nebula, when tapping a star on the board, a round area lights
+  up. I think it is supposed to show the 'region'. But it is not very precise. Lets rethink what this is supposed to do
+  and how we can show the cluster. Ideas: we light up the stars themselves. we prepare a shape that encompasses the
+  region for the given star and show it similar to the shape that we show right now. Can this be calculated, or do we
+  need to pre-compute the shape, with curved lines rather than straights? Ideally we do both the star highlight and the
+  shape. The shape should have a fading transparency towards to outside in the last 20 to 10% of the area. The cluster
+  have different colors already, we want to keep that. Doubletap on a star should show a panel oriented correctly with
+  information about the star: type and cluster, at least cluster color. We can name the clusters. Sights (if any),
+  connections (i.e. who connects lanes), Number of travels through that star including start and end of a travel,
+  Number of passengers waiting there currently, left there, wanting to go there, have been delivered there. Home
+  species (if we have that... we could invent something here for more lore). If we have that, we can show a species
+  image."; then "Can't we reuse the passenger pics?"; "We can add the home star (or stars) to the passenger cards. we
+  don't want more than one species per star, so sometimes there are stars without species and sometimes species
+  without stars?"; "on the Spaceport, when we show the passengers: if their travel request is matched, i.e. both end
+  and start are connected, and follows the 'wish' (like 'fast'), the card in the spaceport should have a light green
+  background. We do not consider extra retrofits like warp drive or events like wormholes."; and "The green should
+  indicate that the start and end point of a travel for an available passenger is actually built, i.e. it is
+  connected. It does not mean that every player can fly these passengers. The green should be visible but subtle."; and
+  "change in the 'Standings' display when the orientation is east or west… we want to see a few more player cards…
+  The scrolling direction in up/down when seen from the south side. The north / south implementation is OK."
+  *Implementation (Claude):*
+  - *The cluster's outline is calculated, once per map, when the maps are generated* (`scripts/nebula-shapes.ts`, run
+    by `scripts/nebula-maps.ts` into `maps.js`): a signed distance field on a 4 px grid, the union of a disc of 62 px
+    round each of the cluster's stars and a ribbon of 30 px along its minimum spanning tree, melted together with a
+    smooth minimum (metaballs); cut back where a point is not nearer, by 34 px, to the cluster's stars than to any other
+    cluster's star (so two outlines never overlap), and 44 px round every other cluster's star; corners rounded with a
+    smooth maximum. A ribbon is only drawn where that margin leaves room for its whole length. Marching squares give the
+    outline and an inset (the soft edge's start, 25 % of the shape's depth, at least 12 px); both are simplified to a
+    few dozen points and stored as point lists; the board draws them as Catmull-Rom curves (`smoothPath` in
+    `shared.js`). Precomputed rather than at load: it is deterministic, costs the board nothing and is checked by
+    tests; the points are 11 000 numbers for the seven maps. A cluster whose stars sit far apart among others' (the
+    Trefoil Galaxy's hub and rims) becomes two or three blobs rather than bridging across another cluster.
+  - *The light:* the old ellipse goes. A tap on a star draws its cluster's outline as a faint edge in the cluster's
+    colour and a fill that fades to nothing over the outer band: the inset filled, blurred by half the band and clipped
+    to the outline (`feGaussianBlur`); every star of the cluster gets a glowing ring in the colour, the tapped one
+    stronger and cream. As before it fades in and out over 1.5 s, the next star tap replaces it; reduced motion shows it
+    still. The map never turns, so the outline is right at every facing.
+  - *A star's card:* a second tap on a star within 300 ms and 30 px (the plates' double tap, E-129) opens it and keeps
+    the cluster lit; a tap anywhere closes it (and does nothing else), or 30 s. Taps on stars did nothing else on the
+    board, so nothing conflicts. It faces the player sitting clearly nearest the tap (the nearest seated plate, when the
+    next is a quarter further away), else the board's facing; a remote board faces its player. It sits in the open
+    middle, on the side away from the star. It shows: the star's name, kind with its picture and cluster (swatch and
+    name: the clusters were already named, "Antares Reach"); home of which companies; sights; its lanes in the order of
+    their names, each with its length and owner (colour and name) or *open*, a comet's closure and this round's
+    wormhole; **travels**: delivered trips that started, ended or passed through it; **passengers**: the Spaceport's
+    waiting there and wanting to go there (faces), how many left from there and were delivered there; and its home
+    species. *Left there* is the trips delivered that started there (a passenger in a hand is secret, so the card shows
+    only what everyone sees: the Spaceport and the delivered rows).
+  - *Counting:* the rules keep `through`, per star the delivered trips that passed through it (neither start nor end),
+    counted in every Fly from the judged route; the public view has it. Starts and ends come from the delivered rows.
+    A game begun before this version counts passes from its next Fly on.
+  - *Home stars:* the 45 passengers' own portraits, no new art. Each map gives some stars a passenger kind, stored as
+    the star's `h`: matched to the wish (Loves Ember on an Ember star, a Sightseer at a sight, a Thrill-seeker at a
+    hyperlane's end, a Homebody at a home star, the Shy where few lanes meet, the hurried on crossroads of 5 lanes,
+    groups and Chatterboxes in the biggest cluster, a Collector where four kinds meet, a Big tipper on a well-joined
+    real star, the Easygoing in quiet gardens; Penny-pinchers never: they never pay rent), each passenger at most two
+    stars, everyone's first before anyone's second, at most 60 % of a map's stars; ties broken by a hash of map, star
+    and passenger. A star's card shows its passenger's portrait, name and a line of lore from the wish, and says when
+    one of them waits at the Spaceport there or has been flown home there. A passenger's card names its home star or
+    stars on this map ("Home: Pollux"), or "A wanderer", on the board's Spaceport, a flung card and the phone's cards.
+  - *Spaceport cards that are joined:* the public view marks each Spaceport passenger `linked` when its start and end
+    are joined by claimed lanes, anyone's, on a route that meets its wish (`linkedRoute`: at most 3 lanes in a hurry, a
+    hyperlane, past a sight, no star of the kind avoided, three kinds of star); whose lanes, tolls and the wishes that
+    depend on the flier (Shy, Penny-pincher, Homebody) are left out, as are modules and the round's event. Its card is
+    tinted a light green (#EAF8EA on the board's white cards, #E6F5E3 on the phone's cream ones), no border.
+  - *The Standings facing east or west:* the panel then lies along the screen's height (E-141), and the companies, each
+    the panel's full width, stood under each other in its 220 px: two in view. Now they stand side by side along the
+    panel's length, each a quarter of it (four in view), their lines wrapping, and the rest scroll along it: one finger
+    drags them along the panel's own length however it is turned (up and down seen from the south), a wheel too; no
+    scroll bar, as before. Facing north or south nothing changed.
+  - Changes: `scripts/nebula-shapes.ts` (new), `scripts/nebula-maps.ts`, `games/nebula-express/assets/maps.js` and
+    `maps.d.ts`, `assets/shared.js`, `engine/core.ts`, `engine/game.ts`, `board.js`, `board.css`, `deck.js`,
+    `deck.css`, `how-to-play.md`; tests `tests/nebula-express-clusters.test.ts` (outlines hold their stars and no other
+    cluster's, valid paths, no overlaps; home stars; the counts and the card's data; joined Spaceport passengers per
+    wish) and the browser check `scripts/e2e/nebula_express_stars.py` (PORT 8320; with the Standings facing east at 7 players), in
+    shard 3; `scripts/e2e/nebula_express.py` waits for the outline instead of the ellipse. New version of Nebula Express.

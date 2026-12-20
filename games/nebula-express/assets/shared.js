@@ -314,3 +314,94 @@ export function aiThinkShare(round, seat) {
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 }
+
+// ---------- E-195: a star's cluster outline, its home species and its panel ----------
+
+/**
+ * A closed loop of points (x0, y0, x1, y1…: a cluster's outline from maps.js) as a smooth SVG path: a Catmull-Rom curve
+ * through every point, as cubic Béziers.
+ */
+export function smoothPath(flat) {
+  const p = [];
+  for (let i = 0; i + 1 < flat.length; i += 2) p.push([flat[i], flat[i + 1]]);
+  const n = p.length;
+  if (n < 3) return "";
+  const f = (v) => Math.round(v * 10) / 10;
+  let d = `M${p[0][0]},${p[0][1]}`;
+  for (let i = 0; i < n; i++) {
+    const a = p[(i - 1 + n) % n], b = p[i], c = p[(i + 1) % n], e = p[(i + 2) % n];
+    d += `C${f(b[0] + (c[0] - a[0]) / 6)},${f(b[1] + (c[1] - a[1]) / 6)} ${f(c[0] - (e[0] - b[0]) / 6)},${f(c[1] - (e[1] - b[1]) / 6)} ${c[0]},${c[1]}`;
+  }
+  return `${d}Z`;
+}
+
+/** The stars a passenger (SPECIES index) calls home on this map (maps.js: a star's `h`); none: a wanderer here. */
+export const homeStars = (m, species) => (m?.stars ?? []).flatMap((st, i) => (st.h && st.h === SPECIES_ID[species] ? [i] : []));
+/** A passenger card's home line (Klaus, E-195): "Home: Vega", "Home: Vega, Rigel", or "A wanderer". */
+export function homeText(m, species) {
+  const h = homeStars(m, species);
+  return h.length ? `Home: ${h.map((i) => m.stars[i].n).join(", ")}` : "A wanderer";
+}
+/** The species at home on a star (SPECIES index), or -1. */
+export const homeOf = (m, star) => (m?.stars[star]?.h ? SPECIES_ID.indexOf(m.stars[star].h) : -1);
+
+/** Why a passenger lives on this star, one light line by their wish (scripts/nebula-maps.ts chose the star by it). */
+export function homeLore(m, star) {
+  const sp = homeOf(m, star);
+  if (sp < 0) return "";
+  const st = m.stars[star], name = SPECIES_INFO[sp].name, w = SPECIES_INFO[sp].traitShort;
+  const kind = KIND_NAME[st.c];
+  const sight = m.sights.find((x) => x.star === star)?.name;
+  if (w.startsWith("Loves")) return `${name} hatched in ${kind} light and has loved it ever since.`;
+  if (w.startsWith("Avoids")) return `${name} grew up here, a safe way from any ${w.slice(7)} star.`;
+  if (w === "Sightseer") return `${name} grew up beside the ${sight ?? "sights"} and still takes photos of it.`;
+  if (w === "Homebody") return `${name} has never liked to stray far from ${st.n}.`;
+  if (w === "Thrill-seeker") return `${name} learnt to fly on the hyperlane from here.`;
+  if (w === "In a hurry") return `${name} was born on this busy crossroads, already late.`;
+  if (w === "Group" || w === "Chatterbox") return `${name} and the whole noisy family live here.`;
+  if (w === "Collector") return `${name} collects the many kinds of star round here.`;
+  if (w === "Shy") return `${name} likes this quiet corner of the sky.`;
+  if (w === "Big tipper") return `${name} keeps a grand old house on ${st.n}.`;
+  if (w === "Easygoing") return `${name} lazes in the gardens of ${st.n}.`;
+  return `${name} lives here.`;
+}
+
+/**
+ * Everything the board's star panel shows (Klaus, E-195), from the public view only: the star, its cluster, sights,
+ * lanes and who owns them, its travels (delivered trips that started, ended or passed through here), the Spaceport's
+ * passengers waiting here or wanting to come here, the passengers delivered from and to here, the companies at home
+ * here, and its home species. Passengers in a hand are secret and not counted.
+ */
+export function starInfo(m, view, star) {
+  const st = m?.stars[star];
+  if (!st) return null;
+  const delivered = (view?.companies ?? []).flatMap((c) => c.delivered ?? []);
+  const port = (view?.port ?? []).filter(Boolean);
+  const ev = view?.event ?? {};
+  const lanes = m.lanes.flatMap(([a, b, len], id) => {
+    if (a !== star && b !== star) return [];
+    const o = view?.owner?.[id] ?? -1;
+    return [{ id, to: a === star ? b : a, len, owner: o >= 0 ? o : null, comet: ev.kind === "comet" && ev.lane === id }];
+  }).sort((x, y) => m.stars[x.to].n.localeCompare(m.stars[y.to].n));
+  const worm = ev.kind === "wormhole" && (ev.a === star || ev.b === star) ? (ev.a === star ? ev.b : ev.a) : null;
+  const started = delivered.filter((d) => d.from === star).length, ended = delivered.filter((d) => d.to === star).length;
+  const through = view?.through?.[star] ?? 0;
+  const home = homeOf(m, star);
+  return {
+    star,
+    name: st.n,
+    kind: st.c,
+    kindName: KIND_NAME[st.c],
+    cluster: { index: st.k, name: m.clusters[st.k]?.name ?? "", tint: m.clusters[st.k]?.tint ?? "#FFF6E0" },
+    sights: m.sights.filter((x) => x.star === star).map((x) => x.name),
+    homes: (view?.companies ?? []).filter((c) => c.home === star).map((c) => c.seat),
+    lanes,
+    wormhole: worm,
+    travels: { total: started + ended + through, started, ended, through },
+    waiting: port.filter((p) => p.from === star).map((p) => p.species),
+    wanting: port.filter((p) => p.to === star).map((p) => p.species),
+    departed: started,
+    arrived: ended,
+    species: home >= 0 ? { index: home, name: SPECIES_INFO[home].name, lore: homeLore(m, star), waiting: port.some((p) => p.species === home && p.from === star), delivered: delivered.some((d) => d.species === home && d.to === star) } : null,
+  };
+}
