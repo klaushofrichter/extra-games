@@ -52,6 +52,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-178 | E-183 | Mahjong: the phone's claim panel starts with Claim (with the tile) and Decline; the claims themselves show after Claim |
 | E-166 | E-185 | Mahjong solo: the status at the board's north side is hidden unless the player shows it from the phone |
 | E-179 | E-187 | Mahjong: the platform's Lobby, Show result and Awards buttons follow the background shown, a style for each, no longer the rosewood plaque on every background (the seat plates keep it) |
+| E-165 | E-188 | Mahjong solo: No Second Thoughts and Purist also need a game without a peek; a peek earns Cheater |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -4256,3 +4257,44 @@ Records are history: an older record is not edited when a newer one changes it. 
   ornaments present and small, the override scoped to Mahjong's board); the browser check reads the Lobby button's look
   on every background (each different, its ornament loaded, Random's the drawn one's) and shoots a close-up of each.
   New version of Mahjong.
+- **E-188 · 2026-12-20 · Klaus** — **Mahjong solo: Peek, lifting a stack's top tile to see beneath, and Cheater.**
+  Klaus: "Mahjong change: in solo game, on the phone, there is a 'peek' mode toggle, per default it is 'off'. When
+  'on', people can cheat by dragging the topmost tile of a tile stack to the side and see what is underneath. that
+  only works for one level, and there must be another tile underneath the tile that is dragged. When the dragged tile
+  is released, it glides back to where it was. If the 'Peek' mode is active, we show the number of peeks in the status
+  line on the phone and the board (if the board's status line is turned on). We play a subtile thunder sound when the
+  drag begins, and another sound when the tile is falling back." And on the awards: "ok for excluding certain awards
+  when 'peek' is used. We can award 'Cheater' when the peek mode was actually used."
+  *Implementation (Claude):*
+  - *The switch:* `peekMode` in the solo state (absent: off), set by the intent `peekMode` (`{ on }`, or none to turn it
+    over), a quiet intent like the status (E-185): not a move, the step number stays, any payload but a boolean refused
+    unchanged; a new deal keeps it. On the phone a switch under the solo buttons, *Peek on/off*, with a line on what it
+    does. In the rules' state, so the board knows and a reload keeps it; no manifest setting.
+  - *Which tile lifts:* one that is there, has nothing on it (`above`), and lies on at least one tile (`below`): the top
+    of a stack, free or blocked at its sides. Only that one level; the views carry `peekable`, the tiles that can lift
+    now (none while Peek is off or the deal is over).
+  - *The drag on the board:* with Peek on, a press on such a tile that moves 8 px or more lifts it: it follows the
+    finger (the movement turned and scaled into the board's own pixels, so every facing works) above every other tile,
+    and the tile beneath, drawn all along, shows. On release it glides back in 340 ms, eased out. A peek never moves or
+    takes a tile, and the click that follows it selects nothing; a tap without moving selects as before. Peek off: a
+    drag does nothing, as before.
+  - *The count:* the board sends the quiet intent `peek` (`{ i, v }`, in `boardIntents` and `quietIntents`) when the
+    drag begins, so each lift counts once whatever happens on release. Refused unchanged when Peek is off, the deal is
+    over, the step number is stale, or the tile has something on it or nothing beneath. `peeks` counts for the whole
+    game, like hints (a new deal keeps it). While Peek is on, the phone's status line says "· N peeks" and the board's
+    status (when shown, E-185) has "N peeks"; the phone's counts line has them once there are any.
+  - *Awards:* a game with a peek earns no *No Second Thoughts* and no *Purist* (Klaus's "ok"; *On Your Own* stays about
+    hints). **Cheater** 🙈 goes to a game with at least one peek, cleared or not ("Peeked under a tile N times. We saw
+    nothing.", value *N peeks*); Peek on without a peek earns nothing. The summary says it: "… with 2 hints, 0 undos
+    and three peeks", or "… left after three peeks"; the highlights carry `peeks`.
+  - *Sounds:* `thunder`, a low, distant rumble (filtered noise from a fixed sequence, 1.6 s, gain 0.22) when the drag
+    begins, and `settle`, a soft low wooden knock with a small second tap (gain 0.3) as the tile lands back; Web Audio
+    stand-ins in `assets/sounds.js` like the others, through the board kit's `playSound`, so the table's sound setting
+    applies.
+  Changes: `engine/solo.ts` (`onPeekMode`, `onPeek`, `peekable`), `rules.ts`, `manifest.json`, `assets/board-solo.js`,
+  `board.css`, `deck.js`, `deck.css`, `assets/sounds.js`, `how-to-play.md`. Tests: `tests/mahjong-peek.test.ts` (off at
+  first, on and off, kept by a new deal, a wrong payload refused; a peek counted, refused when off, under a covered
+  tile, with nothing beneath or a stale step, each leaving the state unchanged; the awards and the summary, Cheater
+  also when given up); the browser check drags a top tile with Peek off (nothing moves) and on (it follows, the tile
+  beneath shows, it glides back, counted on the phone and the board's status, nothing selected). New version of
+  Mahjong.

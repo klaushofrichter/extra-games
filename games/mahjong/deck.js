@@ -74,7 +74,7 @@ export function mount(root, ctx) {
     body.innerHTML = `<div class="card mjd-solo mjd-status-toggle ${on ? "on" : ""}" role="button" tabindex="0" aria-pressed="${on}" data-status-toggle><div class="eyebrow">Mahjong solitaire · ${esc(v.layoutName)}</div>
         <div class="display mjd-big">Deal #${v.deal}</div>
         <div class="mjd-progress" aria-label="${share}% cleared"><i style="width:${share}%"></i></div>
-        <p class="mjd-line-text">${v.left} of ${v.total} tiles left · ${state}</p>
+        <p class="mjd-line-text">${v.left} of ${v.total} tiles left · ${state}${v.peekMode ? ` · <span class="mjd-peeks">${v.peeks} ${v.peeks === 1 ? "peek" : "peeks"}</span>` : ""}</p>
         <p class="muted">Tap two free tiles that match on the board. A tile is free when nothing lies on it and its left or right side is open.</p>
         <p class="mjd-status-note"><span class="mjd-status-dot"></span>${on ? "Shown on the board · tap here to hide it" : "Not shown on the board · tap here to show it"}</p></div>
       ${v.offWay !== null && v.offWay !== undefined ? offWayNotice(v) : ""}
@@ -84,7 +84,8 @@ export function mount(root, ctx) {
         <button type="button" data-do="reset" ${v.canUndo ? "" : "disabled"}>Reset</button>
         <button type="button" data-do="deal" ${v.over === "won" ? "disabled" : ""}>New deal…</button>
         <button type="button" data-do="giveUp" class="mjd-quiet" ${v.over ? "disabled" : ""}>Give up</button></div>
-      <p class="muted mjd-counts">${v.moves} pairs taken · ${v.hints} hints · ${v.undos} undos · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</p>
+      <button type="button" class="mjd-peek ${v.peekMode ? "on" : ""}" role="switch" aria-checked="${!!v.peekMode}" data-do="peek"><span class="mjd-peek-knob"></span><span><b>Peek</b> ${v.peekMode ? "on · drag a stack's top tile aside on the board to see the tile beneath" : "off · turn on to look under a stack's top tile (it counts)"}</span></button>
+      <p class="muted mjd-counts">${v.moves} pairs taken · ${v.hints} hints · ${v.undos} undos · ${v.peeks ? `${v.peeks} ${v.peeks === 1 ? "peek" : "peeks"} · ` : ""}${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</p>
       ${designRow()}`;
   }
 
@@ -102,6 +103,8 @@ export function mount(root, ctx) {
     const v = view;
     let r;
     if (what === "undoBack") return void ctx.send("undo", { steps: v.offWay, v: v.v });
+    // Peek on or off (E-188): the table keeps it, so the board knows.
+    if (what === "peek") return void ctx.send("peekMode", { on: !v.peekMode });
     if (what === "hint") r = await ask("Show a hint?", "Two tiles that can go together light up on the board.", "Show a hint");
     if (what === "undo") r = await ask("Take the last pair back?", "The last pair you took goes back on the board.", "Undo");
     if (what === "reset") r = await ask("Start this deal again?", "Every tile goes back where it was. The deal stays the same.", "Reset");
