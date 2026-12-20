@@ -24,6 +24,7 @@ import {
   type Graph,
   type RouteOffer,
   wishPossible,
+  linkedRoute,
 } from "./core.ts";
 
 export type Order =
@@ -136,6 +137,12 @@ export interface State {
   lastPoint: Record<number, number>;
   /** lane → how often it was flown (Busiest Lane) */
   traffic: number[];
+  /**
+   * star → how many delivered trips passed through it, neither starting nor ending there (E-195: the board's star panel
+   * counts a star's travels as these and the trips that started or ended there, from the delivered rows). Games begun
+   * before it have none and count from their next Fly on.
+   */
+  through?: number[];
   ending: "rounds" | "lanes" | "passengers" | null;
   winners: number[];
 }
@@ -335,6 +342,7 @@ export function setup(seatsIn: SeatIn[], settings: Settings, ctx: Ctx): State {
     older: [],
     lastPoint: {},
     traffic: g.lanes.map(() => 0),
+    through: g.map.stars.map(() => 0),
     ending: null,
     winners: [],
   };
@@ -625,6 +633,8 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
         c.hand = c.hand.filter((x) => x !== t.card);
         c.delivered.push(t.card);
         for (const id of t.lanes) if (id < g.lanes.length) s.traffic[id]++;
+        s.through ??= g.map.stars.map(() => 0);
+        for (const x of r.stars.slice(1, -1)) s.through[x]++;
         const st = c.stats;
         st.fares += r.fareSmiles;
         st.ownSmiles += r.ownSmiles;
@@ -949,7 +959,9 @@ export function publicView(s: State) {
       return { seat: x, name: c.name, home: c.home, smiles: c.smiles, credits: c.credits, modules: c.modules, hand: c.hand.length, delivered: c.delivered.map((id) => ({ id, ...s.cards[id] })), locked: !!s.locked[x], final: c.final, outlook: outlook(s, x), parts: outlookParts(s, x) };
     }),
     owner: s.owner,
-    port: s.port.map((id) => (id === null ? null : { id, ...s.cards[id] })),
+    // E-195 (Klaus): `linked`, a Spaceport passenger's start and end are joined by claimed lanes (anyone's) on a route
+    // that meets its wish (linkedRoute); its card is tinted a light green on the board and the phones.
+    port: s.port.map((id) => (id === null ? null : { id, ...s.cards[id], linked: !!linkedRoute(g, s.owner, s.cards[id]) })),
     deck: s.deck.length,
     event: s.event,
     next: s.next,
@@ -960,6 +972,8 @@ export function publicView(s: State) {
     draw: s.draw,
     shown: s.shown,
     lanesLeft: s.owner.filter((o) => o < 0).length,
+    /** E-195: star → delivered trips that passed through it (public: every Fly is shown on the board) */
+    through: s.through ?? g.map.stars.map(() => 0),
     wormLane: wormId(g),
     winners: s.winners,
     ending: s.ending,

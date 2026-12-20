@@ -493,10 +493,9 @@ export interface RouteOffer {
   warp: number;
   tag: "best" | "cheap" | "short";
 }
-/** The (up to three) best routes for a passenger: most Smiles for the ¢, the cheapest, the shortest. */
-export function bestRoutes(c: FlyCtx, card: Card): RouteOffer[] {
+/** The routes worth judging for a passenger: the cheapest, shortest and best value, and those its wish asks for. */
+function routeCandidates(c: FlyCtx, card: Card, forWish = false): number[][] {
   const g = c.g;
-  if (!c.served[card.from] && !c.served[card.to]) return [];
   const sp = SPECIES[card.species];
   const tr = sp.trait;
   const cands: number[][] = [];
@@ -533,6 +532,23 @@ export function bestRoutes(c: FlyCtx, card: Card): RouteOffer[] {
         }
       });
   }
+  if (forWish && tr.t === "collector") {
+    // E-195 (only to see whether the wish can be met; the routes offered stay as they were): through a star of a kind
+    // neither end has.
+    const ends = new Set([g.map.stars[card.from].c, g.map.stars[card.to].c]);
+    g.map.stars.forEach((st, v) => {
+      if (ends.has(st.c) || v === card.from || v === card.to) return;
+      const p1 = dijkstra(c, card.from, v, W.value), p2 = p1 && dijkstra(c, v, card.to, W.value);
+      if (p1 && p2) add([...p1, ...p2]);
+    });
+  }
+  return cands;
+}
+
+/** The (up to three) best routes for a passenger: most Smiles for the ¢, the cheapest, the shortest. */
+export function bestRoutes(c: FlyCtx, card: Card): RouteOffer[] {
+  if (!c.served[card.from] && !c.served[card.to]) return [];
+  const cands = routeCandidates(c, card);
   const seen = new Set<string>();
   const judged: (RouteOffer & { n: number })[] = [];
   for (const p of cands) {
@@ -563,4 +579,27 @@ export function servedBy(g: Graph, owner: number[], seat: number, home: number):
     if (o === seat) s[g.lanes[id][0]] = s[g.lanes[id][1]] = true;
   });
   return s;
+}
+
+/**
+ * E-195 (Klaus): a passenger's wish met by a route: its condition kept (judgeTrip refuses a hurried passenger's long
+ * route and a shy one's foreign lanes) and, for a wish that is a bonus only on some routes, that bonus earned (a
+ * hyperlane, no tolls, no star of the kind avoided, a sight, the end on the network, three kinds of star). The other
+ * wishes (Loves, Easygoing, Big tipper, Group, Chatterbox) only add Smiles or fares: any route meets them.
+ */
+export function wishMet(tr: Trait, r: TripResult): boolean {
+  if (!r.ok) return false;
+  return ["thrill", "penny", "avoids", "sight", "homebody", "collector"].includes(tr.t) ? r.traitSmiles > 0 : true;
+}
+/**
+ * E-195 (Klaus): are a passenger's start and end joined by claimed lanes, whoever claimed them, along a route that meets
+ * its wish (at most 3 lanes in a hurry, no star of the kind it avoids, past a sight, a hyperlane, three kinds of star)?
+ * Not whether a company could fly it: who owns a lane, tolls, and the wishes that depend on the flier (Shy,
+ * Penny-pincher, Homebody) are left out, so for those only the connection counts; modules and the round's event too.
+ */
+export function linkedRoute(g: Graph, owner: number[], card: Card): number[] | null {
+  const c: FlyCtx = { g, owner: owner.map((o) => (o >= 0 ? 0 : -1)), seat: 0, served: g.map.stars.map(() => true), ev: { kind: "calm" }, modules: [], toll: 1 };
+  const tr = SPECIES[card.species].trait;
+  for (const p of routeCandidates(c, card, true)) if (wishMet(tr, judgeTrip(c, card, { lanes: p }))) return p;
+  return null;
 }

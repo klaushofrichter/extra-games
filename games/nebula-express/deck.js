@@ -21,7 +21,7 @@
 import { esc, noTapAfterDrag, playerColor, remainingMs, ROT, useStyles } from "/shared/board-kit.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
-import { clusterOf, describeEvent, eventStars, flyable, KIND_NAME, logEntries, recruitText, logItemHTML, kindGlyph, MODULE_INFO, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName, sunStars, isLastRound, endText, playerName, assetUrl } from "/games/nebula-express/assets/shared.js";
+import { clusterOf, homeStars, describeEvent, eventStars, flyable, KIND_NAME, logEntries, recruitText, logItemHTML, kindGlyph, MODULE_INFO, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName, sunStars, isLastRound, endText, playerName, assetUrl } from "/games/nebula-express/assets/shared.js";
 
 const ORDERS = { fly: "Fly", build: "Build", recruit: "Recruit", refit: "Refit", pass: "Pass" };
 /** Two taps this close in time (ms) and place (px) are a double tap, which shows the detail (E-126, as Copper Pipes). */
@@ -355,6 +355,7 @@ export function mount(root, ctx) {
       ${onBoard(aboutCard) ? `<button type="button" class="ned-portrait ned-onboard" data-takeback style="--c:${sp.tint}" aria-label="On the board: tap to take it back">${ART.has(f) ? `<img src="${asset(f)}" alt="" draggable="false">` : ""}<span class="ned-boardbadge">On the board · tap to take back</span></button>` : `<div class="ned-portrait" style="--c:${sp.tint}">${ART.has(f) ? `<img src="${asset(f)}" alt="" draggable="false">` : ""}</div>`}
       ${flingable() ? `<p class="ned-small ned-flinghint">Push the picture up and off the top: the card shows this passenger on the board.</p>` : ""}
       <p class="ned-looks">${esc(ab.looks)}</p><p class="ned-manner">“${esc(ab.manner)}”</p>
+      ${homeLine(about)}
       <div class="ned-wish"><b>${esc(sp.traitShort)}</b><div class="ned-wishtext">${wishText(sp)}</div></div>
       <div class="ned-kinds"><b>Star kinds</b>${Object.entries(KIND_NAME).map(([k, name]) => `<span>${kindIcon(k)} ${name}</span>`).join("")}</div>
       ${aboutCard !== null && cardOf(aboutCard) ? passengerNav(aboutCard, "info") : ""}
@@ -635,6 +636,11 @@ export function mount(root, ctx) {
     if (view.eventsOn === false) return last ? end : "";
     return ev(view.event, "Now", "now") + (last ? end : ev(view.next, "Next", "next"));
   }
+  /** A passenger's home star or stars on this map (Klaus, E-195), each a star chip; none: a wanderer here. */
+  function homeLine(species) {
+    const h = homeStars(m(), species);
+    return `<div class="ned-homeline">${h.length ? `Home: ${h.map((i) => star(i)).join(" ")}` : "A wanderer: no home star on this map"}</div>`;
+  }
   /** A passenger card; a tap on it (not on a button) shows its trip on the phone's map (E-126). */
   function passenger(h, { pick = false, picked = false, port = -1, back = false } = {}) {
     const sp = SPECIES_INFO[h.species];
@@ -646,11 +652,12 @@ export function mount(root, ctx) {
     const taking = port >= 0 && sel.recruit.includes(port);
     const sending = back && sel.back.includes(h.id);
     const dear = pick && ready && !picked ? tooDear(h) : null;
-    return `<div class="ned-card ned-pass${picked || taking || sending ? " picked" : ""}${back ? " ned-backcard" : ""}${pick && !ready ? " off" : ""}${port >= 0 ? " ned-portcard" : ""}" data-card="${h.id}" data-routes="${h.routes.length}"${port >= 0 ? ` data-portcard="${port}"` : ""}>
+    return `<div class="ned-card ned-pass${picked || taking || sending ? " picked" : ""}${back ? " ned-backcard" : ""}${pick && !ready ? " off" : ""}${port >= 0 ? " ned-portcard" : ""}${port >= 0 && h.linked ? " ned-linked" : ""}" data-card="${h.id}" data-routes="${h.routes.length}"${port >= 0 ? ` data-portcard="${port}"` : ""}>
       <div class="ned-mini" data-mini="${h.id}" role="button" aria-label="Show the trip on the map">${mapSVG({ w: 96, h: 64, from: h.from, to: h.to, lanes: route ? route.lanes : [], tiny: true })}</div>
       <div class="ned-pbody"><div class="ned-row ned-whorow">${face(h.species, h.id)}${who(h.species, "ned-sp", h.id)}<b class="ned-fare"><i class="ned-smile"></i> ${h.fare}</b></div>
       <div class="ned-trip">${pair(h.from, h.to, { sep: "→" })}</div>
       <div class="ned-trait">${esc(sp.trait)}</div>
+      ${homeLine(h.species)}
       <div class="ned-status ${ready ? (affordable || other ? "ok" : "dear") : ""}">${ready ? `${port >= 0 ? "You could fly it" : affordable ? "Route ready" : other ? "A cheaper route is ready" : `Tolls ${route?.cost}¢, you have ${mine().credits}¢`}${route ? ` · ${lanesText(route.lanes.length)} · ${route.cost ? `${route.cost}¢` : "no toll"} · <i class="ned-smile"></i> ${route.smiles}` : ""}` : esc(whyNoRoute(h, true))}</div>
       ${port >= 0 ? `<button type="button" class="ned-pickbtn ned-take" data-port="${port}">${taking ? "✓ Taking" : "Take this one"}</button>` : ""}
       ${back ? `<button type="button" class="ned-pickbtn ned-sendback" data-back="${h.id}">${sending ? "✓ Sending back" : "Send back"}</button>` : ""}
