@@ -565,7 +565,8 @@ def log_scroll(board):
     log = board.locator(".ne-left .ne-log")
     if not log.evaluate("e => e.scrollHeight > e.clientHeight + 10"):
         return False
-    assert log.evaluate("e => getComputedStyle(e.closest('.ne-inner')).userSelect") == "none", "the status box's text is not selectable"
+    # (Read in one step: the panel may be redrawn between finding the log and reading its box.)
+    assert board.evaluate("() => getComputedStyle(document.querySelector('.ne-left .ne-inner')).userSelect") == "none", "the status box's text is not selectable"
     # (Up to three tries: the panel may be redrawn under the drag while the round goes on.)
     for _ in range(3):
         if not log.evaluate("e => e.scrollHeight > e.clientHeight + 10"):
