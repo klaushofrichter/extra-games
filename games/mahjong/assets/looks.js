@@ -8,6 +8,9 @@
 //
 // The background's choice may also be Random (E-182, the default): then the board shows the one the game drew at its
 // start (the board view's `background`, drawn by the rules from the game's random numbers), a new one every game.
+//
+// E-191: *Highlight free tiles* (solo; was the board's display choice *Show free tiles*, `info.prefs.showFree`) is kept
+// the same way (`highlightFree`, on unless turned off), so the board's gear and the phone's switch are one choice.
 
 export const DESIGNS = [
   { id: "ivory", name: "Ivory", text: "Polished ivory with inked characters, painted flowers and seasons, a deep green back.", images: true, side: "#cbb58a" },
@@ -40,6 +43,8 @@ export const RANDOM_BACKGROUNDS = BACKGROUNDS.filter((b) => b.image).map((b) => 
 
 export const DEFAULT_DESIGN = "ivory";
 export const DEFAULT_BACKGROUND = RANDOM;
+/** The table's looks kept in the game's data (the store's keys). */
+const KEYS = ["design", "background", "highlightFree"];
 
 /** The colour of a tile's side (its thickness) in a design. */
 export const sideOf = (id) => (DESIGNS.find((d) => d.id === id) ?? DESIGNS[0]).side;
@@ -56,31 +61,33 @@ export function backgroundCss(id) {
 export const shownBackground = (choice, drawn) => (choice === RANDOM ? valid(BACKGROUNDS, drawn) ?? BACKGROUNDS[0].id : choice);
 
 /**
- * Follows the table's looks: `apply({ design, background, choice })` now and after every change (from this screen,
- * another screen, or the display choices); `background` is the one to show, `choice` the table's (maybe Random).
+ * Follows the table's looks: `apply({ design, background, choice, highlightFree })` now and after every change (from
+ * this screen, another screen, or the display choices); `background` is the one to show, `choice` the table's (maybe
+ * Random).
  * `choose(key, id, setPrefs?)` changes one for the whole table; `drawn(id)` gives the game's drawn background.
  */
 export function watchLooks(ctx, apply) {
   let gone = false, retry = 0, prefs = {}, shown = "", drawnBg = null;
-  const stored = { design: undefined, background: undefined };
+  const stored = { design: undefined, background: undefined, highlightFree: undefined };
+  const bool = (x) => (typeof x === "boolean" ? x : null);
   const current = () => ({
     design: valid(DESIGNS, stored.design) ?? valid(DESIGNS, prefs.design) ?? DEFAULT_DESIGN,
     background: valid(BACKGROUND_CHOICES, stored.background) ?? valid(BACKGROUND_CHOICES, prefs.background) ?? DEFAULT_BACKGROUND,
+    highlightFree: bool(stored.highlightFree) ?? bool(prefs.highlightFree) ?? bool(prefs.showFree) ?? true,
   });
   const emit = () => {
     const c = current();
     const background = shownBackground(c.background, drawnBg);
-    const key = `${c.design}|${c.background}|${background}`;
+    const key = `${c.design}|${c.background}|${background}|${c.highlightFree}`;
     if (key === shown || gone) return;
     shown = key;
-    apply({ design: c.design, background, choice: c.background });
+    apply({ design: c.design, background, choice: c.background, highlightFree: c.highlightFree });
   };
   const read = () => {
     if (!ctx.store) return;
-    Promise.all([ctx.store.get("design"), ctx.store.get("background")]).then(
-      ([d, b]) => {
-        stored.design = d;
-        stored.background = b;
+    Promise.all(KEYS.map((k) => ctx.store.get(k))).then(
+      (got) => {
+        KEYS.forEach((k, n) => (stored[k] = got[n]));
         emit();
       },
       () => {
@@ -90,7 +97,7 @@ export function watchLooks(ctx, apply) {
   };
   read();
   const stop = ctx.store?.onChange?.((key, value) => {
-    if (key === "design" || key === "background") (stored[key] = value), emit();
+    if (KEYS.includes(key)) (stored[key] = value), emit();
     else if (key === null) read();
   });
   emit();
@@ -101,7 +108,9 @@ export function watchLooks(ctx, apply) {
       emit();
     },
     current,
-    /** The background the game drew (the board view's `background`), shown while the choice is Random. */
+    /** The background shown now: the choice, or Random's drawn one (E-191: the phone's pulldown shows it). */
+    shown: () => shownBackground(current().background, drawnBg),
+    /** The background the game drew (the views' `background`), shown while the choice is Random. */
     drawn(id) {
       drawnBg = id ?? null;
       emit();

@@ -21,11 +21,12 @@ export function mount(root, ctx) {
   if (plaque) box.style.setProperty("--mj-plaque", plaque);
   if (ctx.assetUrl) loadSounds(ctx.assetUrl);
   let mode = null, inner = null, view = null, events = [], info = null;
-  const looks = watchLooks(ctx, ({ design, background, choice }) => {
+  const looks = watchLooks(ctx, ({ design, background, choice, highlightFree }) => {
     setTileDesign(design);
     box.dataset.design = design;
     box.dataset.background = background;
     box.dataset.backgroundChoice = choice;
+    box.dataset.highlightFree = highlightFree ? "on" : "off";
     box.style.background = backgroundCss(background);
     box.style.setProperty("--mj-side", sideOf(design));
     if (inner && view) inner.redraw();
@@ -42,7 +43,7 @@ export function mount(root, ctx) {
         inner?.destroy();
         mode = v.mode;
         box.dataset.mode = mode;
-        inner = mode === "solo" ? soloBoard(box, ctx) : hkBoard(box, ctx);
+        inner = mode === "solo" ? soloBoard(box, ctx, looks) : hkBoard(box, ctx);
       }
       inner.update(v, events, i);
     },

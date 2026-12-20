@@ -34,23 +34,28 @@ Every deal can be cleared. On your phone:
 - **Undo** takes the last pair back, as often as you like. **Reset** starts the same deal again.
 - **New deal…** plays another deal number, also on another layout. **Give up** ends the game.
 
-Each asks first. The board's gear has the same, and *Show free tiles* lights the tiles you can take. The board keeps
-to the tiles: a tap on the status box on your phone shows the deal, the tiles left, the free pairs and the time at the
-top of the board, and another tap hides them again. When a deal
+Each asks first. The board's gear has the same. A tile you picked is let go by another tap on it, or by a tap on the
+board where there is no tile. The board keeps to the tiles: a tap on the status box on your phone shows the deal, the
+tiles left, the free pairs and the time in the middle of the top of the board, and another tap hides them again. When a deal
 ends, the board shows your best time on that layout and how many deals of it the table has cleared.
 
 **Peek** (a switch on your phone, off at first) lets you cheat a little: with it on, drag the top tile of a stack
 aside on the board to see the tile beneath it, one level down. Only a tile with nothing on it and another tile under
 it lifts. Let go and it glides back to its place; a peek never moves or takes a tile. Your phone counts the peeks, and
-so does the board's status when it is shown. A game with a peek earns no *No Second Thoughts* and no *Purist*, but it
+so does the board's status when it is shown: each tile once per deal, however often you look under it again. A game with a peek earns no *No Second Thoughts* and no *Purist*, but it
 does earn *Cheater*.
 
-**Music.** Under the counts on your phone, *Music on the board* plays quiet background sound on the board while you
-play: **Forest** (birds, wind and leaves), **Water** (a flowing stream), **Zither** (a guzheng playing slow phrases),
-**Bells** (wind chimes and now and then a singing bowl) or **Random** (one of the four for each deal, another after a
-while). The volume goes from **Off** (no background sound, the start) to 5, always below the sounds of the tiles. It
-is made on the board as it plays, so it never repeats. The table remembers your choice for the next game. When the
-table's sound is off there is no music; on a board nobody has touched yet, a small note asks for a tap first.
+**Your phone's choices.** Under the counts, in one block: **Tiles** (the design), **Background**, **Music** and
+**Volume**, and **Highlight free tiles** (on at first: the tiles you can take are a little lighter). The board's gear
+has the same, and the two always agree; the table keeps them all for the next games.
+
+**Music** plays quiet background sound on the board while you play: **Forest** (birds, wind and leaves), **Water** (a
+flowing stream), **Zither** (a guzheng playing slow phrases) or **Bells** (wind chimes and now and then a singing
+bowl). In the board's gear there is also **Random**: one of the four for each deal, another every 8 minutes; your
+phone then shows the one playing. The volume goes from **Off** (no background sound, the start) to 5, always below the
+sounds of the tiles. It is made on the board as it plays, so it never repeats. When the table's sound is off there is
+no music; on a board nobody has touched yet, a small note asks for a tap first. Likewise a **Random** background
+(chosen in the gear) shows on your phone as the picture drawn for this game.
 
 | Setting | What it does |
 | --- | --- |
@@ -159,8 +164,8 @@ double. With *The discarder pays all*, the discarder pays for everyone. The high
 
 The board's gear chooses the tiles' design (Ivory, Jade, Lacquer, or Clear with large marks for reading from far away;
 your phone can choose it too) and the table's background (**Random**, a different one of the five pictures every
-game, or Jade felt, Lantern night, Bamboo mat, Red lacquer, Ink mountains or Plain), both kept for the next games, and
-the animation speed.
+game, or Jade felt, Lantern night, Bamboo mat, Red lacquer, Ink mountains or Plain; in a solo game your phone can choose
+one too), both kept for the next games, and the animation speed.
 
 > AI players come in three levels, **Hard** unless chosen otherwise: **Easy** brings its hand closer and claims what helps; **Normal** also counts the
 > tiles still unseen and aims for a hand worth enough faan; **Hard** plays to finish first: it weighs how fast a hand

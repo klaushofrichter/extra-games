@@ -4,7 +4,7 @@
 // four-player game). Fades in, out and across on every change. A board nobody has touched yet may not play sound
 // (the browser keeps its audio suspended): then a small note asks for a tap, and the music starts with it.
 import { audio } from "/shared/board-kit.js";
-import { makeVoice, pickStyle, RANDOM, RANDOM_EVERY, seedOf, validMusic, volumeGain } from "/games/mahjong/assets/music-gen.js";
+import { makeVoice, pickStyle, RANDOM, seedOf, validMusic, volumeGain } from "/games/mahjong/assets/music-gen.js";
 
 const AHEAD = 2, STEP = 250, FADE_IN = 4, FADE_OUT = 2.5, CROSS = 3;
 
@@ -14,7 +14,7 @@ export function musicPlayer(box) {
   hint.hidden = true;
   hint.textContent = "♪ Tap the board for music";
   box.appendChild(hint);
-  let want = null, voice = null, bus = null, vol = null, ac = null, timer = 0, gone = false, period = 0, startedAt = 0, deal = null;
+  let want = null, voice = null, bus = null, vol = null, ac = null, timer = 0, gone = false;
   let listening = false;
 
   const debug = () => {
@@ -73,9 +73,10 @@ export function musicPlayer(box) {
     hint.hidden = true;
     ensureBus();
     vol.gain.setTargetAtTime(volumeGain(want.volume), ac.currentTime, 0.4);
-    if (deal !== want.deal) (deal = want.deal), (period = 0), (startedAt = ac.currentTime);
-    const style = pickStyle(want.style, want.deal, want.style === RANDOM ? period : 0);
-    const seed = seedOf(style, want.deal, want.style === RANDOM ? period : 0);
+    // Random's period comes from the rules (E-191): they move it on, so the phone names the style that plays.
+    const period = want.style === RANDOM ? want.period : 0;
+    const style = pickStyle(want.style, want.deal, period);
+    const seed = seedOf(style, want.deal, period);
     if (!voice || voice.style !== style || voice.seed !== seed) {
       const crossing = !!voice;
       stopVoice(crossing ? CROSS : FADE_OUT);
@@ -88,11 +89,6 @@ export function musicPlayer(box) {
 
   function tick() {
     if (!voice || !ac) return;
-    // Random: another style every RANDOM_EVERY seconds
-    if (want?.style === RANDOM && ac.currentTime - startedAt > (period + 1) * RANDOM_EVERY) {
-      period++;
-      return apply();
-    }
     voice.advance(ac.currentTime + AHEAD);
     debug();
   }
@@ -101,7 +97,8 @@ export function musicPlayer(box) {
     /** Call with every update of the solo view. */
     update(view, info) {
       const m = validMusic(view?.music);
-      want = m ? { ...m, deal: view.deal, on: !view.over && info?.sound !== false } : null;
+      const period = Number.isInteger(view?.music?.period) ? view.music.period : 0;
+      want = m ? { ...m, period, deal: view.deal, on: !view.over && info?.sound !== false } : null;
       apply();
     },
     destroy() {

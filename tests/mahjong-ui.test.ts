@@ -217,19 +217,30 @@ describe("the four-player board's layout (E-177)", () => {
       put("plate", L.plateAt(edge));
       put("badge", L.badgeAt(edge));
     }
-    // The plate's box is where the platform puts it: centred 92 px in from its edge.
-    const pos = { south: [960, 988], north: [960, 92], west: [92, 540], east: [1828, 540] };
+    // The plate's box is where the board puts it (E-193): centred 61 px in from its edge, as platePositions says.
+    const pos = { south: [960, 1019], north: [960, 61], west: [61, 540], east: [1859, 540] };
+    for (const edge of EDGES) {
+      const [x, y] = pos[edge];
+      const [q] = L.platePositions([{ edge, x: 960, y: 540, rot: 0 }]);
+      expect(edge === "south" || edge === "north" ? q.y : q.x, edge).toBe(edge === "south" || edge === "north" ? y : x);
+    }
     for (const t of all.filter((x) => x.what === "plate")) {
       const [x, y] = pos[t.seat as keyof typeof pos];
       expect(t.b.x + t.b.w / 2, t.seat).toBeCloseTo(x!, 5);
       expect(t.b.y + t.b.h / 2, t.seat).toBeCloseTo(y!, 5);
     }
     const wall = { x: 960 - L.WALL_OUT, y: 540 - L.WALL_OUT, w: 2 * L.WALL_OUT, h: 2 * L.WALL_OUT };
+    // The live stack's glow at its widest, 6 px clear of everything (E-193).
+    const glowR = L.WALL_Y + L.ST.h / 2 + L.WALL_GLOW;
+    const glow = { x: 960 - glowR, y: 540 - glowR, w: 2 * glowR, h: 2 * glowR };
     const problems: string[] = [];
     for (const [i, a] of all.entries()) {
       // (no further out than the plates themselves, 50 px from the edges: the backgrounds' frames lie outside)
-      if (a.b.x < 48 || a.b.y < 48 || a.b.x + a.b.w > 1872 || a.b.y + a.b.h > 1032) problems.push(`${a.seat} ${a.what} leaves the table`);
+      // (no further out than the plates themselves: since E-193 19 px from the edge, as Nebula Express' plates)
+      const m = L.PLATE.inset - L.PLATE.h / 2;
+      if (a.b.x < m || a.b.y < m || a.b.x + a.b.w > 1920 - m || a.b.y + a.b.h > 1080 - m) problems.push(`${a.seat} ${a.what} leaves the table`);
       if (meet(a.b, wall, 6)) problems.push(`${a.seat} ${a.what} on the wall`);
+      if (meet(a.b, glow, 6)) problems.push(`${a.seat} ${a.what} in the live stack's glow`);
       for (const [name, p] of Object.entries(PLATFORM)) if (meet(a.b, p, 4)) problems.push(`${a.seat} ${a.what} under the ${name}`);
       for (const b of all.slice(i + 1)) {
         // Within a seat, tiles of a kind sit side by side (a gap of 1 px or more); a badge may touch only its plate.

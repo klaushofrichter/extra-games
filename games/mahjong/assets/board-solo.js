@@ -7,11 +7,12 @@
 import { tileSvg } from "/games/mahjong/assets/tiles.js";
 import { cue } from "/games/mahjong/assets/sounds.js";
 import { musicPlayer } from "/games/mahjong/assets/music.js";
+import { CHOICE_NAMES, DEFAULT_MUSIC, MAX_VOLUME, MUSIC_CHOICES, RANDOM, validMusic } from "/games/mahjong/assets/music-gen.js";
 import { sideShadows, stackIndex } from "/games/mahjong/assets/stack.js";
 
 const AREA = { x: 130, y: 90, w: 1660, h: 840 }; // where the layout may lie (the seat plate is below it)
 
-export function soloBoard(box, ctx) {
+export function soloBoard(box, ctx, looks) {
   box.innerHTML = `<div class="mjs-field"><div class="mjs-tiles"></div></div>
     <div class="mjs-status"><span class="mjs-deal"></span><span class="mjs-left"></span><span class="mjs-pairs"></span><span class="mjs-time"></span><span class="mjs-peeks" hidden></span></div>
     <div class="mjs-note" hidden></div>`;
@@ -61,7 +62,8 @@ export function soloBoard(box, ctx) {
     field.style.transform = `translate(-50%, -50%) rotate(${info?.rotation ?? 0}deg)`;
     const free = new Set(view.free);
     const hint = new Set(view.hint ?? []);
-    const showFree = info?.prefs?.showFree !== false;
+    // Highlight free tiles (E-191): the table's choice, kept with the looks; the gear and the phone set it.
+    const showFree = box.dataset.highlightFree !== "off";
     const lift = new Set(mine() ? view.peekable ?? [] : []);
     view.tiles.forEach((t, i) => {
       const el = els[i];
@@ -69,7 +71,8 @@ export function soloBoard(box, ctx) {
       const here = t !== null;
       if (here && el.dataset.t !== String(t)) (el.innerHTML = tileSvg(t, 60, 80)), (el.dataset.t = String(t));
       el.classList.toggle("gone", !here);
-      el.classList.toggle("free", here && free.has(i) && showFree && mine());
+      el.classList.toggle("free", here && free.has(i) && mine());
+      el.classList.toggle("lit", here && free.has(i) && showFree && mine());
       el.classList.toggle("hint", here && hint.has(i));
       el.classList.toggle("sel", here && selected === i);
       el.classList.toggle("lift", here && lift.has(i));
@@ -93,8 +96,13 @@ export function soloBoard(box, ctx) {
     const st = box.querySelector(".mjs-status");
     // Shown only when the player taps it on with the phone (E-185): the board stays free of distraction.
     st.hidden = !v.showStatus;
-    st.style.transform = `rotate(${info?.rotation ?? 0}deg)`;
-    st.classList.toggle("turned", Math.abs(info?.rotation ?? 0) === 90);
+    // Centred on the board's side away from the player (E-191: "the status bar in the single player should be centered
+    // on the screen"): the top edge's middle, or the middle of the far side edge when the board is turned.
+    const rot = info?.rotation ?? 0;
+    const at = rot === 90 ? [1878, 540] : rot === -90 || rot === 270 ? [42, 540] : [960, 40];
+    st.style.left = `${at[0]}px`;
+    st.style.top = `${at[1]}px`;
+    st.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
     box.querySelector(".mjs-deal").textContent = `${v.layoutName} · Deal #${v.deal}`;
     box.querySelector(".mjs-left").textContent = `${v.left} of ${v.total} tiles left`;
     box.querySelector(".mjs-pairs").textContent = v.over ? `${v.moves} pairs taken` : `${v.pairs} ${v.pairs === 1 ? "pair" : "pairs"} free`;
@@ -123,7 +131,7 @@ export function soloBoard(box, ctx) {
     const mid = { x: (ea.offsetLeft + eb.offsetLeft) / 2, y: (ea.offsetTop + eb.offsetTop) / 2 - 40 };
     for (const el of [ea, eb]) {
       const c = el.cloneNode(true);
-      c.classList.remove("gone", "free", "sel", "hint");
+      c.classList.remove("gone", "free", "lit", "sel", "hint");
       c.classList.add("mjs-fly");
       c.style.zIndex = "99999";
       layer.appendChild(c);
@@ -274,6 +282,42 @@ export function soloBoard(box, ctx) {
     draw();
   });
 
+  /**
+   * The music in the gear (E-191): the style, Random among them (the phone offers the four), and the volume. Sent with
+   * the board intent `rule` (the manifest's ten board intents are all taken, E-189) and kept on the table as the phone
+   * keeps it.
+   */
+  function musicItems(v) {
+    const now = validMusic(v.music) ?? DEFAULT_MUSIC;
+    const set = async (change) => {
+      const m = { ...now, ...change };
+      const r = await ctx.act(v.seat, "rule", { music: m });
+      if (r?.ok) ctx.store?.set("music", m).catch?.(() => {});
+    };
+    const playing = v.music?.playing ? CHOICE_NAMES[v.music.playing] : null;
+    return [
+      {
+        type: "choice", label: "Music style", value: now.style,
+        hint: now.style === RANDOM && playing ? `Random: ${playing} now, another style every 8 minutes.` : "Quiet background sound on the board. Also on the phone; kept for the next games.",
+        options: MUSIC_CHOICES.map((id) => ({ value: id, label: CHOICE_NAMES[id], ...(id === RANDOM ? { hint: `One of the four for each deal, another every 8 minutes${playing ? `; now ${playing}` : ""}. The phone shows the one playing.` } : {}) })),
+        onChange: (style) => set({ style }),
+      },
+      {
+        type: "choice", label: "Music volume", value: String(now.volume),
+        options: Array.from({ length: MAX_VOLUME + 1 }, (_, k) => ({ value: String(k), label: k === 0 ? "Off" : String(k) })),
+        onChange: (k) => set({ volume: Number(k) }),
+      },
+    ];
+  }
+
+  // A tap on the empty board, not on a tile or a control, lets go of the picked tile (E-191).
+  box.addEventListener("click", (e) => {
+    if (selected === null || !mine()) return;
+    if (e.target.closest(".mjs-tile:not(.gone), button, a, input, select, label, .mjs-music-hint")) return;
+    selected = null;
+    draw();
+  }, { signal: off.signal });
+
   return {
     update(v, events, i) {
       view = v;
@@ -299,13 +343,21 @@ export function soloBoard(box, ctx) {
       const wait = idleAt - performance.now();
       return wait > 0 ? new Promise((r) => setTimeout(r, wait)) : Promise.resolve();
     },
-    /** The board's gear during a solo game: what the phone has, each asked first, and the free tiles shown or not. */
+    /**
+     * The board's gear during a solo game: Highlight free tiles and the music (E-191, as on the phone, and Random only
+     * here), and what the phone has, each asked first.
+     */
     settings({ info: inf, setPrefs, confirm }) {
       const v = view;
       if (!v) return [];
       const items = [
-        { type: "toggle", label: "Show free tiles", value: inf?.prefs?.showFree !== false, onChange: (on) => setPrefs({ showFree: !!on }) },
+        {
+          type: "toggle", label: "Highlight free tiles", hint: "Free tiles light up a little. Also on the phone; kept for the next games.",
+          value: looks ? looks.current().highlightFree : box.dataset.highlightFree !== "off",
+          onChange: (on) => (looks ? looks.choose("highlightFree", !!on, setPrefs) : setPrefs({ highlightFree: !!on })),
+        },
       ];
+      if (inf?.controlSeats?.includes(v.seat)) items.push(...musicItems(v));
       if (v.over || !inf?.controlSeats?.includes(v.seat)) return [...items, { type: "text", label: "Deal number", value: `#${v.deal}` }];
       const act = (name, payload) => ctx.act(v.seat, name, { ...payload, v: view.v });
       const ask = async (title, text, ok, name, payload) => (await confirm(title, text, ok)) && !gone && act(name, payload);
@@ -322,6 +374,7 @@ export function soloBoard(box, ctx) {
       ];
     },
     redraw() {
+      if (!view) return;
       for (const el of els) el.dataset.t = "";
       draw();
     },
