@@ -6,6 +6,7 @@
 // game's data (played, cleared, the best time), shown when a deal ends.
 import { tileSvg } from "/games/mahjong/assets/tiles.js";
 import { cue } from "/games/mahjong/assets/sounds.js";
+import { sideShadows, stackIndex } from "/games/mahjong/assets/stack.js";
 
 const AREA = { x: 130, y: 90, w: 1660, h: 840 }; // where the layout may lie (the seat plate is below it)
 
@@ -36,6 +37,7 @@ export function soloBoard(box, ctx) {
     layer.style.setProperty("--tw", `${w}px`);
     layer.style.setProperty("--th", `${h}px`);
     layer.style.setProperty("--dz", `${dz}px`);
+    layer.style.setProperty("--mj-body", sideShadows(dz));
     layer.innerHTML = "";
     els = pos.map(([x, y, z], i) => {
       const el = document.createElement("div");
@@ -43,7 +45,7 @@ export function soloBoard(box, ctx) {
       el.dataset.i = String(i);
       el.style.left = `${(x / 2) * w - z * dz}px`;
       el.style.top = `${(y / 2) * h - z * dz}px`;
-      el.style.zIndex = String(z * 1000 + y * 30 + x);
+      el.style.zIndex = String(stackIndex(x, y, z));
       layer.appendChild(el);
       return el;
     });
