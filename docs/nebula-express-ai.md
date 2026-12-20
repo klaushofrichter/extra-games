@@ -28,7 +28,8 @@ The tables of Studies 1 to 4 and the infographic above are from before E-175.
   no time limit. Each map at the sizes it is offered for: Pocket Cluster and Twin Moons (2–4 players) at 2 and 4, Donut
   Ring and Nebula Heart (3–6) at 4 and 6, Pinwheel Spiral and Star Wheel (5–8) at 6 and 8. *Suited to the players* draws
   one of two maps by size (E-153): Pocket Cluster or Twin Moons up to 3 players, Donut Ring or Nebula Heart up to 6,
-  Pinwheel Spiral or Star Wheel at 7 and 8; the study plays each map on its own.
+  Pinwheel Spiral or Star Wheel at 7 and 8; the study plays each map on its own. Since E-180 it plays the Trefoil
+  Galaxy at 3 players (its seats below, *The Trefoil Galaxy at three players*).
 - **Seating.** Balanced as for Copper Pipes (E-118, `nebula-sim --orders`): each game seats one of all the distinct
   orders of its line-up, stepping through them, so every character sits in every seat, and every pair at every distance,
   equally often; the rules draw the first company (AI players alone). Line-ups at one level: 2 players, the ten pairs of
@@ -295,6 +296,74 @@ Going first is worth an even share at 2 and 4 players, a little less at 6 (96 %)
 Wheel at 8 players** gives the first company **83 % of par** (75–93, 2,820 games; 78 % at Normal; 74 % in E-153's 1,200
 games, which `nebula-fair` plays again): less than par, as E-153 found, though less far below. The Pinwheel Spiral's
 95 % (85–105) is within chance of par.
+
+### The Trefoil Galaxy at three players (E-180)
+
+The map made for three players (E-180), against the two maps that played three before, with the AI players of E-175
+(characters with habits; run on that pull request's AI on top of the new map): `nebula-fair` with the five characters
+as a pool at one level, every character in every seat (`--orders`), seed 1 for every map, so the maps meet the same
+line-ups. Three players sit in the four-seat layout's first three seats (south, west, north) unless `--edges` names
+others: south, north and east, or any three of the four-seat layout; southwest, southeast and north are the six-seat
+layout's first three (two on the south edge, one alone on the north edge, named "north"); southwest, south and
+southeast the eight-seat layout's. About ±4 points of % of par per seat with 3,000 games, ±6 with 1,800, ±8 with 1,200.
+Every game ran its 14 rounds and replayed exactly; 52,200 games.
+
+| Map, players, level (games) | Seats, % of par | Spread | First company | Lanes left |
+| --- | --- | --- | --- | --- |
+| Trefoil Galaxy 3, Easy (3,000) | south 100 · west 103 · north 97 | 6 | 94 % (89–99) | 26 of 45 |
+| Twin Moons 3, Easy (3,000) | south 116 · west 67 · north 117 | 51 | 100 % (95–105) | 34 of 53 |
+| Pocket Cluster 3, Easy (3,000) | south 98 · west 104 · north 98 | 6 | 96 % (91–101) | 22 of 42 |
+| Trefoil Galaxy 3, Normal (3,000) | south 97 · west 101 · north 102 | 5 | 99 % (94–104) | 20 of 45 |
+| Twin Moons 3, Normal (3,000) | south 99 · west 99 · north 102 | 3 | 97 % (92–102) | 27 of 53 |
+| Pocket Cluster 3, Normal (3,000) | south 95 · west 123 · north 82 | 41 | 99 % (94–104) | 16 of 42 |
+| Trefoil Galaxy 3, Hard (1,800) | south 98 · west 100 · north 103 | 5 | 100 % (93–106) | 18 of 45 |
+| Twin Moons 3, Hard (1,800) | south 107 · west 82 · north 111 | 28 | 90 % (84–97) | 24 of 53 |
+| Pocket Cluster 3, Hard (1,800) | south 96 · west 119 · north 84 | 35 | 93 % (86–99) | 15 of 42 |
+| Trefoil Galaxy 3 (south, north, east), Easy (1,200) | south 84 · north 97 · east 119 | 35 | 90 % (83–98) | 26 of 45 |
+| Twin Moons 3 (south, north, east), Easy (1,200) | south 110 · north 117 · east 72 | 45 | 101 % (93–109) | 34 of 53 |
+| Trefoil Galaxy 3 (south, north, east), Normal (1,200) | south 99 · north 110 · east 91 | 19 | 106 % (98–114) | 20 of 45 |
+| Twin Moons 3 (south, north, east), Normal (1,200) | south 96 · north 104 · east 100 | 8 | 101 % (93–109) | 27 of 53 |
+| Trefoil Galaxy 3 (south, south, north), Easy (1,200) | southwest 108 · southeast 106 · north 86 | 22 | 96 % (88–104) | 26 of 45 |
+| Twin Moons 3 (south, south, north), Easy (1,200) | southwest 101 · southeast 109 · north 91 | 18 | 103 % (95–111) | 32 of 53 |
+| Trefoil Galaxy 3 (south, south, north), Normal (1,200) | southwest 97 · southeast 108 · north 94 | 14 | 99 % (91–107) | 19 of 45 |
+| Twin Moons 3 (south, south, north), Normal (1,200) | southwest 93 · southeast 105 · north 102 | 13 | 109 % (101–117) | 28 of 53 |
+| Trefoil Galaxy 3 (south, south, south), Easy (1,200) | southwest 118 · south 84 · southeast 98 | 34 | 97 % (89–105) | 26 of 45 |
+| Twin Moons 3 (south, south, south), Easy (1,200) | southwest 103 · south 91 · southeast 106 | 14 | 102 % (94–110) | 32 of 53 |
+| Trefoil Galaxy 3 (south, south, south), Normal (1,200) | southwest 113 · south 70 · southeast 117 | 48 | 107 % (99–115) | 20 of 45 |
+| Twin Moons 3 (south, south, south), Normal (1,200) | southwest 99 · south 100 · southeast 102 | 3 | 104 % (96–112) | 27 of 53 |
+| Trefoil Galaxy 3 (south, west, east), Easy (1,200) | south 88 · west 97 · east 115 | 27 | 97 % (90–105) | 26 of 45 |
+| Twin Moons 3 (south, west, east), Easy (1,200) | south 138 · west 80 · east 82 | 58 | 101 % (93–109) | 35 of 53 |
+| Trefoil Galaxy 3 (south, west, east), Normal (1,200) | south 86 · west 115 · east 100 | 29 | 100 % (93–109) | 20 of 45 |
+| Twin Moons 3 (south, west, east), Normal (1,200) | south 97 · west 101 · east 102 | 6 | 102 % (94–110) | 26 of 53 |
+| Trefoil Galaxy 3 (west, north, east), Easy (1,200) | west 86 · north 94 · east 120 | 34 | 92 % (85–100) | 26 of 45 |
+| Twin Moons 3 (west, north, east), Easy (1,200) | west 76 · north 143 · east 81 | 67 | 96 % (88–104) | 35 of 53 |
+| Trefoil Galaxy 3 (west, north, east), Normal (1,200) | west 108 · north 92 · east 100 | 17 | 104 % (96–112) | 20 of 45 |
+| Twin Moons 3 (west, north, east), Normal (1,200) | west 96 · north 98 · east 105 | 9 | 107 % (99–115) | 26 of 53 |
+| Trefoil Galaxy 2, Normal (1,200) | south 101 · north 99 | 2 | 99 % (93–104) | 26 of 45 |
+| Trefoil Galaxy 4, Normal (1,200) | south 93 · west 116 · north 103 · east 88 | 29 | 98 % (89–108) | 14 of 45 |
+| Twin Moons 2, Normal (1,200) | south 100 · north 100 | 1 | 102 % (97–108) | 35 of 53 |
+| Twin Moons 4, Normal (1,200) | south 96 · west 99 · north 108 · east 97 | 13 | 92 % (83–102) | 20 of 53 |
+
+- **At the seats three players get, the Trefoil Galaxy is even at every level** (97–103 % of par), as its symmetry
+  says it must be; what is left is chance. The Twin Moons are even at Normal (99–102 %) but not at Easy (west 67 %,
+  south and north 116–117 %) or Hard (west 82 %); Pocket Cluster's west home wins 119–123 % and its north 82–84 % at
+  Normal and Hard. *Suited to the players* therefore plays the Trefoil Galaxy alone at three players (E-180).
+- **Other seatings of three** are less even, as no map can be the same from every edge: at Normal 86–115 % in the
+  four- and six-seat layouts (the Twin Moons 93–105 %), at Easy 84–120 % (the Twin Moons 72–143 %): the east outpost
+  is strong at Easy (115–120 %). Three players in the eight-seat layout's first seats (southwest, south, southeast)
+  are uneven on the Trefoil Galaxy (south 70 % at Normal), since the southeast home beside the south arm's tip shares
+  its arm; with the Twin Moons 99–102 %.
+- **Going first** is worth about par everywhere (90–107 %).
+- **At 2 and 4 players** (not what it is made for) the Trefoil Galaxy plays as the Twin Moons do: 2 players 99–101 %,
+  4 players 88–116 % (the Twin Moons 96–108 %). Its 45 lanes run out sooner: about 20 left at 3 players at Normal,
+  14 at 4 (the Twin Moons 27 and 20 of 53); every game still ran its 14 rounds.
+
+Reproduce (one line per table; `--ai easy:tycoon,easy:guide,…` for Easy and Hard):
+
+```sh
+node scripts/nebula-fair.ts --map trefoil --players 3 --games 3000 --ai normal:tycoon,normal:guide,normal:baron,normal:explorer,normal:shuttle
+node scripts/nebula-fair.ts --map twin --players 3 --games 1200 --edges south,north,east
+```
 
 ## Study 4: events off, modules off (Normal)
 

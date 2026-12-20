@@ -85,13 +85,29 @@ describe("the maps", () => {
       // maps also no single lane cuts a star or a cluster off (no bridge in the star graph or in the clusters' graph),
       // and every home has two lanes at least.
       m.clusters.forEach((_, k) => expect(m.lanes.filter(([a, b]) => (m.stars[a].k === k) !== (m.stars[b].k === k)).length, `${m.id} cluster ${k}`).toBeGreaterThanOrEqual(2));
-      if (["twin", "heart", "wheel"].includes(m.id)) {
+      if (["twin", "heart", "wheel", "trefoil"].includes(m.id)) {
         expect(bridges(m.stars.length, m.lanes.map(([a, b]) => [a, b] as [number, number])), `${m.id} star bridges`).toEqual([]);
         const between = [...new Set(m.lanes.map(([a, b]) => [m.stars[a].k, m.stars[b].k].sort((p, q) => p - q).join(",")).filter((x) => x.split(",")[0] !== x.split(",")[1]))];
         expect(bridges(m.clusters.length, between.map((x) => x.split(",").map(Number) as [number, number])), `${m.id} cluster bridges`).toEqual([]);
         for (const h of Object.values(m.homes)) expect(m.lanes.filter(([a, b]) => a === h || b === h).length, `${m.id} home ${m.stars[h].n}`).toBeGreaterThanOrEqual(2);
       }
     });
+  it("the Trefoil Galaxy is the same from each arm (E-180): a turn by one arm keeps lanes, lengths, kinds, clusters, sights and the three homes", () => {
+    const m = MAPS.trefoil;
+    const arm = m.stars.length / 3; // the stars in arm order, each arm from the hub out
+    const turn = (i: number) => (i + arm) % m.stars.length;
+    const key = (a: number, b: number) => (a < b ? `${a},${b}` : `${b},${a}`);
+    const lanes = new Map(m.lanes.map(([a, b, l]) => [key(a, b), l]));
+    for (const [a, b, l] of m.lanes) expect(lanes.get(key(turn(a), turn(b))), `${m.stars[a].n}–${m.stars[b].n}`).toBe(l);
+    const cluster = (k: number) => (k === 0 ? 0 : k <= 3 ? 1 + (k % 3) : 4 + ((k - 3) % 3)); // the hub; ladders 1–3; rims 4–6
+    m.stars.forEach((s, i) => {
+      expect(m.stars[turn(i)].c, s.n).toBe(s.c);
+      expect(m.stars[turn(i)].k, s.n).toBe(cluster(s.k));
+    });
+    const sights = new Set(m.sights.map((x) => x.star));
+    for (const x of m.sights) expect(sights.has(turn(x.star))).toBe(true);
+    expect([m.homes.west, m.homes.north, m.homes.south].map(turn)).toEqual([m.homes.north, m.homes.south, m.homes.west]);
+  });
   it("real stars keep their real colour where the kinds allow (Antares and Betelgeuse Ember, Vega and Rigel Ice…)", () => {
     const real: Record<string, string> = { Antares: "red", Betelgeuse: "red", Aldebaran: "red", Arcturus: "red", Vega: "blue", Rigel: "blue", Sirius: "blue", Deneb: "blue", Spica: "blue", Capella: "yellow", Polaris: "yellow", Procyon: "yellow" };
     for (const m of Object.values(MAPS)) for (const s of m.stars) if (real[s.n]) expect(s.c, `${m.id} ${s.n}`).toBe(real[s.n]);
@@ -109,7 +125,7 @@ describe("setup", () => {
     for (const n of [2, 3, 4, 5, 6, 7, 8]) {
       const { rt } = start(game, n);
       const s = rt.state as State;
-      expect(n <= 3 ? ["pocket", "twin"] : n <= 6 ? ["ring", "heart"] : ["spiral", "wheel"]).toContain(s.map);
+      expect(n <= 2 ? ["pocket", "twin"] : n === 3 ? ["trefoil"] : n <= 6 ? ["ring", "heart"] : ["spiral", "wheel"]).toContain(s.map);
       const layout = (n <= 2 ? 2 : n <= 4 ? 4 : n <= 6 ? 6 : 8) as SeatLayout;
       const edges = seatEdges(layout);
       for (const c of Object.values(s.companies)) {
@@ -271,8 +287,8 @@ describe("orders", () => {
     }
   });
 
-  it("Suited to the players draws one of the two maps for the player count, the same for the same game (E-153)", () => {
-    for (const [n, pair] of [[2, ["pocket", "twin"]], [3, ["pocket", "twin"]], [5, ["ring", "heart"]], [8, ["spiral", "wheel"]]] as [number, string[]][]) {
+  it("Suited to the players draws one of the maps for the player count, the same for the same game (E-153, E-180)", () => {
+    for (const [n, pair] of [[2, ["pocket", "twin"]], [3, ["trefoil"]], [5, ["ring", "heart"]], [8, ["spiral", "wheel"]]] as [number, string[]][]) {
       const seen = new Set<string>();
       for (let seed = 1; seed <= 12; seed++) {
         const map = (startGame(game, n, {}, seed).rt.state as State).map;

@@ -192,9 +192,13 @@ export interface Settings {
   modules?: boolean;
   toll?: string | number;
 }
-/** The two maps suited to a number of players (E-153): the first three maps and the second three, by size. */
-export const SUITED: [number, [string, string]][] = [[3, ["pocket", "twin"]], [6, ["ring", "heart"]], [8, ["spiral", "wheel"]]];
-/** The map of a game: the one chosen, or for *Suited to the players* one of the two suited maps, drawn (E-153). */
+/**
+ * The maps suited to a number of players (E-153): the first three maps and the second three, by size; for three
+ * players the Trefoil Galaxy alone, made for three (E-180: its homes are even at every level, Pocket Cluster's and
+ * the Twin Moons' are not at all levels).
+ */
+export const SUITED: [number, string[]][] = [[2, ["pocket", "twin"]], [3, ["trefoil"]], [6, ["ring", "heart"]], [8, ["spiral", "wheel"]]];
+/** The map of a game: the one chosen, or for *Suited to the players* one of the suited maps, drawn (E-153). */
 export function mapFor(setting: string | undefined, players: number, random?: () => number) {
   if (setting && setting in MAPS) return setting;
   const pair = (SUITED.find(([most]) => players <= most) ?? SUITED[SUITED.length - 1])[1];

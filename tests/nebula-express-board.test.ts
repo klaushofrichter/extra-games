@@ -27,7 +27,7 @@ describe("Nebula Express board layout", () => {
       expect(problems).toEqual([]);
     });
 
-  it("the second three maps use the room the smaller margins freed, on all four edges (E-153)", () => {
+  it("the second three maps and the Trefoil Galaxy use the room the smaller margins freed, on all four edges (E-153, E-180)", () => {
     // The room a star may use: the new ones reach out to within 40 px of where a star still fits, left, right, top and
     // bottom.
     const fits = (x: number, y: number) => starFits(x, y);
@@ -39,7 +39,7 @@ describe("Nebula Express board layout", () => {
     const room = { x0: edge(960, -1, (v) => [v, 540]), x1: edge(960, 1, (v) => [v, 540]), y0: edge(540, -1, (v) => [960, v]), y1: edge(540, 1, (v) => [960, v]) };
     expect(room.x0).toBeLessThan(400);
     expect(room.x1).toBeGreaterThan(1520);
-    for (const id of ["twin", "heart", "wheel"]) {
+    for (const id of ["twin", "heart", "wheel", "trefoil"]) {
       const xs = MAPS[id].stars.map((s) => s.x), ys = MAPS[id].stars.map((s) => s.y);
       expect(Math.min(...xs) - room.x0, `${id} left`).toBeLessThan(40);
       expect(room.x1 - Math.max(...xs), `${id} right`).toBeLessThan(40);
