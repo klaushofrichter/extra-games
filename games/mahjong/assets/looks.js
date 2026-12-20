@@ -16,14 +16,17 @@ export const DESIGNS = [
   { id: "clear", name: "Clear", text: "High contrast, large marks: easy to read from far away.", side: "#b6a274" },
 ];
 
-/** The table under the tiles (E-171): five made for Mahjong and a plain one (lightest for a slow board). */
+/**
+ * The table under the tiles (E-171): five made for Mahjong and a plain one (lightest for a slow board). `button` names
+ * the style of the platform's Lobby, Show result and Awards buttons on it (E-187, board.css by data-background).
+ */
 export const BACKGROUNDS = [
-  { id: "jade", name: "Jade felt", text: "Green felt in a carved rosewood frame.", image: "jade.webp", css: "#14563a" },
-  { id: "lantern", name: "Lantern night", text: "Deep blue silk, red lanterns and plum blossom in the corners.", image: "lantern.webp", css: "#16233f" },
-  { id: "bamboo", name: "Bamboo mat", text: "A woven bamboo mat with leaves at the edges.", image: "bamboo.webp", css: "#d8c49a" },
-  { id: "lacquer", name: "Red lacquer", text: "A red lacquer table with a gold dragon border.", image: "lacquer.webp", css: "#6e1310" },
-  { id: "ink", name: "Ink mountains", text: "Pale paper with ink-wash mountains at the sides.", image: "ink.webp", css: "#efe7d4" },
-  { id: "plain", name: "Plain", text: "A calm green table, no picture.", css: "radial-gradient(ellipse at 50% 45%, #2e7a58 0%, #1f5d43 55%, #133d2c 100%)" },
+  { id: "jade", name: "Jade felt", text: "Green felt in a carved rosewood frame.", image: "jade.webp", css: "#14563a", button: "rosewood frame, gold inlay, green felt" },
+  { id: "lantern", name: "Lantern night", text: "Deep blue silk, red lanterns and plum blossom in the corners.", image: "lantern.webp", css: "#16233f", button: "navy silk, red edge, plum sprig" },
+  { id: "bamboo", name: "Bamboo mat", text: "A woven bamboo mat with leaves at the edges.", image: "bamboo.webp", css: "#d8c49a", button: "woven straw tag, bamboo leaf" },
+  { id: "lacquer", name: "Red lacquer", text: "A red lacquer table with a gold dragon border.", image: "lacquer.webp", css: "#6e1310", button: "red lacquer, double gold rule, cloud scroll" },
+  { id: "ink", name: "Ink mountains", text: "Pale paper with ink-wash mountains at the sides.", image: "ink.webp", css: "#efe7d4", button: "ink-wash brush stroke" },
+  { id: "plain", name: "Plain", text: "A calm green table, no picture.", css: "radial-gradient(ellipse at 50% 45%, #2e7a58 0%, #1f5d43 55%, #133d2c 100%)", button: "frosted glass pill" },
 ];
 
 /** The background's choices: Random first, then every background. */

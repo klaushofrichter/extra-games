@@ -15,9 +15,10 @@ export function mount(root, ctx) {
   box.className = "mj-root";
   box.dataset.mahjong = "";
   root.appendChild(box);
-  // The plaque of the seat plates and the platform's buttons (E-179), through assetUrl so remote boards get it too.
+  // The plaque of the seat plates (E-179), through assetUrl so remote boards get it too. The platform's buttons follow
+  // the background (E-187: board.css, by the root's data-background).
   const plaque = ctx.assetUrl ? `url("${ctx.assetUrl("plaque.webp")}")` : "";
-  if (plaque) box.style.setProperty("--mj-plaque", plaque), document.body.style.setProperty("--mj-plaque", plaque);
+  if (plaque) box.style.setProperty("--mj-plaque", plaque);
   if (ctx.assetUrl) loadSounds(ctx.assetUrl);
   let mode = null, inner = null, view = null, events = [], info = null;
   const looks = watchLooks(ctx, ({ design, background, choice }) => {
@@ -71,7 +72,6 @@ export function mount(root, ctx) {
       looks.destroy();
       inner?.destroy();
       box.remove();
-      if (!document.querySelector(".mj-root[data-mahjong]")) document.body.style.removeProperty("--mj-plaque");
     },
   };
 }

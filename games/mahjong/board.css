@@ -127,12 +127,47 @@
 .mj-root .kit-plate.active { box-shadow: 0 0 0 3px var(--seat), 0 0 34px var(--seat); }
 .mj-root[data-background="ink"] .kit-plate { box-shadow: 0 6px 16px rgba(40,20,10,.4); }
 
-/* The platform's Lobby button, and at the end its "Show result" and "Awards and Results" buttons, as the same plaque:
-   a platform override touching no other game (E-179, as Copper Pipes' E-097): only while Mahjong's board is in the
-   page (its root carries data-mahjong; the platform empties the game layer when another game or the lobby comes).
-   Only the looks change; the place, label, focus outline and what a tap does stay the platform's. */
+/* The platform's Lobby button, and at the end its "Show result" and "Awards and Results" buttons, in the style of the
+   background shown (E-187; first E-179's plaque): a platform override touching no other game (E-179, as Copper Pipes'
+   E-097, docs/platform-overrides.md), only while Mahjong's board is in the page (its root carries data-mahjong; the
+   platform empties the game layer when another game or the lobby comes). The root's data-background is the background
+   shown (Random's drawn one too), so a change from the gear, a phone or a new game restyles them at once, solo and four
+   players. Quieter than the plaque, still easy to find: a small panel in the background's colours and ornament
+   (Higgsfield art in assets/lobby/). Only the looks change; the place, label, focus outline and what a tap does stay
+   the platform's. assets/looks.js' BACKGROUNDS name each style (`button`); a test checks every background has one. */
 body:has(.mj-root[data-mahjong]) :is(#lobby-button, #result-button, #stats-button) {
-  border: 1px solid transparent; border-image: var(--mj-plaque) 70 100 fill / 18px 26px stretch; border-radius: 12px;
-  background: none; min-height: 50px; padding: 8px 28px; color: #f6e7bd; font-family: Georgia, "Noto Serif TC", serif; font-weight: 700;
-  letter-spacing: .02em; text-shadow: 0 1px 2px rgba(0,0,0,.7); box-shadow: 0 6px 16px rgba(0,0,0,.5); }
-body:has(.mj-root[data-mahjong]) :is(#lobby-button, #result-button, #stats-button):hover { color: #fff3cf; box-shadow: 0 0 0 2px rgba(232,198,106,.7), 0 6px 16px rgba(0,0,0,.5); }
+  --mjb-bg: rgba(8, 38, 25, .78); --mjb-fg: #eadcb3; --mjb-line: #3b1a12; --mjb-inlay: rgba(201, 164, 92, .55);
+  border: 3px solid var(--mjb-line); border-radius: 10px; min-height: 44px; padding: 6px 22px;
+  background: var(--mjb-bg); color: var(--mjb-fg); font-family: Georgia, "Noto Serif TC", serif; font-weight: 600;
+  letter-spacing: .03em; text-shadow: none; box-shadow: inset 0 0 0 1px var(--mjb-inlay), 0 3px 10px rgba(0, 0, 0, .35); }
+body:has(.mj-root[data-mahjong]) :is(#lobby-button, #result-button, #stats-button):hover { filter: brightness(1.12); }
+/* Jade felt: a little rosewood frame with a gold inlay round green felt (the defaults above). */
+/* Lantern night: navy silk, a red lantern-silk edge, a plum sprig in the corner. */
+body:has(.mj-root[data-mahjong][data-background="lantern"]) :is(#lobby-button, #result-button, #stats-button) {
+  --mjb-fg: #f4ddc9; --mjb-line: rgba(196, 58, 48, .7); --mjb-inlay: rgba(255, 190, 150, .12);
+  border-width: 1px; border-radius: 12px; padding-right: 70px;
+  background: url("assets/lobby/plum.webp") right -12px top -4px / 76px auto no-repeat, linear-gradient(180deg, rgba(28, 40, 74, .86), rgba(14, 22, 44, .86));
+  box-shadow: inset 0 0 0 1px var(--mjb-inlay), 0 0 14px rgba(214, 70, 50, .18), 0 3px 10px rgba(0, 0, 0, .4); }
+/* Bamboo mat: a pale woven tag with a thin cane edge and a bamboo leaf, dark green letters. */
+body:has(.mj-root[data-mahjong][data-background="bamboo"]) :is(#lobby-button, #result-button, #stats-button) {
+  --mjb-fg: #2e4620; --mjb-line: #a3884f; --mjb-inlay: rgba(255, 250, 230, .55);
+  border-width: 1px; border-radius: 6px; padding-left: 40px;
+  background: url("assets/lobby/bamboo.webp") left 6px center / auto 34px no-repeat,
+    repeating-linear-gradient(45deg, rgba(120, 90, 40, .07) 0 4px, transparent 4px 8px),
+    repeating-linear-gradient(-45deg, rgba(120, 90, 40, .07) 0 4px, transparent 4px 8px), rgba(236, 222, 186, .9);
+  box-shadow: inset 0 0 0 1px var(--mjb-inlay), 0 2px 6px rgba(70, 50, 20, .25); }
+/* Red lacquer: deep lacquer in a thin double gold rule, a gold cloud scroll before the label. */
+body:has(.mj-root[data-mahjong][data-background="lacquer"]) :is(#lobby-button, #result-button, #stats-button) {
+  --mjb-fg: #e9c86e; --mjb-line: rgba(201, 162, 74, .75); --mjb-inlay: rgba(201, 162, 74, .4);
+  border-width: 1px; border-radius: 4px; padding-left: 50px;
+  background: url("assets/lobby/cloud.webp") left 8px center / 34px auto no-repeat, linear-gradient(180deg, #6a110e, #4e0a08);
+  box-shadow: inset 0 0 0 3px #560c0a, inset 0 0 0 4px var(--mjb-inlay), 0 3px 10px rgba(0, 0, 0, .4); }
+/* Ink mountains: no panel, a grey ink-wash brush stroke on the paper, black ink letters. */
+body:has(.mj-root[data-mahjong][data-background="ink"]) :is(#lobby-button, #result-button, #stats-button) {
+  --mjb-fg: #1c1c1a; border: 0; border-radius: 0; padding: 6px 30px;
+  background: url("assets/lobby/ink.webp") center / 100% 100% no-repeat; font-weight: 700; box-shadow: none;
+  text-shadow: 0 0 6px rgba(239, 231, 212, .8); }
+/* Plain: quiet frosted glass on the green, no ornament. */
+body:has(.mj-root[data-mahjong][data-background="plain"]) :is(#lobby-button, #result-button, #stats-button) {
+  --mjb-fg: #e4eee8; border-width: 1px; border-color: rgba(255, 255, 255, .22); border-radius: 999px;
+  background: rgba(8, 36, 25, .45); font-family: system-ui, sans-serif; font-weight: 600; box-shadow: none; }
