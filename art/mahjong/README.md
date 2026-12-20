@@ -11,3 +11,8 @@ the hashes the test `tests/mahjong-ui.test.ts` checks. Nothing here reaches a ta
 
 The first chrysanthemum painting carried a stock site's watermark and was generated again; the script can still
 draw a flower for a painting listed in its `UNUSABLE`.
+
+`board/plaque.webp` (E-179): the seat plates' and the Lobby and Awards and Results buttons' frame, a carved rosewood plaque
+with a gold inlay and cloud-scroll corners on a black-green lacquer panel, made with Higgsfield (GPT Image 2.6, no text
+in it), its grey background cut away (made transparent from the corners). Checked on light and dark backgrounds: no
+watermark, no stray text. `games/mahjong/assets/plaque.webp` is this file at 640 px wide (WebP, quality 84, 13 KB).

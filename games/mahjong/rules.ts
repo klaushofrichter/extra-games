@@ -5,7 +5,7 @@
 import { count, defineGame, leastAward, list, mostAward, type GameAward, type GameContext, type StepInfo } from "@game-table/sdk";
 import { decide, type AiOptions } from "./ai/agent.ts";
 import {
-  onArrange, onClaim, onClaimTimer, onDiscard, onDraw, onHandTimer, onKong, onSelect, onTurnTimer, onWin, publicHk, seatHk, setupHk, deal,
+  onArrange, onClaim, onRule, syncSlots, onClaimTimer, onDiscard, onDraw, onHandTimer, onKong, onSelect, onTurnTimer, onWin, publicHk, seatHk, setupHk, deal,
   type HkSettings, type HkState, type Length,
 } from "./engine/hk.ts";
 import { LAYOUTS, newDeal, onDeal, onGiveUp, onHint, onRemove, onReset, onUndo, publicSolo, type SoloState } from "./engine/solo.ts";
@@ -126,24 +126,14 @@ function hkOver(s: HkState) {
   };
 }
 
-export default defineGame<State>({
-  setup(ctx: GameContext, settings) {
-    const st = { ...(settings as Record<string, unknown>) };
-    // No deal number (0, as in simulations): one drawn from the game's own random numbers.
-    if (!(Number(st.seed) >= 1)) st.seed = ctx.randomInt(1, 999999);
-    if (ctx.seats.length === 1) {
-      const x = ctx.seats[0]!;
-      const layout = LAYOUTS[String(st.layout)] ? String(st.layout) : "turtle";
-      const s = newDeal({ seat: x.seat, name: x.name }, layout, hkSettings(st).seed);
-      s.v = 0;
-      return s;
-    }
-    const s = setupHk(ctx.seats.map((x) => ({ seat: x.seat, name: x.name, kind: x.kind, edge: x.edge ?? "south" })), hkSettings(st));
-    deal(s, [], ctx);
-    return s;
-  },
+/** After every step of the four-player game, the players' places follow their hands (E-178). */
+function slotted<R>(r: R): R {
+  const st = (r as { state?: State }).state;
+  if (st && st.mode === "hk") syncSlots(st);
+  return r;
+}
 
-  onIntent(state, seat, intent, ctx) {
+function hkIntent(state: State, seat: number, intent: { name: string; payload?: unknown }, ctx: GameContext) {
     const p = (intent.payload ?? undefined) as Record<string, unknown> | undefined;
     if (state.mode === "solo") {
       if (seat !== state.seat) return { reject: "This is a game for one player" };
@@ -181,15 +171,39 @@ export default defineGame<State>({
         return onArrange(state, seat, p);
       case "select":
         return onSelect(state, seat, p);
+      case "rule":
+        return onRule(state, p);
     }
     return { reject: "That is not a move in Mahjong" };
+}
+
+export default defineGame<State>({
+  setup(ctx: GameContext, settings) {
+    const st = { ...(settings as Record<string, unknown>) };
+    // No deal number (0, as in simulations): one drawn from the game's own random numbers.
+    if (!(Number(st.seed) >= 1)) st.seed = ctx.randomInt(1, 999999);
+    if (ctx.seats.length === 1) {
+      const x = ctx.seats[0]!;
+      const layout = LAYOUTS[String(st.layout)] ? String(st.layout) : "turtle";
+      const s = newDeal({ seat: x.seat, name: x.name }, layout, hkSettings(st).seed);
+      s.v = 0;
+      return s;
+    }
+    const s = setupHk(ctx.seats.map((x) => ({ seat: x.seat, name: x.name, kind: x.kind, edge: x.edge ?? "south" })), hkSettings(st));
+    deal(s, [], ctx);
+    syncSlots(s);
+    return s;
+  },
+
+  onIntent(state, seat, intent, ctx) {
+    return slotted(hkIntent(state, seat, intent, ctx));
   },
 
   onTimer(state, id, ctx) {
     if (state.mode === "solo") return { state };
-    if (id === "claim") return onClaimTimer(state, ctx);
-    if (id === "turn") return onTurnTimer(state, ctx);
-    if (id === "hand") return onHandTimer(state, ctx);
+    if (id === "claim") return slotted(onClaimTimer(state, ctx));
+    if (id === "turn") return slotted(onTurnTimer(state, ctx));
+    if (id === "hand") return slotted(onHandTimer(state, ctx));
     return { state };
   },
 
@@ -254,7 +268,9 @@ export default defineGame<State>({
       case "claim":
         return say(p.type === undefined || p.type === "any" ? "Pulls the discard toward their seat to claim it" : `Claims for ${p.type === "win" ? "Mahjong" : String(p.type)}`);
       case "pass":
-        return say("Passes");
+        return say("Declines the discard");
+      case "rule":
+        return say(`Sets the time to claim a discard to ${Number(p.claimSeconds)} seconds`);
       case "arrange":
         return say("Arranges the hand");
       case "select":
