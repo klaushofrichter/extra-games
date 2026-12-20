@@ -328,7 +328,10 @@ last tile). Solo's earned awards in section 5. `describe` gives each step in wor
   that reaches the minimum faan (flushes, pungs, wind and dragon pungs), claims only when that brings the hand closer.
   **Hard**: also weighs the hand's value against speed, and defends: when an opponent shows a likely ready hand
   (three melds exposed, one suit collected, late in the wall) it prefers safe discards (tiles already discarded,
-  honours with three seen). Characters (a second option with `random: true`) can follow once the simulations show
+  honours with three seen). *As built (E-181):* every choice is the hand's chance to win times what a win brings,
+  measured as the rise in the chance of finishing first (with a little for the points); ready hands scored wait by
+  wait, plans for one suit, all pungs and all chows, opponents' readiness and waits read from the table
+  (`ai/hard.ts`). Characters (a second option with `random: true`) can follow once the simulations show
   differences: *Flush hunter*, *Quick winner*, *Cautious*.
 - **Fairness with the claim window:** AI answers are made at once and only count at the window's close (section 4);
   the platform's AI pause (about 0.8 s) paces their own turns; people get the same window whatever the AI decided.
