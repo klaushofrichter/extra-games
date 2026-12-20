@@ -8,7 +8,7 @@ import {
   onArrange, onClaim, onRule, syncSlots, onClaimTimer, onDealTimer, onDiscard, onDraw, onHandTimer, onKong, onSelect, onTurnTimer, onWin, publicHk, seatHk, setupHk, deal,
   type HkSettings, type HkState, type Length,
 } from "./engine/hk.ts";
-import { LAYOUTS, newDeal, onDeal, onGiveUp, onHint, onPeek, onPeekMode, onRemove, onReset, onStatus, onUndo, publicSolo, type SoloState } from "./engine/solo.ts";
+import { HINT_MS, HINT_TIMER, LAYOUTS, newDeal, onDeal, onGiveUp, onHint, onHintTimer, onPeek, onPeekMode, onRemove, onReset, onStatus, onUndo, publicSolo, type SoloState } from "./engine/solo.ts";
 import { kindName, RANDOM_BACKGROUNDS } from "./engine/tiles.ts";
 import { MUSIC_TIMER, onMusic, onMusicTimer } from "./engine/music.ts";
 
@@ -156,8 +156,12 @@ function hkIntent(state: State, seat: number, intent: { name: string; payload?: 
           return onUndo(state, p);
         case "reset":
           return onReset(state, p);
-        case "hint":
-          return onHint(state, p);
+        case "hint": {
+          // The halo goes after HINT_MS (E-198); a move before that takes it at once.
+          const r = onHint(state, p);
+          if ("state" in r && r.state.hint) ctx.setTimer(HINT_TIMER, HINT_MS);
+          return r;
+        }
         case "giveUp":
           return onGiveUp(state);
         case "deal":
@@ -228,7 +232,7 @@ export default defineGame<State>({
   },
 
   onTimer(state, id, ctx) {
-    if (state.mode === "solo") return id === MUSIC_TIMER ? onMusicTimer(state, ctx) : { state };
+    if (state.mode === "solo") return id === MUSIC_TIMER ? onMusicTimer(state, ctx) : id === HINT_TIMER ? onHintTimer(state) : { state };
     if (id === "claim") return slotted(onClaimTimer(state, ctx));
     if (id === "turn") return slotted(onTurnTimer(state, ctx));
     if (id === "hand") return slotted(onHandTimer(state, ctx));
