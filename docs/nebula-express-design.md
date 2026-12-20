@@ -245,14 +245,15 @@ Game settings (chosen on the board before the start; the glossary's *settings*, 
 
 | Key | Label | Type, values | Default |
 | --- | --- | --- | --- |
-| `map` | Star map | enum with pictures (D-373): `auto` *Suited to the players* (one of the two maps for the player count, drawn, E-153), `pocket` *Pocket Cluster*, `twin` *Twin Moons*, `ring` *Donut Ring*, `heart` *Nebula Heart*, `spiral` *Pinwheel Spiral*, `wheel` *Star Wheel*; each card shows the map drawn from its data and a detail ("22 stars · 42 lanes · best for 2–4") | `auto` |
+| `map` | Star map | enum with pictures (D-373): `auto` *Suited to the players* (one of the two maps for the player count, drawn, E-153), `pocket` *Pocket Cluster*, `twin` *Twin Moons*, `ring` *Donut Ring*, `heart` *Nebula Heart*, `spiral` *Pinwheel Spiral*, `wheel` *Star Wheel*, `trefoil` *Trefoil Galaxy* (E-180); each card shows the map drawn from its data and a detail ("22 stars · 42 lanes · best for 2–4") | `auto` |
 | `length` | Game length | enum: `short` *Short (10 rounds)*, `standard` *Standard (14 rounds)*, `long` *Long (18 rounds)*, `extralong` *Extra long (24 rounds)*, `eternity` *Eternity (32 rounds)* (E-147) | `standard` |
 | `roundSeconds` | Time per round | enum, as Copper Pipes' `turnSeconds`: `0` *No limit*, `7`, `10`, `15`, `20`, `30`, `45`, `60`, `90`, `120` seconds | `0` |
 | `events` | Space events (one each round, announced a round ahead) | bool | `true` |
 | `modules` | Ship modules | bool (off: a lighter first game; Refit is not offered) | `true` |
 | `toll` | Toll per lane | enum: `1` *1 credit*, `2` *2 credits (toll barons)* | `1` |
 
-Each map plays with every number of players (each has 8 home stars); the picture's detail says which counts it suits.
+Each map plays with every number of players (each has 8 home stars); the picture's detail says which counts it suits
+(the Trefoil Galaxy: "made for 3").
 The platform cannot hide a setting by player count (a setting's `when` depends only on other settings), so the rules
 for players say it, as Copper Pipes does for teams (E-092).
 
@@ -268,7 +269,7 @@ Display choices on the board's game items (`settings()`, prefs): *Animation spee
 
 ## 4. Maps
 
-Six maps (three more since E-153, below), each defined as data (section 10): stars with position, kind, cluster and name; lanes with length;
+Seven maps (three more since E-153 and one for three players since E-180, below), each defined as data (section 10): stars with position, kind, cluster and name; lanes with length;
 clusters with name and nebula tint; the eight home stars by seat name; sights; the map's centre feature. The draft
 data in `docs/nebula-express/maps-draft.json` was made by a small script: stars placed by formula with seeded jitter
 at least 82 px apart, lanes from the Gabriel graph (planar: no lanes cross, no star sits on a lane), lanes longer than
@@ -299,7 +300,8 @@ The other two: [Pocket Cluster](nebula-express/map-pocket-cluster.svg),
 ### The second three maps (E-153)
 
 Three more maps, one per size, so every size has two; *Suited to the players* draws one of the two at the start
-(`ctx.random`, so a replay plays the same map): 2–3 players Pocket Cluster or Twin Moons, 4–6 Donut Ring or Nebula
+(`ctx.random`, so a replay plays the same map): 2–3 players Pocket Cluster or Twin Moons (since E-180: 2 players; 3
+players the Trefoil Galaxy, below), 4–6 Donut Ring or Nebula
 Heart, 7–8 Pinwheel Spiral or Star Wheel. They are placed by hand in `scripts/nebula-maps.ts` (stars from a list, moved a
 few pixels by seeded jitter, the kinds dealt evenly from a shuffled deck; lanes from the Gabriel graph as before) and use
 the room the smaller plate margins freed: their stars reach to within 40 px of where `scripts/nebula-room.ts` (the
@@ -324,6 +326,37 @@ radius fading smoothly to fully transparent, so no edge shows. The still sky und
 with soft clouds at the edges and a soft glow under each galaxy. Twin Moons: two small galaxies (cyan and pink) turning
 opposite ways in 160 s; Nebula Heart: a wide feathery galaxy in 300 s and a bright core over it in 110 s; Star Wheel:
 an eight-armed pinwheel in 240 s. With reduced motion they stand still.
+
+### The Trefoil Galaxy, made for three players (E-180)
+
+Klaus: "design a map that is specifically working for three players … Build it around a center with three extensions.
+Make it symmetric for the three players, but then distort so that it does not look symmetric." *Suited to the players*
+plays it at three players (2 players: Pocket Cluster or Twin Moons, drawn, as before): at the seats three players get
+its homes win 97–103 % of par at Easy, Normal and Hard, the Twin Moons' 67–117 % at Easy (`docs/nebula-express-ai.md`).
+
+| Map | Stars | Clusters | Lanes (length 1/2/3) | Suits | Character |
+| --- | --- | --- | --- | --- | --- |
+| **Trefoil Galaxy** | 24 | 7 (the hub, three ladders, three rims) | 45 (15/6/24) | 3 | Three arms round a three-armed galaxy, one for each player: the hub's three Sun stars, a ladder of four stars out to the home at the arm's tip, a star beside the tip, and an outpost between two arms. The same map from every arm; drawn irregular. |
+
+- *Built symmetric:* one arm of eight stars (`TREFOIL_ARM` in `scripts/nebula-maps.ts`: the hub star, two pairs of
+  ladder stars, the home, the outpost, the side star), turned by 120° for the other two, so every arm has the same
+  stars, kinds (two of each per arm: 6 of each kind on the map), lanes and lengths, cluster and sight. Lanes from the
+  Gabriel graph as on the other maps, less the lanes from the ladders' inner stars to the outposts, so the arms stand
+  apart. A test (`tests/nebula-express.test.ts`) checks that turning the map by one arm maps every lane to a lane of
+  the same length, every star to one of the same kind and cluster, sights to sights and the three homes to each other.
+- *Homes:* the arms point west, north and south, the seats three players get in the four-seat layout (the first three
+  seats, so also where the table seats three AI players): their homes are the arms' tips, the same star in each arm.
+  The outposts are east, northwest and southwest; northeast is a ladder star of the north arm, southeast the star beside
+  the south arm's tip, chosen by simulation so that other seatings of three are even too (east in the four-seat layout,
+  southwest, southeast and north in the six-seat one).
+- *Then distorted* (E-159's `moved()`): the stars placed anew by a search (simulated annealing on bent arm axes with
+  random offsets, `TREFOIL_AT`), keeping every check: lane lengths by distance (1: under 125 px, 2: 125–185, 3: longer),
+  no lanes crossing, no star within 40 px of another star's lane, no two stars nearer than before, every star fitting the
+  board in every layout, the room used to within 40 px on all four edges.
+- *Art:* a three-armed galaxy with arms of unequal length over the hub (600 px, a turn in 260 s), a small three-armed
+  one in the room east of it turning the other way (130 s), on a sky of its own with clouds at other places than the
+  others' (Higgsfield, `docs/nebula-express/art/galaxy-trefoil*.webp`, `sky-trefoil.webp`; `scripts/nebula-swirls.py`).
+  With reduced motion they stand still.
 
 ### Map ideas for later
 

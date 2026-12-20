@@ -428,10 +428,55 @@ function wheel() {
   }), WHEEL_AT);
 }
 
-const MAPS = [pocket(), ring(), spiral(), twin(), heart(), wheel()];
+/**
+ * E-180 (Klaus): a map made for three players: a centre with three arms, one per player. Built 3-fold symmetric (each
+ * arm the same stars, kinds, lanes and lengths turned by 120°: the hub's three Sun stars round the galaxy, a ladder of
+ * four stars out to the home at the arm's tip, a star beside the tip and an outpost between two arms), then distorted
+ * (`moved()`, TREFOIL_AT) so that it does not look symmetric. The arms point west, north and south: the seats three
+ * players get in the four-seat layout (south, west, north) have equal homes, the arms' tips; the outposts between
+ * the arms are east, northwest and southwest.
+ */
+const TREFOIL_ARM: [string, number, number, Kind][] = [
+  ["hub", 100, 0, "yellow"], ["b", 195, -22, "red"], ["c", 195, 22, "green"], ["d", 285, -20, "blue"], ["e", 285, 20, "yellow"],
+  ["home", 432, 0, "green"], ["outpost", 350, -60, "red"], ["side", 378, 27, "blue"],
+];
+/** E-180: where the Trefoil Galaxy's stars are, in the order build() makes them (each arm from the hub out). */
+const TREFOIL_AT: [number, number][] = [[876,503],[774,442],[780,573],[661,405],[668,611],[399,472],[659,181],[557,655],[1046,447],[1149,388],[1001,364],[1261,347],[960,278],[1153,172],[1519,567],[962,164],[1013,618],[960,704],[1115,679],[884,756],[1222,731],[986,918],[567,880],[1296,824]];
+function trefoil() {
+  const AXES = [180, 60, 300]; // west, north, south
+  const fx: Fixed[] = [];
+  const idx = (arm: number, part: string) => arm * TREFOIL_ARM.length + TREFOIL_ARM.findIndex(([p]) => p === part);
+  AXES.forEach((axis, arm) => {
+    for (const [part, r, phi, kind] of TREFOIL_ARM) fx.push([...at(960, 540, r, axis + phi), part === "hub" ? 0 : ["b", "c", "d", "e"].includes(part) ? 1 + arm : 4 + arm, kind]);
+  });
+  // The clusters: the hub, each arm's ladder, and each arm's rim (its tip, the star beside it and its outpost). An
+  // arm's middle is set a little towards its first star, so its sight is that star in every arm (the same in all three).
+  const tints = [TINT.lemon, TINT.pink, TINT.mint, TINT.cyan, TINT.lavender, TINT.tangerine, TINT.pink];
+  const clusters: ClusterSpec[] = [{ tint: tints[0], colour: "yellow", x: 960, y: 540, r: 90, n: 0 }];
+  for (const kind of ["ladder", "rim"])
+    AXES.forEach((axis, arm) => {
+      const [x, y] = kind === "ladder" ? at(960, 540, 215, axis - 14) : at(960, 540, 370, axis - 10);
+      clusters.push({ tint: tints[clusters.length], colour: (["red", "green", "blue"] as Kind[])[arm], x, y, r: 105, n: 0 });
+    });
+  const m = build({
+    sights: [1, 2, 3],
+    id: "trefoil", name: "Trefoil Galaxy", seed: 53, maxLane: 330, players: "3", best: [3, 3],
+    character: "Three arms round a turning galaxy, one for each player, with outposts between them: the same map from every arm.",
+    clusters,
+    fixed: { at: fx, jitter: 0 },
+    // Lanes between the arms only at the hub and through the outposts, so the arms stand apart (the Gabriel graph
+    // would also join each outpost to the ladders beside it).
+    without: [0, 1, 2].flatMap((arm) => ["b", "c"].flatMap((part) => [0, 1, 2].map((o) => [idx(arm, part), idx(o, "outpost")] as [number, number]))),
+    homes: { west: idx(0, "home"), north: idx(1, "home"), south: idx(2, "home"), northwest: idx(0, "outpost"), east: idx(1, "outpost"), southwest: idx(2, "outpost"), northeast: idx(1, "d"), southeast: idx(2, "side") },
+    names: MORE,
+  });
+  return moved(m, TREFOIL_AT);
+}
+
+const MAPS = [pocket(), ring(), spiral(), twin(), heart(), wheel(), trefoil()];
 const STAR_FILL: Record<Kind, string> = { blue: "#5BC0FF", yellow: "#FFD93D", red: "#FF6B6B", green: "#6BE38A" };
 
-/** The part of the board a map's picture shows: the wider room the plates' smaller margins freed (E-153; all six, E-155). */
+/** The part of the board a map's picture shows: the wider room the plates' smaller margins freed (E-153; all of them, E-155). */
 const VIEW: [number, number, number, number] = [360, 140, 1200, 790];
 /** A small picture of a map for the setting's picture choice: no text, no images, no outside references. */
 function picture(m: (typeof MAPS)[number]) {
@@ -440,12 +485,13 @@ function picture(m: (typeof MAPS)[number]) {
 }
 /**
  * The picture of *Suited to the players* (Klaus, E-127: not an empty box): the maps as cards, the three sizes from the
- * left, the first three maps in front and the second three behind them (E-153: it draws one of each size's two).
+ * left, the first three maps in front and the second three behind them (E-153: it draws one of each size's two), the
+ * Trefoil Galaxy among them (E-180).
  */
 function autoPicture() {
   const x0 = 430, y0 = 190, w = 1060, h = 700;
   let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${w} ${h}" width="320" height="211">`;
-  const cards: [string, number, number, number][] = [["twin", -10, -300, -85], ["heart", -2, 0, -105], ["wheel", 8, 300, -85], ["pocket", -9, -270, 80], ["spiral", 9, 270, 80], ["ring", 0, 0, 60]];
+  const cards: [string, number, number, number][] = [["twin", -8, -292, -92], ["trefoil", -3, -97, -112], ["heart", 3, 97, -112], ["wheel", 8, 292, -92], ["pocket", -9, -270, 80], ["spiral", 9, 270, 80], ["ring", 0, 0, 60]];
   s += `<defs>${cards.map(([id]) => { const [vx, vy, vw, vh] = VIEW; return `<clipPath id="card-${id}"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" rx="40"/></clipPath>`; }).join("")}</defs>`;
   for (const [id, angle, dx, dy] of cards) {
     const m = MAPS.find((x) => x.id === id)!;
@@ -467,7 +513,7 @@ function drawing(m: (typeof MAPS)[number]) {
   return s;
 }
 
-const header = `// Generated by scripts/nebula-maps.ts: do not edit by hand (E-122). The six maps of Nebula Express: stars { x, y on
+const header = `// Generated by scripts/nebula-maps.ts: do not edit by hand (E-122). The seven maps of Nebula Express: stars { x, y on
 // the 1920 × 1080 board, c kind, n name, k cluster }, lanes [a, b, length], homes by seat name, sights, clusters; the
 // first three also sky { k, dy }: how far they were stretched (E-155), for the board to stretch their sky picture alike.
 `;

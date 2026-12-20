@@ -1,7 +1,7 @@
 {
   "id": "nebula-express",
   "name": "Nebula Express",
-  "version": "2026.12.19.6",
+  "version": "2026.12.20.1",
   "sdk": "^0.1",
   "description": "Run a passenger liner in a cheerful galaxy, for 2 to 8 players. Every round everyone chooses an order on their phone at the same time: build lanes, fly alien passengers, recruit more, or refit the ship. Others fly your lanes for a toll. Most Smiles wins.",
   "players": { "min": 2, "max": 8 },
@@ -15,27 +15,29 @@
     {
       "key": "map",
       "type": "enum",
-      "values": ["auto", "pocket", "twin", "ring", "heart", "spiral", "wheel"],
+      "values": ["auto", "pocket", "twin", "ring", "heart", "spiral", "wheel", "trefoil"],
       "default": "auto",
       "label": "Star map",
-      "labels": { "auto": "Suited to the players", "pocket": "Pocket Cluster", "twin": "Twin Moons", "ring": "Donut Ring", "heart": "Nebula Heart", "spiral": "Pinwheel Spiral", "wheel": "Star Wheel" },
+      "labels": { "auto": "Suited to the players", "pocket": "Pocket Cluster", "twin": "Twin Moons", "ring": "Donut Ring", "heart": "Nebula Heart", "spiral": "Pinwheel Spiral", "wheel": "Star Wheel", "trefoil": "Trefoil Galaxy" },
       "hints": {
-        "auto": "For 2 or 3 players Pocket Cluster or Twin Moons, for 4 to 6 Donut Ring or Nebula Heart, for 7 or 8 Pinwheel Spiral or Star Wheel: one of the two, drawn at the start.",
+        "auto": "For 2 players Pocket Cluster or Twin Moons, for 3 the Trefoil Galaxy, for 4 to 6 Donut Ring or Nebula Heart, for 7 or 8 Pinwheel Spiral or Star Wheel (one of the two, drawn at the start).",
         "pocket": "22 stars and 42 lanes in three tight clusters: little room, quick clashes. Best for 2 to 4.",
         "twin": "26 stars on two dense moons, each round its own galaxy, joined by three bridges. Best for 2 or 3.",
         "ring": "32 stars in six clusters round the Big Donut. Best for 3 to 6.",
         "heart": "32 stars: a dense heart of short lanes under a big galaxy, the homes on a thin rim. Best for 4 to 6.",
         "spiral": "41 stars on two long arms round a bright core. Best for 5 to 8.",
-        "wheel": "49 stars: a busy hub, a ring round it and eight spokes out to the homes. Best for 7 or 8."
+        "wheel": "49 stars: a busy hub, a ring round it and eight spokes out to the homes. Best for 7 or 8.",
+        "trefoil": "24 stars round a three-armed galaxy: one arm for each of three players, outposts between them. Made for 3."
       },
       "pictures": {
-        "auto": { "image": "assets/maps/auto.svg", "detail": "2–3 Pocket or Twin Moons · 4–6 Ring or Heart · 7–8 Spiral or Wheel" },
+        "auto": { "image": "assets/maps/auto.svg", "detail": "2 Pocket or Twin · 3 Trefoil · 4–6 Ring or Heart · 7–8 Spiral or Wheel" },
         "pocket": { "image": "assets/maps/pocket.svg", "detail": "22 stars · 42 lanes · best for 2–4" },
         "twin": { "image": "assets/maps/twin.svg", "detail": "26 stars · 53 lanes · best for 2–3" },
         "ring": { "image": "assets/maps/ring.svg", "detail": "32 stars · 53 lanes · best for 3–6" },
         "heart": { "image": "assets/maps/heart.svg", "detail": "32 stars · 62 lanes · best for 4–6" },
         "spiral": { "image": "assets/maps/spiral.svg", "detail": "41 stars · 83 lanes · best for 5–8" },
-        "wheel": { "image": "assets/maps/wheel.svg", "detail": "49 stars · 92 lanes · best for 7–8" }
+        "wheel": { "image": "assets/maps/wheel.svg", "detail": "49 stars · 92 lanes · best for 7–8" },
+        "trefoil": { "image": "assets/maps/trefoil.svg", "detail": "24 stars · 45 lanes · made for 3" }
       }
     },
     {

@@ -60,12 +60,14 @@ const SWIRL = { ring: { x: 960, y: 540, r: 262, bed: 290, sky: "#4548A6" }, spir
  * The second three maps' galaxies (E-153), in the map's own coordinates: each a picture of its own (scripts/nebula-swirls.py:
  * the sky keyed out, dimmed as the veil, see-through towards the rim), turning once in `s` seconds (less than 0:
  * the other way round). Twin Moons: two small ones turning opposite ways; Nebula Heart: a wide one and a core at
- * different speeds; Star Wheel: one big pinwheel over the hub.
+ * different speeds; Star Wheel: one big pinwheel over the hub; Trefoil Galaxy (E-180): a three-armed one over the hub
+ * and a small one beside it, turning the other way.
  */
 const GALAXIES = {
   twin: [{ pic: "swirl-twin-a", x: 700, y: 540, r: 210, s: 160 }, { pic: "swirl-twin-b", x: 1220, y: 540, r: 210, s: -160 }],
   heart: [{ pic: "swirl-heart", x: 960, y: 540, r: 430, s: 300 }, { pic: "swirl-heart-core", x: 960, y: 540, r: 200, s: 110 }],
   wheel: [{ pic: "swirl-wheel", x: 960, y: 540, r: 410, s: 240 }],
+  trefoil: [{ pic: "swirl-trefoil", x: 978, y: 523, r: 300, s: 260 }, { pic: "swirl-trefoil-b", x: 1350, y: 545, r: 130, s: -130 }],
 };
 const LANE_MS = 380;
 /** The round timer's gauge (Klaus, E-138): 24 segments on 300°, clockwise from the lower left (−150°) to the lower right. */

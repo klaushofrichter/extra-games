@@ -1,13 +1,14 @@
-"""Browser check of Nebula Express's six star maps (E-153):
+"""Browser check of Nebula Express's seven star maps (E-153, E-180):
 
-  - the Star map's picture choice on the board: seven cards (Suited to the players and the six maps), every picture
+  - the Star map's picture choice on the board: eight cards (Suited to the players and the seven maps), every picture
     loaded;
   - every map starts and draws on the board (all its stars, no browser errors), with the second three maps' turning
-    galaxies; the new maps at their player counts (Twin Moons 2 and 3, Nebula Heart 4 and 6, Star Wheel 7 and 8), a few
+    galaxies; the new maps at their player counts (Twin Moons 2 and 3, Nebula Heart 4 and 6, Star Wheel 7 and 8, the
+    Trefoil Galaxy 3), a few
     rounds played, screenshots of each (NEBULA_SHOTS=dir copies them there, as nebula-maps2-<map>-<n>p.png);
   - the first three maps, stretched into the same room (E-155), at 3, 6 and 8 players, played and shot the same way;
   - the phone's map holds every star of every map (its Build map, at the smallest phone), and its detail zooms in;
-  - Suited to the players at 2 players: one of Pocket Cluster and Twin Moons.
+  - Suited to the players at 2 players: one of Pocket Cluster and Twin Moons; at 3: the Trefoil Galaxy.
 
 Starts its own Table Host from .games-service (PORT, default 8142).
   python3 scripts/e2e/nebula_express_maps.py out/
@@ -30,8 +31,8 @@ T = TableCheck(BASE, KEY, OUT, "nebula-maps", layout_check(".ned .ned-card", ski
 SHOTS = os.environ.get("NEBULA_SHOTS")
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
 MAPS = json.loads(subprocess.run(["node", "-e", 'import("./games/nebula-express/assets/maps.js").then(({MAPS}) => console.log(JSON.stringify(Object.fromEntries(Object.values(MAPS).map((m) => [m.id, m.stars.length])))))'], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
-GALAXIES = {"twin": 2, "heart": 2, "wheel": 1}
-RUNS = [("twin", 2), ("twin", 3), ("heart", 4), ("heart", 6), ("wheel", 7), ("wheel", 8), ("pocket", 3), ("ring", 6), ("spiral", 8)]
+GALAXIES = {"twin": 2, "heart": 2, "wheel": 1, "trefoil": 2}
+RUNS = [("twin", 2), ("twin", 3), ("trefoil", 3), ("heart", 4), ("heart", 6), ("wheel", 7), ("wheel", 8), ("pocket", 3), ("ring", 6), ("spiral", 8)]
 
 
 def keep(page, name):
@@ -76,15 +77,15 @@ def seat(n):
 
 
 def picker(board):
-    """The Star map's picture choice: Suited to the players and the six maps, each picture loaded."""
+    """The Star map's picture choice: Suited to the players and the seven maps, each picture loaded."""
     pick_game(board, "nebula-express")
     board.wait_for_selector(".dialog [data-pictures=map]")
     board.locator(".dialog [data-pictures=map]").click()
     cards = board.locator(".overlay.picture-choice .pc-card")
-    wait(lambda: cards.count() == 7, 5, "seven cards in the Star map's choice")
+    wait(lambda: cards.count() == 8, 5, "eight cards in the Star map's choice")
     names = cards.locator(".pc-name").all_inner_texts()
-    assert names == ["Suited to the players", "Pocket Cluster", "Twin Moons", "Donut Ring", "Nebula Heart", "Pinwheel Spiral", "Star Wheel"], names
-    for i in range(7):
+    assert names == ["Suited to the players", "Pocket Cluster", "Twin Moons", "Donut Ring", "Nebula Heart", "Pinwheel Spiral", "Star Wheel", "Trefoil Galaxy"], names
+    for i in range(8):
         img = cards.nth(i).locator("img")
         img.scroll_into_view_if_needed()
         wait(lambda: img.evaluate("i => i.complete && i.naturalWidth > 0"), 10, f"the picture of {names[i]}")
@@ -145,6 +146,12 @@ def main():
             n = board.locator(".ne-star").count()
             assert n in (MAPS["pocket"], MAPS["twin"]), f"{n} stars for Suited to the players at 2"
             print("Suited to the players at 2:", "Twin Moons" if n == MAPS["twin"] else "Pocket Cluster", flush=True)
+            to_lobby(board)
+            # At 3 (E-180): the Trefoil Galaxy.
+            seat(3)
+            start(board, d, {"length": "short"})
+            wait(lambda: board.locator(".ne-star").count() == MAPS["trefoil"], 10, "the Trefoil Galaxy for Suited to the players at 3")
+            print("Suited to the players at 3: Trefoil Galaxy", flush=True)
             to_lobby(board)
             for mid, n in RUNS:
                 seat(n)

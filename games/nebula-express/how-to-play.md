@@ -16,7 +16,7 @@ Run a little passenger line in a friendly galaxy: claim space lanes, pick up ali
 
 Some parts of the game are game settings, chosen in the window that chooses the game; this page describes all of them. A part marked *if enabled in the game settings* may not be in the game you are playing.
 
-- **Star map**: *Suited to the players* draws one of the two maps for your number of players (Pocket Cluster or Twin Moons for 2 or 3, Donut Ring or Nebula Heart for 4 to 6, Pinwheel Spiral or Star Wheel for 7 or 8), or choose one of the six maps.
+- **Star map**: *Suited to the players* picks a map for your number of players (Pocket Cluster or Twin Moons for 2, drawn; the Trefoil Galaxy for 3; Donut Ring or Nebula Heart for 4 to 6, Pinwheel Spiral or Star Wheel for 7 or 8, drawn), or choose one of the seven maps. The Trefoil Galaxy is made for three players: one arm for each, the same from every arm.
 - **Game length**: 10, 14 or 18 rounds, Extra long (24) or Eternity (32). A game also ends when the last lane is claimed.
 - **Time per round**: no limit, or 7 to 120 seconds.
 - **Space events (one each round, announced a round ahead)**.
@@ -91,4 +91,4 @@ AI players have a **character** (Tycoon: long fares; Tour guide: passengers' wis
 
 Before the habits, without space events the Toll baron led at Normal; without ship modules the Tour guide caught up and the Toll baron fell behind.
 
-**Not every home is as good.** In the same games, on Twin Moons, Nebula Heart and Star Wheel every home won about as often as the others. On the three older maps some homes won clearly more often than others: on Pocket Cluster with 4 players, Donut Ring with 6, and most of all Pinwheel Spiral with 6 or 8, where the best home won two to three times as often as the weakest. The company that goes first wins about its share, a little less with 8 players.
+**Not every home is as good.** In the same games, on Twin Moons, Nebula Heart and Star Wheel every home won about as often as the others. On the Trefoil Galaxy the three homes three players get (south, west and north) are the same star of their arm, so they win equally often at every level; with three players at other seats the homes are a little less even. On the three older maps some homes won clearly more often than others: on Pocket Cluster with 4 players, Donut Ring with 6, and most of all Pinwheel Spiral with 6 or 8, where the best home won two to three times as often as the weakest. The company that goes first wins about its share, a little less with 8 players.
