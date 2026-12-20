@@ -37,6 +37,12 @@ Four players (Hong Kong rules, One hand), phase 2 (E-170):
     board and the gear agrees; Random from the gear shows on the phone as the style playing and the drawn background;
     Highlight free tiles from the phone and the gear; the status centred; a repeat peek not counted; a tap on the empty
     board lets go of a picked tile. E-192: no turn bar on the four-player board.
+  - E-194: the deal at the start of the hand: the board marks it (the dice rolling, the break lit, blocks in flight)
+    while the wall shrinks and the hidden tiles grow, nobody discards meanwhile, and it ends after 6–8 s with 13, 13,
+    13 and 14 hidden tiles; the phones reveal their tiles four at a time, hold their buttons, and end with 13 or 14.
+    With reduced motion (a table of its own, PORT + 2, one phone and three AI players) the board's deal takes about a
+    second with nothing flying, the AI players play on, and the phone reveals its hand. MJ_VIDEO=<dir> records the
+    board's deal as a video (PORT + 3).
 Everywhere: no browser console error or uncaught exception; the phone layout rules of games-service (D-065); the
 rules sheet with its picture.
 
@@ -976,6 +982,159 @@ def looks(board, T, phones, prefix, designs=DESIGNS, backgrounds=BACKGROUNDS, ph
     wait(lambda: board.locator(".mj-root[data-background=jade]").count() == 1, 5, "the jade background again")
 
 
+def hidden_counts(board):
+    return sorted(int(n) for n in board.locator(".mjb-hidden").evaluate_all("els => els.map(e => e.dataset.n)"))
+
+
+def discards_on_board(board):
+    return board.locator(".mjb-seat .mjb-t[data-tile]").count()
+
+
+DEAL_WATCH = """() => { window.__deal = []; window.__dealSeen = {}; new MutationObserver(() => { const r = document.querySelector('.mj-root');
+  const on = !!r && r.classList.contains('mjb-dealing'); const l = window.__deal, seen = window.__dealSeen;
+  if (!l.length || l[l.length - 1][0] !== on) l.push([on, performance.now()]);
+  for (const [k, sel] of [['break', '.mjb-stack.break'], ['rolling', '.mjb-dice.rolling'], ['flying', '.sling-flight .mjb-dealfly']]) if (document.querySelector(sel)) seen[k] = (seen[k] || 0) + 1;
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true }); }"""
+
+
+def deal_took(board):
+    """How long the board's deal class stayed on (s), from the watcher DEAL_WATCH put on the board."""
+    log = board.evaluate("() => window.__deal")
+    on = [t for o, t in log if o]
+    off = [t for o, t in log if not o and on and t > on[0]]
+    return (off[0] - on[0]) / 1000 if on and off else None
+
+
+def dealt_right(board):
+    """After the deal: 13, 13, 13 and 14 hidden tiles, or the dealer (an AI player, waiting for the deal) has discarded."""
+    c, n = hidden_counts(board), discards_on_board(board)
+    assert c == [13, 13, 13, 14] or (c == [13, 13, 13, 13] and n == 1), (c, n)
+
+
+def deal_shown(board, decks, T):
+    """E-194: the deal at the start of the hand, on the board and the phones, sampled as it goes."""
+    board.wait_for_selector(".mj-root.mjb-dealing", timeout=10000)
+    t0 = time.time()
+    full, flights, held = [], 0, True
+    phone = {d.label: [] for d in decks}
+    shots = [(1.0, "board-deal-dice"), (2.6, "board-deal-blocks"), (4.6, "board-deal-late")]
+    while board.locator(".mj-root.mjb-dealing").count() and time.time() - t0 < 12:
+        full.append(board.locator('.mjb-stack[data-n="2"]').count())
+        flights = max(flights, board.locator(".sling-flight .mjb-dealfly").count())
+        assert discards_on_board(board) == 0, "a discard during the deal"
+        for d in decks:
+            if d.locator(".mjd-hand.dealing").count():
+                phone[d.label].append(d.locator(".mjd-tile").count())
+                held = held and d.locator(".mjd-actions button, .mjd-line.on").count() == 0
+        if shots and time.time() - t0 >= shots[0][0]:
+            name = shots.pop(0)[1]
+            T.shot(board, name)
+            if SHOTS:
+                board.screenshot(path=os.path.join(SHOTS, f"{name}.png"))
+            if name != "board-deal-dice":
+                for d in decks:
+                    T.shot(d, f"phone-{name[6:]}-{d.label}")
+                    if SHOTS:
+                        d.screenshot(path=os.path.join(SHOTS, f"phone-{name[6:]}-{d.label}.png"))
+        time.sleep(0.08)
+    time.sleep(0.1)
+    took = deal_took(board)
+    print(f"the deal took {took:.1f} s on the board; stacks full: {full[0]} → {full[-1]}; flights at once: {flights}; phones: {phone}")
+    assert full and took is not None and 6 < took < 8.5, f"the deal took {took} s"
+    assert full[0] >= 66 and full[-1] <= 46, (full[0], full[-1])
+    assert all(a >= b for a, b in zip(full, full[1:])), f"the wall grew during the deal: {full}"
+    seen = board.evaluate("() => window.__dealSeen")
+    assert flights > 0 and seen.get("break") and seen.get("rolling") and seen.get("flying"), (flights, seen)
+    assert held, "a phone offered a move during the deal"
+    for d in decks:
+        seen = phone[d.label]
+        assert seen and min(seen) < 13 and any(n in (4, 8, 12) for n in seen), f"{d.label} revealed {seen}"
+        assert seen == sorted(seen), f"{d.label}'s tiles went back: {seen}"
+    for d in decks:
+        wait(lambda: not d.locator(".mjd-hand.dealing").count(), 4, f"{d.label}'s deal over")
+        assert d.locator(".mjd-tile").count() in (13, 14)
+    dealt_right(board)
+    assert board.locator(".sling-flight .mjb-dealfly").count() == 0
+
+
+def deal_reduced(browser):
+    """E-194 with reduced motion on the board, one phone and three AI players: the deal in about a second with nothing
+    flying, the AI players playing on (nobody stuck), the phone's hand revealed."""
+    proc, T = table(PORT + 2)
+    try:
+        board = browser.new_page(viewport={"width": 1920, "height": 1080}, reduced_motion="reduce")
+        watch(board, "board")
+        board.goto(T.base + "/board/")
+        board.wait_for_selector("button.tile")
+        d = T.phone(browser, "Ann", 390, 844)
+        for _ in range(3):
+            T.a("POST", "/ai", {})
+        board.evaluate(DEAL_WATCH)
+        T.start_game(board, "mahjong", [d], {"length": "hand", "claimSeconds": "3", "seed": 77})
+        board.wait_for_selector(".mj-root.mjb-dealing-short", timeout=10000)
+        t0, flights = time.time(), 0
+        while board.locator(".mj-root.mjb-dealing").count() and time.time() - t0 < 6:
+            flights = max(flights, board.locator(".sling-flight .mjb-dealfly").count())
+            assert discards_on_board(board) == 0, "a discard during the deal"
+            time.sleep(0.03)
+        time.sleep(0.2)
+        took = deal_took(board)
+        assert took is not None and 0.8 < took < 1.5 and flights == 0 and not board.evaluate("() => window.__dealSeen").get("flying"), (took, flights)
+        dealt_right(board)
+        T.shot(board, "board-deal-reduced")
+        wait(lambda: d.locator(".mjd-tile").count() in (13, 14) and not d.locator(".mjd-hand.dealing").count(), 10, "the phone's hand revealed")
+        # The AI players play on; Ann draws, discards and declines when it is her turn.
+        end = time.time() + 120
+        while time.time() < end and discards_on_board(board) < 8 and T.a("GET", "/state")["phase"] != "finished":
+            try:
+                if d.locator(".mjd-claim [data-pass]").count():
+                    d.locator(".mjd-claim [data-pass]").first.click()
+                elif d.locator('[data-do="win"]').count():
+                    d.locator('[data-do="win"]').first.click()
+                elif d.locator('[data-do="draw"]').count():
+                    d.locator('[data-do="draw"]').first.click()
+                elif d.locator(".mjd-hand.can .mjd-tile").count():
+                    t = d.locator(".mjd-hand.can .mjd-tile").last
+                    t.click()
+                    t.click()
+            except Exception as e:  # the view moved on under a tap
+                if "Timeout" not in type(e).__name__ and "detached" not in str(e):
+                    raise
+            time.sleep(0.3)
+        n = discards_on_board(board)
+        assert n >= 8 or T.a("GET", "/state")["phase"] == "finished", f"the game got stuck after {n} discards"
+        print(f"reduced motion: the deal took {took:.1f} s; {n} discards after it")
+        board.close()
+        d.context.close()
+        return T.problems
+    finally:
+        proc.terminate()
+
+
+def deal_video(browser, out):
+    """The board's deal recorded (MJ_VIDEO): one phone and three AI players, until a moment after the deal."""
+    proc, T = table(PORT + 3)
+    try:
+        ctx = browser.new_context(viewport={"width": 1920, "height": 1080}, record_video_dir=out, record_video_size={"width": 1280, "height": 720})
+        board = ctx.new_page()
+        watch(board, "board")
+        board.goto(T.base + "/board/")
+        board.wait_for_selector("button.tile")
+        d = T.phone(browser, "Ann", 390, 844)
+        for _ in range(3):
+            T.a("POST", "/ai", {})
+        T.start_game(board, "mahjong", [d], {"length": "hand", "seed": 2024})
+        board.wait_for_selector(".mj-root.mjb-dealing", timeout=10000)
+        board.wait_for_selector(".mj-root.mjb-dealing", state="detached", timeout=12000)
+        time.sleep(2.5)
+        path = board.video.path()
+        ctx.close()
+        d.context.close()
+        print(f"the deal's video: {path}")
+    finally:
+        proc.terminate()
+
+
 def four(browser):
     global T4
     proc, T = table(PORT + 1)
@@ -985,7 +1144,9 @@ def four(browser):
         decks = [T.phone(browser, "Klaus", 390, 844), T.phone(browser, "Jo", 360, 640)]
         T.a("POST", "/ai", {})
         T.a("POST", "/ai", {})
+        board.evaluate(DEAL_WATCH)
         T.start_game(board, "mahjong", decks, {"length": "hand", "claimSeconds": "3", "seed": 2024})
+        deal_shown(board, decks, T)
         for d in decks:
             d.wait_for_selector(".mjd-tile")
         board.wait_for_selector(".mjb-compass")
@@ -1071,6 +1232,9 @@ def main():
         browser = p.chromium.launch(**({"executable_path": CHROMIUM} if CHROMIUM else {}))
         problems += solo(browser)
         problems += four(browser)
+        problems += deal_reduced(browser)
+        if os.environ.get("MJ_VIDEO"):
+            deal_video(browser, os.environ["MJ_VIDEO"])
         browser.close()
     if errors or problems:
         print("BROWSER ERRORS:\n" + "\n".join(errors) if errors else "", "\nLAYOUT PROBLEMS:\n" + "\n".join(problems) if problems else "")

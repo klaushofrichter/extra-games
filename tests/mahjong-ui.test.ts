@@ -98,7 +98,7 @@ describe("the sounds (E-170)", () => {
   const files = JSON.parse(src.match(/export const FILES = new Set\((\[[^\]]*\])\)/)![1]!.replace(/'/g, '"')) as string[];
 
   it("every cue of the plan has a stand-in made with Web Audio", () => {
-    expect(cues.sort()).toEqual(["blocked", "draw", "drawgame", "flower", "hint", "kong", "match", "meld", "select", "setdown", "settle", "solved", "thunder", "tick", "undo", "wash", "win"]);
+    expect(cues.sort()).toEqual(["blocked", "deal", "draw", "drawgame", "flower", "hint", "kong", "match", "meld", "select", "setdown", "settle", "solved", "thunder", "tick", "undo", "wash", "win"]);
     expect(standIns.sort()).toEqual(cues);
   });
 

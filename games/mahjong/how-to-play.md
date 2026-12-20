@@ -69,7 +69,9 @@ no music; on a board nobody has touched yet, a small note asks for a tap first. 
 ### A hand
 
 The dealer (**East wind**) gets 14 tiles, everyone else 13. Flowers and seasons are set aside at once and replaced from
-the back of the wall. Play passes to the right: seen from above, counter-clockwise.
+the back of the wall. The board shows the deal at the start of every hand: the dice break the wall, everyone takes
+four tiles at a time, three rounds, then one more, and the dealer one extra; your phone fills as your tiles arrive and
+lets you play when the deal is done. Play passes to the right: seen from above, counter-clockwise.
 
 On your turn, **Draw** a tile (unless you just claimed one): tap **Draw a tile** on your phone, or at the table pull
 the lit tile at the end of the wall on the board toward your seat plate and let go in your box. Then:

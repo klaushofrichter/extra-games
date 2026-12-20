@@ -5,8 +5,10 @@
 // Drag a tile along the hand to put it elsewhere (the order is kept by the table); push it up past the line, or off the
 // top of the phone, to discard it: it comes onto the board at your seat (the platform's sling, as Nebula Express's
 // cards). A tap picks a tile, a second tap or Discard discards it (one tap with the setting). The tiles show in the
-// table's design.
-import { esc, noTapAfterDrag, useStyles } from "/shared/board-kit.js";
+// table's design. At the start of a hand the tiles arrive in step with the deal on the board (E-194); the phone holds
+// its buttons and the hand until the deal is over.
+import { esc, noTapAfterDrag, remainingMs, useStyles } from "/shared/board-kit.js";
+import { dealElapsed, dealSchedule, dealSig, reducedMotion, revealedAt, shortened } from "/games/mahjong/assets/deal-hk.js";
 import { kindName, kindOf, setTileDesign, tileSvg, WIND_CHARS, WIND_NAMES } from "/games/mahjong/assets/tiles.js";
 import { BACKGROUNDS, DESIGNS, sideOf, watchLooks } from "/games/mahjong/assets/looks.js";
 import { DEFAULT_MUSIC, MAX_VOLUME, pickStyle, RANDOM, restorePayload, STYLES, validMusic } from "/games/mahjong/assets/music-gen.js";
@@ -31,6 +33,8 @@ export function mount(root, ctx) {
   let ordered = null;
   /** The claim window whose choices Claim opened on this phone (E-183): its kind and tile. */
   let opened = null;
+  /** The deal being revealed (E-194): its schedule and clock, how many tiles are shown; null when none is. */
+  let reveal = null, revealKey = "";
 
   const looks = watchLooks(ctx, ({ design }) => {
     setTileDesign(design);
@@ -167,7 +171,7 @@ export function mount(root, ctx) {
 
   // ---------- four players ----------
   const isMine = (v) => v.me && v.phase === "turn" && v.turn === v.seat;
-  const canDiscard = () => !!view?.me && isMine(view) && view.me.canDiscard;
+  const canDiscard = () => !reveal && !!view?.me && isMine(view) && view.me.canDiscard;
   /** Why a tile can't be discarded now (shown when one is pushed up anyway). */
   function whyNot() {
     const v = view;
@@ -183,6 +187,7 @@ export function mount(root, ctx) {
     const turnName = esc(v.players[v.turn]?.name ?? "");
     if (v.phase === "over") return "The game is over";
     if (v.phase === "handOver") return v.last?.winner === null ? "A draw: the wall is empty" : v.last?.winner === v.seat ? "Mahjong! You won the hand" : `${esc(v.players[v.last.winner]?.name)} won the hand`;
+    if (reveal) return v.dealer === v.seat ? "Dealing… you are the dealer" : "Dealing…";
     if (me.claim && me.claim.pulled && !me.claim.answer) return "Which claim?";
     if (me.claim && !me.claim.answer) return `Claim ${esc(kindName(kindOf(me.claim.tile)))}?`;
     if (me.claim) return "Waiting for the others…";
@@ -254,7 +259,7 @@ export function mount(root, ctx) {
   function actions(v) {
     const me = v.me;
     if (me.claim && v.phase !== "handOver") return claimPanel(v);
-    if (!isMine(v)) return "";
+    if (!isMine(v) || reveal) return "";
     const b = [];
     if (me.canDraw) b.push(`<button type="button" class="primary mjd-draw" data-do="draw">Draw a tile</button>`);
     if (me.win) b.push(`<button type="button" class="primary mjd-win" data-do="win">Mahjong! <small>${me.win.faan} faan</small></button>`);
@@ -267,11 +272,18 @@ export function mount(root, ctx) {
   const slotsOf = (me) => (Array.isArray(me.slots) && me.slots.length === SLOTS ? me.slots : [...me.hand, ...Array(SLOTS).fill(null)].slice(0, SLOTS));
 
   /** The hand: every place drawn, empty ones too, so no tile moves when another goes or comes. */
-  function hand(v) {
+  function hand(v, shown = null) {
     const me = v.me;
-    const cell = (t, i) =>
-      `<div class="mjd-slot" data-slot="${i}">${t === null || t === leaving ? "" : `<button type="button" class="mjd-tile ${t === selected ? "sel" : ""} ${t === me.drawn ? "drawn" : ""}" data-tile="${t}" aria-label="${esc(kindName(kindOf(t)))}">${tileSvg(t, TW, TH)}</button>`}</div>`;
-    return `<div class="mjd-hand ${canDiscard() ? "can" : ""}">${slotsOf(me).map(cell).join("")}</div>`;
+    // During the deal (E-194) the first `shown.tiles` tiles in the order of the places; those new since the last
+    // drawing arrive.
+    let rank = 0;
+    const cell = (t, i) => {
+      const k = t === null ? -1 : rank++;
+      if (t === null || t === leaving || (shown && k >= shown.tiles)) return `<div class="mjd-slot" data-slot="${i}"></div>`;
+      const arrive = shown && k >= shown.from ? ` arrive" style="animation-delay:${(k - shown.from) * 45}ms` : "";
+      return `<div class="mjd-slot" data-slot="${i}"><button type="button" class="mjd-tile ${t === selected ? "sel" : ""} ${t === me.drawn ? "drawn" : ""}${arrive}" data-tile="${t}" aria-label="${esc(kindName(kindOf(t)))}">${tileSvg(t, TW, TH)}</button></div>`;
+    };
+    return `<div class="mjd-hand ${canDiscard() ? "can" : ""} ${shown ? "dealing" : ""}">${slotsOf(me).map(cell).join("")}</div>`;
   }
 
   /**
@@ -298,8 +310,12 @@ export function mount(root, ctx) {
     if (selected !== null && !me.hand.includes(selected)) selected = null;
     const mine = v.players[v.seat];
     const melds = mine.melds.map((m) => `<span class="mjd-meld">${m.tiles.map((t, i) => (m.concealed && (i === 0 || i === 3) ? tileSvg(0, 26, 35, { back: true }) : tileSvg(t, 26, 35))).join("")}</span>`).join("");
-    const bonus = mine.bonus.map((t) => tileSvg(t, 22, 29)).join("");
-    const waits = me.waits.length ? `<div class="mjd-waits"><span>Waiting for</span>${me.waits.map((w) => `<span class="mjd-wait">${tileSvg(w.kind * 4, 22, 29)}<small>${w.faan === null ? "–" : `${w.faan} faan`}</small></span>`).join("")}</div>` : "";
+    // (the deal, E-194: what has arrived so far)
+    const r = reveal ? revealedAt(reveal.sched, v.seat, performance.now() - reveal.t0) : null;
+    const shown = r ? { tiles: r.tiles, from: reveal.shown } : null;
+    if (r) reveal.shown = r.tiles;
+    const bonus = (r ? mine.bonus.slice(0, r.bonus) : mine.bonus).map((t) => tileSvg(t, 22, 29)).join("");
+    const waits = me.waits.length && !r ? `<div class="mjd-waits"><span>Waiting for</span>${me.waits.map((w) => `<span class="mjd-wait">${tileSvg(w.kind * 4, 22, 29)}<small>${w.faan === null ? "–" : `${w.faan} faan`}</small></span>`).join("")}</div>` : "";
     const result = v.last && (v.phase === "handOver" || v.phase === "over") ? resultCard(v) : "";
     const g = geometry();
     const claiming = me.claim && v.phase !== "handOver";
@@ -313,7 +329,7 @@ export function mount(root, ctx) {
       ${melds || bonus ? `<div class="mjd-open">${melds}<span class="mjd-bonus">${bonus}</span></div>` : ""}
       ${waits}</div>
       <div class="mjd-bottom"><div class="mjd-line ${canDiscard() ? "on" : ""}"><span>↑ Push a tile up past this line to discard it</span></div>
-      ${hand(v)}
+      ${hand(v, shown)}
       <div class="mjd-tools"><button type="button" data-do="sort">Sort</button>${designRow()}<span class="muted">${mine.score.toLocaleString("en-US")} points</span></div></div></div>`;
     const topEl = body.querySelector(".mjd-top");
     if (topEl && !claiming) topEl.scrollTop = keep;
@@ -506,7 +522,7 @@ export function mount(root, ctx) {
   area.addEventListener("pointerdown", (e) => {
     wasDrag = false;
     const el = e.target.closest(".mjd-hand .mjd-tile");
-    if (!el || drag || view?.mode !== "hk" || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (!el || drag || reveal || view?.mode !== "hk" || (e.pointerType === "mouse" && e.button !== 0)) return;
     drag = { el, id: Number(el.dataset.tile), pid: e.pointerId, sx: e.clientX, sy: e.clientY, on: false, dx: 0, dy: 0, a: 0, f: 0, x: 0, sent: false, samples: [{ t: e.timeStamp, x: e.clientX, y: e.clientY }] };
   }, { signal: off.signal });
   area.addEventListener("pointermove", (e) => {
@@ -562,6 +578,8 @@ export function mount(root, ctx) {
     if (!b || b.disabled) return;
     if (view.mode === "solo" && b.dataset.do === "highlightFree") return void looks.choose("highlightFree", !looks.current().highlightFree);
     if (view.mode === "solo") return b.dataset.do && soloAction(b.dataset.do);
+    // (during the deal the hand and the buttons wait, E-194)
+    if (reveal) return;
     const v = view;
     if (b.dataset.tile) {
       const t = Number(b.dataset.tile);
@@ -602,6 +620,25 @@ export function mount(root, ctx) {
     }
   }, { signal: off.signal });
 
+  // ---------- the deal (E-194, Klaus): the hand revealed in step with its seat's blocks on the board ----------
+  function startReveal(v, elapsed) {
+    const bonus = Object.fromEntries(v.order.map((s) => [s, v.players[s]?.bonus?.length ?? 0]));
+    const short = reducedMotion();
+    const full = dealSchedule({ order: v.order, dealer: v.dealer, bonus });
+    const sched = short ? shortened(full) : full;
+    const t0 = performance.now() - (short ? 0 : elapsed);
+    reveal = { sched, t0, sig: dealSig(v), timers: [], shown: 0 };
+    const later = (ms, f) => reveal.timers.push(setTimeout(f, Math.max(0, ms - (performance.now() - t0))));
+    for (const st of sched.steps) if (st.seat === v.seat && st.kind !== "replace") later(st.land, () => ((pending = true), flush()));
+    later(sched.end, () => endReveal());
+  }
+  function endReveal() {
+    if (!reveal) return;
+    reveal.timers.forEach(clearTimeout);
+    reveal = null;
+    if (!gone && view) (pending = true), flush();
+  }
+
   function flush() {
     if (gone || !pending) return;
     // A finger on a tile (dragging or about to): the hand stays as it is until it lets go, so a drag starts and ends on
@@ -622,6 +659,15 @@ export function mount(root, ctx) {
       restoreMusic();
       if (leaving !== null && !v.me?.hand?.includes(leaving)) leaving = null;
       if (v.mode !== mode) (mode = v.mode), (selected = null);
+      // The deal (E-194): once per hand, when first seen within a moment of its start (timed from the rules' deal
+      // timer, as the board); the game moving on ends it at once.
+      if (reveal && (v.mode !== "hk" || dealSig(v) !== reveal.sig)) reveal.timers.forEach(clearTimeout), (reveal = null);
+      const dealKey = v.mode === "hk" ? `${v.handNo}|${v.dealer}|${v.dice}` : "";
+      if (!reveal && v.mode === "hk" && v.me && dealKey !== revealKey) {
+        revealKey = dealKey;
+        const elapsed = dealElapsed(v, remainingMs(i, "deal"));
+        if (elapsed !== null) startReveal(v, elapsed);
+      }
       if (v.mode === "hk" && v.me && (events ?? []).some((e) => e.name === "draw" && e.data?.seat === v.seat)) {
         const fresh = v.me.hand.filter((t) => !had.has(t));
         if (had.size && fresh.length === 1) entering = fresh[0];
@@ -639,6 +685,7 @@ export function mount(root, ctx) {
     },
     destroy() {
       gone = true;
+      reveal?.timers.forEach(clearTimeout);
       off.abort();
       clearTimeout(timer);
       cancelAnimationFrame(raf);
