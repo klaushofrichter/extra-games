@@ -19,15 +19,32 @@ export interface Weights {
   module: number;
   moduleLike: number;
   modules: string[];
+  /** Habits (E-175): what the character does first and when it clears its hand, so that characters choose differently */
+  habits: Habits;
 }
-export const base: Weights = { fare: 1, long: 0, count: 0, own: 1, trait: 1, credit: 1, tollPaid: 1, laneFuture: 1, hub: 1, reach: 1, event: 1, tempo: 0.75, recruit: 1, module: 1, moduleLike: 1.15, modules: [] };
+/**
+ * In the opening (agent.ts openingOf: an eighth of the game, at least two rounds) a Build, Refit or Recruit order's
+ * worth is multiplied by the character's habit while it is worth something; `cleanup`: the rounds left when it starts
+ * sending back passengers it can't fly any more (E-129).
+ */
+export interface Habits {
+  build: number;
+  refit: number;
+  recruit: number;
+  cleanup: number;
+}
+export const calm: Habits = { build: 1, refit: 1, recruit: 1, cleanup: 4 };
+export const base: Weights = { fare: 1, long: 0, count: 0, own: 1, trait: 1, credit: 1, tollPaid: 1, laneFuture: 1, hub: 1, reach: 1, event: 1, tempo: 0.75, recruit: 1, module: 1, moduleLike: 1.15, modules: [], habits: calm };
 
+// Habits (E-175): the Tour guide recruits and builds before it refits, the Shuttle builds first, the Tycoon leans to
+// building, the Toll baron and the Explorer refit first; they send back hopeless passengers from 6 (Toll baron), 5
+// (Explorer), 4 (Tycoon, Tour guide) and 3 (Shuttle) rounds before the end.
 export const CHARACTERS: Record<string, Weights> = {
-  tycoon: { ...base, fare: 1.35, long: 0.0, count: 0, own: 1.0, trait: 0.8, credit: 0.9, tollPaid: 1.0, laneFuture: 1.2, hub: 1.1, reach: 1.0, event: 1.0, tempo: 0.75, modules: ["lounge"] },
-  guide: { ...base, fare: 1.0, long: 0.1, count: 0.3, own: 1.0, trait: 1.2, credit: 0.9, tollPaid: 1.0, laneFuture: 1.15, hub: 1.1, reach: 1.0, event: 1.4, tempo: 0.75, modules: ["lounge"] },
-  baron: { ...base, fare: 0.95, long: 0.1, count: 0, own: 1.1, trait: 0.9, credit: 1.2, tollPaid: 1.4, laneFuture: 1.0, hub: 1.3, reach: 0.9, event: 0.9, tempo: 0.75, modules: ["pass", "drone"] },
-  explorer: { ...base, fare: 1.0, long: 0.3, count: 0, own: 1.0, trait: 1.0, credit: 1.0, tollPaid: 0.9, laneFuture: 1.15, hub: 1.0, reach: 1.5, event: 1.3, tempo: 0.75, modules: ["warp", "shield"] },
-  shuttle: { ...base, fare: 1.0, long: 0.0, count: 0.4, own: 1.0, trait: 0.9, credit: 1.0, tollPaid: 1.2, laneFuture: 1.25, hub: 1.0, reach: 0.9, event: 1.0, tempo: 0.7, recruit: 1.1, modules: ["cabin", "sails"] },
+  tycoon: { ...base, fare: 1.35, long: 0.0, count: 0, own: 1.0, trait: 0.8, credit: 0.9, tollPaid: 1.0, laneFuture: 1.2, hub: 1.1, reach: 1.0, event: 1.0, tempo: 0.75, modules: ["lounge"], habits: { ...calm, build: 1.2, cleanup: 4 } },
+  guide: { ...base, fare: 1.0, long: 0.1, count: 0.3, own: 1.0, trait: 1.2, credit: 0.9, tollPaid: 1.0, laneFuture: 1.15, hub: 1.1, reach: 1.0, event: 1.4, tempo: 0.75, modules: ["lounge"], habits: { ...calm, recruit: 1.8, build: 1.8, refit: 0.5, cleanup: 4 } },
+  baron: { ...base, fare: 0.95, long: 0.1, count: 0, own: 1.1, trait: 0.9, credit: 1.2, tollPaid: 1.4, laneFuture: 1.0, hub: 1.3, reach: 0.9, event: 0.9, tempo: 0.75, modules: ["pass", "drone"], habits: { ...calm, refit: 1.1, cleanup: 6 } },
+  explorer: { ...base, fare: 1.0, long: 0.3, count: 0, own: 1.0, trait: 1.0, credit: 1.0, tollPaid: 0.9, laneFuture: 1.15, hub: 1.0, reach: 1.5, event: 1.3, tempo: 0.75, modules: ["warp", "shield"], habits: { ...calm, refit: 1.15, cleanup: 5 } },
+  shuttle: { ...base, fare: 1.0, long: 0.0, count: 0.4, own: 1.0, trait: 0.9, credit: 1.0, tollPaid: 1.2, laneFuture: 1.25, hub: 1.0, reach: 0.9, event: 1.0, tempo: 0.7, recruit: 1.1, modules: ["cabin", "sails"], habits: { ...calm, build: 1.5, refit: 0.6, cleanup: 3 } },
 };
 
 export interface Level {

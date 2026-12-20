@@ -229,7 +229,8 @@ of 19 Dec 2026 (E-157), with the command lines, is in `docs/nebula-express-ai.md
 
 The infographic above (click it for the results page, with every table and how they were made): at one level no
 character is far ahead or far behind (76–129 % of an even share in every cell), a higher level wins clearly more often
-than a lower one, and the seats are fair enough on every map.
+than a lower one, and the seats are fair enough on every map. The picture predates E-175, which gave the characters habits so that AI players
+choose differently; the results page has the new tables.
 
 ## Playing them locally
 
