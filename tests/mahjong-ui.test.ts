@@ -13,7 +13,8 @@ import { GLYPHS } from "../games/mahjong/assets/glyphs.js";
 import { BACKGROUNDS, backgroundCss, DEFAULT_BACKGROUND, DEFAULT_DESIGN, DESIGNS } from "../games/mahjong/assets/looks.js";
 // @ts-ignore
 import { setTileDesign, tileDesign } from "../games/mahjong/assets/tiles.js";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { LAYOUT_IDS, LAYOUTS } from "../games/mahjong/engine/solo.ts";
 import { kindName as engineKindName } from "../games/mahjong/engine/tiles.ts";
 import { ROOT } from "./harness.ts";
@@ -71,8 +72,7 @@ describe("the looks: tile designs and backgrounds (E-170)", () => {
   });
 
   it("a design made of pictures has one for every kind and a back; a background's picture exists", () => {
-    for (const d of DESIGNS.filter((x: { images?: boolean }) => x.images))
-      for (const f of [...Array.from({ length: 42 }, (_, k) => `${k}.webp`), "back.webp"]) expect(existsSync(join(dir, "assets", "tiles", d.id, f)), `${d.id}/${f}`).toBe(true);
+    for (const d of DESIGNS.filter((x: { images?: boolean }) => x.images)) expect(existsSync(join(dir, "assets", "tiles", `${d.id}.webp`)), d.id).toBe(true);
     for (const b of BACKGROUNDS) {
       if (b.image) expect(existsSync(join(dir, "assets", "bg", b.image)), b.image).toBe(true);
       expect(backgroundCss(b.id)).toContain(b.css);
@@ -83,7 +83,8 @@ describe("the looks: tile designs and backgrounds (E-170)", () => {
     for (const d of DESIGNS) {
       setTileDesign(d.id);
       expect(tileDesign()).toBe(d.id);
-      expect(tileSvg(5, 46, 61)).toMatch(d.images ? new RegExp(`tiles/${d.id}/1\\.webp`) : /<svg/);
+      expect(tileSvg(5, 46, 61)).toMatch(d.images ? new RegExp(`tiles/${d.id}\\.webp\\) 10% 0%`) : /<svg/);
+      if (d.images) expect(tileSvg(0, 46, 61, { back: true })).toMatch(/ 90% 100% /);
     }
     setTileDesign("nonsense");
     expect(tileDesign()).toBe("clear");
@@ -120,5 +121,37 @@ describe("the solo layouts' pictures (E-170)", () => {
     }
     const deck = readFileSync(join(dir, "deck.js"), "utf8");
     for (const id of LAYOUT_IDS) expect(deck).toContain(`${id}: "${LAYOUTS[id]!.name}"`);
+  });
+});
+
+describe("the art (E-171)", () => {
+  const stamp = JSON.parse(readFileSync(join(ROOT, "art", "mahjong", "stamp.json"), "utf8")) as { inputs: Record<string, string>; outputs: Record<string, string> };
+  const sha = (f: string) => createHash("sha256").update(readFileSync(join(ROOT, f))).digest("hex");
+
+  it("the tiles and the cover are what scripts/mahjong-tiles.py made from art/mahjong (run its build after a change)", () => {
+    const sources = readdirSync(join(ROOT, "art", "mahjong")).filter((f) => f.endsWith(".webp")).map((f) => `art/mahjong/${f}`);
+    expect(Object.keys(stamp.inputs).sort()).toEqual(["scripts/mahjong-tiles.py", "games/mahjong/assets/glyphs.js", "games/mahjong/assets/bg/jade.webp", ...sources].sort());
+    for (const [f, h] of Object.entries(stamp.inputs)) expect(sha(f), f).toBe(h);
+    const made = readdirSync(join(dir, "assets", "tiles")).map((f) => `games/mahjong/assets/tiles/${f}`);
+    expect(made.sort()).toEqual(DESIGNS.filter((d: { images?: boolean }) => d.images).map((d: { id: string }) => `games/mahjong/assets/tiles/${d.id}.webp`).sort());
+    expect(Object.keys(stamp.outputs).sort()).toEqual([...made, "games/mahjong/assets/cover.webp"].sort());
+    for (const [f, h] of Object.entries(stamp.outputs)) expect(sha(f), f).toBe(h);
+  });
+
+  it("stays light: the game's pictures and sounds weigh under 3 MB, no tile sheet over 400 KB, no background over 300 KB", () => {
+    let total = 0;
+    const walk = (d: string): void => {
+      for (const f of readdirSync(d)) {
+        const p = join(d, f);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/\.(webp|mp3)$/.test(f)) {
+          total += statSync(p).size;
+          if (p.includes("/tiles/")) expect(statSync(p).size, p).toBeLessThan(400 * 1024);
+          if (p.includes("/bg/")) expect(statSync(p).size, p).toBeLessThan(300 * 1024);
+        }
+      }
+    };
+    walk(join(dir, "assets"));
+    expect(total).toBeLessThan(3 * 1024 * 1024);
   });
 });

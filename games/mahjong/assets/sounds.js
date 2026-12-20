@@ -1,4 +1,4 @@
-// Mahjong's sound effects (E-170, docs/mahjong-plan.md section 10), made like Nebula Express's (E-122): a recording per
+// Mahjong's sound effects (E-170, E-171, docs/mahjong-plan.md section 10), made like Nebula Express's (E-122): a recording per
 // cue in assets/sounds/<cue>.mp3 when FILES lists it, decoded once and played through the board kit's playSound (so
 // the table's sound setting and volume apply); until a file is there, or when it cannot be decoded, a small Web Audio
 // stand-in plays at the cue's gain. The claim window's tick is always Web Audio.
@@ -24,7 +24,7 @@ export const GAINS = {
 };
 export const CUES = Object.keys(GAINS);
 /** The recordings present in assets/sounds/ (the tick has none). */
-export const FILES = new Set([]);
+export const FILES = new Set(["select", "setdown", "draw", "meld", "kong", "flower", "wash", "match", "blocked", "hint", "undo", "win", "drawgame", "solved"]);
 
 const buffers = new Map();
 let loading = null;

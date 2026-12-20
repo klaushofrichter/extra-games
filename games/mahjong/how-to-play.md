@@ -2,6 +2,8 @@
 
 Alone, clear the board by matching free pairs of tiles; with four players, be the first to make a winning hand of four sets and a pair.
 
+![A fan of flower and season tiles above a winning hand on a jade table](assets/cover.webp)
+
 ## In short
 
 - **One player** plays Mahjong solitaire on the board: tap two free tiles that match, and they go.
@@ -123,7 +125,9 @@ double. With *The discarder pays all*, the discarder pays for everyone. The high
 | Show the tiles you are waiting for | Your phone shows the tiles that would complete your hand, with their faan |
 | Tap a tile once to discard it (as well as pushing it off the phone) | On your turn one tap discards, without picking it first |
 
-The board's gear chooses the tiles' design and the background (kept for the next games), and the animation speed.
+The board's gear chooses the tiles' design (Ivory, Jade, Lacquer, or Clear with large marks for reading from far away;
+your phone can choose it too) and the table's background (Jade felt, Lantern night, Bamboo mat, Red lacquer, Ink
+mountains or Plain), both kept for the next games, and the animation speed.
 
 > AI players come in two levels: **Easy** brings its hand closer and claims what helps; **Normal** also counts the
 > tiles still unseen and aims for a hand worth enough faan.

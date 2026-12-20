@@ -15,14 +15,15 @@ Four players (Hong Kong rules, One hand), phase 2 (E-170):
     discard he can claim into his box;
   - the phones answer claim windows (Pass, and Pung or Chow when offered), call Mahjong when they can; the hand ends
     with the board's result panel and the game with a summary;
-  - the background chosen in the board's gear changes the board and is kept on the table.
+  - the tiles' design and the background chosen in the board's gear change the board and the phones and are kept
+    on the table (every design and background shot, solo and four players).
 Everywhere: no browser console error or uncaught exception; the phone layout rules of games-service (D-065); the
 rules sheet with its picture.
 
 Starts its own Table Hosts from .games-service (PORT and PORT + 1) with GAMES_DIR pointing at this repo's games/.
   python3 scripts/e2e/mahjong.py out/
 """
-import json, os, sys, time
+import json, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -132,6 +133,7 @@ def solo(browser):
         wait(lambda: board.locator(".mjs-tile").count() == 144 and "Deal #777" in board.inner_text(".mjs-status"), 8, "deal #777 on the turtle")
         time.sleep(0.5)
         T.shot(board, "solo-board-turtle")
+        looks(board, T, [d], "solo", phone_tiles=False)
         # The phase-2 layouts (E-170), and a pair matched (it flies away).
         for n, layout, count in ((888, "dragon", 102), (999, "bridges", 134)):
             d.locator('.mjd-solo-buttons [data-do="deal"]').click()
@@ -303,23 +305,52 @@ def facings(board, T):
         assert not covered, f"facing {face}: under a platform button: {covered}"
 
 
-def background(board, T):
-    """The gear's Background: the board changes at once, and the choice is kept in the game's data."""
+DESIGNS = ["ivory", "jade", "lacquer", "clear"]
+BACKGROUNDS = ["jade", "lantern", "bamboo", "lacquer", "ink", "plain"]
+NAMES = {"ivory": "Ivory", "jade": "Jade", "lacquer": "Lacquer", "clear": "Clear"}
+BG_NAMES = {"jade": "Jade felt", "lantern": "Lantern night", "bamboo": "Bamboo mat", "lacquer": "Red lacquer", "ink": "Ink mountains", "plain": "Plain"}
+
+
+def gear_pick(board, row_label, option):
+    """The board's gear: pick an option of one of the game's own items (a pulldown), then close the window."""
     board.click("#settings-button")
-    row = board.locator(".overlay.settings .game-settings .row", has_text="Background")
+    row = board.locator(".overlay.settings .game-settings .row", has_text=re.compile(rf"^\s*{row_label}"))
     row.wait_for()
-    T.shot(board, "board-gear")
-    row.locator("button", has_text="Plain night").click()
-    wait(lambda: board.locator(".mj-root[data-background=night]").count() == 1, 5, "the night background")
+    row.locator("select").select_option(label=option)
     board.click(".overlay.settings [data-close-overlay]")
-    time.sleep(0.4)
-    T.shot(board, "board-background-night")
-    board.reload()
-    board.wait_for_selector(".mj-root[data-background=night]", timeout=15000)
+
+
+def looks(board, T, phones, prefix, designs=DESIGNS, backgrounds=BACKGROUNDS, phone_tiles=True):
+    """The gear's Tiles and Background (E-170, E-171): the board and the phones change at once, the choice is kept in
+    the game's data (a reload shows it); every design and background shot."""
     board.click("#settings-button")
-    board.locator(".overlay.settings .game-settings .row", has_text="Background").locator("button", has_text="Plain jade").click()
-    wait(lambda: board.locator(".mj-root[data-background=plain]").count() == 1, 5, "the jade background again")
+    board.locator(".overlay.settings .game-settings .row", has_text="Background").wait_for()
+    T.shot(board, f"{prefix}-gear")
     board.click(".overlay.settings [data-close-overlay]")
+    for d in designs:
+        gear_pick(board, "Tiles", NAMES[d])
+        wait(lambda: board.locator(f".mj-root[data-design={d}]").count() == 1, 5, f"the {d} tiles")
+        if d != "clear":
+            wait(lambda: board.locator(f'.mj-tile-img[style*="tiles/{d}.webp"]').count() > 0, 5, f"{d} pictures on the board")
+            assert board.evaluate(f"() => fetch('/games/mahjong/assets/tiles/{d}.webp').then((r) => r.ok)"), f"the {d} sheet"
+        for ph in phones:
+            if d != "clear" and phone_tiles:
+                wait(lambda: ph.locator(f'.mj-tile-img[style*="tiles/{d}.webp"]').count() > 0, 5, f"{d} tiles on {ph.label}'s phone")
+        time.sleep(0.5)
+        T.shot(board, f"{prefix}-design-{d}")
+        for ph in phones:
+            T.shot(ph, f"{prefix}-phone-design-{d}")
+    gear_pick(board, "Tiles", NAMES["ivory"])
+    for b in backgrounds:
+        gear_pick(board, "Background", BG_NAMES[b])
+        wait(lambda: board.locator(f".mj-root[data-background={b}]").count() == 1, 5, f"the {b} background")
+        time.sleep(0.6)
+        T.shot(board, f"{prefix}-background-{b}")
+    gear_pick(board, "Background", BG_NAMES["lantern"])
+    board.reload()
+    board.wait_for_selector(".mj-root[data-background=lantern]", timeout=15000)
+    gear_pick(board, "Background", BG_NAMES["jade"])
+    wait(lambda: board.locator(".mj-root[data-background=jade]").count() == 1, 5, "the jade background again")
 
 
 def four(browser):
@@ -346,7 +377,7 @@ def four(browser):
             T.check(d, f"{d.label} at the start")
             T.shot(d, f"phone-start-{d.label}")
         facings(board, T)
-        background(board, T)
+        looks(board, T, decks, "board")
         seen = {"claimShot": False, "pickShot": False, "slingShot": False, "claimPulled": False, "pulledDraws": 0, "reordered": False, "slung": 0,
                 "claimed": 0, "passed": 0, "drew": 0, "discarded": 0, "won": False, "panel": False}
         end = time.time() + 600
