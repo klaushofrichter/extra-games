@@ -10,7 +10,7 @@ import {
 } from "./engine/hk.ts";
 import { LAYOUTS, newDeal, onDeal, onGiveUp, onHint, onPeek, onPeekMode, onRemove, onReset, onStatus, onUndo, publicSolo, type SoloState } from "./engine/solo.ts";
 import { kindName, RANDOM_BACKGROUNDS } from "./engine/tiles.ts";
-import { onMusic } from "./engine/music.ts";
+import { MUSIC_TIMER, onMusic, onMusicTimer } from "./engine/music.ts";
 
 export type State = HkState | SoloState;
 
@@ -169,7 +169,11 @@ function hkIntent(state: State, seat: number, intent: { name: string; payload?: 
         case "peek":
           return onPeek(state, p);
         case "music":
-          return onMusic(state, p);
+          return onMusic(state, p, ctx);
+        case "rule":
+          // The board's gear (E-191): the solo game's table choices that change during a game; today the music.
+          if (p && typeof p.music === "object") return onMusic(state, p.music as Record<string, unknown>, ctx);
+          return { reject: "That is not a choice in Mahjong solitaire" };
       }
       return { reject: "That is not a move in Mahjong solitaire" };
     }
@@ -224,7 +228,7 @@ export default defineGame<State>({
   },
 
   onTimer(state, id, ctx) {
-    if (state.mode === "solo") return { state };
+    if (state.mode === "solo") return id === MUSIC_TIMER ? onMusicTimer(state, ctx) : { state };
     if (id === "claim") return slotted(onClaimTimer(state, ctx));
     if (id === "turn") return slotted(onTurnTimer(state, ctx));
     if (id === "hand") return slotted(onHandTimer(state, ctx));
@@ -243,7 +247,8 @@ export default defineGame<State>({
   },
 
   view(state, seat) {
-    return state.mode === "solo" ? { ...publicSolo(state), myTurn: !state.over } : seatHk(state, seat);
+    // Solo: the phone shows the background in use when the table's choice is Random (E-191).
+    return state.mode === "solo" ? { ...publicSolo(state), background: state.background ?? null, myTurn: !state.over } : seatHk(state, seat);
   },
 
   boardView(state) {
@@ -276,6 +281,7 @@ export default defineGame<State>({
       }
       if (step.timer === "turn") return say("The time ran out: the table played the turn");
       if (step.timer === "hand") return say("The next hand is dealt");
+      if (step.timer === MUSIC_TIMER) return say("Random music moves on to another style");
       return null;
     }
     if (step.kind !== "intent" || !step.intent) return null;
@@ -294,8 +300,11 @@ export default defineGame<State>({
         return say(p.type === undefined || p.type === "any" ? "Pulls the discard toward their seat to claim it" : `Claims for ${p.type === "win" ? "Mahjong" : String(p.type)}`);
       case "pass":
         return say("Declines the discard");
-      case "rule":
+      case "rule": {
+        const m = p.music as Record<string, unknown> | undefined;
+        if (m && typeof m === "object") return say(Number(m.volume) > 0 ? `Sets the music to ${MUSIC_NAMES[String(m.style)] ?? String(m.style)} at ${Number(m.volume)} of 5` : "Turns the music off");
         return say(`Sets the time to claim a discard to ${Number(p.claimSeconds)} seconds`);
+      }
       case "arrange":
         return say("Arranges the hand");
       case "select":

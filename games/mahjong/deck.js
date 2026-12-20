@@ -8,8 +8,8 @@
 // table's design.
 import { esc, noTapAfterDrag, useStyles } from "/shared/board-kit.js";
 import { kindName, kindOf, setTileDesign, tileSvg, WIND_CHARS, WIND_NAMES } from "/games/mahjong/assets/tiles.js";
-import { DESIGNS, sideOf, watchLooks } from "/games/mahjong/assets/looks.js";
-import { CHOICE_NAMES, DEFAULT_MUSIC, MAX_VOLUME, MUSIC_CHOICES, restorePayload, validMusic } from "/games/mahjong/assets/music-gen.js";
+import { BACKGROUNDS, DESIGNS, sideOf, watchLooks } from "/games/mahjong/assets/looks.js";
+import { DEFAULT_MUSIC, MAX_VOLUME, pickStyle, RANDOM, restorePayload, STYLES, validMusic } from "/games/mahjong/assets/music-gen.js";
 
 const LAYOUTS = { turtle: "Turtle", pyramid: "Pyramid", fortress: "Fortress", dragon: "Dragon", bridges: "Bridges", pagoda: "Little pagoda" };
 const TW = 46, TH = 61; // a tile's picture size; the hand's tiles are drawn larger by CSS (--tw)
@@ -37,6 +37,8 @@ export function mount(root, ctx) {
     area.style.setProperty("--mj-side", sideOf(design));
     if (view && !drag) render();
   });
+  const pick = (cls, label, options, now) =>
+    `<label class="mjd-pick"><span>${label}</span><select class="${cls}">${options.map(([id, name]) => `<option value="${id}" ${id === now ? "selected" : ""}>${esc(name)}</option>`).join("")}</select></label>`;
 
   // ---------- asking first (solo's Hint, Undo, Reset, New deal, Give up) ----------
   function ask(title, text, ok, extra = "") {
@@ -78,13 +80,23 @@ export function mount(root, ctx) {
   readMusic();
   const stopMusic = ctx.store?.onChange?.((key, value) => (key === "music" ? ((musicKept = validMusic(value)), view?.mode === "solo" && render()) : key === null ? readMusic() : null));
   const music = () => musicSent ?? validMusic(view?.music) ?? musicKept ?? DEFAULT_MUSIC;
-  function musicRow() {
+  /**
+   * The solo game's choices in one block (E-191): Tiles, Background, Music and Volume as pulldowns (two to a row on a
+   * narrow phone, Tiles first), and Highlight free tiles as a switch. No Random on the phone: while the table's choice
+   * is Random (chosen in the board's gear), the pulldown shows what is in use, Random's background or the style that
+   * plays; picking one there sets that one.
+   */
+  function soloLooks() {
     const m = music();
-    const styles = MUSIC_CHOICES.map((id) => `<button type="button" class="mjd-chip ${id === m.style ? "on" : ""}" aria-pressed="${id === m.style}" data-music-style="${id}">${esc(CHOICE_NAMES[id])}</button>`).join("");
-    const steps = Array.from({ length: MAX_VOLUME + 1 }, (_, k) => `<button type="button" class="mjd-chip ${k === m.volume ? "on" : ""}" aria-pressed="${k === m.volume}" aria-label="Volume ${k}" data-music-volume="${k}">${k === 0 ? "Off" : k}</button>`).join("");
-    return `<div class="card mjd-music"><div class="eyebrow">Music on the board${m.volume === 0 ? " · off" : ""}</div>
-        <div class="mjd-chips mjd-music-styles" role="group" aria-label="Music">${styles}</div>
-        <div class="mjd-chips mjd-music-volume" role="group" aria-label="Music volume">${steps}</div></div>`;
+    const bg = looks.shown();
+    const style = m.style === RANDOM ? (view?.music?.playing ?? pickStyle(RANDOM, view?.deal ?? 1, 0)) : m.style;
+    const free = looks.current().highlightFree;
+    return `<div class="card mjd-looks"><div class="mjd-picks">
+        ${DESIGNS.length > 1 ? pick("mjd-design-pick", "Tiles", DESIGNS.map((d) => [d.id, d.name]), looks.current().design) : ""}
+        ${pick("mjd-bg-pick", "Background", BACKGROUNDS.map((b) => [b.id, b.name]), bg)}
+        ${pick("mjd-music-pick", "Music", STYLES.map((x) => [x.id, x.name]), style)}
+        ${pick("mjd-volume-pick", "Volume", Array.from({ length: MAX_VOLUME + 1 }, (_, k) => [String(k), k === 0 ? "Off" : String(k)]), String(m.volume))}</div>
+      <button type="button" class="mjd-free ${free ? "on" : ""}" role="switch" aria-checked="${free}" data-do="highlightFree"><span class="mjd-peek-knob"></span><span><b>Highlight free tiles</b> ${free ? "on" : "off"}</span></button></div>`;
   }
   function setMusic(change) {
     const m = { ...music(), ...change };
@@ -120,8 +132,7 @@ export function mount(root, ctx) {
         <button type="button" data-do="giveUp" class="mjd-quiet" ${v.over ? "disabled" : ""}>Give up</button></div>
       <button type="button" class="mjd-peek ${v.peekMode ? "on" : ""}" role="switch" aria-checked="${!!v.peekMode}" data-do="peek"><span class="mjd-peek-knob"></span><span><b>Peek</b> ${v.peekMode ? "on · drag a stack's top tile aside on the board to see the tile beneath" : "off · turn on to look under a stack's top tile (it counts)"}</span></button>
       <p class="muted mjd-counts">${v.moves} pairs taken · ${v.hints} hints · ${v.undos} undos · ${v.peeks ? `${v.peeks} ${v.peeks === 1 ? "peek" : "peeks"} · ` : ""}${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</p>
-      ${musicRow()}
-      ${designRow()}`;
+      ${soloLooks()}`;
   }
 
   /** The deal can no longer be cleared from here (E-186): said on the phone at once, with the way back. */
@@ -530,8 +541,13 @@ export function mount(root, ctx) {
     }
   }, { signal: off.signal });
   area.addEventListener("change", (e) => {
-    const pick = e.target.closest(".mjd-design-pick");
-    if (pick) looks.choose("design", pick.value);
+    const t = e.target;
+    if (t.closest(".mjd-design-pick")) return void looks.choose("design", t.value);
+    if (view?.mode !== "solo") return;
+    // E-191: the background, the music's style and volume from the phone; a fixed choice, kept on the table.
+    if (t.closest(".mjd-bg-pick")) return void looks.choose("background", t.value);
+    if (t.closest(".mjd-music-pick")) return setMusic({ style: t.value });
+    if (t.closest(".mjd-volume-pick")) return setMusic({ volume: Number(t.value) });
   }, { signal: off.signal });
 
   root.addEventListener("click", async (e) => {
@@ -544,8 +560,7 @@ export function mount(root, ctx) {
     }
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
-    if (view.mode === "solo" && b.dataset.musicStyle) return setMusic({ style: b.dataset.musicStyle });
-    if (view.mode === "solo" && b.dataset.musicVolume) return setMusic({ volume: Number(b.dataset.musicVolume) });
+    if (view.mode === "solo" && b.dataset.do === "highlightFree") return void looks.choose("highlightFree", !looks.current().highlightFree);
     if (view.mode === "solo") return b.dataset.do && soloAction(b.dataset.do);
     const v = view;
     if (b.dataset.tile) {
@@ -602,6 +617,7 @@ export function mount(root, ctx) {
       view = v;
       info = i;
       looks.info(i);
+      if (v.mode === "solo") looks.drawn(v.background);
       if (musicSent && v.music && v.music.style === musicSent.style && v.music.volume === musicSent.volume) musicSent = null;
       restoreMusic();
       if (leaving !== null && !v.me?.hand?.includes(leaving)) leaving = null;

@@ -53,6 +53,11 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-166 | E-185 | Mahjong solo: the status at the board's north side is hidden unless the player shows it from the phone |
 | E-179 | E-187 | Mahjong: the platform's Lobby, Show result and Awards buttons follow the background shown, a style for each, no longer the rosewood plaque on every background (the seat plates keep it) |
 | E-165 | E-188 | Mahjong solo: No Second Thoughts and Purist also need a game without a peek; a peek earns Cheater |
+| E-188 | E-191 | Mahjong solo: a tile peeked at again in the same deal is not counted again (the count is distinct tiles per deal) |
+| E-189 | E-191 | Mahjong solo: the phone's music card (chips, Random among them) becomes Music and Volume pulldowns without Random; Random is chosen in the board's gear, and the rules move it on |
+| E-185 | E-191 | Mahjong solo: the board's status is centred on its side, no longer at a fixed place left of the middle |
+| E-170 | E-192 | Mahjong: no yellow turn bar under the wall in front of the seat whose turn it is |
+| E-177 | E-193 | Mahjong: the four-player seat plates 61 px from their edge (was 92) and the wall's stacks 25 × 33 at 240 px from the middle (was 22 × 29 at 212) |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -4332,3 +4337,89 @@ Records are history: an older record is not edited when a newer one changes it. 
 - **E-190 · 2026-12-20 · Klaus** — **Mahjong is on every table.** Klaus: "make Mahjong visible on all tables". The
   manifest's `test: true` (E-163) is removed, so every lobby lists Mahjong by name among the standard games, and tables
   no longer need `SHOW_TEST_GAMES=1` for it. Changes: `games/mahjong/manifest.json`, `README.md`, `tests/bundle.test.ts` (no game unreleased).
+- **E-191 · 2026-12-20 · Klaus** — **Mahjong solo: the looks and the music on the phone, Highlight free tiles, a peek
+  counted once per tile, the status centred, a tap on the empty board.** Klaus: "the status bar in the single player
+  should be centered on the screen", "When I peek twice the same tile, It counts as 1 and not as additional peek", "in
+  the settings, instead of 'show free tiles' show 'Highlight free tiles'. This should be a phone setting as well",
+  "Background music volume (including 0) should be a phone setting also", "Background music style should also be a
+  phone setting, as a pulldown, in the same line as 'Tiles'. 'Random' should not be an option on the phone",
+  "Background image should be a phone setting, also in the same line as Tiles", "if a single tile is selected and
+  highlighted, tapping on the background where we do not have buttons or tiles should deselect that tile", and on
+  Random: "when we see the setting for background or music on the phone, there is already a selection made when it was
+  random in the setting, correct? If so, that there should be no random on the phone for either, but it should show the
+  actually used setting." *Implementation (Claude):*
+  - *Peeks:* the solo state keeps `peeked`, the tiles peeked at in this deal; a peek at one of them is accepted (the
+    tile lifts as before) but not counted. `peeks` is now the sum over the deals of the different tiles peeked at.
+    Undo and Reset keep the list (the same tile is the same place); a new deal starts without one. Cheater, the summary
+    and the highlights read `peeks` as before.
+  - *The phone's choices:* the solo panel's *Music on the board* card and the *Tiles* row become one block under the
+    counts: **Tiles**, **Background**, **Music** (Forest, Water, Zither, Bells) and **Volume** (Off, 1–5) as pulldowns,
+    four in a row where they fit and two to a row on a phone (360–430 px: Tiles and Background, then Music and Volume;
+    checked at 360 px), then the switch **Highlight free tiles**. One line of four does not fit 360 px with readable
+    names (*Ink mountains*, *Lantern night*). The four-player phone keeps its *Tiles* pulldown by Sort.
+  - *No Random on the phone:* neither pulldown offers Random. While the table's choice is Random (from the board's
+    gear), the phone shows what is in use: the background the rules drew for this game (the solo phone's view now
+    carries `background`, as the board view does), or the style Random plays now. Picking one on the phone sets that
+    one, as a fixed choice; changing only the volume keeps Random.
+  - *Random's music, followed by the phone:* before, the board alone moved Random on every 8 minutes, by its own audio
+    clock, so the phone could not know the style. Now the rules do: the music in the state has Random's `period`, a
+    timer (`music`, every 8 minutes, set when Random becomes audible, cleared when it no longer is) moves it on, and
+    the views carry the choice, the period and the style that plays (`playing`, from the same `pickStyle` as the board:
+    a test keeps the rules' and the board's the same). Every board and the phone agree, and a replay too. The timer is
+    set by a quiet intent; the developer guide asks to keep timers out of them for the sharing of records, which
+    only means such a change gets a record of its own.
+  - *Music in the gear:* the board's gear gets **Music style** (the four and Random) and **Music volume** while the
+    player's seat can be played from the board, so Random stays possible. The manifest allows ten `boardIntents`
+    (games-service's schema, `.max(10)`) and Mahjong has ten, so the gear sends the existing board intent **`rule`**
+    with `{ music }` (the four-player game's *time to claim* is the other use of `rule`; a `rule` without either is
+    refused unchanged). `rule` is now a quiet intent in both games: a table choice changed during a game is not a move
+    (not counted or timed as one). The gear also keeps the choice on the table (`music` in the game's data, E-189), as
+    the phone does.
+  - *Highlight free tiles:* the gear's *Show free tiles* (a display choice of the board, `info.prefs.showFree`) is now
+    **Highlight free tiles**, kept with the looks in the game's data (`highlightFree`, on unless turned off; an older
+    table's `showFree` still counts), so the gear's toggle and the phone's switch are one choice and the next game
+    keeps it. The board marks free tiles `free` always and lights them (`lit`) only with it on.
+  - *The status:* centred: the middle of the board's top edge (also when the board faces north), or the middle of the
+    far side edge when the board is turned to a side.
+  - *A tap on the empty board:* with a tile picked, a click on the board that is not on a tile (a taken tile counts as
+    empty), a button, a field or the music's note lets go of it.
+  Changes: `engine/solo.ts`, `engine/music.ts`, `rules.ts`, `manifest.json` (`rule` quiet), `assets/looks.js`,
+  `assets/music.js`, `assets/music-gen.js` (comments), `assets/board-solo.js`, `board.js`, `board.css`, `deck.js`,
+  `deck.css`, `how-to-play.md`. Tests: `tests/mahjong-peek.test.ts` (a repeat peek not counted, kept by Undo and Reset,
+  counted afresh in a new deal, a refused peek unchanged), `tests/mahjong-phone-settings.test.ts` (the gear's `rule`,
+  quiet and refused unchanged when wrong or in the four-player game; Random moved on by the timer and named in the
+  views; the rules' and the board's Random the same; the phone's view with the background; Highlight free tiles shared
+  through the table's data); the browser check: the phone's pulldowns change the board's background and music and the
+  gear agrees, no Random on the phone, Random from the gear shown on the phone as the style playing and the drawn
+  background, two to a row at 360 px, Highlight free tiles from the phone and the gear, the status centred, a repeat
+  peek not counted, a tap on the empty board deselecting. New version of Mahjong.
+- **E-192 · 2026-12-20 · Klaus** — **Mahjong: no turn bar on the board.** Klaus: "in the Mahjong multiplayer, why do we
+  see a yellow bar between the middle of the board and the player box? it represents the player who is active? We have
+  already the player box highlighted." and "yes, remove the yellow turn bar". *Implementation (Claude):* the lamp under
+  the wall in front of the seat whose turn it is (`mjb-lamp`, E-170) is gone from `assets/board-hk.js` and `board.css`;
+  the seat plate's glow on the player's turn (the platform's) shows whose turn it is, and the compass still names the
+  wind. Nothing else used it. The browser check finds no lamp on the four-player board. New version of Mahjong.
+- **E-193 · 2026-12-20 · Klaus** — **Mahjong: a larger wall, the plates further out.** Klaus: "we can gain a little
+  space in the center for these reasons: the yellow bar is gone; we can move the player boxes a bit more towards the
+  outer edge, similar to Nebula, and gain a bit space between the area that the players need for the box and what is in
+  front, and the center. So I think we should create that extra space and use it for a few percent larger green tiles,
+  without changing usability and the game itself. We want to keep the aspect ratio and the classic layout." (Before:
+  keep the classic square wall in the middle, with each player's discards between the wall and the player.)
+  *Implementation (Claude):*
+  - *Plates:* centred 61 px from their edge instead of the platform's 92, as Nebula Express' (E-127, E-138): the board
+    hands the kit's `seatPlates` the seat positions moved out (`platePositions()` in `assets/layout-hk.js`, recorded in
+    `docs/platform-overrides.md`). Everything of a seat is placed from its plate (`assets/layout-hk.js`, E-177), so the
+    discards, the sets, the hidden tiles, the flowers and the mat move out 31 px with it. Two rows of sets now end level
+    with the plate (2 px higher than before) and the mat ends 10 px below it, so nothing goes further out than the
+    plates (19 px from the edge, on the backgrounds' frames like the plates).
+  - *The wall:* the stacks scale with their place, aspect ratio kept: 25 × 33 px with a step of 26 (were 22 × 29, step
+    23), the sides 240 px from the middle (were 212), still 18 stacks to a side in a square: about 13 % larger. The
+    limit is the north and south discards, whose innermost row (30 discards in two rows, the worst case) now begins
+    288 px from the middle (was 257): the live end's beckoning glow at its widest (a 3 px ring, 4 px spread and 20 px
+    blur, `WALL_GLOW` 24 px) ends at 280.5 px, 7.5 px short of it; the wall with its shadow at 262.5 px. A step to
+    26 × 34 at 249 px would put the faint edge of that glow on the discards. East and west have far more room (their
+    discards begin 580 px from the middle); the corners stay a square's; the compass (270 px wide) has more room inside.
+  - Nothing else changes: drawing and pulling from the wall, the dead end's marks, claims, the discards' size and rows.
+  Tests: `tests/mahjong-ui.test.ts`'s worst case in every facing (the plates where `platePositions` puts them; nothing
+  further out than the plates, on the wall, in the live stack's glow, under the platform's corner arrows, gear, tools
+  or Lobby button, or on another seat's things); the browser check's facings and worst cases. New version of Mahjong.

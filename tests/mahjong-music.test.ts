@@ -35,17 +35,17 @@ describe("the music's choice in the rules", () => {
     expect((game.def.view(rt.state, 0) as { music: unknown }).music).toBeNull();
     const v = (rt.state as SoloState).v;
     expect(rt.submit(0, { name: "music", payload: { style: "water", volume: 3 } }, "human").ok).toBe(true);
-    expect(boardMusic(rt)).toEqual({ style: "water", volume: 3 });
+    expect(boardMusic(rt)).toMatchObject({ style: "water", volume: 3 });
     expect((rt.state as SoloState).v).toBe(v);
     expect(rt.submit(0, { name: "deal", payload: { n: 77, layout: "pagoda" } }, "human").ok).toBe(true);
-    expect(boardMusic(rt)).toEqual({ style: "water", volume: 3 });
+    expect(boardMusic(rt)).toMatchObject({ style: "water", volume: 3 });
     for (const payload of [{ style: "blend", volume: 2 }, { style: "water", volume: 6 }, { style: "water", volume: 2.5 }, { style: "water", volume: "3" }, { style: "water" }, null, "forest"]) {
       const before = structuredClone(rt.state);
       expect(rt.submit(0, { name: "music", payload } as never, "human").ok, JSON.stringify(payload)).toBe(false);
       expect(rt.state).toEqual(before);
     }
     expect(rt.submit(0, { name: "music", payload: { style: "random", volume: 0 } }, "human").ok).toBe(true);
-    expect(boardMusic(rt)).toEqual({ style: "random", volume: 0 });
+    expect(boardMusic(rt)).toMatchObject({ style: "random", volume: 0 });
   });
 
   it("is refused in the four-player game", () => {
@@ -78,7 +78,7 @@ describe("kept for the board (the table's game data)", () => {
     const p = gen.restorePayload(boardMusic(two), store.get("music"));
     expect(p).toEqual(choice);
     expect(two.submit(0, { name: "music", payload: p }, "human").ok).toBe(true);
-    expect(boardMusic(two)).toEqual(choice);
+    expect(boardMusic(two)).toMatchObject(choice);
     // once set, nothing more is sent
     expect(gen.restorePayload(boardMusic(two), store.get("music"))).toBeNull();
   });

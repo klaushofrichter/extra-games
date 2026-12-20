@@ -105,15 +105,16 @@
 .mjd-status-toggle.on .mjd-status-dot { background: #ffd23f; border-color: #ffd23f; }
 
 /* Solo: Peek on or off (E-188) */
-.mjd-peek { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin-top: 10px; padding: 8px 14px;
+.mjd-peek, .mjd-free { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin-top: 10px; padding: 8px 14px;
   text-align: left; font-size: .92em; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.18); border-radius: 12px; color: inherit; }
 .mjd-peek-knob { position: relative; flex: none; width: 44px; height: 26px; border-radius: 13px; background: rgba(255,255,255,.22); transition: background .2s; }
 .mjd-peek-knob::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; }
-.mjd-peek.on .mjd-peek-knob { background: #ffd23f; }
-.mjd-peek.on .mjd-peek-knob::after { transform: translateX(18px); }
+.mjd-peek.on .mjd-peek-knob, .mjd-free.on .mjd-peek-knob { background: #ffd23f; }
+.mjd-peek.on .mjd-peek-knob::after, .mjd-free.on .mjd-peek-knob::after { transform: translateX(18px); }
 .mjd-peeks { color: #ffd23f; }
-/* the solo game's music (E-189): a style and a volume, as chips */
-.mjd-music { margin-top: 12px; }
-.mjd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.mjd-chip { flex: 1 1 auto; min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 22px; font-size: .95em; }
-.mjd-chip.on { background: #ffd23f; color: #1b1407; border-color: #ffd23f; font-weight: 700; }
+/* Solo: Tiles, Background, Music and Volume as pulldowns, and Highlight free tiles (E-191). Four in a row where they
+   fit; two to a row on a phone (360–430 px), Tiles first. */
+.mjd-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 10px; }
+.mjd-pick { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: .8em; font-weight: 600; opacity: .95; }
+.mjd-pick select { width: 100%; min-width: 0; min-height: 44px; font-size: 1.15em; }
+.mjd-looks .mjd-free { margin-top: 10px; }

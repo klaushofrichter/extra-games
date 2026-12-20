@@ -2,7 +2,7 @@
 // free-tile rule, matching pairs, deals built backwards so that every deal can be cleared, Hint from a known way
 // through (kept, re-paired or searched again after every move), unlimited Undo, Reset and a new deal by number.
 import { kindOf, matchClass, rng, shuffle } from "./tiles.ts";
-import type { Music } from "./music.ts";
+import { musicView, type Music } from "./music.ts";
 
 /** A tile's place: x and y in half-tile units (a tile is 2 × 2), z its layer. */
 export type Pos = [number, number, number];
@@ -323,8 +323,12 @@ export interface SoloState {
   status?: boolean;
   /** Peek is on (E-188): the board lets the player lift a stack's top tile to see the tile beneath. Off at first. */
   peekMode?: boolean;
-  /** How often the player peeked (E-188), over the whole game like hints; absent: none. */
+  /** How often the player peeked (E-188), over the whole game like hints; absent: none. Since E-191 a tile counts once
+   *  per deal: the count adds up, deal by deal, the different tiles peeked at. */
   peeks?: number;
+  /** The tiles peeked at in this deal (E-191): another peek at one of them is not counted again. Undo and Reset keep
+   *  it; a new deal starts without. Absent: none. */
+  peeked?: number[];
   /** The background music (E-189): none until the phone or the table's board sets it; a new deal keeps it. */
   music?: Music;
   seat: number;
@@ -511,6 +515,8 @@ export function peekable(g: Geometry, on: readonly boolean[], i: number) {
 /**
  * A peek (E-188): the board lifted the top tile `i` of a stack aside, to see the tile beneath, and it glides back.
  * Counted when the drag begins; nothing on the board moves. A quiet intent from the board; the step number stays.
+ * E-191 (Klaus: "When I peek twice the same tile, It counts as 1 and not as additional peek"): a tile peeked at before
+ * in this deal may be lifted again, but counts no more.
  */
 export function onPeek(s0: SoloState, p: Record<string, unknown> | undefined): R {
   if (!s0.peekMode) return { reject: "Peek is off: turn it on with your phone" };
@@ -522,7 +528,9 @@ export function onPeek(s0: SoloState, p: Record<string, unknown> | undefined): R
   if (g.above[i]!.some((j) => s0.on[j])) return { reject: "Only the top tile of a stack can be lifted" };
   if (!g.below[i]!.some((j) => s0.on[j])) return { reject: "There is no tile under that one" };
   const s = structuredClone(s0);
+  if (s.peeked?.includes(i)) return { state: s, events: [] };
   s.peeks = (s.peeks ?? 0) + 1;
+  s.peeked = [...(s.peeked ?? []), i];
   return { state: s, events: [] };
 }
 
@@ -563,8 +571,8 @@ export function publicSolo(s: SoloState) {
     peekMode: !!s.peekMode,
     peeks: s.peeks ?? 0,
     peekable: s.peekMode && !s.over ? s.on.flatMap((_, i) => (peekable(g, s.on, i) ? [i] : [])) : [],
-    /** The background music (E-189), null until set in this game. */
-    music: s.music ?? null,
+    /** The background music (E-189), null until set in this game; with the style Random plays now (E-191). */
+    music: musicView(s.music, s.deal),
   };
 }
 export type SoloView = ReturnType<typeof publicSolo>;
