@@ -69,7 +69,7 @@ Games here:
   layouts, every deal can be cleared: deals are built backwards and a test replays thousands of them; Hint, unlimited
   Undo, Reset and New deal on the phone). Four players, the Hong Kong game with flowers and seasons: hidden tiles on
   the phones, a claim window after every discard where AI players' speed never counts, kongs and robbing a kong, the
-  faan table and payments as settings, Easy and Normal AI players and a simulation tool (`npm run sim:mahjong`). The
+  faan table and payments as settings, Easy, Normal and Hard AI players (E-181) and a simulation tool (`npm run sim:mahjong`). The
   tiles' Chinese characters are outlines of Noto Serif CJK (SIL OFL; `scripts/mahjong-glyphs.py`). Plan:
   `docs/mahjong-plan.md`; phase 1 of five.
 
@@ -104,7 +104,7 @@ D-097 and D-098.
 | `scripts/train-lengths.ts` | Mexican Train: how long trains get, by player count, from AI-only games; the board's layout is sized from it (E-020) |
 | `scripts/chess-ladder.ts` | Chess strength check: matches between Elo levels, or against Stockfish limited to an Elo (Stockfish installed separately) |
 | `scripts/pipes-sim.ts` | Copper Pipes simulations (`npm run sim`, E-087): whole AI-only games on the table's runtime, through the rules and each seat's view; win rate per AI player (level and character) with a 95 % interval, scores, pipe lengths, how fronts end, game length, the awards given, and any refused move, deadlock, crash or replay mismatch; `--replay SEED` plays one game again move by move |
-| `scripts/mahjong-sim.ts` | Mahjong simulations (`npm run sim:mahjong`, E-166): four AI players through each seat's view on the table's runtime; first places, hands won, self-drawn and dealt-in rates per level, the draw rate, the hands' length and the faan of winning hands; `--solo N` also clears N solitaire deals per layout by following the hints |
+| `scripts/mahjong-sim.ts` | Mahjong simulations (`npm run sim:mahjong`, E-166, E-181): four AI players through each seat's view on the table's runtime, in parallel processes (`--workers`); first places and points per level with 95 % intervals, hands won, self-drawn and dealt-in rates, first places per seat in turn order, the draw rate, the hands' length and the faan of winning hands; every game must end and replay exactly, and `--rerun N` plays games again to check they end the same; `--solo N` also clears N solitaire deals per layout by following the hints |
 | `scripts/mahjong-art.ts`, `scripts/mahjong-glyphs.py` | Mahjong's rules pictures drawn from the game's tiles (`--check` in the tests), and the tiles' Chinese characters as outlines from Noto Serif CJK with the OFL beside them (E-166) |
 | `scripts/last-card-sim.ts` | Last Card simulations (`npm run sim:last-card`, E-093): whole AI-only games on the table's runtime, through the rules and each seat's view; win rate per AI level with a 95 % interval, points and rounds won, and any refused move, AI with no move, game that does not end, crash or replay mismatch |
 | `scripts/skat-bench.ts` | Skat AI benchmark: AI-only hands with an agent per seat, rotated over the same deals, in parallel jobs; Seeger-Fabian points per agent, win rates per game type, pass-ins, bids, time and search nodes per decision (E-056, E-057, E-064) |

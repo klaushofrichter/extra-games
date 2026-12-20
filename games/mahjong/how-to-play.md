@@ -131,5 +131,7 @@ The board's gear chooses the tiles' design (Ivory, Jade, Lacquer, or Clear with 
 your phone can choose it too) and the table's background (Jade felt, Lantern night, Bamboo mat, Red lacquer, Ink
 mountains or Plain), both kept for the next games, and the animation speed.
 
-> AI players come in two levels: **Easy** brings its hand closer and claims what helps; **Normal** also counts the
-> tiles still unseen and aims for a hand worth enough faan.
+> AI players come in three levels: **Easy** brings its hand closer and claims what helps; **Normal** also counts the
+> tiles still unseen and aims for a hand worth enough faan; **Hard** plays to finish first: it weighs how fast a hand
+> can win against what it is worth, goes for one suit or all pungs when they pay, and plays safer tiles when an
+> opponent looks ready.
