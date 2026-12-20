@@ -410,16 +410,19 @@ export function onUndo(s0: SoloState, p: Record<string, unknown> | undefined): R
   if (!s0.history.length) return { reject: "Nothing to undo" };
   const steps = Math.max(1, Math.min(s0.history.length, Math.floor(Number(p?.steps ?? 1)) || 1));
   const s = structuredClone(s0);
+  // The pairs put back, the last taken first: the board plays them back one at a time (E-197).
+  const pairs: [number, number][] = [];
   for (let k = 0; k < steps; k++) {
     const d = s.history.pop()!;
     s.on[d.a] = s.on[d.b] = true;
+    pairs.push([d.a, d.b]);
     s.plan = s.plan ? [d.a, d.b, ...s.plan] : d.lost;
     s.undos++;
   }
   s.hint = null;
   s.noWay = null;
   s.v++;
-  return { state: s, events: [{ name: "undo", data: { steps } }] };
+  return { state: s, events: [{ name: "undo", data: { steps, pairs } }] };
 }
 
 export function onReset(s0: SoloState, p: Record<string, unknown> | undefined): R {

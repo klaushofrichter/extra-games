@@ -30,6 +30,9 @@ Four players (Hong Kong rules, One hand), phase 2 (E-170):
   - E-188: Peek. Off at first: a drag on a stack's top tile moves nothing. Turned on from the phone: the tile follows
     the mouse, the tile beneath shows, and on release it glides back to its place; the peek is counted on the phone
     and on the board's status, and selects nothing.
+  - E-197: off the way, the board's status bar says No win possible and the pairs to undo; the phone's Undo of three
+    pairs comes back on the board as three separate pairs about 0.5 s apart; Highlight free tiles' rim and the tiles
+    that are not free stepping back, with close-ups before and after on four backgrounds and designs.
   - E-182–E-184: the settings in order (Solo's layout first, the time to claim listing 3, 5, 8, 12, 20 with 5 chosen,
     Hard the AI players' level); the background Random by default, showing the one the game drew; Claim on the
     phone, with the tile, and the claimed set on the phone and the board; the rules' part on a seat's tiles.
@@ -429,6 +432,102 @@ def music_kept(board, d, T):
     print("music kept:", board.evaluate(MUSIC))
 
 
+# E-197: the free-tile highlight as it was before (E-191), put back for a "before" close-up only.
+OLD_HIGHLIGHT = """.mjs-tiles.lighting .mjs-tile:not(.lit):not(.gone) > svg { filter: brightness(.86) saturate(.85) !important; }
+.mjs-tiles.lighting .mjs-tile:not(.lit):not(.gone) > .mj-tile-img { filter: none !important; }
+.mjs-tile.lit { filter: brightness(1.06) !important; box-shadow: var(--mj-body), calc(var(--dz) + 2px) calc(var(--dz) + 3px) 6px rgba(0,0,0,.45) !important; }"""
+
+
+def highlight(board, d, T):
+    """E-197: Highlight free tiles reads clearly: a free tile in a warm rim, the others further back; close-ups before
+    (E-191's highlight, put back for the shot) and after on four backgrounds, each with another tile design."""
+    assert board.locator(".mjs-tiles.lighting").count() == 1, "the layer is not marked while the highlight is on"
+    time.sleep(0.5)  # (the tiles' filter has a short transition)
+    style = board.evaluate("""() => { const lit = document.querySelector('.mjs-tile.lit'); const other = document.querySelector('.mjs-tile:not(.lit):not(.gone) > :is(svg, .mj-tile-img)');
+      return { ring: getComputedStyle(lit).boxShadow, lit: getComputedStyle(lit).filter, other: getComputedStyle(other).filter }; }""")
+    assert "rgba(255, 238, 178" in style["ring"], style
+    assert "brightness(1.08)" in style["lit"] and "brightness(0.7)" in style["other"], style
+    for bg, design in (("jade", "ivory"), ("bamboo", "jade"), ("lacquer", "lacquer"), ("ink", "clear")):
+        d.locator(".mjd-bg-pick").select_option(bg)
+        d.locator(".mjd-design-pick").select_option(design)
+        wait(lambda: board.locator(f".mj-root[data-background={bg}][data-design={design}]").count() == 1, 5, f"the {bg} background, {design} tiles")
+        time.sleep(0.6)
+        r = board.locator(".mjs-tiles").bounding_box()
+        clip = {"x": r["x"] - 20, "y": r["y"] + r["height"] * 0.15, "width": min(r["width"] * 0.55, 760), "height": min(r["height"] * 0.6, 430)}
+        for when in ("before", "after"):
+            if when == "before":
+                board.evaluate("(css) => { const s = document.createElement('style'); s.id = 'mj-old-highlight'; s.textContent = css; document.head.appendChild(s); }", OLD_HIGHLIGHT)
+            time.sleep(0.3)
+            T.shot(board, f"solo-highlight-{bg}-{design}-{when}")
+            if SHOTS:
+                board.screenshot(path=os.path.join(SHOTS, f"highlight-{bg}-{design}-{when}.png"), clip=clip)
+            board.evaluate("() => document.getElementById('mj-old-highlight')?.remove()")
+    d.locator(".mjd-design-pick").select_option("ivory")
+    gear_pick(board, "Background", "Random")  # (the phone has no Random)
+    wait(lambda: board.locator(".mj-root[data-background-choice=random][data-design=ivory]").count() == 1, 5, "Random and Ivory again")
+
+
+# Each tile's return to the board (the class `gone` removed), with the time, for the undo played back (E-197).
+RETURNS = """() => { window.__mjBack = []; const t0 = performance.now();
+  new MutationObserver((list) => { for (const m of list) { const el = m.target;
+    if (el.classList.contains('mjs-tile') && m.oldValue?.split(' ').includes('gone') && !el.classList.contains('gone')) window.__mjBack.push([+el.dataset.i, performance.now() - t0]); } })
+  .observe(document.querySelector('.mjs-tiles'), { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true }); }"""
+
+
+def no_win_and_undo(board, d, T):
+    """E-197: off the way, the board's status bar says No win possible with the pairs to undo (and fits the centred bar);
+    the phone's Undo of three pairs plays back on the board one pair at a time, about 0.5 s apart."""
+    d.locator("[data-status-toggle]").click()
+    board.wait_for_selector(".mjs-status", state="visible", timeout=5000)
+    start = left(board)
+    k = 0
+    # Off the way, then on until three pairs are to be undone (each pair taken off the way adds one).
+    while not re.search(r"Undo ([3-9]|\d\d) pairs", d.inner_text(".mjd-offway button") if d.locator(".mjd-offway").count() else ""):
+        pairs = free_pairs(board)
+        assert pairs and k < start // 2, "no free pair left before three to undo"
+        a, b = pairs[(7 * k) % len(pairs)]
+        n = left(board)
+        T.tap(board, f'.mjs-tile[data-i="{a}"]')
+        time.sleep(0.2)
+        T.tap(board, f'.mjs-tile[data-i="{b}"]')
+        wait(lambda: left(board) == n - 2, 5, "the pair taken")
+        time.sleep(0.6)
+        k += 1
+    steps = int(re.search(r"Undo (\d+) pairs", d.inner_text(".mjd-offway button")).group(1))
+    text = board.inner_text(".mjs-pairs.noway")
+    assert text == f"No win possible · undo {steps} pairs", text
+    b = board.locator(".mjs-status").bounding_box()
+    assert abs(b["x"] + b["width"] / 2 - 960) < 2, b
+    assert b["width"] < 1000, f"the bar with the no-way text would not fit a turned board's side: {b}"
+    time.sleep(0.3)
+    T.shot(board, "solo-board-status-no-win")
+    if SHOTS:
+        board.screenshot(path=os.path.join(SHOTS, "board-status-no-win.png"))
+        board.screenshot(path=os.path.join(SHOTS, "board-status-no-win-bar.png"), clip={"x": b["x"] - 30, "y": max(0, b["y"] - 16), "width": b["width"] + 60, "height": b["height"] + 32})
+    board.evaluate(RETURNS)
+    d.locator(".mjd-offway button").click()
+    wait(lambda: left(board) == n - 2 + 2 * steps, 5, f"{steps} pairs back")
+    time.sleep(0.4)
+    back = board.evaluate("() => window.__mjBack")
+    times = sorted(t for _, t in back)
+    groups = []
+    for t in times:
+        if groups and t - groups[-1][-1] < 120:
+            groups[-1].append(t)
+        else:
+            groups.append([t])
+    assert [len(g) for g in groups] == [2] * steps, f"the pairs came back {groups}"
+    gaps = [groups[i + 1][0] - groups[i][0] for i in range(steps - 1)]
+    assert all(380 < g < 700 for g in gaps), f"the pairs came back {gaps} ms apart, not about 0.5 s"
+    print(f"no win possible after {k} pairs: {text}; {steps} pairs back, {[round(g) for g in gaps]} ms apart")
+    d.wait_for_selector(".mjd-offway", state="detached", timeout=5000)
+    assert board.locator(".mjs-pairs.noway").count() == 0
+    d.locator("[data-status-toggle]").click()
+    board.wait_for_selector(".mjs-status", state="hidden", timeout=5000)
+    confirm(d, "reset")
+    wait(lambda: left(board) == start, 5, "reset puts every tile back")
+
+
 def solo(browser):
     proc, T = table(PORT)
     try:
@@ -491,6 +590,8 @@ def solo(browser):
         wait(lambda: left(board) == 72, 5, "reset puts every tile back")
         T.shot(d, "solo-phone-after-reset")
         off_way(board, d, T)
+        highlight(board, d, T)
+        no_win_and_undo(board, d, T)
 
         # A new deal: another number and layout.
         d.locator('.mjd-solo-buttons [data-do="deal"]').click()
