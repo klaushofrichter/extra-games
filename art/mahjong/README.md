@@ -9,5 +9,5 @@ drawn and made smaller by `python3 scripts/mahjong-tiles.py prepare <raw-art-dir
 `games/mahjong/assets/glyphs.js`) into `games/mahjong/assets/tiles/<design>.webp` and the cover; `stamp.json` records
 the hashes the test `tests/mahjong-ui.test.ts` checks. Nothing here reaches a table: only `games/` does.
 
-The chrysanthemum painting is missing on purpose: the one generated carries a stock site's watermark, so its tile is
-drawn by the script until a clean painting is made.
+The first chrysanthemum painting carried a stock site's watermark and was generated again; the script can still
+draw a flower for a painting listed in its `UNUSABLE`.

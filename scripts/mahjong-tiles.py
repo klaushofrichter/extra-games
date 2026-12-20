@@ -36,9 +36,9 @@ SOUNDS = ["select", "setdown", "draw", "meld", "kong", "flower", "wash", "match"
 OUT_W, OUT_H = 180, 240  # a tile's picture
 COLS, ROWS = 11, 4  # a design's sheet of pictures
 SHOT = 2  # rendered at twice that, then made smaller (crisper edges)
-# A painting that may not be used (E-171): the chrysanthemum came with a stock site's watermark in it. Its tile is
-# drawn instead (its character and a drawn flower) until a clean painting replaces it.
-UNUSABLE = {"flower-chrysanthemum"}
+# Paintings that may not be used (a tile then shows a drawn flower). Empty: the first chrysanthemum came with a stock
+# site's watermark in it and was generated again (E-171).
+UNUSABLE = set()
 
 
 # ------------------------------------------------------------------------------------------------ prepare

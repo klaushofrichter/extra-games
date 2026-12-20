@@ -2,6 +2,7 @@
  "inputs": {
   "art/mahjong/bird.webp": "3871e5254fdc2814a31617c367990cf10d0327f88887abc2c22d598e3be62b1c",
   "art/mahjong/flower-bamboo.webp": "90f668384ecfb0784f6b03af6ca9f4b2a791ac086fb4f0a57b8cba9c522cd2a7",
+  "art/mahjong/flower-chrysanthemum.webp": "11fa23bd10854bb7ab64d53bf5cfa62b870d16bd75780bc24998bbf92f1d65a4",
   "art/mahjong/flower-orchid.webp": "89e3b910da68bdb637ec84302c4af0999c28bb1f1588753c1f59fdaaacdc07d8",
   "art/mahjong/flower-plum.webp": "a63930e0fcb34916790c28c44a4f211af14950204c065414b6bb2a81889e374f",
   "art/mahjong/ivory-back.webp": "16f35f80898691bfd264c406e4ece0de69bd24f7139f307971217528bdb2e023",
@@ -16,12 +17,12 @@
   "art/mahjong/season-winter.webp": "0ccc66e33e7db6362ec71a49b583deab81d59cb525f221c30235181664086df2",
   "games/mahjong/assets/bg/jade.webp": "a9720517dbb23f4f9d224c30cd6d2a08e58ba6145ae7a042c0fca1037af157b4",
   "games/mahjong/assets/glyphs.js": "eaff36532243eaeb8c3add6aa0123cf77fb4047719ab14318b233ae4c800f82c",
-  "scripts/mahjong-tiles.py": "5e0fc6c4d1f70eb2df55b3204a406305efc5d076e4fd4d306f8643d26a64a401"
+  "scripts/mahjong-tiles.py": "5d1e8b829aa12278ac923b06bc4bcef45ff81cac0d8c0a74c2d9534b6b0ab9be"
  },
  "outputs": {
-  "games/mahjong/assets/cover.webp": "43b2c13a66522891788cc4442cf0bb071193559a5090915eef520594f38e0fe1",
-  "games/mahjong/assets/tiles/ivory.webp": "4d6caf2090cf301f57b06c1f0c4ad5487a66e6dc52b3c4d29c750f16b0f1f5bc",
-  "games/mahjong/assets/tiles/jade.webp": "3d73ea762311907fe1f7f5c964cb3c8a32e0737245692301778918a6405db6a5",
-  "games/mahjong/assets/tiles/lacquer.webp": "65f69b142b64ab379945bb53665e038a12ad4853871186eb3fb1545bebe87594"
+  "games/mahjong/assets/cover.webp": "c2efd27b72d130e64c9df3738a742e6ade1882ca56ab976069a94b6534c68429",
+  "games/mahjong/assets/tiles/ivory.webp": "b4537fa82d586b645e3a35d429254f539d3848413c11c3d035952c39c5652037",
+  "games/mahjong/assets/tiles/jade.webp": "4e0896c39b20fb5f33e1f31fea33d65227f83c3c7e2b7c6139a44c272f248928",
+  "games/mahjong/assets/tiles/lacquer.webp": "939fa718967a4ee7bce10d3e64d39cf791101da335107fa56b5be83d53060ed9"
  }
 }

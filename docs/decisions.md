@@ -3849,11 +3849,12 @@ Records are history: an older record is not edited when a newer one changes it. 
     `assets/glyphs.js` (E-166).
   - *One sheet a design:* the platform takes at most 500 files from a repository (this one now has 383), so a
     design is one WebP of 11 × 4 tiles of 180 × 240 (the back last), shown with CSS background positions: 210–270 KB
-    a design. The sources (`art/mahjong/`, 1.2 MB: bodies at 600 × 800, paintings at 640 px) are in the repository
+    a design. The sources (`art/mahjong/`, 1.3 MB: bodies at 600 × 800, paintings at 640 px) are in the repository
     outside `games/`, so the tiles can be made again; `art/mahjong/stamp.json` and a test check that the sheets and the
     cover are what the script made from them. The originals stay outside.
-  - *The chrysanthemum* (flower 3) came with a stock image site's watermark painted into it, so it is not used: its
-    tile shows a drawn flower until a clean painting is generated.
+  - *The chrysanthemum* (flower 3): the first painting came with a stock image site's watermark painted into it; it
+    was generated again without one and checked on a dark background. The script can still draw a flower for a
+    painting marked unusable.
   - *Backgrounds:* the five generated ones, 1920 × 1080 WebP at quality 82 (95–270 KB): *Jade felt* (the default),
     *Lantern night*, *Bamboo mat*, *Red lacquer* (its photo's grey margin cut off), *Ink mountains*; and *Plain* (a CSS
     gradient, lightest for a slow board). Phase 2's plain night goes. The solo status bar is darker, to read on the
