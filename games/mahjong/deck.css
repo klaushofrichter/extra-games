@@ -4,6 +4,10 @@
 .mjd-big { font-size: 1.25em; line-height: 1.2; }
 .mjd-status.go { box-shadow: 0 0 0 2px var(--brass, #d6a94a) inset; }
 .mjd-line-text { margin: 6px 0 2px; font-weight: 600; }
+.mjd-offway { margin: 12px 0; border: 1px solid #d9a441; background: rgba(217,164,65,.12); display: grid; gap: 8px; }
+.mjd-offway-head { font-weight: 700; color: #f0c46a; font-size: 1.1em; }
+.mjd-offway p { margin: 0; }
+.mjd-offway button { min-height: 52px; }
 .mjd-solo-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .mjd-solo-buttons button { min-height: 56px; font-size: 1.05em; }
 .mjd-solo-buttons .mjd-quiet { opacity: .8; }

@@ -29,6 +29,8 @@ Every deal can be cleared. On your phone:
 
 - **Hint** lights up two tiles that go together on a way that clears the board. If no way is left from where you are,
   it says how many pairs to undo.
+- **No way through:** as soon as a pair you take leaves no way to clear the board, your phone says so, with a button
+  that undoes just enough pairs to get back to where the deal can still be cleared.
 - **Undo** takes the last pair back, as often as you like. **Reset** starts the same deal again.
 - **New deal…** plays another deal number, also on another layout. **Give up** ends the game.
 
