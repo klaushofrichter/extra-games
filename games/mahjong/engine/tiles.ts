@@ -5,6 +5,12 @@
 // Green White, 34–37 flowers Plum Orchid Chrysanthemum Bamboo (1–4), 38–41 seasons Spring Summer Autumn Winter (1–4).
 
 export const TILES = 144;
+
+/**
+ * The backgrounds a game draws from when the table's choice is Random (E-182): the five pictures made for Mahjong
+ * (assets/looks.js; Plain, the calm one for a slow board, only when chosen). The rules draw one at the start of a game.
+ */
+export const RANDOM_BACKGROUNDS = ["jade", "lantern", "bamboo", "lacquer", "ink"] as const;
 export const KINDS = 34;
 export const EAST = 27;
 export const RED = 31;

@@ -8,10 +8,13 @@ import {
   onArrange, onClaim, onRule, syncSlots, onClaimTimer, onDiscard, onDraw, onHandTimer, onKong, onSelect, onTurnTimer, onWin, publicHk, seatHk, setupHk, deal,
   type HkSettings, type HkState, type Length,
 } from "./engine/hk.ts";
-import { LAYOUTS, newDeal, onDeal, onGiveUp, onHint, onRemove, onReset, onUndo, publicSolo, type SoloState } from "./engine/solo.ts";
-import { kindName } from "./engine/tiles.ts";
+import { LAYOUTS, newDeal, onDeal, onGiveUp, onHint, onRemove, onReset, onStatus, onUndo, publicSolo, type SoloState } from "./engine/solo.ts";
+import { kindName, RANDOM_BACKGROUNDS } from "./engine/tiles.ts";
 
 export type State = HkState | SoloState;
+
+/** The background for a table whose choice is Random (E-182): drawn once, from the game's own random numbers. */
+const drawBackground = (ctx: GameContext) => RANDOM_BACKGROUNDS[ctx.randomInt(0, RANDOM_BACKGROUNDS.length - 1)]!;
 
 const num = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
 
@@ -150,6 +153,8 @@ function hkIntent(state: State, seat: number, intent: { name: string; payload?: 
           return onGiveUp(state);
         case "deal":
           return onDeal(state, p);
+        case "status":
+          return onStatus(state, p);
       }
       return { reject: "That is not a move in Mahjong solitaire" };
     }
@@ -187,11 +192,14 @@ export default defineGame<State>({
       const layout = LAYOUTS[String(st.layout)] ? String(st.layout) : "turtle";
       const s = newDeal({ seat: x.seat, name: x.name }, layout, hkSettings(st).seed);
       s.v = 0;
+      s.background = drawBackground(ctx);
       return s;
     }
     const s = setupHk(ctx.seats.map((x) => ({ seat: x.seat, name: x.name, kind: x.kind, edge: x.edge ?? "south" })), hkSettings(st));
     deal(s, [], ctx);
     syncSlots(s);
+    // (drawn after the first deal, so that deal stays what it was)
+    s.background = drawBackground(ctx);
     return s;
   },
 
@@ -223,7 +231,8 @@ export default defineGame<State>({
   },
 
   boardView(state) {
-    return state.mode === "solo" ? publicSolo(state) : publicHk(state);
+    // The board shows the drawn background when the table's choice is Random (E-182).
+    return { ...(state.mode === "solo" ? publicSolo(state) : publicHk(state)), background: state.background ?? null };
   },
 
   isOver(state) {
@@ -287,6 +296,8 @@ export default defineGame<State>({
         return say("Gives up");
       case "deal":
         return say(`Starts deal #${p.n}`);
+      case "status":
+        return say(p.on === false ? "Hides the status on the board" : p.on === true ? "Shows the status on the board" : "Shows or hides the status on the board");
     }
     return null;
   },

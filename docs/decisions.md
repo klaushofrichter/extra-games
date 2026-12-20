@@ -47,6 +47,10 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-128 | E-129 | Nebula Express: the first company goes first again in round 2 (E-122's rule back); the marker moves from round 3 |
 | E-122 | E-157 | Nebula Express' character comparison at 6 players seats all five characters and each in turn twice, no longer every four of them with the first two doubled (two characters were doubled in three line-ups of five, two in none) |
 | E-153 | E-180 | Nebula Express: *Suited to the players* plays the Trefoil Galaxy at 3 players, no longer Pocket Cluster or Twin Moons (still both at 2) |
+| E-181 | E-182 | Mahjong: Hard is the AI players' default level, no longer Normal |
+| E-171 | E-182 | Mahjong: the background's default is Random (one of the five pictures, drawn for every game), no longer Jade felt |
+| E-178 | E-183 | Mahjong: the phone's claim panel starts with Claim (with the tile) and Decline; the claims themselves show after Claim |
+| E-166 | E-185 | Mahjong solo: the status at the board's north side is hidden unless the player shows it from the phone |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -4147,3 +4151,65 @@ Records are history: an older record is not edited when a newer one changes it. 
     winner*, *Cautious*): the value-seeking variants tried (chasing one suit harder, weighing points more) traded first
     places for points.
   - *Rules for players* (`how-to-play.md`): the three levels. New version of Mahjong.
+- **E-182 · 2026-12-20 · Klaus** — **Mahjong: Hard by default, a Random background by default, the time to claim in
+  order, and the settings Solo first.** Klaus: "Hard should be the default play style", "There should be a background
+  setting 'random' which is the default", "The 'time to claim a discard' is 5 sec default. The pull down should still
+  show 3 sec on top in the settings", and "On the settings, we should separate the Solo from the multip-player game. I
+  think there is only one Solo setting, the layout? We can move that to the top, and have a line separating the solo,
+  multiplayer, and genera?" *Implementation (Claude):*
+  - *Hard:* the AI option `level` defaults to `hard`; an AI player without a level (or an unknown one) plays Hard too
+    (`ai/agent.ts`), so a new AI player and the agent agree. The fallback (`aiFallback`) stays Easy.
+  - *Random background:* the background is a display choice of the board's gear (E-170, E-171), kept in the game's
+    data on the table, not a manifest setting. It gets a first choice, **Random**, now the default. A view must not draw
+    random numbers, so the **rules draw** the background at `setup` with `ctx.randomInt`, after the first deal (so a
+    deal number still deals the same tiles), from the five pictures made for Mahjong (Jade felt, Lantern night, Bamboo
+    mat, Red lacquer, Ink mountains: `RANDOM_BACKGROUNDS` in `engine/tiles.ts`; Plain, the calm one for a slow board,
+    only when chosen). The state keeps it (`background`; a new solo deal keeps it), the board view carries it, and the
+    board shows it while the table's choice is Random; the gear's hint names this game's. A test keeps the rules' list
+    and `assets/looks.js`' the same. Old states without one show Jade felt. One more random number at the start means a
+    game's later random numbers (the AI players' and the next hands') differ from before for the same game seed.
+  - *Time to claim:* the pulldown listed 5, 3, 8, 12, 20 because the manifest did: the platform lists an enum's
+    `values` in the manifest's order and marks the default (`board.js`, the settings window and the dialog choosing a
+    game); it doesn't move the default first. The manifest now lists 3, 5, 8, 12, 20 with 5 the default; the gear's
+    item during a game already had that order.
+  - *Settings order:* Solo's only setting is *Solo: layout*; *Deal number* applies to both; everything else to the
+    four-player game. The manifest now lists the layout first, then the four-player game's settings, then the deal
+    number. **A line between the groups needs the platform:** a setting has no group, heading or separator in the
+    manifest (games-service's `settingSchema` has none, and the settings window draws the game's settings as one group;
+    only the dialog choosing a game draws a `group` heading, for the platform's own *New AI players*). Proposed for
+    games-service: an optional `group` on a setting (`{ id, title, note? }` on its first setting, as the dialog has),
+    drawn as an eyebrow line in the settings window, the dialog and the phones' Rules sheet. Not done here: it would
+    be a platform override touching every screen that lists settings.
+  - *Rules for players:* the time to claim (5 seconds, or 3, 8, 12, 20), Random among the backgrounds, Hard as the
+    default level. Tests: `tests/mahjong-defaults.test.ts`; the browser check reads the settings' order and the time
+    to claim's options in the dialog and the gear, and checks Random's background. New version of Mahjong.
+- **E-183 · 2026-12-20 · Klaus** — **Mahjong: Claim on the phone, with the tile.** Klaus: "Can we have a 'claim'
+  button on the phone while the claim window is open? The claim button should show the tile that can be claimed on the
+  phone as well." *Implementation (Claude):* before, the claim panel showed one button per claim (Mahjong!, Kong, Pung,
+  each Chow) and Decline (E-178). Now it starts with two large buttons: **Claim**, with the discarded tile on it and
+  what it would be underneath ("Pung", "Chow", "Mahjong · 3 faan", or "2 ways"), and **Decline**. *Several claims:*
+  Claim opens them (the old buttons, with Decline), the same as pulling the tile on the board (E-170): which claim is
+  the player's choice (a pung or a chow make different hands; Mahjong may be worth less than waiting), so the phone
+  doesn't pick the "best" one. One claim: Claim makes it at once, and the panel shows it chosen, changeable until the
+  time is up. Opening the choices is the phone's own (no intent: nobody else sees it), kept for that window only. The
+  panel stays in the space above the hand, so the hand doesn't move (E-177, E-178); the browser check compares it. The
+  rules' intents are unchanged (`claim` with a type, `pass`). Browser check: Claim pressed on a phone, the tile on it,
+  and the claimed set shown on the phone and at the seat on the board.
+- **E-184 · 2026-12-20 · Klaus** — **Mahjong: the rules say what lies at a seat.** Klaus: "In the rules, in
+  multiplayer, there should be a short explanation what the placement of tiles next to the player box means: left,
+  right and just above the box." *Implementation (Claude):* `how-to-play.md` has *At your seat on the board*, from
+  `assets/layout-hk.js` (E-177): left of the plate the sets laid down, two to a row (a claimed tile with a gold rim, a
+  concealed kong two tiles face down); right of it the hidden tiles standing, one per tile in the hand, with the flowers
+  and seasons just above them; just above the plate, toward the middle, the discards in rows, the first nearest the
+  plate, the newest ringed while it can be claimed.
+- **E-185 · 2026-12-20 · Klaus** — **Mahjong solo: the status on the board only when asked.** Klaus: "in solo play, in
+  order to keep the board distraction free, I would like to be able to toggle the status display on the north side
+  on/off by tapping the status box on the phone. Default should be 'off'. We don't need a setting for that."
+  *Implementation (Claude):* the solo state has `status` (absent: off); the intent `status` (`{ on }`, or none to turn
+  it over) sets it, a quiet intent (not a move; the step number stays) that any payload but a boolean refuses unchanged;
+  a new deal keeps it. The views carry `showStatus`; the board hides its status line (deal, tiles left, free pairs,
+  time) unless it is on. On the phone the status box is the switch (a tap or Enter), with a line saying whether the
+  board shows it. In the rules' state, so the board and the phone agree and a reload keeps it; no manifest setting, no
+  browser storage. The rules for players say so. Tests: off at first, on and off, kept by a new deal, a wrong payload
+  refused; the browser check: hidden at the start, shown after a tap, still shown after the board reloads, hidden after
+  another tap.

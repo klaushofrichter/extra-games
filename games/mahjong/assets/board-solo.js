@@ -84,6 +84,8 @@ export function soloBoard(box, ctx) {
   function status() {
     const v = view;
     const st = box.querySelector(".mjs-status");
+    // Shown only when the player taps it on with the phone (E-185): the board stays free of distraction.
+    st.hidden = !v.showStatus;
     st.style.transform = `rotate(${info?.rotation ?? 0}deg)`;
     st.classList.toggle("turned", Math.abs(info?.rotation ?? 0) === 90);
     box.querySelector(".mjs-deal").textContent = `${v.layoutName} · Deal #${v.deal}`;
