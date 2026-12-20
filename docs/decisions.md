@@ -4329,3 +4329,6 @@ Records are history: an older record is not edited when a newer one changes it. 
   included); 11–30 nodes per style. Tests: `tests/mahjong-music.test.ts` (the intent, the defaults, a new game on the
   same table starting with the kept choice, Random, the generator's seeds and instruments); the browser check sets the
   music on the phone, sees the board's graph play, 0 stop it and the next game keep it. New version of Mahjong.
+- **E-190 · 2026-12-20 · Klaus** — **Mahjong is on every table.** Klaus: "make Mahjong visible on all tables". The
+  manifest's `test: true` (E-163) is removed, so every lobby lists Mahjong by name among the standard games, and tables
+  no longer need `SHOW_TEST_GAMES=1` for it. Changes: `games/mahjong/manifest.json`, `README.md`, `tests/bundle.test.ts` (no game unreleased).
