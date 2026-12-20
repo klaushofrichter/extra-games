@@ -127,6 +127,46 @@ def left(board):
     return board.locator(".mjs-tile:not(.gone)").count()
 
 
+def free_pairs(board):
+    """The free pairs that match, read from the board's tiles (ids as in engine/tiles.ts)."""
+    tiles = board.evaluate("""() => [...document.querySelectorAll('.mjs-tile.free:not(.gone)')].map(e => [+e.dataset.i, +e.dataset.t])""")
+    def cls(t):
+        k = t >> 2 if t < 136 else 34 + (t - 136)
+        return 38 if k >= 38 else 34 if k >= 34 else k
+    return [(a, b) for x, (a, ta) in enumerate(tiles) for (b, tb) in tiles[x + 1:] if cls(ta) == cls(tb)]
+
+
+def off_way(board, d, T):
+    """E-186: take pairs that are not the way until the deal can no longer be cleared; the phone says so at once, and its
+    Undo button goes back to where it can."""
+    start = left(board)
+    for k in range(start // 2):
+        if d.locator(".mjd-offway").count():
+            break
+        pairs = free_pairs(board)
+        assert pairs, "no free pair, yet the phone gives no notice"
+        a, b = pairs[(7 * k) % len(pairs)]  # a spread of choices: seldom the way through for long
+        n = left(board)
+        T.tap(board, f'.mjs-tile[data-i="{a}"]')
+        time.sleep(0.2)
+        T.tap(board, f'.mjs-tile[data-i="{b}"]')
+        wait(lambda: left(board) == n - 2 or d.locator(".mjd-offway").count() > 0, 5, "the pair taken")
+        time.sleep(0.3)
+    d.wait_for_selector(".mjd-offway", timeout=5000)
+    label = d.inner_text(".mjd-offway button")
+    assert label.startswith("Undo "), label
+    time.sleep(0.3)
+    T.shot(d, "solo-phone-off-way")
+    d.locator(".mjd-offway button").click()
+    d.wait_for_selector(".mjd-offway", state="detached", timeout=5000)
+    confirm(d, "hint")  # back on a way: the hint lights two tiles
+    wait(lambda: board.locator(".mjs-tile.hint").count() == 2, 5, "a hint after going back")
+    print("off the way after", (start - left(board)) // 2, "pairs;", label)
+    if left(board) < start:
+        confirm(d, "reset")
+        wait(lambda: left(board) == start, 5, "reset puts every tile back")
+
+
 def solo(browser):
     proc, T = table(PORT)
     try:
@@ -183,6 +223,7 @@ def solo(browser):
         confirm(d, "reset")
         wait(lambda: left(board) == 72, 5, "reset puts every tile back")
         T.shot(d, "solo-phone-after-reset")
+        off_way(board, d, T)
 
         # A new deal: another number and layout.
         d.locator('.mjd-solo-buttons [data-do="deal"]').click()

@@ -81,6 +81,8 @@ describe("hint, undo and reset", () => {
           const h = onHint(s, {});
           if ("reject" in h) throw new Error(h.reject);
           const hs = h.state;
+          // E-186: the view says at once, before any hint, whether the way is lost and how far back it is.
+          expect(publicSolo(s).offWay).toBe(hs.hint ? null : hs.noWay);
           if (hs.hint) {
             const g = geometry(layout);
             expect(isFree(g, hs.on, hs.hint[0]) && isFree(g, hs.on, hs.hint[1])).toBe(true);

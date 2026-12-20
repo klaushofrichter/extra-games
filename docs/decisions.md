@@ -4213,3 +4213,14 @@ Records are history: an older record is not edited when a newer one changes it. 
   browser storage. The rules for players say so. Tests: off at first, on and off, kept by a new deal, a wrong payload
   refused; the browser check: hidden at the start, shown after a tap, still shown after the board reloads, hidden after
   another tap.
+- **E-186 · 2026-12-20 · Klaus** — **Mahjong solo: the phone says at once when the deal can no longer be cleared.**
+  Klaus: "When the solo game becomes unsolvable, I would like to see a notice about that on the phone". After every
+  pair the rules already look for a way through from there (E-166); the solo view now carries `offWay`, the number of
+  pairs to undo to get back to the last position with a way, or `null` while one is known (the same count a hint gives).
+  While it is set, the phone shows *No way through from here* under the status box, says whether no free pair is left
+  or only that the tiles left can't all be cleared, and offers *Undo N pairs* (the `undo` intent with `steps`); the
+  board is unchanged. The search has a budget (`SOLVER_BUDGET`), so "no way" means none found within it, as for the
+  hint. The notice is not a hint and doesn't count as one. Changes: `engine/solo.ts` (`offWay`, `stepsBack`),
+  `deck.js`, `deck.css`, `how-to-play.md`. Checks: `tests/mahjong-solo.test.ts` (`offWay` equals the hint's count on
+  every lost way), `scripts/e2e/mahjong.py` (pairs taken off the way until the notice shows; its button goes back and
+  a hint works again).

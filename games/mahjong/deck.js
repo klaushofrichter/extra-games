@@ -77,6 +77,7 @@ export function mount(root, ctx) {
         <p class="mjd-line-text">${v.left} of ${v.total} tiles left · ${state}</p>
         <p class="muted">Tap two free tiles that match on the board. A tile is free when nothing lies on it and its left or right side is open.</p>
         <p class="mjd-status-note"><span class="mjd-status-dot"></span>${on ? "Shown on the board · tap here to hide it" : "Not shown on the board · tap here to show it"}</p></div>
+      ${v.offWay !== null && v.offWay !== undefined ? offWayNotice(v) : ""}
       <div class="mjd-solo-buttons">
         <button type="button" data-do="hint" ${v.over ? "disabled" : ""}>Hint</button>
         <button type="button" data-do="undo" ${v.canUndo ? "" : "disabled"}>Undo</button>
@@ -87,9 +88,20 @@ export function mount(root, ctx) {
       ${designRow()}`;
   }
 
+  /** The deal can no longer be cleared from here (E-186): said on the phone at once, with the way back. */
+  function offWayNotice(v) {
+    const n = v.offWay;
+    const pairs = `${n} ${n === 1 ? "pair" : "pairs"}`;
+    const why = v.stuck ? "No free pair is left." : "The tiles left can no longer all be cleared.";
+    return `<div class="card mjd-offway" role="alert"><div class="mjd-offway-head">No way through from here</div>
+        <p>${why} Undo ${pairs} to get back to where the deal can still be cleared, or start it again.</p>
+        <button type="button" class="primary" data-do="undoBack">Undo ${pairs}</button></div>`;
+  }
+
   async function soloAction(what) {
     const v = view;
     let r;
+    if (what === "undoBack") return void ctx.send("undo", { steps: v.offWay, v: v.v });
     if (what === "hint") r = await ask("Show a hint?", "Two tiles that can go together light up on the board.", "Show a hint");
     if (what === "undo") r = await ask("Take the last pair back?", "The last pair you took goes back on the board.", "Undo");
     if (what === "reset") r = await ask("Start this deal again?", "Every tile goes back where it was. The deal stays the same.", "Reset");
