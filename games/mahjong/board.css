@@ -20,9 +20,17 @@
 .mjs-glint { position: absolute; width: 90px; height: 90px; z-index: 100000; pointer-events: none; border-radius: 50%;
   background: radial-gradient(circle, rgba(255,250,220,.95) 0%, rgba(255,215,90,.55) 30%, transparent 70%); }
 .mjs-tile.gone { opacity: 0; pointer-events: none; transform: translateY(-14px) scale(.9); }
-/* Highlight free tiles (E-191): .lit is a free tile while the table's choice is on */
-.mjs-tile.lit { filter: brightness(1.06); }
+/* Highlight free tiles (E-191, stronger E-197): .lit is a free tile while the table's choice is on (.lighting on the
+   layer). A lit tile is brighter in a thin warm rim with a dark hairline and a soft glow, which reads on the pale
+   backgrounds (Bamboo, Ink) and the dark ones alike; the tiles that are not free step further back, the picture designs'
+   faces (.mj-tile-img, which E-191's rule missed) too. */
 .mjs-tile:not(.lit):not(.gone) svg, .mjs-tile:not(.lit):not(.gone) img { filter: brightness(.86) saturate(.85); }
+.mjs-tiles.lighting .mjs-tile:not(.lit):not(.gone) > :is(svg, .mj-tile-img) { filter: brightness(.7) saturate(.65); }
+.mjs-tile.lit { filter: brightness(1.08);
+  box-shadow: 0 0 0 2px rgba(255,238,178,.95), 0 0 0 3px rgba(60,38,8,.5), 0 0 16px 3px rgba(255,210,96,.5),
+    var(--mj-body), calc(var(--dz) + 2px) calc(var(--dz) + 3px) 6px rgba(0,0,0,.45); }
+/* Undo played back (E-197): a tile coming back, above its neighbours while it lands */
+.mjs-tile.mjs-back { pointer-events: none; }
 .mjs-tile.sel { transform: translate(-3px, -6px); box-shadow: 0 0 0 4px #ffd23f, var(--mj-body), 0 10px 18px rgba(0,0,0,.5); }
 .mjs-tile.hint { animation: mjs-glow 1.1s ease-in-out infinite alternate; }
 @keyframes mjs-glow { from { box-shadow: 0 0 0 3px #7fe0ff, var(--mj-body); } to { box-shadow: 0 0 0 6px #7fe0ff, 0 0 22px 6px rgba(127,224,255,.8), var(--mj-body); } }
@@ -31,6 +39,8 @@
   background: rgba(8,22,15,.78); color: #f3ead2; font: 600 22px system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.3);
   transform: translate(-50%, -50%); transform-origin: 50% 50%; }
 .mjs-status[hidden], .mjs-status > [hidden] { display: none; }
+/* No win possible any more (E-197): said in the bar in place of the free pairs, in a warm amber */
+.mjs-status .noway { color: #ffc46b; }
 .mjs-note { position: absolute; left: 960px; bottom: 170px; max-width: 900px; padding: 14px 26px; border-radius: 14px;
   background: rgba(10,25,18,.85); color: #fff; font: 600 26px system-ui, sans-serif; text-align: center; transform-origin: 50% 0; }
 /* the music's note when the board's audio waits for a first touch (E-189): small and quiet, bottom left */

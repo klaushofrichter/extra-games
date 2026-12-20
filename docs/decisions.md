@@ -58,6 +58,8 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-185 | E-191 | Mahjong solo: the board's status is centred on its side, no longer at a fixed place left of the middle |
 | E-170 | E-192 | Mahjong: no yellow turn bar under the wall in front of the seat whose turn it is |
 | E-177 | E-193 | Mahjong: the four-player seat plates 61 px from their edge (was 92) and the wall's stacks 25 × 33 at 240 px from the middle (was 22 × 29 at 212) |
+| E-191 | E-197 | Mahjong solo: Highlight free tiles is stronger (a warm rim on the free tiles, the others further back, the picture designs too) |
+| E-170 | E-197 | Mahjong solo: an undo of several pairs plays back on the board one pair at a time, about 0.5 s apart, each with the undo sound |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -4536,3 +4538,28 @@ Records are history: an older record is not edited when a newer one changes it. 
     cluster's, valid paths, no overlaps; home stars; the counts and the card's data; joined Spaceport passengers per
     wish) and the browser check `scripts/e2e/nebula_express_stars.py` (PORT 8320; with the Standings facing east at 7 players), in
     shard 3; `scripts/e2e/nebula_express.py` waits for the outline instead of the ellipse. New version of Nebula Express.
+- **E-197 · 2026-12-20 · Klaus** — **Mahjong solo: No win possible in the status bar, undo played back pair by pair, a
+  clearer free-tile highlight.** Klaus's feedback from his table (issue #317): "When no win is possible any more and the
+  status bar is on the screen, the status bar should say so", "Undoing a sequence of moves should show each undo one at
+  a time, with an animation and a sound effect, about 0.5 s per undo" and "With Highlight free tiles on, the highlight
+  is too subtle. Make it more pronounced, but measured."
+  *Implementation (Claude):*
+  - *No win possible:* while the solo view's `offWay` (E-186) is set and the board's status bar is shown (E-185), the
+    bar says "No win possible · undo N pairs" in amber in place of the free pairs, and the tiles-left count steps aside meanwhile; the phone's notice and the board's
+    note stay as they were. The bar keeps to one line, under 1000 px, so it still fits a turned board's side (E-191).
+  - *Undo played back:* the rules stay one `undo {steps}` intent; its event now also names the pairs put back, the
+    last taken first (`pairs`). The board holds those tiles back and shows them one pair at a time, 0.5 s apart: both
+    tiles glide down from where the pair flew off (the reverse of E-170's flight) into their places, each pair with the
+    undo sound (`cue`, through `playSound`, so the table's sound setting applies). A single Undo gets the same. Reduced
+    motion: all back at once with one sound. `whenIdle` waits for the playback; a pair taken, a reset or a new deal
+    meanwhile shows the rest at once.
+  - *Highlight free tiles:* a free tile is a little brighter in a thin warm rim with a dark hairline and a soft glow,
+    which reads on the pale backgrounds (Bamboo mat, Ink mountains) and the dark ones alike; with the highlight on, the
+    tiles that are not free step further back (brightness .7, was .86). E-191's dimming only reached the Clear design's
+    drawn tiles, not the picture designs (Ivory, Jade, Lacquer), where the highlight was a 6 % brightening alone; it
+    now covers all four. With the highlight off, the board looks as before.
+  Tests: `tests/mahjong-solo.test.ts` (an undo's event names the pairs, the last first, and they are back). The browser
+  check (`scripts/e2e/mahjong.py`) takes pairs off the way until three are to be undone and reads the bar's "No win
+  possible · undo 3 pairs" (centred, under 1000 px), sees the phone's Undo of three pairs come back on the board as
+  three pairs about 0.5 s apart, and checks the highlight's rim and the dimmed tiles, with close-ups before and after
+  on four backgrounds, each with another tile design. New version of Mahjong.

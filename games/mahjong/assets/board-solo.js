@@ -20,6 +20,9 @@ export function soloBoard(box, ctx, looks) {
   const layer = box.querySelector(".mjs-tiles");
   const note = box.querySelector(".mjs-note");
   let view = null, info = null, key = "", els = [], selected = null, received = 0, idleAt = 0, gone = false;
+  // Undo played back (E-197): tiles the rules have put back that the board still holds back, shown one pair at a time.
+  const held = new Set();
+  let backQueue = [], backTimer = 0;
 
   const sound = (name) => cue(info, name);
   // The background music the phone chose (E-189).
@@ -70,14 +73,17 @@ export function soloBoard(box, ctx, looks) {
       if (!el) return;
       const here = t !== null;
       if (here && el.dataset.t !== String(t)) (el.innerHTML = tileSvg(t, 60, 80)), (el.dataset.t = String(t));
-      el.classList.toggle("gone", !here);
-      el.classList.toggle("free", here && free.has(i) && mine());
-      el.classList.toggle("lit", here && free.has(i) && showFree && mine());
+      const shown = here && !held.has(i);
+      el.classList.toggle("gone", !shown);
+      el.classList.toggle("free", shown && free.has(i) && mine());
+      el.classList.toggle("lit", shown && free.has(i) && showFree && mine());
       el.classList.toggle("hint", here && hint.has(i));
       el.classList.toggle("sel", here && selected === i);
       el.classList.toggle("lift", here && lift.has(i));
     });
     if (selected !== null && view.tiles[selected] === null) selected = null;
+    // With Highlight free tiles on, the tiles that are not free step back further (E-197), so the lit ones stand out.
+    layer.classList.toggle("lighting", showFree && mine());
     // Peek (E-188): the tiles take a drag, not the browser's panning.
     layer.classList.toggle("peek", !!view.peekMode && mine());
     status();
@@ -105,7 +111,15 @@ export function soloBoard(box, ctx, looks) {
     st.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
     box.querySelector(".mjs-deal").textContent = `${v.layoutName} · Deal #${v.deal}`;
     box.querySelector(".mjs-left").textContent = `${v.left} of ${v.total} tiles left`;
-    box.querySelector(".mjs-pairs").textContent = v.over ? `${v.moves} pairs taken` : `${v.pairs} ${v.pairs === 1 ? "pair" : "pairs"} free`;
+    // No win possible any more (E-197): the bar says so in place of the free pairs, with the pairs to undo.
+    const noWin = !v.over && v.offWay !== null && v.offWay !== undefined;
+    const pairsEl = box.querySelector(".mjs-pairs");
+    pairsEl.classList.toggle("noway", noWin);
+    // The tiles left make way for it, so the bar still fits along a turned board's side (1080 px).
+    box.querySelector(".mjs-left").hidden = noWin;
+    pairsEl.textContent = v.over ? `${v.moves} pairs taken`
+      : noWin ? `No win possible · undo ${v.offWay} ${v.offWay === 1 ? "pair" : "pairs"}`
+      : `${v.pairs} ${v.pairs === 1 ? "pair" : "pairs"} free`;
     box.querySelector(".mjs-time").textContent = clock();
     const peeks = box.querySelector(".mjs-peeks");
     peeks.hidden = !v.peekMode;
@@ -152,6 +166,57 @@ export function soloBoard(box, ctx, looks) {
     glint.style.top = `${mid.y + layer.style.getPropertyValue("--th").replace("px", "") / 2}px`;
     layer.appendChild(glint);
     glint.animate([{ transform: "translate(-50%,-50%) scale(.2)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 1, offset: 0.75 }, { transform: "translate(-50%,-50%) scale(1.5)", opacity: 0 }], { duration: 640, delay: 300 }).finished.then(() => glint.remove(), () => glint.remove());
+  }
+
+  // ---------- Undo, played back (E-197): one pair at a time, BACK_MS apart, each rising back into place with a sound ----------
+  const BACK_MS = 500;
+  const reduced = () => !!matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  /** One pair back: both tiles shown again, gliding down from where the pair flew off to their places. */
+  function comeBack([a, b]) {
+    held.delete(a);
+    held.delete(b);
+    sound("undo");
+    draw();
+    const ea = els[a], eb = els[b];
+    if (!ea || !eb || reduced()) return;
+    const mid = { x: (ea.offsetLeft + eb.offsetLeft) / 2, y: (ea.offsetTop + eb.offsetTop) / 2 - 40 };
+    for (const el of [ea, eb]) {
+      const dx = mid.x - el.offsetLeft, dy = mid.y - el.offsetTop;
+      el.style.transition = "none"; // the class change must not run its own transition under the animation
+      el.classList.add("mjs-back");
+      el.animate(
+        [
+          { transform: `translate(${dx}px, ${dy - 20}px) scale(.6)`, opacity: 0 },
+          { transform: `translate(${dx * 0.6}px, ${dy * 0.6 - 18}px) scale(1.08)`, opacity: 1, offset: 0.45 },
+          { transform: "translate(0, 0) scale(1)", opacity: 1 },
+        ],
+        { duration: 420, easing: "cubic-bezier(.3,.7,.4,1)" },
+      ).finished.then(() => ((el.style.transition = ""), el.classList.remove("mjs-back")), () => ((el.style.transition = ""), el.classList.remove("mjs-back")));
+    }
+  }
+  function nextBack() {
+    backTimer = 0;
+    const pair = backQueue.shift();
+    if (!pair) return;
+    comeBack(pair);
+    if (backQueue.length) backTimer = setTimeout(nextBack, BACK_MS);
+  }
+  /** The pairs an undo put back, the last taken first: held back now, then shown one after another. */
+  function playBack(pairs) {
+    const ok = pairs.filter((p) => Array.isArray(p) && els[p[0]] && els[p[1]]);
+    if (!ok.length) return void sound("undo");
+    if (reduced()) return void sound("undo"); // reduced motion: all back at once, one sound
+    for (const [a, b] of ok) held.add(a), held.add(b);
+    backQueue.push(...ok);
+    if (!backTimer) nextBack();
+    idleAt = Math.max(idleAt, performance.now() + backQueue.length * BACK_MS + 450);
+  }
+  /** Everything held back shown at once (a new deal, a reset, a pair taken meanwhile). */
+  function endBack() {
+    clearTimeout(backTimer);
+    backTimer = 0;
+    backQueue = [];
+    held.clear();
   }
 
   // ---------- statistics per layout, kept on the table (the game's data, `solo-stats`) ----------
@@ -331,7 +396,9 @@ export function soloBoard(box, ctx, looks) {
         }
         if (e.name === "hint" && e.data?.pair) sound("hint");
         if (e.name === "solved") sound("solved");
-        if (e.name === "undo" || e.name === "reset") sound("undo");
+        if (e.name === "undo") playBack(Array.isArray(e.data?.pairs) ? e.data.pairs : []);
+        if (e.name === "reset") sound("undo");
+        if (e.name === "reset" || e.name === "deal" || e.name === "match") endBack();
         if (e.name === "deal") sound("wash");
         if (e.name === "undo" || e.name === "reset" || e.name === "deal") selected = null;
       }
@@ -352,7 +419,7 @@ export function soloBoard(box, ctx, looks) {
       if (!v) return [];
       const items = [
         {
-          type: "toggle", label: "Highlight free tiles", hint: "Free tiles light up a little. Also on the phone; kept for the next games.",
+          type: "toggle", label: "Highlight free tiles", hint: "Free tiles light up and the others step back. Also on the phone; kept for the next games.",
           value: looks ? looks.current().highlightFree : box.dataset.highlightFree !== "off",
           onChange: (on) => (looks ? looks.choose("highlightFree", !!on, setPrefs) : setPrefs({ highlightFree: !!on })),
         },
@@ -384,6 +451,7 @@ export function soloBoard(box, ctx, looks) {
       music.destroy();
       stopStats?.();
       clearInterval(ticking);
+      endBack();
     },
   };
 }
