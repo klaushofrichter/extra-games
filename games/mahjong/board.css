@@ -58,6 +58,17 @@
 .mjb-stack.pull::before { content: ""; position: absolute; inset: -14px; }
 .mjb-stack.pulling, .mjb-t.pulling { opacity: .35; animation: none; }
 @keyframes mjb-beckon { from { box-shadow: 0 0 0 2px #ffd23f, 0 3px 0 #0c3b26, 0 0 6px rgba(255,210,63,.5); } to { box-shadow: 0 0 0 3px #ffe58a, 0 3px 0 #0c3b26, 0 0 20px 4px rgba(255,210,63,.95); } }
+/* The deal (E-194): the break the dice make, lit while they settle (a glow alone, as the live end's); the dice rolling
+   in the compass; the blocks in flight (the platform's sling layer, above the wall and the seats). */
+.mjb-stack.break { box-shadow: 0 0 0 3px #ffd23f, 0 3px 0 #0c3b26, 0 0 22px 6px rgba(255,210,63,.9); z-index: 2; }
+.mjb-dice.rolling .mjb-die { animation: mjb-roll .3s linear infinite; }
+.mjb-dice.rolling .mjb-die + .mjb-die { animation-duration: .36s; animation-direction: reverse; }
+@keyframes mjb-roll { 0% { transform: rotate(0) translateY(0); } 25% { transform: rotate(90deg) translateY(-3px); } 50% { transform: rotate(180deg) translateY(0); }
+  75% { transform: rotate(270deg) translateY(-2px); } 100% { transform: rotate(360deg) translateY(0); } }
+.mjb-dealfly { position: absolute; left: 50%; top: 50%; display: flex; gap: 1px; transform: translate(-50%, -50%); }
+.mjb-dealfly-stack { border-radius: 3px; box-shadow: 0 3px 0 #0c3b26, 1px 5px 4px rgba(0,0,0,.3); }
+.mjb-dealfly-stack svg, .mjb-dealfly-stack img { width: 100%; height: 100%; display: block; }
+@media (prefers-reduced-motion: reduce) { .mjb-dice.rolling .mjb-die { animation: none; } }
 .mjb-slot { position: absolute; }
 .mjb-t { position: relative; border-radius: 4px; box-shadow: 1px 2px 0 var(--mj-side, #b6a274), 2px 3px 5px rgba(0,0,0,.35); }
 .mjb-t svg, .mjb-t img { width: 100%; height: 100%; }

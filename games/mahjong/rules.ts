@@ -5,7 +5,7 @@
 import { count, defineGame, leastAward, list, mostAward, type GameAward, type GameContext, type StepInfo } from "@game-table/sdk";
 import { decide, type AiOptions } from "./ai/agent.ts";
 import {
-  onArrange, onClaim, onRule, syncSlots, onClaimTimer, onDiscard, onDraw, onHandTimer, onKong, onSelect, onTurnTimer, onWin, publicHk, seatHk, setupHk, deal,
+  onArrange, onClaim, onRule, syncSlots, onClaimTimer, onDealTimer, onDiscard, onDraw, onHandTimer, onKong, onSelect, onTurnTimer, onWin, publicHk, seatHk, setupHk, deal,
   type HkSettings, type HkState, type Length,
 } from "./engine/hk.ts";
 import { LAYOUTS, newDeal, onDeal, onGiveUp, onHint, onPeek, onPeekMode, onRemove, onReset, onStatus, onUndo, publicSolo, type SoloState } from "./engine/solo.ts";
@@ -232,6 +232,8 @@ export default defineGame<State>({
     if (id === "claim") return slotted(onClaimTimer(state, ctx));
     if (id === "turn") return slotted(onTurnTimer(state, ctx));
     if (id === "hand") return slotted(onHandTimer(state, ctx));
+    // The deal's timer (E-194): the board's and the phones' clock for showing the deal; when it ends the AI players go on.
+    if (id === "deal") return onDealTimer(state);
     return { state };
   },
 
@@ -262,10 +264,13 @@ export default defineGame<State>({
   },
 
   ai(view, seat, ctx, options) {
+    // While the deal is shown (E-194) the AI players wait, as the people do; its timer brings them back.
+    if ((view as { dealing?: boolean }).dealing) return null;
     return decide(view as never, seat, () => ctx.random(), (options ?? {}) as AiOptions);
   },
 
   aiFallback(view, seat, ctx) {
+    if ((view as { dealing?: boolean }).dealing) return null;
     return decide(view as never, seat, () => ctx.random(), { level: "easy" });
   },
 

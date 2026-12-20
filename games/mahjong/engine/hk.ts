@@ -141,6 +141,8 @@ export interface HkState {
   results: { winner: number | null; faan: number; selfDrawn: boolean; from: number | null }[];
   /** Last discard on the table (for the board's mark), null after it was claimed or a new turn began. */
   lastDiscard: { seat: number; tile: number } | null;
+  /** The deal is being shown on the board and the phones (E-194): from the deal until its timer; the AI players wait. */
+  dealing?: boolean;
 }
 
 export interface Ctx {
@@ -156,6 +158,9 @@ export type Result = { state: HkState; events: Ev[] } | { reject: string };
 
 export const MIN_WINDOW_MS = 1000;
 export const HAND_PAUSE_MS = 20000;
+/** The deal shown on the board and the phones (E-194): the length of the "deal" timer every deal starts, their shared
+ *  clock (assets/deal-hk.js has the same; tests/mahjong-deal.test.ts keeps the two equal). */
+export const DEAL_MS = 8000;
 /** A safety net for very long games (dealers winning or draws without end): the game ends after this many hands per
  *  wind's round played. A real game hardly reaches it. */
 export const HANDS_PER_WIND_CAP = 16;
@@ -238,12 +243,16 @@ export function deal(s: HkState, events: Ev[], ctx: Ctx) {
     }
   }
   for (const seat of s.order) if (P(s, seat).bonus.length === 8) return win(s, seat, null, null, events, ctx, { selfDrawn: true });
-  startTurn(s, ctx);
+  // The deal is shown on the board and the phones (E-194): its timer is their shared clock, and until it runs out the AI
+  // players wait (`dealing`); the dealer's phone waits for it too, so the dealer's turn time starts after it.
+  s.dealing = true;
+  ctx.setTimer("deal", DEAL_MS);
+  startTurn(s, ctx, DEAL_MS);
 }
 
-function startTurn(s: HkState, ctx: Ctx) {
+function startTurn(s: HkState, ctx: Ctx, extra = 0) {
   ctx.clearTimer("turn");
-  if (s.settings.turnMs > 0) ctx.setTimer("turn", s.settings.turnMs);
+  if (s.settings.turnMs > 0) ctx.setTimer("turn", s.settings.turnMs + extra);
 }
 
 /** Draw for the player whose turn it is, from the live end or (a replacement) the dead end, flowers set aside. */
@@ -383,6 +392,7 @@ export function onDiscard(s0: HkState, seat: number, p: Record<string, unknown> 
 
 function discard(s: HkState, seat: number, tile: number, ctx: Ctx): Ev[] {
   const p = P(s, seat);
+  s.dealing = false; // (the game has moved on: the AI players answer at once, E-194)
   p.hand = p.hand.filter((t) => t !== tile);
   p.discards.push(tile);
   p.selected = null;
@@ -632,6 +642,12 @@ export function onTurnTimer(s0: HkState, ctx: Ctx): Result {
   return { state: s, events };
 }
 
+/** The deal has been shown (E-194): the AI players may play. Nothing else changes. */
+export function onDealTimer(s0: HkState): Result {
+  if (!s0.dealing) return { state: s0, events: [] };
+  return { state: { ...s0, dealing: false }, events: [] };
+}
+
 export function onHandTimer(s0: HkState, ctx: Ctx): Result {
   if (s0.phase !== "handOver") return { state: s0, events: [] };
   const s = structuredClone(s0);
@@ -845,6 +861,8 @@ export function publicHk(s: HkState) {
     players: Object.fromEntries(s.order.map((x) => [x, publicPlayer(s, x)])),
     window: s.window ? { kind: s.window.kind, tile: s.window.tile, from: s.window.from } : null,
     lastDiscard: s.lastDiscard,
+    /** The deal is being shown (E-194). */
+    dealing: !!s.dealing,
     last: s.phase === "handOver" || s.phase === "over" ? s.last : null,
     length: s.settings.length,
     limit: s.settings.limit,
