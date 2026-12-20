@@ -19,8 +19,10 @@ Four players (Hong Kong rules, One hand), phase 2 (E-170):
     on the table (every design and background shot, solo and four players);
   - E-177–E-179: the hand on each phone fits the screen (four to a row on the tall one), and Klaus rearranges it while
     the others play; a pull from the wall changes nothing else on the board; the worst case of a hand drawn on the
-    board in all four facings meets nothing; the time to claim set in the gear; the plates and the Lobby button in
-    the plaque; the claim panel's Decline.
+    board in all four facings meets nothing; the time to claim set in the gear; the plates in the plaque; the claim
+    panel's Decline.
+  - E-187: the Lobby button in the style of the background shown, a look of its own on each (Random's drawn one too),
+    its ornament loaded; a close-up of it on every background.
   - E-185: the solo status on the board hidden at first, shown and hidden again by a tap on the phone's status box.
   - E-182–E-184: the settings in order (Solo's layout first, the time to claim listing 3, 5, 8, 12, 20 with 5 chosen,
     Hard the AI players' level); the background Random by default, showing the one the game drew; Claim on the
@@ -598,13 +600,39 @@ def worst_case(board, T):
 
 
 def themed_buttons(board):
-    """The seat plates and the Lobby button in the board's plaque (E-179)."""
-    for sel in (".mj-root .kit-plate", "#lobby-button"):
-        src = board.locator(sel).first.evaluate("(e) => getComputedStyle(e).borderImageSource")
-        assert "plaque.webp" in src, f"{sel}: {src}"
-    url = board.evaluate("() => getComputedStyle(document.body).getPropertyValue('--mj-plaque')")
+    """The seat plates in the board's plaque (E-179); the Lobby button in the background's style (E-187)."""
+    src = board.locator(".mj-root .kit-plate").first.evaluate("(e) => getComputedStyle(e).borderImageSource")
+    assert "plaque.webp" in src, f"the plates: {src}"
+    url = board.locator(".mj-root").evaluate("(e) => getComputedStyle(e).getPropertyValue('--mj-plaque')")
     path = re.search(r'url\("?([^")]+)', url).group(1)
     assert board.evaluate("(u) => fetch(u).then((r) => r.ok)", path), f"the plaque picture {url}"
+    assert "plaque.webp" not in board.locator("#lobby-button").evaluate("(e) => getComputedStyle(e).borderImageSource")
+    lobby_look(board)
+
+
+LOBBY_ORNAMENT = {"lantern": "plum.webp", "bamboo": "bamboo.webp", "lacquer": "cloud.webp", "ink": "ink.webp"}
+
+
+def lobby_look(board, shot=None):
+    """The Lobby button's look on the background shown (E-187): its colours, border and ornament (fetched), and a
+    close-up of it on the board. Returns the look, to compare between backgrounds."""
+    bg = board.locator(".mj-root").get_attribute("data-background")
+    btn = board.locator("#lobby-button")
+    btn.wait_for(state="visible")
+    look = btn.evaluate("""(e) => { const s = getComputedStyle(e);
+      return { image: s.backgroundImage, color: s.backgroundColor, fg: s.color, border: s.borderTopColor + ' ' + s.borderTopWidth, radius: s.borderTopLeftRadius }; }""")
+    orn = LOBBY_ORNAMENT.get(bg)
+    if orn:
+        assert f"lobby/{orn}" in look["image"], f"{bg}: the Lobby button's ornament {look['image']}"
+        u = re.search(r'url\("?([^")]+)', look["image"]).group(1)
+        assert board.evaluate("(u) => fetch(u).then((r) => r.ok)", u), f"{bg}: the ornament {u}"
+    else:
+        assert "lobby/" not in look["image"], f"{bg}: {look['image']}"
+    if shot:
+        r = btn.bounding_box()
+        x, y = max(r["x"] - 50, 0), max(r["y"] - 36, 0)
+        board.screenshot(path=os.path.join(OUT, f"{shot}.png"), clip={"x": x, "y": y, "width": r["width"] + 100, "height": r["height"] + 72})
+    return json.dumps(look, sort_keys=True)
 
 
 def claim_time(board, T):
@@ -668,13 +696,19 @@ def looks(board, T, phones, prefix, designs=DESIGNS, backgrounds=BACKGROUNDS, ph
     drawn = board.locator(".mj-root").get_attribute("data-background")
     assert board.locator(".mj-root").get_attribute("data-background-choice") == "random"
     assert drawn in PICTURES, drawn
+    lobby = {}
     for b in backgrounds:
         gear_pick(board, "Background", BG_NAMES[b])
         wait(lambda: board.locator(f".mj-root[data-background={b}]").count() == 1, 5, f"the {b} background")
         time.sleep(0.6)
         T.shot(board, f"{prefix}-background-{b}")
+        lobby[b] = lobby_look(board, f"{prefix}-lobby-{b}")
+    # The Lobby button follows the background (E-187): a look of its own on each.
+    assert len(set(lobby.values())) == len(backgrounds), f"the Lobby button looks the same on two backgrounds: {lobby}"
     gear_pick(board, "Background", "Random")
     wait(lambda: board.locator(f".mj-root[data-background-choice=random][data-background={drawn}]").count() == 1, 5, "Random's background again")
+    time.sleep(0.3)
+    assert lobby_look(board) == lobby[drawn], "the Lobby button doesn't follow Random's background"
     gear_pick(board, "Background", BG_NAMES["lantern"])
     board.reload()
     board.wait_for_selector(".mj-root[data-background=lantern]", timeout=15000)

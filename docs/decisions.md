@@ -51,6 +51,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-171 | E-182 | Mahjong: the background's default is Random (one of the five pictures, drawn for every game), no longer Jade felt |
 | E-178 | E-183 | Mahjong: the phone's claim panel starts with Claim (with the tile) and Decline; the claims themselves show after Claim |
 | E-166 | E-185 | Mahjong solo: the status at the board's north side is hidden unless the player shows it from the phone |
+| E-179 | E-187 | Mahjong: the platform's Lobby, Show result and Awards buttons follow the background shown, a style for each, no longer the rosewood plaque on every background (the seat plates keep it) |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -4224,3 +4225,34 @@ Records are history: an older record is not edited when a newer one changes it. 
   `deck.js`, `deck.css`, `how-to-play.md`. Checks: `tests/mahjong-solo.test.ts` (`offWay` equals the hint's count on
   every lost way), `scripts/e2e/mahjong.py` (pairs taken off the way until the notice shows; its button goes back and
   a hint works again).
+- **E-187 · 2026-12-20 · Klaus** — **Mahjong: the Lobby button in the style of the background.** Klaus: "can we make
+  the Lobby button change design when the background changes? If so, I would like to change to look of the Lobby button
+  to match the background, so that it fits to the theme in color and decoration style. You can use higgsfield for
+  designs. The button should be noticable, but less prominent to keep the screen distraction free."
+  *Implementation (Claude):* E-179 gave the platform's Lobby, Show result and Awards and Results buttons the rosewood
+  plaque on every background. Now each background has its own style, quieter than the plaque (44 px high instead of
+  50, a thinner edge, a softer shadow, no gold-on-wood picture) but in the background's colours, so it is still found:
+  - *Jade felt:* a little rosewood frame with a thin gold inlay round dark green felt, cream letters (the defaults).
+  - *Lantern night:* navy silk, a red lantern-silk edge with a faint red glow, a plum sprig in its corner.
+  - *Bamboo mat:* a pale woven straw tag (a CSS weave), a thin cane edge, a bamboo leaf before the label, dark green
+    letters.
+  - *Red lacquer:* deep red lacquer in a thin double gold rule, a gold cloud scroll before the label, gold letters.
+  - *Ink mountains:* no panel, a grey ink-wash brush stroke on the paper, black ink letters.
+  - *Plain:* a quiet frosted-glass pill on the green, no ornament.
+
+  *Ornaments:* four pictures made with Higgsfield (Nano Banana 3, one each: a plum sprig, a bamboo leaf sprig, a gold
+  cloud scroll, an ink brush stroke, each on white; no text, seal or watermark), cut from the white into transparency
+  and checked on light, navy and red grounds: `assets/lobby/` (plum 8 KB, bamboo 4 KB, cloud 6 KB, ink 11 KB), sources
+  `art/mahjong/board/lobby-*.webp`. The weave, frames and rules are CSS.
+
+  *Following the background:* the board's root already carries the background shown (`data-background`: the chosen
+  one, or Random's drawn one), set by `watchLooks` at once when the gear, a phone or a new game changes it, solo and
+  four players. The styles are `board.css` rules on it, so no script is needed; `--mj-plaque` is no longer set on
+  `body` (the seat plates read it from the root). `assets/looks.js`' backgrounds name their button style (`button`).
+  *Override:* still the platform override of E-179, touching no other game (every rule scoped
+  `body:has(.mj-root[data-mahjong])`, only the looks; the place, label, focus outline and what a tap does stay the
+  platform's), now recorded in the new `docs/platform-overrides.md`. A generic way (a game's theme for the platform's
+  buttons) would belong to games-service. Tests: `tests/mahjong-lobby.test.ts` (every background a style of its own,
+  ornaments present and small, the override scoped to Mahjong's board); the browser check reads the Lobby button's look
+  on every background (each different, its ornament loaded, Random's the drawn one's) and shoots a close-up of each.
+  New version of Mahjong.
