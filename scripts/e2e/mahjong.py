@@ -21,6 +21,10 @@ Four players (Hong Kong rules, One hand), phase 2 (E-170):
     the others play; a pull from the wall changes nothing else on the board; the worst case of a hand drawn on the
     board in all four facings meets nothing; the time to claim set in the gear; the plates and the Lobby button in
     the plaque; the claim panel's Decline.
+  - E-185: the solo status on the board hidden at first, shown and hidden again by a tap on the phone's status box.
+  - E-182–E-184: the settings in order (Solo's layout first, the time to claim listing 3, 5, 8, 12, 20 with 5 chosen,
+    Hard the AI players' level); the background Random by default, showing the one the game drew; Claim on the
+    phone, with the tile, and the claimed set on the phone and the board; the rules' part on a seat's tiles.
 Everywhere: no browser console error or uncaught exception; the phone layout rules of games-service (D-065); the
 rules sheet with its picture.
 
@@ -33,7 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 from playwright.sync_api import sync_playwright  # noqa: E402
-from common import errors, start_table, watch, wait  # noqa: E402
+from common import errors, pick_game, start_table, watch, wait  # noqa: E402
 from game_check import TableCheck, layout_check, sling  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
@@ -49,8 +53,8 @@ def table(port):
     return proc, TableCheck(f"http://127.0.0.1:{port}", KEY, OUT, "mahjong", layout_check(cards=".card"))
 
 
-def open_board(browser, T):
-    board = browser.new_page(viewport={"width": 1920, "height": 1080})
+def open_board(browser, T, scale=1):
+    board = browser.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=scale)
     watch(board, "board")
     board.goto(T.base + "/board/")
     board.wait_for_selector("button.tile")
@@ -80,10 +84,43 @@ def rules_sheet(T, d):
         wait(lambda: img.evaluate("i => i.complete && i.naturalWidth > 0"), 10, f"rules picture {i + 1}")
         if i == 0:
             T.shot(d, "rules-tiles")
+    # What lies at a seat on the board (E-184): left, right and above the plate.
+    seat = d.locator(".rules-modal .md :is(h2, h3, h4, h5)", has_text="At your seat on the board")
+    seat.scroll_into_view_if_needed()
+    d.locator(".rules-modal .rules-body").evaluate("(b, h) => b.scrollTop += h.getBoundingClientRect().top - b.getBoundingClientRect().top - 8", seat.element_handle())
+    time.sleep(0.2)
+    assert "Left of the plate" in d.inner_text(".rules-modal .md")
+    T.shot(d, "rules-seat")
     d.locator(".rules-modal .rules-close").click()
     d.wait_for_selector(".rules-modal", state="detached")
     if d.locator("#tab-game").count():
         d.locator("#tab-game").click()
+
+
+def settings_order(board, T):
+    """The game's settings (E-182): Solo's layout first, then the four-player game's, the deal number last; the time to
+    claim lists 3 first with 5 chosen; Hard the AI players' level. In the dialog choosing the game and the gear."""
+    pick_game(board, "mahjong")
+    dlg = board.locator(".dialog.form")
+    dlg.wait_for()
+    labels = [x.strip() for x in dlg.locator(".fields label > span:first-child").all_inner_texts()]
+    assert labels[0] == "Solo: layout" and labels[1] == "Rules" and labels[-2].startswith("Deal number"), labels
+    T.shot(board, "settings-dialog")
+    board.locator(".dialog [data-x=yes]").click()
+    time.sleep(0.4)
+    board.click("#settings-button")
+    group = board.locator(".overlay.settings .game-rules")
+    group.wait_for()
+    rows = [x.strip() for x in group.locator(".row > span:first-child").all_inner_texts()]
+    assert rows[0].startswith("Solo: layout") and rows[1].startswith("Rules"), rows
+    sel = group.locator(".row", has_text="Time to claim").locator("select")
+    assert sel.locator("option").all_inner_texts() == ["3 seconds", "5 seconds", "8 seconds", "12 seconds", "20 seconds"], sel.locator("option").all_inner_texts()
+    assert sel.evaluate("s => s.value") == "5"
+    group.scroll_into_view_if_needed()
+    T.shot(board, "settings-gear")
+    board.click(".overlay.settings [data-close-overlay]")
+    level = next(o for o in MANIFEST["ai"]["options"] if o["key"] == "level")
+    assert level["default"] == "hard"
 
 
 def left(board):
@@ -93,14 +130,33 @@ def left(board):
 def solo(browser):
     proc, T = table(PORT)
     try:
-        board = open_board(browser, T)
+        board = open_board(browser, T, scale=2)
         d = T.phone(browser, "Klaus", 390, 844)
-        T.start_game(board, "mahjong", [d], {"layout": "pagoda", "seed": 4321})
+        settings_order(board, T)
+        T.a("POST", "/game/settings", {"settings": {"layout": "pagoda", "seed": 4321}})
+        d.click("#ready")
+        time.sleep(0.4)
+        T.a("POST", "/game/start")
         board.wait_for_selector(".mjs-tile")
         d.wait_for_selector(".mjd-solo")
         time.sleep(0.6)
         assert board.locator(".mjs-tile").count() == 72, board.locator(".mjs-tile").count()
-        assert "Deal #4321" in board.inner_text(".mjs-status"), board.inner_text(".mjs-status")
+        assert "Deal #4321" in board.text_content(".mjs-status"), board.text_content(".mjs-status")
+        # The status on the board (E-185): hidden at first; a tap on the phone's status box shows it, a reload of the
+        # board keeps it, another tap hides it.
+        assert board.locator(".mjs-status").is_hidden(), "the status shows at the start"
+        T.shot(board, "solo-board-status-off")
+        d.locator("[data-status-toggle]").click()
+        board.wait_for_selector(".mjs-status", state="visible", timeout=5000)
+        d.wait_for_selector("[data-status-toggle].on", timeout=5000)
+        time.sleep(0.3)
+        T.shot(board, "solo-board-status-on")
+        T.shot(d, "solo-phone-status-on")
+        board.reload()
+        board.wait_for_selector(".mjs-status", state="visible", timeout=15000)
+        d.locator("[data-status-toggle]").click()
+        board.wait_for_selector(".mjs-status", state="hidden", timeout=5000)
+        d.wait_for_selector("[data-status-toggle]:not(.on)", timeout=5000)
         T.shot(board, "solo-board-start")
         T.check(d, "solo phone")
         T.shot(d, "solo-phone")
@@ -134,7 +190,7 @@ def solo(browser):
         d.locator(".mjd-ask-extra select").select_option("turtle")
         T.shot(d, "solo-phone-new-deal")
         d.locator(".mjd-ask:not([hidden]) .mjd-yes").click()
-        wait(lambda: board.locator(".mjs-tile").count() == 144 and "Deal #777" in board.inner_text(".mjs-status"), 8, "deal #777 on the turtle")
+        wait(lambda: board.locator(".mjs-tile").count() == 144 and "Deal #777" in board.text_content(".mjs-status"), 8, "deal #777 on the turtle")
         time.sleep(0.5)
         T.shot(board, "solo-board-turtle")
         looks(board, T, [d], "solo", phone_tiles=False)
@@ -144,7 +200,7 @@ def solo(browser):
             d.locator(".mjd-ask-extra input").fill(str(n))
             d.locator(".mjd-ask-extra select").select_option(layout)
             d.locator(".mjd-ask:not([hidden]) .mjd-yes").click()
-            wait(lambda: board.locator(".mjs-tile").count() == count and f"Deal #{n}" in board.inner_text(".mjs-status"), 8, f"deal #{n} on the {layout}")
+            wait(lambda: board.locator(".mjs-tile").count() == count and f"Deal #{n}" in board.text_content(".mjs-status"), 8, f"deal #{n} on the {layout}")
             time.sleep(0.5)
             T.shot(board, f"solo-board-{layout}")
         confirm(d, "hint")
@@ -281,27 +337,58 @@ def take_turn(board, d, seen):
         if d.locator(".mjd-claim-buttons button.on").count():
             return False
         assert hand_box(d) == HAND_AT[d.label], f"{d.label}: the hand moved with the claim panel: {hand_box(d)} vs {HAND_AT[d.label]}"
-        if not seen["claimShot"]:
-            T4.shot(d, f"phone-claim-{d.label}")
-            seen["claimShot"] = True
-        win = d.locator('.mjd-claim-buttons [data-claim="win"]')
-        others = d.locator('.mjd-claim-buttons [data-claim="pung"], .mjd-claim-buttons [data-claim="chow"]')
-        if klaus and not win.count() and others.count() and not seen["claimPulled"] and board.locator(".mjb-t.open.pull").count():
-            drag_on_board(board, board.locator(".mjb-t.open.pull").first, plate(board, "Klaus"), shot="board-pull-claim")
-            seen["claimPulled"] = True
-            wait(lambda: d.locator(".mjd-claim-buttons button.on, .mjd-claim.pulled").count() > 0 or not d.locator(".mjd-claim").count(), 5, "the pulled claim on the phone")
-            if d.locator(".mjd-claim.pulled").count():
-                T4.shot(d, "phone-claim-pulled")
-                others.first.click()
-            seen["claimed"] += 1
-            return True
-        for sel in ['[data-claim="win"]', '[data-claim="pung"]', '[data-claim="chow"]']:
-            if d.locator(f".mjd-claim-buttons {sel}").count():
-                d.locator(f".mjd-claim-buttons {sel}").first.click()
+        go = d.locator(".mjd-claim-buttons [data-claim-go]")
+        if go.count():
+            # Claim (E-183): the tile on the button is the discard; one claim is made at once, several open the choices.
+            tid = go.locator("[data-claim-tile]").get_attribute("data-claim-tile")
+            assert tid is not None
+            assert d.inner_text(".mjd-claim-buttons [data-pass]").strip() == "Decline"
+            if not seen["claimShot"]:
+                T4.shot(d, f"phone-claim-{d.label}")
+                seen["claimShot"] = True
+            caption = go.inner_text()
+            # Claim on the phone until a claimed set is laid down; then Klaus pulls one on the board, and the rest are
+            # declined.
+            if klaus and seen["claimSet"] and not seen["claimPulled"] and "Mahjong" not in caption and board.locator(".mjb-t.open.pull").count():
+                drag_on_board(board, board.locator(".mjb-t.open.pull").first, plate(board, "Klaus"), shot="board-pull-claim")
+                seen["claimPulled"] = True
+                wait(lambda: d.locator(".mjd-claim-buttons button.on, .mjd-claim.pulled").count() > 0 or not d.locator(".mjd-claim").count(), 5, "the pulled claim on the phone")
+                if d.locator(".mjd-claim.pulled").count():
+                    T4.shot(d, "phone-claim-pulled")
+                    d.locator('.mjd-claim-buttons [data-claim]').first.click()
                 seen["claimed"] += 1
-                if not klaus:
-                    seen["gap"] = None  # (a set laid down leaves places of its own)
                 return True
+            if seen["claimSet"] and "Mahjong" not in caption:
+                go = None
+        if go is not None and go.count():
+            sets = d.locator(".mjd-open .mjd-meld").count()
+            go.click()
+            seen["phoneClaims"] += 1
+            wait(lambda: d.locator(".mjd-claim-buttons button.on, .mjd-claim.pulled").count() > 0 or not d.locator(".mjd-claim").count(), 5, "Claim answered or its choices open")
+            if d.locator(".mjd-claim.pulled").count():
+                if not seen.get("choicesShot"):
+                    T4.shot(d, f"phone-claim-choices-{d.label}")
+                    seen["choicesShot"] = True
+                for sel in ['[data-claim="win"]', '[data-claim="kong"]', '[data-claim="pung"]', '[data-claim="chow"]']:
+                    if d.locator(f".mjd-claim-buttons {sel}").count():
+                        d.locator(f".mjd-claim-buttons {sel}").first.click()
+                        break
+            seen["claimed"] += 1
+            if not klaus:
+                seen["gap"] = None  # (a set laid down leaves places of its own)
+            # The window closes; a claim that won lays its set down: on the phone and at the seat on the board.
+            wait(lambda: not d.locator(".mjd-claim").count(), 25, "the claim window closed")
+            time.sleep(0.6)
+            if d.locator(".mjd-open .mjd-meld").count() > sets:
+                assert board.locator(f'.mjb-seat .mjb-t.claimed').count() > 0, "the claimed set on the board"
+                seen["claimSet"] = True
+                if not seen.get("claimSetShot"):
+                    T4.shot(d, f"phone-claimed-set-{d.label}")
+                    T4.shot(board, "board-claimed-set")
+                    seen["claimSetShot"] = True
+            elif d.locator('.mjd-result').count():
+                seen["claimSet"] = seen["claimSet"] or "win"
+            return True
         assert d.inner_text(".mjd-claim-buttons [data-pass]").strip() == "Decline"
         hand_fits(d)
         d.locator(".mjd-claim-buttons [data-pass]").click()
@@ -501,6 +588,7 @@ def hand_fits(d):
 
 DESIGNS = ["ivory", "jade", "lacquer", "clear"]
 BACKGROUNDS = ["jade", "lantern", "bamboo", "lacquer", "ink", "plain"]
+PICTURES = BACKGROUNDS[:5]  # what Random draws from (E-182)
 NAMES = {"ivory": "Ivory", "jade": "Jade", "lacquer": "Lacquer", "clear": "Clear"}
 BG_NAMES = {"jade": "Jade felt", "lantern": "Lantern night", "bamboo": "Bamboo mat", "lacquer": "Red lacquer", "ink": "Ink mountains", "plain": "Plain"}
 
@@ -535,11 +623,17 @@ def looks(board, T, phones, prefix, designs=DESIGNS, backgrounds=BACKGROUNDS, ph
         for ph in phones:
             T.shot(ph, f"{prefix}-phone-design-{d}")
     gear_pick(board, "Tiles", NAMES["ivory"])
+    # Random (E-182), the default: the background the game drew, the same after choosing another and Random again.
+    drawn = board.locator(".mj-root").get_attribute("data-background")
+    assert board.locator(".mj-root").get_attribute("data-background-choice") == "random"
+    assert drawn in PICTURES, drawn
     for b in backgrounds:
         gear_pick(board, "Background", BG_NAMES[b])
         wait(lambda: board.locator(f".mj-root[data-background={b}]").count() == 1, 5, f"the {b} background")
         time.sleep(0.6)
         T.shot(board, f"{prefix}-background-{b}")
+    gear_pick(board, "Background", "Random")
+    wait(lambda: board.locator(f".mj-root[data-background-choice=random][data-background={drawn}]").count() == 1, 5, "Random's background again")
     gear_pick(board, "Background", BG_NAMES["lantern"])
     board.reload()
     board.wait_for_selector(".mj-root[data-background=lantern]", timeout=15000)
@@ -583,7 +677,7 @@ def four(browser):
         looks(board, T, decks, "board")
         themed_buttons(board)  # still, after the worst case's board came and went
         seen = {"claimShot": False, "pickShot": False, "slingShot": False, "claimPulled": False, "pulledDraws": 0, "reordered": False, "reorderedOff": False, "slung": 0,
-                "claimed": 0, "passed": 0, "drew": 0, "discarded": 0, "won": False, "panel": False}
+                "claimed": 0, "passed": 0, "drew": 0, "discarded": 0, "won": False, "panel": False, "phoneClaims": 0, "claimSet": False}
         end = time.time() + 600
         while time.time() < end:
             st = T.a("GET", "/state")
@@ -621,6 +715,8 @@ def four(browser):
         assert seen["reorderedOff"], "the hand was never rearranged while the others played"
         assert seen.get("gapMade"), "no discard left its place empty"
         assert seen["panel"], "no result panel on the board"
+        assert seen["phoneClaims"] > 0, f"Claim was never pressed on a phone: {seen}"
+        assert seen["claimSet"], f"no claim pressed on a phone laid its set down: {seen}"
         board.close()
         for d in decks:
             d.context.close()

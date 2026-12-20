@@ -21,8 +21,9 @@ type Intent = { name: string; payload?: Record<string, unknown> };
 export function decide(view: (HkSeatView & { mode: "hk" }) | (SoloView & { mode: "solo" }), seat: number, random: () => number, options: AiOptions): Intent | null {
   if (!view) return null;
   if (view.mode === "solo") return solo(view as SoloView);
-  if (options.level === "hard") return hard(view as HkSeatView);
-  return hk(view as HkSeatView, random, options.level === "easy" ? "easy" : "normal");
+  // Hard is the default level (E-182): a missing or unknown level plays Hard, as the manifest's default does.
+  if (options.level === "easy" || options.level === "normal") return hk(view as HkSeatView, random, options.level);
+  return hard(view as HkSeatView);
 }
 
 // ---------------------------------------------------------------- solo

@@ -316,6 +316,10 @@ export interface Done {
 export interface SoloState {
   mode: "solo";
   v: number;
+  /** The background drawn for this game (E-182), shown when the table's choice is Random; a new deal keeps it. */
+  background?: string;
+  /** The status at the board's north side is shown (E-185): off unless the player taps it on with the phone. */
+  status?: boolean;
   seat: number;
   name: string;
   layout: string;
@@ -347,6 +351,8 @@ export function newDeal(base: Pick<SoloState, "seat" | "name"> & Partial<SoloSta
     tiles: d.tiles, on: d.tiles.map(() => true), solution: d.solution, plan: d.solution, history: [], hint: null, noWay: null,
     moves: 0, hints: base.hints ?? 0, undos: base.undos ?? 0, resets: base.resets ?? 0, deals: (base.deals ?? 0) + (base.v ? 1 : 0), attempts: d.attempts,
     firstAt: null, lastAt: 0, over: null,
+    ...(base.background ? { background: base.background } : {}),
+    ...(base.status ? { status: true } : {}),
   };
 }
 
@@ -455,6 +461,20 @@ export function onDeal(s0: SoloState, p: Record<string, unknown> | undefined): R
   return { state: s, events: [{ name: "deal", data: { n, layout } }] };
 }
 
+/**
+ * The status on the board on or off (E-185, Klaus: "toggle the status display on the north side on/off by tapping the
+ * status box on the phone. Default should be 'off'"): `{ on }`, or no payload to turn it over. Any time, also after
+ * the deal ends; not a move (a quiet intent), and the step number stays.
+ */
+export function onStatus(s0: SoloState, p: Record<string, unknown> | undefined): R {
+  if (p?.on !== undefined && typeof p.on !== "boolean") return { reject: "The status is on or off" };
+  const on = typeof p?.on === "boolean" ? p.on : !s0.status;
+  const s = structuredClone(s0);
+  if (on) s.status = true;
+  else delete s.status;
+  return { state: s, events: [] };
+}
+
 export function publicSolo(s: SoloState) {
   const g = geometry(s.layout);
   const free: number[] = [];
@@ -484,6 +504,8 @@ export function publicSolo(s: SoloState) {
     firstAt: s.firstAt,
     lastAt: s.lastAt,
     over: s.over,
+    /** The status shown on the board (E-185). */
+    showStatus: !!s.status,
   };
 }
 export type SoloView = ReturnType<typeof publicSolo>;
