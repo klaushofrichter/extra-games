@@ -1,7 +1,7 @@
 {
   "id": "mahjong",
   "name": "Mahjong",
-  "version": "2026.12.20.10",
+  "version": "2026.12.20.11",
   "sdk": "^0.1",
   "description": "Two games with one set of tiles. Alone: Mahjong solitaire on the board, matching free pairs until the layout is cleared; every deal can be solved. Four players: the classic Hong Kong game, your tiles on your phone, claims in a fair window after every discard, AI players welcome.",
   "players": [1, 4],
@@ -120,6 +120,7 @@
   },
   "simulation": { "supported": true, "headless": true },
   "viewer": { "columns": [] },
+  "lobby": "featured",
   "lobbyButton": "top-right",
   "boardIntents": ["remove", "undo", "reset", "hint", "giveUp", "deal", "draw", "claim", "rule", "peek"],
   "quietIntents": ["arrange", "select", "status", "peekMode", "peek", "music", "rule"],

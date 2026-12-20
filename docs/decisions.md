@@ -4563,3 +4563,9 @@ Records are history: an older record is not edited when a newer one changes it. 
   possible · undo 3 pairs" (centred, under 1000 px), sees the phone's Undo of three pairs come back on the board as
   three pairs about 0.5 s apart, and checks the highlight's rim and the dimmed tiles, with close-ups before and after
   on four backgrounds, each with another tile design. New version of Mahjong.
+- **E-196 · 2026-12-20 · Klaus** — **Mahjong is a featured game.** Klaus: "We are getting ready for Mahjong: It
+  should become 'featured' games". The manifest says `"lobby": "featured"` (games-service D-425), so every lobby lists
+  Mahjong first, in the brass frame with *Featured* above its name, beside Copper Pipes and Nebula Express, which the
+  platform's own list features. *Why:* Mahjong launches on the website and in the news; people should find it first.
+  Tables on a games-service release before D-425 ignore the field and list it among the standard games. Changes:
+  `games/mahjong/manifest.json`. New version of Mahjong.

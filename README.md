@@ -64,7 +64,7 @@ Games here:
   lanes stay with their owner and others pay a toll to fly them. Three maps, space events, ship modules, AI players with
   five characters at three levels and a simulation tool to compare and tune them (`npm run sim:nebula`,
   `npm run sim:nebula-characters`; results in `docs/nebula-express-ai.md`). Design: `docs/nebula-express-design.md`.
-- **Mahjong** (1 or 4 players, E-163–E-166; on every table since E-190): one game, two modes by the number of players. Alone, Mahjong solitaire played on the board (four
+- **Mahjong** (1 or 4 players, E-163–E-166; on every table since E-190, featured in the lobby since E-196): one game, two modes by the number of players. Alone, Mahjong solitaire played on the board (four
   layouts, every deal can be cleared: deals are built backwards and a test replays thousands of them; Hint, unlimited
   Undo, Reset and New deal on the phone). Four players, the Hong Kong game with flowers and seasons: hidden tiles on
   the phones, a claim window after every discard where AI players' speed never counts, kongs and robbing a kong, the
