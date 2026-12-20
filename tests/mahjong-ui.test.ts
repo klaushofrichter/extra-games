@@ -155,3 +155,32 @@ describe("the art (E-171)", () => {
     expect(total).toBeLessThan(3 * 1024 * 1024);
   });
 });
+
+describe("the solo board's stacking (E-176)", () => {
+  // @ts-ignore: a plain browser module of the game
+  const load = () => import("../games/mahjong/assets/stack.js");
+  it("in every layout, a tile lies above each tile of its layer whose side it covers, and above lower layers", async () => {
+    const { stackIndex } = await load();
+    const e = 0.1; // the side: a sliver below and to the right of a tile's face, in half tiles
+    for (const id of LAYOUT_IDS) {
+      const pos = LAYOUTS[id]!.pos;
+      let checked = 0;
+      for (const a of pos) for (const b of pos) {
+        if (a === b) continue;
+        const za = stackIndex(a[0], a[1], a[2]), zb = stackIndex(b[0], b[1], b[2]);
+        if (b[2] > a[2]) { expect(zb, `${id}: layer ${b[2]} over ${a[2]}`).toBeGreaterThan(za); continue; }
+        if (b[2] !== a[2]) continue;
+        const coversSide = b[0] < a[0] + 2 + e && b[0] + 2 > a[0] + e && b[1] < a[1] + 2 + e && b[1] + 2 > a[1] + e;
+        if (!coversSide) continue;
+        checked++;
+        expect(zb, `${id}: ${b} covers the side of ${a}`).toBeGreaterThan(za);
+      }
+      expect(checked, id).toBeGreaterThan(0);
+    }
+  });
+
+  it("the side walls are one shadow per pixel of thickness, so they join the face at the corners", async () => {
+    const { sideShadows } = await load();
+    expect(sideShadows(3)).toBe("1px 1px 0 var(--mj-side, #b6a274), 2px 2px 0 var(--mj-side, #b6a274), 3px 3px 0 var(--mj-side, #b6a274), 3px 3px 0 1px rgba(0,0,0,.18)");
+  });
+});
