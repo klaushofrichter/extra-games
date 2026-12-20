@@ -4598,3 +4598,25 @@ Records are history: an older record is not edited when a newer one changes it. 
   browser check sees the halo go with an undo, fading, and by itself after about 10 s; two undos sent 150 ms apart come
   back as two pairs about 0.5 s apart; the free tiles' outline is at least 3 px and gold; close-ups before (E-197's rim)
   and after on four backgrounds. New version of Mahjong.
+- **E-199 · 2026-12-20 · Klaus** — **Mahjong solo: a new deal starts its counts from 0.** Klaus: "In Mahjong, when
+  select 'new deal', the stats like peeks and undos should reset."
+  *Implementation (Claude):*
+  - *What starts from 0:* a new deal (the phone's or the gear's *New deal…*) starts the deal's counts, pairs taken,
+    hints, undos, resets and peeks (with the peeked tiles, E-191, as before), and its clock (it stands at 0:00 until
+    the first pair is taken). Until now hints, undos, resets and peeks ran on for the whole game (E-188). The phone's
+    counts line and the board's status (E-185) show the new deal's counts.
+  - *A reset keeps them:* a reset plays the same deal again, so it stays the same deal's count: otherwise a reset would
+    wipe a deal's hints and peeks and open *Purist* to anyone who reset after looking. The reset itself is counted.
+  - *Awards and summary:* they describe the deal that ended, cleared or given up, so with the counts per deal they
+    follow it: *Purist*, *On Your Own* and *No Second Thoughts* look only at that deal's hints, undos, resets and peeks;
+    *Cheater* goes only to a game whose last deal had a peek; *Second Thoughts*, *Fresh Start* and *Good Advice* and the
+    summary's "with N hints, N undos (and N peeks)" count that deal alone. A peek in an earlier deal that the player left
+    for a new one no longer costs or earns anything.
+  - *Kept for the game:* the deals played (`deals`, a new deal adds one) runs on; it is not shown as a deal's count.
+    Peek on or off, the status, the background and the music stay as they were (switches, not counts).
+  Tests: `tests/mahjong-deal-stats.test.ts` (a reset keeps the counts, a new deal starts them and the clock from 0 on
+  the state and both views, the deals played run on; a deal cleared after a new deal earns *Purist* and no *Cheater*;
+  a deal with a peek and a reset earns *Cheater* and *Fresh Start*, no *Purist*; a peek before a new deal given up
+  earns no *Cheater*); `tests/mahjong-peek.test.ts` follows. The browser check (`scripts/e2e/mahjong.py`) uses a hint,
+  an undo and peeks, starts a new deal, and reads 0 hints, 0 undos and 0:00 on the phone's counts line and 0 peeks
+  and 0:00 on the board's status. The rules for players say so. New version of Mahjong.
