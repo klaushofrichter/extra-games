@@ -423,6 +423,13 @@ export function onReset(s0: SoloState, p: Record<string, unknown> | undefined): 
   return { state: s, events: [{ name: "reset" }] };
 }
 
+/** How many pairs to undo to get back to the last position that had a way through. */
+function stepsBack(s: SoloState): number {
+  let k = s.history.length - 1;
+  while (k >= 0 && !s.history[k]!.lost) k--;
+  return k >= 0 ? s.history.length - k : s.history.length;
+}
+
 export function onHint(s0: SoloState, p: Record<string, unknown> | undefined): R {
   if (s0.over) return { reject: "This deal is over" };
   if (stale(s0, p)) return { reject: STALE };
@@ -434,10 +441,8 @@ export function onHint(s0: SoloState, p: Record<string, unknown> | undefined): R
     s.noWay = null;
   } else {
     // No way known from here: back to the last position that had one.
-    let k = s.history.length - 1;
-    while (k >= 0 && !s.history[k]!.lost) k--;
     s.hint = null;
-    s.noWay = k >= 0 ? s.history.length - k : s.history.length;
+    s.noWay = stepsBack(s);
   }
   return { state: s, events: [{ name: "hint", data: { pair: s.hint, undo: s.noWay } }] };
 }
@@ -496,6 +501,8 @@ export function publicSolo(s: SoloState) {
     total: g.n,
     hint: s.hint,
     noWay: s.noWay,
+    /** No way through from here (E-186): how many pairs to undo to get back on one; null while a way is known. */
+    offWay: !s.over && s.on.some(Boolean) && !s.plan ? stepsBack(s) : null,
     moves: s.moves,
     hints: s.hints,
     undos: s.undos,
