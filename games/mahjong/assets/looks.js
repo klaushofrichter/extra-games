@@ -3,20 +3,31 @@
 // so the next game starts with them. The board's gear and the phones choose; every screen hears of a change at once.
 // A table without the game's data (an older platform) keeps them as the board's display choices (`info.prefs`).
 //
-// A design with `images` is a picture per kind in assets/tiles/<id>/ (scripts/mahjong-tiles.py); one without is drawn
+// A design with `images` is a sheet of pictures, assets/tiles/<id>.webp (scripts/mahjong-tiles.py); one without is drawn
 // by tiles.js. A background with `image` is assets/bg/<image>; one without is its `css` alone.
 
 export const DESIGNS = [
-  { id: "clear", name: "Clear", text: "High contrast, large marks: easy to read from far away." },
+  { id: "ivory", name: "Ivory", text: "Polished ivory with inked characters, painted flowers and seasons, a deep green back.", images: true, side: "#cbb58a" },
+  { id: "jade", name: "Jade", text: "Pale jade in gold rims, a carved green back.", images: true, side: "#8db49a" },
+  { id: "lacquer", name: "Lacquer", text: "Warm white faces lined in red, a red lacquer back with gold.", images: true, side: "#9c2a22" },
+  { id: "clear", name: "Clear", text: "High contrast, large marks: easy to read from far away.", side: "#b6a274" },
 ];
 
+/** The table under the tiles (E-171): five made for Mahjong and a plain one (lightest for a slow board). */
 export const BACKGROUNDS = [
-  { id: "plain", name: "Plain jade", text: "A calm green table.", css: "radial-gradient(ellipse at 50% 45%, #2e7a58 0%, #1f5d43 55%, #133d2c 100%)" },
-  { id: "night", name: "Plain night", text: "A dark blue table.", css: "radial-gradient(ellipse at 50% 45%, #27406b 0%, #1a2c4d 55%, #0e1830 100%)" },
+  { id: "jade", name: "Jade felt", text: "Green felt in a carved rosewood frame.", image: "jade.webp", css: "#14563a" },
+  { id: "lantern", name: "Lantern night", text: "Deep blue silk, red lanterns and plum blossom in the corners.", image: "lantern.webp", css: "#16233f" },
+  { id: "bamboo", name: "Bamboo mat", text: "A woven bamboo mat with leaves at the edges.", image: "bamboo.webp", css: "#d8c49a" },
+  { id: "lacquer", name: "Red lacquer", text: "A red lacquer table with a gold dragon border.", image: "lacquer.webp", css: "#6e1310" },
+  { id: "ink", name: "Ink mountains", text: "Pale paper with ink-wash mountains at the sides.", image: "ink.webp", css: "#efe7d4" },
+  { id: "plain", name: "Plain", text: "A calm green table, no picture.", css: "radial-gradient(ellipse at 50% 45%, #2e7a58 0%, #1f5d43 55%, #133d2c 100%)" },
 ];
 
-export const DEFAULT_DESIGN = "clear";
-export const DEFAULT_BACKGROUND = "plain";
+export const DEFAULT_DESIGN = "ivory";
+export const DEFAULT_BACKGROUND = "jade";
+
+/** The colour of a tile's side (its thickness) in a design. */
+export const sideOf = (id) => (DESIGNS.find((d) => d.id === id) ?? DESIGNS[0]).side;
 
 const valid = (list, id) => (list.some((x) => x.id === id) ? id : null);
 
