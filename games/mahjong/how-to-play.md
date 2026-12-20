@@ -27,8 +27,8 @@ the same; any flower matches any flower, any season any season. Clear the whole 
 
 Every deal can be cleared. On your phone:
 
-- **Hint** lights up two tiles that go together on a way that clears the board. If no way is left from where you are,
-  it says how many pairs to undo.
+- **Hint** lights up two tiles that go together on a way that clears the board, for 10 seconds or until your next
+  move. If no way is left from where you are, it says how many pairs to undo.
 - **No way through:** as soon as a pair you take leaves no way to clear the board, your phone says so, with a button
   that undoes just enough pairs to get back to where the deal can still be cleared. The board's status, when shown,
   says *No win possible* with the pairs to undo.
@@ -48,7 +48,7 @@ so does the board's status when it is shown: each tile once per deal, however of
 does earn *Cheater*.
 
 **Your phone's choices.** Under the counts, in one block: **Tiles** (the design), **Background**, **Music** and
-**Volume**, and **Highlight free tiles** (on at first: the tiles you can take light up in a warm rim, and the others step back). The board's gear
+**Volume**, and **Highlight free tiles** (on at first: the tiles you can take stand forward in a gold outline, and the others step back). The board's gear
 has the same, and the two always agree; the table keeps them all for the next games.
 
 **Music** plays quiet background sound on the board while you play: **Forest** (birds, wind and leaves), **Water** (a

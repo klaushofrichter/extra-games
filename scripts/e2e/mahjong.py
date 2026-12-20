@@ -33,6 +33,9 @@ Four players (Hong Kong rules, One hand), phase 2 (E-170):
   - E-197: off the way, the board's status bar says No win possible and the pairs to undo; the phone's Undo of three
     pairs comes back on the board as three separate pairs about 0.5 s apart; Highlight free tiles' rim and the tiles
     that are not free stepping back, with close-ups before and after on four backgrounds and designs.
+  - E-198: the hint's halo goes at the next move (an undo) and by itself after 10 s, fading; two undos sent quickly
+    play back as two pairs about 0.5 s apart (the second waits for the first); Highlight free tiles' 4 px gold outline
+    and the tile a little forward. MJ_SHOTS=<dir> also records the board's 3-pair undo as a webm.
   - E-182–E-184: the settings in order (Solo's layout first, the time to claim listing 3, 5, 8, 12, 20 with 5 chosen,
     Hard the AI players' level); the background Random by default, showing the one the game drew; Claim on the
     phone, with the tile, and the claimed set on the phone and the board; the rules' part on a seat's tiles.
@@ -432,20 +435,26 @@ def music_kept(board, d, T):
     print("music kept:", board.evaluate(MUSIC))
 
 
-# E-197: the free-tile highlight as it was before (E-191), put back for a "before" close-up only.
-OLD_HIGHLIGHT = """.mjs-tiles.lighting .mjs-tile:not(.lit):not(.gone) > svg { filter: brightness(.86) saturate(.85) !important; }
-.mjs-tiles.lighting .mjs-tile:not(.lit):not(.gone) > .mj-tile-img { filter: none !important; }
-.mjs-tile.lit { filter: brightness(1.06) !important; box-shadow: var(--mj-body), calc(var(--dz) + 2px) calc(var(--dz) + 3px) 6px rgba(0,0,0,.45) !important; }"""
+# E-198: the free-tile highlight as it was before (E-197's thin rim), put back for a "before" close-up only.
+OLD_HIGHLIGHT = """.mjs-tile.lit { outline: none !important; transform: none !important; filter: brightness(1.08) !important;
+  box-shadow: 0 0 0 2px rgba(255,238,178,.95), 0 0 0 3px rgba(60,38,8,.5), 0 0 16px 3px rgba(255,210,96,.5),
+    var(--mj-body), calc(var(--dz) + 2px) calc(var(--dz) + 3px) 6px rgba(0,0,0,.45) !important; }"""
 
 
 def highlight(board, d, T):
-    """E-197: Highlight free tiles reads clearly: a free tile in a warm rim, the others further back; close-ups before
-    (E-191's highlight, put back for the shot) and after on four backgrounds, each with another tile design."""
+    """E-197, E-198: Highlight free tiles reads clearly from a few metres: a free tile a little forward in a 4 px gold
+    outline edged dark, with a glow, the others further back; close-ups before (E-197's thin rim, put back for the shot)
+    and after on four backgrounds, each with another tile design."""
     assert board.locator(".mjs-tiles.lighting").count() == 1, "the layer is not marked while the highlight is on"
     time.sleep(0.5)  # (the tiles' filter has a short transition)
     style = board.evaluate("""() => { const lit = document.querySelector('.mjs-tile.lit'); const other = document.querySelector('.mjs-tile:not(.lit):not(.gone) > :is(svg, .mj-tile-img)');
-      return { ring: getComputedStyle(lit).boxShadow, lit: getComputedStyle(lit).filter, other: getComputedStyle(other).filter }; }""")
-    assert "rgba(255, 238, 178" in style["ring"], style
+      const c = getComputedStyle(lit);
+      return { ring: c.boxShadow, lit: c.filter, other: getComputedStyle(other).filter, outline: parseFloat(c.outlineWidth), outlineStyle: c.outlineStyle,
+        outlineColor: c.outlineColor, transform: c.transform }; }""")
+    rgb = [int(x) for x in re.findall(r"\d+", style["outlineColor"])[:3]]
+    assert style["outline"] >= 3 and style["outlineStyle"] == "solid" and rgb[0] > 240 and 170 < rgb[1] < 225 and rgb[2] < 120, style
+    assert "rgba(48, 28, 4" in style["ring"] and "rgba(255, 196, 60" in style["ring"], style
+    assert style["transform"] not in ("none", ""), style
     assert "brightness(1.08)" in style["lit"] and "brightness(0.7)" in style["other"], style
     for bg, design in (("jade", "ivory"), ("bamboo", "jade"), ("lacquer", "lacquer"), ("ink", "clear")):
         d.locator(".mjd-bg-pick").select_option(bg)
@@ -468,15 +477,129 @@ def highlight(board, d, T):
 
 
 # Each tile's return to the board (the class `gone` removed), with the time, for the undo played back (E-197).
-RETURNS = """() => { window.__mjBack = []; const t0 = performance.now();
-  new MutationObserver((list) => { for (const m of list) { const el = m.target;
+RETURNS = """() => { window.__mjBack = []; const t0 = performance.now(); window.__mjBackObs?.disconnect();
+  (window.__mjBackObs = new MutationObserver((list) => { for (const m of list) { const el = m.target;
     if (el.classList.contains('mjs-tile') && m.oldValue?.split(' ').includes('gone') && !el.classList.contains('gone')) window.__mjBack.push([+el.dataset.i, performance.now() - t0]); } })
-  .observe(document.querySelector('.mjs-tiles'), { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true }); }"""
+  ).observe(document.querySelector('.mjs-tiles'), { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true }); }"""
+
+
+def hint_halo(board, d, T):
+    """E-198: the hint's halo goes at the next move (here an undo), fading out, and by itself after 10 s."""
+    confirm(d, "hint")
+    wait(lambda: board.locator(".mjs-tile.hint").count() == 2, 5, "the hint's two tiles")
+    time.sleep(0.4)
+    halo = "() => [...document.querySelectorAll('.mjs-tile')].map((e) => +getComputedStyle(e, '::after').opacity).filter((o) => o > 0.01)"
+    assert board.evaluate(halo) == [1, 1], board.evaluate(halo)
+    T.shot(board, "solo-board-hint-halo")
+    if SHOTS:
+        r = board.locator(".mjs-tiles").bounding_box()
+        board.screenshot(path=os.path.join(SHOTS, "hint-halo.png"), clip={"x": r["x"] - 20, "y": r["y"] - 20, "width": r["width"] + 40, "height": r["height"] + 40})
+    n = left(board)
+    confirm(d, "undo")  # a move: the halo goes at once
+    wait(lambda: board.locator(".mjs-tile.hint").count() == 0, 3, "the halo to go with the undo")
+    assert left(board) == n + 2
+    # It fades (about 1 s) rather than snapping off.
+    board.wait_for_timeout(250)
+    fading = board.evaluate(halo)
+    assert len(fading) == 2 and all(o < 0.95 for o in fading), f"the halo did not fade: {fading}"
+    T.shot(board, "solo-board-hint-fading")
+    board.wait_for_timeout(1200)
+    assert board.evaluate(halo) == [], board.evaluate(halo)
+    # Alone, it goes after 10 s.
+    confirm(d, "hint")
+    wait(lambda: board.locator(".mjs-tile.hint").count() == 2, 5, "the hint's two tiles")
+    t0 = time.time()
+    board.wait_for_timeout(8500)
+    assert board.locator(".mjs-tile.hint").count() == 2, "the halo went before 10 s"
+    wait(lambda: board.locator(".mjs-tile.hint").count() == 0, 4, "the halo to go after 10 s")
+    took = time.time() - t0
+    assert 9 < took < 12, took
+    board.wait_for_timeout(1300)
+    assert board.evaluate(halo) == []
+    print(f"hint halo: gone with an undo (fading), and alone after {took:.1f} s")
+
+
+# The phone's socket kept (patched before its next message), so two undos can be sent back to back (E-198).
+KEEP_SOCKET = """() => { const ws = WebSocket.prototype; ws.__send ??= ws.send;
+  ws.send = function (d) { window.__mjws = this; return ws.__send.call(this, d); }; }"""
+UNDO_TWICE = """async () => { const send = (seq) => window.__mjws.send(JSON.stringify({ v: 1, ch: "game", type: "intent", seq, payload: { name: "undo", payload: {} } }));
+  send(90001); await new Promise((r) => setTimeout(r, 150)); send(90002); }"""
+
+
+def quick_undo(board, d, T):
+    """E-198: a second undo while the first is still coming back waits its turn: two pairs, about 0.5 s apart."""
+    start = left(board)
+    k = 0
+    while (72 - left(board)) // 2 < 2:
+        a, b = free_pairs(board)[0]
+        n = left(board)
+        T.tap(board, f'.mjs-tile[data-i="{a}"]')
+        time.sleep(0.2)
+        T.tap(board, f'.mjs-tile[data-i="{b}"]')
+        wait(lambda: left(board) == n - 2, 5, "the pair taken")
+        time.sleep(0.6)
+        k += 1
+    n = left(board)
+    board.evaluate(RETURNS)
+    d.evaluate(UNDO_TWICE)
+    wait(lambda: left(board) == n + 4, 5, "two pairs back")
+    board.wait_for_timeout(400)
+    times = sorted(t for _, t in board.evaluate("() => window.__mjBack"))
+    groups = []
+    for t in times:
+        if groups and t - groups[-1][-1] < 120:
+            groups[-1].append(t)
+        else:
+            groups.append([t])
+    assert [len(g) for g in groups] == [2, 2], f"two quick undos came back {groups}"
+    gap = groups[1][0] - groups[0][0]
+    assert 450 < gap < 700, f"the second undo's pair came {gap} ms after the first, not about 0.5 s"
+    print(f"two quick undos: two pairs {round(gap)} ms apart (from {start} tiles, {k} pairs taken first)")
+
+
+def screencast(page):
+    """Records the page (Chrome's screencast) until the returned function is called with a .webm path."""
+    cdp = page.context.new_cdp_session(page)
+    frames = []
+
+    def frame(f):
+        frames.append((f["metadata"]["timestamp"], f["data"], f["metadata"]))
+        cdp.send("Page.screencastFrameAck", {"sessionId": f["sessionId"]})
+
+    cdp.on("Page.screencastFrame", frame)
+    cdp.send("Page.startScreencast", {"format": "jpeg", "quality": 85, "maxWidth": 1280, "maxHeight": 720})
+
+    def stop(path):
+        cdp.send("Page.stopScreencast")
+        cdp.detach()
+        import base64, collections, subprocess, tempfile
+        # (Chrome's first frames can come in another size while it settles: only the frames of the usual size are kept)
+        def size(f):  # a JPEG's size from its SOF marker
+            b, i = base64.b64decode(f[1]), 2
+            while i < len(b) and b[i + 1] not in (0xC0, 0xC1, 0xC2):
+                i += 2 + int.from_bytes(b[i + 2:i + 4], "big")
+            return (int.from_bytes(b[i + 7:i + 9], "big"), int.from_bytes(b[i + 5:i + 7], "big")) if i < len(b) else None
+        usual = collections.Counter(size(f) for f in frames).most_common(1)[0][0]
+        frames[:] = [f for f in frames if size(f) == usual]
+        with tempfile.TemporaryDirectory() as tmp:
+            lines = []
+            for k, (t, data, _) in enumerate(frames):
+                name = os.path.join(tmp, f"{k:05d}.jpg")
+                open(name, "wb").write(base64.b64decode(data))
+                nxt = frames[k + 1][0] if k + 1 < len(frames) else t + 0.5
+                lines += [f"file '{name}'", f"duration {max(0.001, nxt - t):.4f}"]
+            lines.append(f"file '{name}'")
+            open(os.path.join(tmp, "list.txt"), "w").write("\n".join(lines) + "\n")
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", os.path.join(tmp, "list.txt"),
+                            "-vf", "scale=1280:720,setsar=1,fps=30", "-c:v", "libvpx-vp9", "-b:v", "2M", path], check=True)
+        print("recorded", path, len(frames), "frames")
+    return stop
 
 
 def no_win_and_undo(board, d, T):
     """E-197: off the way, the board's status bar says No win possible with the pairs to undo (and fits the centred bar);
     the phone's Undo of three pairs plays back on the board one pair at a time, about 0.5 s apart."""
+    d.evaluate(KEEP_SOCKET)
     d.locator("[data-status-toggle]").click()
     board.wait_for_selector(".mjs-status", state="visible", timeout=5000)
     start = left(board)
@@ -505,9 +628,12 @@ def no_win_and_undo(board, d, T):
         board.screenshot(path=os.path.join(SHOTS, "board-status-no-win.png"))
         board.screenshot(path=os.path.join(SHOTS, "board-status-no-win-bar.png"), clip={"x": b["x"] - 30, "y": max(0, b["y"] - 16), "width": b["width"] + 60, "height": b["height"] + 32})
     board.evaluate(RETURNS)
+    cast = screencast(board) if SHOTS else None
     d.locator(".mjd-offway button").click()
     wait(lambda: left(board) == n - 2 + 2 * steps, 5, f"{steps} pairs back")
-    time.sleep(0.4)
+    board.wait_for_timeout(400 + (900 if cast else 0))
+    if cast:
+        cast(os.path.join(SHOTS, f"undo-{steps}-pairs.webm"))
     back = board.evaluate("() => window.__mjBack")
     times = sorted(t for _, t in back)
     groups = []
@@ -522,6 +648,7 @@ def no_win_and_undo(board, d, T):
     print(f"no win possible after {k} pairs: {text}; {steps} pairs back, {[round(g) for g in gaps]} ms apart")
     d.wait_for_selector(".mjd-offway", state="detached", timeout=5000)
     assert board.locator(".mjs-pairs.noway").count() == 0
+    quick_undo(board, d, T)
     d.locator("[data-status-toggle]").click()
     board.wait_for_selector(".mjs-status", state="hidden", timeout=5000)
     confirm(d, "reset")
@@ -584,8 +711,8 @@ def solo(browser):
                 T.tap(board, f'.mjs-tile[data-i="{el.get_attribute("data-i")}"]')
                 time.sleep(0.25)
             wait(lambda: left(board) == 72 - 2 * (k + 1), 5, f"pair {k + 1} taken")
-        confirm(d, "undo")
-        wait(lambda: left(board) == 68, 5, "undo puts a pair back")
+        hint_halo(board, d, T)  # (with an undo: a pair back)
+        assert left(board) == 68, "undo puts a pair back"
         confirm(d, "reset")
         wait(lambda: left(board) == 72, 5, "reset puts every tile back")
         T.shot(d, "solo-phone-after-reset")

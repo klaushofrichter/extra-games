@@ -60,6 +60,8 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-177 | E-193 | Mahjong: the four-player seat plates 61 px from their edge (was 92) and the wall's stacks 25 × 33 at 240 px from the middle (was 22 × 29 at 212) |
 | E-191 | E-197 | Mahjong solo: Highlight free tiles is stronger (a warm rim on the free tiles, the others further back, the picture designs too) |
 | E-170 | E-197 | Mahjong solo: an undo of several pairs plays back on the board one pair at a time, about 0.5 s apart, each with the undo sound |
+| E-197 | E-198 | Mahjong solo: Highlight free tiles is a 4 px gold outline edged dark, with a glow and the tile a little forward, no longer a thin warm rim |
+| E-166 | E-198 | Mahjong solo: the hint's halo goes after 10 s, or at once with the next move (a peek included), fading out |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -4569,3 +4571,30 @@ Records are history: an older record is not edited when a newer one changes it. 
   platform's own list features. *Why:* Mahjong launches on the website and in the news; people should find it first.
   Tables on a games-service release before D-425 ignore the field and list it among the standard games. Changes:
   `games/mahjong/manifest.json`. New version of Mahjong.
+- **E-198 · 2026-12-20 · Klaus** — **Mahjong solo: the hint's halo goes after 10 s or at the next move; a stronger
+  highlight of the free tiles; quick undos wait their turn.** Klaus: "small mahjong solo changes: when giving a hint,
+  the halo should disappear after 10 seconds or when a move is made; when undoing multiple pairs, do them pair-by-pair,
+  not all at once; the 'show free pairs' should be even more visible, it is still too thin".
+  *Implementation (Claude):*
+  - *Hint halo:* the rules end it, so the board and the phone agree and a reloaded board does not show it again: a
+    hint that found a pair starts the rules' timer `hint` (10 s; a newer hint starts it again), which clears `hint`
+    without a new step number (a pair being picked is not refused as stale). A pair taken, an undo, a reset and a new
+    deal cleared it already; a peek now does too: lifting a tile is the player acting on the tiles, past the hint.
+    Picking a single tile is not a move (it stays on the board alone). On the board the halo is drawn by the tile's
+    `::after`, so it fades out over a second instead of snapping off; on a free tile it stands in place of the gold
+    outline, which fades back in. A hint that found no way (only the pairs to undo) has no halo and its note stays.
+  - *Undo pair by pair:* E-197 (2026.12.20.10) already plays back the phone's Undo N pairs (E-186) and a single Undo
+    from the phone or the board's gear one pair at a time; there is no keyboard undo. One case was still too quick: a
+    second undo arriving just after the first had started its last pair began at once, its pair rising while the one
+    before was still landing. Now each pair comes back at least 0.5 s after the one before, whichever undo brought it.
+    Reset stays instant (one sound): a whole deal at 0.5 s a pair would take up to half a minute.
+  - *Highlight free tiles:* a free tile stands a little forward (1 px left, 3 px up, a deeper shadow) in a 4 px gold
+    outline (`#ffc83d`) edged dark on both sides, with a soft gold glow; no pulsing. It reads on the pale backgrounds
+    (Bamboo mat, Ink mountains) and the dark ones, with each tile design. The tiles that are not free step back as in
+    E-197. The picked tile now has a white outline in a gold ring and stands higher, so it stays apart from the free
+    tiles' gold.
+  Tests: `tests/mahjong-hint.test.ts` (the halo goes after 10 s by the timer, keeping the step number; at once with a
+  pair taken, an undo, a reset, a new deal or a peek; a newer hint restarts the 10 s; a late timer changes nothing). The
+  browser check sees the halo go with an undo, fading, and by itself after about 10 s; two undos sent 150 ms apart come
+  back as two pairs about 0.5 s apart; the free tiles' outline is at least 3 px and gold; close-ups before (E-197's rim)
+  and after on four backgrounds. New version of Mahjong.
