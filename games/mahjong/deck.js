@@ -10,7 +10,9 @@ import { kindName, kindOf, setTileDesign, tileSvg, WIND_CHARS, WIND_NAMES } from
 import { DESIGNS, sideOf, watchLooks } from "/games/mahjong/assets/looks.js";
 
 const LAYOUTS = { turtle: "Turtle", pyramid: "Pyramid", fortress: "Fortress", dragon: "Dragon", bridges: "Bridges", pagoda: "Little pagoda" };
-const TW = 46, TH = 61;
+const TW = 46, TH = 61; // a tile's picture size; the hand's tiles are drawn larger by CSS (--tw)
+/** The hand (E-177, E-178): 15 places in three rows of five, one size for the whole game on a phone. */
+const SLOTS = 15, COLS = 5, ROWS = 3, HAND_GAP = 6, HAND_MAX_W = 80, HAND_MIN_W = 40;
 const DRAG_START = 8, FLICK = 0.8;
 
 export function mount(root, ctx) {
@@ -23,6 +25,8 @@ export function mount(root, ctx) {
   const off = new AbortController();
   let view = null, info = null, mode = null, selected = null, asking = null, timer = 0, wasTurn = false, gone = false;
   let drag = null, pending = false, entering = null, wasDrag = false, leaving = null;
+  /** The order the player gave the hand, until the table's view has it (E-177: no jump back meanwhile). */
+  let ordered = null;
 
   const looks = watchLooks(ctx, ({ design }) => {
     setTileDesign(design);
@@ -101,7 +105,7 @@ export function mount(root, ctx) {
   function whyNot() {
     const v = view;
     if (!v?.me || v.phase === "handOver" || v.phase === "over") return "The hand is over";
-    if (v.me.claim) return "Claim or pass first";
+    if (v.me.claim) return "Claim or decline first";
     if (!isMine(v)) return "Wait for your turn";
     if (v.me.canDraw) return "Draw a tile first";
     return "";
@@ -134,13 +138,14 @@ export function mount(root, ctx) {
       if (o.type === "chow")
         for (const run of o.runs) b.push(`<button type="button" class="${on("chow", run)}" data-claim="chow" data-run="${run}">Chow <span class="mjd-minis">${[run, run + 1, run + 2].map((x) => mini(x, x === k)).join("")}</span></button>`);
     }
-    b.push(`<button type="button" class="mjd-pass ${on("pass")}" data-pass="1">Pass</button>`);
+    // Decline (E-178): the window closes as soon as everyone who may claim has answered.
+    b.push(`<button type="button" class="mjd-pass ${on("pass")}" data-pass="1">Decline</button>`);
     const what = c.kind === "rob" ? `Rob ${esc(v.players[c.from]?.name ?? "")}'s kong?` : `${esc(v.players[c.from]?.name ?? "")} discarded`;
     const note = a
-      ? `You chose <b>${a.type === "win" ? "Mahjong" : a.type === "pass" ? "to pass" : a.type[0].toUpperCase() + a.type.slice(1)}</b>. You may change it until the time is up.`
+      ? `You chose <b>${a.type === "win" ? "Mahjong" : a.type === "pass" ? "to decline" : a.type[0].toUpperCase() + a.type.slice(1)}</b>. You may change it until the time is up.`
       : c.pulled
         ? "You pulled the tile to your seat: which claim?"
-        : "Answer before the time is up. Nobody sees whether you could claim.";
+        : "Claim, or decline to let the game go on at once. Nobody sees whether you could claim.";
     return `<div class="card mjd-claim ${c.pulled && !a ? "pulled" : ""}"><div class="mjd-claim-head"><div class="mjd-claim-tile">${tileSvg(c.tile, 52, 69)}</div>
         <div class="mjd-claim-what"><div class="eyebrow">${what}</div><div class="mjd-claim-name">${esc(kindName(k))}</div>
         <div class="mjd-bar"><i></i><span class="mjd-count"></span></div></div></div>
@@ -159,12 +164,33 @@ export function mount(root, ctx) {
     return b.length ? `<div class="mjd-actions">${b.join("")}</div>` : "";
   }
 
-  /** The hand in its order; the tile just drawn set a little apart while it is last. */
+  /** The player's places (E-178): a tile or an empty place each, as the table keeps them. */
+  const slotsOf = (me) => (Array.isArray(me.slots) && me.slots.length === SLOTS ? me.slots : [...me.hand, ...Array(SLOTS).fill(null)].slice(0, SLOTS));
+
+  /** The hand: every place drawn, empty ones too, so no tile moves when another goes or comes. */
   function hand(v) {
     const me = v.me;
-    const apart = me.drawn !== null && me.hand.at(-1) === me.drawn;
-    const cell = (t) => `<button type="button" class="mjd-tile ${t === selected ? "sel" : ""} ${apart && t === me.drawn ? "drawn" : ""}" data-tile="${t}" aria-label="${esc(kindName(kindOf(t)))}">${tileSvg(t, TW, TH)}</button>`;
-    return `<div class="mjd-hand ${canDiscard() ? "can" : ""}">${me.hand.filter((t) => t !== leaving).map(cell).join("")}</div>`;
+    const cell = (t, i) =>
+      `<div class="mjd-slot" data-slot="${i}">${t === null || t === leaving ? "" : `<button type="button" class="mjd-tile ${t === selected ? "sel" : ""} ${t === me.drawn ? "drawn" : ""}" data-tile="${t}" aria-label="${esc(kindName(kindOf(t)))}">${tileSvg(t, TW, TH)}</button>`}</div>`;
+    return `<div class="mjd-hand ${canDiscard() ? "can" : ""}">${slotsOf(me).map(cell).join("")}</div>`;
+  }
+
+  /**
+   * One size for the whole game on this phone (E-178, Klaus: no jumps): from the screen alone, never from what is shown.
+   * The hand and its tools sit at the bottom; everything above (the status, a claim panel, buttons, the result) has the
+   * rest and scrolls within it when it is long, so nothing in the hand moves or changes size when it comes or goes.
+   */
+  let geom = null;
+  function geometry() {
+    const key = `${innerWidth}x${innerHeight}`;
+    if (geom?.key === key) return geom;
+    const top = area.getBoundingClientRect().top + (document.scrollingElement?.scrollTop ?? 0);
+    const A = Math.max(360, innerHeight - top - 8);
+    const W = area.clientWidth || innerWidth - 32;
+    const fixed = 30 + 56 + 16 + (ROWS - 1) * HAND_GAP; // the line, the tools, padding, the gaps between rows
+    const reserve = Math.max(220, A * 0.4); // for the status and a claim panel above
+    const w = Math.floor(Math.max(HAND_MIN_W, Math.min(HAND_MAX_W, (W - (COLS - 1) * HAND_GAP) / COLS, ((A - reserve - fixed) / ROWS) * 0.75)));
+    return (geom = { key, A, w });
   }
 
   function hk() {
@@ -176,15 +202,22 @@ export function mount(root, ctx) {
     const bonus = mine.bonus.map((t) => tileSvg(t, 22, 29)).join("");
     const waits = me.waits.length ? `<div class="mjd-waits"><span>Waiting for</span>${me.waits.map((w) => `<span class="mjd-wait">${tileSvg(w.kind * 4, 22, 29)}<small>${w.faan === null ? "–" : `${w.faan} faan`}</small></span>`).join("")}</div>` : "";
     const result = v.last && (v.phase === "handOver" || v.phase === "over") ? resultCard(v) : "";
-    body.innerHTML = `<div class="card mjd-status ${v.myTurn ? "go" : ""}"><div class="eyebrow">${WIND_CHARS[me.wind]} ${WIND_NAMES[me.wind]} wind · ${WIND_NAMES[v.prevailing % 4]} round · ${v.wall} in the wall</div>
-        <div class="display mjd-big">${status(v)}</div></div>
+    const g = geometry();
+    const claiming = me.claim && v.phase !== "handOver";
+    // (a claim panel says what the status would; without the status it fits on a short phone)
+    const statusCard = claiming ? "" : `<div class="card mjd-status ${v.myTurn ? "go" : ""}"><div class="eyebrow">${WIND_CHARS[me.wind]} ${WIND_NAMES[me.wind]} wind · ${WIND_NAMES[v.prevailing % 4]} round · ${v.wall} in the wall</div>
+        <div class="display mjd-big">${status(v)}</div></div>`;
+    const keep = body.querySelector(".mjd-top")?.scrollTop ?? 0;
+    body.innerHTML = `<div class="mjd-hk" style="height:${g.A}px;--tw:${g.w}px;--cols:${COLS}"><div class="mjd-top">${statusCard}
       ${actions(v)}
       ${result}
       ${melds || bonus ? `<div class="mjd-open">${melds}<span class="mjd-bonus">${bonus}</span></div>` : ""}
-      ${waits}
-      <div class="mjd-line ${canDiscard() ? "on" : ""}"><span>↑ Push a tile up past this line to discard it</span></div>
+      ${waits}</div>
+      <div class="mjd-bottom"><div class="mjd-line ${canDiscard() ? "on" : ""}"><span>↑ Push a tile up past this line to discard it</span></div>
       ${hand(v)}
-      <div class="mjd-tools"><button type="button" data-do="sort">Sort</button>${designRow()}<span class="muted">${mine.score.toLocaleString("en-US")} points</span></div>`;
+      <div class="mjd-tools"><button type="button" data-do="sort">Sort</button>${designRow()}<span class="muted">${mine.score.toLocaleString("en-US")} points</span></div></div></div>`;
+    const topEl = body.querySelector(".mjd-top");
+    if (topEl && !claiming) topEl.scrollTop = keep;
     tick();
     if (entering !== null) {
       const el = body.querySelector(`.mjd-tile[data-tile="${entering}"]`);
@@ -211,7 +244,7 @@ export function mount(root, ctx) {
     const el = body.querySelector(".mjd-count");
     if (!el || !info?.timers?.claim) return;
     const ms = Math.max(0, info.timers.claim - (info.now ?? 0) - (Date.now() - (info.receivedAt ?? Date.now())));
-    const full = Math.max(1000, (Number(info?.settings?.claimSeconds) || 5) * 1000);
+    const full = Math.max(1000, (Number(view?.claimSeconds) || Number(info?.settings?.claimSeconds) || 5) * 1000);
     el.textContent = `${Math.ceil(ms / 1000)} s`;
     const bar = body.querySelector(".mjd-bar i");
     if (bar) bar.style.width = `${Math.min(100, (100 * ms) / full)}%`;
@@ -243,10 +276,10 @@ export function mount(root, ctx) {
   function startDrag(d) {
     d.on = true;
     wasDrag = true;
-    const tiles = [...body.querySelectorAll(".mjd-hand .mjd-tile")];
-    d.tiles = tiles;
-    d.slots = tiles.map((el) => el.getBoundingClientRect());
-    d.from = tiles.indexOf(d.el);
+    const cells = [...body.querySelectorAll(".mjd-hand .mjd-slot")];
+    d.cells = cells;
+    d.slots = cells.map((el) => el.getBoundingClientRect());
+    d.from = cells.indexOf(d.el.closest(".mjd-slot"));
     d.to = d.from;
     d.can = canDiscard();
     d.el.classList.add("lift");
@@ -255,6 +288,8 @@ export function mount(root, ctx) {
     } catch {}
     ctx.vibrate?.(8);
   }
+  /** The tile in a place (or null). */
+  const tileIn = (cell) => cell?.querySelector(".mjd-tile") ?? null;
   function moveDrag(d, e) {
     const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
     d.dx = dx;
@@ -269,25 +304,29 @@ export function mount(root, ctx) {
     d.el.classList.toggle("armed", d.armed);
     d.el.classList.toggle("blocked", above && !d.can);
     area.classList.toggle("sling-armed", d.armed);
-    // Along the hand: the nearest place, the tiles between moving aside.
+    // Over the hand: the place under the tile (E-178). An empty one takes it; a tile there changes places with it, and
+    // shows it by moving to where the dragged one came from. Nothing else moves.
     let to = d.from;
     if (!above) {
       let best = Infinity;
       d.slots.forEach((r, i) => {
-        const dist = Math.hypot(r.left + r.width / 2 - cx, (r.top + r.height / 2 - cy) * 1.4);
+        const dist = Math.hypot(r.left + r.width / 2 - cx, (r.top + r.height / 2 - cy) * 1.2);
         if (dist < best) (best = dist), (to = i);
       });
     }
     if (to !== d.to) {
+      const was = tileIn(d.cells[d.to]);
+      if (was && was !== d.el) was.style.transform = "";
+      d.cells[d.to]?.classList.remove("target");
       d.to = to;
-      d.tiles.forEach((el, i) => {
-        if (el === d.el) return;
-        let j = i;
-        if (d.from < to && i > d.from && i <= to) j = i - 1;
-        if (d.from > to && i >= to && i < d.from) j = i + 1;
-        const a = d.slots[i], b = d.slots[j];
-        el.style.transform = j === i ? "" : `translate(${b.left - a.left}px, ${b.top - a.top}px)`;
-      });
+      if (to !== d.from) {
+        d.cells[to].classList.add("target");
+        const other = tileIn(d.cells[to]);
+        if (other) {
+          const a = d.slots[to], b = d.slots[d.from];
+          other.style.transform = `translate(${b.left - a.left}px, ${b.top - a.top}px)`;
+        }
+      }
     }
     // The board sees the tile rising at this seat's edge once it is above the line (its back: not yet played).
     const top = area.getBoundingClientRect().top;
@@ -302,29 +341,39 @@ export function mount(root, ctx) {
     const vy = (b.y - a.y) / dt;
     const flick = vy < -FLICK && d.dy < -30 && d.can;
     area.classList.remove("sling-armed");
+    d.cells[d.to]?.classList.remove("target");
     if (e.type === "pointerup" && (d.armed || flick)) return discardOut(d);
     if (e.type === "pointerup" && d.el.classList.contains("blocked")) ctx.toast?.(whyNot() || "You can't discard now");
     if (d.sent) gesture({ id: String(d.id), end: true }, true);
-    const order = d.tiles.map((el) => Number(el.dataset.tile));
-    let moved = false;
-    if (e.type === "pointerup" && d.to !== d.from) {
-      const [t] = order.splice(d.from, 1);
-      order.splice(d.to, 0, t);
-      moved = true;
-    }
+    const moved = e.type === "pointerup" && d.to !== d.from && view?.me;
     const settle = () => {
       drag = null;
-      if (moved && view?.me) {
-        view.me.hand = order;
-        ctx.send("arrange", { order });
+      if (moved) {
+        const next = [...slotsOf(view.me)];
+        [next[d.from], next[d.to]] = [next[d.to], next[d.from]];
+        arrange(next);
       }
       render();
     };
     if (moved) return settle();
     d.el.animate([{ transform: d.el.style.transform }, { transform: "none" }], { duration: 180, easing: "ease-out" }).finished.then(settle, settle);
     d.el.style.transform = "";
-    for (const el of d.tiles) el.style.transform = "";
+    for (const c of d.cells) if (tileIn(c)) tileIn(c).style.transform = "";
   }
+  /**
+   * The player's own places for the hand (the quiet `arrange`, E-170, E-178), at any time, also while others play
+   * (E-177). Sent only for the hand the phone shows now; shown at once and kept until the table's view has it.
+   */
+  const sameTiles = (a, b) => a.length === b.length && [...a].sort((x, y) => x - y).join() === [...b].sort((x, y) => x - y).join();
+  function arrange(slots) {
+    const tiles = slots.filter((t) => t !== null);
+    if (!view?.me || slots.length !== SLOTS || !sameTiles(tiles, view.me.hand)) return;
+    view.me.slots = slots;
+    view.me.hand = tiles;
+    ordered = slots;
+    ctx.send("arrange", { slots });
+  }
+
   /** Up and off the top while its last poses reach the board; then the discard. */
   function discardOut(d) {
     const top = area.getBoundingClientRect().top, r = d.el.getBoundingClientRect();
@@ -383,6 +432,8 @@ export function mount(root, ctx) {
   area.addEventListener("pointerup", letGo, { signal: off.signal });
   area.addEventListener("pointercancel", letGo, { signal: off.signal });
   noTapAfterDrag(area, () => wasDrag && !(wasDrag = false));
+  // A turned or resized phone: the hand's one size is worked out again.
+  addEventListener("resize", () => !drag && render(), { signal: off.signal });
 
   area.addEventListener("change", (e) => {
     const pick = e.target.closest(".mjd-design-pick");
@@ -421,16 +472,18 @@ export function mount(root, ctx) {
       return void ctx.send("discard", { tile: t, v: v.v });
     }
     if (what === "sort") {
-      const order = [...v.me.hand].sort((a, c) => kindOf(a) - kindOf(c) || a - c);
-      v.me.hand = order;
-      render();
-      return void ctx.send("arrange", { order });
+      // Sort is the player's own choice: the tiles in order from the first place on, the gaps after them.
+      const sorted = [...v.me.hand].sort((a, c) => kindOf(a) - kindOf(c) || a - c);
+      arrange([...sorted, ...Array(SLOTS - sorted.length).fill(null)]);
+      return render();
     }
   }, { signal: off.signal });
 
   function flush() {
     if (gone || !pending) return;
-    if (drag?.on) return void setTimeout(flush, 80);
+    // A finger on a tile (dragging or about to): the hand stays as it is until it lets go, so a drag starts and ends on
+    // the tiles it began with, whoever is playing meanwhile (E-177).
+    if (drag) return void setTimeout(flush, 80);
     pending = false;
     render();
   }
@@ -449,7 +502,12 @@ export function mount(root, ctx) {
       }
       if (v.myTurn && !wasTurn) ctx.vibrate?.(60);
       wasTurn = !!v.myTurn;
-      if (drag && !drag.on) drag = null;
+      // The player's own order until the table's view has it: an update sent before the table heard of it keeps it.
+      if (ordered && v.me) {
+        const tiles = ordered.filter((t) => t !== null);
+        if (!sameTiles(tiles, v.me.hand) || JSON.stringify(ordered) === JSON.stringify(v.me.slots)) ordered = null;
+        else (v.me.slots = ordered), (v.me.hand = tiles);
+      }
       pending = true;
       flush();
     },

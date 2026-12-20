@@ -62,6 +62,13 @@ export interface Player {
   stats: Stats;
   /** The tile to discard when the turn time runs out (a quiet intent). */
   selected: number | null;
+  /** The player's own places for their hidden tiles (E-178): SLOTS places, null where one is empty. A tile that goes
+   *  leaves its place empty; a tile that comes takes the place emptied last (syncSlots). Absent until the first sync. */
+  slots?: (number | null)[];
+  /** Places emptied, the last one last. */
+  gaps?: number[];
+  /** The hand the places belong to (a new deal starts them afresh). */
+  slotsHand?: number;
 }
 
 export type Opt = { type: "win"; faan: number } | { type: "kong" } | { type: "pung" } | { type: "chow"; runs: number[] };
@@ -509,12 +516,86 @@ export function onClaim(s0: HkState, seat: number, name: string, p: Record<strin
 export function onArrange(s0: HkState, seat: number, p: Record<string, unknown> | undefined): Result {
   const pl = P(s0, seat);
   if (!pl) return { reject: "You have no hand" };
-  const order = p?.order;
-  if (!Array.isArray(order) || order.length !== pl.hand.length || [...order].map(Number).sort((a, b) => a - b).join() !== [...pl.hand].sort((a, b) => a - b).join())
-    return { reject: "The table moved on: your hand changed" };
+  const same = (a: number[]) => a.length === pl.hand.length && [...a].sort((x, y) => x - y).join() === [...pl.hand].sort((x, y) => x - y).join();
+  // The places (E-178): SLOTS entries, a tile or null, the tiles exactly the hand's. Or the old form, the hand's order:
+  // laid out from the first place on.
+  let slots: (number | null)[];
+  if (Array.isArray(p?.slots)) {
+    const raw = p.slots as unknown[];
+    if (raw.length !== SLOTS || raw.some((x) => x !== null && !Number.isInteger(x))) return { reject: "The table moved on: your hand changed" };
+    slots = raw.map((x) => (x === null ? null : Number(x)));
+  } else if (Array.isArray(p?.order)) {
+    const order = (p.order as unknown[]).map(Number);
+    slots = [...order, ...Array(Math.max(0, SLOTS - order.length)).fill(null)];
+  } else return { reject: "The table moved on: your hand changed" };
+  const tiles = slots.filter((t): t is number => t !== null);
+  if (slots.length !== SLOTS || !same(tiles)) return { reject: "The table moved on: your hand changed" };
   const s = structuredClone(s0);
-  P(s, seat).hand = order.map(Number);
+  const q = P(s, seat);
+  q.slots = slots;
+  q.gaps = (q.gaps ?? []).filter((g) => slots[g] === null);
+  q.slotsHand = s.hand;
+  q.hand = tiles;
   return { state: s, events: [] };
+}
+
+/** The times a table may give to claim a discard, in seconds (the manifest's `claimSeconds`). */
+export const CLAIM_SECONDS = [3, 5, 8, 12, 20];
+
+/**
+ * A rule changed during the game (E-178): the time to claim a discard, from the board's gear. Any seated player may
+ * change it (the board sends it for a player at the table); it counts from the next window, so a window that is open
+ * keeps its time, and the step number stays (an answer sent meanwhile still counts).
+ */
+export function onRule(s0: HkState, p: Record<string, unknown> | undefined): Result {
+  const secs = Number(p?.claimSeconds);
+  if (!CLAIM_SECONDS.includes(secs)) return { reject: `The time to claim is one of ${CLAIM_SECONDS.join(", ")} seconds` };
+  const s = structuredClone(s0);
+  s.settings.claimMs = secs * 1000;
+  return { state: s, events: [{ name: "rule", data: { claimSeconds: secs } }] };
+}
+
+/** The places of a hand on the phone (E-178): three rows of five. A hand holds 14 tiles at most, so at least one place
+ *  is free, two between turns and three more for each set laid down. */
+export const SLOTS = 15;
+
+/**
+ * Keeps every player's places in step with their hand (E-178), after every step: tiles that left the hand leave their
+ * place empty (remembered as emptied, in order); tiles that came take the place emptied last that is still empty,
+ * else the first empty one. Nothing moves to fill a gap. A new deal lays the hand out from the first place on. The
+ * hand's order (`hand`) follows the places. Mutates `s` (a fresh state of the step).
+ */
+export function syncSlots(s: HkState) {
+  for (const seat of s.order) {
+    const p = P(s, seat);
+    if (!p.slots || p.slotsHand !== s.hand || p.slots.length !== SLOTS) {
+      p.slots = [...p.hand.slice(0, SLOTS), ...Array(Math.max(0, SLOTS - p.hand.length)).fill(null)];
+      p.gaps = [];
+      p.slotsHand = s.hand;
+    }
+    const slots = p.slots, gaps = p.gaps ?? (p.gaps = []);
+    const inHand = new Set(p.hand);
+    slots.forEach((t, i) => {
+      if (t !== null && !inHand.has(t)) {
+        slots[i] = null;
+        gaps.push(i);
+      }
+    });
+    const placed = new Set(slots);
+    for (const t of p.hand) {
+      if (placed.has(t)) continue;
+      let at = -1;
+      while (gaps.length && at < 0) {
+        const g = gaps.pop()!;
+        if (slots[g] === null) at = g;
+      }
+      if (at < 0) at = slots.indexOf(null);
+      if (at < 0) slots.push(t); // (never: a hand has fewer tiles than places)
+      else slots[at] = t;
+    }
+    p.gaps = gaps.filter((g) => slots[g] === null).slice(-SLOTS);
+    p.hand = slots.filter((t): t is number => t !== null);
+  }
 }
 
 export function onSelect(s0: HkState, seat: number, p: Record<string, unknown> | undefined): Result {
@@ -765,6 +846,8 @@ export function publicHk(s: HkState) {
     last: s.phase === "handOver" || s.phase === "over" ? s.last : null,
     length: s.settings.length,
     limit: s.settings.limit,
+    /** The time to claim a discard now (it may change during the game, E-178). */
+    claimSeconds: s.settings.claimMs / 1000,
     minFaan: s.settings.minFaan,
     over: s.phase === "over",
   };
@@ -793,6 +876,8 @@ export function seatHk(s: HkState, seat: number) {
     seat,
     me: {
       hand: p.hand,
+      /** The player's own places (E-178): SLOTS entries, null where empty. */
+      slots: p.slots ?? [...p.hand, ...Array(Math.max(0, SLOTS - p.hand.length)).fill(null)],
       drawn: myTurn ? s.drawn : null,
       selected: p.selected,
       wind: seatWind(s, seat),

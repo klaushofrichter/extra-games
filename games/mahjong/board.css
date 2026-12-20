@@ -31,39 +31,44 @@
 /* ---------- four players ---------- */
 .mjb-wall, .mjb-seats, .mjb-boxes { position: absolute; left: 960px; top: 540px; width: 0; height: 0; }
 .mjb-side, .mjb-seat, .mjb-box { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.mjb-stack { position: absolute; width: 20px; height: 26px; border-radius: 3px; transition: opacity .3s, transform .3s;
+/* No transform or opacity animation or transition on the wall and the tiles in front of the seats (E-177): Chrome lifts
+   everything drawn after a running one into layers of their own, and drops them when it stops, so every tile on the
+   board was drawn a little differently the moment a pull started. The live end beckons with its glow alone. */
+.mjb-stack { position: absolute; width: 22px; height: 29px; border-radius: 3px;
   box-shadow: 0 3px 0 #0c3b26, 0 4px 0 rgba(0,0,0,.25), 1px 6px 4px rgba(0,0,0,.3); }
 .mjb-stack svg, .mjb-stack img { width: 100%; height: 100%; }
-.mjb-stack[data-n="1"] { box-shadow: 0 1px 0 #0c3b26, 1px 3px 3px rgba(0,0,0,.3); transform: translateY(2px); }
-.mjb-stack[data-n="0"] { opacity: 0; transform: scale(.6); pointer-events: none; }
+.mjb-stack[data-n="1"] { box-shadow: 0 1px 0 #0c3b26, 1px 3px 3px rgba(0,0,0,.3); top: 2px; margin-top: 2px; }
+.mjb-stack[data-n="0"] { visibility: hidden; pointer-events: none; }
 .mjb-stack.dead { filter: sepia(.55) hue-rotate(-35deg) saturate(1.6) brightness(.9); }
 .mjb-stack.dead::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: -6px; height: 2px; border-radius: 1px; background: #d8453b; }
 .mjb-stack.live { box-shadow: 0 0 0 2px #ffd23f, 0 3px 0 #0c3b26, 0 0 12px rgba(255,210,63,.7); z-index: 2; }
 .mjb-stack.pull { cursor: grab; touch-action: none; animation: mjb-beckon 1.2s ease-in-out infinite alternate; }
 .mjb-stack.pull::before { content: ""; position: absolute; inset: -14px; }
 .mjb-stack.pulling, .mjb-t.pulling { opacity: .35; animation: none; }
-@keyframes mjb-beckon { from { transform: translateY(0); } to { transform: translateY(5px); } }
+@keyframes mjb-beckon { from { box-shadow: 0 0 0 2px #ffd23f, 0 3px 0 #0c3b26, 0 0 6px rgba(255,210,63,.5); } to { box-shadow: 0 0 0 3px #ffe58a, 0 3px 0 #0c3b26, 0 0 20px 4px rgba(255,210,63,.95); } }
 .mjb-slot { position: absolute; }
-.mjb-t { position: relative; border-radius: 4px; box-shadow: 1px 2px 0 var(--mj-side, #b6a274), 2px 3px 5px rgba(0,0,0,.35); transition: transform .2s; }
+.mjb-t { position: relative; border-radius: 4px; box-shadow: 1px 2px 0 var(--mj-side, #b6a274), 2px 3px 5px rgba(0,0,0,.35); }
 .mjb-t svg, .mjb-t img { width: 100%; height: 100%; }
 .mjb-t.back { box-shadow: 1px 2px 0 #0c3b26, 1px 3px 4px rgba(0,0,0,.35); }
 .mjb-t.landing { visibility: hidden; }
-.mjb-t.last { box-shadow: 0 0 0 3px #ffd23f, 2px 3px 5px rgba(0,0,0,.35); transform: translateY(-4px); }
+.mjb-t.last { box-shadow: 0 0 0 3px #ffd23f, 2px 3px 5px rgba(0,0,0,.35); top: -3px; }
 .mjb-t.open::after { content: ""; position: absolute; inset: -9px; border-radius: 9px; pointer-events: none;
   background: conic-gradient(#ffd23f var(--ring, 360deg), transparent 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
 .mjb-t.open.pull { cursor: grab; touch-action: none; }
 .mjb-t.open.pull::before { content: ""; position: absolute; inset: -16px; }
-.mjb-t.claimed { transform: translateY(5px); box-shadow: 0 0 0 2px rgba(232,198,106,.85), 2px 3px 5px rgba(0,0,0,.35); }
+.mjb-t.claimed { box-shadow: 0 0 0 2px rgba(232,198,106,.85), 2px 3px 5px rgba(0,0,0,.35); }
 .mjb-t.win { box-shadow: 0 0 0 3px #ffd23f, 0 0 16px rgba(255,210,63,.7); transform: translateY(-6px); }
-.mjb-lamp { position: absolute; left: -180px; width: 360px; height: 6px; border-radius: 3px; opacity: 0; transition: opacity .3s;
+.mjb-lamp { position: absolute; left: -200px; width: 400px; height: 6px; border-radius: 3px; visibility: hidden;
   background: linear-gradient(90deg, transparent, #ffd23f 20%, #ffd23f 80%, transparent); box-shadow: 0 0 14px rgba(255,210,63,.8); }
-.mjb-lamp.on { opacity: .85; }
-.mjb-melds { position: absolute; display: flex; gap: 10px; white-space: nowrap; }
+.mjb-lamp.on { visibility: visible; }
+/* A seat's mat (E-179): the plate, the hidden tiles, the flowers and the sets on one darker inlay with a gold line. */
+.mjb-mat { position: absolute; border-radius: 26px; background: linear-gradient(rgba(0,0,0,.16), rgba(0,0,0,.26));
+  box-shadow: inset 0 0 0 1px rgba(232,198,106,.28), inset 0 2px 12px rgba(0,0,0,.35); }
+.mj-root[data-background="ink"] .mjb-mat, .mj-root[data-background="bamboo"] .mjb-mat { background: linear-gradient(rgba(40,20,10,.10), rgba(40,20,10,.18)); box-shadow: inset 0 0 0 1px rgba(110,60,20,.35), inset 0 2px 10px rgba(40,20,10,.25); }
+.mjb-hidden { position: absolute; left: 0; top: 0; }
 .mjb-meld { display: flex; gap: 1px; }
-.mjb-bonus { position: absolute; display: flex; gap: 3px; }
-.mjb-hidden { position: absolute; display: flex; gap: 1px; }
-.mjb-stand { width: 13px; height: 22px; border-radius: 3px; background: linear-gradient(#17734a 0 30%, #f4ecd6 30% 100%);
+.mjb-stand { border-radius: 3px; background: linear-gradient(#17734a 0 30%, #f4ecd6 30% 100%);
   box-shadow: inset 0 0 0 1px rgba(0,0,0,.25), 0 3px 4px rgba(0,0,0,.35); }
 .mjb-compass { position: absolute; left: 960px; top: 540px; width: 270px; padding: 14px 10px; border-radius: 22px; text-align: center;
   background: rgba(6,22,15,.62); box-shadow: inset 0 0 0 2px rgba(232,198,106,.55), 0 6px 20px rgba(0,0,0,.35); color: #f3ead2; font: 600 16px system-ui, sans-serif; }
@@ -106,3 +111,27 @@
 .mjb-go { min-height: 52px; padding: 0 26px; border-radius: 12px; border: 0; background: #e8c66a; color: #1b1407; font: 800 20px system-ui, sans-serif; }
 .mjb-final { margin-top: 14px; font-size: 24px; font-weight: 800; text-align: center; color: #ffd23f; }
 .mjb-icon { font-size: 30px; }
+
+/* ---------- the seat plates and the platform's buttons in the board's style (E-179) ---------- */
+/* The plates are the platform's (seatPlates in the game's own layer): a carved rosewood plaque with a gold inlay
+   (Higgsfield art, assets/plaque.webp, its URL set as --mj-plaque on body by board.js), one size at every seat so the
+   tiles beside it have their place (assets/layout-hk.js, PLATE). The player's colour stays: the dot before the name,
+   and the glow while it is their turn. */
+.mj-root .kit-plate { box-sizing: border-box; width: 280px; min-width: 0; height: 84px; padding: 9px 30px 0; border-radius: 14px;
+  border: 1px solid transparent; border-image: var(--mj-plaque) 70 100 fill / 24px 34px stretch; background: none;
+  box-shadow: 0 8px 20px rgba(0,0,0,.45); }
+.mj-root .kit-plate .kit-name { font: 600 24px/1.25 Georgia, "Noto Serif TC", "Songti SC", serif; color: #f6e7bd; overflow: hidden; text-overflow: ellipsis; }
+.mj-root .kit-plate .kit-extra { font-size: 17px; color: #e8c66a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mj-root .kit-plate .kit-extra b { color: #fff3cf; }
+.mj-root .kit-plate.active { box-shadow: 0 0 0 3px var(--seat), 0 0 34px var(--seat); }
+.mj-root[data-background="ink"] .kit-plate { box-shadow: 0 6px 16px rgba(40,20,10,.4); }
+
+/* The platform's Lobby button, and at the end its "Show result" and "Awards and Results" buttons, as the same plaque:
+   a platform override touching no other game (E-179, as Copper Pipes' E-097): only while Mahjong's board is in the
+   page (its root carries data-mahjong; the platform empties the game layer when another game or the lobby comes).
+   Only the looks change; the place, label, focus outline and what a tap does stay the platform's. */
+body:has(.mj-root[data-mahjong]) :is(#lobby-button, #result-button, #stats-button) {
+  border: 1px solid transparent; border-image: var(--mj-plaque) 70 100 fill / 18px 26px stretch; border-radius: 12px;
+  background: none; min-height: 50px; padding: 8px 28px; color: #f6e7bd; font-family: Georgia, "Noto Serif TC", serif; font-weight: 700;
+  letter-spacing: .02em; text-shadow: 0 1px 2px rgba(0,0,0,.7); box-shadow: 0 6px 16px rgba(0,0,0,.5); }
+body:has(.mj-root[data-mahjong]) :is(#lobby-button, #result-button, #stats-button):hover { color: #fff3cf; box-shadow: 0 0 0 2px rgba(232,198,106,.7), 0 6px 16px rgba(0,0,0,.5); }

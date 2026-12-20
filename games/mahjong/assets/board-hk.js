@@ -1,8 +1,9 @@
 // Mahjong for four players on the board (E-166, E-170, docs/mahjong-plan.md 6.2). In the middle the wall as a square
 // of stacks that shrinks as tiles are drawn (the live end lit, the dead end marked) round the compass (prevailing wind,
-// hand, tiles left, dealer, dice, whose turn). In front of each seat, facing it: its discards in rows, the last one
-// raised with a ring running down while the others may claim it (without saying who may); beside them its sets laid
-// down, its flowers and seasons and the backs of its hidden tiles. A tile pushed off a phone comes in at its seat
+// hand, tiles left, dealer, dice, whose turn). In front of each seat, facing it: its discards in rows from the plate
+// toward the middle, the last one raised with a ring running down while the others may claim it (without saying who
+// may); to the plate's right its hidden tiles standing with its flowers and seasons above, to its left its sets laid
+// down, all on the seat's mat (E-177, E-179; where everything lies: assets/layout-hk.js). A tile pushed off a phone comes in at its seat
 // (the platform's sling) and flies onto the discards; a drawn tile flies from the wall to the seat. People at the
 // table pull the wall's live end into their box to draw, or the open discard to claim it. After a hand the winning
 // hand with its faan and everyone's payment; at the end the final standings.
@@ -10,51 +11,19 @@ import { esc, remainingMs, seatPlates } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { kindName, kindOf, tileSvg, WIND_CHARS, WIND_NAMES } from "/games/mahjong/assets/tiles.js";
 import { cue } from "/games/mahjong/assets/sounds.js";
+import {
+  bonusAt, boxAt, C, discardAt, matAt, DT, geo, hiddenAt, inShare, meldsAt, nextMeldAt, ST, toBoard, toLocal, WALL_HALF, WALL_Y,
+} from "/games/mahjong/assets/layout-hk.js";
 
-const C = { x: 960, y: 540 }; // the board's middle
-const DT = { w: 38, h: 50 }; // a discard
-const MT = { w: 32, h: 43 }; // a set laid down
-const BT = { w: 28, h: 37 }; // a flower or season
-const HT = { w: 13, h: 22 }; // a hidden tile, standing
-const ST = { w: 20, h: 26, step: 21 }; // a stack of the wall
-const WALL_Y = 200; // the wall's side, from the middle
-const WALL_HALF = 9 * 21; // half a side of the wall
-const DISC_Y = 236; // the first row of discards
 const FLY = { w: 48, h: 64 }; // a tile in flight
-const depth = (edge) => (edge === "east" || edge === "west" ? 960 : 540);
 
 const tile = (id, w, h, cls = "", attrs = "") => `<div class="mjb-t ${cls}" style="width:${w}px;height:${h}px" ${attrs}>${tileSvg(id, w, h)}</div>`;
 const back = (w, h, cls = "") => `<div class="mjb-t back ${cls}" style="width:${w}px;height:${h}px">${tileSvg(0, w, h, { back: true })}</div>`;
-/** A hidden tile standing in front of its player: seen from above, its ivory edge and a line of its back. */
-const standing = () => `<div class="mjb-stand"></div>`;
+const at = (b, inner, cls = "mjb-slot", attrs = "") => `<div class="${cls}" style="left:${b.x}px;top:${b.y}px" ${attrs}>${inner}</div>`;
 
-function meldMarkup(m, w = MT.w, h = MT.h) {
+function meldMarkup(m, w, h) {
   // A concealed kong: the two outer tiles face down.
   return `<div class="mjb-meld">${m.tiles.map((t, i) => (m.concealed && (i === 0 || i === 3) ? back(w, h) : tile(t, w, h, t === m.claimed ? "claimed" : ""))).join("")}</div>`;
-}
-
-/** Where things lie in a seat's own frame (x along its edge, y from the middle toward it). */
-function spots(d) {
-  if (d < 700)
-    return { melds: { x: -235, y: 300, align: "right" }, bonus: { x: 235, y: 288, align: "left" }, hidden: { x: 235, y: 340, align: "left" }, box: { y0: d - 175, y1: d - 8, w: 440 } };
-  return { melds: { x: 0, y: d - 345, align: "center" }, bonus: { x: 0, y: d - 290, align: "center" }, hidden: { x: 0, y: d - 240, align: "center" }, box: { y0: d - 190, y1: d - 8, w: 460 } };
-}
-const placeAt = (s, w) => `left:${s.align === "right" ? s.x - w : s.align === "center" ? s.x - w / 2 : s.x}px;top:${s.y}px`;
-
-/** A point in a seat's frame on the board. */
-function toBoard(rot, x, y) {
-  const r = (rot * Math.PI) / 180;
-  return { x: C.x + x * Math.cos(r) - y * Math.sin(r), y: C.y + x * Math.sin(r) + y * Math.cos(r) };
-}
-/** A point on the board in a seat's frame. */
-function toLocal(rot, x, y) {
-  const r = (rot * Math.PI) / 180, dx = x - C.x, dy = y - C.y;
-  return { x: dx * Math.cos(r) + dy * Math.sin(r), y: -dx * Math.sin(r) + dy * Math.cos(r) };
-}
-const perRow = (n) => (n > 24 ? 10 : n > 18 ? 8 : 6);
-function discardAt(i, n) {
-  const per = perRow(n), x0 = -(per * (DT.w + 2)) / 2;
-  return { x: x0 + (i % per) * (DT.w + 2), y: DISC_Y + Math.floor(i / per) * (DT.h + 3) };
 }
 
 export function hkBoard(box, ctx) {
@@ -145,7 +114,7 @@ export function hkBoard(box, ctx) {
       groups.set(seat, g);
     }
     g.el.style.transform = `rotate(${at.rot}deg)`;
-    return { g, d: depth(at.edge) };
+    return { g, edge: at.edge };
   }
 
   function drawSeats(force = false) {
@@ -157,24 +126,26 @@ export function hkBoard(box, ctx) {
       const last = v.lastDiscard?.seat === seat ? v.lastDiscard.tile : null;
       const open = v.window && v.window.kind === "discard" && v.window.from === seat;
       const turn = v.phase === "turn" && v.turn === seat;
-      const key = JSON.stringify([p.discards, p.melds, p.bonus, p.count, last, open, s.d, turn, [...landing], canPullClaim()]);
+      const key = JSON.stringify([p.discards, p.melds, p.bonus, p.count, last, open, s.edge, turn, [...landing], canPullClaim()]);
       if (key === s.g.key && !force) continue;
       s.g.key = key;
-      const sp = spots(s.d);
+      const n = p.discards.length, g = geo(s.edge);
       const discards = p.discards
         .map((t, i) => {
-          const at = discardAt(i, p.discards.length);
           const cls = [t === last ? `last${open ? " open" : ""}` : "", open && t === last && canPullClaim() ? "pull" : "", landing.has(t) ? "landing" : ""].join(" ");
-          return `<div class="mjb-slot" style="left:${at.x}px;top:${at.y}px">${tile(t, DT.w, DT.h, cls, `data-tile="${t}"`)}</div>`;
+          return at(discardAt(s.edge, i, n), tile(t, DT.w, DT.h, cls, `data-tile="${t}"`));
         })
         .join("");
-      const meldW = p.melds.reduce((a, m) => a + m.tiles.length * (MT.w + 1) + 10, 0);
-      const melds = `<div class="mjb-melds" style="${placeAt(sp.melds, meldW)}">${p.melds.map((m) => meldMarkup(m)).join("")}</div>`;
-      const bonus = `<div class="mjb-bonus" style="${placeAt(sp.bonus, p.bonus.length * (BT.w + 3))}">${p.bonus.map((t) => tile(t, BT.w, BT.h)).join("")}</div>`;
-      const hiddenW = p.count * (HT.w + 1);
-      const hidden = `<div class="mjb-hidden" style="${placeAt(sp.hidden, hiddenW)}" title="${p.count} tiles">${Array.from({ length: p.count }, standing).join("")}</div>`;
-      const lamp = `<div class="mjb-lamp ${turn ? "on" : ""}" style="top:${WALL_Y + 14}px"></div>`;
-      s.g.el.innerHTML = lamp + discards + melds + bonus + hidden;
+      const sets = meldsAt(s.edge, p.melds);
+      const melds = p.melds
+        .map((m, k) => m.tiles.map((t, i) => at(sets[k][i], m.concealed && (i === 0 || i === 3) ? back(g.MT.w, g.MT.h) : tile(t, g.MT.w, g.MT.h, t === m.claimed ? "claimed" : ""))).join(""))
+        .join("");
+      const bonus = p.bonus.map((t, i) => at(bonusAt(s.edge, i), tile(t, g.BT.w, g.BT.h))).join("");
+      const hidden = Array.from({ length: p.count }, (_, i) => at(hiddenAt(s.edge, i), `<div class="mjb-stand" style="width:${g.HT.w}px;height:${g.HT.h}px"></div>`)).join("");
+      const lamp = `<div class="mjb-lamp ${turn ? "on" : ""}" style="top:${WALL_Y + ST.h / 2 + 9}px"></div>`;
+      const m = matAt(s.edge);
+      const mat = `<div class="mjb-mat" style="left:${m.x}px;top:${m.y}px;width:${m.w}px;height:${m.h}px"></div>`;
+      s.g.el.innerHTML = mat + lamp + discards + melds + bonus + `<div class="mjb-hidden" title="${p.count} tiles">${hidden}</div>`;
     }
   }
 
@@ -288,9 +259,7 @@ export function hkBoard(box, ctx) {
     for (const seat of view.order) {
       const at = info?.seatPositions?.[seat];
       if (!at) continue;
-      const l = toLocal(at.rot, pt.x, pt.y);
-      const d = depth(at.edge);
-      if (l.y > Math.max(DISC_Y + 40, Math.abs(l.x) * 0.85) && l.y < d + 20) return seat;
+      if (inShare(at.edge, toLocal(at.rot, pt.x, pt.y))) return seat;
     }
     return null;
   }
@@ -298,8 +267,8 @@ export function hkBoard(box, ctx) {
     boxesEl.innerHTML = seats
       .map((seat) => {
         const at = info.seatPositions[seat];
-        const b = spots(depth(at.edge)).box;
-        return `<div class="mjb-box ${seat === hot ? "hot" : ""}" style="transform:rotate(${at.rot}deg)"><div style="left:${-b.w / 2}px;top:${b.y0}px;width:${b.w}px;height:${b.y1 - b.y0}px"><span>${seat === hot ? "Let go to take it" : esc(name(seat))}</span></div></div>`;
+        const b = boxAt(at.edge);
+        return `<div class="mjb-box ${seat === hot ? "hot" : ""}" style="transform:rotate(${at.rot}deg)"><div style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px"><span>${seat === hot ? "Let go to take it" : esc(name(seat))}</span></div></div>`;
       })
       .join("");
   }
@@ -366,13 +335,13 @@ export function hkBoard(box, ctx) {
 
   /** A discard's place on the board, facing its seat. */
   function discardPose(seat, i, n) {
-    const at = discardAt(i, n);
-    return { ...toBoard(rotOf(seat), at.x + DT.w / 2, at.y + DT.h / 2), angle: rotOf(seat), scale: DT.w / FLY.w };
+    const b = discardAt(info?.seatPositions?.[seat]?.edge, i, n);
+    return { ...toBoard(rotOf(seat), b.x + b.w / 2, b.y + b.h / 2), angle: rotOf(seat), scale: DT.w / FLY.w };
   }
   function meldPose(seat) {
-    const at = info?.seatPositions?.[seat];
-    const sp = spots(depth(at?.edge));
-    return { ...toBoard(rotOf(seat), sp.melds.align === "right" ? sp.melds.x - 60 : sp.melds.x, sp.melds.y + MT.h / 2), angle: rotOf(seat), scale: MT.w / FLY.w };
+    const edge = info?.seatPositions?.[seat]?.edge;
+    const b = nextMeldAt(edge, view?.players?.[seat]?.melds ?? []);
+    return { ...toBoard(rotOf(seat), b.x + b.w / 2, b.y + b.h / 2), angle: rotOf(seat), scale: geo(edge).MT.w / FLY.w };
   }
 
   function animate(events, before) {
@@ -445,8 +414,24 @@ export function hkBoard(box, ctx) {
       const wait = busyUntil - performance.now();
       return Promise.all([flights, wait > 0 ? new Promise((r) => setTimeout(r, wait)) : null]).then(() => {});
     },
-    settings({ info: inf, setPrefs }) {
+    settings({ info: inf, setPrefs, remember }) {
+      // The time to claim a discard may change during the game (E-178, Klaus): a rule, so the board sends it for a player
+      // at the table and asks the table to remember it for the next game; without one it stays the locked setting.
+      const by = (inf?.controlSeats ?? []).find((x) => view?.order?.includes(x));
+      const claim =
+        view && !view.over && by !== undefined
+          ? [{
+              type: "choice", setting: "claimSeconds", label: "Time to claim a discard", value: String(view.claimSeconds),
+              hint: "How long everyone may claim a discard. Counts from the next discard; a phone's Decline ends the wait sooner.",
+              options: [3, 5, 8, 12, 20].map((n) => ({ value: String(n), label: `${n} seconds` })),
+              onChange: async (val) => {
+                const r = await ctx.act(by, "rule", { claimSeconds: Number(val) });
+                if (r?.ok) remember?.({ claimSeconds: String(val) });
+              },
+            }]
+          : [];
       return [
+        ...claim,
         {
           type: "choice", label: "Animation speed", value: inf?.prefs?.anim ?? "normal",
           options: [{ value: "slow", label: "Slow" }, { value: "normal", label: "Normal" }, { value: "fast", label: "Fast" }],
