@@ -98,11 +98,12 @@ function suitBlocks(c: number[], from: number): number[][] {
   const key = c.slice(from, from + 9).join("");
   const hit = suitMemo.get(key);
   if (hit) return hit;
-  const found: number[][] = [];
+  // Leaves as keys m·100 + t·10 + p: a hand of one suit reaches the same few many times over.
+  const leaves = new Set<number>();
   const d = c.slice(from, from + 9);
   const walk = (i: number, m: number, t: number, p: number) => {
     while (i < 9 && d[i] === 0) i++;
-    if (i === 9) return void found.push([m, t, p]);
+    if (i === 9) return void leaves.add(m * 100 + t * 10 + p);
     if (d[i]! >= 3) (d[i]! -= 3), walk(i, m + 1, t, p), (d[i]! += 3);
     if (i <= 6 && d[i + 1]! > 0 && d[i + 2]! > 0) d[i]!--, d[i + 1]!--, d[i + 2]!--, walk(i, m + 1, t, p), d[i]!++, d[i + 1]!++, d[i + 2]!++;
     if (d[i]! >= 2) {
@@ -116,10 +117,10 @@ function suitBlocks(c: number[], from: number): number[][] {
     d[i]!--, walk(i + 0, m, t, p), d[i]!++;
   };
   walk(0, 0, 0, 0);
+  const found = [...leaves].map((x) => [Math.floor(x / 100), Math.floor(x / 10) % 10, x % 10]);
   const best = found.filter((x) => !found.some((y) => y !== x && y[0]! >= x[0]! && y[1]! >= x[1]! && y[2]! >= x[2]! && (y[0]! > x[0]! || y[1]! > x[1]! || y[2]! > x[2]!)));
-  const uniq = [...new Map(best.map((x) => [x.join(), x])).values()];
-  suitMemo.set(key, uniq);
-  return uniq;
+  suitMemo.set(key, best);
+  return best;
 }
 
 function regularShanten(counts: readonly number[], exposed: number): number {

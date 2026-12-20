@@ -1,23 +1,27 @@
 // Mahjong's AI players (docs/mahjong-plan.md section 8). They read only their seat's view: their own hand, the
 // public table (discards, melds, flowers) and the legal actions the view lists. Easy brings its hand closer to a win
 // (fewest tiles from ready, shanten) and claims what helps, missing a chance now and then; Normal also counts the
-// tiles still unseen and aims for a hand that reaches the faan needed to win. In a claim window they answer at once;
-// the rules count their answer only when the window closes, so their speed never beats a person (E-163).
+// tiles still unseen and aims for a hand that reaches the faan needed to win; Hard (ai/hard.ts, E-181) weighs every
+// choice by the hand's chance to win against what a win brings toward finishing first, and plays safe against
+// opponents who look ready. In a claim window they answer at once; the rules count their answer only when the window
+// closes, so their speed never beats a person (E-163).
 // Solo (only in simulations: the lobby seats no AI at a one-player table) follows the hints.
 import { shanten } from "../engine/hand.ts";
 import type { HkSeatView, Opt } from "../engine/hk.ts";
 import type { SoloView } from "../engine/solo.ts";
+import { hard } from "./hard.ts";
 import { isDragon, isHonour, isTerminal, kindOf, KINDS, suitOf } from "../engine/tiles.ts";
 
 export interface AiOptions {
-  level?: "easy" | "normal";
+  level?: "easy" | "normal" | "hard";
 }
-export const LEVEL_NAMES = ["easy", "normal"];
+export const LEVEL_NAMES = ["easy", "normal", "hard"];
 type Intent = { name: string; payload?: Record<string, unknown> };
 
 export function decide(view: (HkSeatView & { mode: "hk" }) | (SoloView & { mode: "solo" }), seat: number, random: () => number, options: AiOptions): Intent | null {
   if (!view) return null;
   if (view.mode === "solo") return solo(view as SoloView);
+  if (options.level === "hard") return hard(view as HkSeatView);
   return hk(view as HkSeatView, random, options.level === "easy" ? "easy" : "normal");
 }
 

@@ -4092,3 +4092,58 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Rules for players* (`how-to-play.md`): the Star map line, and that the three homes three players get on the
     Trefoil Galaxy win equally often. `docs/nebula-express-design.md` section 4 and `docs/nebula-express-ai.md`
     (Study 3) describe the map and the numbers. New version of Nebula Express.
+- **E-181 · 2026-12-20 · Klaus** — **Mahjong: Hard AI.** Klaus: "Start Mahjong phase 4 with the Hard AI"
+  (`docs/mahjong-plan.md` sections 8 and 13; three players are a later step of phase 4). *Implementation (Claude):*
+  a third level, **Hard** (`ai/hard.ts`, the AI option `level` now Easy, Normal, Hard; Normal stays the default). It
+  reads only its seat's view, draws no random numbers (the same view brings the same move) and every move it makes is
+  one the view lists.
+  - *How it decides:* every choice is the hand's chance to win times what a win brings. The chance comes from how many
+    tiles the hand is from ready, the unseen tiles that bring it closer and the tiles left in the wall (logistic fits
+    to every discard of 200 simulated games of Normal players). A ready hand is scored wait by wait with the faan table
+    (a wait worth too little on a discard counts only as self-drawn); a hand further away by the plans it can still
+    follow: any shape, one suit, all pungs, all chows (which gives an open hand its faan), with the pungs of dragons and
+    of the own and prevailing wind, the concealed hand and flowers. A discard that takes the hand a step back from ready
+    must be worth four times more. Claims compare the hand after the claim and its best discard with waiting; a win is
+    always taken; a kong when the hand is worth as much after it.
+  - *The stakes:* what a win brings is the rise in the chance of **finishing first**, from the scores and the hands
+    still to come (each opponent's lead against a spread of 25 points per hand left; the hands left are estimated from
+    the game's length and the hand's number, since the view doesn't say how often the deal has passed), plus a little
+    for the points (0.3 for 100 points). Late in a game a small win that takes the lead counts more than a big one that
+    doesn't; far behind, value counts. This was the step that made Hard clearly stronger: tile efficiency alone (a
+    Monte Carlo of the own draws included) played even with Normal, and so did value without it.
+  - *Defence:* an opponent's chance of being ready by its sets laid down and its discard row (measured in the same
+    simulations: 0.23 with nothing laid down after nine discards, 0.89 with three sets), each tile's chance of being
+    what it waits for from the unseen tiles that could make that wait, three times higher in a suit it collects, lower
+    for tiles it discarded itself or let pass (checked against the true waits in 60 games: the predicted chances match
+    the real ones, from about 1 % to 50 %). Dealing in costs what paying for that win adds to the win it would often
+    make anyway (shared payment: only one more share); far from ready against a likely ready hand this folds by itself.
+    With shared payment defence is worth little: a test-only Hard that saw every waiting tile, and never dealt in, took
+    26.7 % of first places against Normal's 23.3 % (400 games).
+  - *Simulations* (`npm run sim:mahjong`, now with parallel workers, 95 % intervals over games, first places per seat
+    in turn order and `--rerun` to play games again; One round of the winds, faan to win 1, shared payment unless
+    said; seeds other than the tuning's; an even share of first places is 25 %):
+
+    | Line-up (games) | First places | Hands won | Dealt in | Points a game |
+    | --- | --- | --- | --- | --- |
+    | Hard, Normal, Hard, Normal (2,000) | Hard 27.1 % ±1.1 · Normal 22.9 % | 23.6 % · 26.1 % | 17.1 % · 18.4 % | +23.6 ±7.9 |
+    | Hard and three Normal (2,000) | Hard 26.1 % ±1.9 · Normal 24.6 % | 22.9 % · 25.6 % | 17.0 % · 18.1 % | +8.8 ±12.6 |
+    | Hard, Easy (1,000) | Hard 33.5 % ±1.4 · Easy 16.5 % | 29.1 % · 20.3 % | 13.7 % · 19.2 % | +39.5 ±10.7 |
+    | Hard, Normal; the discarder pays all (800) | Hard 26.5 % ±1.7 · Normal 23.5 % | 23.7 % · 26.0 % | 16.1 % · 18.6 % | +20.1 ±14.8 |
+    | Hard, Normal; two winds (400) | Hard 28.6 % ±2.4 · Normal 21.4 % | 22.8 % · 26.9 % | 16.7 % · 18.1 % | +53.5 ±29.0 |
+    | Hard, Normal; one hand (2,000) | Hard 27.6 % ±1.1 · Normal 22.4 % | 27.5 % · 22.3 % | 16.2 % · 18.5 % | +0.7 ±3.8 |
+
+    Hard wins fewer hands than Normal but finishes first more often, the more so the longer the game; in a one-hand
+    game (any win is first) it plays for speed and wins more hands. Points are heavy-tailed (a limit hand is thousands
+    of points); the median is about the same for both. *Seats:* four Hard players took 25.6 · 25.2 · 25.8 · 23.4 % of
+    first places by seat in turn order (south, east, north, west; ±2.7, 1,000 games; four Normal players, same seeds:
+    26.0 · 28.1 · 25.1 · 20.8 %), so Hard brings no seat bias. Every game ended and replayed exactly, and the games
+    played again ended the same. A Hard decision takes about 0.5 ms (at most about 30 ms in 10,000).
+  - *Shanten faster* (`engine/hand.ts`, same results): a hand of mostly one suit made the shanten count walk tens of
+    thousands of equal splits and compare them all (80 ms for one new pattern, seconds for one Hard decision on a
+    one-suit hand); the splits are now kept once each before the comparison. Normal and Easy use it too, unchanged.
+  - *The margin is real but not large:* in these rules luck dominates (Normal against Easy is 33 % to 17 % only because
+    Easy slips on purpose). For Klaus: the minimum of 3 faan (the usual Hong Kong one) would give value play more room;
+    the view doesn't carry the payment setting, so Hard assumes the shared one; no characters (*Flush hunter*, *Quick
+    winner*, *Cautious*): the value-seeking variants tried (chasing one suit harder, weighing points more) traded first
+    places for points.
+  - *Rules for players* (`how-to-play.md`): the three levels. New version of Mahjong.
