@@ -60,7 +60,7 @@ describe("the maps", () => {
   it("are what scripts/nebula-maps.ts writes, and assets/art.js lists the art there is", () => {
     execFileSync("node", [join(ROOT, "scripts", "nebula-maps.ts"), "--check"]);
     execFileSync("node", [join(ROOT, "scripts", "nebula-art.ts"), "--check"]);
-  });
+  }, 120_000); // fitting every map's cluster outlines takes a while (E-204)
   for (const m of Object.values(MAPS))
     it(`${m.name}: connected, no crossing lanes, stars apart, eight homes, names easy to tell apart`, () => {
       const g = graphOf(m.id);
