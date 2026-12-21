@@ -4,7 +4,7 @@
 //
 //   npm run sim:nebula-characters -- --study characters --players 4,8 --maps pocket,ring,spiral --games 4=480,8=504
 //                                    [--levels easy,normal,hard] [--variant events:off,modules:off,toll:2,length:short]
-//                                    [--jobs 4] [--out DIR] [--json all.json]
+//                                    [--jobs 4] [--out DIR] [--json all.json] [--seed 1]
 //   npm run sim:nebula-characters -- --study levels --players 4,8 --maps ring --games 4=480,8=490 [--characters …]
 //                                    [--pairs normal-hard,easy-normal,easy-hard]
 //
@@ -12,7 +12,8 @@
 // every four at 8 players, one each at 5, all five and each in turn twice at 6, and every ordered pair at 2 players; a
 // character's win rate is over all its seats. levels: one character at a time, half the table at each of two levels
 // (Easy–Normal, Normal–Hard, Easy–Hard); the higher half's share of the games won. --out keeps each job's result and
-// skips jobs already done.
+// skips jobs already done. --seed S: job n plays the seeds from S + 100,003 · n (default 1), so a second sweep with
+// another S is a fresh sample.
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
@@ -57,9 +58,10 @@ function plan(args: string[]): Job[] {
   // levels: which pairs of levels (--pairs normal-hard,easy-normal); all three by default.
   const pairs = arg(args, "--pairs")?.split(",").map((x) => x.split("-")) ?? ALL_PAIRS;
   const jobs: Job[] = [];
+  const base = Number(arg(args, "--seed") ?? 1);
   // Every job its own seeds: jobs that share seeds share the deals' luck, which then sticks to a position in the pool
   // (and so to the characters that sit there) instead of averaging out.
-  const add = (j: Omit<Job, "key" | "seed">) => jobs.push({ ...j, key: `${j.study}-${j.players}-${j.map}-${j.variant}-${j.pool.join("+")}`.replace(/[:]/g, "_"), seed: 1 + jobs.length * 100003 });
+  const add = (j: Omit<Job, "key" | "seed">) => jobs.push({ ...j, key: `${j.study}-${j.players}-${j.map}-${j.variant}-${j.pool.join("+")}`.replace(/[:]/g, "_"), seed: base + jobs.length * 100003 });
   for (const map of maps)
     for (const variant of variants)
       for (const p of players) {
