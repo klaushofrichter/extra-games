@@ -4673,3 +4673,17 @@ Records are history: an older record is not edited when a newer one changes it. 
   small lines under the name start at the card's own padding (8 px from the colour bar, was 32 px), so they have 24 px
   more room. The same in both layouts: under each other facing north or south, side by side facing east or west
   (E-195). `board.css`.
+- **E-203 · 2026-12-21 · Klaus** — **Nebula Express: a star's panel faces the board's way, as the Spaceport does.**
+  Klaus: "it now seems that the text for the Star detail window is always oriented towards the owner, and not the
+  orientation. … Use the current orientation when the window opens, i.e. the same as the spaceport; when the
+  orientation changes during display of the window, change the orientation to follow the new orientation."
+  *Implementation (Claude):* the panel no longer faces the seated player nearest the tap (E-195's `facingFor` is gone);
+  it opens turned to the board's facing and, while open, turns and moves with it (E-200's glide, the shorter way
+  round). Replaces E-195's and E-200's "faces whoever tapped / keeps facing that player". `board.js`;
+  `scripts/e2e/nebula_express_stars.py` checks it opens facing the board both south and east and follows each turn.
+- **E-204 · 2026-12-21 · Klaus** — **Nebula Express: joined, fitted cluster outlines on every map.** Klaus, after the
+  Trefoil trial (E-201): "do the cluster maps for all boards."
+  *Implementation (Claude):* every map's clusters use E-201's `fittedShapes` (one area each, grown to fit, 120 px
+  reach); the `FITTED` list is gone. `tests/nebula-express-clusters.test.ts` now checks every map, on the curves as
+  drawn: one area per cluster, its stars inside, every other cluster's star outside (30 px), no overlap and at least
+  6 px between clusters. All seven maps pass as they are. New version of Nebula Express.
