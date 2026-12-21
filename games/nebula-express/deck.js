@@ -176,8 +176,8 @@ export function mount(root, ctx) {
   }
 
   /** Show stars on the phone's own map (nothing is sent; a button may point at one on the board). */
-  function showStars(stars, title, lanes = [], cluster = null) {
-    sheet = { stars, title, lanes, cluster };
+  function showStars(stars, title, lanes = [], cluster = null, pairSep = null) {
+    sheet = { stars, title, lanes, cluster, pairSep };
     zoom = null;
     renderSheet();
   }
@@ -267,9 +267,10 @@ export function mount(root, ctx) {
     const one = sheet.stars.length === 1 ? sheet.stars[0] : null;
     el.innerHTML = `<div class="ned-card ned-sheetcard"><div class="ned-row"><b class="ned-title">${esc(sheet.title)}</b><button type="button" class="ned-close" aria-label="Close">✕</button></div>
       ${mapSVG({ w: 340, h: 300, stars: sheet.stars, lanes: sheet.lanes, zkey: "sheet", cluster: sheet.cluster ?? null })}
-      <p class="ned-sub">${sheet.cluster !== null && sheet.cluster !== undefined ? `<b>${esc(map.clusters[sheet.cluster]?.name ?? "")}</b>: ${sheet.stars.length} stars` : sheet.stars.map((i) => `${sheet.stars.length > 1 ? star(i) : `<b>${esc(starName(map, i))}</b>`} in ${esc(clusterOf(map, i))}`).join(" · ")}</p>
+      <p class="ned-sub">${sheet.cluster !== null && sheet.cluster !== undefined ? `<b>${esc(map.clusters[sheet.cluster]?.name ?? "")}</b>: ${sheet.stars.length} stars` : sheet.pairSep ? `<b>${esc(starName(map, sheet.stars[0]))} ${sheet.pairSep} ${esc(starName(map, sheet.stars[1]))}</b> in ${esc(clusterOf(map, sheet.stars[0]))}${clusterOf(map, sheet.stars[1]) !== clusterOf(map, sheet.stars[0]) ? ` and ${esc(clusterOf(map, sheet.stars[1]))}` : ""}` : sheet.stars.map((i) => `${sheet.stars.length > 1 ? star(i) : `<b>${esc(starName(map, i))}</b>`} in ${esc(clusterOf(map, i))}`).join(" · ")}</p>
       <p class="ned-small">Double tap the map to zoom in or out; drag it when zoomed.</p>
-      ${one !== null && view.phase !== "over" ? `<button type="button" class="ned-point" data-point="${one}">Point at ${esc(starName(map, one))} on the board</button><p class="ned-small">Everyone sees it pulse in your colour.</p>` : ""}</div>`;
+      ${one !== null && view.phase !== "over" ? `<button type="button" class="ned-point" data-point="${one}">Point at ${esc(starName(map, one))} on the board</button><p class="ned-small">Everyone sees it pulse in your colour.</p>` : ""}
+      ${sheet.pairSep && view.phase !== "over" ? `<button type="button" class="ned-point" data-point="${sheet.stars[0]}" data-to="${sheet.stars[1]}"${sheet.lanes.length ? ` data-lanes="${sheet.lanes.join(",")}"` : ""}>Point at ${esc(starName(map, sheet.stars[0]))} ${sheet.pairSep} ${esc(starName(map, sheet.stars[1]))} on the board</button><p class="ned-small">Everyone sees both pulse in your colour.</p>` : ""}</div>`;
     lockScroll();
   }
 
@@ -906,7 +907,8 @@ export function mount(root, ctx) {
         const title = describeEvent(map, ev).title;
         if (ev.kind === "nebula") return showStars(map.stars.flatMap((st, i) => (st.k === ev.cluster ? [i] : [])), title, [], ev.cluster);
         const stars = eventStars(map, ev);
-        if (stars.length) return showStars(stars, title, ev.kind === "comet" ? [ev.lane] : []);
+        // A Wormhole's or a Comet's two ends: one button that lights both on the board (Klaus, E-208).
+        if (stars.length) return showStars(stars, title, ev.kind === "comet" ? [ev.lane] : [], null, stars.length === 2 ? (ev.kind === "wormhole" ? "↔" : "–") : null);
         return;
       }
       // Your banner: your network lights up on the board, and on a map open here (Klaus, E-128).
