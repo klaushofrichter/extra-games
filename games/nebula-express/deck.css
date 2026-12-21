@@ -220,3 +220,5 @@ button.ned-portrait { position: relative; padding: 0; font: inherit; cursor: poi
 .ned-pass .ned-homeline { grid-column: 1 / -1; }
 /* E-195 (Klaus): a Spaceport passenger whose start and end are joined by claimed lanes, as it wishes: a light tint. */
 .ned-card.ned-portcard.ned-linked { background: #E6F5E3; }
+/* A passenger this company can never fly: at both its stars every lane is another company's (Klaus, E-207). */
+.ned-card.ned-stranded, .ned-card.ned-portcard.ned-linked.ned-stranded { background: #F8E2DF; }
