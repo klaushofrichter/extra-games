@@ -49,6 +49,8 @@ Four players (Hong Kong rules, One hand), phase 2 (E-170):
     With reduced motion (a table of its own, PORT + 2, one phone and three AI players) the board's deal takes about a
     second with nothing flying, the AI players play on, and the phone reveals its hand. MJ_VIDEO=<dir> records the
     board's deal as a video (PORT + 3).
+  - E-199: after a hint, an undo and peeks, a new deal shows 0 hints, 0 undos, 0 peeks and 0:00 on the phone's counts
+    line and the board's status.
 Everywhere: no browser console error or uncaught exception; the phone layout rules of games-service (D-065); the
 rules sheet with its picture.
 
@@ -557,6 +559,45 @@ def quick_undo(board, d, T):
     print(f"two quick undos: two pairs {round(gap)} ms apart (from {start} tiles, {k} pairs taken first)")
 
 
+def deal_stats(board, d, T):
+    """E-199: a new deal starts its counts from 0: after a hint, an undo and peeks, the phone's counts line and the
+    board's status (with Peek on) show 0 hints, 0 undos, 0 peeks and 0:00 for the next deal."""
+    a, b = free_pairs(board)[0]
+    n = left(board)
+    T.tap(board, f'.mjs-tile[data-i="{a}"]')
+    time.sleep(0.2)
+    T.tap(board, f'.mjs-tile[data-i="{b}"]')
+    wait(lambda: left(board) == n - 2, 5, "the pair taken")
+    confirm(d, "hint")
+    confirm(d, "undo")
+    wait(lambda: left(board) == n, 5, "the pair back")
+    d.locator(".mjd-peek").click()
+    d.wait_for_selector(".mjd-peek.on", timeout=5000)
+    d.locator("[data-status-toggle]").click()
+    board.wait_for_selector(".mjs-status", state="visible", timeout=5000)
+    counts = lambda: d.text_content(".mjd-counts")
+    before = counts()
+    assert re.search(r"[1-9]\d* hints · [1-9]\d* undos · [1-9]\d* peeks? · ", before), before
+    assert board.text_content(".mjs-peeks") != "0 peeks", board.text_content(".mjs-peeks")
+    d.locator('.mjd-solo-buttons [data-do="deal"]').click()
+    d.locator(".mjd-ask-extra input").fill("4322")
+    d.locator(".mjd-ask-extra select").select_option("pagoda")
+    d.locator(".mjd-ask:not([hidden]) .mjd-yes").click()
+    wait(lambda: "Deal #4322" in board.text_content(".mjs-status") and "Deal #4322" in d.text_content(".mjd-big"), 8, "deal #4322")
+    wait(lambda: counts().startswith("0 pairs taken · 0 hints · 0 undos · 0:00"), 5, f"the phone's counts at 0 ({counts()})")
+    assert "0 peeks" in d.text_content(".mjd-line-text"), d.text_content(".mjd-line-text")
+    wait(lambda: board.text_content(".mjs-peeks") == "0 peeks", 5, "the board's peeks at 0")
+    time.sleep(1.2)  # the clock stands until the first pair is taken
+    assert board.text_content(".mjs-time") == "0:00", board.text_content(".mjs-time")
+    T.shot(d, "solo-phone-new-deal-counts")
+    T.shot(board, "solo-board-new-deal-status")
+    print(f"new deal: counts from '{before}' to '{counts()}', board '{board.text_content('.mjs-status')}'")
+    d.locator(".mjd-peek").click()
+    d.wait_for_selector(".mjd-peek:not(.on)", timeout=5000)
+    d.locator("[data-status-toggle]").click()
+    board.wait_for_selector(".mjs-status", state="hidden", timeout=5000)
+
+
 def screencast(page):
     """Records the page (Chrome's screencast) until the returned function is called with a .webm path."""
     cdp = page.context.new_cdp_session(page)
@@ -719,6 +760,7 @@ def solo(browser):
         off_way(board, d, T)
         highlight(board, d, T)
         no_win_and_undo(board, d, T)
+        deal_stats(board, d, T)
 
         # A new deal: another number and layout.
         d.locator('.mjd-solo-buttons [data-do="deal"]').click()

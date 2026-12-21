@@ -11,7 +11,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { starFits } from "./nebula-room.ts";
-import { clusterShape } from "./nebula-shapes.ts";
+import { clusterShape, fittedShapes } from "./nebula-shapes.ts";
 import { SPECIES } from "../games/nebula-express/engine/core.ts";
 
 const OUT = join(import.meta.dirname, "..", "games", "nebula-express", "assets");
@@ -521,10 +521,13 @@ function homeSpecies(m: { id: string; stars: Star[]; lanes: [number, number, num
   return out;
 }
 
+/** E-201: the maps whose clusters are joined into one area each and grown to fit (a trial on the Trefoil Galaxy). */
+const FITTED = new Set(["trefoil"]);
 /** E-195: each cluster's outline (scripts/nebula-shapes.ts) and each star's home species, added to every map. */
 function finish<M extends ReturnType<typeof build>>(m: M) {
   const h = homeSpecies(m);
-  return { ...m, stars: m.stars.map((s, i) => (h[i] ? { ...s, h: h[i] } : s)), clusters: m.clusters.map((c, k) => ({ ...c, shape: clusterShape(m.stars, k) })) };
+  const shapes = FITTED.has(m.id) ? fittedShapes(m.stars) : m.clusters.map((_, k) => clusterShape(m.stars, k));
+  return { ...m, stars: m.stars.map((s, i) => (h[i] ? { ...s, h: h[i] } : s)), clusters: m.clusters.map((c, k) => ({ ...c, shape: shapes[k] })) };
 }
 const MAPS = [pocket(), ring(), spiral(), twin(), heart(), wheel(), trefoil()].map(finish);
 const STAR_FILL: Record<Kind, string> = { blue: "#5BC0FF", yellow: "#FFD93D", red: "#FF6B6B", green: "#6BE38A" };

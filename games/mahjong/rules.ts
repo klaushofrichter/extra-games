@@ -74,6 +74,7 @@ function hkAwards(s: HkState): GameAward[] {
   return out.filter((a): a is GameAward => !!a && a.seats.length > 0);
 }
 
+// The awards and the summary are about the deal that ended: a new deal starts its counts from 0 (E-199).
 function soloAwards(s: SoloState): GameAward[] {
   const won = s.over === "won";
   const seats = [s.seat];
