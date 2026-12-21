@@ -828,6 +828,9 @@ export function mount(root, ctx) {
       for (const id of st.won ?? []) lines.push(`Claimed ${lane(id)}`);
       for (const id of st.lost ?? []) lines.push(`Sorry: ${lost(id)} went to an earlier company (+1¢)`);
       if (st.kind === "recruit") lines.push(`${recruitText(st, { verb: ["Recruited", "sent back"] }).replace(/^sent/, "Sent")}, +1¢`);
+      // Another company was first to a passenger it chose, or none was left (E-206).
+      for (const x of st.lostTo ?? []) lines.push(`Sorry: ${esc(SPECIES_INFO[x.species]?.name ?? "a passenger")} went to ${esc(nameOf(x.seat))} first`);
+      if (st.short) lines.push(`Sorry: no passenger was left for you${st.short > 1 ? ` (${st.short} short)` : ""}`);
       if (st.kind === "pass") lines.push("Passed: +1¢");
       if (st.module) lines.push(`Fitted ${esc(MODULE_INFO[st.module].name)}`);
     }

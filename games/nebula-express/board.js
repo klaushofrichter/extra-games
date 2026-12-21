@@ -24,7 +24,7 @@
 import { esc, playerColor, remainingMs, ROT, seatPlates, svg, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
-import { describeEvent, drawSteps, smoothPath, starInfo, homeText, eventStars, aiThinkShare, logEntries, logItemHTML, recruitText, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName, sunStars, isLastRound, endText, isFinished, laneName, lanesOf, playerName, assetUrl } from "/games/nebula-express/assets/shared.js";
+import { describeEvent, drawSteps, smoothPath, starInfo, homeText, eventStars, aiThinkShare, logEntries, logItemHTML, recruitLost, recruitText, kindGlyph, MODULE_INFO, platePositions, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName, sunStars, isLastRound, endText, isFinished, laneName, lanesOf, playerName, assetUrl } from "/games/nebula-express/assets/shared.js";
 import { cue, hum, loadSounds, voice } from "/games/nebula-express/assets/sounds.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 
@@ -1285,7 +1285,7 @@ export function mount(root, ctx) {
     const lines = (view.last?.steps ?? []).filter((x) => x.seat === seat).flatMap((x) =>
       x.kind === "fly" ? (x.trips ?? []).map((t) => `flew ${esc(SPECIES_INFO[c.delivered.find((d) => d.id === t.card)?.species]?.name ?? "a passenger")}, +${t.smiles} Smiles`)
       : x.kind === "build" ? [x.won?.length ? `built ${x.won.map(lane).join(", ")}` : "built nothing", ...(x.lost ?? []).map((id) => `lost ${lane(id)}`)]
-      : x.kind === "recruit" ? [recruitText(x)]
+      : x.kind === "recruit" ? [recruitText(x), ...recruitLost(x, nameOf, esc)]
       : x.kind === "pass" ? ["passed, +1¢"] : [`fitted ${esc(MODULE_INFO[x.module]?.name ?? "a module")}`],
     );
     const status = view.phase === "orders" ? (c.locked ? "Ready" : "Choosing…") : view.phase === "over" ? (view.winners.includes(seat) ? "Winner" : "") : "";
