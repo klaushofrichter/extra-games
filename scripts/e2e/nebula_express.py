@@ -244,6 +244,27 @@ def push_up(d, x, y, steps=8, sideways=4):
     touch(d, [(x + i * sideways, y - i * (y + 150) / steps) for i in range(steps + 1)])
 
 
+def push_picture(d, sideways=4):
+    """Push an open passenger card up by its picture (E-144: the picture is the handle). The finger goes down where it
+    can: on the picture's middle as far as it shows inside the card's window, which is checked to be the picture (a
+    card scrolled far down hides it above the screen, and a push there touches nothing)."""
+    at = d.evaluate("""() => {
+        const o = document.querySelector('.ned-info'), p = o.querySelector('.ned-portrait');
+        const a = o.getBoundingClientRect(), b = p.getBoundingClientRect();
+        const top = Math.max(a.top, b.top), bottom = Math.min(a.bottom, b.bottom);
+        if (bottom - top < 40) return null;
+        const x = b.left + b.width / 2, y = (top + bottom) / 2;
+        return p.contains(document.elementFromPoint(x, y)) ? [x, y] : null;
+    }""")
+    assert at, "the passenger's picture shows on the phone, to push it by"
+    push_up(d, at[0], at[1], sideways=sideways)
+
+
+def visible_toast(d):
+    """The phone's message while it shows (the platform's toast keeps its last words once hidden: no reading those)."""
+    return d.locator(".deck-toast.on").all_text_contents()
+
+
 def no_card_half_out(board):
     """E-144: once a fling is over, no card is left showing at a seat's edge (the sling's slots are all hidden)."""
     wait(lambda: board.evaluate("() => [...document.querySelectorAll('.sling-item')].every((e) => getComputedStyle(e).visibility === 'hidden')"), 4, "no card left half out at a seat's edge")
@@ -254,8 +275,7 @@ def fling_from(board, k, opener, name):
     opener()
     k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
     species = k.locator(".ned-info .ned-title").inner_text()
-    bb = k.locator(".ned-info .ned-portrait").bounding_box()
-    push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2, sideways=6)
+    push_picture(k, sideways=6)
     wait(lambda: species in (board.locator(".ne-shownwrap").text_content() if board.locator(".ne-shownwrap").count() == 1 else ""), 6, f"{species} on the board, flung from {name}")
     no_card_half_out(board)
     k.wait_for_selector(".ned-info", state="hidden")
@@ -297,8 +317,7 @@ def fling_check(board, k, j):
     assert board.locator(".ne-shownwrap").count() == 0 and j.locator(".ned-info:not([hidden])").count() == 1, "a push on the text is no fling"
     j.locator(".ned-info").evaluate("e => e.scrollTop = 0")
     time.sleep(0.2)
-    bb = j.locator(".ned-info .ned-portrait").bounding_box()
-    push_up(j, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2)
+    push_picture(j)
     board.wait_for_selector(".ne-shownwrap", timeout=6000)
     j.wait_for_selector(".ned-info", state="hidden")
     time.sleep(0.6)
@@ -315,8 +334,7 @@ def fling_check(board, k, j):
     # Klaus flings his: Jo's puffs away (smoke and sparkles), Klaus's lands; one card on the board.
     k.locator(".ned-main .ned-pass .ned-face").first.click()
     k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
-    bb = k.locator(".ned-info .ned-portrait").bounding_box()
-    push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2)
+    push_picture(k)
     board.wait_for_selector(".ne-puff", state="attached", timeout=6000)
     time.sleep(0.15)
     keep(board, "fling-puff")
@@ -338,25 +356,15 @@ def fling_check(board, k, j):
     k.locator(".ned-main .ned-pass .ned-face").first.click()
     k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
     keep(k, "fling-phone")
-    info_end(k)
-    # Once more if the rules said "wait a moment" (the 3 s between a player's gestures, on a slow machine).
-    for attempt in range(2):
-        if attempt:
-            time.sleep(3.5)
-            if k.locator(".ned-info[hidden]").count():
-                k.locator(".ned-main .ned-pass .ned-face").first.click()
-                k.wait_for_selector(".ned-info:not([hidden]) .ned-infocard")
-            info_end(k)
-        bb = k.locator(".ned-info .ned-portrait").bounding_box()
-        push_up(k, bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2, sideways=10)
-        try:
-            board.wait_for_selector(".ne-shownwrap", timeout=6000)
-            break
-        except Exception:
-            said = k.locator('.toast, [role=status], [role=alert]').all_text_contents()
-            print("the card pushed from its picture did not land; the phone says:", said, flush=True)
-            if attempt or not any("Wait a moment" in t for t in said):
-                raise AssertionError(f"the card pushed from its picture did not land; the phone says: {said}")
+    # Scrolled a little, the picture still showing: the push takes it from where it shows (push_picture checks it is
+    # under the finger). Scrolled to the card's end, a passenger with a long text hides the picture above the screen.
+    k.locator(".ned-info").evaluate("e => { e.scrollTop = 60; e.dispatchEvent(new Event('scroll')); }")
+    time.sleep(0.2)
+    push_picture(k, sideways=10)
+    try:
+        board.wait_for_selector(".ne-shownwrap", timeout=6000)
+    except Exception:
+        raise AssertionError(f"the card pushed from its picture did not land; the phone says: {visible_toast(k)}")
     time.sleep(0.6)
     card = board.locator(".ne-shownwrap")
     before = card.get_attribute("style")
