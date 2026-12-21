@@ -914,6 +914,8 @@ describe("an event's two ends: one button on the phone for the board (E-208)", (
   it("the event's map sheet points at both ends at once, with the Comet's lane", () => {
     const deck = readFileSync(join(ROOT, "games/nebula-express/deck.js"), "utf8");
     expect(deck).toContain('stars.length === 2 ? (ev.kind === "wormhole" ? "↔" : "–") : null');
+    // A lane chip (What happened to you: a lane claimed or lost) opens the same: one button for the lane.
+    expect(deck).toContain('isLane ? [Number(t.dataset.laneOf)] : [], null, isLane ? "–" : "↔")');
     expect(deck).toMatch(/sheet\.pairSep && view\.phase !== "over" \? `<button type="button" class="ned-point" data-point="\$\{sheet\.stars\[0\]\}" data-to="\$\{sheet\.stars\[1\]\}"/);
   });
 });

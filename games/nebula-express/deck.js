@@ -942,7 +942,9 @@ export function mount(root, ctx) {
         // A passenger's trip chip on its card opens its trip window; any other pair shows both stars (and the lane).
         const card = t.closest(".ned-main .ned-pass");
         if (card) return showTrip(Number(card.dataset.card));
-        return showStars([a, b], `${starName(map, a)} ${t.dataset.laneOf !== undefined ? "–" : "and"} ${starName(map, b)}`, t.dataset.laneOf !== undefined ? [Number(t.dataset.laneOf)] : []);
+        // A lane (one claimed, lost or closed) or a Wormhole's two ends: one line and one button for the board (E-208).
+        const isLane = t.dataset.laneOf !== undefined;
+        return showStars([a, b], `${starName(map, a)} ${isLane ? "–" : "↔"} ${starName(map, b)}`, isLane ? [Number(t.dataset.laneOf)] : [], null, isLane ? "–" : "↔");
       }
       if (t.dataset.star !== undefined && t.classList.contains("ned-star")) return showStars([Number(t.dataset.star)], starName(map, Number(t.dataset.star)));
       if (t.dataset.allstars !== undefined) return void ((sel.star = null), render());
