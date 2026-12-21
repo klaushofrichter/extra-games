@@ -4737,3 +4737,12 @@ Records are history: an older record is not edited when a newer one changes it. 
   Spaceport (E-129), so no passenger is given twice; a test checks it. The status box's title (*Round 7 of 14*, *Who
   goes first?*) is left aligned; the Spaceport's stays centred. `engine/game.ts`, `assets/shared.js` (`recruitLost`),
   `board.js`, `deck.js`, `board.css`; tests in `tests/nebula-express.test.ts`. New version of Nebula Express.
+- **E-207 · 2026-12-21 · Klaus** — **Nebula Express: on the phone, a passenger that can never be flown is light red.**
+  Klaus: "on the phone, when there is no way that a passenger can by flown, because it's not starting or ending on a
+  star that belongs to other players already, the passenger should be shown with a slightly red background".
+  *Implementation (Claude):* a trip needs one end to be a stop of the company's (its home, or a star one of its lanes
+  touches; `judgeTrip`). When at both of a passenger's stars every lane already belongs to another company and neither
+  is the home, neither can ever become a stop: the card (in the hand and at the Spaceport) gets a light red background
+  (`#F8E2DF`, over the green of a linked Spaceport card). Lanes still free, or one of its own at an end, keep it as it
+  is. `stranded` in `assets/shared.js`, `deck.js`, `deck.css`; tests in `tests/nebula-express.test.ts`. New version of
+  Nebula Express.

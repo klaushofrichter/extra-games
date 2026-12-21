@@ -886,3 +886,26 @@ describe("whole games", () => {
     for (const c of publicView(t).companies) expect([c.smiles, c.outlook]).toEqual([outlook[c.seat], outlook[c.seat]]);
   });
 });
+
+describe("a passenger that can never be flown is marked on the phone (E-207)", () => {
+  const m = MAPS.pocket;
+  const at = (star: number) => m.lanes.flatMap(([a, b], id) => (a === star || b === star ? [id] : []));
+  const [from, to] = m.lanes[0];
+  const others = (owner: number[], star: number) => at(star).forEach((id) => (owner[id] = 1));
+  it("only when every lane at both its stars is another company's and neither is the home", () => {
+    const home = m.stars.findIndex((_, i) => i !== from && i !== to);
+    const owner = m.lanes.map(() => -1);
+    expect(shared.stranded(m, owner, 0, home, from, to)).toBe(false); // free lanes: it may still be built
+    others(owner, from);
+    expect(shared.stranded(m, owner, 0, home, from, to)).toBe(false); // the other end is still open
+    others(owner, to);
+    expect(shared.stranded(m, owner, 0, home, from, to)).toBe(true);
+    expect(shared.stranded(m, owner, 0, from, from, to)).toBe(false); // an end at the home is a stop
+    owner[at(to)[0]] = 0;
+    expect(shared.stranded(m, owner, 0, home, from, to)).toBe(false); // an own lane at an end
+  });
+  it("is shown light red on the phone's card", () => {
+    expect(readFileSync(join(ROOT, "games/nebula-express/deck.css"), "utf8")).toMatch(/\.ned-card\.ned-portcard\.ned-linked\.ned-stranded \{ background: #F8E2DF; \}/);
+    expect(readFileSync(join(ROOT, "games/nebula-express/deck.js"), "utf8")).toContain('stranded(m(), view.owner, view.me, mine().home, h.from, h.to) ? " ned-stranded"');
+  });
+});

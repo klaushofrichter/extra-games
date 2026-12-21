@@ -304,6 +304,16 @@ export function flyable(h, credits, index = 0) {
   return (r.cost ?? 0) <= credits;
 }
 
+/**
+ * A passenger this company can never fly (Klaus, E-207): a trip needs one end to be a stop of the company's (its home,
+ * or a star one of its lanes touches), and at both of this passenger's stars every lane is already another company's,
+ * so neither can become one. `m` the map, `owner` each lane's company (-1 unclaimed), `home` the company's home star.
+ */
+export function stranded(m, owner, seat, home, from, to) {
+  const open = (star) => star === home || m.lanes.some(([a, b], id) => (a === star || b === star) && (owner[id] === seat || owner[id] === -1));
+  return !open(from) && !open(to);
+}
+
 /** A Recruit in the log (E-144): "recruited 2", "recruited 2, sent back 1", or only "sent back 1" (nobody taken). */
 export function recruitText(st, { verb = ["recruited", "sent back"] } = {}) {
   const n = (st.took?.length ?? 0) + (st.blind ?? 0);

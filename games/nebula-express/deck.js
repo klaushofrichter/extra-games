@@ -21,7 +21,7 @@
 import { esc, noTapAfterDrag, playerColor, remainingMs, ROT, useStyles } from "/shared/board-kit.js";
 import { ART } from "/games/nebula-express/assets/art.js";
 import { MAPS } from "/games/nebula-express/assets/maps.js";
-import { clusterOf, homeStars, describeEvent, eventStars, flyable, KIND_NAME, logEntries, recruitText, logItemHTML, kindGlyph, MODULE_INFO, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName, sunStars, isLastRound, endText, playerName, assetUrl } from "/games/nebula-express/assets/shared.js";
+import { clusterOf, homeStars, describeEvent, eventStars, flyable, KIND_NAME, logEntries, recruitText, logItemHTML, stranded, kindGlyph, MODULE_INFO, SIGHT_FILE, SPECIES_ABOUT, SPECIES_ID, SPECIES_INFO, starName, sunStars, isLastRound, endText, playerName, assetUrl } from "/games/nebula-express/assets/shared.js";
 
 const ORDERS = { fly: "Fly", build: "Build", recruit: "Recruit", refit: "Refit", pass: "Pass" };
 /** Two taps this close in time (ms) and place (px) are a double tap, which shows the detail (E-126, as Copper Pipes). */
@@ -652,7 +652,7 @@ export function mount(root, ctx) {
     const taking = port >= 0 && sel.recruit.includes(port);
     const sending = back && sel.back.includes(h.id);
     const dear = pick && ready && !picked ? tooDear(h) : null;
-    return `<div class="ned-card ned-pass${picked || taking || sending ? " picked" : ""}${back ? " ned-backcard" : ""}${pick && !ready ? " off" : ""}${port >= 0 ? " ned-portcard" : ""}${port >= 0 && h.linked ? " ned-linked" : ""}" data-card="${h.id}" data-routes="${h.routes.length}"${port >= 0 ? ` data-portcard="${port}"` : ""}>
+    return `<div class="ned-card ned-pass${picked || taking || sending ? " picked" : ""}${back ? " ned-backcard" : ""}${pick && !ready ? " off" : ""}${port >= 0 ? " ned-portcard" : ""}${port >= 0 && h.linked ? " ned-linked" : ""}${mine() && stranded(m(), view.owner, view.me, mine().home, h.from, h.to) ? " ned-stranded" : ""}" data-card="${h.id}" data-routes="${h.routes.length}"${port >= 0 ? ` data-portcard="${port}"` : ""}>
       <div class="ned-mini" data-mini="${h.id}" role="button" aria-label="Show the trip on the map">${mapSVG({ w: 96, h: 64, from: h.from, to: h.to, lanes: route ? route.lanes : [], tiny: true })}</div>
       <div class="ned-pbody"><div class="ned-row ned-whorow">${face(h.species, h.id)}${who(h.species, "ned-sp", h.id)}<b class="ned-fare"><i class="ned-smile"></i> ${h.fare}</b></div>
       <div class="ned-trip">${pair(h.from, h.to, { sep: "→" })}</div>
