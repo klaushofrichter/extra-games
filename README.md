@@ -220,16 +220,16 @@ all credits earned; and every problem (a refused order, an AI that never locks i
 replay). `npm run sim:nebula-characters -- --study characters|levels …` (`scripts/nebula-characters.ts`) runs it over
 maps, player counts, levels and settings in parallel jobs and prints the tables of `docs/nebula-express-ai.md`;
 `node scripts/nebula-fair.ts` gives each seat's and the first company's share of the games won on one map. The study
-of 19 Dec 2026 (E-157), with the command lines, is in `docs/nebula-express-ai.md`.
+of 21 Dec 2026 (E-205), with the command lines, is in `docs/nebula-express-ai.md`, the earlier ones below it.
 `npm run nebula:maps` writes the maps (`scripts/nebula-maps.ts`), `npm run nebula:art` lists the art files present
 (`scripts/nebula-art.ts`); tests keep both current.
 
-[![Nebula Express: which AI player wins? The study of 19 Dec 2026 at a glance; click for the results](docs/nebula-express-ai-study.webp)](docs/nebula-express-ai.md)
+[![Nebula Express: which AI player wins? The study of 21 Dec 2026 at a glance; click for the results](docs/nebula-express-ai-study.webp)](docs/nebula-express-ai.md)
 
-The infographic above (click it for the results page, with every table and how they were made): at one level no
-character is far ahead or far behind (76–129 % of an even share in every cell), a higher level wins clearly more often
-than a lower one, and the seats are fair enough on every map. The picture predates E-175, which gave the characters habits so that AI players
-choose differently; the results page has the new tables.
+The infographic above (click it for the results page, with every table and how they were made; 154,120 games on all
+seven maps): at one level no character is far ahead or far behind (84–122 % of an even share in every cell; at Normal
+the Shuttle leads, at Hard the Shuttle and the Tycoon), a higher level wins clearly more often than a lower one, the
+Trefoil Galaxy's three homes are even, and on the three older maps some homes win clearly more often than others.
 
 ## Playing them locally
 

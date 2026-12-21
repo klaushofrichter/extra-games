@@ -62,6 +62,7 @@ Records are history: an older record is not edited when a newer one changes it. 
 | E-170 | E-197 | Mahjong solo: an undo of several pairs plays back on the board one pair at a time, about 0.5 s apart, each with the undo sound |
 | E-197 | E-198 | Mahjong solo: Highlight free tiles is a 4 px gold outline edged dark, with a glow and the tile a little forward, no longer a thin warm rim |
 | E-166 | E-198 | Mahjong solo: the hint's halo goes after 10 s, or at once with the next move (a peek included), fading out |
+| E-157, E-175 | E-205 | Nebula Express' AI study: the results of 21 Dec 2026 (seven maps, three players too, new seeds) replace E-157's and E-175's tables, which stay in `docs/nebula-express-ai.md` as history |
 
 - **E-001 · 2026-10-14 · Klaus** — A private repository for games that are not public yet (private games, early
   releases). Tables get them only when an administrator ticks this repository for them in the games-service console.
@@ -4687,3 +4688,36 @@ Records are history: an older record is not edited when a newer one changes it. 
   reach); the `FITTED` list is gone. `tests/nebula-express-clusters.test.ts` now checks every map, on the curves as
   drawn: one area per cluster, its stars inside, every other cluster's star outside (30 px), no overlap and at least
   6 px between clusters. All seven maps pass as they are. New version of Nebula Express.
+- **E-205 · 2026-12-21 · Klaus** — **Nebula Express: the AI study again, on the current AI and all seven maps.** Klaus:
+  "ok, re-run the simulations, you can do that over night and we review by the morning. Adapt the article content to
+  the findings and replace it." E-157's study was from before E-175's habits and E-180's Trefoil Galaxy; E-175 re-ran
+  Studies 1 and 2 on six maps and E-180 measured the Trefoil Galaxy's seats. Nothing retuned, no rule change.
+  *Implementation (Claude):*
+  - *The game:* 2026.12.20.2 (rules and AI as in 2026.12.20.4), default settings; every map at the sizes it is offered
+    for, three players included: Pocket Cluster and Twin Moons at 2, 3 and 4 players, the Trefoil Galaxy at 3, Donut
+    Ring and Nebula Heart at 4 and 6, Pinwheel Spiral and Star Wheel at 6 and 8.
+  - *Method:* E-157's (`scripts/nebula-characters.ts`, balanced seating with `--orders`, each job its own seeds), with a
+    new `--seed S` for each command's first seed, so this is a fresh sample rather than a replay of E-157's or E-175's
+    games. Hard twice E-157's games. At 3 players the levels study seats two players at the lower level and one at the
+    higher (on the Trefoil Galaxy).
+  - *Size:* 154,120 games in 5 h 7 min (four jobs on four cores), no problem in any (every order legal, every game ran
+    its 14 rounds and replayed exactly): Study 1, 118,120; levels, 13,200; events off and modules off, 22,800. Seats
+    and the first company from Study 1's games.
+  - *Characters:* all 225 values (5 characters × 15 tables × 3 levels) lie between 84 % and 122 % of par (E-157:
+    76–129 %). Easy is even (96–102 % over all maps). At Normal the Shuttle leads (112 % over all maps, the best in 14
+    of 15 tables), the other four 96–98 %. At Hard the Shuttle (106 %; 107–110 % at 2 and 3 players) and the Tycoon
+    (105 %; 107 % at 4 players, 114 % at 8) lead; the Tour guide trails a little (96 %). The same picture as E-175's
+    re-run on other seeds.
+  - *Levels:* Normal's half beats Easy's in 79–97 % of games, Hard's beats Easy's in 89–98 %, Hard's beats Normal's in
+    60–68 %. On the Trefoil Galaxy one Normal player beats two Easy ones in 77 % of games, one Hard player two Easy in
+    86 % and two Normal in 49 % (an even share 33 %).
+  - *Seats:* the Trefoil Galaxy's three homes are even at every level (97–103 %); the Star Wheel at 6 players and the
+    Twin Moons at Normal are even; the Pocket Cluster at 3 and 4, the Donut Ring at 4 and 6 and the Pinwheel Spiral at
+    6 and 8 keep uneven homes (53–80 % and 125–147 % at Normal), and the Star Wheel at 8 is uneven over the levels
+    (74–138 %). Going first: about par at 2 to 6 players, 92 % at 8 (86–99).
+  - *Pictures:* `docs/nebula-express-ai-study.webp` is the new infographic (E-157's is kept as
+    `nebula-express-ai-study-e157.webp`); games-service's Nebula Express page and news entry of 21 Dec 2026 use its
+    2400 px and 720 px versions and the article is rewritten from these results.
+  - *Rules for players:* `how-to-play.md` already says what this study shows (Easy even; the Shuttle leads at Normal
+    and Hard; uneven homes on the three older maps; the Trefoil Galaxy even), so it is unchanged; the Tycoon's lead at
+    Hard with 4 and 8 players is for Klaus to decide whether to mention. No game folder changed; no new version.
