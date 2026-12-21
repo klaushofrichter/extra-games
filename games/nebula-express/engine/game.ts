@@ -86,6 +86,10 @@ export interface Step {
   /** recruit: passengers sent back to the deck first (E-129) */
   back?: number;
   missed?: number;
+  /** recruit: each Spaceport passenger it chose that an earlier company took first, with that company (E-206) */
+  lostTo?: { seat: number; species: number }[];
+  /** recruit: passengers it had room for but got none, the deck being empty (E-206) */
+  short?: number;
   module?: string;
   credits: number;
   smiles: number;
@@ -607,6 +611,8 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
   const log: RoundLog = { round: s.round, event: s.event, orders: Object.fromEntries(s.order.map((x) => [x, orders[x].kind])), steps: [], timedOut };
   events.push({ name: "reveal", data: { round: s.round, orders: log.orders, timedOut } });
   const startOwner = [...s.owner];
+  // Who took each Spaceport passenger this round, and which: a later company choosing it learns who was first (E-206).
+  const portTaken: Record<number, { seat: number; species: number }> = {};
   for (const seat of dispatchSteps(s, orders)) {
     const c = s.companies[seat];
     const o = orders[seat];
@@ -695,13 +701,21 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
       for (const t of o.take) {
         if (room <= 0) break;
         if (t !== "deck" && s.port[t] !== null) {
+          portTaken[t] = { seat, species: s.cards[s.port[t]!].species };
           c.hand.push(s.port[t]!);
           step.took.push(s.port[t]!);
           s.port[t] = null;
         } else {
-          if (t !== "deck") step.missed++;
+          if (t !== "deck") {
+            step.missed++;
+            if (portTaken[t]) (step.lostTo ??= []).push(portTaken[t]);
+          }
+          // A blind draw instead (never a passenger someone holds or the Spaceport shows); none when the deck is empty.
           const id = drawFor(s);
-          if (id === null) continue;
+          if (id === null) {
+            step.short = (step.short ?? 0) + 1;
+            continue;
+          }
           c.hand.push(id);
           step.blind++;
         }

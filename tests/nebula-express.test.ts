@@ -667,6 +667,55 @@ describe("refit with three modules (E-144)", () => {
   });
 });
 
+describe("two companies recruit the same Spaceport passenger (E-206)", () => {
+  const both = (rt: any, a: number, b: number) => {
+    expect(lock(rt, a, { kind: "recruit", take: [0] }).ok).toBe(true);
+    expect(lock(rt, b, { kind: "recruit", take: [0] }).ok).toBe(true);
+  };
+  it("the first company gets it; the other is told who was first, and draws another (never the same one)", () => {
+    const { rt } = start(game, 2, { map: "pocket" });
+    const s = rt.state as State;
+    const [a, b] = s.order;
+    const card = s.port[0]!;
+    const species = s.cards[card].species;
+    const handsBefore = { [a]: [...s.companies[a].hand], [b]: [...s.companies[b].hand] };
+    both(rt, a, b);
+    const t = rt.state as State;
+    const steps = t.last!.steps.filter((x) => x.kind === "recruit");
+    const [first, second] = steps;
+    expect(first.took).toEqual([card]);
+    expect(first.lostTo).toBeUndefined();
+    expect(second.took).toEqual([]);
+    expect(second.lostTo).toEqual([{ seat: first.seat, species }]);
+    expect(second.blind).toBe(1);
+    expect(second.short).toBeUndefined();
+    const got = t.companies[second.seat].hand.filter((id) => !handsBefore[second.seat].includes(id));
+    expect(got).toHaveLength(1);
+    expect(got[0]).not.toBe(card);
+    // No passenger is held twice, or held and shown at the Spaceport.
+    const all = [...Object.values(t.companies).flatMap((c) => c.hand), ...t.port.filter((x): x is number => x !== null)];
+    expect(new Set(all).size).toBe(all.length);
+    const name = (seat: number) => ["Ann", "Bob"][seat] ?? `Seat ${seat}`;
+    expect(shared.recruitLost(second, name)).toEqual([`lost ${shared.SPECIES_INFO[species].name} to ${name(first.seat)}`]);
+    expect(shared.recruitText(second)).toBe("recruited 1");
+  });
+  it("with no passenger left in the deck, the other gets none, and is told so", () => {
+    const { rt } = start(game, 2, { map: "pocket" });
+    const s = structuredClone(rt.state as State);
+    const [a, b] = s.order;
+    s.deck = [];
+    for (const c of Object.values(s.companies)) c.delivered = [];
+    (rt as any).state = s;
+    both(rt, a, b);
+    const second = (rt.state as State).last!.steps.filter((x) => x.kind === "recruit")[1];
+    expect(second.blind).toBe(0);
+    expect(second.short).toBe(1);
+    expect(second.lostTo).toHaveLength(1);
+    expect(shared.recruitText(second)).toBe("recruited 0");
+    expect(shared.recruitLost(second, String)).toEqual([`lost ${shared.SPECIES_INFO[second.lostTo![0].species].name} to ${second.lostTo![0].seat}`, "found no passenger left"]);
+  });
+});
+
 describe("sending back alone, and delivered passengers travelling again (E-144)", () => {
   it("a Recruit may only send back (+1¢); refused when it neither takes nor sends back", () => {
     const { rt } = start(game, 2, { map: "pocket" });
