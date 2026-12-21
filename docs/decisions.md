@@ -4620,3 +4620,56 @@ Records are history: an older record is not edited when a newer one changes it. 
   earns no *Cheater*); `tests/mahjong-peek.test.ts` follows. The browser check (`scripts/e2e/mahjong.py`) uses a hint,
   an undo and peeks, starts a new deal, and reads 0 hints, 0 undos and 0:00 on the phone's counts line and 0 peeks
   and 0:00 on the board's status. The rules for players say so. New version of Mahjong.
+- **E-200 · 2026-12-21 · Klaus** — **Nebula Express: a star's panel follows the board's facing while it is open.**
+  Klaus: "the planet detail window should follow the orientation when it changes while it is displayed."
+  *Implementation (Claude):*
+  - The star panel (E-195) remembers whom it faces: the seated player clearly nearest the tap, or the board's facing.
+    When the board turns (the orientation buttons, `info.rotation`/`frontEdge`) or the seats change while it is open,
+    it is placed and turned again as it would open now: facing a player, it keeps facing that player (their plate's
+    turn now); with that player gone it chooses again from the tap, as at the open; facing the board's way (or on a
+    remote board), it follows the board, and moves to its place for that facing (in the open middle, away from the
+    star).
+  - It glides there over .45 s, the shorter way round, as the company window does when the board turns (E-135); with
+    reduced motion it snaps.
+  - Changes: `board.js`, `board.css`; the browser check `scripts/e2e/nebula_express_stars.py` opens a panel in the
+    middle of the Trefoil Galaxy, turns the board east and back, and checks the panel's turn and place; a panel facing
+    a player keeps facing them. New version of Nebula Express.
+- **E-201 · 2026-12-21 · Klaus** — **Nebula Express: the Trefoil Galaxy's clusters as one area each, grown to fit (a
+  trial).** Klaus: "The clusters are now shown when tapping a star. But in many cases the cluster markup is not
+  connected. Can you come up with a plan to connect them, so that there are not multiple unconnected areas for one
+  cluster? You can research this first on the latest three player map", then "OK to do the enlargement for the latest
+  three player map to see how this is working. We don't want the cluster regions to overlap anywhere, but it should be
+  also a shape the fits to the max".
+  *Implementation (Claude):*
+  - *Why they split (E-195):* a ribbon along the cluster's tree is drawn only where it keeps 94 px nearer its own
+    stars than any other along its whole length, so it is dropped whole. On the Trefoil 6 of 7 clusters came out as 2
+    or 3 areas: some cut that way (Capella Fringe, Pollux Isles), some with their stars on both sides of another
+    cluster (the rims: Hamal Patch, Schedar Isles, Antares Fringe; Enif Fringe across Capella's). Twin Moons, the
+    Nebula Heart, the Star Wheel and the Pocket Cluster have a few such clusters too (cut only).
+  - *Only the Trefoil Galaxy* for now (`FITTED` in `scripts/nebula-maps.ts`); the other maps keep E-195's outlines
+    exactly (a test compares them).
+  - *Joined:* the parts today's outline leaves apart are joined along their spanning tree: a straight line where it
+    keeps 60 px from every other star and out of the other clusters' outlines, else a path found round them on the
+    grid (Dijkstra, at least 39 px from other stars, dearer through other clusters' ground). Only Schedar Isles' join
+    to Schedar is routed (round the north-east, between the stars and the map's edge).
+  - *Grown to fit:* each cluster's skeleton is its stars, the ribbons today's outline keeps, and its joins. A point
+    belongs to a cluster within 120 px of its stars and ribbons (40 px of a join, so a join stays a band), when it is
+    nearer to that skeleton by 14 px than to any other cluster's (a Voronoi-like share of the map: clusters never
+    overlap and keep at least 7 px between them, 10.6 px measured on the curves as drawn), when other clusters' stars
+    stay 44 px away, and when it lies on the map's picture (the part E-153's VIEW shows, 20 px more), so nothing
+    reaches under the side panels or the plates. Corners are rounded with a smooth maximum; long straight runs get
+    points every 40 px so the Catmull-Rom curve keeps them straight. The soft fade is as before (`fittedShapes` in
+    `scripts/nebula-shapes.ts`).
+  - *The reach:* 120 px. At 80–100 px the rims look thin; at 150–170 px the inner clusters do not change (their
+    neighbours already limit them) and the rims fill the map's empty edges; at 170 px curves began to touch. The inner
+    clusters (Capella Fringe, Mira Patch, Pollux Isles, Enif Fringe) now fill the space up to their neighbours.
+  - Tests: `tests/nebula-express-clusters.test.ts`: on the Trefoil one area per cluster, its stars inside, every other
+    cluster's star outside (30 px), no overlap and at least 6 px between clusters, measured on the drawn curves; the
+    other maps' outlines equal E-195's `clusterShape`. New version of Nebula Express.
+- **E-202 · 2026-12-21 · Klaus** — **Nebula Express: the Standings cards' lines use the space under the rank.** Klaus,
+  on a screenshot of the Standings: "reduce the indentation where shown in green to have more margin on the right
+  side."
+  *Implementation (Claude):* the rank (20 px, was 22) stands beside the company's name only; the Smiles and the two
+  small lines under the name start at the card's own padding (8 px from the colour bar, was 32 px), so they have 24 px
+  more room. The same in both layouts: under each other facing north or south, side by side facing east or west
+  (E-195). `board.css`.
