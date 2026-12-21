@@ -7,6 +7,7 @@ import * as shared from "../games/nebula-express/assets/shared.js";
 import { graphOf, hops, SPECIES, laneEnds, linkedRoute } from "../games/nebula-express/engine/core.ts";
 import { publicView, type State } from "../games/nebula-express/engine/game.ts";
 import { loadGame, seats, start as startGame, type Game } from "./harness.ts";
+import { clusterShape } from "../scripts/nebula-shapes.ts";
 
 type Pt = { x: number; y: number };
 const loops = (flat: number[][]) => flat.map((l) => Array.from({ length: l.length / 2 }, (_, i) => ({ x: l[2 * i], y: l[2 * i + 1] })));
@@ -59,6 +60,52 @@ describe("the clusters' outlines (E-195)", () => {
       });
       expect(overlaps).toEqual([]);
     });
+});
+
+/** A loop's Catmull-Rom curve as the board draws it (smoothPath), sampled ten times per piece. */
+function curve(l: Pt[]) {
+  const out: Pt[] = [];
+  for (let i = 0, n = l.length; i < n; i++) {
+    const a = l[(i - 1 + n) % n], b = l[i], c = l[(i + 1) % n], e = l[(i + 2) % n];
+    const c1 = { x: b.x + (c.x - a.x) / 6, y: b.y + (c.y - a.y) / 6 }, c2 = { x: c.x - (e.x - b.x) / 6, y: c.y - (e.y - b.y) / 6 };
+    for (let t = 0; t < 1; t += 0.1) {
+      const u = 1 - t;
+      out.push({ x: u * u * u * b.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * c.x, y: u * u * u * b.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * c.y });
+    }
+  }
+  return out;
+}
+const signedArea = (l: Pt[]) => l.reduce((t, p, i) => { const q = l[(i + 1) % l.length]; return t + p.x * q.y - q.x * p.y; }, 0) / 2;
+
+describe("joined, fitted outlines on the Trefoil Galaxy (E-201)", () => {
+  const m = MAPS.trefoil;
+  const drawn = m.clusters.map((c) => loops(c.shape.out).map(curve));
+  it("one area per cluster, holding its own stars, with every other cluster's star outside", () => {
+    m.clusters.forEach((c, k) => {
+      const ls = drawn[k], big = ls.reduce((a, b) => (Math.abs(signedArea(b)) > Math.abs(signedArea(a)) ? b : a));
+      expect(ls.filter((l) => Math.sign(signedArea(l)) === Math.sign(signedArea(big))).length, c.name).toBe(1);
+      m.stars.forEach((s) => {
+        if (s.k === k) expect(inside(ls, s) && edgeDist(ls, s) > 26, `${s.n} in ${c.name}`).toBe(true);
+        else expect(!inside(ls, s) && edgeDist(ls, s) >= 30, `${s.n} outside ${c.name}`).toBe(true);
+      });
+    });
+  });
+  it("no two clusters overlap, and at least 6 px lie between them (the curves as drawn)", () => {
+    let gap = Infinity;
+    m.clusters.forEach((c, k) =>
+      m.clusters.forEach((d, j) => {
+        if (j === k) return;
+        for (const p of drawn[j].flat()) {
+          expect(inside(drawn[k], p), `${d.name} enters ${c.name}`).toBe(false);
+          gap = Math.min(gap, edgeDist(drawn[k], p));
+        }
+      }),
+    );
+    expect(gap).toBeGreaterThanOrEqual(6);
+  });
+  it("the other maps keep E-195's outlines", () => {
+    for (const o of Object.values(MAPS)) if (o.id !== "trefoil") o.clusters.forEach((c, k) => expect(c.shape, `${o.name}: ${c.name}`).toEqual(clusterShape(o.stars, k)));
+  });
 });
 
 describe("the passengers' home stars (E-195)", () => {

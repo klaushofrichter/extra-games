@@ -297,9 +297,10 @@ button.ne-ev.ne-again { font: inherit; color: inherit; text-align: left; cursor:
 /* The standings in the Spaceport box (Klaus, E-161): a tap on the title switches to them and back. */
 .ne-porttitle[data-standings] { cursor: pointer; }
 .ne-standings { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
-.ne-standings li { position: relative; background: #fff; border: 3px solid #1F1A3D; border-left: 10px solid var(--c); border-radius: 12px; padding: 6px 6px 6px 32px; display: flex; flex-direction: column; gap: 1px; font-size: 15px; line-height: 1.2; }
-.ne-standings li::before { content: attr(data-rank); position: absolute; left: 8px; top: 8px; font-weight: 800; font-size: 22px; }
-.ne-standings b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* E-202 (Klaus): the rank stands beside the name only; the lines under it start at the card's own padding. */
+.ne-standings li { position: relative; background: #fff; border: 3px solid #1F1A3D; border-left: 10px solid var(--c); border-radius: 12px; padding: 6px 6px 6px 8px; display: flex; flex-direction: column; gap: 1px; font-size: 15px; line-height: 1.2; }
+.ne-standings li::before { content: attr(data-rank); position: absolute; left: 8px; top: 6px; font-weight: 800; font-size: 20px; line-height: 1; }
+.ne-standings b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 22px; }
 .ne-standings .ne-now { font-weight: 800; font-size: 18px; }
 .ne-standings .ne-then { font-size: 12px; opacity: 0.8; white-space: nowrap; }
 /* E-169: every company; the list scrolls with one finger in the panel's own direction, the box keeps its size. */
