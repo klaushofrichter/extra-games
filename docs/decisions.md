@@ -4620,3 +4620,17 @@ Records are history: an older record is not edited when a newer one changes it. 
   earns no *Cheater*); `tests/mahjong-peek.test.ts` follows. The browser check (`scripts/e2e/mahjong.py`) uses a hint,
   an undo and peeks, starts a new deal, and reads 0 hints, 0 undos and 0:00 on the phone's counts line and 0 peeks
   and 0:00 on the board's status. The rules for players say so. New version of Mahjong.
+- **E-200 · 2026-12-21 · Klaus** — **Nebula Express: a star's panel follows the board's facing while it is open.**
+  Klaus: "the planet detail window should follow the orientation when it changes while it is displayed."
+  *Implementation (Claude):*
+  - The star panel (E-195) remembers whom it faces: the seated player clearly nearest the tap, or the board's facing.
+    When the board turns (the orientation buttons, `info.rotation`/`frontEdge`) or the seats change while it is open,
+    it is placed and turned again as it would open now: facing a player, it keeps facing that player (their plate's
+    turn now); with that player gone it chooses again from the tap, as at the open; facing the board's way (or on a
+    remote board), it follows the board, and moves to its place for that facing (in the open middle, away from the
+    star).
+  - It glides there over .45 s, the shorter way round, as the company window does when the board turns (E-135); with
+    reduced motion it snaps.
+  - Changes: `board.js`, `board.css`; the browser check `scripts/e2e/nebula_express_stars.py` opens a panel in the
+    middle of the Trefoil Galaxy, turns the board east and back, and checks the panel's turn and place; a panel facing
+    a player keeps facing them. New version of Nebula Express.
