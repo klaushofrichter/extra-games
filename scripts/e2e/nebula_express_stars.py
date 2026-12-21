@@ -3,11 +3,10 @@
   - a tap on a star lights its cluster: the cluster's own outline (a soft fill and an edge) and a ring round each of
     its stars, the tapped one stronger; it goes after 1.5 s, and a tap on another star replaces it;
   - a double tap on a star opens its panel (name, kind, cluster, lanes, travels, passengers, the home species where
-    there is one), facing whoever sits nearest the tap; a tap anywhere closes it;
+    there is one), facing the board's way as the Spaceport does (E-203); a tap anywhere closes it;
   - a passenger card names its home star (the Spaceport on the board, the phone's cards);
   - a Spaceport card turns light green once its start and end are joined by claimed lanes, as it wishes;
-  - an open star panel follows the board's facing: facing the board's way it turns and moves with it, facing a player
-    it keeps facing them (E-200);
+  - an open star panel turns and moves with the board's facing, and opens facing it (E-200, E-203);
   - facing east, the Standings show the companies side by side along the panel, four in view, and scroll along it
     (7 players on the Star Wheel);
   - on the Trefoil Galaxy (3 players), the Nebula Heart and the Pocket Cluster, with screenshots of each
@@ -92,13 +91,6 @@ def stars_of(board, mid):
           clusters: m.clusters.map((c) => c.name) }; }""", mid)
 
 
-def plates(board):
-    """Each seated plate's centre on the screen and its turn (degrees, from its transform)."""
-    return board.evaluate("""() => [...document.querySelectorAll('.kit-plates > .kit-plate')].map((p) => { const r = p.getBoundingClientRect(); const t = getComputedStyle(p).transform;
-        let deg = 0; if (t && t !== 'none') { const [a, b] = t.slice(7, -1).split(',').map(Number); deg = Math.round(Math.atan2(b, a) * 180 / Math.PI); }
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2, rot: deg }; })""")
-
-
 def tap(board, s):
     board.mouse.click(s["x"], s["y"])
 
@@ -113,18 +105,6 @@ def same_turn(a, b):
     return (int(a) - int(b)) % 360 == 0
 
 
-def nearest(items, p):
-    return min(items, key=lambda q: (q["x"] - p["x"]) ** 2 + (q["y"] - p["y"]) ** 2)
-
-
-def facing(ps, p, board_rot=0):
-    """The turn a star's panel takes: the plate clearly nearest the tap (the next a quarter further), else the board's."""
-    ds = sorted(((q["x"] - p["x"]) ** 2 + (q["y"] - p["y"]) ** 2) ** 0.5 for q in ps)
-    if len(ds) > 1 and ds[0] > 0.8 * ds[1]:
-        return board_rot
-    return nearest(ps, p)["rot"]
-
-
 def panel_geo(board):
     """The open star panel: the turn it says it has, the turn of its computed transform, and its centre's place."""
     return board.evaluate("""() => { const e = document.querySelector('.ne-starpanel'); if (!e) return null; const t = getComputedStyle(e).transform;
@@ -132,17 +112,15 @@ def panel_geo(board):
         return { facing: Number(e.dataset.facing), deg, left: parseFloat(e.style.left), top: parseFloat(e.style.top), board: Number(document.querySelector('.ne-root').dataset.facing) }; }""")
 
 
-def follows_facing(board, m, ps):
-    """E-200 (Klaus): an open star panel follows the board's facing. Facing the board's way, it turns and moves with the
-    board; facing a player, it keeps facing that player."""
+def follows_facing(board, s):
+    """E-200, E-203 (Klaus): an open star panel faces the board's way, as the Spaceport does, and turns and moves with
+    the board when its facing changes."""
     def turn_to(edge, deg):
         T.a("POST", "/face", {"edge": edge})
         wait(lambda: board.evaluate("() => Number(document.querySelector('.ne-root').dataset.facing)") == deg, 5, f"the board facing {edge}")
         time.sleep(0.8)  # the panel's glide (.45 s)
 
-    middle = next((x for x in m["stars"] if facing(ps, x, None) is None), None)
-    assert middle, "a star with no plate clearly nearest (its panel faces the board's way)"
-    double_tap(board, middle)
+    double_tap(board, s)
     board.wait_for_selector(".ne-starpanel")
     time.sleep(0.5)
     g0 = panel_geo(board)
@@ -153,27 +131,19 @@ def follows_facing(board, m, ps):
     assert same_turn(g1["facing"], -90) and same_turn(g1["deg"], -90), f"the panel turns with the board: {g0} {g1}"
     assert (g1["left"], g1["top"]) != (g0["left"], g0["top"]), f"and moves to its place for that facing: {g0} {g1}"
     keep(board, "trefoil-panel-east")
-    turn_to("south", 0)
-    g2 = panel_geo(board)
-    assert same_turn(g2["facing"], 0) and same_turn(g2["deg"], 0) and (g2["left"], g2["top"]) == (g0["left"], g0["top"]), f"and back: {g0} {g2}"
     board.mouse.click(960, 1000)
     wait(lambda: board.locator(".ne-starpanel").count() == 0, 3, "the panel to close")
-    # Facing a player: the board's turn leaves it facing them.
-    turned = [p for p in ps if not same_turn(p["rot"], 0)]
-    near = next((x for x in m["stars"] if turned and facing(ps, x, None) is not None and not same_turn(facing(ps, x, None), 0)), None)
-    if near:
-        want = facing(ps, near, None)
-        double_tap(board, near)
-        board.wait_for_selector(".ne-starpanel")
-        time.sleep(0.5)
-        assert same_turn(panel_geo(board)["facing"], want), "the panel faces the player by the star"
-        turn_to("east", -90)
-        ps2 = plates(board)
-        g3 = panel_geo(board)
-        assert same_turn(g3["facing"], nearest(ps2, near)["rot"]) and same_turn(g3["deg"], g3["facing"]), f"it keeps facing that player: {want} {g3}"
-        turn_to("south", 0)
-        board.mouse.click(960, 1000)
-        wait(lambda: board.locator(".ne-starpanel").count() == 0, 3, "the panel to close")
+    # Opened while the board faces east, it faces east at once.
+    double_tap(board, s)
+    board.wait_for_selector(".ne-starpanel")
+    time.sleep(0.5)
+    g2 = panel_geo(board)
+    assert same_turn(g2["facing"], -90) and same_turn(g2["deg"], -90), f"opened facing east, it faces east: {g2}"
+    turn_to("south", 0)
+    g3 = panel_geo(board)
+    assert same_turn(g3["facing"], 0) and same_turn(g3["deg"], 0) and (g3["left"], g3["top"]) == (g0["left"], g0["top"]), f"and back: {g0} {g3}"
+    board.mouse.click(960, 1000)
+    wait(lambda: board.locator(".ne-starpanel").count() == 0, 3, "the panel to close")
 
 
 def play_round(d):
@@ -224,7 +194,7 @@ def run(board, d, mid, n):
     time.sleep(0.3)
     assert board.locator(".ne-clustertap").count() == 1, "one cluster lit at a time"
     wait(lambda: board.locator(".ne-clustertap, .ne-clusterstars").count() == 0, 3, "the light to go")
-    # A double tap opens the panel, facing whoever sits nearest.
+    # A double tap opens the panel, facing the board's way (E-203).
     double_tap(board, s)
     board.wait_for_selector(".ne-starpanel")
     time.sleep(0.5)
@@ -233,27 +203,14 @@ def run(board, d, mid, n):
     for part in (s["n"], m["clusters"][s["k"]], "lanes", "travels", "passengers", "waiting here", "want to come here", "left from here", "delivered here", "at home here"):
         assert part.lower() in text, f"the panel shows {part!r}: {text!r}"
     assert board.locator(".ne-clustertap.held").count() == 1, "the cluster stays lit while the panel is open"
-    ps = plates(board)
-    want = facing(ps, s)
-    assert same_turn(panel.get_attribute("data-facing"), want), f"the panel faces {panel.get_attribute('data-facing')}, not {want}"
+    assert same_turn(panel.get_attribute("data-facing"), 0), f"the panel faces {panel.get_attribute('data-facing')}, not the board's way"
     keep(board, f"{mid}-panel")
     # A tap anywhere closes it, and the light with it.
     board.mouse.click(960, 1000)
     wait(lambda: board.locator(".ne-starpanel").count() == 0, 3, "the panel to close")
     wait(lambda: board.locator(".ne-clustertap").count() == 0, 3, "the light to go with it")
-    # A star by a plate turned another way: the panel turns to that player.
-    turned = [p for p in ps if not same_turn(p["rot"], want)]
-    if turned:
-        t = nearest(m["stars"], turned[0])
-        double_tap(board, t)
-        board.wait_for_selector(".ne-starpanel")
-        time.sleep(0.5)
-        assert same_turn(board.locator(".ne-starpanel").get_attribute("data-facing"), facing(ps, t)), "the panel faces the player by that star"
-        keep(board, f"{mid}-panel-turned")
-        board.mouse.click(960, 1000)
-        wait(lambda: board.locator(".ne-starpanel").count() == 0, 3, "the panel to close")
     if mid == "trefoil":
-        follows_facing(board, m, ps)
+        follows_facing(board, s)
     # Passenger cards name their home stars: the Spaceport on the board, the phone's Recruit screen.
     homes = board.locator(".ne-right .ne-card .ne-homeline")
     assert homes.count() >= 1, "the Spaceport's cards name a home"

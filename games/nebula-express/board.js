@@ -912,13 +912,13 @@ export function mount(root, ctx) {
     const evCard = e.target.closest("[data-ev]");
     if (evCard) return eventTap(evCard.dataset.ev === "now" ? view.event : view.next);
     // A star (or its name) on the map: its cluster glows for a moment (Klaus, E-148, E-195); a second tap on it within
-    // 300 ms and 30 px opens its panel, facing whoever tapped (E-195).
+    // 300 ms and 30 px opens its panel, facing the board's way (E-203).
     const starEl = e.target.closest(".ne-star[data-star], .ne-name[data-star]");
     if (starEl) {
       const star = Number(starEl.dataset.star), t = performance.now();
       if (lastStarTap && lastStarTap.star === star && t - lastStarTap.t <= DOUBLE_TAP_MS && Math.hypot(e.clientX - lastStarTap.x, e.clientY - lastStarTap.y) <= DOUBLE_TAP_PX) {
         lastStarTap = null;
-        return openStarPanel(star, e);
+        return openStarPanel(star);
       }
       lastStarTap = { star, t, x: e.clientX, y: e.clientY };
       return clusterTap(star);
@@ -978,34 +978,6 @@ export function mount(root, ctx) {
   // ---------- a star's panel (Klaus, E-195): a double tap on a star; any tap closes it, or 30 s ----------
   const STAR_PANEL_MS = 30000;
   let starPanel = null; // { star, el, rot, timer }
-  /** The board point (1920 × 1080) under a screen point. */
-  function boardPoint(e) {
-    const el = $(".ne-svg");
-    const mx = el?.getScreenCTM?.();
-    if (!mx) return null;
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(mx.inverse());
-    return { x: p.x, y: p.y };
-  }
-  /**
-   * Which way a star's panel faces (E-195): what belongs to a player faces that player. A remote board turns to its
-   * player already; on the table's board it is whoever sits clearly nearest to the tap (the nearest seated plate's turn,
-   * when the next is a quarter further away), else the board's facing. `seat` is the player it faces (null: the board's
-   * facing), so that it can keep facing them when the board turns or the seats change (E-200).
-   */
-  function facingFor(p) {
-    const seats = info?.controlSeats ?? [];
-    const remote = seats.length === 1 && info?.players?.find((x) => x.seat === seats[0])?.location === "remote";
-    if (remote || !p) return { turn: rot, seat: null };
-    const near = plates()
-      .map((q, seat) => ({ q, seat }))
-      .filter(({ q, seat }) => q && seated(seat))
-      .map((x) => ({ ...x, d: Math.hypot(x.q.x - p.x, x.q.y - p.y) }))
-      .sort((a, b) => a.d - b.d);
-    // Clearly nearer to one plate than to any other (a fifth); a tap in the middle faces the board's way.
-    if (!near.length || (near.length > 1 && near[0].d > 0.8 * near[1].d)) return { turn: rot, seat: null };
-    return near[0].q.rot === undefined ? { turn: rot, seat: null } : { turn: near[0].q.rot, seat: near[0].seat };
-  }
-  const seated = (seat) => !!info?.players?.some((x) => x.seat === seat);
   function starPanelHTML(star) {
     const m = MAPS[view.map];
     const s = starInfo(m, view, star);
@@ -1051,10 +1023,10 @@ export function mount(root, ctx) {
     el.style.top = `${at.y}px`;
     el.style.transform = `translate(-50%, -50%) rotate(${turn}deg)`;
   }
-  function openStarPanel(star, e) {
+  function openStarPanel(star) {
     closeStarPanel(true);
-    const p = boardPoint(e);
-    const { turn, seat } = facingFor(p);
+    // It faces the board's way, as the Spaceport does (Klaus, E-203).
+    const turn = rot;
     const el = document.createElement("div");
     el.className = "ne-starpanel";
     el.dataset.star = String(star);
@@ -1067,21 +1039,16 @@ export function mount(root, ctx) {
     cue(info, "swish");
     if (reduced()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
     else el.animate([{ opacity: 0, transform: `translate(-50%, -50%) rotate(${turn}deg) scale(.6)` }, { opacity: 1, transform: `translate(-50%, -50%) rotate(${turn}deg) scale(1)` }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
-    starPanel = { star, el, rot: turn, seat, at: p, timer: setTimeout(() => closeStarPanel(), STAR_PANEL_MS) };
+    starPanel = { star, el, rot: turn, timer: setTimeout(() => closeStarPanel(), STAR_PANEL_MS) };
   }
   /**
-   * The board turned or the seats changed while the panel is open (Klaus, E-200): it turns and moves as it would open
-   * now. Facing a player, it keeps facing them (their plate's turn now); with that player gone it chooses again from
-   * the tap, as at the open; facing the board's way, it follows the board. It glides there (the CSS transition, as the
-   * company window's turn, E-135), at once with reduced motion.
+   * The board turned while the panel is open (Klaus, E-200, E-203): it turns and moves with the board's facing, as the
+   * Spaceport does. It glides there (the CSS transition, as the company window's turn, E-135), at once with reduced motion.
    */
   function refaceStarPanel() {
     const sp = starPanel;
-    const q = sp.seat !== null && seated(sp.seat) ? plates()[sp.seat] : null;
-    const next = q && q.rot !== undefined ? { turn: q.rot, seat: sp.seat } : sp.seat !== null ? facingFor(sp.at) : { turn: rot, seat: null };
-    sp.seat = next.seat;
     // The shorter way round (270° is -90°), so the glide never spins it the long way.
-    let turn = next.turn;
+    let turn = rot;
     while (turn - sp.rot > 180) turn -= 360;
     while (turn - sp.rot < -180) turn += 360;
     if (turn === sp.rot) return;
