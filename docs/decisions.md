@@ -4746,3 +4746,13 @@ Records are history: an older record is not edited when a newer one changes it. 
   (`#F8E2DF`, over the green of a linked Spaceport card). Lanes still free, or one of its own at an end, keep it as it
   is. `stranded` in `assets/shared.js`, `deck.js`, `deck.css`; tests in `tests/nebula-express.test.ts`. New version of
   Nebula Express.
+- **E-208 · 2026-12-21 · Klaus** — **Nebula Express: a Wormhole's two ends, one button for the board.** Klaus: "when
+  shoing the detail of a Wormhole event that happens Next, we have the two end points as separate buttons for
+  highlight on the board map. I would like to see a single button that highlights both on the board map."
+  *Implementation (Claude):* the phone's map of an event with two ends (a Wormhole, a Comet's lane) names both as one
+  line (*A ↔ B*, *A – B* for the Comet), and under the map one button, *Point at A ↔ B on the board*, rings both on the
+  board at once in the player's colour (the Comet with its lane), as a passenger's trip is pointed at (E-127). Before,
+  each end was its own button, each opening its own map with its own button. The same for a lane named elsewhere
+  (Klaus: "on the "What happened to you" … a new lane that was build … the two stars have separate buttons on the lane
+  detail card. I would like to see a single button for the lane."): a lane's chip (claimed, lost, the Comet's) opens
+  its map with *Point at A – B on the board*, the lane drawn too. `deck.js`. New version of Nebula Express.
