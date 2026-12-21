@@ -272,7 +272,10 @@ export function logEntries(view, lg, m, nameOf, esc, face) {
         const trip = d ? { from: d.from, to: d.to, species: d.species } : null;
         line(`flew ${trip && face ? face(trip) : ""}${esc(SPECIES_INFO[d?.species]?.name ?? "a passenger")} +${t.smiles}`, trip);
       }
-    } else if (st.kind === "recruit") line(recruitText(st));
+    } else if (st.kind === "recruit") {
+      line(recruitText(st));
+      for (const t of recruitLost(st, nameOf, esc)) line(t);
+    }
     else if (st.kind === "pass") line("passed +1¢");
     else if (st.kind === "build") {
       if (st.won?.length) line(`built ${st.won.map(lane).join(", ")}`);
@@ -305,6 +308,17 @@ export function flyable(h, credits, index = 0) {
 export function recruitText(st, { verb = ["recruited", "sent back"] } = {}) {
   const n = (st.took?.length ?? 0) + (st.blind ?? 0);
   return [n || !st.back ? `${verb[0]} ${n}` : "", st.back ? `${verb[1]} ${st.back}` : ""].filter(Boolean).join(", ");
+}
+
+/**
+ * A Recruit's conflicts (E-206): each Spaceport passenger an earlier company took first ("lost Zippa to Bob"; a
+ * passenger drawn blind came instead, when the deck had one), and the passengers it had room for but found none
+ * ("found no passenger left"). `nameOf(seat)` names a company; `esc` escapes for HTML.
+ */
+export function recruitLost(st, nameOf, esc = (x) => x) {
+  const out = (st.lostTo ?? []).map((x) => `lost ${esc(SPECIES_INFO[x.species]?.name ?? "a passenger")} to ${esc(nameOf(x.seat))}`);
+  if (st.short) out.push(st.short === 1 ? "found no passenger left" : `found no passengers left for ${st.short}`);
+  return out;
 }
 
 /** An AI player's share of the 2–6 s it takes to choose in a round (E-147): a hash of the round and the seat, 0…1. */

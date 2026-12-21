@@ -4721,3 +4721,19 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Rules for players:* `how-to-play.md` already says what this study shows (Easy even; the Shuttle leads at Normal
     and Hard; uneven homes on the three older maps; the Trefoil Galaxy even), so it is unchanged; the Tycoon's lead at
     Hard with 4 and 8 players is for Klaus to decide whether to mention. No game folder changed; no new version.
+- **E-206 · 2026-12-21 · Klaus** — **Nebula Express: a Recruit says who was first to a passenger, and when none was
+  left; the status box's title reads from the left.** Klaus: "when two player recruit the same passenger, only one gets
+  the passenger. The status box However shows for both players "PLAYER recruited 1". We should identify that there was
+  a conflict and who won in the status box. Make sure that also the "random pick" is not distributing the same twice.
+  If there is only one passenger left, identify who lost and did not get a passenger. The title of the Status box
+  "Round 7 of 14" should be left aligned."
+  *Implementation (Claude):* the rules already gave a passenger taken first to the earlier company in the dispatch order
+  and a blind draw to the later one (counted as `missed`, said nowhere). The Recruit's step now also keeps `lostTo`
+  (each Spaceport passenger it chose that an earlier company took, with that company and the passenger's species) and
+  `short` (passengers it had room for when the deck had none). The round log on the board and the phone shows them
+  under the Recruit, as a lost lane is: "Bob recruited 1", then "Bob lost Zippa to Ann", or "Bob found no passenger
+  left"; the phone's round summary says "Sorry: Zippa went to Ann first" or "Sorry: no passenger was left for you"; the
+  company's details too. A blind draw takes its passenger out of the deck, which never holds one in a hand or at the
+  Spaceport (E-129), so no passenger is given twice; a test checks it. The status box's title (*Round 7 of 14*, *Who
+  goes first?*) is left aligned; the Spaceport's stays centred. `engine/game.ts`, `assets/shared.js` (`recruitLost`),
+  `board.js`, `deck.js`, `board.css`; tests in `tests/nebula-express.test.ts`. New version of Nebula Express.
