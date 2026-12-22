@@ -4796,8 +4796,9 @@ Records are history: an older record is not edited when a newer one changes it. 
   rules). These quiet intents are no moves and share log records; the platform still logs them, at most about one a second.
   - The badge stands beside the plate instead of on its inner edge (the platform's convention, D-235), because the map begins
     there.
-  - A card whose player's phone at the table is away goes back to the hand after 30 seconds untouched; a remote player's stays
-    until the phone is back or the player is exchanged, as the table's board may not act for remote players.
+  - A player whose phone goes away with a card on the board is like any away player (Klaus: "We already deal with this
+    situation in other games. Why do we do different here?"): the seat waits, the card stays, and the platform offers
+    *Exchange …*. The card goes back to the hand when the player is exchanged (`onSeatChanged`).
   - The pile is face down and drawn from the number of cards thrown away alone, so it looks the same after a reload and shows
     no kinds. Used action cards and cut lines go there too.
 - **E-212 · 2026-12-22 · Klaus** — **Lights On: the real night sky behind the dark city, and Skywatch.**

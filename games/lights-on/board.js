@@ -214,7 +214,7 @@ export function mount(root, ctx) {
   // it here or on the phone's map; what is shown while a finger drags it is sent on square by square, so that the
   // phone's map follows.
   let loose = null; // { key, seat, kind, card, x, y, angle, discard, want }
-  let drag = null, flying = false, sending = null, touched = 0;
+  let drag = null, flying = false, sending = null;
   const looseEl = $(".lo-loose"), tools = $(".lo-tools");
   const cellAt = (x, y) => {
     const cx = Math.floor((x - X0) / S), cy = Math.floor((y - Y0) / S);
@@ -330,7 +330,6 @@ export function mount(root, ctx) {
   function aim(to) {
     const l = loose, h = view.held;
     if (!l || !h) return;
-    touched = Date.now();
     l.want = { cell: h.cell, to: h.to, rot: h.rot, ...to };
     view.held = judged({ ...h, ...l.want });
     l.fresh = true;
@@ -349,7 +348,6 @@ export function mount(root, ctx) {
     const l = loose;
     if (!l || l.busy) return;
     l.busy = true;
-    touched = Date.now();
     while (sending) await sending;
     if (!gone && loose === l) await ctx.act(l.seat, name, payload);
     l.busy = false;
@@ -450,18 +448,6 @@ export function mount(root, ctx) {
     if (loose.discard) return void act("toss", { card });
     act(isLine(loose.kind) ? "lay" : "play", { card, cell, rot, to });
   });
-  /** A player whose phone went away leaves no card lying about: after half a minute untouched it goes back to the hand. */
-  let awayTimer = 0;
-  function watchAway() {
-    clearTimeout(awayTimer);
-    const h = view?.held, p = h && info.players?.find((x) => x.seat === h.seat);
-    if (!p || p.connected || !mayAct(h.seat)) return;
-    awayTimer = setTimeout(() => {
-      if (gone || !view.held || view.held.card !== h.card) return;
-      if (Date.now() - touched < 29000 || drag) return watchAway();
-      act("back", {});
-    }, 30000);
-  }
 
   // ---------- effects ----------
   const fx = $(".lo-fx");
@@ -716,7 +702,6 @@ export function mount(root, ctx) {
     update(v, events, i) {
       info = i;
       sling.info({ ...i });
-      setTimeout(() => !gone && view && watchAway());
       const news = (events ?? []).filter((e) => e.name !== "portrait");
       for (const e of events ?? []) if (e.name === "portrait") keepPortrait(e.data);
       if (!view) {
@@ -750,7 +735,6 @@ export function mount(root, ctx) {
     destroy() {
       gone = true;
       clearTimeout(star);
-      clearTimeout(awayTimer);
       for (const t of quiet.values()) clearTimeout(t);
       hum.stop();
       heaven.destroy();
