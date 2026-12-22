@@ -1199,7 +1199,7 @@ export function mount(root, ctx) {
     puff();
     const item = { species: d.species, from: d.from, to: d.to, fare: d.fare };
     await sling.fly(d.seat, { id: String(d.card), item, to });
-    if (gone) return;
+    if (gone || view.shown?.card !== d.card) return; // taken back or replaced on its way
     puff(); // another may have landed meanwhile
     placeShown(d.seat, item, to);
   }

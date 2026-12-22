@@ -307,19 +307,22 @@ function winContext(s: HkState, seat: number, concealedKinds: number[], winKind:
   };
 }
 
+/** The dealer's first 14 tiles as dealt: nothing drawn, laid down, discarded or claimed yet (a win now is a Heavenly hand). */
+const dealtHand = (s: HkState, seat: number) =>
+  seat === s.dealer && s.discards === 0 && !s.claimed && s.drawn === null && P(s, seat).melds.length === 0;
+
 /** The score a self-drawn win would have now (the player whose turn it is), or null. */
 export function selfWin(s: HkState, seat: number): Score | null {
   if (s.phase !== "turn" || s.turn !== seat || s.needDraw) return null;
   const p = P(s, seat);
-  const dealerFirst = seat === s.dealer && s.discards === 0 && !s.claimed;
-  if (s.drawn === null && !dealerFirst) return null;
+  if (s.drawn === null && !dealtHand(s, seat)) return null;
   const winKind = kindOf(s.drawn ?? p.hand[p.hand.length - 1]!);
   const sc = score(
     winContext(s, seat, handKinds(p), winKind, {
       selfDrawn: true,
       lastTile: s.wall.length === 0,
       kongReplacement: s.replacement !== null,
-      heavenly: dealerFirst,
+      heavenly: dealtHand(s, seat),
     }),
     s.settings.limit,
   );
@@ -464,20 +467,18 @@ export function onWin(s0: HkState, seat: number, p: Record<string, unknown> | un
   const s = structuredClone(s0);
   const events: Ev[] = [];
   const pl = P(s, seat);
-  const dealerFirst = seat === s.dealer && s.discards === 0 && !s.claimed;
   win(s, seat, null, s.drawn ?? pl.hand[pl.hand.length - 1]!, events, ctx, {
     selfDrawn: true,
     lastTile: s.wall.length === 0,
     kongReplacement: s.replacement !== null,
-    heavenly: dealerFirst,
+    heavenly: dealtHand(s, seat),
   });
   return { state: s, events };
 }
 
 function winRefusal(s: HkState, seat: number): string {
   const p = P(s, seat);
-  const dealerFirst = seat === s.dealer && s.discards === 0 && !s.claimed;
-  if (s.drawn === null && !dealerFirst) return "You can win on a tile you drew, or claim a discard";
+  if (s.drawn === null && !dealtHand(s, seat)) return "You can win on a tile you drew, or claim a discard";
   const sc = score(winContext(s, seat, handKinds(p), kindOf(s.drawn ?? p.hand.at(-1)!), { selfDrawn: true }), s.settings.limit);
   if (!sc) return "Your hand is not complete";
   return `Your hand has ${sc.base} faan; ${s.settings.minFaan} are needed to win`;

@@ -61,6 +61,7 @@ export function decide(v: SeatView, random: () => number, options: AiOptions = {
   };
 
   const moves: { value: number; intent: Intent }[] = [];
+  const mine = (m: Intent) => m.name === "play" && m.payload.to === v.me; // its own fuse
   const add = (value: number, name: string, payload: Record<string, unknown>) => moves.push({ value: easy ? value + (random() - 0.5) * 0.7 : value, intent: { name, payload } });
   const suspect = easy ? {} : suspicion(v, score);
   const dawn = 1 - v.left / v.total;
@@ -91,7 +92,7 @@ export function decide(v: SeatView, random: () => number, options: AiOptions = {
   let best: Intent | null = null;
   if (star) {
     const bold = easy ? 0.1 + dawn * 1.4 : Infinity;
-    best = moves.filter((m) => m.value < 0 && m.value > -bold).sort((a, b) => a.value - b.value)[0]?.intent ?? null;
+    best = moves.filter((m) => m.value < 0 && (m.value > -bold || mine(m.intent))).sort((a, b) => a.value - b.value)[0]?.intent ?? null;
   } else {
     const top = moves.sort((a, b) => b.value - a.value)[0];
     if (top && top.value >= 0.02) best = top.intent;
