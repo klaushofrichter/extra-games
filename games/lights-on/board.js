@@ -862,7 +862,7 @@ export function mount(root, ctx) {
         ${!c.stopped && (over || mayWatch()) ? `<button type="button" data-stop>${ICON.stop}<span>Stop</span></button>` : ""}
         ${over ? `<button type="button" class="go" data-win>${ICON.trophy}<span>Show the winner</span></button>` : info?.boardControl ? `<button type="button" class="go" data-next>${ICON.ok}<span>Next round</span></button>` : ""}</div>`;
     return `<h2>${r.result.crew ? "Lights on!" : "Dawn, and a dark city"}</h2>
-      <p>${many ? `Round ${view.round} of ${view.rounds}. ` : ""}${r.result.crew ? `${r.result.lights} lights are on; the crew needed ${view.need}.` : `${r.result.lights ? `Only ${r.result.lights} of ${view.need} lights are on.` : `No light is on; the crew needed ${view.need}.`} ${stars.length ? "The stargazers win the round." : "There was no stargazer among you."}`} The faulty district was the ${esc(placeName(r.faulty))}.</p>
+      <p>${many ? `Round ${view.round} of ${view.rounds}. ` : ""}${r.result.crew ? `${r.result.lights} lights are on; the crew needed ${view.need}.` : `${r.result.lights ? `Only ${r.result.lights} of ${view.need} lights are on.` : `No light is on; the crew needed ${view.need}.`} ${stars.length ? "The stargazers win the round." : "There was no stargazer among you."}`} The faulty district was the ${esc(placeName(view.faulty))}.</p>
       <ul>${rows.join("")}</ul>${foot}`;
   }
   function winHTML(r) {
