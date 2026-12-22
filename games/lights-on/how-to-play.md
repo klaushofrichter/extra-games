@@ -1,0 +1,76 @@
+# Lights On
+
+A storm has blacked out the city. Lay power lines from the plant to the districts and switch the lights on before dawn. But some of you are secretly stargazers, who love the dark sky.
+
+![A lineworker mends a cable over the dark city while a stargazer watches the Milky Way](assets/cover.webp)
+
+## In short
+
+- Your phone shows your secret **role**, your **favourite district** and five cards.
+- On your turn do one thing: lay a line, play an action card, or throw a card away. Then you draw a new card.
+- Lines start at the power plant and must fit every line they touch.
+- The **crew** wins when enough lights are on. The **stargazers** win when all cards are used up first.
+- Talk, promise, accuse. Nobody has to tell the truth.
+
+## Your secret
+
+**Crew or stargazer.** One role card more than there are players is shuffled, and one stays unseen. So nobody knows for sure how many stargazers there are.
+
+| Players | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Crew cards | 2 | 3 | 3 | 4 | 5 | 5 | 5 |
+| Stargazer cards | 1 | 1 | 2 | 2 | 2 | 3 | 4 |
+| Lights the crew needs | 5 | 9 | 6 | 8 | 9 | 8 | 7 |
+
+**Your favourite district.** Crew members want it lit at the end, stargazers want it dark. Your favourite is never the faulty district (see below).
+
+Tap the lid of your toolbox to cover your secret, and tap again to see it.
+
+## The city
+
+The power plant stands in the middle. Market and Theatre, near the plant, are worth 1 light each. Harbour, Old Town, Museum and Station, in the corners, are worth 3 lights each.
+
+One of the four corner districts has a **faulty transformer**. Nobody knows which. It gives no light, and everybody sees it as soon as a line reaches it.
+
+## Your turn
+
+### Lay a line
+
+- The line must connect to a line that has power, or to the plant.
+- Every side that touches another line or the plant must match: cable to cable, no cable to no cable.
+- A cable may point off the board or at an empty square. Beside a district anything is allowed; a cable that points at the district lights it.
+- A **dead end** has only one cable. It is a line like any other, and a nasty one.
+
+### Play an action card
+
+- **Blown fuse:** choose another player. They can't lay lines until the fuse is repaired.
+- **New fuse:** repairs a blown fuse, your own or somebody else's.
+- **Cable cutter:** takes one line off the board. Everything behind it goes dark until somebody closes the gap. The plant and the districts can't be cut.
+- **Telescope:** choose a corner district. Only you see whether it is the faulty one. Everybody sees where you look. Say what you like about it.
+
+### Throw a card away
+
+Face down. Nobody learns which card it was, unless you had already put it on the board.
+
+## Moving cards
+
+**On the board:** fling a card up and off your phone. It lies loose on the board. Drag it to a square; bright squares fit. Tap it to turn it. Then tap **Lay it**. Action cards go onto a player's box, a line or a corner district. Drop a card on the bin to throw it away. **Take back** returns it to your hand; nothing counts until you confirm.
+
+**On your phone:** tap a card, then a bright square on the small map. Tap again to turn it, then **Lay it**.
+
+> The cards look the same from every side of the table, and the arrows in the board's corners turn the words.
+
+## End of a round
+
+The crew wins at once when it has enough lights. Dawn comes when the last card has been played: then the stargazers win. All roles are shown.
+
+- Each winner gets **3 points**.
+- Everybody whose favourite district is as they wished gets **2 points**.
+
+Most points after the last round wins the game; a tie is shared.
+
+## Settings
+
+- **Rounds**: 1 to 3. Each round has new roles and a dark city.
+
+A quiet hum of the city can be switched on in the board's settings while you play.

@@ -1,7 +1,7 @@
 // Lights On's rules as pure functions on a plain-JSON state (E-210): a round's deal, laying lines, action cards, the
 // power, the end of a round, and what each seat may see. Randomness only from the context; nothing passed in is changed.
 import { CELLS, CORNERS, DISTRICTS, district, fits, isLine, maskOf, misfit, PLANT, power, sides, turnsOf, type Power } from "../assets/grid.js";
-import { KIND_OF, NEXT_MS, RULES, type ActionKind, type Held, type Kind, type Past, type Player, type Role, type RoundResult, type State, type Stats } from "./core.ts";
+import { KIND_OF, NEXT_MS, RULES, type ActionKind, type Held, type Kind, type Past, type Placed, type Player, type Role, type RoundResult, type State, type Stats } from "./core.ts";
 
 export interface Chance { random(): number }
 export interface Clock { setTimer(id: string, ms: number): void }
@@ -274,7 +274,7 @@ export interface PublicPlayer { seat: number; name: string; cards: number; blown
 export interface PublicView {
   phase: State["phase"]; round: number; rounds: number; order: number[]; turn: number; need: number; lights: number;
   players: Record<string, PublicPlayer>;
-  grid: ({ kind: Kind; rot: number; seat: number } | null)[];
+  grid: (Placed | null)[];
   deck: number; thrown: number; left: number; total: number;
   /** The faulty district once it is known to all, else null. */
   faulty: number | null;
@@ -297,7 +297,7 @@ export function publicView(s: State): PublicView {
   return {
     phase: s.phase, round: s.round, rounds: s.rounds, order: s.order, turn: s.turn, need: s.need, lights: lightsOf(pw.lit, s.faulty),
     players: each((p) => ({ seat: p.seat, name: p.name, cards: p.hand.length, blown: p.blown, points: p.points })),
-    grid: s.grid.map((g) => g && { kind: g.kind, rot: g.rot, seat: g.seat }),
+    grid: s.grid.map((g) => g && { ...g }),
     deck: s.deck.length, thrown: s.thrown, left: s.deck.length + s.order.reduce((a, x) => a + s.players[x].hand.length, 0), total: KIND_OF.length,
     faulty: s.faultyShown || open ? s.faulty : null,
     proven: s.proven, held, past: s.past, moveNo: s.moveNo, roles: { crew: t.crew, stars: t.stars },
