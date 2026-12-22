@@ -82,13 +82,13 @@ export function mount(root, ctx) {
   function place(c, rot, at) {
     if ("to" in at) return { to: at.to };
     const may = new Set(isLine(c.kind) ? c.fits.flat() : c.cells);
-    let cell = null, near = 46, over = null, close = Infinity;
+    const size = box.querySelector(".lod-cell").getBoundingClientRect().width;
+    let cell = null, near = size * 0.75, over = null, close = Infinity; // a square that fits beside the finger, but no farther
     for (const el of box.querySelectorAll(".lod-cell")) {
       const n = Number(el.dataset.cell), r = el.getBoundingClientRect(), d = Math.hypot(at.x - r.left - r.width / 2, at.y - r.top - r.height / 2);
       if (d < close) (close = d), (over = n);
       if (may.has(n) && d < near) (near = d), (cell = n);
     }
-    // Only a square right under the finger beats one that fits beside it.
     cell ??= over;
     if (isLine(c.kind) && !c.fits[rot].includes(cell)) rot = [1, 2, 3].map((k) => (rot + k) % 4).find((r) => c.fits[r].includes(cell)) ?? rot;
     return { cell, rot };
