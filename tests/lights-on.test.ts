@@ -3,15 +3,18 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CELLS, CORNERS, DISTRICTS, fits, maskOf, misfit, PLANT, power, sides, W, type Line, type LineKind } from "../games/lights-on/assets/grid.js";
+import { binStack, CELLS, CORNERS, DISTRICTS, drawSteps, fits, leanOf, maskOf, misfit, PLANT, power, sides, W, type Line, type LineKind } from "../games/lights-on/assets/grid.js";
+import { recall, remember } from "../games/lights-on/assets/portraits.js";
 import { decide } from "../games/lights-on/ai/agent.ts";
-import { KIND_OF, RULES, type Kind, type State } from "../games/lights-on/engine/core.ts";
+import { DRAW_SHOW_MS, KIND_OF, RULES, type Kind, type State } from "../games/lights-on/engine/core.ts";
+import { dealFaces, facesFor } from "../games/lights-on/engine/faces.ts";
 import { onAim, onBack, onFling, onLay, onPlay, onSeat, onToss, publicView, seatView, tableOrder } from "../games/lights-on/engine/game.ts";
 import { playGame } from "../scripts/lights-on-game-sim.ts";
-import { GAMES_DIR, loadGame, playOut, replaysExactly, start } from "./harness.ts";
+import { GAMES_DIR, loadGame, playOut, replaysExactly, start as table } from "./harness.ts";
+import { begun as start } from "./lights-on-kit.ts";
 
 const game = await loadGame("lights-on");
-const clock = { setTimer() {} };
+const clock = { now: () => 0, setTimer() {}, clearTimer() {} };
 const at = (x: number, y: number) => y * W + x;
 const empty = (): (Line | null)[] => Array(CELLS).fill(null);
 const ids = (k: Kind) => KIND_OF.flatMap((x, i) => (x === k ? [i] : []));
@@ -212,6 +215,158 @@ describe("a round", () => {
   });
 });
 
+describe("several rounds (E-214)", () => {
+  const S = (rt: any) => rt.state as State;
+  it("offers 1, 2, 3, 5 or 7 rounds; a number kept from before still counts", () => {
+    for (const [given, want] of [[undefined, 1], [2, 2], ["3", 3], ["5", 5], ["7", 7]] as const) expect(S(table(game, 2, given === undefined ? {} : { rounds: given }).rt).rounds).toBe(want);
+    for (const bad of [4, 6, 8, "x"]) expect(() => table(game, 2, { rounds: bad })).toThrow(/Rounds/);
+  });
+  it("adds up seven rounds with 2 and with 8 players: the first player passes on, points, roles and favourites count", () => {
+    for (const n of [2, 8]) {
+      const { rt, clock: time } = start(game, n, { rounds: "7" }, 11), firsts: number[] = [], points: Record<number, number> = {};
+      let round = 0;
+      while (!rt.over) {
+        const s = S(rt);
+        if (s.phase !== "playing") { time.advance(); continue; }
+        if (s.round !== round) (round = s.round), firsts.push(s.turn), expect(rt.boardView()).toMatchObject({ round, rounds: 7, turn: s.turn });
+        rt.submit(s.turn, decide(rt.view(s.turn) as any, () => 0.5) as any, "ai");
+        const e = S(rt);
+        if (e.phase !== "playing") for (const x of e.order) points[x] = (points[x] ?? 0) + e.result!.gains[x].win + e.result!.gains[x].fav;
+      }
+      const s = S(rt), from = s.order.indexOf(firsts[0]);
+      expect(firsts).toEqual(Array.from({ length: 7 }, (_, i) => s.order[(from + i) % n]));
+      for (const x of s.order) {
+        expect(s.players[x].points).toBe(points[x]);
+        expect(s.players[x].stats.crew + s.players[x].stats.stars).toBe(7);
+      }
+      const o = game.def.isOver(rt.state) as any, best = Math.max(...Object.values(points));
+      expect(o.table.columns).toEqual(["Player", "Points", "Crew", "Stargazer", "Favourites"]);
+      expect(o.highlights.winners).toEqual(s.order.filter((x) => points[x] === best).map((x) => s.players[x].name));
+      expect(replaysExactly(game, rt)).toBe(true);
+    }
+  });
+  it("tells at the end how often each role came; one round names the role and the favourite", () => {
+    const { rt, clock: time } = start(game, 5, { rounds: 3 }, 3);
+    playOut(rt, time, (v) => decide(v, () => 0.5));
+    const t = (game.def.isOver(rt.state) as any).table;
+    for (const row of t.rows) expect(row[2] + row[3]).toBe(3), expect(row[4]).toBeLessThanOrEqual(3);
+    const one = start(game, 5, {}, 3);
+    playOut(one.rt, one.clock, (v) => decide(v, () => 0.5));
+    const u = (game.def.isOver(one.rt.state) as any).table;
+    expect(u.columns.slice(2, 4)).toEqual(["Role", "Favourite"]);
+    for (const row of u.rows) expect(["Crew", "Stargazer"]).toContain(row[2]);
+  });
+  /** A game of two rounds whose first has just ended. */
+  function between(seed = 6) {
+    const r = start(game, 3, { rounds: 2 }, seed);
+    while (S(r.rt).phase === "playing") r.rt.submit(S(r.rt).turn, decide(r.rt.view(S(r.rt).turn) as any, () => 0.5) as any, "ai");
+    return r;
+  }
+  it("counts down to the next round, which comes by itself or at once from the board", () => {
+    const a = between();
+    expect(S(a.rt).phase).toBe("roundEnd");
+    expect(a.rt.boardView()).toMatchObject({ pause: { left: null, stopped: false } });
+    const t = a.clock.now();
+    a.clock.advance();
+    expect(a.clock.now() - t).toBe(45000);
+    expect(S(a.rt)).toMatchObject({ phase: "playing", round: 2, pause: null });
+    const b = between();
+    expect(b.rt.skipTimer("next")).toBe(true);
+    expect(S(b.rt).round).toBe(2);
+  });
+  it("stops for good, quietly: then only the button goes on", () => {
+    const { rt, clock: time } = between(), moves = S(rt).moveNo;
+    expect(rt.submit(1, { name: "stop", payload: {} }, "board" as any).ok).toBe(true);
+    expect(rt.submit(1, { name: "stop", payload: {} }, "board" as any).ok).toBe(false);
+    expect(rt.boardView()).toMatchObject({ phase: "roundEnd", pause: { left: null, stopped: true } });
+    expect(S(rt).moveNo).toBe(moves);
+    // Starview comes and goes: it stays stopped.
+    expect(rt.submit(1, { name: "watch", payload: {} }, "board" as any).ok).toBe(true);
+    rt.skipTimer("watch");
+    expect(rt.boardView()).toMatchObject({ phase: "roundEnd", sky: { watch: false }, pause: { stopped: true } });
+    rt.skipTimer("next");
+    expect(S(rt)).toMatchObject({ round: 2, phase: "playing" });
+    playOut(rt, time, (v) => decide(v, () => 0.5));
+    expect(rt.submit(1, { name: "stop", payload: {} }, "board" as any).ok).toBe(false);
+    expect(replaysExactly(game, rt)).toBe(true);
+  });
+  it("stands still during Starview and goes on with what was left", () => {
+    const { rt, clock: time } = between();
+    (time as any).advanceBy?.(0);
+    expect(rt.submit(1, { name: "watch", payload: {} }, "board" as any).ok).toBe(true);
+    const left = (rt.boardView() as any).pause.left;
+    expect(left).toBeGreaterThan(44000);
+    rt.skipTimer("next"); // held: the next round can't begin behind the sky
+    expect(S(rt)).toMatchObject({ phase: "roundEnd", sky: { watch: true } });
+    time.advance(); // two minutes without a tap
+    expect(rt.boardView()).toMatchObject({ phase: "roundEnd", sky: { watch: false }, pause: { left: null, stopped: false } });
+    const t = time.now();
+    time.advance();
+    expect(time.now() - t).toBe(left);
+    expect(S(rt).round).toBe(2);
+    playOut(rt, time, (v) => decide(v, () => 0.5));
+    expect(replaysExactly(game, rt)).toBe(true);
+  });
+});
+
+describe("a game from before (E-214)", () => {
+  it("whose state knows neither the draw nor the countdown goes on to its end", () => {
+    const { rt, clock: time } = start(game, 3), s = rt.state as any;
+    delete s.starter;
+    delete s.pause;
+    for (const x of s.order) (delete s.players[x].stats.crew), delete s.players[x].stats.stars;
+    expect((rt.boardView() as any).starter).toEqual({ pick: null, draw: null });
+    playOut(rt, time, (v) => decide(v, () => 0.5));
+    expect((rt.boardView() as any).reveal.times[s.order[0]]).toMatchObject({ crew: expect.any(Number), stars: expect.any(Number) });
+  });
+});
+
+describe("who begins (E-214)", () => {
+  const S = (rt: any) => rt.state as State;
+  it("a player picked on the board, tapped again nobody; nobody moves before, and phones are not told during the draw", () => {
+    const { rt, clock: time } = table(game, 4), card = S(rt).players[0].hand[0];
+    expect(rt.boardView()).toMatchObject({ phase: "starter", turn: -1, reveal: null });
+    expect(rt.submit(0, { name: "toss", payload: { card } }, "human")).toMatchObject({ ok: false, reason: expect.stringMatching(/begins/) });
+    expect(rt.submit(0, { name: "watch", payload: {} }, "board" as any).ok).toBe(false);
+    expect(rt.submit(0, { name: "pick", payload: { seat: 2 } }, "board" as any).ok).toBe(true);
+    expect(S(rt).starter.pick).toBe(2);
+    expect(rt.submit(0, { name: "pick", payload: { seat: 2 } }, "board" as any).ok).toBe(true);
+    expect(S(rt).starter.pick).toBeNull();
+    for (const seat of [9, "1", undefined]) expect(rt.submit(0, { name: "pick", payload: { seat } }, "board" as any).ok).toBe(false);
+    rt.skipTimer("start");
+    expect(S(rt).phase).toBe("drawing");
+    expect(rt.submit(0, { name: "pick", payload: { seat: 1 } }, "board" as any).ok).toBe(false);
+    expect((rt.boardView() as any).starter.draw.seat).toBe(S(rt).turn);
+    expect((rt.view(0) as any).starter.draw).toBeNull();
+    expect((rt.view(0) as any).turn).toBe(-1);
+    time.advance();
+    expect(S(rt).phase).toBe("playing");
+    const b = table(game, 4).rt;
+    b.submit(1, { name: "pick", payload: { seat: 3 } }, "board" as any);
+    b.skipTimer("start");
+    expect(S(b)).toMatchObject({ phase: "playing", turn: 3, starter: { pick: 3, draw: { seat: 3, random: false } } });
+  });
+  it("by itself after five minutes, at once with AI players alone, and when the last person leaves", () => {
+    const { rt, clock: time } = table(game, 3);
+    time.advance();
+    expect(time.now()).toBe(300000);
+    expect(S(rt).phase).toBe("drawing");
+    const two = table(game, 2).rt;
+    for (const seat of [0, 1]) two.seatChanged({ seat, playerId: `x${seat}`, name: "Bot", kind: "ai", edge: "south" } as any);
+    expect(S(two).phase).toBe("playing");
+  });
+  it("the light ends on the player drawn, inside the time the rules wait", () => {
+    for (let seed = 1; seed < 200; seed++) {
+      const order = [0, 1, 2, 3, 4, 5, 6, 7].slice(0, 2 + (seed % 7)), steps = drawSteps({ seat: seed % order.length, seed, random: true }, order);
+      expect(steps.at(-1)).toMatchObject({ seat: seed % order.length, final: true });
+      expect(steps.at(-1)!.at).toBeLessThan(DRAW_SHOW_MS);
+      steps.slice(1).forEach((x, i) => expect(x.seat).not.toBe(steps[i].seat));
+    }
+    const seen = new Set(Array.from({ length: 40 }, (_, i) => S(start(game, 4, {}, i).rt).turn));
+    expect(seen.size).toBe(4);
+  });
+});
+
 describe("a card on its way", () => {
   it("is flung, moved, turned and taken back without being played, and stays in the hand", () => {
     const s = scene(["straight", "cut"]), a = s.turn, card = s.players[a].hand[0];
@@ -226,6 +381,28 @@ describe("a card on its way", () => {
     expect(why(onAim(good, a, { cell: 400 }))).toBeTruthy();
     expect(ok(onBack(good, a)).state).toEqual(s);
   });
+  it("can be put on a square or a player's box at once from the phone, and leans wherever it can't be played", () => {
+    const s = scene(["straight", "fix", "blow"]), a = s.turn, b = s.order[(s.order.indexOf(a) + 1) % 3], [line, fix, blow] = s.players[a].hand;
+    expect(publicView(ok(onFling(s, a, { card: line, cell: at(6, 3), rot: 1 })).state).held).toMatchObject({ cell: at(6, 3), rot: 1, ok: true });
+    for (const cell of [at(2, 2), PLANT, 0]) expect(publicView(ok(onFling(s, a, { card: line, cell, rot: 1 })).state).held).toMatchObject({ cell, ok: false });
+    expect(publicView(ok(onFling(s, a, { card: blow, to: b })).state).held).toMatchObject({ to: b, cell: null, ok: true });
+    // A new fuse for oneself needs a blown one.
+    expect(publicView(ok(onFling(s, a, { card: fix, to: a })).state).held).toMatchObject({ to: a, ok: false });
+    s.players[a].blown = true;
+    expect(publicView(ok(onFling(s, a, { card: fix, to: a })).state).held).toMatchObject({ to: a, ok: true });
+    for (const bad of [{ cell: 77 }, { cell: 1.5 }, { to: 9 }, { to: "x" }]) expect(why(onFling(s, a, { card: blow, ...bad }))).toBeTruthy();
+  });
+  it("leaves the hand's count, the log of moves and the pile alone", () => {
+    const { rt } = start(game, 3), s = () => rt.state as unknown as State, a = s().turn, before = publicView(s());
+    const card = s().players[a].hand.find((c) => KIND_OF[c] === "straight" || KIND_OF[c] === "corner" || KIND_OF[c] === "tee") ?? s().players[a].hand[0];
+    rt.submit(a, { name: "fling", payload: { card } }, "human");
+    for (let i = 0; i < 30; i++) expect(rt.submit(a, { name: "aim", payload: { cell: i, rot: i % 4 } }, "board" as any).ok).toBe(true);
+    // One record for a whole drag, and none of it a move.
+    expect(rt.log.filter((r: any) => r.t === "intent" && r.intent.name === "aim").length).toBeLessThanOrEqual(2);
+    expect(rt.log.filter((r: any) => r.t === "intent").every((r: any) => r.quiet)).toBe(true);
+    rt.submit(a, { name: "back", payload: {} }, "human");
+    expect(publicView(s())).toEqual(before);
+  });
   it("goes back to the hand when the player is exchanged", () => {
     const { rt } = start(game, 3), a = (rt.state as unknown as State).turn;
     const lines = (rt.state as unknown as State).players[a].hand;
@@ -235,7 +412,7 @@ describe("a card on its way", () => {
     expect(s.held).toBeNull();
     expect(s.players[a].hand).toEqual(lines);
     expect((rt.boardView() as any).players[a].name).toBe("Zoe");
-    expect(onSeat(s, { seat: 77, name: "x", kind: "ai" })).toEqual({ state: s });
+    expect(onSeat(s, { seat: 77, name: "x", kind: "ai" }, { random: () => 0, ...clock })).toEqual({ state: s });
   });
 });
 
@@ -286,6 +463,9 @@ describe("whole games", () => {
     for (let n = 2; n <= 8; n++)
       for (let seed = 1; seed <= 4; seed++) expect(playGame(game, n, seed * 31 + n, { levels: ["normal", "easy"], rounds: seed === 1 ? 2 : 1 }).length).toBe(seed === 1 ? 2 : 1);
   });
+  it("a seven-round game of AI players ends and replays, with 2 and with 8", () => {
+    for (const n of [2, 8]) expect(playGame(game, n, 5, { rounds: 7 })).toHaveLength(7);
+  });
   it("random intents never break a game: refused ones leave the state as it was", () => {
     const { rt } = start(game, 4, {}, 9);
     let r = 12345;
@@ -316,17 +496,106 @@ describe("whole games", () => {
   });
 });
 
+describe("the portraits", () => {
+  const set = (name: string) => { const f = facesFor(name); return f.length === 16 ? "any" : f[0] === 0 ? "w" : "m"; };
+  it("go with common names, whatever the case and accents, and say nothing about others", () => {
+    for (const n of "Anna Bea Cleo Emma Ida Lena Lisa Mia Nora Rosa Sara Zoe".split(" ")) expect(set(`${n} (AI)`), n).toBe("w");
+    for (const n of "Ben Bob Finn Jack Leo Max Noah Otto Paul Sam Tom Theo".split(" ")) expect(set(`${n} (AI)`), n).toBe("m");
+    for (const n of ["Katharina", "HÉLÈNE", "maría josé", "Zoë", "Anne-Marie"]) expect(set(n), n).toBe("w");
+    for (const n of ["Klaus", "josé maria", "FRANÇOIS", "Jörg", "Günther M."]) expect(set(n), n).toBe("m");
+    for (const n of ["Alex", "Andrea", "Jean", "Kim", "Robin", "Sam", "K", "J.B.", "Player 3", "Schnuffi", "", "王"]) expect(set(n), n).toBe("any");
+  });
+  it("are different at every table; eight of a set fit, and a ninth name of it takes another", () => {
+    let k = 0;
+    const c = { random: () => ((k = (k * 16807 + 11) % 2147483647), k / 2147483647) };
+    const deal = (names: string[]) => names.map((_, i) => dealFaces(names.map((name, seat) => ({ seat, name })), c)[i]);
+    for (let i = 0; i < 30; i++) {
+      const w = deal(["Eva", "Ruth", "Mary", "Laura", "Olga", "Nina", "Alice", "Petra"]);
+      const mixed = dealFaces(["Alex", "Sam", "Klaus", "Eva", "Kim", "Otto", "Xq", "Ana"].map((name, seat) => ({ seat, name })), c);
+      expect(new Set(Object.values(mixed)).size).toBe(8);
+      expect([mixed[2] >= 8, mixed[5] >= 8, mixed[3] < 8, mixed[7] < 8]).toEqual([true, true, true, true]);
+      expect(Math.max(...w)).toBeLessThan(16);
+    }
+    const nine = dealFaces("Eva Ruth Mary Laura Olga Nina Alice Petra Karin".split(" ").map((name, seat) => ({ seat, name })), c);
+    expect(Object.values(nine).filter((f) => f < 8)).toHaveLength(8);
+    expect(new Set(Object.values(nine)).size).toBe(9);
+  });
+  it("can be changed by their player at any time, and the choice stays with the seat", () => {
+    const { rt } = start(game, 3), faces = () => (rt.boardView() as any).order.map((x: number) => (rt.boardView() as any).players[x].face), s = () => rt.state as unknown as State;
+    const other = s().players[1].face, free = [...Array(16).keys()].find((f) => !faces().includes(f))!;
+    for (const face of [other, 16, -1, 2.5, "x", undefined]) expect(rt.submit(0, { name: "face", payload: { face } } as any, "human").ok).toBe(false);
+    expect(rt.submit(0, { name: "face", payload: { face: free } }, "human").ok).toBe(true);
+    expect(s().players[0].face).toBe(free);
+    expect((rt.log.at(-1) as any).quiet).toBe(true);
+    rt.seatChanged({ seat: 0, playerId: "n", name: "Eva", kind: "human", edge: "south" });
+    expect(s().players[0].face).toBe(free); // chosen by hand, and hers to change
+    expect((rt.view(0) as any).facePicked).toBe(false);
+    rt.seatChanged({ seat: 1, playerId: "m", name: "Otto (AI)", kind: "ai", edge: "west" });
+    expect(s().players[1].face).toBeGreaterThanOrEqual(8);
+    expect(new Set(faces()).size).toBe(3);
+  });
+});
+
+describe("remembered portraits", () => {
+  it("win over a match by name, but not over somebody's own choice; nobody ever shares one", () => {
+    const { rt } = start(game, 4), s = () => rt.state as unknown as State, faces = () => s().order.map((x) => s().players[x].face);
+    const his = s().players[2].face; // only matched: it gives way
+    expect(rt.submit(0, { name: "face", payload: { face: his, remembered: true } }, "human").ok).toBe(true);
+    expect(s().players[0]).toMatchObject({ face: his, facePicked: true });
+    expect(s().players[2].face).not.toBe(his);
+    const before = faces();
+    // Chosen by the first player: the second one's phone remembers the same, and nothing happens, without a complaint.
+    expect(rt.submit(1, { name: "face", payload: { face: his, remembered: true } }, "human").ok).toBe(true);
+    // Who has chosen in this game is not asked again.
+    expect(rt.submit(0, { name: "face", payload: { face: before[1], remembered: true } }, "human").ok).toBe(true);
+    expect(faces()).toEqual(before);
+    expect(new Set(faces()).size).toBe(4);
+    playOut(rt, start(game, 4).clock, (v) => decide(v, () => 0.5));
+    expect(replaysExactly(game, rt)).toBe(true);
+  });
+  it("are kept by name, at most 100, the one used longest ago dropped first", () => {
+    let kept: unknown = "something else";
+    kept = remember(kept, "  Zoë  Maria ", 3);
+    expect(kept).toEqual([["zoe maria", 3]]);
+    expect(recall(kept, "ZOE MARIA")).toBe(3);
+    expect(recall(kept, "Zoe")).toBeNull();
+    for (let i = 0; i < 99; i++) kept = remember(kept, `P${i}`, i % 16);
+    kept = remember(kept, "zoe maria", 5); // used again: the newest
+    kept = remember(kept, "New", 1);
+    expect(kept).toHaveLength(100);
+    expect([recall(kept, "P0"), recall(kept, "P1"), recall(kept, "Zoë Maria")]).toEqual([null, 1, 5]);
+    expect(JSON.stringify(kept).length).toBeLessThan(48_000);
+    expect([recall([["a", 99], ["b"], 7, null], "a"), recall(undefined, "a"), remember([], "  ", 2)]).toEqual([null, null, []]);
+  });
+});
+
+describe("the pile in the bin", () => {
+  it("shows at most ten cards, and a new one goes on top without moving the others", () => {
+    expect(binStack(0)).toEqual([]);
+    expect(binStack(3)).toHaveLength(3);
+    for (let n = 1; n < 40; n++) {
+      const a = binStack(n), b = binStack(n + 1);
+      expect(b).toHaveLength(Math.min(10, n + 1));
+      // The same cards by their angles, one more on top, the bottom one gone from the eleventh on.
+      expect(b.slice(0, -1).map((c) => c[2])).toEqual(a.slice(n >= 10 ? 1 : 0).map((c) => c[2]));
+    }
+    for (let c = 0; c < 60; c++) expect(Math.abs(leanOf(c))).toBeGreaterThanOrEqual(9);
+  });
+});
+
 describe("the game's files", () => {
   const dir = join(GAMES_DIR, "lights-on");
   const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
   it("stay small: few files, under 3 MB, every sound under 27 KB", () => {
-    expect(files.length).toBeLessThanOrEqual(40);
+    expect(files.length).toBeLessThanOrEqual(60);
     expect(files.reduce((a, f) => a + statSync(f).size, 0)).toBeLessThan(3e6);
     for (const f of files.filter((x) => x.endsWith(".mp3"))) expect(statSync(f).size, f).toBeLessThan(27_000);
   });
   it("every sound has a gain and a file", () => {
     const src = readFileSync(join(dir, "assets/sounds.js"), "utf8"), gains = /GAINS = \{([\s\S]*?)\n\};/.exec(src)![1];
-    const cues = [...gains.matchAll(/^\s+(\w+):/gm)].map((m) => m[1]).filter((c) => c !== "card");
+    const made = [.../MADE = \[(.*?)\]/.exec(src)![1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+    expect(made).toContain("ufo");
+    const cues = [...gains.matchAll(/^\s+(\w+):/gm)].map((m) => m[1]).filter((c) => !made.includes(c));
     expect(cues.length).toBeGreaterThan(8);
     for (const c of [...cues, "hum"]) expect(files, c).toContain(join(dir, `assets/sounds/${c}.mp3`));
   });

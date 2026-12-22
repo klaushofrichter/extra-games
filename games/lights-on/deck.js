@@ -1,22 +1,25 @@
 // Lights On on the phone (E-209, E-210): the toolbox. In its lid, for this player only: their role and their favourite
-// district (a tap covers them). Below it the five cards. A card can be flung onto the board (the platform's sling) and
-// placed there with a finger, or played here on the small map: tap the card, tap a square, turn it, Lay it. So nobody
-// needs to reach the board. Choosing here is the phone's own business; the rules hear only of moves and of a card that is
-// on the board.
-import { esc, playerColor, ROT, useStyles } from "/shared/board-kit.js";
+// district (a tap covers them). Below it the five cards. A card is flung onto the board (the platform's sling), let go
+// over a square of the small map or over a player, or put there with two taps: it then lies there on the board as well
+// (view.held), and either side can move, turn, lay it or take it back. The small map shows it wherever it is moved on
+// the board. So nobody needs to reach the board. Before one's turn a choice is the phone's own business.
+import { esc, playerColor, remainingMs, ROT, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
-import { cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, facePos, H, ICON, isLine, layers, maskOf, pastText, pictureOf, PLANT, placeName, power, rolePos, turnsOf, W } from "/games/lights-on/assets/shared.js";
+import { cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, facePos, FACES, H, ICON, isLine, layers, leanOf, maskOf, pastText, pictureOf, PLANT, placeName, power, rolePos, terminalsSVG, turnsOf, W } from "/games/lights-on/assets/shared.js";
+import { KEY, recall } from "/games/lights-on/assets/portraits.js";
 
 export function mount(root, ctx) {
   useStyles("/games/lights-on/assets/shared.css");
   useStyles("/games/lights-on/deck.css");
   root.innerHTML = `<div class="lod" data-lights-on-deck>
-    <header class="lod-top"><b class="lod-say"></b><span class="lod-facts"></span></header>
+    <header class="lod-top"><button type="button" class="lod-me" aria-label="Your portrait: tap to choose another"><i class="lo-facepic"></i></button><b class="lod-say"></b><span class="lod-facts"></span></header>
     <button type="button" class="lod-lid" aria-label="Your secret: tap to cover or show it"></button>
-    <div class="lod-mid"><div class="lod-map"></div><div class="lod-people" hidden></div></div>
+    <div class="lod-mid"><div class="lod-map"><div class="lod-grid"><div class="lod-cells"></div><div class="lod-held" hidden></div></div></div><div class="lod-people" hidden></div></div>
     <p class="lod-hint"></p>
     <div class="lod-hand"></div>
     <div class="lod-act"></div>
+    <div class="lod-watch" hidden>${ICON.star}<h2>Starview</h2><p>The game waits while the board shows the current star constellations. Tap a star or a planet there to learn its name.</p></div>
+    <div class="lod-faces" hidden></div>
     <div class="lod-end" hidden></div></div>`;
   const box = root.querySelector(".lod"), $ = (s) => box.querySelector(s);
   let view = null, info = null, gone = false, sending = false, covered = false;
@@ -32,12 +35,14 @@ export function mount(root, ctx) {
     const r = await ctx.send(name, payload);
     sending = false;
     if (gone) return false;
-    if (r.ok && name !== "fling") pick = null;
+    if (r.ok && name !== "fling") pick = null; // a card flung is still the chosen one until the table shows it
     draw();
     return r.ok;
   }
 
   // ---------- flinging a card to the board ----------
+  let down = { x: 0, y: 0 };
+  box.addEventListener("pointerdown", (e) => ((down = { x: e.clientX, y: e.clientY }), (dragged = null)));
   const sling = slingDeck(box, ctx, {
     line: () => $(".lod-hand").getBoundingClientRect().top - 46,
     canSling: (id) => {
@@ -48,12 +53,47 @@ export function mount(root, ctx) {
       return true;
     },
     onSling: async (id) => {
-      const n = Number(id), rot = pick?.id === n ? pick.rot : 0;
-      const ok = await send("fling", { card: n, rot });
-      if (ok) pick = null;
-      return ok;
+      const c = cardOf(Number(id)), rot = pick?.id === c.id ? pick.rot : 0, at = dropped;
+      dropped = null;
+      return send("fling", { card: c.id, ...(at ? { rot, ...place(c, rot, at) } : { rot }) });
     },
   });
+  /** Where the card was let go: over a square of the map or a player, if any. Heard before the sling hears it. */
+  let dropped = null, dragged = null;
+  box.addEventListener("pointerup", (e) => {
+    const el = dragged;
+    dragged = null;
+    dropped = null;
+    if (!el) return;
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const who = [...box.querySelectorAll(".lod-people:not([hidden]) [data-seat]")].find((b) => { const q = b.getBoundingClientRect(); return [[x, y], [e.clientX, e.clientY]].some(([a, c]) => a > q.left && a < q.right && c > q.top && c < q.bottom); });
+    if (who) return void (dropped = { to: Number(who.dataset.seat) });
+    const m = $(".lod-map").getBoundingClientRect();
+    if (!$(".lod-map").hidden && x > m.left && x < m.right && y > m.top && y < m.bottom) dropped = { x, y };
+  }, { capture: true });
+  box.addEventListener("pointermove", (e) => {
+    const el = e.buttons || e.pointerType === "touch" ? e.target.closest?.("[data-sling]") : null;
+    if (!el || dragged || Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12) return;
+    dragged = el;
+    // A card for a player: their names come up under the finger.
+    const c = cardOf(Number(el.dataset.sling));
+    if ((c?.kind === "blow" || c?.kind === "fix") && !held()) (pick = { id: c.id, rot: 0, cell: null, to: null, toss: false }), drawPeople();
+  });
+  /** A place for a card near a point of the page: { cell, rot } on the map (a square that takes it if one is near), or { to }. */
+  function place(c, rot, at) {
+    if ("to" in at) return { to: at.to };
+    const may = new Set(isLine(c.kind) ? c.fits.flat() : c.cells);
+    const size = box.querySelector(".lod-cell").getBoundingClientRect().width;
+    let cell = null, near = size * 0.75, over = null, close = Infinity; // a square that fits beside the finger, but no farther
+    for (const el of box.querySelectorAll(".lod-cell")) {
+      const n = Number(el.dataset.cell), r = el.getBoundingClientRect(), d = Math.hypot(at.x - r.left - r.width / 2, at.y - r.top - r.height / 2);
+      if (d < close) (close = d), (over = n);
+      if (may.has(n) && d < near) (near = d), (cell = n);
+    }
+    cell ??= over;
+    if (isLine(c.kind) && !c.fits[rot].includes(cell)) rot = [1, 2, 3].map((k) => (rot + k) % 4).find((r) => c.fits[r].includes(cell)) ?? rot;
+    return { cell, rot };
+  }
   const flush = () => {
     if (gone) return;
     if (sling.busy()) return void setTimeout(flush, 60);
@@ -61,10 +101,32 @@ export function mount(root, ctx) {
   };
 
   // ---------- drawing ----------
+  let sort = "all";
+  /** Once a game: the portrait this player chose in an earlier one, if the table remembers it. */
+  let asked = "";
+  async function recallPortrait() {
+    const name = nameOf(view.me);
+    if (view.facePicked || asked === name || !ctx.store) return;
+    asked = name;
+    try {
+      const face = recall(await ctx.store.get(KEY), name);
+      if (face !== null && !gone && !view.facePicked && nameOf(view.me) === name) ctx.send("face", { face, remembered: true });
+    } catch {} // the table can't be asked just now: the matched one stays
+  }
+  /** The sixteen portraits to choose from; those of others are taken. */
+  function drawFaces() {
+    const el = $(".lod-faces");
+    if (el.hidden) return;
+    const mine = view.players[view.me].face, taken = new Set(view.order.map((s) => view.players[s].face));
+    const kinds = [["all", "All"], ["women", "Women"], ["men", "Men"]], show = Array.from({ length: FACES }, (_, i) => i).filter((i) => sort === "all" || (i < 8) === (sort === "women"));
+    el.innerHTML = `<h2>Your portrait</h2><nav>${kinds.map(([k, text]) => `<button type="button" data-sort="${k}" aria-pressed="${k === sort}">${text}</button>`).join("")}</nav><div>${show.map((i) => `<button type="button" data-face="${i}" class="${i === mine ? "on" : ""}" ${taken.has(i) && i !== mine ? "disabled" : ""} aria-label="Portrait ${i + 1}${i === mine ? ", yours" : taken.has(i) ? ", taken" : ""}"><i class="lo-facepic" style="${facePos(i)}"></i></button>`).join("")}</div><button type="button" class="done" data-face="done">Done</button>`;
+  }
   function drawTop() {
-    const v = view, over = v.phase !== "playing";
-    $(".lod-say").textContent = over ? "The round is over" : v.myTurn ? "Your turn" : `${nameOf(v.turn)} is on`;
+    const v = view, over = !!v.reveal, choosing = v.phase === "starter" || v.phase === "drawing";
+    $(".lod-say").textContent = over ? "The round is over" : v.sky.watch ? "Starview" : choosing ? "Who begins?" : v.myTurn ? "Your turn" : `${nameOf(v.turn)} is on`;
     box.classList.toggle("go", v.myTurn);
+    $(".lod-me i").style.cssText = facePos(v.players[v.me].face);
+    drawFaces();
     $(".lod-facts").innerHTML = `<span title="Lights on">${ICON.bulb}<b>${v.lights}</b> of ${v.need}</span><span title="Cards left">${ICON.cards}<b>${v.left}</b></span>${v.rounds > 1 ? `<span>Round ${v.round}/${v.rounds}</span>` : ""}`;
   }
   function drawLid() {
@@ -91,32 +153,44 @@ export function mount(root, ctx) {
     // Seen from the board's short side the map stands upright; on a phone too short for that it lies as on the board.
     if (t % 2 && size(H, W) < 22 && size(W, H) > size(H, W)) t = 0;
     const side = t % 2 === 1, cols = side ? H : W, rows = side ? W : H, s = Math.max(12, size(cols, rows));
-    const c = pick ? cardOf(pick.id) : null, h = held(), pw = power(maskOf(v.grid)), off = !!c && isLine(c.kind) && v.blown;
-    const now = off ? [] : c ? (c.fits ? c.fits[pick.rot] : c.cells) : [], some = c?.fits && !off ? new Set(c.fits.flat()) : new Set();
+    const h = held(), c = h ? cardOf(h.card) : pick ? cardOf(pick.id) : null, on = h ?? pick, pw = power(maskOf(v.grid)), off = !!c && isLine(c.kind) && v.blown;
+    const now = off ? [] : c ? (c.fits ? c.fits[on.rot] : c.cells) : [], some = c?.fits && !off ? new Set(c.fits.flat()) : new Set();
+    const up = `transform:rotate(${-t * 90}deg)`;
     let html = "";
     for (let i = 0; i < CELLS; i++) {
-      const g = v.grid[i], d = district(i), live = i === PLANT || (!!pw.live[i] && i !== v.faulty);
-      const here = pick?.cell === i ? c : h?.cell === i ? h : null, line = here && isLine(here.kind) ? here : null;
-      const rot = line ? (here === h ? h.rot : pick.rot) : g?.rot ?? 0;
-      const cls = ["lod-cell", g ? "line" : d ? "district" : i === PLANT ? "plant" : "empty", live ? "live" : "", now.includes(i) ? "now" : some.has(i) ? "some" : "", here ? "here" : "", line && !(here === h ? h.ok : now.includes(i)) ? "bad" : "", v.faulty === i ? "faulty" : ""].join(" ");
-      const up = d || i === PLANT ? `transform:rotate(${-t * 90}deg)` : "";
-      html += `<i class="${cls}" data-cell="${i}" style="left:${(i % W) * 120}px;top:${Math.floor(i / W) * 120}px">${line || g ? `<span style="transform:rotate(${rot * 90}deg)">${layers(pictureOf((line ?? g).kind, line ? line.id ?? line.card : g.id))}</span><svg viewBox="-60 -60 120 120">${cableSVG((line ?? g).kind, rot)}</svg>` : `<span style="${up}">${cellLayers(i)}</span>`}${d ? `<em style="${up}">${d.name}${v.faulty === i ? " ✕" : ""}</em>` : ""}</i>`;
+      const g = v.grid[i], d = district(i), live = i === PLANT || (!!pw.live[i] && i !== v.faulty), end = d || i === PLANT;
+      const cls = ["lod-cell", g ? "line" : d ? "district" : i === PLANT ? "plant" : "empty", live ? "live" : "", now.includes(i) ? "now" : some.has(i) ? "some" : "", v.faulty === i ? "faulty" : ""].join(" ");
+      html += `<i class="${cls}" data-cell="${i}" style="left:${(i % W) * 120}px;top:${Math.floor(i / W) * 120}px">${g ? `<span style="transform:rotate(${g.rot * 90}deg)">${layers(pictureOf(g.kind, g.id))}</span><svg viewBox="-60 -60 120 120">${cableSVG(g.kind, g.rot)}</svg>` : (end ? `<span style="${up}">${cellLayers(i)}</span>` : "")}${end ? `<svg viewBox="-60 -60 120 120">${terminalsSVG(i)}</svg>` : ""}${d ? `<em style="${up}">${d.name}${v.faulty === i ? " ✕" : ""}</em>` : ""}</i>`;
     }
     const map = $(".lod-map");
     map.dataset.turn = String(t);
     map.style.width = `${cols * s}px`;
     map.style.height = `${rows * s}px`;
-    map.innerHTML = `<div class="lod-grid" style="transform:translate(-50%, -50%) scale(${s / 120}) rotate(${t * 90}deg)">${html}</div>`;
+    $(".lod-grid").style.transform = `translate(-50%, -50%) scale(${s / 120}) rotate(${t * 90}deg)`;
+    $(".lod-cells").innerHTML = html;
+    drawHeld(c, on, t, !!h);
+  }
+  /** The card on its way, on the map: straight and green where it fits, leaning anywhere else. It glides after the board's. */
+  function drawHeld(c, on, t, real) {
+    const el = $(".lod-held");
+    el.hidden = !c || on.cell === null || on.cell === undefined;
+    if (el.hidden) return void (el.dataset.card = "");
+    const line = isLine(c.kind), ok = line ? c.fits[on.rot].includes(on.cell) : c.cells.includes(on.cell);
+    const key = `${c.id}.${on.rot}`;
+    if (el.dataset.card !== key) (el.dataset.card = key), (el.innerHTML = cardHTML(c.kind, { id: c.id, rot: on.rot }));
+    el.classList.toggle("ok", ok);
+    el.classList.toggle("plan", !real);
+    el.style.transform = `translate(${(on.cell % W) * 120}px, ${Math.floor(on.cell / W) * 120}px) rotate(${(line ? 0 : -t * 90) + (ok ? 0 : leanOf(c.id))}deg)`;
   }
   function drawPeople() {
-    const c = pick ? cardOf(pick.id) : null, on = c && (c.kind === "blow" || c.kind === "fix");
+    const h = held(), c = h ? cardOf(h.card) : pick ? cardOf(pick.id) : null, to = h ? h.to : pick?.to, on = c && (c.kind === "blow" || c.kind === "fix");
     $(".lod-people").hidden = !on;
     $(".lod-map").hidden = !!on;
     if (!on) return;
     $(".lod-people").innerHTML = view.order
-      .map((s, i) => {
+      .map((s) => {
         const p = view.players[s], ok = c.seats.includes(s);
-        return `<button type="button" data-seat="${s}" class="${pick.to === s ? "on" : ""}" ${ok ? "" : "disabled"} style="--seat:${playerColor(info, s)}"><i class="lo-facepic" style="${facePos(i)}"></i><span><b>${esc(p.name)}${s === view.me ? " (you)" : ""}</b><small>${p.blown ? "Fuse blown" : "Fuse is fine"}</small></span></button>`;
+        return `<button type="button" data-seat="${s}" class="${to === s ? "on" : ""}" ${ok ? "" : "disabled"} style="--seat:${playerColor(info, s)}"><i class="lo-facepic" style="${facePos(p.face)}"></i><span><b>${esc(p.name)}${s === view.me ? " (you)" : ""}</b><small>${p.blown ? "Fuse blown" : "Fuse is fine"}</small></span></button>`;
       })
       .join("");
   }
@@ -153,13 +227,14 @@ export function mount(root, ctx) {
     box.classList.toggle("onboard", !!h);
     if (h) {
       const line = isLine(h.kind);
-      hint.textContent = h.ok ? (line ? "It fits there." : "Play it there?") : line ? "Drag it to its square on the board, or take it back to play it here." : `On the board: drop it ${h.kind === "cut" ? "on a line" : h.kind === "look" ? "on a corner district" : "on a player's box"}.`;
+      const fitsTurned = line && h.cell !== null && h.fits.flat().includes(h.cell);
+      hint.textContent = h.ok ? (line ? "It fits. Lay it there?" : h.to !== null ? `${CARDS[h.kind].name} for ${h.to === v.me ? "yourself" : nameOf(h.to)}?` : h.kind === "look" ? `Look at the ${placeName(h.cell)}?` : "Cut this line?") : fitsTurned ? "It doesn't fit this way. Turn it." : line ? "Drag it on the board, or tap a framed square here." : h.kind === "cut" ? "Tap a line here, or drop it on one on the board." : h.kind === "look" ? "Tap a corner district, or drop it on one on the board." : "Choose a player here, or drop it on their box on the board.";
       el.innerHTML = btn("back", ICON.back, "Take back") + (line ? btn("hturn", ICON.turn, "Turn") : "") + btn("hok", ICON.ok, line ? "Lay it" : "Play it", "go", !h.ok);
       return;
     }
     if (!c) {
       const last = v.past.at(-1);
-      hint.textContent = v.phase !== "playing" ? "" : v.myTurn ? (v.blown ? "Your fuse is blown. Play an action card or throw one away." : "Fling a card up onto the board, or tap it to play it here.") : last ? `${last.seat === v.me ? "You" : nameOf(last.seat)} ${pastText(last, nameOf)}.` : "Look at your cards while you wait.";
+      hint.textContent = v.phase === "starter" ? "Look at your cards. The table chooses on the board who begins." : v.phase === "drawing" ? "Look at the board: a light draws who begins." : v.phase !== "playing" ? "" : v.myTurn ? (v.blown ? "Your fuse is blown. Play an action card or throw one away." : "Fling a card up onto the board, or tap it to play it here.") : last ? `${last.seat === v.me ? "You" : nameOf(last.seat)} ${pastText(last, nameOf)}.` : "Look at your cards while you wait.";
       el.innerHTML = "";
       return;
     }
@@ -170,7 +245,7 @@ export function mount(root, ctx) {
     else if (!any) hint.textContent = `${CARDS[c.kind].text} There is no place for it now.`;
     else if (ok) hint.textContent = line ? "It fits. Lay it here?" : c.kind === "look" ? `Look at the ${placeName(pick.cell)}?` : c.kind === "cut" ? "Cut this line?" : `${CARDS[c.kind].name} for ${pick.to === v.me ? "yourself" : nameOf(pick.to)}?`;
     else if (line && pick.cell !== null) hint.textContent = "It doesn't fit this way. Turn it.";
-    else hint.textContent = line ? "Tap a bright square on the map." : c.kind === "cut" ? "Cable cutter: tap a line on the map." : c.kind === "look" ? "Telescope: tap a corner district." : `${CARDS[c.kind].name}: choose a player.`;
+    else hint.textContent = line ? "Tap a framed square on the map, or drag the card there." : c.kind === "cut" ? "Cable cutter: tap a line on the map." : c.kind === "look" ? "Telescope: tap a corner district." : `${CARDS[c.kind].name}: choose a player, or drag it onto one.`;
     el.innerHTML = pick.toss
       ? btn("no", ICON.back, "Keep it") + btn("toss2", ICON.bin, v.myTurn ? "Throw it away" : "Wait for your turn", "go", !v.myTurn)
       : btn("toss", ICON.bin, "Throw away") + (line ? btn("turn", ICON.turn, "Turn") : "") + btn("ok", ICON.ok, v.myTurn ? (line ? "Lay it" : "Play it") : "Wait", "go", !ok || !v.myTurn || (line && v.blown));
@@ -183,12 +258,24 @@ export function mount(root, ctx) {
     el.className = `lod-end ${r.result.crew ? "crew" : "night"}`;
     el.innerHTML = `<i class="lod-big lo-role" style="${rolePos(view.role)}"></i><h2>${r.result.crew ? "Lights on!" : "Dawn, and a dark city"}</h2>
       <p>You were ${star ? "a stargazer" : "crew"}: ${mine ? "you win the round, 3 points" : "no points for the city"}.<br>${star ? "Dark" : "Lit"} ${esc(placeName(view.fav))}: ${g.fav ? "as you wished, 2 points" : "not this time"}.</p>
-      <ul>${view.order.map((s, i) => `<li><i class="lo-facepic" style="${facePos(i)}"></i><b>${esc(nameOf(s))}</b><i class="lo-role" style="${rolePos(r.roles[s])}"></i><span>${r.roles[s] === "stars" ? "Stargazer" : "Crew"}</span><em>${view.players[s].points}</em></li>`).join("")}</ul>
-      ${view.phase === "roundEnd" ? "<small>The next round begins soon.</small>" : ""}`;
+      <ul>${view.order.map((s) => `<li><i class="lo-facepic" style="${facePos(view.players[s].face)}"></i><b>${esc(nameOf(s))}</b><i class="lo-role" style="${rolePos(r.roles[s])}"></i><span>${r.roles[s] === "stars" ? "Stargazer" : "Crew"}</span><em>${view.players[s].points}</em></li>`).join("")}</ul>
+      ${view.phase === "roundEnd" ? `<small class="lod-next"></small>` : ""}`;
+    tellNext();
+  }
+  /** The countdown to the next round as the board shows it; stopped, the table starts it. */
+  let nextTimer = 0;
+  function tellNext() {
+    clearTimeout(nextTimer);
+    const el = $(".lod-next");
+    if (!el || gone || !view.pause) return;
+    const left = view.pause.stopped ? null : (view.pause.left ?? remainingMs(info, "next"));
+    el.textContent = left === null ? "The table starts the next round." : `The next round begins in ${Math.ceil(left / 1000)} s.`;
+    if (left !== null) nextTimer = setTimeout(tellNext, 250);
   }
   function draw() {
     if (!view || gone) return;
-    if (pick && !cardOf(pick.id)) pick = null;
+    if (pick && (!cardOf(pick.id) || held())) pick = null;
+    $(".lod-watch").hidden = !view.sky.watch;
     drawTop();
     drawLid();
     drawPeople();
@@ -217,38 +304,36 @@ export function mount(root, ctx) {
     ctx.vibrate(10);
     draw();
   }
-  let down = { x: 0, y: 0 };
-  box.addEventListener("pointerdown", (e) => (down = { x: e.clientX, y: e.clientY }));
   box.addEventListener("click", (e) => {
     // A card dragged a little and let go is no tap.
     if (!view || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
+    if (e.target.closest(".lod-me")) return ($(".lod-faces").hidden = false), drawFaces();
+    const kind = e.target.closest("[data-sort]")?.dataset.sort;
+    if (kind) return void ((sort = kind), drawFaces());
+    const face = e.target.closest("[data-face]")?.dataset.face;
+    if (face === "done") return void ($(".lod-faces").hidden = true);
+    if (face) return void ctx.send("face", { face: Number(face) });
     if (e.target.closest(".lod-lid")) return (covered = !covered), drawLid();
     const card = e.target.closest("[data-sling]");
     if (card) return choose(Number(card.dataset.sling));
     const who = e.target.closest("[data-seat]");
-    if (who && pick) return (pick.to = Number(who.dataset.seat)), (pick.toss = false), draw();
+    if (who) return put({ to: Number(who.dataset.seat) });
     const what = e.target.closest("[data-do]")?.dataset.do;
     if (what) return press(what);
-    if (e.target.closest(".lod-map") && pick) tapMap(e);
+    if (e.target.closest(".lod-map")) put({ x: e.clientX, y: e.clientY });
   });
-  function tapMap(e) {
-    const c = cardOf(pick.id), line = isLine(c.kind);
-    // The nearest square that can take the card, so that a finger needn't be exact.
-    const may = new Set(line ? c.fits.flat() : c.cells);
-    let best = null, near = 46;
-    for (const el of box.querySelectorAll(".lod-cell")) {
-      const n = Number(el.dataset.cell);
-      if (!may.has(n)) continue;
-      const r = el.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
-      if (d < near) (near = d), (best = n);
-    }
-    if (best === null) return;
-    if (line && pick.cell === best) return turn();
-    pick.cell = best;
-    pick.toss = false;
-    if (line && !c.fits[pick.rot].includes(best)) pick.rot = [1, 2, 3].map((k) => (pick.rot + k) % 4).find((r) => c.fits[r].includes(best)) ?? pick.rot;
+  /** Put the chosen card, or the one on the board, on a square of the map or on a player. On one's turn it goes there on the board. */
+  function put(at) {
+    const h = held(), c = h ? cardOf(h.card) : pick ? cardOf(pick.id) : null;
+    if (!c || (isLine(c.kind) && view.blown)) return;
+    const on = h ?? pick, to = place(c, on.rot, at);
+    // A second tap on the card's own square turns it.
+    if (isLine(c.kind) && on.cell === to.cell) return h ? press("hturn") : turn();
     ctx.vibrate(10);
+    if (h) return void send("aim", { rot: h.rot, ...to });
+    pick = { ...pick, rot: to.rot ?? pick.rot, cell: to.cell ?? null, to: to.to ?? null, toss: false };
     draw();
+    if (view.myTurn) send("fling", { card: c.id, rot: pick.rot, cell: pick.cell, to: pick.to });
   }
   function press(what) {
     const h = held();
@@ -277,9 +362,11 @@ export function mount(root, ctx) {
         if (before.round !== v.round) (pick = null), (covered = false), (handKey = "");
       }
       flush();
+      recallPortrait();
     },
     destroy() {
       gone = true;
+      clearTimeout(nextTimer);
       sizes.disconnect();
       sling.destroy();
       root.innerHTML = "";

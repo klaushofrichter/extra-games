@@ -86,9 +86,19 @@ Real people bluff better and read each other better than this, so expect the num
 ![The layout to scale](lights-on/layout.webp)
 
 1920 × 1080: squares of 120 px (1320 × 840), seat plates on all four sides (240 × 92, three above, three below, one at
-each end), strips of 156 px at the left (round, cards left, lights, last moves) and right (discard, the time to dawn).
+each end), strips of 156 px at the left (lights, cards left, round, every player's last move, which a finger scrolls) and right (discard,
+the time to dawn, with Dawn at the top; Starview).
 Line cards look the same from every side, so nobody sits on the wrong side of the table. Remote players and phones
 without reach to the board can lay their card on the phone's own small map.
+
+**A card on its way** (E-211): it is flung, or put on a square of the phone's small map, and flies there on the board. It leans
+until it lies where it may be played; then it is straight and framed in green, and still needs *Lay it*, on either screen.
+Dragging it moves it on the phone's map too. Back to one's own box, or *Take back*, returns it to the hand. Terminals show
+where cables meet the plant and the districts; used and thrown cards make a pile in the bin.
+
+**A game's course** (E-214): the table chooses who begins, or a light runs round the boxes. After a round the results count
+down to the next one, with *Stop*; after the last of several rounds the results come first, then the winner, and buttons in the
+left strip show both again. 1, 2, 3, 5 or 7 rounds.
 
 ## The look
 
@@ -111,17 +121,44 @@ Title picture, the phone, the cards and the townspeople in style A:
 | --- | --- | --- |
 | ![Phone](lights-on/phone.webp) | ![Cards](lights-on/cards.webp) | ![People](lights-on/people.webp) |
 
-The townspeople are public and say nothing about the role: everyone could be a stargazer.
+The townspeople are public and say nothing about the role: everyone could be a stargazer. There are sixteen, eight women and
+eight men; a player starts with one that goes with their name, where that is a common one, and can choose another (E-213).
+
+**The city without lines** is one painting under the whole map (E-214), dark and lit, so that no square repeats and none has an
+edge. When the crew wins, the lit one spreads from the plant.
 
 **Making the tiles.** Each street exists twice, dark and lit, as the same picture (`scripts/lights-on-art.py` makes both from
 one painting, seen from straight above so that it can be turned). The board shows the dark one and fades the lit one in. The cable is drawn by the game on top, so that it is always sharp and meets the next card exactly. The
 pictures here are concept art: their grids are not 11 × 7 and their cables do not always meet.
 
+## The night sky
+
+The stars behind the city are real (E-212): the half of the sky above the table's place at the moment the game began.
+
+- **What:** some 480 stars (all to magnitude 3, and those the figures need), 38 constellations, 11 galaxies, clusters and
+  nebulae, all planets and the Moon; never the Sun. About half of them are up at a time. The data is baked in
+  (`assets/sky-data.js`, made by `scripts/lights-on-sky.py`); planets and Moon are computed (`assets/astro.js`).
+- **Where and when:** the board tells the rules once the moment and its time zone's place (whole degrees). The setting *Place
+  for the stars* can name a city or a latitude and longitude instead; the table remembers it like any setting.
+- **How:** the zenith in the middle of the board, the horizon along the rim, north up and **east at the left**, as on a star
+  chart (`MIRROR` in `astro.js`). Shapes are true in the middle and stretched only toward the rim. Stars and lines never turn;
+  names, letters and the info card turn to the board's front with the orientation buttons.
+- **In play** the stars shine faintly on squares without power and fade where the light comes on.
+- **Starview** (the button at the right) turns the city nearly black and holds the game for people and AI players alike. A tap
+  names the nearest star, planet or galaxy; for a star also its colour and kind, its distance where that is well known, and how
+  bright it looks. It ends with the button or after two minutes without a tap. It works between rounds too, where the countdown
+  waits, and after the game, where it is each board's own.
+- **Dark city:** when the stargazers win, this sky takes the place of the painted Milky Way on the board, over a faint city; names and lines come in
+  Starview.
+- **Shooting stars** cross it anywhere and in any direction, only where there is no light.
+
 ## Animations
 
 | When | Board | Phone |
 | --- | --- | --- |
-| Always | The plant glows and breathes; now and then a shooting star | The lantern flickers softly |
+| Always | The plant glows and breathes; now and then a shooting star, with a quiet rumble |
+| The game begins | A light runs round the players' boxes, slows down and stops | |
+| Starview | The city fades to the stars and back, slowly, with a breath of wind | The game waits | The lantern flickers softly |
 | A card is flung | It sails in, casts a shadow, sparks at its loose ends | The card slides out of the toolbox |
 | A line is laid | Relay clack; a spark runs from the plant to the new card; windows light up house by house | A short buzz |
 | A district is lit | The current rushes in, all lamps flicker on, a warm glow spreads, the counter climbs | The favourite glows if it was yours |
@@ -131,7 +168,8 @@ pictures here are concept art: their grids are not 11 × 7 and their cables do n
 | Line cut | Everything behind the cut goes dark, square by square, the hum falls | A buzz if your favourite went dark |
 | Telescope | A beam of moonlight on the district, for all to see | Only you see what is behind it |
 | Dawn comes | The sky turns from teal to rose over the round | |
-| End of the round | Crew: the whole city lights up. Stargazers: all lamps fade and the Milky Way appears | Your role card turns over |
+| The winner | Warm lights go on all over the city behind the announcement | |
+| End of the round | Crew: the whole city lights up, from the plant outwards. Stargazers: all lamps fade and the real night sky appears | Your role card turns over |
 
 With reduced motion, everything only fades.
 
@@ -154,6 +192,8 @@ in `lights-on/sounds/`, the later ones in `art/lights-on/sounds/` (all text-to-a
 | `blown`, `fixed` | A blown fuse; a new fuse (made again, with a small bell) |
 | `blackout` | A line is cut |
 | `cheer`, `night` | The end of a round: the city is lit, or it sleeps |
+| `swoosh` | To Starview and back |
+| `meteor` | A shooting star passes |
 | `hum` | Background: louder with every lit district; off unless switched on in the board's settings |
 
 The hum rising with the lights is the immersive part: a dark city is silent, a lit one is alive.

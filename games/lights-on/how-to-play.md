@@ -26,11 +26,17 @@ A storm has blacked out the city. Lay power lines from the plant to the district
 
 Tap the lid of your toolbox to cover your secret, and tap again to see it.
 
+The portrait beside *Your turn* is yours on the board. It says nothing about your role. Tap it to choose another one. The table remembers your choice under your name for the next game; *Forget portraits* in the board's settings deletes all of them.
+
 ## The city
 
 The power plant stands in the middle. Market and Theatre, near the plant, are worth 1 light each. Harbour, Old Town, Museum and Station, in the corners, are worth 3 lights each.
 
 One of the four corner districts has a **faulty transformer**. Nobody knows which. It gives no light, and everybody sees it as soon as a line reaches it.
+
+## Who begins
+
+Tap a player's box on the board to choose who begins, or leave it to chance, and press **Start**. By chance, a light runs round the boxes and stops on the first player. In the next rounds the next player round the table begins.
 
 ## Your turn
 
@@ -54,9 +60,11 @@ Face down. Nobody learns which card it was, unless you had already put it on the
 
 ## Moving cards
 
-**On the board:** fling a card up and off your phone. It lies loose on the board. Drag it to a square; bright squares fit. Tap it to turn it. Then tap **Lay it**. Action cards go onto a player's box, a line or a corner district. Drop a card on the bin to throw it away. **Take back** returns it to your hand; nothing counts until you confirm.
+**On the board:** fling a card up and off your phone. It lies at an angle on the board: it isn't connected yet. Drag it to a framed square and it snaps in, straight and green. Tap it to turn it. Then tap **Lay it**. Action cards go onto a player's box, a line or a corner district. Drop a card on the bin to throw it away.
 
-**On your phone:** tap a card, then a bright square on the small map. Tap again to turn it, then **Lay it**.
+**On your phone:** drag a card onto a square of the small map, or tap the card and then the square. It flies to the same square on the board. Tap it again to turn it, then **Lay it**, here or on the board. For a fuse card, choose the player in the list or drag the card onto them. The small map shows your card wherever it is moved on the board.
+
+**Take back** returns the card to your hand; so does dragging it onto your own box. Nothing counts until you confirm.
 
 > The cards look the same from every side of the table, and the arrows in the board's corners turn the words.
 
@@ -69,8 +77,19 @@ The crew wins at once when it has enough lights. Dawn comes when the last card h
 
 Most points after the last round wins the game; a tie is shared.
 
+With more than one round, the board counts down to the next one. **Next round** starts it at once; **Stop** halts the countdown, and then only the button goes on. After the last round you see its results first and then the winner. The buttons at the left of the board show both again.
+
+## The night sky
+
+The stars over the dark squares are real. They stand as they do over your place at the moment the game began, by day too, and planets and the Moon are where they really are. Where the light comes on, they fade.
+
+Tap **Starview** at the right of the board to turn the whole city dark. The game waits: nobody can move. Tap a star, a planet or a galaxy to learn its name, and often what kind it is and how far away. **Lines** shows or hides the constellations. **City view** goes on with the game; so does the board by itself after two minutes without a tap. After a round, and after the game, you can look at the stars as well; the countdown to the next round waits for you.
+
+> North is at the top and east at the left, as on every star chart: you look up, not down. The arrows in the board's corners turn the words.
+
 ## Settings
 
-- **Rounds**: 1 to 3. Each round has new roles and a dark city.
+- **Rounds**: 1, 2, 3, *5 (long)* or *7 (infinity)*, which is seven rounds. A round takes about 15 to 25 minutes. Each has new roles and a dark city, and the points add up.
+- **Place for the stars**: where the sky is seen from. *Time zone* takes the main city of the table's time zone; or choose a city, or *Latitude and longitude* and type **Latitude (N +, S −)** and **Longitude (E +, W −)**.
 
-A quiet hum of the city can be switched on in the board's settings while you play.
+The stars and the constellations' lines can be switched off, and a quiet hum of the city on, in the board's settings while you play.

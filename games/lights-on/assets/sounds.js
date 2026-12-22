@@ -14,10 +14,17 @@ export const GAINS = {
   blackout: 0.6, // a line is cut
   cheer: 0.6, // the city is lit
   night: 0.7, // dawn comes over a dark city
+  swoosh: 0.4, // the city fades to the stars and back
+  meteor: 0.3, // a shooting star passes
+  ufo: 0.22, // once in a while
+  tick: 0.3, // the light that draws who begins, from player to player
+  drawn: 0.4, // it stops: who begins a round
   card: 0.25, // a card lands, is taken back or thrown away
 };
 const HUM = 0.16; // with every light on; a dark city is nearly silent
-export const CUES = Object.keys(GAINS).filter((k) => k !== "card");
+/** Made here, without a recording. */
+export const MADE = ["card", "ufo", "tick", "drawn"];
+export const CUES = Object.keys(GAINS).filter((k) => !MADE.includes(k));
 const buffers = new Map();
 let loading = null;
 
@@ -59,6 +66,39 @@ function noise(ac, out, t, dur, from, to, gain) {
   src.connect(f).connect(g).connect(out);
   src.start(t);
 }
+/**
+ * The flying saucer, all numbers in one place: its size (px of the 1920 board), how long it is there, which share of that it
+ * grows and shrinks, how often and how far it sways, how much it tilts (degrees). Its sound lasts as long and follows it.
+ */
+export const UFO = { size: 60, ms: 7500, grow: 0.17, wobbles: 3, sway: 26, tilt: 9 };
+/** What it sounds like: a wavering tone that swells as it comes and fades as it leaves. */
+export function theremin(ac, t, out) {
+  const long = UFO.ms / 1000, grow = long * UFO.grow, end = t + long, g = ac.createGain(), soft = ac.createBiquadFilter(), wave = ac.createOscillator(), depth = ac.createGain();
+  soft.type = "lowpass";
+  soft.frequency.value = 2200;
+  wave.frequency.setValueAtTime(5.5, t);
+  wave.frequency.linearRampToValueAtTime(9, t + long / 2);
+  wave.frequency.linearRampToValueAtTime(5, end);
+  depth.gain.value = 38;
+  wave.connect(depth);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(0.5, t + grow);
+  g.gain.setValueAtTime(0.5, end - grow);
+  g.gain.linearRampToValueAtTime(0.0001, end);
+  for (const [type, by, level] of [["sine", 1, 0.8], ["triangle", 1.503, 0.18]]) {
+    const o = ac.createOscillator(), own = ac.createGain();
+    o.type = type;
+    for (const [at, f] of [[0, 330], [0.2, 760], [0.35, 610], [0.52, 880], [0.68, 640], [0.82, 780], [1, 300]]) at ? o.frequency.exponentialRampToValueAtTime(f * by, t + at * long) : o.frequency.setValueAtTime(f * by, t);
+    depth.connect(o.frequency);
+    own.gain.value = level;
+    o.connect(own).connect(soft);
+    o.start(t);
+    o.stop(end);
+  }
+  soft.connect(g).connect(out);
+  wave.start(t);
+  wave.stop(end);
+}
 const click = (ac, t, out) => ping(ac, out, t, { freq: 1500, decay: 0.05, gain: 0.4 });
 const STAND_IN = {
   relay: click,
@@ -70,15 +110,27 @@ const STAND_IN = {
   blackout: (ac, t, out) => noise(ac, out, t, 1, 900, 60, 0.6),
   cheer: (ac, t, out) => [523, 659, 784, 1047].forEach((f, i) => ping(ac, out, t + i * 0.12, { freq: f, decay: 0.7, gain: 0.3 })),
   night: (ac, t, out) => [988, 784, 659].forEach((f, i) => ping(ac, out, t + i * 0.3, { freq: f, decay: 1, gain: 0.25 })),
+  swoosh: (ac, t, out) => noise(ac, out, t, 1.8, 300, 1400, 0.3),
+  meteor: (ac, t, out) => noise(ac, out, t, 1.2, 700, 120, 0.4),
+  ufo: theremin,
+  tick: (ac, t, out) => ping(ac, out, t, { freq: 1100, decay: 0.05, gain: 0.3 }),
+  drawn: (ac, t, out) => [523, 784].forEach((f, i) => ping(ac, out, t + i * 0.1, { freq: f, decay: 0.7, gain: 0.35 })),
   card: (ac, t, out) => noise(ac, out, t, 0.09, 1800, 700, 0.5),
 };
 
+/** Long sounds never pile up: a new one ends the one before it. */
+const LONG = new Set(["swoosh", "meteor", "ufo", "cheer", "night"]);
+const playing = new Map();
 /** Play a cue, if the table's sound is on. */
 export function cue(info, name, volume = 1) {
   playSound(info, name, (ac, t, out) => {
     const g = ac.createGain(), buf = buffers.get(name);
     g.gain.value = GAINS[name] * volume;
     g.connect(out);
+    if (LONG.has(name)) {
+      playing.get(name)?.gain.setTargetAtTime(0.0001, t, 0.08);
+      playing.set(name, g);
+    }
     if (!buf) return STAND_IN[name]?.(ac, t, g);
     const src = ac.createBufferSource();
     src.buffer = buf;

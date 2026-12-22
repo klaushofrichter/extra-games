@@ -1,7 +1,7 @@
 // What Lights On's board and phone draw alike (E-210): the painted tiles from the atlas, the cable on top of them, the
 // cards' names and pictures, the townspeople. The pictures come from scripts/lights-on-art.py; each street picture is in
 // the atlas twice, dark and lit, as the same picture, so the lit one can fade in over the dark one.
-import { district, DISTRICTS, isLine, PLANT, sides } from "/games/lights-on/assets/grid.js";
+import { district, DISTRICTS, isLine, NEXT, PLANT, sides } from "/games/lights-on/assets/grid.js";
 export * from "/games/lights-on/assets/grid.js";
 
 export const ICON = {
@@ -12,6 +12,10 @@ export const ICON = {
   ok: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5.5 5.5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   bin: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l-1.2 14H6.2zM9 3.5h6l1 2h4v1.5H4V5.5h4z" fill="currentColor"/></svg>`,
   fuse: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2L5 13.5h5.5L9 22l9-12.5h-5.800z" fill="currentColor"/></svg>`,
+  star: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.3 7.2 7.2.1-5.8 4.4 2.1 7.3-5.8-4.3-5.8 4.3 2.1-7.3L2.5 8.8l7.2-.1z" fill="currentColor"/></svg>`,
+  figure: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l6 3 5-5 5 6-4 8" fill="none" stroke="currentColor" stroke-width="1.6"/><g fill="currentColor"><circle cx="4" cy="7" r="2.4"/><circle cx="10" cy="10" r="2"/><circle cx="15" cy="5" r="2"/><circle cx="20" cy="11" r="2.4"/><circle cx="16" cy="19" r="2.4"/></g></svg>`,
+  list: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h2.500v2.500H4zM9 5h11v2.500H9zM4 10.700h2.500v2.500H4zM9 10.700h11v2.500H9zM4 16.500h2.500V19H4zM9 16.500h11V19H9z" fill="currentColor"/></svg>`,
+  stop: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.500" fill="currentColor"/></svg>`,
   trophy: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v3a6 6 0 0 1-12 0zM10 13h4v3h3v3H7v-3h3z" fill="currentColor"/></svg>`,
 };
 
@@ -30,23 +34,25 @@ export const CARDS = {
 
 // ---------- the atlases ----------
 /** The tiles' places in tiles.webp: 4 across, 4 down for the lit pictures, the same again below for the dark ones. */
-const TILES = ["straight1", "straight2", "corner1", "corner2", "tee1", "cross1", "dead1", "block1", "block2", "plant", "harbour", "oldtown", "market", "theatre", "museum", "station"];
-const VARIANTS = { straight: 2, corner: 2, tee: 1, cross: 1, dead: 1, block: 2 };
+const TILES = ["straight1", "straight2", "corner1", "corner2", "tee1", "cross1", "dead1", "", "", "plant", "harbour", "oldtown", "market", "theatre", "museum", "station"];
+const VARIANTS = { straight: 2, corner: 2, tee: 1, cross: 1, dead: 1 };
 const COLS = 4, ROWS = 8;
 export function tilePos(name, lit) {
   const i = TILES.indexOf(name), col = i % COLS, row = Math.floor(i / COLS) + (lit ? 0 : ROWS / 2);
   return `background-position:${((col * 100) / (COLS - 1)).toFixed(3)}% ${((row * 100) / (ROWS - 1)).toFixed(3)}%`;
 }
-/** A picture for a line card, or for an empty square's block: the same one for the same number everywhere. */
+/** A picture for a line card: the same one for the same card everywhere. */
 export const pictureOf = (kind, n = 0) => (kind === "plant" || !(kind in VARIANTS) ? kind : `${kind}${(n % VARIANTS[kind]) + 1}`);
-const cellPicture = (cell) => (cell === PLANT ? "plant" : (district(cell)?.id ?? pictureOf("block", (cell * 7) % 5)));
+const cellPicture = (cell) => (cell === PLANT ? "plant" : (district(cell)?.id ?? ""));
 /** The two layers of a painted square; the lit one is shown by the class `live` on a parent. */
 export const layers = (name) => `<i class="lo-pic" style="${tilePos(name, false)}"></i><i class="lo-pic lit" style="${tilePos(name, true)}"></i>`;
-export const cellLayers = (cell) => layers(cellPicture(cell));
+/** A district's or the plant's picture. An empty square has none: the painted map (city.webp) shows through. */
+export const cellLayers = (cell) => (cellPicture(cell) ? layers(cellPicture(cell)) : "");
 export const ACTIONS = ["blow", "fix", "cut", "look"];
 export const actionPos = (kind) => `background-position:${((ACTIONS.indexOf(kind) * 100) / 3).toFixed(3)}% 0`;
-/** The townspeople are handed out by playing order: they say nothing about anybody's role. */
-export const facePos = (i) => `background-position:${(((i % 4) * 100) / 3).toFixed(3)}% ${Math.floor((i % 8) / 4) * 100}%`;
+/** A portrait in people.webp, 0 to 15 (engine/faces.ts). It says nothing about anybody's role. */
+export const FACES = 16;
+export const facePos = (i) => `background-position:${(((i % 4) * 100) / 3).toFixed(3)}% ${((Math.floor(i / 4) * 100) / 3).toFixed(3)}%`;
 export const rolePos = (role) => `background-position:${role === "stars" ? 100 : 0}% 0`;
 
 // ---------- the cable ----------
@@ -76,6 +82,19 @@ export function cableSVG(kind, rot = 0) {
   const end = kind === "dead" ? `<g transform="translate(${arm[1] * 0.08} ${arm[2] * 0.08})"><path class="lo-frayed" d="M0 0L-7 5M0 0L6 7M0 0L1 -8M0 0L8 -3"/><circle r="4.5" class="lo-stub"/></g>` : "";
   return `<path class="lo-under" d="${d}"/><path class="lo-wire" d="${d}"/>${poles(kind, rot)}${j ? `<circle r="${j}" class="lo-joint"/>` : ""}${end}
     <g class="lo-hot"><path class="lo-halo" d="${d}"/><path class="lo-glow" d="${d}"/><path class="lo-core" d="${d}"/>${j ? `<circle r="${j - 1}" class="lo-hotjoint"/>` : ""}</g>`;
+}
+/**
+ * The terminals of the plant and the districts: where a cable meets them, on every side that has a square beside it. One
+ * short stub from the middle of the side inwards with a porcelain socket, so that it joins the cable drawn next to it.
+ */
+export function terminalsSVG(cell) {
+  return NEXT[cell]
+    .map(([, side]) => {
+      const [, x, y] = ARMS.find(([b]) => b === side), d = `M${x} ${y}L${x * 0.72} ${y * 0.72}`;
+      return `<g class="lo-terminal" data-side="${side}"><path class="lo-under" d="${d}"/><path class="lo-wire" d="${d}"/><circle cx="${x * 0.72}" cy="${y * 0.72}" r="8.5" class="lo-socket"/>
+        <g class="lo-hot"><path class="lo-halo" d="${d}"/><path class="lo-glow" d="${d}"/><path class="lo-core" d="${d}"/><circle cx="${x * 0.72}" cy="${y * 0.72}" r="5.5" class="lo-hotjoint"/></g></g>`;
+    })
+    .join("");
 }
 /** The cable along squares `cells` (each next to the one before), as one path through a grid of 120 squares. */
 export function routePath(cells, W) {

@@ -1,7 +1,7 @@
 {
   "id": "lights-on",
   "name": "Lights On",
-  "version": "2026.12.22.1",
+  "version": "2026.12.22.4",
   "sdk": "^0.1",
   "description": "A storm has blacked out the city. Lay power lines from the plant to the districts and switch the lights on before dawn, for 2 to 8 players. But some of you are secretly stargazers, who love the dark sky.",
   "players": { "min": 2, "max": 8 },
@@ -12,8 +12,34 @@
   "saveGame": false,
   "facing": "any",
   "test": true,
+  "storage": true,
   "settings": [
-    { "key": "rounds", "type": "int", "min": 1, "max": 3, "default": 1, "label": "Rounds" }
+    {
+      "key": "rounds",
+      "type": "enum",
+      "values": ["1", "2", "3", "5", "7"],
+      "default": "1",
+      "label": "Rounds",
+      "labels": { "5": "5 (long)", "7": "7 (infinity)" },
+      "hints": {
+        "1": "One round, about 15 to 25 minutes.",
+        "2": "Two rounds, about 30 to 50 minutes. The points add up.",
+        "3": "Three rounds, about 45 to 75 minutes. The points add up.",
+        "5": "Five rounds, about 1¼ to 2 hours. The points add up.",
+        "7": "Seven rounds, not endless: about 1¾ to 3 hours. The points add up."
+      }
+    },
+    {
+      "key": "skyPlace",
+      "type": "enum",
+      "values": ["zone", "manual", "london", "dublin", "paris", "madrid", "lisbon", "amsterdam", "berlin", "zurich", "vienna", "rome", "athens", "stockholm", "warsaw", "istanbul", "new-york", "toronto", "chicago", "houston", "denver", "los-angeles", "vancouver", "honolulu", "mexico-city", "bogota", "lima", "santiago", "buenos-aires", "sao-paulo", "cairo", "lagos", "nairobi", "cape-town", "dubai", "delhi", "bangkok", "singapore", "hong-kong", "shanghai", "seoul", "tokyo", "perth", "sydney", "auckland"],
+      "default": "zone",
+      "label": "Place for the stars",
+      "labels": {"zone": "Time zone", "manual": "Latitude and longitude", "london": "Europe: London", "dublin": "Europe: Dublin", "paris": "Europe: Paris", "madrid": "Europe: Madrid", "lisbon": "Europe: Lisbon", "amsterdam": "Europe: Amsterdam", "berlin": "Europe: Berlin", "zurich": "Europe: Zurich", "vienna": "Europe: Vienna", "rome": "Europe: Rome", "athens": "Europe: Athens", "stockholm": "Europe: Stockholm", "warsaw": "Europe: Warsaw", "istanbul": "Europe: Istanbul", "new-york": "North America: New York", "toronto": "North America: Toronto", "chicago": "North America: Chicago", "houston": "North America: Houston", "denver": "North America: Denver", "los-angeles": "North America: Los Angeles", "vancouver": "North America: Vancouver", "honolulu": "North America: Honolulu", "mexico-city": "North America: Mexico City", "bogota": "South America: Bogotá", "lima": "South America: Lima", "santiago": "South America: Santiago", "buenos-aires": "South America: Buenos Aires", "sao-paulo": "South America: São Paulo", "cairo": "Africa: Cairo", "lagos": "Africa: Lagos", "nairobi": "Africa: Nairobi", "cape-town": "Africa: Cape Town", "dubai": "Asia: Dubai", "delhi": "Asia: Delhi", "bangkok": "Asia: Bangkok", "singapore": "Asia: Singapore", "hong-kong": "Asia: Hong Kong", "shanghai": "Asia: Shanghai", "seoul": "Asia: Seoul", "tokyo": "Asia: Tokyo", "perth": "Australia and New Zealand: Perth", "sydney": "Australia and New Zealand: Sydney", "auckland": "Australia and New Zealand: Auckland"},
+      "hints": { "zone": "The stars stand as they do over the main city of the table's time zone.", "manual": "Type the place's latitude and longitude below." }
+    },
+    { "key": "skyLat", "type": "number", "min": -90, "max": 90, "step": 0.5, "default": 51.5, "label": "Latitude (N +, S −)", "when": { "skyPlace": "manual" } },
+    { "key": "skyLon", "type": "number", "min": -180, "max": 180, "step": 0.5, "default": 0, "label": "Longitude (E +, W −)", "when": { "skyPlace": "manual" } }
   ],
   "ai": {
     "supported": true,
@@ -36,8 +62,8 @@
   "simulation": { "supported": true, "headless": true },
   "viewer": { "columns": [] },
   "lobbyButton": "top-right",
-  "boardIntents": ["aim", "back", "lay", "play", "toss"],
-  "quietIntents": ["fling", "aim", "back"],
-  "skipTimers": ["next"],
+  "boardIntents": ["aim", "back", "lay", "play", "toss", "night", "watch", "stop", "pick"],
+  "quietIntents": ["fling", "aim", "back", "face", "night", "watch", "stop", "pick"],
+  "skipTimers": ["next", "watch", "start"],
   "permissions": []
 }

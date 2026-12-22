@@ -14,16 +14,16 @@ SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "art", "lights-on
 OUT = os.path.join(ROOT, "games", "lights-on", "assets")
 T = 224  # a tile in the atlas; the board shows it at 120, the phone at up to 130 (twice that on a sharp screen)
 # The order is TILES in assets/shared.js. (picture, the middle share of it that is shown, quarter turns)
-TILES = [("straight1", 1, 0), ("straight2", 1, 0), ("corner1", 1, 0), ("corner2", 1, 0), ("tee1", 1, 0), ("cross1", 1, 0), ("dead1", 1, 0), ("block1", 1, 0),
-         ("block1", 1, 2), ("plant", .86, 0), ("harbour", .92, 0), ("oldtown", .62, 0), ("market", .72, 0), ("theatre", .72, 0), ("museum", .8, 0), ("station", .9, 0)]
+TILES = [("straight1", 1, 0), ("straight2", 1, 0), ("corner1", 1, 0), ("corner2", 1, 0), ("tee1", 1, 0), ("cross1", 1, 0), ("dead1", 1, 0), None,
+         None, ("plant", .86, 0), ("harbour", .92, 0), ("oldtown", .62, 0), ("market", .72, 0), ("theatre", .72, 0), ("museum", .8, 0), ("station", .9, 0)]
 SHIFT = {"oldtown": (0, -.03), "harbour": (-.04, .04), "theatre": (0, 0)}
 
 
-def load(name):
+def load(name, mode="RGB"):
     for ext in ("webp", "png"):
         p = os.path.join(SRC, f"{name}.{ext}")
         if os.path.exists(p):
-            return Image.open(p).convert("RGB")
+            return Image.open(p).convert(mode)
     raise SystemExit(f"no {name} in {SRC}")
 
 
@@ -40,10 +40,10 @@ def warmth(a):
     return np.clip((a[..., 0] - a[..., 2] - .12) / .3, 0, 1) * np.clip((lum - .3) / .3, 0, 1), lum
 
 
-def lit(im):
+def lit(im, blur=T / 14):
     a = np.asarray(im, float) / 255
     w, _ = warmth(a)
-    glow = np.asarray(Image.fromarray((w * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(T / 14)), float) / 255
+    glow = np.asarray(Image.fromarray((w * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(blur)), float) / 255
     a = a ** .8 * [1.16, 1.06, .92]
     a = 1 - (1 - np.clip(a, 0, 1)) * (1 - glow[..., None] * [.62, .4, .1])
     return Image.fromarray((np.clip(a, 0, 1) * 255).astype("uint8"))
@@ -65,12 +65,23 @@ def save(im, name, q):
 
 def tiles():
     sheet = Image.new("RGB", (T * 4, T * 8))
-    for i, (name, share, turns) in enumerate(TILES):
+    for i, tile in enumerate(TILES):
+        if not tile:
+            continue  # was an empty square's picture; the painted map has their place now
+        name, share, turns = tile
         im = middle(load(name), share, SHIFT.get(name, (0, 0))).rotate(-90 * turns)
         x, y = i % 4 * T, i // 4 * T
         sheet.paste(lit(im), (x, y))
         sheet.paste(dark(im), (x, y + 4 * T))
     save(sheet, "tiles.webp", 78)
+
+
+def city():
+    """The city without power lines (E-214): one painting under the whole map, so that no square repeats and none has an
+    edge. Dark, and lit for the crew's end; both from the same picture."""
+    im = load("city").resize((1760, 1120), Image.LANCZOS)
+    save(lit(im, 9), "city.webp", 66)
+    save(dark(im), "city-dark.webp", 62)
 
 
 def actions():
@@ -98,11 +109,19 @@ def round_sheet(pics, name, size, cols):
 
 if __name__ == "__main__":
     tiles()
+    city()
+    ufo = load("ufo", "RGBA")
+    ufo.thumbnail((300, 300), Image.LANCZOS)
+    save(ufo, "ufo.webp", 84)
     actions()
-    people = load("people")
-    k = people.width / 1600
-    r = 177  # the portraits' rings, at 1600 wide
-    round_sheet([people.crop(tuple(int(v * k) for v in (x - r, y - r, x + r, y + r))) for y in (260, 645) for x in (238, 615, 987, 1362)], "people.webp", 132, 4)
+    # The portraits: women 0 to 7, men 8 to 15 (games/lights-on/engine/faces.ts). (sheet, column, row) on two sheets alike.
+    def portrait(sheet, col, row, r=177):
+        im = load(sheet)
+        k, x, y = im.width / 1600, (238, 615, 987, 1362)[col], (260, 645)[row]
+        return im.crop(tuple(int(v * k) for v in (x - r, y - r, x + r, y + r)))
+    women = [("people", 0, 0), ("people", 2, 0), ("people", 0, 1), ("people", 2, 1)] + [("people2", c, 0) for c in range(4)]
+    men = [("people", 1, 0), ("people", 3, 0), ("people", 1, 1), ("people", 3, 1)] + [("people2", c, 1) for c in range(4)]
+    round_sheet([portrait(*p) for p in women + men], "people.webp", 132, 4)
     crew, phone = load("crewmedal"), load("phone")
     c, f = crew.width / 1024, phone.width / 900
     round_sheet([crew.crop(tuple(int(v * c) for v in (100, 100, 924, 924))), phone.crop(tuple(int(v * f) for v in (304, 299, 596, 591)))], "roles.webp", 200, 2)
