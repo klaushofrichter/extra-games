@@ -20,6 +20,7 @@
     "sim:nebula-characters": "node scripts/nebula-characters.ts",
     "nebula:maps": "node scripts/nebula-maps.ts",
     "nebula:art": "node scripts/nebula-art.ts",
+    "sim:lights-on": "node scripts/lights-on-game-sim.ts",
     "sim:mahjong": "node scripts/mahjong-sim.ts",
     "mahjong:art": "node scripts/mahjong-art.ts"
   },
