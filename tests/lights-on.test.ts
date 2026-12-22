@@ -99,19 +99,23 @@ describe("the grid", () => {
 });
 
 describe("a round", () => {
-  it("deals 60 cards, one role more than players, and a favourite that works", () => {
+  it("deals the round's cards, the roles, one more with two players only, and a favourite that works: a far corner for stargazers", () => {
     expect(KIND_OF).toHaveLength(60);
     for (let n = 2; n <= 8; n++)
       for (let seed = 1; seed < 6; seed++) {
         const s = start(game, n, {}, seed).rt.state as unknown as State, t = RULES.table[n];
-        expect(t.crew + t.stars).toBe(n + 1);
+        expect(t.crew + t.stars).toBe(n === 2 ? 3 : n);
+        expect(s.unseen === null).toBe(n > 2);
         const roles = [...s.order.map((x) => s.players[x].role), s.unseen];
         expect(roles.filter((r) => r === "stars")).toHaveLength(t.stars);
         const all = [...s.deck, ...s.order.flatMap((x) => s.players[x].hand)];
-        expect(new Set(all).size).toBe(60);
+        expect(all).toHaveLength(t.cards);
+        expect(new Set(all).size).toBe(t.cards);
+        expect(publicView(s)).toMatchObject({ left: t.cards, total: t.cards, roles: { crew: t.crew, stars: t.stars } });
         for (const x of s.order) {
           expect(s.players[x].hand).toHaveLength(5);
           expect(s.players[x].fav).not.toBe(s.faulty);
+          if (s.players[x].role === "stars") expect(CORNERS).toContain(s.players[x].fav);
         }
         expect(s.need).toBe(t.lights);
       }
@@ -314,6 +318,8 @@ describe("a game from before (E-214)", () => {
     const { rt, clock: time } = start(game, 3), s = rt.state as any;
     delete s.starter;
     delete s.pause;
+    delete s.cards;
+    s.unseen = "crew";
     for (const x of s.order) (delete s.players[x].stats.crew), delete s.players[x].stats.stars;
     expect((rt.boardView() as any).starter).toEqual({ pick: null, draw: null });
     playOut(rt, time, (v) => decide(v, () => 0.5));
@@ -429,7 +435,7 @@ describe("secrets", () => {
       o.players[x].hand = pool.splice(0, o.players[x].hand.length);
     }
     o.deck = pool;
-    o.unseen = flip(o.unseen);
+    o.unseen = o.unseen && flip(o.unseen);
     if (!o.faultyShown) o.faulty = CORNERS.find((c) => c !== o.faulty && !o.proven.includes(c))!;
     return o;
   }
@@ -601,7 +607,7 @@ describe("the game's files", () => {
   });
   it("the rules for players and the design give the table's numbers", () => {
     const rules = readFileSync(join(dir, "how-to-play.md"), "utf8"), design = readFileSync(join(GAMES_DIR, "../docs/lights-on-design.md"), "utf8");
-    const row = (f: (t: (typeof RULES.table)[number]) => number) => [2, 3, 4, 5, 6, 7, 8].map((n) => f(RULES.table[n])).join(" | ");
-    for (const text of [rules, design]) for (const f of [(t: any) => t.crew, (t: any) => t.stars, (t: any) => t.lights]) expect(text).toContain(`| ${row(f)} |`);
+    const row = (f: (t: (typeof RULES.table)[number]) => number) => [2, 3, 4, 5, 6, 7, 8].map((n) => (n === 2 && f(RULES.table[n]) === 1 ? "0–1" : f(RULES.table[n]))).join(" | ");
+    for (const text of [rules, design]) for (const f of [(t: any) => t.crew, (t: any) => t.stars, (t: any) => t.lights, (t: any) => t.cards]) expect(text).toContain(`| ${row(f)} |`);
   });
 });

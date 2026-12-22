@@ -264,7 +264,7 @@ def clear_seats():
 def begin(board, pick=None):
     """Who begins: the player named `pick` by a tap on their box, or the light's draw; then the first turn."""
     board.wait_for_selector(".lo-begin:not([hidden]) [data-begin]")
-    assert board.locator(".kit-plate.active").count() == 0 and "Chance decides" in board.inner_text(".lo-begin")
+    assert board.locator(".kit-plate.active").count() == 0 and "Chance decides" in board.inner_text(".lo-begin") and "stargazer" in board.inner_text(".lo-stargazers")
     if pick:
         plate = board.locator(f".kit-plate:has-text('{pick}')")
         for want in (1, 0, 1):  # chosen, taken back, chosen

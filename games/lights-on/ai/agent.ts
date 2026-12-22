@@ -1,7 +1,7 @@
 // Lights On's AI players (E-210). They read only their seat's view, like a person: the public board and what everybody
 // did this round, their own role, favourite, hand and what their telescope showed them. The crew lays what brings the
-// lights nearest and remembers who made things worse; stargazers hinder, more boldly towards dawn, and look helpful
-// before that. `easy` sees less: it slips now and then and suspects nobody.
+// lights nearest and remembers who made things worse; stargazers do the most harm they can, from the first move: playing it
+// safe loses (E-215). `easy` sees less: it slips now and then, suspects nobody, and its stargazers are bold only towards dawn.
 import { CELLS, CORNERS, DISTRICTS, district, isLine, maskOf, NEXT, power, sides, turnsOf, type Line } from "../assets/grid.js";
 import type { SeatView } from "../engine/game.ts";
 import type { Kind } from "../engine/core.ts";
@@ -80,7 +80,7 @@ export function decide(v: SeatView, random: () => number, options: AiOptions = {
       if (star && c.seats.length) add(-0.2 - dawn * 0.6, "play", { card: c.id, to: c.seats[Math.floor(random() * c.seats.length)] });
       else {
         const to = [...c.seats].sort((a, b) => (suspect[b] ?? 0) - (suspect[a] ?? 0))[0];
-        if (to !== undefined && (suspect[to] ?? 0) > 0.45) add(0.7, "play", { card: c.id, to });
+        if (to !== undefined && (suspect[to] ?? 0) > 0.25) add(0.7, "play", { card: c.id, to });
       }
     } else if (faulty < 0) {
       const look = c.cells.filter((x) => !(x in v.known) && x !== v.fav);
@@ -90,8 +90,7 @@ export function decide(v: SeatView, random: () => number, options: AiOptions = {
 
   let best: Intent | null = null;
   if (star) {
-    // Fixing its own fuse is worth a turn only while it still wants to look helpful; harm grows bolder towards dawn.
-    const bold = 0.1 + dawn * 1.4;
+    const bold = easy ? 0.1 + dawn * 1.4 : Infinity;
     best = moves.filter((m) => m.value < 0 && m.value > -bold).sort((a, b) => a.value - b.value)[0]?.intent ?? null;
   } else {
     const top = moves.sort((a, b) => b.value - a.value)[0];

@@ -4863,3 +4863,18 @@ Records are history: an older record is not edited when a newer one changes it. 
     (`docs/lights-on-sky-licence.md`). Everything is still baked in.
   - **Flying things** lie under the lit squares and over the dark ones, so they show where there is no light, like the stars.
     There is a small surprise among them, which the rules for players don't mention.
+- **E-215 · 2026-12-22 · Klaus** — **Lights On: fair for stargazers.**
+  Klaus: "I think that the stargazers are on a disadvantage. We can consider rule changes for more fairness. We could change the
+  available tiles (e.g. more corners, less X or T pieces) … we can have also more stargazers to even it out." The earlier
+  balance (E-210) had been measured with a stargazer AI that was too timid, which hid the problem. Adopted after measuring on the
+  real rules:
+  - **The number of stargazers is fixed and everybody knows it,** from 3 players on (1, 1, 2, 2, 3, 3). Only with two players does
+    a role card stay unseen: there the doubt is the game.
+  - **Lights needed** 3, 8, 8, 5, 8, 5, 6 for 2 to 8 players, and **cards in a round** 60, 58, 46, 57, 57, 60, 60: the rest is put aside
+    unseen after shuffling. The dawn meter and the cards left count the round's cards.
+  - **The deck:** 11 straights, 12 corners, 7 T-junctions, 4 crossings, 6 dead ends; the action cards as before.
+  - **A stargazer's favourite is always a far corner,** since the districts near the plant hardly ever stay dark.
+  - **AI players** (level Normal): a stargazer always makes its most harmful move, and the crew is quicker to blow a suspect's fuse.
+    Easy stays gentler. Waiting and looking helpful first was tried and did not help the stargazers.
+  - With 1,000 rounds a table the crew now wins 45 to 55 % at every table (`docs/lights-on-design.md`; measured with
+    `npm run sim:lights-on`, which also prints points, favourites and first places by role).
