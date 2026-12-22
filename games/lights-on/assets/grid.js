@@ -1,0 +1,86 @@
+// The city's squares and the power in them (E-210): plain functions shared by the rules, the AI players, the board and
+// the phone, so that all of them agree on what fits and what is live. No state, no randomness.
+//
+// Squares are numbered row by row, 0 to 76. A line is a set of sides: north 1, east 2, south 4, west 8.
+export const W = 11, H = 7, CELLS = W * H;
+export const PLANT = 3 * W + 5;
+/** The six districts: square, name, lights. The two in the middle row are near; the four corners are worth more. */
+export const DISTRICTS = [
+  { cell: 0, id: "harbour", name: "Harbour", lights: 3 },
+  { cell: W - 1, id: "oldtown", name: "Old Town", lights: 3 },
+  { cell: 3 * W, id: "market", name: "Market", lights: 1 },
+  { cell: 3 * W + W - 1, id: "theatre", name: "Theatre", lights: 1 },
+  { cell: 6 * W, id: "museum", name: "Museum", lights: 3 },
+  { cell: CELLS - 1, id: "station", name: "Station", lights: 3 },
+];
+export const CORNERS = [0, W - 1, 6 * W, CELLS - 1];
+const BY_CELL = new Map(DISTRICTS.map((d) => [d.cell, d]));
+export const district = (cell) => BY_CELL.get(cell);
+/** The sides of each line card before it is turned. */
+export const LINES = { straight: 5, corner: 3, tee: 7, cross: 15, dead: 1 };
+export const isLine = (kind) => kind in LINES;
+/** A card's sides after `rot` quarter turns clockwise. */
+export function sides(kind, rot) {
+  const m = LINES[kind], r = ((rot % 4) + 4) % 4;
+  return ((m << r) | (m >> (4 - r))) & 15;
+}
+/** How many different ways a card can lie: its turns that differ. */
+export const turnsOf = (kind) => (kind === "cross" ? [0] : kind === "straight" ? [0, 1] : [0, 1, 2, 3]);
+
+const STEP = [[1, 0, -1, 4], [2, 1, 0, 8], [4, 0, 1, 1], [8, -1, 0, 2]];
+/** Each square's neighbours: [square, my side toward it, its side toward me]. */
+export const NEXT = Array.from({ length: CELLS }, (_, i) =>
+  STEP.flatMap(([b, dx, dy, o]) => {
+    const x = (i % W) + dx, y = Math.floor(i / W) + dy;
+    return x < 0 || y < 0 || x >= W || y >= H ? [] : [[y * W + x, b, o]];
+  }),
+);
+/** The grid as sides per square: 0 empty, the plant all four. `lines` has { kind, rot } or null per square. */
+export const maskOf = (lines) => lines.map((l, i) => (i === PLANT ? 15 : l ? sides(l.kind, l.rot) : 0));
+
+/**
+ * What has power: `live` (1 per square with power), `lit` (districts reached, the faulty one too) and `dist` (steps from
+ * the plant along the cable, -1 without power). Districts pass no power on.
+ */
+export function power(mask) {
+  const live = new Uint8Array(CELLS), dist = new Int16Array(CELLS).fill(-1), lit = [], q = [PLANT];
+  live[PLANT] = 1;
+  dist[PLANT] = 0;
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h];
+    for (const [j, mine, its] of NEXT[c]) {
+      if (live[j] || !(mask[c] & mine)) continue;
+      if (BY_CELL.has(j)) lit.push(j);
+      else if (mask[j] & its) q.push(j);
+      else continue;
+      live[j] = 1;
+      dist[j] = dist[c] + 1;
+    }
+  }
+  return { live, lit, dist };
+}
+
+/** Why a line with these sides can't lie on this square, or null when it can. */
+export function misfit(mask, live, cell, m) {
+  if (!Number.isInteger(cell) || cell < 0 || cell >= CELLS) return "That is not on the board";
+  if (cell === PLANT || BY_CELL.has(cell)) return "Lines go on street squares";
+  if (mask[cell]) return "There is already a line here";
+  let fed = false;
+  for (const [j, mine, its] of NEXT[cell]) {
+    if (BY_CELL.has(j) || !mask[j]) continue;
+    if (!!(m & mine) !== !!(mask[j] & its)) return "It must match every line it touches";
+    if (m & mine && live[j]) fed = true;
+  }
+  return fed ? null : "It must connect to a line with power";
+}
+
+/** The squares where a card fits, for each of its turns 0 to 3. */
+export function fits(mask, live, kind) {
+  const at = Array.from({ length: 4 }, (_, r) => sides(kind, r));
+  const out = [[], [], [], []];
+  for (let c = 0; c < CELLS; c++) {
+    if (mask[c] || BY_CELL.has(c) || !NEXT[c].some(([j]) => live[j])) continue;
+    for (let r = 0; r < 4; r++) if (!misfit(mask, live, c, at[r])) out[r].push(c);
+  }
+  return out;
+}

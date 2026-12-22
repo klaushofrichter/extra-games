@@ -1,0 +1,338 @@
+// Lights On (E-209, E-210): the grid's matching and power, the cards, the round's end, secrets, settings, a card on its
+// way, exchanges, replay and whole games of AI players through the runtime.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { CELLS, CORNERS, DISTRICTS, fits, maskOf, misfit, PLANT, power, sides, W, type Line, type LineKind } from "../games/lights-on/assets/grid.js";
+import { decide } from "../games/lights-on/ai/agent.ts";
+import { KIND_OF, RULES, type Kind, type State } from "../games/lights-on/engine/core.ts";
+import { onAim, onBack, onFling, onLay, onPlay, onSeat, onToss, publicView, seatView, tableOrder } from "../games/lights-on/engine/game.ts";
+import { playGame } from "../scripts/lights-on-game-sim.ts";
+import { GAMES_DIR, loadGame, playOut, replaysExactly, start } from "./harness.ts";
+
+const game = await loadGame("lights-on");
+const clock = { setTimer() {} };
+const at = (x: number, y: number) => y * W + x;
+const empty = (): (Line | null)[] => Array(CELLS).fill(null);
+const ids = (k: Kind) => KIND_OF.flatMap((x, i) => (x === k ? [i] : []));
+/** A running round whose player on turn holds `hand`, with the plan drawn on the board. */
+function scene(hand: Kind[], o: { n?: number; lines?: [number, LineKind, number][]; faulty?: number } = {}): State {
+  const s = structuredClone(start(game, o.n ?? 3).rt.state) as unknown as State;
+  s.faulty = o.faulty ?? CORNERS[3];
+  s.order.forEach((x) => { s.players[x].fav = 33; });
+  s.players[s.turn].hand = hand.map((k, i) => ids(k)[i]);
+  for (const [cell, kind, rot] of o.lines ?? []) s.grid[cell] = { id: 0, kind, rot, seat: 0 };
+  return s;
+}
+const ok = (r: ReturnType<typeof onLay>) => {
+  if ("reject" in r) throw new Error(r.reject);
+  return r;
+};
+const why = (r: ReturnType<typeof onLay>) => ("reject" in r ? r.reject : null);
+/** Straights from the plant east to the Theatre's door. */
+const EAST: [number, LineKind, number][] = [6, 7, 8, 9].map((x) => [at(x, 3), "straight", 1]);
+
+describe("the grid", () => {
+  it("has the plant in the middle, six districts, and turns cards clockwise", () => {
+    expect(PLANT).toBe(at(5, 3));
+    expect(DISTRICTS.map((d) => [d.cell, d.lights])).toEqual([[at(0, 0), 3], [at(10, 0), 3], [at(0, 3), 1], [at(10, 3), 1], [at(0, 6), 3], [at(10, 6), 3]]);
+    expect([0, 1, 2, 3].map((r) => sides("dead", r))).toEqual([1, 2, 4, 8]);
+    expect([0, 1, 2, 3].map((r) => sides("corner", r))).toEqual([3, 6, 12, 9]);
+    expect(sides("straight", 2)).toBe(5);
+  });
+  it("lets a line lie only where it meets power and matches every line it touches", () => {
+    const g = empty();
+    let m = maskOf(g), { live } = power(m);
+    const fit = (x: number, y: number, k: LineKind, r: number) => misfit(m, live, at(x, y), sides(k, r));
+    expect(fit(6, 3, "straight", 1)).toBeNull();
+    expect(fit(6, 3, "straight", 0)).toMatch(/match/); // a blank side against the plant
+    expect(fit(8, 3, "straight", 1)).toMatch(/connect/);
+    expect(fit(5, 3, "cross", 0)).toMatch(/street/);
+    expect(fit(0, 0, "cross", 0)).toMatch(/street/);
+    g[at(6, 3)] = { kind: "dead", rot: 3 }; // a dead end facing the plant
+    m = maskOf(g);
+    live = power(m).live;
+    expect(fit(7, 3, "straight", 1)).toMatch(/match/); // its cable meets the dead end's blank side
+    expect(fit(6, 3, "straight", 1)).toMatch(/already/);
+    // A line that is dark blocks and must match, but gives no power.
+    g[at(8, 3)] = { kind: "straight", rot: 1 };
+    m = maskOf(g);
+    live = power(m).live;
+    expect(live[at(8, 3)]).toBe(0);
+    expect(fit(7, 3, "dead", 0)).toMatch(/match/);
+  });
+  it("lets a cable point off the board and a blank side lie next to a district", () => {
+    const g = empty();
+    for (const [x, y] of [[5, 2], [5, 1]] as const) g[at(x, y)] = { kind: "straight", rot: 0 };
+    let m = maskOf(g);
+    expect(misfit(m, power(m).live, at(5, 0), sides("cross", 0))).toBeNull(); // north, off the board
+    for (const x of [6, 7, 8]) g[at(x, 3)] = { kind: "straight", rot: 1 };
+    m = maskOf(g);
+    expect(misfit(m, power(m).live, at(9, 3), sides("dead", 3))).toBeNull(); // blank toward the Theatre
+  });
+  it("powers what is connected on both sides, and districts pass nothing on", () => {
+    const g = empty();
+    for (const [c, k, r] of EAST) g[c] = { kind: k, rot: r };
+    const p = power(maskOf(g));
+    expect(p.lit).toEqual([at(10, 3)]);
+    expect(p.dist[at(10, 3)]).toBe(5);
+    g[at(10, 2)] = { kind: "straight", rot: 0 };
+    expect(power(maskOf(g)).live[at(10, 2)]).toBe(0);
+    g[at(7, 3)] = null;
+    const cut = power(maskOf(g));
+    expect(cut.lit).toEqual([]);
+    expect([cut.live[at(6, 3)], cut.live[at(8, 3)]]).toEqual([1, 0]);
+  });
+  it("lists for every turn exactly the squares that fit", () => {
+    const g = empty();
+    for (const [c, k, r] of EAST.slice(0, 2)) g[c] = { kind: k, rot: r };
+    g[at(5, 2)] = { kind: "tee", rot: 0 };
+    const m = maskOf(g), { live } = power(m);
+    for (const k of ["straight", "corner", "tee", "cross", "dead"] as const) {
+      const f = fits(m, live, k);
+      for (let r = 0; r < 4; r++) expect(f[r]).toEqual([...Array(CELLS).keys()].filter((c) => !misfit(m, live, c, sides(k, r))));
+    }
+  });
+});
+
+describe("a round", () => {
+  it("deals 60 cards, one role more than players, and a favourite that works", () => {
+    expect(KIND_OF).toHaveLength(60);
+    for (let n = 2; n <= 8; n++)
+      for (let seed = 1; seed < 6; seed++) {
+        const s = start(game, n, {}, seed).rt.state as unknown as State, t = RULES.table[n];
+        expect(t.crew + t.stars).toBe(n + 1);
+        const roles = [...s.order.map((x) => s.players[x].role), s.unseen];
+        expect(roles.filter((r) => r === "stars")).toHaveLength(t.stars);
+        const all = [...s.deck, ...s.order.flatMap((x) => s.players[x].hand)];
+        expect(new Set(all).size).toBe(60);
+        for (const x of s.order) {
+          expect(s.players[x].hand).toHaveLength(5);
+          expect(s.players[x].fav).not.toBe(s.faulty);
+        }
+        expect(s.need).toBe(t.lights);
+      }
+  });
+  it("goes round clockwise, whatever the seats' numbers", () => {
+    const e = ["south", "south", "north", "north", "east", "west"];
+    expect(tableOrder(e.map((edge, seat) => ({ seat, name: "", kind: "human", edge })))).toEqual([1, 0, 5, 3, 2, 4]);
+  });
+  it("lays a line, draws a card and goes on; the wrong turn, card or square is refused", () => {
+    const s = scene(["straight", "corner", "cut", "look", "dead"]), seat = s.turn, card = s.players[seat].hand[0];
+    const frozen = JSON.stringify(s);
+    expect(why(onLay(s, s.order.find((x) => x !== seat)!, { card, cell: at(6, 3), rot: 1 }, clock))).toMatch(/turn/);
+    expect(why(onLay(s, seat, { card: 29, cell: at(6, 3), rot: 1 }, clock))).toMatch(/hand/);
+    expect(why(onLay(s, seat, { card, cell: at(6, 3), rot: 0 }, clock))).toMatch(/match/);
+    for (const cell of [-1, 99, "x", null, undefined, 1.5]) expect(why(onLay(s, seat, { card, cell, rot: 1 }, clock))).toBeTruthy();
+    expect(why(onLay(s, seat, { card: s.players[seat].hand[2], cell: at(6, 3), rot: 1 }, clock))).toMatch(/not a line/);
+    const r = ok(onLay(s, seat, { card, cell: at(6, 3), rot: 1 }, clock)).state;
+    expect(JSON.stringify(s)).toBe(frozen);
+    expect(r.players[seat].hand).toHaveLength(5);
+    expect(r.players[seat].hand).not.toContain(card);
+    expect(r.deck).toHaveLength(s.deck.length - 1);
+    expect(r.turn).toBe(s.order[(s.order.indexOf(seat) + 1) % 3]);
+  });
+  it("lights a district, and keeps the faulty one dark but shows it to everybody", () => {
+    const corner = at(10, 0);
+    const up: [number, LineKind, number][] = [...EAST, [at(9, 3), "corner", 3], [at(9, 2), "straight", 0], [at(9, 1), "straight", 0]];
+    for (const faulty of [corner, 0]) {
+      const s = scene(["corner"], { lines: up, faulty });
+      const r = ok(onLay(s, s.turn, { card: s.players[s.turn].hand[0], cell: at(9, 0), rot: 1 }, clock));
+      const v = publicView(r.state);
+      expect(v.lights).toBe(faulty === corner ? 0 : 3);
+      expect(v.faulty).toBe(faulty === corner ? corner : null);
+      expect(r.events!.some((e) => e.name === "faulty")).toBe(faulty === corner);
+      expect(v.proven).toEqual(faulty === corner ? [] : [corner]);
+    }
+  });
+  it("a blown fuse stops lines but not other cards, until it is repaired", () => {
+    const s = scene(["blow", "straight"]), a = s.turn, b = s.order[(s.order.indexOf(a) + 1) % 3];
+    const blow = s.players[a].hand[0];
+    expect(why(onPlay(s, a, { card: blow, to: a }, clock))).toMatch(/another/);
+    const r = ok(onPlay(s, a, { card: blow, to: b }, clock)).state;
+    r.players[b].hand = [ids("straight")[2], ids("fix")[0]];
+    expect(why(onLay(r, b, { card: r.players[b].hand[0], cell: at(6, 3), rot: 1 }, clock))).toMatch(/fuse/);
+    expect(why(onFling(r, b, { card: r.players[b].hand[0] }))).toMatch(/fuse/);
+    expect(why(onPlay(r, b, { card: r.players[b].hand[1], to: a }, clock))).toMatch(/fine/);
+    expect(ok(onPlay(r, b, { card: r.players[b].hand[1], to: b }, clock)).state.players[b].blown).toBe(false);
+  });
+  it("the cutter darkens what is behind the cut; it never takes the plant or a district", () => {
+    const s = scene(["cut", "straight"], { lines: EAST }), a = s.turn, card = s.players[a].hand[0];
+    expect(publicView(s).lights).toBe(1);
+    for (const cell of [PLANT, at(10, 3), at(5, 5)]) expect(why(onPlay(s, a, { card, cell }, clock))).toMatch(/line/);
+    const r = ok(onPlay(s, a, { card, cell: at(7, 3) }, clock));
+    expect(publicView(r.state).lights).toBe(0);
+    expect(r.events![0].data!.out).toEqual([at(10, 3)]);
+    expect(r.state.grid[at(8, 3)]).not.toBeNull();
+    // Mended: everything behind it lives again.
+    const b = r.state.turn;
+    r.state.players[b].hand = [ids("straight")[3]];
+    expect(publicView(ok(onLay(r.state, b, { card: ids("straight")[3], cell: at(7, 3), rot: 1 }, clock)).state).lights).toBe(1);
+  });
+  it("the telescope tells only the player who looks", () => {
+    const s = scene(["look", "straight"]), a = s.turn, card = s.players[a].hand[0];
+    expect(why(onPlay(s, a, { card, cell: at(0, 3) }, clock))).toMatch(/corner/);
+    const r = ok(onPlay(s, a, { card, cell: s.faulty }, clock));
+    expect(seatView(r.state, a).known).toEqual({ [s.faulty]: true });
+    for (const x of s.order.filter((x) => x !== a)) expect(seatView(r.state, x).known).toEqual({});
+    expect(r.events!.find((e) => e.name === "look")!.data).toEqual({ seat: a, cell: s.faulty });
+    expect(publicView(r.state).faulty).toBeNull();
+  });
+  it("skips seats without cards and ends at dawn; the crew wins at once with enough lights", () => {
+    const s = scene(["straight"]), a = s.turn, i = s.order.indexOf(a);
+    s.deck = [];
+    s.players[s.order[(i + 1) % 3]].hand = [];
+    const r = ok(onToss(s, a, { card: s.players[a].hand[0] }, clock)).state;
+    expect(r.turn).toBe(s.order[(i + 2) % 3]);
+    r.players[r.turn].hand = [ids("dead")[0]];
+    s.order.forEach((x) => { r.players[x].role = "crew"; });
+    r.players[a].role = "stars";
+    const end = ok(onToss(r, r.turn, { card: ids("dead")[0] }, clock)).state;
+    expect(end.phase).toBe("over");
+    expect(end.result).toMatchObject({ crew: false, lights: 0 });
+    expect(end.players[a].points).toBe(5); // dark city 3, dark favourite 2
+    expect(end.players[r.turn].points).toBe(0);
+
+    const w = scene(["straight"], { lines: EAST.slice(0, 3) });
+    w.need = 1;
+    w.players[w.turn].role = "crew";
+    w.players[w.turn].fav = at(10, 3);
+    const won = ok(onLay(w, w.turn, { card: w.players[w.turn].hand[0], cell: at(9, 3), rot: 1 }, clock)).state;
+    expect(won.result).toMatchObject({ crew: true, lights: 1 });
+    expect(won.players[w.turn].points).toBe(5);
+    expect(why(onToss(won, won.turn, { card: won.players[won.turn].hand[0] }, clock))).toMatch(/over/);
+  });
+  it("plays the number of rounds in the settings, each with a fresh deal", () => {
+    const { rt, clock: time } = start(game, 4, { rounds: 3 }, 5);
+    playOut(rt, time, (v) => decide(v, () => 0.5));
+    expect((rt.state as unknown as State).round).toBe(3);
+    expect(rt.over).toBeTruthy();
+    expect(replaysExactly(game, rt)).toBe(true);
+    expect(start(game, 4).rt.boardView()).toMatchObject({ rounds: 1 });
+  });
+});
+
+describe("a card on its way", () => {
+  it("is flung, moved, turned and taken back without being played, and stays in the hand", () => {
+    const s = scene(["straight", "cut"]), a = s.turn, card = s.players[a].hand[0];
+    const f = ok(onFling(s, a, { card })).state;
+    expect(publicView(f).held).toMatchObject({ seat: a, kind: "straight", ok: false });
+    expect(f.players[a].hand).toContain(card);
+    const bad = ok(onAim(f, a, { cell: at(6, 3), rot: 0 })).state;
+    expect(publicView(bad).held).toMatchObject({ ok: false, why: expect.stringMatching(/match/) });
+    const good = ok(onAim(bad, a, { cell: at(6, 3), rot: 1 })).state;
+    expect(publicView(good).held).toMatchObject({ ok: true, cell: at(6, 3), rot: 1 });
+    expect(why(onAim(good, s.order.find((x) => x !== a)!, { rot: 2 }))).toBeTruthy();
+    expect(why(onAim(good, a, { cell: 400 }))).toBeTruthy();
+    expect(ok(onBack(good, a)).state).toEqual(s);
+  });
+  it("goes back to the hand when the player is exchanged", () => {
+    const { rt } = start(game, 3), a = (rt.state as unknown as State).turn;
+    const lines = (rt.state as unknown as State).players[a].hand;
+    expect(rt.submit(a, { name: "fling", payload: { card: lines[0] } }, "human").ok).toBe(true);
+    rt.seatChanged({ seat: a, playerId: "new", name: "Zoe", kind: "ai", edge: "south" });
+    const s = rt.state as unknown as State;
+    expect(s.held).toBeNull();
+    expect(s.players[a].hand).toEqual(lines);
+    expect((rt.boardView() as any).players[a].name).toBe("Zoe");
+    expect(onSeat(s, { seat: 77, name: "x", kind: "ai" })).toEqual({ state: s });
+  });
+});
+
+describe("secrets", () => {
+  /** Two states that differ only in what `seat` may not know must look the same to that seat (or to the board). */
+  function scrambled(s: State, keep: number | null): State {
+    const o = structuredClone(s), flip = (r: string) => (r === "crew" ? "stars" : "crew") as "crew";
+    const others = o.order.filter((x) => x !== keep);
+    const pool = [...o.deck, ...others.flatMap((x) => o.players[x].hand)].reverse();
+    for (const x of others) {
+      o.players[x].role = flip(o.players[x].role);
+      o.players[x].fav = o.players[x].fav === 33 ? 43 : 33;
+      o.players[x].known = { 0: true, 10: false };
+      o.players[x].hand = pool.splice(0, o.players[x].hand.length);
+    }
+    o.deck = pool;
+    o.unseen = flip(o.unseen);
+    if (!o.faultyShown) o.faulty = CORNERS.find((c) => c !== o.faulty && !o.proven.includes(c))!;
+    return o;
+  }
+  it("roles, hands, favourites, the faulty district and the unseen role reach nobody else until the round ends", () => {
+    for (const seed of [1, 2, 3]) {
+      const { rt } = start(game, 5, {}, seed);
+      let checked = 0;
+      for (let i = 0; i < 100 && !rt.over; i++) {
+        const s = rt.state as unknown as State;
+        if (s.phase === "playing") {
+          checked++;
+          expect(publicView(scrambled(s, null))).toEqual(publicView(s));
+          for (const x of s.order) expect(seatView(scrambled(s, x), x), `seat ${x}`).toEqual(seatView(s, x));
+          expect(publicView(s).reveal).toBeNull();
+          expect(JSON.stringify(publicView(s))).not.toMatch(/"(hand|role|fav|unseen|known)"/);
+        }
+        const n = rt.log.length;
+        rt.submit(s.turn, decide(rt.view(s.turn) as any, () => 0.3) as any, "ai");
+        // Events go to everybody: a thrown card, a drawn card and what a telescope showed are not in them.
+        for (const e of (rt.log.slice(n).flatMap((r: any) => r.events ?? []) as { name: string; data: any }[]))
+          if (["toss", "drew"].includes(e.name)) expect(Object.keys(e.data)).toEqual(["seat"]);
+      }
+      expect(checked).toBeGreaterThan(20);
+      expect((rt.boardView() as any).reveal.roles).toBeTruthy();
+    }
+  });
+});
+
+describe("whole games", () => {
+  it("AI players at both levels play 2 to 8 players to the end with legal moves, and every game replays", () => {
+    for (let n = 2; n <= 8; n++)
+      for (let seed = 1; seed <= 4; seed++) expect(playGame(game, n, seed * 31 + n, { levels: ["normal", "easy"], rounds: seed === 1 ? 2 : 1 }).length).toBe(seed === 1 ? 2 : 1);
+  });
+  it("random intents never break a game: refused ones leave the state as it was", () => {
+    const { rt } = start(game, 4, {}, 9);
+    let r = 12345;
+    const rnd = (n: number) => ((r = (Math.imul(r, 1103515245) + 12345) >>> 0), (r >>> 8) % n);
+    let moved = 0;
+    for (let i = 0; i < 4000 && !rt.over; i++) {
+      const s = rt.state as unknown as State, seat = rnd(5) ? s.turn : rnd(4), hand = s.players[seat].hand;
+      const before = JSON.stringify(s);
+      const name = ["lay", "lay", "play", "play", "toss", "fling", "aim", "back", "nonsense"][rnd(i % 7 ? 4 : 9)];
+      const payload = [undefined, { card: "x" }][rnd(12)] ?? { card: hand[rnd(hand.length + 1)], cell: rnd(80) - 1, rot: rnd(5), to: rnd(5) };
+      const res = rt.submit(seat, { name, payload } as any, "human");
+      if (res.ok) moved++;
+      else {
+        expect(JSON.stringify(rt.state)).toBe(before);
+        expect(res.reason).toMatch(/^[A-Z].{5,}/);
+      }
+    }
+    expect(moved).toBeGreaterThan(50);
+  });
+  it("sums up the end with a table, names first, and awards", () => {
+    const { rt, clock: time } = start(game, 6, {}, 4);
+    playOut(rt, time, (v) => decide(v, () => 0.4));
+    const o = game.def.isOver(rt.state) as any;
+    expect(o.text).toMatch(/city/);
+    expect(o.table.rows).toHaveLength(6);
+    expect(o.table.rows[0][0]).toBe((rt.state as unknown as State).players[(rt.state as unknown as State).order[0]].name);
+    expect(o.awards.length).toBeGreaterThan(3);
+  });
+});
+
+describe("the game's files", () => {
+  const dir = join(GAMES_DIR, "lights-on");
+  const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
+  it("stay small: few files, under 3 MB, every sound under 27 KB", () => {
+    expect(files.length).toBeLessThanOrEqual(40);
+    expect(files.reduce((a, f) => a + statSync(f).size, 0)).toBeLessThan(3e6);
+    for (const f of files.filter((x) => x.endsWith(".mp3"))) expect(statSync(f).size, f).toBeLessThan(27_000);
+  });
+  it("every sound has a gain and a file", () => {
+    const src = readFileSync(join(dir, "assets/sounds.js"), "utf8"), gains = /GAINS = \{([\s\S]*?)\n\};/.exec(src)![1];
+    const cues = [...gains.matchAll(/^\s+(\w+):/gm)].map((m) => m[1]).filter((c) => c !== "card");
+    expect(cues.length).toBeGreaterThan(8);
+    for (const c of [...cues, "hum"]) expect(files, c).toContain(join(dir, `assets/sounds/${c}.mp3`));
+  });
+  it("the rules for players and the design give the table's numbers", () => {
+    const rules = readFileSync(join(dir, "how-to-play.md"), "utf8"), design = readFileSync(join(GAMES_DIR, "../docs/lights-on-design.md"), "utf8");
+    const row = (f: (t: (typeof RULES.table)[number]) => number) => [2, 3, 4, 5, 6, 7, 8].map((n) => f(RULES.table[n])).join(" | ");
+    for (const text of [rules, design]) for (const f of [(t: any) => t.crew, (t: any) => t.stars, (t: any) => t.lights]) expect(text).toContain(`| ${row(f)} |`);
+  });
+});

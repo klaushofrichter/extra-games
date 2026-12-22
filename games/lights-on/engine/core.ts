@@ -1,0 +1,65 @@
+// Lights On's numbers and types (E-209, E-210): the one place to change the balance.
+import type { LineKind } from "../assets/grid.js";
+
+export type ActionKind = "blow" | "fix" | "cut" | "look";
+export type Kind = LineKind | ActionKind;
+export type Role = "crew" | "stars";
+
+/** Every number of the game. `scripts/lights-on-game-sim.ts` shows what a change does to the crew's chances. */
+export const RULES = {
+  hand: 5,
+  /** The deck of 60 cards. */
+  deck: { straight: 10, corner: 10, tee: 9, cross: 5, dead: 6, blow: 6, fix: 6, cut: 4, look: 4 } as Record<Kind, number>,
+  /** By number of players: role cards (one more than players) and the lights the crew needs. */
+  table: {
+    2: { crew: 2, stars: 1, lights: 5 },
+    3: { crew: 3, stars: 1, lights: 9 },
+    4: { crew: 3, stars: 2, lights: 6 },
+    5: { crew: 4, stars: 2, lights: 8 },
+    6: { crew: 5, stars: 2, lights: 9 },
+    7: { crew: 5, stars: 3, lights: 8 },
+    8: { crew: 5, stars: 4, lights: 7 },
+  } as Record<number, { crew: number; stars: number; lights: number }>,
+  winPoints: 3,
+  favouritePoints: 2,
+};
+/** Between two rounds the board shows the result this long (the board may go on sooner). */
+export const NEXT_MS = 45000;
+export const KINDS = Object.keys(RULES.deck) as Kind[];
+/** Card ids 0 to 59 in the deck's order: an id tells its kind, so an id is as secret as the card. */
+export const KIND_OF: Kind[] = KINDS.flatMap((k) => Array<Kind>(RULES.deck[k]).fill(k));
+
+export interface Placed { id: number; kind: LineKind; rot: number; seat: number }
+export interface Stats {
+  laid: number; dead: number; lights: number; districts: number; surge: number; cut: number; dark: number; blown: number; fixed: number; helped: number;
+  looks: number; tossed: number; hit: number; fav: number; won: number; starWins: number;
+}
+export interface Player {
+  seat: number; name: string; ai: boolean; role: Role; fav: number; hand: number[]; blown: boolean; points: number;
+  /** What the telescope showed this player: corner square -> is it the faulty one? */
+  known: Record<string, boolean>;
+  stats: Stats;
+}
+/** A card on its way: flung onto the board, not yet played. It stays in the hand until it is. */
+export interface Held { seat: number; card: number; kind: Kind; rot: number; cell: number | null; to: number | null }
+/** What everybody saw this round, in order (the board's last moves, and what the AI players remember). */
+export interface Past { seat: number; a: "lay" | "blow" | "fix" | "cut" | "look" | "toss"; cell?: number; kind?: LineKind; rot?: number; to?: number }
+export interface RoundResult { crew: boolean; lights: number; gains: Record<string, { win: number; fav: number }> }
+export interface State {
+  phase: "playing" | "roundEnd" | "over";
+  rounds: number; round: number;
+  /** The seats clockwise; the first player moves on one seat each round. */
+  order: number[]; first: number; turn: number;
+  players: Record<string, Player>;
+  need: number;
+  grid: (Placed | null)[];
+  deck: number[]; thrown: number;
+  unseen: Role;
+  faulty: number; faultyShown: boolean;
+  /** Corners that have had light: everybody knows that they work. */
+  proven: number[];
+  held: Held | null;
+  past: Past[];
+  moveNo: number;
+  result: RoundResult | null;
+}

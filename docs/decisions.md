@@ -4765,3 +4765,20 @@ Records are history: an older record is not edited when a newer one changes it. 
   middle, three directions for the look, animations with a test film, first sounds.
   Klaus: "Let's go with A. Lights On is a good title, we keep it." No game folder yet. A rough simulation
   (`scripts/lights-on-sim.mjs`) set the lights needed for each number of players: the crew wins 51 to 75 % of the rounds.
+- **E-210 · 2026-12-22 · Klaus, Claude** — **Lights On, the first playable version** (E-209).
+  Klaus: go ahead ("Good to go"). It is a test game (`"test": true`), not featured, until he has played it.
+  *Decided by Claude, where the concept left it open:*
+  - **Balance** from simulations of the real game: two players need 5 lights instead of 4; eight players have 5 crew and
+    4 stargazer cards and need 7 lights (6, 3 and 8 before). The crew wins 46 to 66 % (`docs/lights-on-design.md`).
+  - **A favourite is never the faulty district,** so that every wish can come true; the rules for players say so.
+  - **Nobody wins a dark city without a stargazer:** the round's 3 points are not given; favourites still count.
+  - **A card flung onto the board is public** and stays in the hand until its player confirms; *Take back* returns it. It
+    lies in the state as `held`, moved by quiet intents (`fling`, `aim`, `back`), so every board and the player's phone
+    show it, and an exchange of the player puts it back.
+  - **A fuse can't be blown on yourself or twice; the telescope looks only at corners that have not had light,** and not
+    at all once the faulty district is known to all.
+  - **The first player is drawn,** and moves on by one each round. Between rounds the result shows for 45 s or until *Next
+    round* on the board.
+  - **One setting,** Rounds (1 to 3). No time per turn yet. The hum is a display choice, off at first.
+  - **The board faces all four edges** (`"facing": "any"`): the map stays, words, districts and strips turn.
+  Art and sounds with Higgsfield; originals in `art/lights-on/`.
