@@ -16,4 +16,4 @@ backgammon_seats   3     #  22,  18
 nebula_express     4     #  ~600, up to ~1200 when its 8-player route carousel needs several games (E-145)
 nebula_express_maps 3    #  new (E-153), about 240
 nebula_express_stars 3   #  new (E-195), about 200 locally
-lights_on          2     #  new (E-210), about 200 locally
+lights_on          2     #  new (E-210), about 330 locally

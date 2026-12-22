@@ -1,7 +1,7 @@
 /* Lights On's board (E-210): a painted city at night, brass and teal. */
 .lo-root { position: absolute; inset: 0; overflow: hidden; color: #f3e6c4; font-family: system-ui, sans-serif; touch-action: none; user-select: none;
   background: radial-gradient(ellipse at 50% 50%, #17363f 0, #0c1f27 58%, #071318 100%); }
-.lo-dawn { position: absolute; inset: 0; opacity: 0; transition: opacity 2s; background: linear-gradient(100deg, #6d3b56 0, #a8575a 30%, #c97b4e 52%, #a8575a 72%, #6d3b56 100%); mix-blend-mode: screen; filter: brightness(.55); }
+.lo-dawn { position: absolute; inset: 0; opacity: 0; transition: opacity 2s; background: linear-gradient(100deg, #6d3b56 0, #a8575a 30%, #c97b4e 52%, #a8575a 72%, #6d3b56 100%); mix-blend-mode: screen; filter: brightness(.75); }
 .lo-city { position: absolute; left: 300px; top: 120px; width: 1320px; height: 840px; box-shadow: 0 0 0 4px #0a161b, 0 0 0 7px #a07a3c, 0 0 0 9px #3d2c12, 0 14px 50px #000; background: #0b1a20; }
 .lo-wires { position: absolute; left: 300px; top: 120px; width: 1320px; height: 840px; pointer-events: none; overflow: visible; }
 

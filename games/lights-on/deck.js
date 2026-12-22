@@ -88,8 +88,8 @@ export function mount(root, ctx) {
     const v = view, r = $(".lod-mid").getBoundingClientRect();
     const size = (cols, rows) => Math.floor(Math.min((r.width - 8) / cols, (r.height - 8) / rows));
     let t = mapTurn();
-    // Seen from the board's short side the map stands upright; on a phone too short for that it lies on its side.
-    if (t % 2 && size(H, W) < 22 && size(W, H) > size(H, W)) t -= 1;
+    // Seen from the board's short side the map stands upright; on a phone too short for that it lies as on the board.
+    if (t % 2 && size(H, W) < 22 && size(W, H) > size(H, W)) t = 0;
     const side = t % 2 === 1, cols = side ? H : W, rows = side ? W : H, s = Math.max(12, size(cols, rows));
     const c = pick ? cardOf(pick.id) : null, h = held(), pw = power(maskOf(v.grid)), off = !!c && isLine(c.kind) && v.blown;
     const now = off ? [] : c ? (c.fits ? c.fits[pick.rot] : c.cells) : [], some = c?.fits && !off ? new Set(c.fits.flat()) : new Set();

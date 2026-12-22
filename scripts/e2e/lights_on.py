@@ -6,6 +6,7 @@ Checks on the way:
   - each phone shows its own role, favourite and five cards; the board shows no role before the end;
   - a card flung from the phone lies loose on the board, is taken back (the hand still has it), flung again, dragged to
     a square that fits, turned by a tap, and laid with "Lay it"; dropped on a square where it fits only turned, it turns;
+  - an action card, when one is dealt, is dropped on a player's box, a line or a district on the board; the bin asks first;
   - a card is also played entirely on the phone: card, square on the small map, Lay it; and thrown away there;
   - the phone layout rules of games-service (D-065) and the rules sheet on the smallest phone;
   - the board's plates, strips and buttons don't overlap each other or the platform's buttons, facing all four edges;
@@ -154,6 +155,33 @@ def fling_and_lay(board, d):
     wait(lambda: d.locator(".lod-card").count() == 5 and not d.locator(".lod.onboard").count(), 10, "a new card in the hand")
 
 
+def fling_action(board, d):
+    """An action card flung onto the board and dropped on a player's box, a line or a corner district. Its kind, or None."""
+    for i in range(d.locator(".lod-card").count()):
+        kind = d.locator(".lod-card").nth(i).locator(".lo-card").get_attribute("data-kind")
+        if kind not in ("blow", "cut", "look", "fix"):
+            continue
+        sling(d, d.locator(".lod-card").nth(i), ".lod", beyond=0.6)
+        board.wait_for_selector(".lo-tools:not([hidden])", timeout=8000)
+        time.sleep(0.4)
+        spot = ".kit-plate.lo-target" if kind in ("blow", "fix") else ".lo-marks i.now"
+        if not board.locator(spot).count():  # nowhere to play it: into the bin, and back to the hand
+            drag(board, centre(board, ".lo-loose"), centre(board, ".lo-pile"))
+            wait(lambda: "Throw it away?" in board.inner_text(".lo-tools"), 5, "the bin asks first")
+            board.locator(".lo-tools [data-do=back]").click()
+            wait(lambda: d.locator(".lod.onboard").count() == 0, 5, "the card back in the hand")
+            time.sleep(0.4)
+            continue
+        drag(board, centre(board, ".lo-loose"), centre(board, spot))
+        wait(lambda: board.locator(".lo-loose.ok").count(), 5, f"the {kind} card on its target")
+        keep(board, f"board-{kind}")
+        moves = board.inner_text(".lo-past")
+        board.locator(".lo-tools [data-do=ok]").click()
+        wait(lambda: board.inner_text(".lo-past") != moves, 8, f"the {kind} card played")
+        return kind
+    return None
+
+
 def to_lobby(board):
     if T.a("GET", "/state")["phase"] in ("active", "paused"):
         T.a("POST", "/game/end")
@@ -211,7 +239,7 @@ def with_phones(browser, board):
         T.check(d, f"{d.label} at the start")
     T.rules_sheet(decks[1], "Lights On", 1)
 
-    flung = False
+    flung, action = False, None
     by_phone = 0
     deadline = time.time() + 420
     while time.time() < deadline and not board.locator(".lo-result:not([hidden])").count():
@@ -225,11 +253,16 @@ def with_phones(browser, board):
             fling_and_lay(board, k)
             flung = True
             continue
+        if on is k and flung and not action:
+            action = fling_action(board, k)
+            if action:
+                continue
         play_on_phone(on)
         by_phone += 1
         if by_phone in (2, 3):
             T.check(on, f"{on.label} in play")
             keep(on, f"phone-{on.label.lower()}-play")
+    print("an action card played on the board:", action)
     assert flung and by_phone > 3, (flung, by_phone)
     board.wait_for_selector(".lo-result:not([hidden])", timeout=20000)
     time.sleep(1.5)

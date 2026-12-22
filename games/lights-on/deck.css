@@ -97,6 +97,7 @@
   .lod-hint { min-height: 34px; font-size: 14px; }
 }
 @media (max-width: 350px) {
+  .lod-facts span:nth-child(3) { display: none; }
   .lod-hand { --s: .4; gap: 4px; flex-wrap: nowrap; }
   .lod-slot { width: 52px; }
   .lod-slot small { font-size: 9.5px; letter-spacing: -.3px; }
