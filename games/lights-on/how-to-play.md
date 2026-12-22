@@ -75,6 +75,8 @@ Face down. Nobody learns which card it was, unless you had already put it on the
 
 ## End of a round
 
+The cards are the night: a round has a fixed number of them. When the pile is empty nobody draws any more, and the hands run out. *Cards left* on the board counts the pile and all hands.
+
 The crew wins at once when it has enough lights. Dawn comes when the last card has been played: then the stargazers win. All roles are shown.
 
 - Each winner gets **3 points**.
