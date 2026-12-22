@@ -95,3 +95,36 @@ export function binStack(thrown) {
     return [(h - 0.5) * 12, (k - 0.5) * 12 - i * 1.5, (h + k - 1) * 26];
   });
 }
+
+/** A small random stream from a seed (mulberry32), the same on every screen. */
+export function stream(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/**
+ * The light that draws who begins (E-214, as in Copper Pipes): from player to player, slowing down, ending on the one drawn.
+ * Steps { seat, at (ms), final }. A player who was chosen on the board gets the last step only.
+ */
+export function drawSteps(draw, order) {
+  if (!draw.random || order.length < 2) return [{ seat: draw.seat, at: 0, final: true }];
+  const random = stream(draw.seed), steps = [];
+  let at = 0, gap = 70, last = -1;
+  while (at < 1900) {
+    let seat;
+    do seat = order[Math.floor(random() * order.length)];
+    while (seat === last);
+    steps.push({ seat, at });
+    last = seat;
+    at += gap;
+    if (at > 1000) gap *= 1.28;
+  }
+  if (last !== draw.seat) steps.push({ seat: draw.seat, at });
+  steps.at(-1).final = true;
+  return steps;
+}

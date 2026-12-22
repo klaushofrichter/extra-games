@@ -14,6 +14,8 @@ export const ICON = {
   fuse: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2L5 13.5h5.5L9 22l9-12.5h-5.800z" fill="currentColor"/></svg>`,
   star: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.3 7.2 7.2.1-5.8 4.4 2.1 7.3-5.8-4.3-5.8 4.3 2.1-7.3L2.5 8.8l7.2-.1z" fill="currentColor"/></svg>`,
   figure: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l6 3 5-5 5 6-4 8" fill="none" stroke="currentColor" stroke-width="1.6"/><g fill="currentColor"><circle cx="4" cy="7" r="2.4"/><circle cx="10" cy="10" r="2"/><circle cx="15" cy="5" r="2"/><circle cx="20" cy="11" r="2.4"/><circle cx="16" cy="19" r="2.4"/></g></svg>`,
+  list: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h2.500v2.500H4zM9 5h11v2.500H9zM4 10.700h2.500v2.500H4zM9 10.700h11v2.500H9zM4 16.500h2.500V19H4zM9 16.500h11V19H9z" fill="currentColor"/></svg>`,
+  stop: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.500" fill="currentColor"/></svg>`,
   trophy: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v3a6 6 0 0 1-12 0zM10 13h4v3h3v3H7v-3h3z" fill="currentColor"/></svg>`,
 };
 
@@ -32,19 +34,20 @@ export const CARDS = {
 
 // ---------- the atlases ----------
 /** The tiles' places in tiles.webp: 4 across, 4 down for the lit pictures, the same again below for the dark ones. */
-const TILES = ["straight1", "straight2", "corner1", "corner2", "tee1", "cross1", "dead1", "block1", "block2", "plant", "harbour", "oldtown", "market", "theatre", "museum", "station"];
-const VARIANTS = { straight: 2, corner: 2, tee: 1, cross: 1, dead: 1, block: 2 };
+const TILES = ["straight1", "straight2", "corner1", "corner2", "tee1", "cross1", "dead1", "", "", "plant", "harbour", "oldtown", "market", "theatre", "museum", "station"];
+const VARIANTS = { straight: 2, corner: 2, tee: 1, cross: 1, dead: 1 };
 const COLS = 4, ROWS = 8;
 export function tilePos(name, lit) {
   const i = TILES.indexOf(name), col = i % COLS, row = Math.floor(i / COLS) + (lit ? 0 : ROWS / 2);
   return `background-position:${((col * 100) / (COLS - 1)).toFixed(3)}% ${((row * 100) / (ROWS - 1)).toFixed(3)}%`;
 }
-/** A picture for a line card, or for an empty square's block: the same one for the same number everywhere. */
+/** A picture for a line card: the same one for the same card everywhere. */
 export const pictureOf = (kind, n = 0) => (kind === "plant" || !(kind in VARIANTS) ? kind : `${kind}${(n % VARIANTS[kind]) + 1}`);
-const cellPicture = (cell) => (cell === PLANT ? "plant" : (district(cell)?.id ?? pictureOf("block", (cell * 7) % 5)));
+const cellPicture = (cell) => (cell === PLANT ? "plant" : (district(cell)?.id ?? ""));
 /** The two layers of a painted square; the lit one is shown by the class `live` on a parent. */
 export const layers = (name) => `<i class="lo-pic" style="${tilePos(name, false)}"></i><i class="lo-pic lit" style="${tilePos(name, true)}"></i>`;
-export const cellLayers = (cell) => layers(cellPicture(cell));
+/** A district's or the plant's picture. An empty square has none: the painted map (city.webp) shows through. */
+export const cellLayers = (cell) => (cellPicture(cell) ? layers(cellPicture(cell)) : "");
 export const ACTIONS = ["blow", "fix", "cut", "look"];
 export const actionPos = (kind) => `background-position:${((ACTIONS.indexOf(kind) * 100) / 3).toFixed(3)}% 0`;
 /** A portrait in people.webp, 0 to 15 (engine/faces.ts). It says nothing about anybody's role. */

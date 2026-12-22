@@ -18,3 +18,5 @@ export function misfit(mask: number[], live: Uint8Array, cell: number, sides: nu
 export function fits(mask: number[], live: Uint8Array, kind: LineKind): number[][];
 export function leanOf(card: number): number;
 export function binStack(thrown: number): [x: number, y: number, angle: number][];
+export function stream(seed: number): () => number;
+export function drawSteps(draw: { seat: number; seed: number; random: boolean }, order: number[]): { seat: number; at: number; final?: true }[];

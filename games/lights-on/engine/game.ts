@@ -2,17 +2,17 @@
 // power, the end of a round, and what each seat may see. Randomness only from the context; nothing passed in is changed.
 import { CELLS, CORNERS, DISTRICTS, district, fits, isLine, maskOf, misfit, PLANT, power, sides, turnsOf, type Power } from "../assets/grid.js";
 import { GREENWICH, PLACES } from "../assets/places.js";
-import { KIND_OF, NEXT_MS, RULES, WATCH_MS, type ActionKind, type Held, type Kind, type Past, type Placed, type Player, type Role, type RoundResult, type Sky, type State, type Stats } from "./core.ts";
+import { AUTO_START_MS, DRAW_SHOW_MS, KIND_OF, NEVER_MS, NEXT_MS, ROUNDS, RULES, WATCH_MS, type ActionKind, type Held, type Kind, type Past, type Placed, type Player, type Role, type RoundResult, type Sky, type State, type Stats } from "./core.ts";
 
 import { dealFaces, faceFor, FACES } from "./faces.ts";
 
 export interface Chance { random(): number }
-export interface Clock { setTimer(id: string, ms: number): void }
+export interface Clock { now(): number; setTimer(id: string, ms: number): void; clearTimer(id: string): void }
 export interface Ev { name: string; data?: Record<string, unknown> }
 export type Step = { state: State; events?: Ev[] } | { reject: string };
 export interface SeatIn { seat: number; name: string; kind: string; edge?: string }
 
-const STATS: Stats = { laid: 0, dead: 0, lights: 0, districts: 0, surge: 0, cut: 0, dark: 0, blown: 0, fixed: 0, helped: 0, looks: 0, tossed: 0, hit: 0, fav: 0, won: 0, starWins: 0 };
+const STATS: Stats = { laid: 0, dead: 0, lights: 0, districts: 0, surge: 0, cut: 0, dark: 0, blown: 0, fixed: 0, helped: 0, looks: 0, tossed: 0, hit: 0, fav: 0, won: 0, starWins: 0, crew: 0, stars: 0 };
 const EDGES = ["south", "west", "north", "east"];
 /** The seats clockwise round the table, from the south edge (on an edge the seat numbers run the other way). */
 export const tableOrder = (seats: SeatIn[]) =>
@@ -27,18 +27,49 @@ function shuffle<T>(items: T[], c: Chance): T[] {
   return a;
 }
 
-export function setup(seats: SeatIn[], settings: Record<string, unknown>, c: Chance): State {
+export function setup(seats: SeatIn[], settings: Record<string, unknown>, c: Chance & Clock): State {
   const order = tableOrder(seats);
   const players: Record<string, Player> = {};
   for (const s of seats) players[s.seat] = { seat: s.seat, name: s.name, ai: s.kind === "ai", role: "crew", fav: 0, hand: [], blown: false, points: 0, face: 0, facePicked: false, known: {}, stats: { ...STATS } };
   const s: State = {
     sky: skyFor(settings),
-    phase: "playing", rounds: Math.max(1, Math.min(3, Number(settings.rounds) || 1)), round: 0, order, first: Math.floor(c.random() * order.length), turn: order[0],
+    phase: "starter", starter: { pick: null, draw: null }, pause: null, rounds: ROUNDS.includes(Number(settings.rounds)) ? Number(settings.rounds) : 1, round: 0, order, first: 0, turn: order[0],
     players, need: 0, grid: [], deck: [], thrown: 0, unseen: "crew", faulty: 0, faultyShown: false, proven: [], held: null, past: [], moveNo: 0, result: null,
   };
   for (const [seat, face] of Object.entries(dealFaces(seats, c))) players[seat].face = face;
   deal(s, c);
+  s.phase = "starter";
+  if (allAi(s)) return begin(s, c, []);
+  c.setTimer("start", AUTO_START_MS);
   return s;
+}
+
+// ---------- who begins (E-214, as in Copper Pipes) ----------
+
+/** AI players alone wait for nobody: who begins is drawn at once, and their boards show it before the first move. */
+const allAi = (s: State) => s.order.every((x) => s.players[x].ai);
+/** The player picked on the board begins, or one drawn by chance. With `hold` the rules wait while the board shows the draw. */
+function begin(state: State, c: Chance & Clock, events: Ev[], hold = false): State {
+  c.clearTimer("start");
+  const pick = state.starter.pick, random = pick === null || !state.order.includes(pick);
+  const first = random ? Math.floor(c.random() * state.order.length) : state.order.indexOf(pick), seat = state.order[first];
+  const seed = random ? 1 + Math.floor(c.random() * 2147483645) : 0;
+  events.push({ name: "started", data: { seat, seed, random } });
+  if (hold && random) c.setTimer("go", DRAW_SHOW_MS);
+  return { ...state, phase: hold && random ? "drawing" : "playing", first, turn: seat, starter: { pick: random ? null : pick, draw: { seat, seed, random } } };
+}
+/** The timers of the choice: Start (pressed, or nobody did for minutes), and the light has stopped. */
+export function onStarter(state: State, id: string, c: Chance & Clock): Step {
+  const events: Ev[] = [];
+  if (state.phase === "drawing") return id === "go" ? { state: { ...state, phase: "playing" }, events: [{ name: "go", data: { seat: state.turn } }] } : { state };
+  return state.phase === "starter" && id === "start" ? { state: begin(state, c, events, true), events } : { state };
+}
+/** A player's box was tapped on the board: that player is to begin; tapped again, chance decides (quiet: not a move). */
+export function onPick(state: State, p: Record<string, unknown> | undefined): Step {
+  if (state.phase !== "starter") return { reject: "The game has begun already" };
+  if (!state.order.includes(p?.seat as number)) return { reject: "Nobody sits there" };
+  const pick = state.starter.pick === p!.seat ? null : (p!.seat as number);
+  return { state: { ...state, starter: { pick, draw: null } }, events: [{ name: "picked", data: { seat: pick } }] };
 }
 
 /** Where the sky is seen from: a city, a latitude and longitude, or, until the board tells its time zone's, Greenwich. */
@@ -55,6 +86,7 @@ function deal(s: State, c: Chance) {
   const t = RULES.table[s.order.length] ?? RULES.table[8];
   s.round++;
   s.phase = "playing";
+  s.pause = null;
   s.need = t.lights;
   s.grid = Array(CELLS).fill(null);
   s.thrown = 0;
@@ -106,6 +138,8 @@ function noTarget(s: State, seat: number, kind: ActionKind, cell: unknown, to: u
 
 /** The checks every move shares: a running round, this seat's turn, a card in its hand. Returns the card or a reason. */
 function mine(s: State, seat: number, p: Record<string, unknown> | undefined): number | string {
+  if (s.phase === "starter") return "Choose on the board who begins, and press Start";
+  if (s.phase === "drawing") return "Wait: the board is drawing who begins";
   if (s.phase !== "playing") return "The round is over";
   if (s.sky.watch) return WAITS;
   if (s.turn !== seat) return "Wait for your turn";
@@ -113,7 +147,7 @@ function mine(s: State, seat: number, p: Record<string, unknown> | undefined): n
   if (!Number.isInteger(card) || !s.players[seat]?.hand.includes(card as number)) return "That card is not in your hand";
   return card as number;
 }
-const WAITS = "Skywatch: the game waits";
+const WAITS = "Starview: the game waits";
 const turnOf = (v: unknown) => (Number.isInteger(v) ? (((v as number) % 4) + 4) % 4 : 0);
 
 // ---------- a card on its way (quiet: not a move) ----------
@@ -163,15 +197,39 @@ export function onNight(state: State, p: Record<string, unknown> | undefined): S
   if (sky.zone && lat !== null && lon !== null) Object.assign(sky, { lat, lon });
   return { state: { ...state, sky } };
 }
-/** Skywatch begins (a card on its way goes back to the hand), or somebody touched the sky: it stays a while longer. */
+/**
+ * Starview begins (a card on its way goes back to the hand), or somebody touched the sky: it stays a while longer. Between
+ * two rounds the countdown to the next one stands still meanwhile, and goes on with what was left.
+ */
 export function onWatch(state: State, c: Clock): Step {
-  if (state.phase !== "playing") return { reject: "Skywatch is for the night: the round is over" };
+  if (state.phase !== "playing" && state.phase !== "roundEnd") return { reject: state.phase === "over" ? "The game is over" : "Choose first who begins" };
   c.setTimer("watch", WATCH_MS);
-  return state.sky.watch ? { state } : { state: { ...state, held: null, sky: { ...state.sky, watch: true } }, events: [{ name: "watch", data: { on: true } }] };
+  if (state.sky.watch) return { state };
+  let pause = state.pause;
+  if (pause && !pause.stopped) {
+    pause = { ...pause, left: Math.max(0, pause.until - c.now()) };
+    c.setTimer("next", NEVER_MS);
+  }
+  return { state: { ...state, held: null, pause, sky: { ...state.sky, watch: true } }, events: [{ name: "watch", data: { on: true } }] };
 }
 /** It ends as a timer, from the button too: a timer's step wakes the AI players, a quiet intent would not. */
-export function onWatchEnd(state: State): Step {
-  return state.sky.watch ? { state: { ...state, sky: { ...state.sky, watch: false } }, events: [{ name: "watch", data: { on: false } }] } : { state };
+export function onWatchEnd(state: State, c: Clock): Step {
+  if (!state.sky.watch) return { state };
+  let pause = state.pause;
+  if (pause && pause.left !== null) {
+    const left = Math.max(1000, pause.left); // never at once: the results are seen again first
+    pause = { until: c.now() + left, left: null, stopped: false };
+    c.setTimer("next", left);
+  }
+  return { state: { ...state, pause, sky: { ...state.sky, watch: false } }, events: [{ name: "watch", data: { on: false } }] };
+}
+
+/** Somebody at the table stops the countdown to the next round (quiet: not a move): from now on only the button starts it. */
+export function onStop(state: State, c: Clock): Step {
+  if (state.phase !== "roundEnd" || !state.pause) return { reject: "There is no countdown to stop" };
+  if (state.pause.stopped) return { reject: "The countdown is stopped already" };
+  c.setTimer("next", NEVER_MS);
+  return { state: { ...state, pause: { ...state.pause, left: null, stopped: true } }, events: [{ name: "stopped" }] };
 }
 
 // ---------- moves ----------
@@ -280,6 +338,7 @@ function endRound(s: State, crew: boolean, lights: number, events: Ev[], c: Cloc
     const win = star !== crew ? RULES.winPoints : 0, fav = lit.includes(p.fav) !== star ? RULES.favouritePoints : 0;
     result.gains[seat] = { win, fav };
     p.points += win + fav;
+    p.stats[p.role] = (p.stats[p.role] ?? 0) + 1;
     if (win) p.stats.won++;
     if (win && star) p.stats.starWins++;
     if (fav) p.stats.fav++;
@@ -287,21 +346,24 @@ function endRound(s: State, crew: boolean, lights: number, events: Ev[], c: Cloc
   s.result = result;
   s.phase = s.round >= s.rounds ? "over" : "roundEnd";
   events.push({ name: "roundEnd", data: { crew, lights, round: s.round } });
-  if (s.phase === "roundEnd") c.setTimer("next", NEXT_MS);
+  if (s.phase !== "roundEnd") return;
+  s.pause = { until: c.now() + NEXT_MS, left: null, stopped: false };
+  c.setTimer("next", NEXT_MS);
 }
 
-export function onNext(state: State, c: Chance): Step {
+export function onNext(state: State, c: Chance & Clock): Step {
   if (state.phase !== "roundEnd") return { state };
+  if (state.sky.watch) return c.setTimer("next", NEVER_MS), { state }; // Starview holds it
   const s = structuredClone(state);
   deal(s, c);
-  return { state: s, events: [{ name: "round", data: { round: s.round } }] };
+  return { state: s, events: [{ name: "round", data: { round: s.round, seat: s.turn } }] };
 }
 
 /**
  * Another player has the seat: the name changes, and a card on its way goes back to the hand. They get a portrait that goes
  * with their name, unless the seat's was chosen by hand; either way they may have a choice of their own to remember.
  */
-export function onSeat(state: State, seat: { seat: number; name: string; kind: string }, c: Chance): Step {
+export function onSeat(state: State, seat: { seat: number; name: string; kind: string }, c: Chance & Clock): Step {
   if (!state.players[seat.seat]) return { state };
   const s = structuredClone(state), p = s.players[seat.seat];
   p.name = seat.name;
@@ -309,7 +371,9 @@ export function onSeat(state: State, seat: { seat: number; name: string; kind: s
   if (p.facePicked) p.facePicked = false;
   else p.face = faceFor(p.name, s.order.filter((x) => x !== p.seat).map((x) => s.players[x].face), c);
   if (s.held?.seat === seat.seat) s.held = null;
-  return { state: s };
+  // The last person has left while the table chose who begins: nobody is there to press Start.
+  const events: Ev[] = [];
+  return s.phase === "starter" && allAi(s) ? { state: begin(s, c, events), events } : { state: s };
 }
 /**
  * A player takes another portrait (quiet: not a move, at any time). `remembered`: their phone found the one they chose in an
@@ -351,11 +415,14 @@ export interface PublicView {
   proven: number[]; held: HeldView | null; past: Past[]; moveNo: number;
   roles: { crew: number; stars: number };
   sky: Sky;
+  starter: State["starter"];
+  /** Between two rounds: the countdown (the timer `next`), what is left of it while Starview holds it, or stopped for good. */
+  pause: { left: number | null; stopped: boolean } | null;
   /** Only once the round is over. */
-  reveal: { roles: Record<string, Role>; favs: Record<string, number>; faulty: number; unseen: Role; result: RoundResult } | null;
+  reveal: { roles: Record<string, Role>; favs: Record<string, number>; faulty: number; unseen: Role; result: RoundResult; times: Record<string, { crew: number; stars: number }> } | null;
 }
 export function publicView(s: State): PublicView {
-  const mask = maskOf(s.grid), pw = power(mask), open = s.phase !== "playing";
+  const mask = maskOf(s.grid), pw = power(mask), open = s.phase === "roundEnd" || s.phase === "over", choosing = s.phase === "starter" || s.phase === "drawing";
   const each = <T,>(f: (p: Player) => T) => Object.fromEntries(s.order.map((x) => [x, f(s.players[x])]));
   const t = RULES.table[s.order.length] ?? RULES.table[8];
   let held: HeldView | null = null;
@@ -366,13 +433,13 @@ export function publicView(s: State): PublicView {
     held = { ...h, ok: !why, why, fits: line ? fits(mask, pw.live, h.kind as "tee") : null, ...tg };
   }
   return {
-    phase: s.phase, round: s.round, rounds: s.rounds, order: s.order, turn: s.turn, need: s.need, lights: lightsOf(pw.lit, s.faulty),
+    phase: s.phase, round: s.round, rounds: s.rounds, order: s.order, turn: choosing ? -1 : s.turn, need: s.need, lights: lightsOf(pw.lit, s.faulty),
     players: each((p) => ({ seat: p.seat, name: p.name, face: p.face, cards: p.hand.length, blown: p.blown, points: p.points })),
     grid: s.grid.map((g) => g && { ...g }),
     deck: s.deck.length, thrown: s.thrown, left: s.deck.length + s.order.reduce((a, x) => a + s.players[x].hand.length, 0), total: KIND_OF.length,
     faulty: s.faultyShown || open ? s.faulty : null,
-    proven: s.proven, held, past: s.past, moveNo: s.moveNo, roles: { crew: t.crew, stars: t.stars }, sky: s.sky,
-    reveal: open && s.result ? { roles: each((p) => p.role), favs: each((p) => p.fav), faulty: s.faulty, unseen: s.unseen, result: s.result } : null,
+    proven: s.proven, held, past: s.past, moveNo: s.moveNo, roles: { crew: t.crew, stars: t.stars }, sky: s.sky, starter: s.starter ?? { pick: null, draw: null }, pause: s.pause && { left: s.pause.left, stopped: s.pause.stopped },
+    reveal: open && s.result ? { roles: each((p) => p.role), favs: each((p) => p.fav), faulty: s.faulty, unseen: s.unseen, result: s.result, times: each((p) => ({ crew: p.stats.crew ?? 0, stars: p.stats.stars ?? 0 })) } : null,
   };
 }
 
@@ -387,6 +454,8 @@ export function seatView(s: State, seat: number): SeatView {
     const kind = KIND_OF[id];
     return isLine(kind) ? { id, kind, fits: fits(mask, live, kind), cells: [], seats: [] } : { id, kind, fits: null, ...targets(s, seat, kind) };
   });
+  // While the light runs on the board, a phone is not told whom it will stop on.
+  if (s.phase === "drawing") v.starter = { pick: null, draw: null };
   return { ...v, me: seat, facePicked: p.facePicked, myTurn: s.phase === "playing" && !s.sky.watch && s.turn === seat, role: p.role, fav: p.fav, blown: p.blown, hand, known: p.known };
 }
 export { NAME, PLANT, turnsOf };

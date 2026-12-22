@@ -1,7 +1,7 @@
 // The real sky over a place at a moment (E-212): plain functions without any network, clock or randomness. Positions are
 // J2000; the Earth's turn is taken as the Earth rotation angle, which goes with them. Good to a fraction of a degree
 // from 1800 to 2050, far finer than a square of the board.
-import { CONSTELLATIONS, DEEP, LINES, STARS, ZONES } from "./sky-data.js";
+import { CONSTELLATIONS, DEEP, LINES, KINDS, STARS, ZONES } from "./sky-data.js";
 
 const RAD = Math.PI / 180;
 const sin = (d) => Math.sin(d * RAD), cos = (d) => Math.cos(d * RAD);
@@ -90,6 +90,8 @@ const ABOUT = {
 const TINT = { Mercury: "#d8cbb8", Venus: "#fff3cf", Mars: "#ff9a6b", Jupiter: "#ffe2b8", Saturn: "#f3dc9a", Uranus: "#a9ecea", Neptune: "#9db9ff", Moon: "#f4f1e6" };
 const starTint = (bv) => (bv < 0 ? "#bcd2ff" : bv < 0.3 ? "#dfe9ff" : bv < 0.7 ? "#fffaf0" : bv < 1.2 ? "#ffe9c4" : "#ffcf9e");
 const GREEK = { α: "Alpha", β: "Beta", γ: "Gamma", δ: "Delta", ε: "Epsilon", ζ: "Zeta", η: "Eta", θ: "Theta", ι: "Iota", κ: "Kappa", λ: "Lambda", μ: "Mu", ν: "Nu", ξ: "Xi", ο: "Omicron", π: "Pi", ρ: "Rho", σ: "Sigma", τ: "Tau", υ: "Upsilon", φ: "Phi", χ: "Chi", ψ: "Psi", ω: "Omega" };
+/** How bright a star looks, in words. */
+const shines = (mag) => (mag <= 1.5 ? "One of the brightest stars of the sky." : mag <= 2.5 ? "Bright: you can find it from a town too." : mag <= 3.5 ? "Easy to see away from street lamps." : mag <= 4.5 ? "Faint: it needs a dark night." : "Very faint: it needs a dark sky far from any town.");
 const plain = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
 
 /**
@@ -113,11 +115,11 @@ export function skyOf({ at, lat, lon }, w, h) {
     const p = up(ra, dec);
     if (p) things.push({ ...p, kind: "deep", name, what, far: `About ${plain(ly)} light years away.`, fact: fact || "", size: 7 - mag * 0.5, tint: "#c9d8ff" });
   }
-  const seen = STARS.map(([ra, dec, mag, bv, c, name, letter, ly, fact]) => {
+  const seen = STARS.map(([ra, dec, mag, bv, c, kind, name, letter, ly, fact]) => {
     const p = up(ra, dec);
     if (!p) return null;
     const con = CONSTELLATIONS[c][1], g = /^(\D)(.*)$/.exec(letter || "");
-    const t = { ...p, kind: "star", name: name || (letter ? `${g && GREEK[g[1]] ? GREEK[g[1]] + (g[2] ? ` ${g[2]}` : "") : letter} in ${con}` : `A star in ${con}`), known: !!name, mag, what: name ? `Star in ${con}` : "Star", far: ly ? `About ${plain(ly)} light years away.` : "", fact: fact || "", size: Math.max(1.2, 4.5 - mag * 0.82), tint: starTint(bv) };
+    const t = { ...p, kind: "star", name: name || (letter ? `${g && GREEK[g[1]] ? GREEK[g[1]] + (g[2] ? ` ${g[2]}` : "") : letter} in ${con}` : `A star in ${con}`), known: !!name, mag, what: name || !letter ? `${KINDS[kind]} in ${con}` : KINDS[kind], far: `${ly ? `About ${plain(ly)} light years away. ` : ""}${shines(mag)}`, fact: fact || "", size: Math.max(1.2, 4.5 - mag * 0.82), tint: starTint(bv) };
     things.push(t);
     return t;
   });
