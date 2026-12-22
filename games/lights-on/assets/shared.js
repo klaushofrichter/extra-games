@@ -1,7 +1,7 @@
 // What Lights On's board and phone draw alike (E-210): the painted tiles from the atlas, the cable on top of them, the
 // cards' names and pictures, the townspeople. The pictures come from scripts/lights-on-art.py; each street picture is in
 // the atlas twice, dark and lit, as the same picture, so the lit one can fade in over the dark one.
-import { district, DISTRICTS, isLine, PLANT, sides } from "/games/lights-on/assets/grid.js";
+import { district, DISTRICTS, isLine, NEXT, PLANT, sides } from "/games/lights-on/assets/grid.js";
 export * from "/games/lights-on/assets/grid.js";
 
 export const ICON = {
@@ -76,6 +76,19 @@ export function cableSVG(kind, rot = 0) {
   const end = kind === "dead" ? `<g transform="translate(${arm[1] * 0.08} ${arm[2] * 0.08})"><path class="lo-frayed" d="M0 0L-7 5M0 0L6 7M0 0L1 -8M0 0L8 -3"/><circle r="4.5" class="lo-stub"/></g>` : "";
   return `<path class="lo-under" d="${d}"/><path class="lo-wire" d="${d}"/>${poles(kind, rot)}${j ? `<circle r="${j}" class="lo-joint"/>` : ""}${end}
     <g class="lo-hot"><path class="lo-halo" d="${d}"/><path class="lo-glow" d="${d}"/><path class="lo-core" d="${d}"/>${j ? `<circle r="${j - 1}" class="lo-hotjoint"/>` : ""}</g>`;
+}
+/**
+ * The terminals of the plant and the districts: where a cable meets them, on every side that has a square beside it. One
+ * short stub from the middle of the side inwards with a porcelain socket, so that it joins the cable drawn next to it.
+ */
+export function terminalsSVG(cell) {
+  return NEXT[cell]
+    .map(([, side]) => {
+      const [, x, y] = ARMS.find(([b]) => b === side), d = `M${x} ${y}L${x * 0.72} ${y * 0.72}`;
+      return `<g class="lo-terminal" data-side="${side}"><path class="lo-under" d="${d}"/><path class="lo-wire" d="${d}"/><circle cx="${x * 0.72}" cy="${y * 0.72}" r="8.5" class="lo-socket"/>
+        <g class="lo-hot"><path class="lo-halo" d="${d}"/><path class="lo-glow" d="${d}"/><path class="lo-core" d="${d}"/><circle cx="${x * 0.72}" cy="${y * 0.72}" r="5.5" class="lo-hotjoint"/></g></g>`;
+    })
+    .join("");
 }
 /** The cable along squares `cells` (each next to the one before), as one path through a grid of 120 squares. */
 export function routePath(cells, W) {

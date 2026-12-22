@@ -4,8 +4,11 @@ supported size, 320 x 568) and two AI players play a whole round.
 Checks on the way:
   - no browser console error or uncaught exception, on the board or any phone; every sound file and picture loads;
   - each phone shows its own role, favourite and five cards; the board shows no role before the end;
-  - a card flung from the phone lies loose on the board, is taken back (the hand still has it), flung again, dragged to
-    a square that fits, turned by a tap, and laid with "Lay it"; dropped on a square where it fits only turned, it turns;
+  - a card flung from the phone leans on the board, is taken back (the hand still has it) with the button and by dragging
+    it onto its player's box; let go over the phone's map it lies on the same square of the board; dragged on the board,
+    the phone's map follows; it survives a reload of the board, snaps in straight where it fits (turning by itself),
+    turns by a tap, and is laid with "Lay it";
+  - the bin shows the cards thrown away as a pile of at most ten;
   - an action card, when one is dealt, is dropped on a player's box, a line or a district on the board; the bin asks first;
   - a card is also played entirely on the phone: card, square on the small map, Lay it; and thrown away there;
   - the phone layout rules of games-service (D-065) and the rules sheet on the smallest phone;
@@ -39,10 +42,10 @@ CHROMIUM = os.environ.get("CHROMIUM_PATH")
 # Boxes that must not touch: plates, strips, the platform's buttons.
 OVERLAPS = """() => {
   const boxes = [], add = (sel, what) => document.querySelectorAll(sel).forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && getComputedStyle(e).visibility !== 'hidden') boxes.push([what + ' ' + (e.textContent || e.id || '').trim().slice(0, 20), r]); });
-  add('.lo-root .kit-plate', 'plate'); add('.lo-in', 'strip'); add('.lo-city', 'map');
+  add('.lo-root .kit-plate', 'plate'); add('.lo-in', 'strip'); add('.lo-city', 'map'); add('.lo-badge', 'badge');
   for (const b of document.querySelectorAll('button')) if (!b.closest('.lo-root')) { const r = b.getBoundingClientRect(); if (r.width && r.height) boxes.push(['button ' + (b.id || b.title || b.textContent).trim().slice(0, 24), r]); }
   const out = [];
-  boxes.forEach(([a, p], i) => boxes.slice(i + 1).forEach(([b, q]) => { if (a.startsWith('button') && b.startsWith('button')) return;
+  boxes.forEach(([a, p], i) => boxes.slice(i + 1).forEach(([b, q]) => { if ((a.startsWith('button') && b.startsWith('button')) || (a.startsWith('plate') && b.startsWith('badge'))) return;
     if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) out.push(a + ' / ' + b); }));
   for (const e of document.querySelectorAll('.lo-in')) if (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1) out.push(`strip overflows: ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`);
   return out;
@@ -95,8 +98,7 @@ def play_on_phone(d):
     if got:
         x, y = centre(d, ".lod-cell.now")
         d.mouse.click(x, y)
-        time.sleep(0.15)
-        d.locator("[data-do=ok]").click()
+        d.locator("[data-do=hok]:not([disabled])").click(timeout=8000)
     else:
         if not d.locator("[data-do=toss]").count():
             d.locator(".lod-card").first.click()
@@ -106,46 +108,90 @@ def play_on_phone(d):
     return got
 
 
+ANGLE = """() => { const m = /rotate\\((-?[\\d.]+)deg/.exec(document.querySelector('.lo-loose').style.transform); return m ? Math.abs(((Number(m[1]) % 90) + 90) % 90) : null; }"""
+
+
 def fling_and_lay(board, d):
-    """A card flung onto the board, taken back, flung again, dragged, turned and laid."""
+    """A card flung onto the board leans there; back with the button and by dragging it onto its player's own box; let go
+    over the phone's map it lies on that square of the board; dragged on the board, the phone's map follows; the board
+    reloaded shows it again; turned and laid."""
     i, kind = pick_line(d)
     before = d.locator(".lod-card").count()
     laid = board.locator(".lo-cell.line").count()
-    card = d.locator(".lod-card").nth(i)
-    sling(d, card, ".lod", beyond=0.6)
-    board.wait_for_selector(".lo-loose:not([hidden])", timeout=8000)
-    wait(lambda: board.locator(".lo-tools:not([hidden])").count(), 5, "the buttons beside the loose card")
+    loose = lambda: wait(lambda: board.locator(".lo-loose:not([hidden])").count() and board.locator(".lo-tools:not([hidden])").count(), 8, "the loose card and its buttons")
+    in_hand = lambda: (wait(lambda: board.locator(".lo-loose[hidden]").count() and d.locator(".lod.onboard").count() == 0, 8, "the card back in the hand"), time.sleep(0.9))
+    sling(d, d.locator(".lod-card").nth(i), ".lod", beyond=0.6)
+    loose()
     assert board.locator(".lo-cell.line").count() == laid, "a flung card is not laid yet"
     assert d.locator(".lod.onboard").count() == 1, "the phone says that the card is on the board"
+    time.sleep(0.5)
+    if not board.locator(".lo-loose.ok").count():
+        assert 5 < board.evaluate(ANGLE) < 85, f"a card that is not connected leans: {board.evaluate(ANGLE)}"
+    keep(board, "board-loose-angled")
     keep(d, "phone-card-on-board")
     board.locator(".lo-tools [data-do=back]").click()
-    wait(lambda: board.locator(".lo-loose[hidden]").count(), 5, "the card taken back")
-    wait(lambda: d.locator(".lod.onboard").count() == 0, 5, "the phone has it again")
+    in_hand()
     assert d.locator(".lod-card").count() == before
+    # Let go over a far square of the phone's map: there it leans on the board as well.
+    far = d.locator(".lod-cell.empty[data-cell='13'], .lod-cell.empty[data-cell='20']").first
+    cell = far.get_attribute("data-cell")
+    b, t = d.locator(".lod-card").nth(i).bounding_box(), far.bounding_box()
+    d.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    d.mouse.down()
+    for k in range(1, 13):
+        d.mouse.move(b["x"] + b["width"] / 2 + (t["x"] + t["width"] / 2 - b["x"] - b["width"] / 2) * k / 12, b["y"] + b["height"] / 2 + (t["y"] + t["height"] / 2 - b["y"] - b["height"] / 2) * k / 12)
+        time.sleep(0.03)
+    time.sleep(0.15)
+    d.mouse.up()
+    loose()
+    time.sleep(0.6)
+    want, got = centre(board, f".lo-cell[data-cell='{cell}']"), centre(board, ".lo-loose")
+    assert abs(want[0] - got[0]) < 6 and abs(want[1] - got[1]) < 6, f"on square {cell}: {want}, lies at {got}"
+    assert 5 < board.evaluate(ANGLE) < 85 and d.locator(".lod-held:not([hidden]):not(.ok)").count() == 1
+    keep(d, "phone-mirror-angled")
+    # Dragged onto its player's own box: back to the hand.
+    drag(board, centre(board, ".lo-loose"), centre(board, f".kit-plate:has-text('{d.label}')"))
+    in_hand()
+    assert d.locator(".lod-card").count() == before
+    # Again, from the phone with two taps; then a drag on the board, which the phone's map follows.
+    d.locator(".lod-card").nth(i).click()
     time.sleep(0.3)
-    sling(d, d.locator(".lod-card").nth(i), ".lod", beyond=0.6)
-    board.wait_for_selector(".lo-tools:not([hidden])", timeout=8000)
-    time.sleep(0.4)
-    # To a square where it fits as it lies, or (a corner, a dead end) only turned: it turns by itself.
-    faint = board.locator(".lo-marks i:not(.now)").count()
-    target = centre(board, ".lo-marks i:not(.now)" if faint else ".lo-marks i.now")
-    start = centre(board, ".lo-loose")
+    d.mouse.click(*centre(d, ".lod-cell.now"))
+    loose()
+    wait(lambda: board.locator(".lo-loose.ok").count() and d.locator(".lod-held.ok").count(), 5, "it snapped in on the board and on the phone")
+    time.sleep(0.6)
+    keep(board, "board-green-unconfirmed")
+    keep(d, "phone-green-unconfirmed")
+    start, target = centre(board, ".lo-loose"), centre(board, ".lo-cell[data-cell='17']")
+    was = d.locator(".lod-held").get_attribute("style")
     board.mouse.move(*start)
     board.mouse.down()
-    for k in range(1, 8):
-        board.mouse.move(start[0] + (target[0] - start[0]) * k / 10, start[1] + (target[1] - start[1]) * k / 10)
-        time.sleep(0.03)
+    for k in range(1, 13):
+        board.mouse.move(start[0] + (target[0] - start[0]) * k / 12, start[1] + (target[1] - start[1]) * k / 12)
+        time.sleep(0.05)
+    wait(lambda: d.locator(".lod-held").get_attribute("style") != was, 3, "the phone's map follows the drag")
+    time.sleep(0.4)
     keep(board, "board-dragging")
-    for k in range(8, 11):
-        board.mouse.move(start[0] + (target[0] - start[0]) * k / 10, start[1] + (target[1] - start[1]) * k / 10)
+    keep(d, "phone-follows-drag")
     board.mouse.up()
+    time.sleep(0.6)
+    # A board opened in the middle shows the card where it lies.
+    board.reload()
+    loose()
+    time.sleep(0.5)
+    assert "translate(" in board.evaluate("document.querySelector('.lo-loose').style.transform")
+    # To a square where it fits as it lies, or only turned: it turns by itself.
+    faint = board.locator(".lo-marks i:not(.now)").count()
+    drag(board, centre(board, ".lo-loose"), centre(board, ".lo-marks i:not(.now)" if faint else ".lo-marks i.now"))
     wait(lambda: board.locator(".lo-loose.ok").count(), 5, f"the {kind} snapped in where it fits")
-    if kind in ("straight", "corner", "dead", "tee"):
+    time.sleep(0.5)
+    assert board.evaluate(ANGLE) in (0, 90), f"straight where it fits: {board.evaluate(ANGLE)}"
+    if kind != "cross":
         angle = board.evaluate("document.querySelector('.lo-loose').style.transform")
         board.mouse.click(*centre(board, ".lo-loose"))
         wait(lambda: board.evaluate("document.querySelector('.lo-loose').style.transform") != angle, 3, "a tap turns the card")
         for _ in range(4):
-            time.sleep(0.35)
+            time.sleep(0.5)
             if board.locator(".lo-loose.ok").count():
                 break
             board.locator(".lo-tools [data-do=turn]").click()
@@ -170,10 +216,23 @@ def fling_action(board, d):
             wait(lambda: "Throw it away?" in board.inner_text(".lo-tools"), 5, "the bin asks first")
             board.locator(".lo-tools [data-do=back]").click()
             wait(lambda: d.locator(".lod.onboard").count() == 0, 5, "the card back in the hand")
-            time.sleep(0.4)
+            time.sleep(1.0)
             continue
-        drag(board, centre(board, ".lo-loose"), centre(board, spot))
+        if kind in ("blow", "fix"):
+            # Back, and then from the phone: the card, then the player; it flies there in an arc.
+            board.locator(".lo-tools [data-do=back]").click()
+            wait(lambda: d.locator(".lod.onboard").count() == 0, 5, "the card back in the hand")
+            time.sleep(1.0)
+            d.locator(".lod-card").nth(i).click()
+            d.locator(".lod-people [data-seat]:not([disabled])").first.click()
+            time.sleep(0.55)
+            keep(board, f"board-{kind}-arc")
+            wait(lambda: board.locator(".lo-loose.ok").count() and board.locator(".lo-tools:not([hidden])").count(), 8, f"the {kind} card on the player's box")
+            keep(d, f"phone-{kind}")
+        else:
+            drag(board, centre(board, ".lo-loose"), centre(board, spot))
         wait(lambda: board.locator(".lo-loose.ok").count(), 5, f"the {kind} card on its target")
+        time.sleep(0.5)
         keep(board, f"board-{kind}")
         moves = board.inner_text(".lo-past")
         board.locator(".lo-tools [data-do=ok]").click()
@@ -264,6 +323,9 @@ def with_phones(browser, board):
             keep(on, f"phone-{on.label.lower()}-play")
     print("an action card played on the board:", action)
     assert flung and by_phone > 3, (flung, by_phone)
+    pile = board.locator(".lo-pile")
+    thrown = int(pile.get_attribute("data-thrown"))
+    assert pile.locator(".lo-card").count() == min(10, thrown), (thrown, pile.locator(".lo-card").count())
     board.wait_for_selector(".lo-result:not([hidden])", timeout=20000)
     time.sleep(1.5)
     assert board.locator(".lo-result li").count() == 4 and board.locator(".lo-result .lo-role").count() == 4

@@ -20,6 +20,9 @@
 .lo-core { fill: none; stroke: #fff6cf; stroke-width: 3.6; }
 .lo-hotjoint { fill: #ffe08a; stroke: #ffb52e; stroke-width: 3; }
 
+.lo-socket { fill: #d8d2c0; stroke: #2a2118; stroke-width: 3; }
+.live > .lo-terminal > .lo-hot, .live > g > .lo-terminal > .lo-hot { opacity: 1; }
+
 /* A card, 120 px at --s 1. */
 .lo-card { position: relative; width: calc(120px * var(--s, 1)); height: calc(120px * var(--s, 1)); border-radius: calc(11px * var(--s, 1)); overflow: hidden; background: #14262e;
   box-shadow: 0 0 0 calc(2.5px * var(--s, 1)) #c9a25a, 0 4px 14px rgba(0, 0, 0, .55); }

@@ -90,6 +90,11 @@ each end), strips of 156 px at the left (round, cards left, lights, last moves) 
 Line cards look the same from every side, so nobody sits on the wrong side of the table. Remote players and phones
 without reach to the board can lay their card on the phone's own small map.
 
+**A card on its way** (E-211): it is flung, or put on a square of the phone's small map, and flies there on the board. It leans
+until it lies where it may be played; then it is straight and framed in green, and still needs *Lay it*, on either screen.
+Dragging it moves it on the phone's map too. Back to one's own box, or *Take back*, returns it to the hand. Terminals show
+where cables meet the plant and the districts; used and thrown cards make a pile in the bin.
+
 ## The look
 
 Three directions were tried:

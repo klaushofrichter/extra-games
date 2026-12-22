@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CELLS, CORNERS, DISTRICTS, fits, maskOf, misfit, PLANT, power, sides, W, type Line, type LineKind } from "../games/lights-on/assets/grid.js";
+import { binStack, CELLS, CORNERS, DISTRICTS, fits, leanOf, maskOf, misfit, PLANT, power, sides, W, type Line, type LineKind } from "../games/lights-on/assets/grid.js";
 import { decide } from "../games/lights-on/ai/agent.ts";
 import { KIND_OF, RULES, type Kind, type State } from "../games/lights-on/engine/core.ts";
 import { onAim, onBack, onFling, onLay, onPlay, onSeat, onToss, publicView, seatView, tableOrder } from "../games/lights-on/engine/game.ts";
@@ -226,6 +226,28 @@ describe("a card on its way", () => {
     expect(why(onAim(good, a, { cell: 400 }))).toBeTruthy();
     expect(ok(onBack(good, a)).state).toEqual(s);
   });
+  it("can be put on a square or a player's box at once from the phone, and leans wherever it can't be played", () => {
+    const s = scene(["straight", "fix", "blow"]), a = s.turn, b = s.order[(s.order.indexOf(a) + 1) % 3], [line, fix, blow] = s.players[a].hand;
+    expect(publicView(ok(onFling(s, a, { card: line, cell: at(6, 3), rot: 1 })).state).held).toMatchObject({ cell: at(6, 3), rot: 1, ok: true });
+    for (const cell of [at(2, 2), PLANT, 0]) expect(publicView(ok(onFling(s, a, { card: line, cell, rot: 1 })).state).held).toMatchObject({ cell, ok: false });
+    expect(publicView(ok(onFling(s, a, { card: blow, to: b })).state).held).toMatchObject({ to: b, cell: null, ok: true });
+    // A new fuse for oneself needs a blown one.
+    expect(publicView(ok(onFling(s, a, { card: fix, to: a })).state).held).toMatchObject({ to: a, ok: false });
+    s.players[a].blown = true;
+    expect(publicView(ok(onFling(s, a, { card: fix, to: a })).state).held).toMatchObject({ to: a, ok: true });
+    for (const bad of [{ cell: 77 }, { cell: 1.5 }, { to: 9 }, { to: "x" }]) expect(why(onFling(s, a, { card: blow, ...bad }))).toBeTruthy();
+  });
+  it("leaves the hand's count, the log of moves and the pile alone", () => {
+    const { rt } = start(game, 3), s = () => rt.state as unknown as State, a = s().turn, before = publicView(s());
+    const card = s().players[a].hand.find((c) => KIND_OF[c] === "straight" || KIND_OF[c] === "corner" || KIND_OF[c] === "tee") ?? s().players[a].hand[0];
+    rt.submit(a, { name: "fling", payload: { card } }, "human");
+    for (let i = 0; i < 30; i++) expect(rt.submit(a, { name: "aim", payload: { cell: i, rot: i % 4 } }, "board" as any).ok).toBe(true);
+    // One record for a whole drag, and none of it a move.
+    expect(rt.log.filter((r: any) => r.t === "intent" && r.intent.name === "aim").length).toBeLessThanOrEqual(2);
+    expect(rt.log.filter((r: any) => r.t === "intent").every((r: any) => r.quiet)).toBe(true);
+    rt.submit(a, { name: "back", payload: {} }, "human");
+    expect(publicView(s())).toEqual(before);
+  });
   it("goes back to the hand when the player is exchanged", () => {
     const { rt } = start(game, 3), a = (rt.state as unknown as State).turn;
     const lines = (rt.state as unknown as State).players[a].hand;
@@ -313,6 +335,20 @@ describe("whole games", () => {
     expect(o.table.rows).toHaveLength(6);
     expect(o.table.rows[0][0]).toBe((rt.state as unknown as State).players[(rt.state as unknown as State).order[0]].name);
     expect(o.awards.length).toBeGreaterThan(3);
+  });
+});
+
+describe("the pile in the bin", () => {
+  it("shows at most ten cards, and a new one goes on top without moving the others", () => {
+    expect(binStack(0)).toEqual([]);
+    expect(binStack(3)).toHaveLength(3);
+    for (let n = 1; n < 40; n++) {
+      const a = binStack(n), b = binStack(n + 1);
+      expect(b).toHaveLength(Math.min(10, n + 1));
+      // The same cards by their angles, one more on top, the bottom one gone from the eleventh on.
+      expect(b.slice(0, -1).map((c) => c[2])).toEqual(a.slice(n >= 10 ? 1 : 0).map((c) => c[2]));
+    }
+    for (let c = 0; c < 60; c++) expect(Math.abs(leanOf(c))).toBeGreaterThanOrEqual(9);
   });
 });
 

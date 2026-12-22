@@ -102,29 +102,37 @@ const turnOf = (v: unknown) => (Number.isInteger(v) ? (((v as number) % 4) + 4) 
 
 // ---------- a card on its way (quiet: not a move) ----------
 
-/** A card flung onto the board: it lies there loose until it is played or taken back. */
+/** Where a card on its way lies: over a square, on a player's box, or nowhere in particular. */
+function spot(state: State, p: Record<string, unknown> | undefined): { cell: number | null; to: number | null } | string {
+  const cell = p?.cell ?? null, to = p?.to ?? null;
+  if (cell !== null && (!Number.isInteger(cell) || (cell as number) < 0 || (cell as number) >= CELLS)) return "That is not on the board";
+  if (to !== null && (!Number.isInteger(to) || !state.players[String(to)])) return "Nobody sits there";
+  return { cell: to === null ? (cell as number | null) : null, to: to as number | null };
+}
+
+/** A card flung onto the board, or put on a place from the phone's map: it lies there loose until it is played or taken back. */
 export function onFling(state: State, seat: number, p: Record<string, unknown> | undefined): Step {
   const card = mine(state, seat, p);
   if (typeof card === "string") return { reject: card };
-  const kind = KIND_OF[card];
+  const kind = KIND_OF[card], at = spot(state, p);
+  if (typeof at === "string") return { reject: at };
   if (isLine(kind) && state.players[seat].blown) return { reject: "Your fuse is blown: you can't lay lines until it is repaired" };
-  const held: Held = { seat, card, kind, rot: turnOf(p?.rot), cell: null, to: null };
+  const held: Held = { seat, card, kind, rot: turnOf(p?.rot), ...at };
   return { state: { ...state, held }, events: [{ name: "flung", data: { seat, card, kind } }] };
 }
 
-/** The loose card is moved or turned: over a square or a player, or nowhere. Nothing is played yet. */
+/** The loose card is moved or turned, on the board or from the phone. Nothing is played yet. */
 export function onAim(state: State, seat: number, p: Record<string, unknown> | undefined): Step {
   const h = state.held;
   if (!h || h.seat !== seat || state.phase !== "playing") return { reject: "There is no card of yours on the board" };
-  const cell = p?.cell ?? null, to = p?.to ?? null;
-  if (cell !== null && (!Number.isInteger(cell) || (cell as number) < 0 || (cell as number) >= CELLS)) return { reject: "That is not on the board" };
-  if (to !== null && !state.players[String(to)]) return { reject: "Nobody sits there" };
-  return { state: { ...state, held: { ...h, rot: p?.rot === undefined ? h.rot : turnOf(p.rot), cell: cell as number | null, to: to as number | null } } };
+  const at = spot(state, p);
+  if (typeof at === "string") return { reject: at };
+  return { state: { ...state, held: { ...h, rot: p?.rot === undefined ? h.rot : turnOf(p.rot), ...at } } };
 }
 
 export function onBack(state: State, seat: number): Step {
   if (!state.held || state.held.seat !== seat) return { reject: "There is no card of yours on the board" };
-  return { state: { ...state, held: null }, events: [{ name: "back", data: { seat } }] };
+  return { state: { ...state, held: null }, events: [{ name: "back", data: { seat, card: state.held.card, kind: state.held.kind } }] };
 }
 
 // ---------- moves ----------
