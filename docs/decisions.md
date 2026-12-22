@@ -4878,3 +4878,21 @@ Records are history: an older record is not edited when a newer one changes it. 
     Easy stays gentler. Waiting and looking helpful first was tried and did not help the stargazers.
   - With 1,000 rounds a table the crew now wins 45 to 55 % at every table (`docs/lights-on-design.md`; measured with
     `npm run sim:lights-on`, which also prints points, favourites and first places by role).
+- **E-216 · 2026-12-22 · Claude** — **Review of the whole repository: eight corrections.**
+  - **Mahjong, a rule:** a *Heavenly hand* is the dealer's 14 tiles as dealt. A dealer who first declared a concealed kong and
+    won on its replacement tile was paid the limit too; now that is an ordinary win on a kong's replacement tile.
+  - **Mahjong, the board:** the ring round a discard keeps counting down after the tile has landed (it froze as a full circle, without
+    ticks) and always measures the whole time to claim. The wall is no longer pale after a tile was pulled from it.
+  - **Lights On:** a card flung to the board no longer leaves the square its player has meanwhile chosen on the phone. The city's hum
+    can no longer start after it was switched off or the game was left. An Easy stargazer repairs its own fuse.
+  - **Nebula Express:** a passenger taken back or replaced while still flying to the board does not stay there.
+  - **Skat:** the steps above the lowest bid start afresh with every bid; they were carried over to the next one.
+- **E-217 · 2026-12-22 · Claude** — **Simplify pass over Lights On, Mahjong and Nebula Express; nothing plays or looks different.**
+  - *One place for what had two or more:* Mahjong's music choice (`assets/music-choice.js`, for the rules, the board and the
+    phone), its deal's clock (`dealClock`) and its AI players' count of unseen tiles; Nebula Express's comet rule (`cometCloses`);
+    Lights On's countdown lengths, now in `assets/grid.js`, and its points, which the screens take from the view.
+  - *Less work:* Nebula Express's AI player keeps what an ownership of the lanes brings for its whole decision, and Mahjong
+    solitaire's solver keeps its positions in a shorter form; both take about half the time. Nebula's map, Lights On's side strips
+    and Mahjong's boxes while a tile is pulled are written again only when they change; a picture that arrives late no longer
+    sends the turning galaxies back to their start.
+  - *Checked:* whole games of AI players of the three games and 115 searches of the solver gave the same moves and states as before.

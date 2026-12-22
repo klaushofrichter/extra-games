@@ -24,7 +24,6 @@ const FLOWERS = "梅蘭菊竹", SEASONS = "春夏秋冬";
 const INDEX_WIND = ["E", "S", "W", "N"];
 
 export const kindOf = (id) => (id < 136 ? id >> 2 : 34 + (id - 136));
-export const isBonusKind = (k) => k >= 34;
 
 /** A character outline from Noto Serif CJK, fitted into the box (x, y, size), in a colour. */
 function glyph(ch, x, y, size, fill) {

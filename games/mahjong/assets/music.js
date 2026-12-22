@@ -14,7 +14,7 @@ export function musicPlayer(box) {
   hint.hidden = true;
   hint.textContent = "♪ Tap the board for music";
   box.appendChild(hint);
-  let want = null, voice = null, bus = null, vol = null, ac = null, timer = 0, gone = false;
+  let want = null, voice = null, vol = null, ac = null, timer = 0, gone = false;
   let listening = false;
 
   const debug = () => {
@@ -27,11 +27,10 @@ export function musicPlayer(box) {
   };
 
   function ensureBus() {
-    if (bus && bus.context === ac) return;
+    if (vol && vol.context === ac) return;
     vol = ac.createGain();
     vol.gain.value = 0;
     vol.connect(ac.destination);
-    bus = vol;
   }
 
   /** A touch on the board lets its audio run: the music starts then. */
@@ -80,7 +79,7 @@ export function musicPlayer(box) {
     if (!voice || voice.style !== style || voice.seed !== seed) {
       const crossing = !!voice;
       stopVoice(crossing ? CROSS : FADE_OUT);
-      voice = makeVoice(ac, style, seed, bus, { t0: ac.currentTime + 0.05, fadeIn: crossing ? CROSS : FADE_IN });
+      voice = makeVoice(ac, style, seed, vol, { t0: ac.currentTime + 0.05, fadeIn: crossing ? CROSS : FADE_IN });
       voice.advance(ac.currentTime + AHEAD);
     }
     timer ||= setInterval(tick, STEP);

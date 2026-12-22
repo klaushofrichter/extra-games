@@ -34,7 +34,6 @@
 .mjd-tile.blocked { opacity: .75; box-shadow: 0 0 0 3px #e5484d, 2px 10px 16px rgba(0,0,0,.55); }
 .mjd-tile.sel { transform: translateY(-10px); box-shadow: 0 0 0 3px #ffd23f, 1px 3px 6px rgba(0,0,0,.4); }
 .mjd-tile.drawn { margin-left: 4px; }
-.mjd-sep { width: 8px; }
 .mjd-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .mjd-tools button { min-height: 44px; padding: 0 18px; }
 .mjd-waits { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .9em; }

@@ -49,7 +49,7 @@ export function mount(root, ctx) {
   const $ = (s) => root.querySelector(s);
   let view = null, info = null, pending = null, wasMyTurn = false, gone = false;
   // The declarer's choices before they are sent: a bid above the next value, two cards to put away, a game.
-  let raise = 0, away = [], choice = { game: null, ouvert: false, schneider: false, schwarz: false }, choiceFor = "";
+  let raise = 0, away = [], choice = { game: null, ouvert: false, schneider: false, schwarz: false }, choiceFor = "", raiseFor = "";
   const prefs = () => info?.prefs;
 
   const sling = slingDeck($(".skd"), ctx, {
@@ -338,9 +338,10 @@ export function mount(root, ctx) {
     const key = `${v.handNo}:${v.phase}`;
     if (key !== choiceFor) {
       choiceFor = key;
-      raise = 0;
       if (v.phase !== "declare") ((away = []), (choice = { game: null, ouvert: false, schneider: false, schwarz: false }));
     }
+    // The steps above the lowest bid belong to that bid: they start afresh with the next one.
+    if (raiseFor !== `${key}:${v.nextBid}`) (raiseFor = `${key}:${v.nextBid}`), (raise = 0);
     const st = status(v);
     $(".skd-top").textContent = st.top;
     $(".skd-big").innerHTML = st.big;

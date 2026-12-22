@@ -4,7 +4,7 @@
 import { count, defineGame, leastAward, list, mostAward, type GameAward, type StepInfo } from "@game-table/sdk";
 import { decide, quick, type AiOptions } from "./ai/agent.ts";
 import { district } from "./assets/grid.js";
-import { RULES, type State, type Stats } from "./engine/core.ts";
+import { type State, type Stats } from "./engine/core.ts";
 import { onAim, onBack, onFace, onFling, onLay, onNext, onNight, onPick, onPlay, onSeat, onStarter, onStop, onToss, onWatch, onWatchEnd, publicView, seatView, setup, type SeatView } from "./engine/game.ts";
 
 const nameOf = (s: State, seat: unknown) => s.players[String(seat)]?.name ?? "somebody";
@@ -132,5 +132,3 @@ export default defineGame<State>({
     return null;
   },
 });
-
-export { RULES };

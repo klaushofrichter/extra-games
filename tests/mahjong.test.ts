@@ -456,6 +456,16 @@ describe("kongs", () => {
     expect(w.state.last!.selfDrawn).toBe(true);
   });
 
+  it("a Heavenly hand is the dealer's 14 tiles as dealt, not one completed by a kong's replacement", () => {
+    const f = fake();
+    const fresh = (hand: string) => Object.assign(table({ hands: { 0: hand }, turn: 0, back: ["9b"] }), { discards: 0, claimed: false });
+    const names = (s: HkState) => ok(onWin(s, 0, {}, f.ctx)).state.last!.items.map((i) => i.name);
+    expect(names(fresh("222c 456c 789c 111d 99b"))).toContain("Heavenly hand");
+    const kong = names(ok(onKong(fresh("2222c 456c 789c 111d 9b"), 0, { kind: K("2c") }, f.ctx)).state);
+    expect(kong).toContain("Win on a kong's replacement tile");
+    expect(kong).not.toContain("Heavenly hand");
+  });
+
   it("an added kong opens a window to rob it; a robber wins and the pung stays", () => {
     const f = fake();
     // Ann has a pung of 5b laid down and the fourth in her hand; Ben waits on 5b (46b).

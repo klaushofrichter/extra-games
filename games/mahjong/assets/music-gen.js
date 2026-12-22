@@ -11,23 +11,11 @@
 // gains wander; each musical event is rendered once in plain JS into a small stereo buffer (its pan baked in) and
 // played by one buffer source; the bubbles of each scheduling step share one buffer. One convolver for the reverb.
 //
-// This module has no imports, so the tests and the offline captures use it as it is; assets/music.js plays it.
+// It imports only assets/music-choice.js, by a relative path, so the tests and the offline captures use it as it is;
+// assets/music.js plays it.
 
-export const STYLES = [
-  { id: "forest", name: "Forest", text: "Birds, wind and leaves." },
-  { id: "water", name: "Water", text: "A flowing stream." },
-  { id: "guzheng", name: "Zither", text: "A guzheng playing slow phrases in a five-note scale." },
-  { id: "bells", name: "Bells", text: "Wind chimes, and now and then a singing bowl." },
-];
-export const RANDOM = "random";
-/** The choices, Random last (engine/music.ts's MUSIC_STYLES: a test keeps the two the same). The phone offers the
- *  four styles, the board's gear Random too (E-191). */
-export const MUSIC_CHOICES = [...STYLES.map((s) => s.id), RANDOM];
-export const CHOICE_NAMES = { ...Object.fromEntries(STYLES.map((s) => [s.id, s.name])), [RANDOM]: "Random" };
-export const MAX_VOLUME = 5;
-export const DEFAULT_MUSIC = { style: RANDOM, volume: 0 };
-/** Random plays one style a deal, and another after this many seconds (the rules' timer moves it on, E-191). */
-export const RANDOM_EVERY = 8 * 60;
+import { DEFAULT_MUSIC, hash, MAX_VOLUME, MUSIC_CHOICES } from "./music-choice.js";
+export * from "./music-choice.js";
 
 /** The table's music choice, or null when it is none (an old or broken entry). */
 export function validMusic(x) {
@@ -51,21 +39,6 @@ export function restorePayload(viewMusic, stored) {
 /** The output gain of a volume step: 0 is silent, 5 is full, about 4.5 dB between steps. */
 export const VOLUME_DB = [-Infinity, -18, -13.5, -9, -4.5, 0];
 export const volumeGain = (v) => (v > 0 ? 10 ** (VOLUME_DB[Math.min(MAX_VOLUME, v)] / 20) : 0);
-
-/** FNV-1a, 32 bits. */
-export function hash(text) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return h >>> 0;
-}
-
-/** The style to play for a choice: Random draws one from the deal number, and another every RANDOM_EVERY seconds. */
-export function pickStyle(choice, deal, period = 0) {
-  if (choice !== RANDOM) return STYLES.some((s) => s.id === choice) ? choice : STYLES[0].id;
-  let k = hash(`music|${deal}`) % STYLES.length;
-  for (let p = 1; p <= period; p++) k = (k + 1 + (hash(`music|${deal}|${p}`) % (STYLES.length - 1))) % STYLES.length;
-  return STYLES[k].id;
-}
 
 /** The seed of a piece: the style, the deal and Random's period. */
 export const seedOf = (style, deal, period = 0) => hash(`${style}|${deal}|${period}`) || 1;

@@ -8,6 +8,7 @@ import { tileSvg } from "/games/mahjong/assets/tiles.js";
 import { cue } from "/games/mahjong/assets/sounds.js";
 import { musicPlayer } from "/games/mahjong/assets/music.js";
 import { CHOICE_NAMES, DEFAULT_MUSIC, MAX_VOLUME, MUSIC_CHOICES, RANDOM, validMusic } from "/games/mahjong/assets/music-gen.js";
+import { reducedMotion } from "/games/mahjong/assets/deal-hk.js";
 import { sideShadows, stackIndex } from "/games/mahjong/assets/stack.js";
 
 const AREA = { x: 130, y: 90, w: 1660, h: 840 }; // where the layout may lie (the seat plate is below it)
@@ -56,12 +57,14 @@ export function soloBoard(box, ctx, looks) {
       layer.appendChild(el);
       return el;
     });
-    key = `${view.layout}|${view.deal}|${info?.rotation ?? 0}`;
+    key = layoutKey();
   }
+
+  const layoutKey = () => `${view.layout}|${view.deal}|${info?.rotation ?? 0}`;
 
   function draw() {
     if (!view) return;
-    if (key !== `${view.layout}|${view.deal}|${info?.rotation ?? 0}`) build();
+    if (key !== layoutKey()) build();
     field.style.transform = `translate(-50%, -50%) rotate(${info?.rotation ?? 0}deg)`;
     const free = new Set(view.free);
     const hint = new Set(view.hint ?? []);
@@ -93,8 +96,7 @@ export function soloBoard(box, ctx, looks) {
     if (!view) return "";
     let ms = view.firstAt === null ? 0 : view.lastAt - view.firstAt;
     if (view.firstAt !== null && !view.over) ms += performance.now() - received;
-    const s = Math.max(0, Math.floor(ms / 1000));
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    return mmss(ms);
   }
 
   function status() {
@@ -141,7 +143,7 @@ export function soloBoard(box, ctx, looks) {
   /** A matched pair: copies of both tiles rise, meet between them and fade with a glint (the tiles are already gone). */
   function flyAway(a, b) {
     const ea = els[a], eb = els[b];
-    if (!ea || !eb || matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (!ea || !eb || reducedMotion()) return;
     const mid = { x: (ea.offsetLeft + eb.offsetLeft) / 2, y: (ea.offsetTop + eb.offsetTop) / 2 - 40 };
     for (const el of [ea, eb]) {
       const c = el.cloneNode(true);
@@ -170,7 +172,6 @@ export function soloBoard(box, ctx, looks) {
 
   // ---------- Undo, played back (E-197): one pair at a time, BACK_MS apart, each rising back into place with a sound ----------
   const BACK_MS = 500;
-  const reduced = () => !!matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   /** One pair back: both tiles shown again, gliding down from where the pair flew off to their places. */
   function comeBack([a, b]) {
     held.delete(a);
@@ -178,7 +179,7 @@ export function soloBoard(box, ctx, looks) {
     sound("undo");
     draw();
     const ea = els[a], eb = els[b];
-    if (!ea || !eb || reduced()) return;
+    if (!ea || !eb || reducedMotion()) return;
     const mid = { x: (ea.offsetLeft + eb.offsetLeft) / 2, y: (ea.offsetTop + eb.offsetTop) / 2 - 40 };
     for (const el of [ea, eb]) {
       const dx = mid.x - el.offsetLeft, dy = mid.y - el.offsetTop;
@@ -206,7 +207,7 @@ export function soloBoard(box, ctx, looks) {
   function playBack(pairs) {
     const ok = pairs.filter((p) => Array.isArray(p) && els[p[0]] && els[p[1]]);
     if (!ok.length) return void sound("undo");
-    if (reduced()) return void sound("undo"); // reduced motion: all back at once, one sound
+    if (reducedMotion()) return void sound("undo"); // reduced motion: all back at once, one sound
     for (const [a, b] of ok) held.add(a), held.add(b);
     backQueue.push(...ok);
     // Another undo while one plays back (E-198): its pairs wait their turn, BACK_MS after the pair before them, also
@@ -308,10 +309,9 @@ export function soloBoard(box, ctx, looks) {
       el.style.zIndex = el.dataset.z ?? el.style.zIndex;
       el.classList.remove("peeking");
     };
-    const reduce = matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const back = 340;
     el.style.transform = "";
-    if (reduce || !el.animate) {
+    if (reducedMotion() || !el.animate) {
       done();
       sound("settle");
       return;
@@ -425,8 +425,8 @@ export function soloBoard(box, ctx, looks) {
       const items = [
         {
           type: "toggle", label: "Highlight free tiles", hint: "Free tiles light up and the others step back. Also on the phone; kept for the next games.",
-          value: looks ? looks.current().highlightFree : box.dataset.highlightFree !== "off",
-          onChange: (on) => (looks ? looks.choose("highlightFree", !!on, setPrefs) : setPrefs({ highlightFree: !!on })),
+          value: looks.current().highlightFree,
+          onChange: (on) => looks.choose("highlightFree", !!on, setPrefs),
         },
       ];
       if (inf?.controlSeats?.includes(v.seat)) items.push(...musicItems(v));

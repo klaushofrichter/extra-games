@@ -163,6 +163,12 @@ describe("a round", () => {
     expect(why(onPlay(r, b, { card: r.players[b].hand[1], to: a }, clock))).toMatch(/fine/);
     expect(ok(onPlay(r, b, { card: r.players[b].hand[1], to: b }, clock)).state.players[b].blown).toBe(false);
   });
+  it("a stargazer repairs its own fuse at both levels", () => {
+    const s = scene(["straight", "fix"]), me = s.turn;
+    Object.assign(s.players[me], { role: "stars", blown: true });
+    for (const level of ["easy", "normal"] as const)
+      for (const random of [0, 0.5, 0.99]) expect(decide(seatView(s, me), () => random, { level })).toMatchObject({ name: "play", payload: { to: me } });
+  });
   it("the cutter darkens what is behind the cut; it never takes the plant or a district", () => {
     const s = scene(["cut", "straight"], { lines: EAST }), a = s.turn, card = s.players[a].hand[0];
     expect(publicView(s).lights).toBe(1);

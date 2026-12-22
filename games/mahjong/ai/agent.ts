@@ -9,13 +9,12 @@
 import { shanten } from "../engine/hand.ts";
 import type { HkSeatView, Opt } from "../engine/hk.ts";
 import type { SoloView } from "../engine/solo.ts";
-import { hard } from "./hard.ts";
-import { isDragon, isHonour, isTerminal, kindOf, KINDS, suitOf } from "../engine/tiles.ts";
+import { hard, improving, unseen } from "./hard.ts";
+import { countsOf, isDragon, isHonour, isTerminal, kindOf, KINDS, suitOf } from "../engine/tiles.ts";
 
 export interface AiOptions {
   level?: "easy" | "normal" | "hard";
 }
-export const LEVEL_NAMES = ["easy", "normal", "hard"];
 type Intent = { name: string; payload?: Record<string, unknown> };
 
 export function decide(view: (HkSeatView & { mode: "hk" }) | (SoloView & { mode: "solo" }), seat: number, random: () => number, options: AiOptions): Intent | null {
@@ -36,40 +35,6 @@ function solo(v: SoloView): Intent | null {
 }
 
 // ---------------------------------------------------------------- the four-player game
-
-const countsOf = (ids: number[]) => {
-  const c = new Array(KINDS).fill(0);
-  for (const id of ids) {
-    const k = kindOf(id);
-    if (k < KINDS) c[k]++;
-  }
-  return c;
-};
-
-/** Tiles of each kind not seen from this seat: four less the own hand, every discard row and every meld. */
-export function unseen(v: HkSeatView): number[] {
-  const seen = countsOf(v.me!.hand);
-  for (const p of Object.values(v.players)) {
-    for (const t of p.discards) seen[kindOf(t)]++;
-    for (const m of p.melds) for (const t of m.tiles) seen[kindOf(t)]++;
-  }
-  return seen.map((n) => Math.max(0, 4 - n));
-}
-
-/** How many unseen tiles would bring the hand one step closer (it has 13 − 3·exposed tiles). */
-function ukeire(c: number[], exposed: number, base: number, left: number[]): number {
-  let n = 0;
-  for (let k = 0; k < KINDS; k++) {
-    if (!left[k]) continue;
-    // Only tiles near the hand can help.
-    const near = c[k]! > 0 || (k < 27 && [-2, -1, 1, 2].some((d) => k + d >= 0 && k + d < 27 && suitOf(k + d) === suitOf(k) && c[k + d]! > 0));
-    if (!near) continue;
-    c[k]!++;
-    if (shanten(c, exposed) < base) n += left[k]!;
-    c[k]!--;
-  }
-  return n;
-}
 
 const valuableKinds = (v: HkSeatView) => new Set([31, 32, 33, 27 + v.me!.wind, 27 + v.prevailing]);
 
@@ -122,7 +87,7 @@ function chooseDiscard(v: HkSeatView, random: () => number, level: "easy" | "nor
   }
   const scored = pool.map((o) => {
     c[o.k]!--;
-    const u = ukeire(c, exposed, o.s, left);
+    const u = improving({ left }, c, o.s, () => true, (d) => shanten(d, exposed));
     c[o.k]!++;
     // What the tile is worth keeping: valuable honours in pairs, the suit being collected; lonely honours least.
     let keep = isHonour(o.k) ? (val.has(o.k) ? (c[o.k]! >= 2 ? 6 : 1.5) : c[o.k]! >= 2 ? 2 : -1 + (4 - left[o.k]!) * -0.3) : isTerminal(o.k) ? 1 : 2;
@@ -178,9 +143,8 @@ function answerClaim(v: HkSeatView, random: () => number, level: "easy" | "norma
   // Normal: a pung of a valuable tile is always worth it; otherwise only a step closer with a hand worth enough.
   if (best.valuable && best.s <= now) return best.intent;
   if (best.s >= now) return pass;
-  const after = c.slice();
   if (isDragon(k) || val.has(k)) return best.intent;
-  return hasValue(v, after) ? best.intent : pass;
+  return hasValue(v, c) ? best.intent : pass;
 }
 
 function hk(v: HkSeatView, random: () => number, level: "easy" | "normal"): Intent | null {
