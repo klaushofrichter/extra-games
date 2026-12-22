@@ -228,6 +228,8 @@
 .lo-count b { position: absolute; inset: 0; display: grid; place-items: center; font: 800 23px system-ui, sans-serif; color: #fff3d2; }
 
 .lo-begin { width: 620px; padding: 26px 34px 28px; }
+.lo-stargazers .lo-role { flex: none; }
+.lo-window .lo-stargazers { display: flex; align-items: center; justify-content: center; gap: 12px; color: #b9ceff; }
 .lo-pick { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 60px; color: #ffd05e; }
 .lo-pick b { font: 700 24px Georgia, serif; color: #fff3d2; }
 .lo-pick svg { width: 40px !important; height: 40px !important; }

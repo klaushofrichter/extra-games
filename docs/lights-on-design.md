@@ -16,16 +16,19 @@ The code: `games/lights-on/`; the numbers in one place: `RULES` in `engine/core.
 and right) are worth 1 light, the four in the corners 3. One corner district, nobody knows which, has a **faulty
 transformer**: when it is reached, it gives no light. Each phone shows, secretly:
 
-- a **role**. One more role card than players is used, and one stays unseen, so nobody can count them out:
+- a **role**. Everybody knows how many stargazers there are, not who (E-215). Only with two players one role card more than
+  players is used, and one stays unseen:
 
   | Players | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
   | --- | --- | --- | --- | --- | --- | --- | --- |
-  | Crew cards | 2 | 3 | 3 | 4 | 5 | 5 | 5 |
-  | Stargazer cards | 1 | 1 | 2 | 2 | 2 | 3 | 4 |
-  | **Lights the crew needs** | 5 | 9 | 6 | 8 | 9 | 8 | 7 |
+  | Crew | 2 | 2 | 3 | 3 | 4 | 4 | 5 |
+  | Stargazers | 0–1 | 1 | 1 | 2 | 2 | 3 | 3 |
+  | **Lights the crew needs** | 3 | 8 | 8 | 5 | 8 | 5 | 6 |
+  | **Cards in a round** | 60 | 58 | 46 | 57 | 57 | 60 | 60 |
 
-- a **favourite district**: crew members want it lit, stargazers want it dark. It is never the faulty one;
-- a **hand of 5 cards** from a deck of 60.
+- a **favourite district**: crew members want it lit, stargazers want it dark. It is never the faulty one, and a
+  stargazer's is always a far corner;
+- a **hand of 5 cards** from a deck of 60. Where the table says fewer, the others are put aside unseen: dawn comes earlier.
 
 **Your turn:** do one thing, then draw a card.
 
@@ -36,10 +39,10 @@ transformer**: when it is reached, it gives no light. Each phone shows, secretly
 
 | Lines | 40 | Actions | 20 |
 | --- | --- | --- | --- |
-| Straight | 10 | Blown fuse: that player can't lay lines | 6 |
-| Corner | 10 | New fuse: repairs one, your own or another's | 6 |
-| T-junction | 9 | Cable cutter: takes one line off the board | 4 |
-| Crossing | 5 | Telescope: look at a corner district; say what you like about it | 4 |
+| Straight | 11 | Blown fuse: that player can't lay lines | 6 |
+| Corner | 12 | New fuse: repairs one, your own or another's | 6 |
+| T-junction | 7 | Cable cutter: takes one line off the board | 4 |
+| Crossing | 4 | Telescope: look at a corner district; say what you like about it | 4 |
 | Dead end | 6 | | |
 
 **The power is real.** A district counts only while its line is connected. Cut a line, and everything behind it goes
@@ -47,7 +50,7 @@ dark until somebody mends it.
 
 **End of a round.** At once when the crew has its lights, or at dawn: the deck is empty and nobody has a card left. All roles are shown.
 
-**Points.** One to three rounds, a setting. Winners of the round get 3 points each. Everybody gets 2 more when their favourite district is as
+**Points.** 1, 2, 3, 5 or 7 rounds, a setting. Winners of the round get 3 points each. Everybody gets 2 more when their favourite district is as
 they wanted it. Most points wins.
 
 **What makes it its own game.** The start in the middle, lines that lose their power, lights to add up, the faulty district
@@ -58,26 +61,30 @@ favourites carry the game when no stargazer is dealt. The rules text, cards, nam
 
 `npm run sim:lights-on` (`scripts/lights-on-game-sim.ts`) plays the real game on games-service's runtime with its AI
 players, each seeing only its own view: the crew lays what helps most and remembers who made things worse, stargazers
-hinder more boldly towards dawn. 1,000 rounds for each table, level Normal, 22 Dec 2026:
+do the most harm they can. 1,000 rounds for each table, level Normal, 22 Dec 2026:
 
 | Players | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Crew wins (± 3) | 56 % | 64 % | 55 % | 66 % | 59 % | 54 % | 46 % |
-| with the fewest stargazers | 100 % | 100 % | 100 % | 100 % | 98 % | 89 % | 77 % |
-| with the most stargazers | 35 % | 52 % | 26 % | 50 % | 43 % | 34 % | 22 % |
-| Turns in a round | 42 | 45 | 45 | 43 | 47 | 48 | 50 |
+| Crew wins (± 3) | 48 % | 48 % | 46 % | 52 % | 53 % | 45 % | 55 % |
+| Points of a crew member | 2.7 | 2.9 | 2.9 | 2.7 | 3.0 | 2.4 | 2.9 |
+| Points of a stargazer | 4.1 | 2.5 | 2.5 | 2.8 | 2.3 | 3.1 | 2.4 |
+| Favourite as wished, crew | 44 % | 75 % | 75 % | 56 % | 73 % | 51 % | 64 % |
+| Favourite as wished, stargazer | 92 % | 48 % | 45 % | 67 % | 43 % | 71 % | 51 % |
+| Turns in a round | 41 | 50 | 39 | 47 | 48 | 52 | 50 |
 
-- **The number of stargazers dealt decides most.** The unseen role card is good for doubt, but makes rounds uneven. If
-  that annoys in play, the lights needed could follow the roles dealt, without being told why.
-- **Changed from the concept's rough simulation** (`scripts/lights-on-sim.mjs`): with its numbers the crew won 77 % with two
-  players and 74 % with eight. Two players now need 5 lights (4 before); eight have 5 crew and 4 stargazer cards and
-  need 7 lights (6, 3 and 8 before; 9 lights would have been 42 %).
-- **Five players** are a little easy at 66 %; 9 lights would be too hard (43 %).
+- **The numbers before this were too kind to the crew.** They came from a timid stargazer AI, which passed up its most harmful
+  moves until late in the round. Measured with one that plays to win, and after Klaus had found the stargazers at a disadvantage
+  in play, the table, the deck and the roles were set anew (E-215).
+- **The number of stargazers dealt decided most:** with an unseen role card a round was as good as won for the crew when few
+  were dealt. So the number is now fixed and known. With two players the doubt is the game: without a stargazer (one round in
+  three) the crew always wins, with one it wins a quarter of the rounds.
+- **Looking helpful doesn't pay** among AI players: a stargazer that passes up small harm in the first quarter of a round does no
+  better (3, 5 and 8 players, 500 rounds each), and one that passes up more loses 5 to 8 points of its win rate. It stays simple.
+- **Fewer crossings and T-junctions, more corners** make the way longer and a cut or a dead end worth more.
 - **Dead ends are the sharpest knob:** two more, and fewer good lines, cost the crew 30 to 45 points at 3 to 8 players (rough simulation).
-- **Two players** is the weakest table: without a stargazer (one round in three) the crew always wins. There the
-  favourites have to carry it.
-- **Easy AI players** make a poor crew: it wins 28 to 45 % of the rounds among themselves.
-- **Length:** 42 to 50 turns, so about 15 to 25 minutes a round at half a minute a turn: one round is a game.
+- **Easy AI players** make a poor crew: among themselves it wins 18 to 54 % of the rounds from 3 players on (4 players
+  is the hardest), and 68 % with two (300 rounds each).
+- **Length:** 39 to 52 turns, so about 15 to 25 minutes a round at half a minute a turn: one round is a game.
 
 Real people bluff better and read each other better than this, so expect the numbers to move.
 
@@ -200,6 +207,5 @@ The hum rising with the lights is the immersive part: a dark city is silent, a l
 
 ## Open questions
 
-1. The unseen role card: keep the doubt, or fix the number of stargazers?
-2. Is the two-player game worth having, or is it 3 to 8?
-3. The name: a web search found no board or card game called *Lights On* (22 Dec 2026); that is no trademark check.
+1. Is the two-player game worth having, or is it 3 to 8?
+2. The name: a web search found no board or card game called *Lights On* (22 Dec 2026); that is no trademark check.

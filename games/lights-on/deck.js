@@ -137,7 +137,7 @@ export function mount(root, ctx) {
     el.classList.toggle("stars", star && !covered);
     el.innerHTML = covered
       ? `<i class="lod-medal hid">${ICON.fuse}</i><span><b>Your secret is covered</b><small>Tap to look</small></span>`
-      : `<i class="lod-medal lo-role" style="${rolePos(v.role)}"></i><span><b>${star ? "You are a stargazer" : "You are crew"}</b><small>${star ? "Keep the city dark till dawn" : `Switch ${v.need} lights on before dawn`}</small>${seen ? `<small class="lod-seen">${esc(seen)}</small>` : ""}</span>
+      : `<i class="lod-medal lo-role" style="${rolePos(v.role)}"></i><span><b>${star ? "You are a stargazer" : "You are crew"}</b><small>${star ? "Keep the city dark till dawn" : `Switch ${v.need} lights on before dawn`}</small><small class="lod-stars">${v.roles.crew + v.roles.stars > v.order.length ? "Maybe one stargazer" : `${v.roles.stars} ${v.roles.stars === 1 ? "stargazer" : "stargazers"} among you`}</small>${seen ? `<small class="lod-seen">${esc(seen)}</small>` : ""}</span>
         <span class="lod-fav ${lit !== star ? "yes" : ""}"><i class="lod-dist ${lit ? "live" : ""}">${cellLayers(v.fav)}</i><small>${star ? "Keep dark" : "Light up"}<b>${d.name}</b></small></span>`;
   }
 

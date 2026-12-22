@@ -34,7 +34,7 @@ export function setup(seats: SeatIn[], settings: Record<string, unknown>, c: Cha
   const s: State = {
     sky: skyFor(settings),
     phase: "starter", starter: { pick: null, draw: null }, pause: null, rounds: ROUNDS.includes(Number(settings.rounds)) ? Number(settings.rounds) : 1, round: 0, order, first: 0, turn: order[0],
-    players, need: 0, grid: [], deck: [], thrown: 0, unseen: "crew", faulty: 0, faultyShown: false, proven: [], held: null, past: [], moveNo: 0, result: null,
+    players, need: 0, grid: [], deck: [], thrown: 0, cards: 0, unseen: null, faulty: 0, faultyShown: false, proven: [], held: null, past: [], moveNo: 0, result: null,
   };
   for (const [seat, face] of Object.entries(dealFaces(seats, c))) players[seat].face = face;
   deal(s, c);
@@ -97,18 +97,21 @@ function deal(s: State, c: Chance) {
   s.past = [];
   s.result = null;
   const roles = shuffle<Role>([...Array<Role>(t.crew).fill("crew"), ...Array<Role>(t.stars).fill("stars")], c);
-  s.deck = shuffle(KIND_OF.map((_, i) => i), c);
+  s.deck = shuffle(KIND_OF.map((_, i) => i), c).slice(0, t.cards);
+  s.cards = s.deck.length;
   // A favourite is always a district that works: an impossible wish would be no fun, and the player knows that much.
-  const wishes = DISTRICTS.map((d) => d.cell).filter((x) => x !== s.faulty);
+  // A stargazer loves the dark of a far corner: near the plant it would hardly ever stay dark.
+  const wishes = DISTRICTS.map((d) => d.cell).filter((x) => x !== s.faulty), far = wishes.filter((x) => CORNERS.includes(x));
   s.order.forEach((seat, i) => {
     const p = s.players[seat];
     p.role = roles[i];
-    p.fav = wishes[Math.floor(c.random() * wishes.length)];
+    const own = p.role === "stars" ? far : wishes;
+    p.fav = own[Math.floor(c.random() * own.length)];
     p.hand = s.deck.splice(0, RULES.hand);
     p.blown = false;
     p.known = {};
   });
-  s.unseen = roles[s.order.length];
+  s.unseen = roles[s.order.length] ?? null;
   s.turn = s.order[(s.first + s.round - 1) % s.order.length];
 }
 
@@ -413,13 +416,14 @@ export interface PublicView {
   /** The faulty district once it is known to all, else null. */
   faulty: number | null;
   proven: number[]; held: HeldView | null; past: Past[]; moveNo: number;
+  /** How many role cards of each kind: as many as players, or one more, which nobody has. */
   roles: { crew: number; stars: number };
   sky: Sky;
   starter: State["starter"];
   /** Between two rounds: the countdown (the timer `next`), what is left of it while Starview holds it, or stopped for good. */
   pause: { left: number | null; stopped: boolean } | null;
   /** Only once the round is over. */
-  reveal: { roles: Record<string, Role>; favs: Record<string, number>; faulty: number; unseen: Role; result: RoundResult; times: Record<string, { crew: number; stars: number }> } | null;
+  reveal: { roles: Record<string, Role>; favs: Record<string, number>; faulty: number; unseen: Role | null; result: RoundResult; times: Record<string, { crew: number; stars: number }> } | null;
 }
 export function publicView(s: State): PublicView {
   const mask = maskOf(s.grid), pw = power(mask), open = s.phase === "roundEnd" || s.phase === "over", choosing = s.phase === "starter" || s.phase === "drawing";
@@ -436,7 +440,7 @@ export function publicView(s: State): PublicView {
     phase: s.phase, round: s.round, rounds: s.rounds, order: s.order, turn: choosing ? -1 : s.turn, need: s.need, lights: lightsOf(pw.lit, s.faulty),
     players: each((p) => ({ seat: p.seat, name: p.name, face: p.face, cards: p.hand.length, blown: p.blown, points: p.points })),
     grid: s.grid.map((g) => g && { ...g }),
-    deck: s.deck.length, thrown: s.thrown, left: s.deck.length + s.order.reduce((a, x) => a + s.players[x].hand.length, 0), total: KIND_OF.length,
+    deck: s.deck.length, thrown: s.thrown, left: s.deck.length + s.order.reduce((a, x) => a + s.players[x].hand.length, 0), total: s.cards ?? KIND_OF.length,
     faulty: s.faultyShown || open ? s.faulty : null,
     proven: s.proven, held, past: s.past, moveNo: s.moveNo, roles: { crew: t.crew, stars: t.stars }, sky: s.sky, starter: s.starter ?? { pick: null, draw: null }, pause: s.pause && { left: s.pause.left, stopped: s.pause.stopped },
     reveal: open && s.result ? { roles: each((p) => p.role), favs: each((p) => p.fav), faulty: s.faulty, unseen: s.unseen, result: s.result, times: each((p) => ({ crew: p.stats.crew ?? 0, stars: p.stats.stars ?? 0 })) } : null,
