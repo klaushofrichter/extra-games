@@ -3,7 +3,7 @@
 .lo-pic.lit { opacity: 0; transition: opacity .7s ease-out; transition-delay: var(--d, 0ms); }
 .live > .lo-pic.lit, .live > * > .lo-pic.lit { opacity: 1; }
 .lo-act { position: absolute; inset: 0; background: url("actions.webp") 0 0 / 400% 100%; }
-.lo-facepic { display: inline-block; background: url("people.webp") 0 0 / 400% 200%; border-radius: 50%; }
+.lo-facepic { display: inline-block; background: url("people.webp") 0 0 / 400% 400%; border-radius: 50%; }
 .lo-role { display: inline-block; background: url("roles.webp") 0 0 / 200% 100%; border-radius: 50%; }
 
 .lo-under { fill: none; stroke: #0a1014; stroke-width: 13; stroke-opacity: .55; }

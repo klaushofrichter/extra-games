@@ -99,10 +99,14 @@ def round_sheet(pics, name, size, cols):
 if __name__ == "__main__":
     tiles()
     actions()
-    people = load("people")
-    k = people.width / 1600
-    r = 177  # the portraits' rings, at 1600 wide
-    round_sheet([people.crop(tuple(int(v * k) for v in (x - r, y - r, x + r, y + r))) for y in (260, 645) for x in (238, 615, 987, 1362)], "people.webp", 132, 4)
+    # The portraits: women 0 to 7, men 8 to 15 (games/lights-on/engine/faces.ts). (sheet, column, row) on two sheets alike.
+    def portrait(sheet, col, row, r=177):
+        im = load(sheet)
+        k, x, y = im.width / 1600, (238, 615, 987, 1362)[col], (260, 645)[row]
+        return im.crop(tuple(int(v * k) for v in (x - r, y - r, x + r, y + r)))
+    women = [("people", 0, 0), ("people", 2, 0), ("people", 0, 1), ("people", 2, 1)] + [("people2", c, 0) for c in range(4)]
+    men = [("people", 1, 0), ("people", 3, 0), ("people", 1, 1), ("people", 3, 1)] + [("people2", c, 1) for c in range(4)]
+    round_sheet([portrait(*p) for p in women + men], "people.webp", 132, 4)
     crew, phone = load("crewmedal"), load("phone")
     c, f = crew.width / 1024, phone.width / 900
     round_sheet([crew.crop(tuple(int(v * c) for v in (100, 100, 924, 924))), phone.crop(tuple(int(v * f) for v in (304, 299, 596, 591)))], "roles.webp", 200, 2)

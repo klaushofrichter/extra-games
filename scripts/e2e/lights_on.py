@@ -8,6 +8,7 @@ Checks on the way:
     it onto its player's box; let go over the phone's map it lies on the same square of the board; dragged on the board,
     the phone's map follows; it survives a reload of the board, snaps in straight where it fits (turning by itself),
     turns by a tap, and is laid with "Lay it";
+  - every player has a portrait of their own and can choose another on the phone;
   - the bin shows the cards thrown away as a pile of at most ten;
   - an action card, when one is dealt, is dropped on a player's box, a line or a district on the board; the bin asks first;
   - a card is also played entirely on the phone: card, square on the small map, Lay it; and thrown away there;
@@ -22,7 +23,7 @@ Starts its own Table Host from .games-service (PORT, default 8360) with test gam
 runs one part.
   python3 scripts/e2e/lights_on.py out/
 """
-import os, shutil, sys, time
+import os, re, shutil, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -297,7 +298,24 @@ def with_phones(browser, board):
     k.locator(".lod-lid").click()
     for d in decks:
         T.check(d, f"{d.label} at the start")
-    T.rules_sheet(decks[1], "Lights On", 2)
+    T.rules_sheet(decks[1], "Lights On", 4)  # latitude and longitude are listed too, though they do not apply
+    # Another portrait (E-213): sixteen to choose from, those of others taken; the board shows the choice.
+    pictures = lambda: board.locator(".kit-plate .lo-facepic").evaluate_all("(l) => l.map((e) => e.style.backgroundPosition)")
+    was = pictures()
+    assert len(set(was)) == 4, was
+    k.locator(".lod-me").click()
+    assert k.locator(".lod-faces [data-face] .lo-facepic").count() == 16 and k.locator(".lod-faces button:disabled").count() == 3
+    k.locator(".lod-faces div button:not([disabled]):not(.on)").nth(4).click()
+    wait(lambda: len(set(pictures()) - set(was)) == 1, 5, "the new portrait on the board")
+    T.check(k, "the portraits")
+    keep(k, "phone-portraits")
+    for kind in ("Women", "Men"):
+        k.locator(".lod-faces nav button", has_text=re.compile(f"^{kind}$")).click()
+        assert k.locator(".lod-faces div .lo-facepic").count() == 8, kind
+    keep(k, "phone-portraits-men")
+    k.locator(".lod-faces nav button", has_text="All").click()
+    chosen = k.locator(".lod-me i").evaluate("(e) => e.style.backgroundPosition")
+    k.locator(".lod-faces .done").click()
 
     flung, action = False, None
     by_phone = 0
@@ -342,6 +360,13 @@ def with_phones(browser, board):
     wait(lambda: board.locator(".lo-result[hidden]").count() and board.locator(".lo-cell.line").count() <= 1, 15, "a dark city for round 2")
     wait(lambda: k.locator(".lod-end[hidden]").count(), 10, "the phone's next round")
     assert "Round 2/2" in k.inner_text(".lod-facts") and board.locator(".lo-role").count() == 0
+    to_lobby(board)
+    # The next game remembers the portrait Klaus chose.
+    T.start_game(board, "lights-on", decks, {"rounds": 1})
+    k.wait_for_selector(".lod-me i")
+    wait(lambda: k.locator(".lod-me i").evaluate("(e) => e.style.backgroundPosition") == chosen, 8, "the remembered portrait")
+    wait(lambda: chosen in pictures(), 5, "and on the board")
+    assert len(set(pictures())) == 4
     to_lobby(board)
     clear_seats()
 

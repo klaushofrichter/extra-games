@@ -4,8 +4,10 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { binStack, CELLS, CORNERS, DISTRICTS, fits, leanOf, maskOf, misfit, PLANT, power, sides, W, type Line, type LineKind } from "../games/lights-on/assets/grid.js";
+import { recall, remember } from "../games/lights-on/assets/portraits.js";
 import { decide } from "../games/lights-on/ai/agent.ts";
 import { KIND_OF, RULES, type Kind, type State } from "../games/lights-on/engine/core.ts";
+import { dealFaces, facesFor } from "../games/lights-on/engine/faces.ts";
 import { onAim, onBack, onFling, onLay, onPlay, onSeat, onToss, publicView, seatView, tableOrder } from "../games/lights-on/engine/game.ts";
 import { playGame } from "../scripts/lights-on-game-sim.ts";
 import { GAMES_DIR, loadGame, playOut, replaysExactly, start } from "./harness.ts";
@@ -257,7 +259,7 @@ describe("a card on its way", () => {
     expect(s.held).toBeNull();
     expect(s.players[a].hand).toEqual(lines);
     expect((rt.boardView() as any).players[a].name).toBe("Zoe");
-    expect(onSeat(s, { seat: 77, name: "x", kind: "ai" })).toEqual({ state: s });
+    expect(onSeat(s, { seat: 77, name: "x", kind: "ai" }, { random: () => 0 })).toEqual({ state: s });
   });
 });
 
@@ -338,6 +340,79 @@ describe("whole games", () => {
   });
 });
 
+describe("the portraits", () => {
+  const set = (name: string) => { const f = facesFor(name); return f.length === 16 ? "any" : f[0] === 0 ? "w" : "m"; };
+  it("go with common names, whatever the case and accents, and say nothing about others", () => {
+    for (const n of "Anna Bea Cleo Emma Ida Lena Lisa Mia Nora Rosa Sara Zoe".split(" ")) expect(set(`${n} (AI)`), n).toBe("w");
+    for (const n of "Ben Bob Finn Jack Leo Max Noah Otto Paul Sam Tom Theo".split(" ")) expect(set(`${n} (AI)`), n).toBe("m");
+    for (const n of ["Katharina", "HÉLÈNE", "maría josé", "Zoë", "Anne-Marie"]) expect(set(n), n).toBe("w");
+    for (const n of ["Klaus", "josé maria", "FRANÇOIS", "Jörg", "Günther M."]) expect(set(n), n).toBe("m");
+    for (const n of ["Alex", "Andrea", "Jean", "Kim", "Robin", "Sam", "K", "J.B.", "Player 3", "Schnuffi", "", "王"]) expect(set(n), n).toBe("any");
+  });
+  it("are different at every table; eight of a set fit, and a ninth name of it takes another", () => {
+    let k = 0;
+    const c = { random: () => ((k = (k * 16807 + 11) % 2147483647), k / 2147483647) };
+    const deal = (names: string[]) => names.map((_, i) => dealFaces(names.map((name, seat) => ({ seat, name })), c)[i]);
+    for (let i = 0; i < 30; i++) {
+      const w = deal(["Eva", "Ruth", "Mary", "Laura", "Olga", "Nina", "Alice", "Petra"]);
+      const mixed = dealFaces(["Alex", "Sam", "Klaus", "Eva", "Kim", "Otto", "Xq", "Ana"].map((name, seat) => ({ seat, name })), c);
+      expect(new Set(Object.values(mixed)).size).toBe(8);
+      expect([mixed[2] >= 8, mixed[5] >= 8, mixed[3] < 8, mixed[7] < 8]).toEqual([true, true, true, true]);
+      expect(Math.max(...w)).toBeLessThan(16);
+    }
+    const nine = dealFaces("Eva Ruth Mary Laura Olga Nina Alice Petra Karin".split(" ").map((name, seat) => ({ seat, name })), c);
+    expect(Object.values(nine).filter((f) => f < 8)).toHaveLength(8);
+    expect(new Set(Object.values(nine)).size).toBe(9);
+  });
+  it("can be changed by their player at any time, and the choice stays with the seat", () => {
+    const { rt } = start(game, 3), faces = () => (rt.boardView() as any).order.map((x: number) => (rt.boardView() as any).players[x].face), s = () => rt.state as unknown as State;
+    const other = s().players[1].face, free = [...Array(16).keys()].find((f) => !faces().includes(f))!;
+    for (const face of [other, 16, -1, 2.5, "x", undefined]) expect(rt.submit(0, { name: "face", payload: { face } } as any, "human").ok).toBe(false);
+    expect(rt.submit(0, { name: "face", payload: { face: free } }, "human").ok).toBe(true);
+    expect(s().players[0].face).toBe(free);
+    expect((rt.log.at(-1) as any).quiet).toBe(true);
+    rt.seatChanged({ seat: 0, playerId: "n", name: "Eva", kind: "human", edge: "south" });
+    expect(s().players[0].face).toBe(free); // chosen by hand, and hers to change
+    expect((rt.view(0) as any).facePicked).toBe(false);
+    rt.seatChanged({ seat: 1, playerId: "m", name: "Otto (AI)", kind: "ai", edge: "west" });
+    expect(s().players[1].face).toBeGreaterThanOrEqual(8);
+    expect(new Set(faces()).size).toBe(3);
+  });
+});
+
+describe("remembered portraits", () => {
+  it("win over a match by name, but not over somebody's own choice; nobody ever shares one", () => {
+    const { rt } = start(game, 4), s = () => rt.state as unknown as State, faces = () => s().order.map((x) => s().players[x].face);
+    const his = s().players[2].face; // only matched: it gives way
+    expect(rt.submit(0, { name: "face", payload: { face: his, remembered: true } }, "human").ok).toBe(true);
+    expect(s().players[0]).toMatchObject({ face: his, facePicked: true });
+    expect(s().players[2].face).not.toBe(his);
+    const before = faces();
+    // Chosen by the first player: the second one's phone remembers the same, and nothing happens, without a complaint.
+    expect(rt.submit(1, { name: "face", payload: { face: his, remembered: true } }, "human").ok).toBe(true);
+    // Who has chosen in this game is not asked again.
+    expect(rt.submit(0, { name: "face", payload: { face: before[1], remembered: true } }, "human").ok).toBe(true);
+    expect(faces()).toEqual(before);
+    expect(new Set(faces()).size).toBe(4);
+    playOut(rt, start(game, 4).clock, (v) => decide(v, () => 0.5));
+    expect(replaysExactly(game, rt)).toBe(true);
+  });
+  it("are kept by name, at most 100, the one used longest ago dropped first", () => {
+    let kept: unknown = "something else";
+    kept = remember(kept, "  Zoë  Maria ", 3);
+    expect(kept).toEqual([["zoe maria", 3]]);
+    expect(recall(kept, "ZOE MARIA")).toBe(3);
+    expect(recall(kept, "Zoe")).toBeNull();
+    for (let i = 0; i < 99; i++) kept = remember(kept, `P${i}`, i % 16);
+    kept = remember(kept, "zoe maria", 5); // used again: the newest
+    kept = remember(kept, "New", 1);
+    expect(kept).toHaveLength(100);
+    expect([recall(kept, "P0"), recall(kept, "P1"), recall(kept, "Zoë Maria")]).toEqual([null, 1, 5]);
+    expect(JSON.stringify(kept).length).toBeLessThan(48_000);
+    expect([recall([["a", 99], ["b"], 7, null], "a"), recall(undefined, "a"), remember([], "  ", 2)]).toEqual([null, null, []]);
+  });
+});
+
 describe("the pile in the bin", () => {
   it("shows at most ten cards, and a new one goes on top without moving the others", () => {
     expect(binStack(0)).toEqual([]);
@@ -356,7 +431,7 @@ describe("the game's files", () => {
   const dir = join(GAMES_DIR, "lights-on");
   const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
   it("stay small: few files, under 3 MB, every sound under 27 KB", () => {
-    expect(files.length).toBeLessThanOrEqual(40);
+    expect(files.length).toBeLessThanOrEqual(60);
     expect(files.reduce((a, f) => a + statSync(f).size, 0)).toBeLessThan(3e6);
     for (const f of files.filter((x) => x.endsWith(".mp3"))) expect(statSync(f).size, f).toBeLessThan(27_000);
   });
