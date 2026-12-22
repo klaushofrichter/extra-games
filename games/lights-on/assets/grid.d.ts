@@ -16,3 +16,5 @@ export function maskOf(lines: (Line | null)[]): number[];
 export function power(mask: number[]): Power;
 export function misfit(mask: number[], live: Uint8Array, cell: number, sides: number): string | null;
 export function fits(mask: number[], live: Uint8Array, kind: LineKind): number[][];
+export function leanOf(card: number): number;
+export function binStack(thrown: number): [x: number, y: number, angle: number][];

@@ -90,6 +90,11 @@ each end), strips of 156 px at the left (round, cards left, lights, last moves) 
 Line cards look the same from every side, so nobody sits on the wrong side of the table. Remote players and phones
 without reach to the board can lay their card on the phone's own small map.
 
+**A card on its way** (E-211): it is flung, or put on a square of the phone's small map, and flies there on the board. It leans
+until it lies where it may be played; then it is straight and framed in green, and still needs *Lay it*, on either screen.
+Dragging it moves it on the phone's map too. Back to one's own box, or *Take back*, returns it to the hand. Terminals show
+where cables meet the plant and the districts; used and thrown cards make a pile in the bin.
+
 ## The look
 
 Three directions were tried:
@@ -111,7 +116,8 @@ Title picture, the phone, the cards and the townspeople in style A:
 | --- | --- | --- |
 | ![Phone](lights-on/phone.webp) | ![Cards](lights-on/cards.webp) | ![People](lights-on/people.webp) |
 
-The townspeople are public and say nothing about the role: everyone could be a stargazer.
+The townspeople are public and say nothing about the role: everyone could be a stargazer. There are sixteen, eight women and
+eight men; a player starts with one that goes with their name, where that is a common one, and can choose another (E-213).
 
 **Making the tiles.** Each street exists twice, dark and lit, as the same picture (`scripts/lights-on-art.py` makes both from
 one painting, seen from straight above so that it can be turned). The board shows the dark one and fades the lit one in. The cable is drawn by the game on top, so that it is always sharp and meets the next card exactly. The

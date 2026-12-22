@@ -4782,3 +4782,37 @@ Records are history: an older record is not edited when a newer one changes it. 
   - **One setting,** Rounds (1 to 3). No time per turn yet. The hum is a display choice, off at first.
   - **The board faces all four edges** (`"facing": "any"`): the map stays, words, districts and strips turn.
   Art and sounds with Higgsfield; originals in `art/lights-on/`.
+- **E-211 · 2026-12-22 · Klaus** — **Lights On, second round: terminals, the pile in the bin, and one card on two screens.**
+  Klaus: "the power plant should have the four connectors visible"; "The places to connect to (e.g. Market) also need to show
+  where to connect"; "Dragging a card back to the players box means 'take back', except when it is an action card on the
+  player who's turn it is (such as replace fuse on yourself)"; a flung card that is not connected "should be shown in a
+  slight angle"; "The 'Trash' should show the stack of cards that are discarded … not … more than 10"; highlights "less bright
+  and more subtile"; an unconfirmed card in green; "on the phone, when I drag a card on the board, it should land where I
+  dragged it to … the card position should be reflected on the phone when it's moving on the board"; an action card flies
+  from box to box "in an arc". And the *Winner* badge no longer touches the map.
+  *How (Claude):* the card on its way (`held`, E-210) now always has a place, a square or a player's box, and both screens may
+  move it: `fling` takes a place, `aim` moves it, the board sends every square a dragged card passes (one message at a time)
+  and the phone's map glides after it. A card is straight only where it may be played (the same test on both screens as in the
+  rules). These quiet intents are no moves and share log records; the platform still logs them, at most about one a second.
+  - The badge stands beside the plate instead of on its inner edge (the platform's convention, D-235), because the map begins
+    there.
+  - A card whose player's phone at the table is away goes back to the hand after 30 seconds untouched; a remote player's stays
+    until the phone is back or the player is exchanged, as the table's board may not act for remote players.
+  - The pile is face down and drawn from the number of cards thrown away alone, so it looks the same after a reload and shows
+    no kinds. Used action cards and cut lines go there too.
+- **E-213 · 2026-12-22 · Klaus** — **Lights On: sixteen portraits, matched to the players' names, and changeable.**
+  Klaus: "when assigning player images to players, try to match male images to male player and vice versa. You can create
+  additional player images in Higgsfield to have 8 of each gender." Eight women and eight men in `people.webp`.
+  *How (Claude):* `engine/faces.ts` compares the first word of the name, without case and accents, with a list of common first
+  names, and the platform's AI names with a list of their own. A name used for both, an unknown one or a nickname gets any
+  free portrait. No lookup, and nothing about a guess is kept or shown. A guess can be wrong, so every player can take another
+  portrait on the phone (a tap on their own), at any time during the game; the choice stays with the seat to the end. It is a
+  quiet intent (`face`), no move; the platform still logs it. Before the start it can't be offered: a game has no page on the phone
+  in the lobby. Nobody shares a portrait; a ninth name of one kind would take one of the other.
+  Klaus, later the same day: "Portrait selection might have a M/F filter if that's easy to do. The game can remember
+  associations of names to portraits, with a limit, like 100. It can still be edited by the player and remembered." The picker
+  has *All*, *Women*, *Men*. The table's board keeps the portraits people chose by hand in the game's data on the table
+  (`storage`, games-service D-302): name and portrait, at most 100, the one used longest ago dropped first, never AI players'.
+  At the next game the player's phone reads its own and asks for it (`face` with `remembered`), so the rules stay
+  deterministic and a replay has it. It takes the place of a portrait that was only matched, never of one somebody chose.
+  *Forget portraits* in the board's settings, and the table's *Game data*, delete them; nothing is sent anywhere.

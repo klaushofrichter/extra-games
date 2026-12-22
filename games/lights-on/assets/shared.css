@@ -3,7 +3,7 @@
 .lo-pic.lit { opacity: 0; transition: opacity .7s ease-out; transition-delay: var(--d, 0ms); }
 .live > .lo-pic.lit, .live > * > .lo-pic.lit { opacity: 1; }
 .lo-act { position: absolute; inset: 0; background: url("actions.webp") 0 0 / 400% 100%; }
-.lo-facepic { display: inline-block; background: url("people.webp") 0 0 / 400% 200%; border-radius: 50%; }
+.lo-facepic { display: inline-block; background: url("people.webp") 0 0 / 400% 400%; border-radius: 50%; }
 .lo-role { display: inline-block; background: url("roles.webp") 0 0 / 200% 100%; border-radius: 50%; }
 
 .lo-under { fill: none; stroke: #0a1014; stroke-width: 13; stroke-opacity: .55; }
@@ -19,6 +19,9 @@
 .lo-glow { fill: none; stroke: #ffc53d; stroke-width: 9; }
 .lo-core { fill: none; stroke: #fff6cf; stroke-width: 3.6; }
 .lo-hotjoint { fill: #ffe08a; stroke: #ffb52e; stroke-width: 3; }
+
+.lo-socket { fill: #d8d2c0; stroke: #2a2118; stroke-width: 3; }
+.live > .lo-terminal > .lo-hot, .live > g > .lo-terminal > .lo-hot { opacity: 1; }
 
 /* A card, 120 px at --s 1. */
 .lo-card { position: relative; width: calc(120px * var(--s, 1)); height: calc(120px * var(--s, 1)); border-radius: calc(11px * var(--s, 1)); overflow: hidden; background: #14262e;

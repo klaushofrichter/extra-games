@@ -26,6 +26,8 @@ A storm has blacked out the city. Lay power lines from the plant to the district
 
 Tap the lid of your toolbox to cover your secret, and tap again to see it.
 
+The portrait beside *Your turn* is yours on the board. It says nothing about your role. Tap it to choose another one. The table remembers your choice under your name for the next game; *Forget portraits* in the board's settings deletes all of them.
+
 ## The city
 
 The power plant stands in the middle. Market and Theatre, near the plant, are worth 1 light each. Harbour, Old Town, Museum and Station, in the corners, are worth 3 lights each.
@@ -54,9 +56,11 @@ Face down. Nobody learns which card it was, unless you had already put it on the
 
 ## Moving cards
 
-**On the board:** fling a card up and off your phone. It lies loose on the board. Drag it to a square; bright squares fit. Tap it to turn it. Then tap **Lay it**. Action cards go onto a player's box, a line or a corner district. Drop a card on the bin to throw it away. **Take back** returns it to your hand; nothing counts until you confirm.
+**On the board:** fling a card up and off your phone. It lies at an angle on the board: it isn't connected yet. Drag it to a framed square and it snaps in, straight and green. Tap it to turn it. Then tap **Lay it**. Action cards go onto a player's box, a line or a corner district. Drop a card on the bin to throw it away.
 
-**On your phone:** tap a card, then a bright square on the small map. Tap again to turn it, then **Lay it**.
+**On your phone:** drag a card onto a square of the small map, or tap the card and then the square. It flies to the same square on the board. Tap it again to turn it, then **Lay it**, here or on the board. For a fuse card, choose the player in the list or drag the card onto them. The small map shows your card wherever it is moved on the board.
+
+**Take back** returns the card to your hand; so does dragging it onto your own box. Nothing counts until you confirm.
 
 > The cards look the same from every side of the table, and the arrows in the board's corners turn the words.
 

@@ -84,3 +84,14 @@ export function fits(mask, live, kind) {
   }
   return out;
 }
+
+/** How a loose card leans on the board, in degrees: always the same for the same card, never straight. */
+export const leanOf = (card) => (card % 2 ? 1 : -1) * (9 + (card % 4) * 1.5);
+/** The bin's topmost cards, at most 10, as [offset x, offset y, angle]: the nth card thrown away always lies the same way. */
+export function binStack(thrown) {
+  const from = Math.max(0, thrown - 10);
+  return Array.from({ length: thrown - from }, (_, i) => {
+    const n = from + i, h = (Math.imul(n + 1, 2654435761) >>> 0) / 2 ** 32, k = (Math.imul(n + 7, 1597334677) >>> 0) / 2 ** 32;
+    return [(h - 0.5) * 12, (k - 0.5) * 12 - i * 1.5, (h + k - 1) * 26];
+  });
+}
