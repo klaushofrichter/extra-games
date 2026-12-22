@@ -27,6 +27,8 @@ export function mount(root, ctx) {
   const nameOf = (seat) => view?.players[seat]?.name ?? "?";
   const cardOf = (id) => view?.hand.find((c) => c.id === id);
   const held = () => (view?.held?.seat === view?.me ? view.held : null);
+  /** The card on the board, or else the one picked in the hand. */
+  const chosen = () => { const h = held(); return h ? cardOf(h.card) : pick ? cardOf(pick.id) : null; };
 
   async function send(name, payload) {
     if (sending) return false;
@@ -153,7 +155,7 @@ export function mount(root, ctx) {
     // Seen from the board's short side the map stands upright; on a phone too short for that it lies as on the board.
     if (t % 2 && size(H, W) < 22 && size(W, H) > size(H, W)) t = 0;
     const side = t % 2 === 1, cols = side ? H : W, rows = side ? W : H, s = Math.max(12, size(cols, rows));
-    const h = held(), c = h ? cardOf(h.card) : pick ? cardOf(pick.id) : null, on = h ?? pick, pw = power(maskOf(v.grid)), off = !!c && isLine(c.kind) && v.blown;
+    const h = held(), c = chosen(), on = h ?? pick, pw = power(maskOf(v.grid)), off = !!c && isLine(c.kind) && v.blown;
     const now = off ? [] : c ? (c.fits ? c.fits[on.rot] : c.cells) : [], some = c?.fits && !off ? new Set(c.fits.flat()) : new Set();
     const up = `transform:rotate(${-t * 90}deg)`;
     let html = "";
@@ -183,7 +185,7 @@ export function mount(root, ctx) {
     el.style.transform = `translate(${(on.cell % W) * 120}px, ${Math.floor(on.cell / W) * 120}px) rotate(${(line ? 0 : -t * 90) + (ok ? 0 : leanOf(c.id))}deg)`;
   }
   function drawPeople() {
-    const h = held(), c = h ? cardOf(h.card) : pick ? cardOf(pick.id) : null, to = h ? h.to : pick?.to, on = c && (c.kind === "blow" || c.kind === "fix");
+    const h = held(), c = chosen(), to = h ? h.to : pick?.to, on = c && (c.kind === "blow" || c.kind === "fix");
     $(".lod-people").hidden = !on;
     $(".lod-map").hidden = !!on;
     if (!on) return;
@@ -257,7 +259,7 @@ export function mount(root, ctx) {
     const g = r.result.gains[view.me], star = view.role === "stars", mine = star !== r.result.crew;
     el.className = `lod-end ${r.result.crew ? "crew" : "night"}`;
     el.innerHTML = `<i class="lod-big lo-role" style="${rolePos(view.role)}"></i><h2>${r.result.crew ? "Lights on!" : "Dawn, and a dark city"}</h2>
-      <p>You were ${star ? "a stargazer" : "crew"}: ${mine ? "you win the round, 3 points" : "no points for the city"}.<br>${star ? "Dark" : "Lit"} ${esc(placeName(view.fav))}: ${g.fav ? "as you wished, 2 points" : "not this time"}.</p>
+      <p>You were ${star ? "a stargazer" : "crew"}: ${mine ? "you win the round, ${g.win} points" : "no points for the city"}.<br>${star ? "Dark" : "Lit"} ${esc(placeName(view.fav))}: ${g.fav ? "as you wished, ${g.fav} points" : "not this time"}.</p>
       <ul>${view.order.map((s) => `<li><i class="lo-facepic" style="${facePos(view.players[s].face)}"></i><b>${esc(nameOf(s))}</b><i class="lo-role" style="${rolePos(r.roles[s])}"></i><span>${r.roles[s] === "stars" ? "Stargazer" : "Crew"}</span><em>${view.players[s].points}</em></li>`).join("")}</ul>
       ${view.phase === "roundEnd" ? `<small class="lod-next"></small>` : ""}`;
     tellNext();
@@ -324,7 +326,7 @@ export function mount(root, ctx) {
   });
   /** Put the chosen card, or the one on the board, on a square of the map or on a player. On one's turn it goes there on the board. */
   function put(at) {
-    const h = held(), c = h ? cardOf(h.card) : pick ? cardOf(pick.id) : null;
+    const h = held(), c = chosen();
     if (!c || (isLine(c.kind) && view.blown)) return;
     const on = h ?? pick, to = place(c, on.rot, at);
     // A second tap on the card's own square turns it.

@@ -9,12 +9,14 @@ import {
   type HkSettings, type HkState, type Length,
 } from "./engine/hk.ts";
 import { HINT_MS, HINT_TIMER, LAYOUTS, newDeal, onDeal, onGiveUp, onHint, onHintTimer, onPeek, onPeekMode, onRemove, onReset, onStatus, onUndo, publicSolo, type SoloState } from "./engine/solo.ts";
-import { kindName, RANDOM_BACKGROUNDS } from "./engine/tiles.ts";
+import { kindName, kindOf, RANDOM_BACKGROUNDS } from "./engine/tiles.ts";
+import { CHOICE_NAMES } from "./assets/music-choice.js";
 import { MUSIC_TIMER, onMusic, onMusicTimer } from "./engine/music.ts";
 
 export type State = HkState | SoloState;
 
-const MUSIC_NAMES: Record<string, string> = { forest: "Forest", water: "Water", guzheng: "Zither", bells: "Bells", random: "Random" };
+const musicText = (m: Record<string, unknown>) =>
+  Number(m.volume) > 0 ? `Sets the music to ${CHOICE_NAMES[String(m.style)] ?? String(m.style)} at ${Number(m.volume)} of 5` : "Turns the music off";
 
 /** The background for a table whose choice is Random (E-182): drawn once, from the game's own random numbers. */
 const drawBackground = (ctx: GameContext) => RANDOM_BACKGROUNDS[ctx.randomInt(0, RANDOM_BACKGROUNDS.length - 1)]!;
@@ -296,7 +298,7 @@ export default defineGame<State>({
     }
     if (step.kind !== "intent" || !step.intent) return null;
     const p = (step.intent.payload ?? {}) as Record<string, unknown>;
-    const tile = (id: unknown) => kindName(Number(id) < 136 ? Number(id) >> 2 : 34 + Number(id) - 136);
+    const tile = (id: unknown) => kindName(kindOf(Number(id)));
     switch (step.intent.name) {
       case "draw":
         return say("Draws a tile");
@@ -312,7 +314,7 @@ export default defineGame<State>({
         return say("Declines the discard");
       case "rule": {
         const m = p.music as Record<string, unknown> | undefined;
-        if (m && typeof m === "object") return say(Number(m.volume) > 0 ? `Sets the music to ${MUSIC_NAMES[String(m.style)] ?? String(m.style)} at ${Number(m.volume)} of 5` : "Turns the music off");
+        if (m && typeof m === "object") return say(musicText(m));
         return say(`Sets the time to claim a discard to ${Number(p.claimSeconds)} seconds`);
       }
       case "arrange":
@@ -332,7 +334,7 @@ export default defineGame<State>({
       case "deal":
         return say(`Starts deal #${p.n}`);
       case "music":
-        return say(Number(p.volume) > 0 ? `Sets the music to ${MUSIC_NAMES[String(p.style)] ?? String(p.style)} at ${Number(p.volume)} of 5` : "Turns the music off");
+        return say(musicText(p));
       case "status":
         return say(p.on === false ? "Hides the status on the board" : p.on === true ? "Shows the status on the board" : "Shows or hides the status on the board");
       case "peekMode":

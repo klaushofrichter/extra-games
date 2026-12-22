@@ -13,7 +13,7 @@ import { esc, remainingMs, seatPlates } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { kindName, kindOf, tileSvg, WIND_CHARS, WIND_NAMES } from "/games/mahjong/assets/tiles.js";
 import { cue } from "/games/mahjong/assets/sounds.js";
-import { dealElapsed, dealSchedule, dealSig, PACE, reducedMotion, shortened, shownAt } from "/games/mahjong/assets/deal-hk.js";
+import { PACE, dealClock, dealElapsed, dealSig, shownAt } from "/games/mahjong/assets/deal-hk.js";
 import {
   bonusAt, boxAt, C, discardAt, matAt, DT, geo, hiddenAt, inShare, meldsAt, nextMeldAt, platePositions, ST, toBoard, toLocal, WALL_HALF, WALL_Y,
 } from "/games/mahjong/assets/layout-hk.js";
@@ -294,7 +294,7 @@ export function hkBoard(box, ctx) {
     const what = stack ? "draw" : "claim";
     const seats = what === "draw" ? [view.turn] : control().filter((s) => s !== view.window.from && view.order.includes(s));
     const pt = boardPoint(e);
-    pull = { what, seats, pid: e.pointerId, from: pt, at: pt, src: stack || disc, v: view.v, tile: disc ? Number(disc.dataset.tile) : null };
+    pull = { what, seats, hot: null, pid: e.pointerId, from: pt, at: pt, src: stack || disc, v: view.v, tile: disc ? Number(disc.dataset.tile) : null };
     try {
       box.setPointerCapture(e.pointerId);
     } catch {}
@@ -313,9 +313,8 @@ export function hkBoard(box, ctx) {
     const pt = boardPoint(e);
     pull.at = pt;
     moveDrag(pt);
-    const hot = seatAt(pt);
-    pull.hot = pull.seats.includes(hot) ? hot : null;
-    showBoxes(pull.seats, pull.hot);
+    const at = seatAt(pt), hot = pull.seats.includes(at) ? at : null;
+    if (hot !== pull.hot) showBoxes(pull.seats, (pull.hot = hot));
   });
   async function letGo(e) {
     if (!pull || e.pointerId !== pull.pid) return;
@@ -353,10 +352,12 @@ export function hkBoard(box, ctx) {
     const a = hiddenAt(edge, i), b = hiddenAt(edge, i + n - 1);
     return { ...toBoard(rotOf(seat), (a.x + b.x + b.w) / 2, a.y + a.h / 2), angle: rotOf(seat), scale: 1 };
   }
+  /** The middle of a box on the seat's side, facing the seat, for a tile w wide there. */
+  const poseOf = (seat, b, w) => ({ ...toBoard(rotOf(seat), b.x + b.w / 2, b.y + b.h / 2), angle: rotOf(seat), scale: w / FLY.w });
   function bonusPose(seat, i) {
     const edge = info?.seatPositions?.[seat]?.edge;
     const b = bonusAt(edge, i);
-    return { ...toBoard(rotOf(seat), b.x + b.w / 2, b.y + b.h / 2), angle: rotOf(seat), scale: geo(edge).BT.w / FLY.w };
+    return poseOf(seat, b, geo(edge).BT.w);
   }
   /** Stacks i … j of the wall, their middle (a block of four is two stacks side by side). */
   function stacksPose(i, j) {
@@ -372,10 +373,7 @@ export function hkBoard(box, ctx) {
    * then from the view again. Reduced motion: the whole deal in a second, nothing flying.
    */
   function startDeal(v, elapsed) {
-    const bonus = Object.fromEntries(v.order.map((s) => [s, v.players[s]?.bonus?.length ?? 0]));
-    const short = reducedMotion();
-    const sched = short ? shortened(dealSchedule({ order: v.order, dealer: v.dealer, bonus })) : dealSchedule({ order: v.order, dealer: v.dealer, bonus });
-    const t0 = performance.now() - (short ? 0 : elapsed);
+    const { sched, short, t0 } = dealClock(v, elapsed);
     let done;
     const finished = new Promise((r) => (done = r));
     dealing = { sched, t0, sig: dealSig(v), timers: [], done, short, rolling: null, shown: shownAt(sched, performance.now() - t0) };
@@ -439,12 +437,12 @@ export function hkBoard(box, ctx) {
   /** A discard's place on the board, facing its seat. */
   function discardPose(seat, i, n) {
     const b = discardAt(info?.seatPositions?.[seat]?.edge, i, n);
-    return { ...toBoard(rotOf(seat), b.x + b.w / 2, b.y + b.h / 2), angle: rotOf(seat), scale: DT.w / FLY.w };
+    return poseOf(seat, b, DT.w);
   }
   function meldPose(seat) {
     const edge = info?.seatPositions?.[seat]?.edge;
     const b = nextMeldAt(edge, view?.players?.[seat]?.melds ?? []);
-    return { ...toBoard(rotOf(seat), b.x + b.w / 2, b.y + b.h / 2), angle: rotOf(seat), scale: geo(edge).MT.w / FLY.w };
+    return poseOf(seat, b, geo(edge).MT.w);
   }
 
   function animate(events, before) {

@@ -6,7 +6,6 @@ import { CELLS, CORNERS, DISTRICTS, district, isLine, maskOf, NEXT, power, sides
 import type { SeatView } from "../engine/game.ts";
 import type { Kind } from "../engine/core.ts";
 
-export const LEVEL_NAMES = ["easy", "normal"] as const;
 export interface AiOptions { level?: string }
 export interface Intent { name: string; payload: Record<string, unknown> }
 

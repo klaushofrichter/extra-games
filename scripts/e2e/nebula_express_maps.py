@@ -55,15 +55,6 @@ def clear_spot(svg, busy=False):
         return best; }""", busy)
 
 
-def to_lobby(board):
-    if T.a("GET", "/state")["phase"] in ("active", "paused"):
-        T.a("POST", "/game/end")
-        wait(lambda: T.a("GET", "/state")["phase"] not in ("active", "paused"), 10, "the game to end")
-    if T.a("GET", "/state")["phase"] != "idle":
-        T.a("POST", "/game/close")
-    board.wait_for_selector("button.tile", timeout=20000)
-
-
 def seat(n):
     """n seats at the table: the layout for n, the phone, n - 1 AI players."""
     layout = 2 if n <= 2 else 4 if n <= 4 else 6 if n <= 6 else 8
@@ -139,20 +130,20 @@ def main():
             board.evaluate("() => localStorage.setItem('nebula-express.ai-think-scale', '0.05')")  # (E-147: fast AI players)
             d = T.phone(browser, "Klaus", 320, 568)
             picker(board)
-            to_lobby(board)
+            T.to_lobby(board)
             # Suited to the players at 2: one of the two small maps.
             seat(2)
             start(board, d, {"length": "short"})
             n = board.locator(".ne-star").count()
             assert n in (MAPS["pocket"], MAPS["twin"]), f"{n} stars for Suited to the players at 2"
             print("Suited to the players at 2:", "Twin Moons" if n == MAPS["twin"] else "Pocket Cluster", flush=True)
-            to_lobby(board)
+            T.to_lobby(board)
             # At 3 (E-180): the Trefoil Galaxy.
             seat(3)
             start(board, d, {"length": "short"})
             wait(lambda: board.locator(".ne-star").count() == MAPS["trefoil"], 10, "the Trefoil Galaxy for Suited to the players at 3")
             print("Suited to the players at 3: Trefoil Galaxy", flush=True)
-            to_lobby(board)
+            T.to_lobby(board)
             for mid, n in RUNS:
                 seat(n)
                 start(board, d, {"length": "short", "map": mid})
@@ -191,7 +182,7 @@ def main():
                     zm.dblclick(position=clear_spot(zm))
                     d.wait_for_selector("[data-buildmap] svg.nm:not([data-detail])")
                     d.locator(".ned-back").click()
-                to_lobby(board)
+                T.to_lobby(board)
             browser.close()
     finally:
         proc.terminate()

@@ -1,7 +1,7 @@
 {
   "id": "lights-on",
   "name": "Lights On",
-  "version": "2026.12.22.6",
+  "version": "2026.12.22.7",
   "sdk": "^0.1",
   "description": "A storm has blacked out the city. Lay power lines from the plant to the districts and switch the lights on before dawn, for 2 to 8 players. But some of you are secretly stargazers, who love the dark sky.",
   "players": { "min": 2, "max": 8 },

@@ -23,7 +23,7 @@
 import { shanten, waits as waitsOf } from "../engine/hand.ts";
 import { bonusItems, score, type Meld } from "../engine/faan.ts";
 import type { HkSeatView, Opt } from "../engine/hk.ts";
-import { isDragon, isHonour, KINDS, kindOf, suitOf } from "../engine/tiles.ts";
+import { countsOf, isDragon, isHonour, KINDS, kindOf, suitOf } from "../engine/tiles.ts";
 
 type Intent = { name: string; payload?: Record<string, unknown> };
 
@@ -51,15 +51,6 @@ export const HARD = {
   winsAnyway: 0.5,
   /** A claim must make the hand worth this much more than waiting. */
   claimMargin: 1.02,
-};
-
-const countsOf = (ids: number[]) => {
-  const c = new Array(KINDS).fill(0);
-  for (const id of ids) {
-    const k = kindOf(id);
-    if (k < KINDS) c[k]++;
-  }
-  return c;
 };
 
 interface Table {
@@ -154,15 +145,20 @@ function stakes(v: HkSeatView): { gain: Table["gain"]; loss: Table["loss"] } {
   return { gain, loss };
 }
 
+/** Tiles of each kind not seen from this seat: four less the own hand, every discard row and every meld. */
+export function unseen(v: HkSeatView): number[] {
+  const seen = countsOf(v.me!.hand);
+  for (const p of Object.values(v.players)) {
+    for (const t of p.discards) seen[kindOf(t)]!++;
+    for (const m of p.melds) for (const t of m.tiles) seen[kindOf(t)]!++;
+  }
+  return seen.map((n) => Math.max(0, 4 - n));
+}
+
 export function table(v: HkSeatView): Table {
   const me = v.me!;
-  const seen = countsOf(me.hand);
-  for (const p of Object.values(v.players)) {
-    for (const t of p.discards) seen[kindOf(t)]++;
-    for (const m of p.melds) for (const t of m.tiles) seen[kindOf(t)]++;
-  }
-  const left = seen.map((n) => Math.max(0, 4 - n));
-  const unseen = Math.max(1, left.reduce((a, b) => a + b, 0));
+  const left = unseen(v);
+  const all = Math.max(1, left.reduce((a, b) => a + b, 0));
   const mine = v.players[v.seat]!;
   const honourFaan = new Array(KINDS).fill(0);
   for (let k = 27; k < 34; k++) honourFaan[k] = (isDragon(k) ? 1 : 0) + (k === 27 + me.wind ? 1 : 0) + (k === 27 + v.prevailing ? 1 : 0);
@@ -171,7 +167,7 @@ export function table(v: HkSeatView): Table {
     v,
     seat: v.seat,
     left,
-    unseen,
+    unseen: all,
     bonus,
     bonusFaan: bonusItems(bonus, me.wind).reduce((a, b) => a + b.faan, 0),
     seatWind: me.wind,
@@ -314,7 +310,7 @@ function readyWorth(t: Table, c: number[], melds: Meld[]): number {
 }
 
 /** Unseen tiles that bring a hand of shanten `s` closer (only `allowed` kinds). */
-function improving(t: Table, c: number[], exposed: number, s: number, allowed: (k: number) => boolean, sh: (c: number[]) => number): number {
+export function improving(t: Pick<Table, "left">, c: number[], s: number, allowed: (k: number) => boolean, sh: (c: number[]) => number): number {
   let n = 0;
   for (let k = 0; k < KINDS; k++) {
     if (!t.left[k] || !allowed(k)) continue;
@@ -410,7 +406,7 @@ export function worth(t: Table, c: number[], melds: Meld[]): number {
   // Any shape.
   const open = melds.some((m) => !m.concealed);
   const wall = t.v.wall;
-  const u = improving(t, c, exposed, s, () => true, (d) => shanten(d, exposed));
+  const u = improving(t, c, s, () => true, (d) => shanten(d, exposed));
   let best = chance(s, u, wall, open) * planWorth(t, planFaan(t, c, melds, 0, "any"));
   // One suit: the suit with most tiles, when the sets laid down allow it.
   const per = [0, 0, 0];
@@ -422,7 +418,7 @@ export function worth(t: Table, c: number[], melds: Meld[]): number {
     const d = c.map((n, k) => (k < 27 && suitOf(k) !== suit ? 0 : n));
     const sf = shanten(d, exposed);
     const inSuit = (k: number) => k >= 27 || suitOf(k) === suit;
-    const uf = improving(t, d, exposed, sf, inSuit, (e) => shanten(e, exposed));
+    const uf = improving(t, d, sf, inSuit, (e) => shanten(e, exposed));
     const f = planFaan(t, d, melds, honours ? 3 : 7, "any");
     best = Math.max(best, HARD.flushPace * chance(Math.max(1, sf), uf, wall, open) * planWorth(t, f));
   }
@@ -430,7 +426,7 @@ export function worth(t: Table, c: number[], melds: Meld[]): number {
   if (melds.every((m) => m.type !== "chow")) {
     const sp = pungShanten(c, melds);
     if (sp <= 4) {
-      const up = improving(t, c, exposed, sp, (k) => c[k]! > 0, (e) => pungShanten(e, melds));
+      const up = improving(t, c, sp, (k) => c[k]! > 0, (e) => pungShanten(e, melds));
       const f = planFaan(t, c, melds, 3, "pungs");
       best = Math.max(best, HARD.pungPace * chance(Math.max(1, sp), up, wall, open) * planWorth(t, f));
     }
@@ -439,7 +435,7 @@ export function worth(t: Table, c: number[], melds: Meld[]): number {
   if (melds.every((m) => m.type === "chow")) {
     const sc = chowShanten(c, exposed);
     if (sc <= s + 1) {
-      const uc = improving(t, c, exposed, sc, () => true, (e) => chowShanten(e, exposed));
+      const uc = improving(t, c, sc, () => true, (e) => chowShanten(e, exposed));
       best = Math.max(best, HARD.chowPace * chance(Math.max(1, sc), uc, wall, open) * planWorth(t, planFaan(t, c, melds, 1, "chows")));
     }
   }

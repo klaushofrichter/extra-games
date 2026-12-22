@@ -1,7 +1,7 @@
 // Mahjong solitaire (docs/mahjong-plan.md section 5): pure functions on a plain-JSON state. Layouts of layers, the
 // free-tile rule, matching pairs, deals built backwards so that every deal can be cleared, Hint from a known way
 // through (kept, re-paired or searched again after every move), unlimited Undo, Reset and a new deal by number.
-import { kindOf, matchClass, rng, shuffle } from "./tiles.ts";
+import { kindOf, KINDS, matchClass, rng, shuffle } from "./tiles.ts";
 import { musicView, type Music } from "./music.ts";
 
 /** A tile's place: x and y in half-tile units (a tile is 2 × 2), z its layer. */
@@ -253,20 +253,27 @@ export function solve(layout: string, tiles: readonly number[], start: readonly 
   const rec = (): boolean => {
     if (++nodes > budget) throw new Error("budget");
     let key = "";
-    for (let i = 0; i < g.n; i++) key += on[i] ? "1" : "0";
+    for (let i = 0, bits = 0; i < g.n; i++) {
+      bits = bits * 2 + (on[i] ? 1 : 0);
+      if (i % 16 === 15 || i === g.n - 1) (key += String.fromCharCode(bits)), (bits = 0); // 16 places a character
+    }
     if (dead.has(key)) return false;
-    const remaining = new Map<number, number>(), free = new Map<number, number[]>();
+    const remaining = new Uint8Array(KINDS + 8), free = new Map<number, number[]>();
     let left = 0;
     for (let i = 0; i < g.n; i++) {
       if (!on[i]) continue;
       left++;
-      remaining.set(cls[i]!, (remaining.get(cls[i]!) ?? 0) + 1);
-      if (isFree(g, on, i)) (free.get(cls[i]!) ?? free.set(cls[i]!, []).get(cls[i]!)!).push(i);
+      const c = cls[i]!;
+      remaining[c]!++;
+      if (!isFree(g, on, i)) continue;
+      const same = free.get(c);
+      if (same) same.push(i);
+      else free.set(c, [i]);
     }
     if (left === 0) return true;
     // Safe: every remaining tile of a class is free: take them all, no choice involved.
     for (const [c, list] of free) {
-      if (list.length === remaining.get(c) && list.length % 2 === 0) {
+      if (list.length === remaining[c] && list.length % 2 === 0) {
         for (const i of list) (on[i] = false), path.push(i);
         if (rec()) return true;
         for (const i of list) (on[i] = true), path.pop();

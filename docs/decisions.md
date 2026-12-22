@@ -4887,3 +4887,12 @@ Records are history: an older record is not edited when a newer one changes it. 
     can no longer start after it was switched off or the game was left. An Easy stargazer repairs its own fuse.
   - **Nebula Express:** a passenger taken back or replaced while still flying to the board does not stay there.
   - **Skat:** the steps above the lowest bid start afresh with every bid; they were carried over to the next one.
+- **E-217 · 2026-12-22 · Claude** — **Simplify pass over Lights On, Mahjong and Nebula Express; nothing plays or looks different.**
+  - *One place for what had two or more:* Mahjong's music choice (`assets/music-choice.js`, for the rules, the board and the
+    phone), its deal's clock (`dealClock`) and its AI players' count of unseen tiles; Nebula Express's comet rule (`cometCloses`);
+    Lights On's countdown lengths, now in `assets/grid.js`, and its points, which the screens take from the view.
+  - *Less work:* Nebula Express's AI player keeps what an ownership of the lanes brings for its whole decision, and Mahjong
+    solitaire's solver keeps its positions in a shorter form; both take about half the time. Nebula's map, Lights On's side strips
+    and Mahjong's boxes while a tile is pulled are written again only when they change; a picture that arrives late no longer
+    sends the turning galaxies back to their start.
+  - *Checked:* whole games of AI players of the three games and 115 searches of the solver gave the same moves and states as before.
