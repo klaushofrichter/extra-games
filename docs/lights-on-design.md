@@ -116,7 +116,8 @@ Title picture, the phone, the cards and the townspeople in style A:
 | --- | --- | --- |
 | ![Phone](lights-on/phone.webp) | ![Cards](lights-on/cards.webp) | ![People](lights-on/people.webp) |
 
-The townspeople are public and say nothing about the role: everyone could be a stargazer.
+The townspeople are public and say nothing about the role: everyone could be a stargazer. There are sixteen, eight women and
+eight men; a player starts with one that goes with their name, where that is a common one, and can choose another (E-213).
 
 **Making the tiles.** Each street exists twice, dark and lit, as the same picture (`scripts/lights-on-art.py` makes both from
 one painting, seen from straight above so that it can be turned). The board shows the dark one and fades the lit one in. The cable is drawn by the game on top, so that it is always sharp and meets the next card exactly. The

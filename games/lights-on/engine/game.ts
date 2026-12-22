@@ -3,6 +3,8 @@
 import { CELLS, CORNERS, DISTRICTS, district, fits, isLine, maskOf, misfit, PLANT, power, sides, turnsOf, type Power } from "../assets/grid.js";
 import { KIND_OF, NEXT_MS, RULES, type ActionKind, type Held, type Kind, type Past, type Placed, type Player, type Role, type RoundResult, type State, type Stats } from "./core.ts";
 
+import { dealFaces, faceFor, FACES } from "./faces.ts";
+
 export interface Chance { random(): number }
 export interface Clock { setTimer(id: string, ms: number): void }
 export interface Ev { name: string; data?: Record<string, unknown> }
@@ -27,11 +29,12 @@ function shuffle<T>(items: T[], c: Chance): T[] {
 export function setup(seats: SeatIn[], settings: Record<string, unknown>, c: Chance): State {
   const order = tableOrder(seats);
   const players: Record<string, Player> = {};
-  for (const s of seats) players[s.seat] = { seat: s.seat, name: s.name, ai: s.kind === "ai", role: "crew", fav: 0, hand: [], blown: false, points: 0, known: {}, stats: { ...STATS } };
+  for (const s of seats) players[s.seat] = { seat: s.seat, name: s.name, ai: s.kind === "ai", role: "crew", fav: 0, hand: [], blown: false, points: 0, face: 0, facePicked: false, known: {}, stats: { ...STATS } };
   const s: State = {
     phase: "playing", rounds: Math.max(1, Math.min(3, Number(settings.rounds) || 1)), round: 0, order, first: Math.floor(c.random() * order.length), turn: order[0],
     players, need: 0, grid: [], deck: [], thrown: 0, unseen: "crew", faulty: 0, faultyShown: false, proven: [], held: null, past: [], moveNo: 0, result: null,
   };
+  for (const [seat, face] of Object.entries(dealFaces(seats, c))) players[seat].face = face;
   deal(s, c);
   return s;
 }
@@ -258,14 +261,37 @@ export function onNext(state: State, c: Chance): Step {
   return { state: s, events: [{ name: "round", data: { round: s.round } }] };
 }
 
-/** Another player has the seat: the name changes, and a card on its way goes back to the hand. */
-export function onSeat(state: State, seat: { seat: number; name: string; kind: string }): Step {
+/**
+ * Another player has the seat: the name changes, and a card on its way goes back to the hand. They get a portrait that goes
+ * with their name, unless the seat's was chosen by hand; either way they may have a choice of their own to remember.
+ */
+export function onSeat(state: State, seat: { seat: number; name: string; kind: string }, c: Chance): Step {
   if (!state.players[seat.seat]) return { state };
-  const s = structuredClone(state);
-  s.players[seat.seat].name = seat.name;
-  s.players[seat.seat].ai = seat.kind === "ai";
+  const s = structuredClone(state), p = s.players[seat.seat];
+  p.name = seat.name;
+  p.ai = seat.kind === "ai";
+  if (p.facePicked) p.facePicked = false;
+  else p.face = faceFor(p.name, s.order.filter((x) => x !== p.seat).map((x) => s.players[x].face), c);
   if (s.held?.seat === seat.seat) s.held = null;
   return { state: s };
+}
+/**
+ * A player takes another portrait (quiet: not a move, at any time). `remembered`: their phone found the one they chose in an
+ * earlier game. It wins over a portrait that only went with somebody's name: that player gets another free one. One that
+ * somebody chose stays theirs, and nothing changes.
+ */
+export function onFace(state: State, seat: number, p: Record<string, unknown> | undefined, c: Chance): Step {
+  const face = p?.face as number, me = state.players[seat];
+  if (!Number.isInteger(face) || face < 0 || face >= FACES) return { reject: "There is no such portrait" };
+  const other = state.order.find((x) => x !== seat && state.players[x].face === face);
+  if (p?.remembered === true) {
+    if (me.facePicked || (other !== undefined && state.players[other].facePicked)) return { state };
+  } else if (other !== undefined) return { reject: "Somebody has that portrait already" };
+  const s = structuredClone(state);
+  s.players[seat].face = face;
+  s.players[seat].facePicked = true;
+  if (other !== undefined) s.players[other].face = faceFor(s.players[other].name, s.order.filter((x) => x !== other).map((x) => s.players[x].face), c);
+  return { state: s, events: [{ name: "portrait", data: { seat, face } }] };
 }
 
 // ---------- views ----------
@@ -278,7 +304,7 @@ export interface HeldView extends Held {
   cells: number[];
   seats: number[];
 }
-export interface PublicPlayer { seat: number; name: string; cards: number; blown: boolean; points: number }
+export interface PublicPlayer { seat: number; name: string; face: number; cards: number; blown: boolean; points: number }
 export interface PublicView {
   phase: State["phase"]; round: number; rounds: number; order: number[]; turn: number; need: number; lights: number;
   players: Record<string, PublicPlayer>;
@@ -304,7 +330,7 @@ export function publicView(s: State): PublicView {
   }
   return {
     phase: s.phase, round: s.round, rounds: s.rounds, order: s.order, turn: s.turn, need: s.need, lights: lightsOf(pw.lit, s.faulty),
-    players: each((p) => ({ seat: p.seat, name: p.name, cards: p.hand.length, blown: p.blown, points: p.points })),
+    players: each((p) => ({ seat: p.seat, name: p.name, face: p.face, cards: p.hand.length, blown: p.blown, points: p.points })),
     grid: s.grid.map((g) => g && { ...g }),
     deck: s.deck.length, thrown: s.thrown, left: s.deck.length + s.order.reduce((a, x) => a + s.players[x].hand.length, 0), total: KIND_OF.length,
     faulty: s.faultyShown || open ? s.faulty : null,
@@ -316,7 +342,7 @@ export function publicView(s: State): PublicView {
 /** What a hand card can do now: a line's squares per turn, or an action's squares and players. */
 export interface CardView { id: number; kind: Kind; fits: number[][] | null; cells: number[]; seats: number[] }
 export interface SeatView extends PublicView {
-  me: number; myTurn: boolean; role: Role; fav: number; blown: boolean; hand: CardView[]; known: Record<string, boolean>;
+  me: number; facePicked: boolean; myTurn: boolean; role: Role; fav: number; blown: boolean; hand: CardView[]; known: Record<string, boolean>;
 }
 export function seatView(s: State, seat: number): SeatView {
   const v = publicView(s), p = s.players[seat], mask = maskOf(s.grid), { live } = power(mask);
@@ -324,6 +350,6 @@ export function seatView(s: State, seat: number): SeatView {
     const kind = KIND_OF[id];
     return isLine(kind) ? { id, kind, fits: fits(mask, live, kind), cells: [], seats: [] } : { id, kind, fits: null, ...targets(s, seat, kind) };
   });
-  return { ...v, me: seat, myTurn: s.phase === "playing" && s.turn === seat, role: p.role, fav: p.fav, blown: p.blown, hand, known: p.known };
+  return { ...v, me: seat, facePicked: p.facePicked, myTurn: s.phase === "playing" && s.turn === seat, role: p.role, fav: p.fav, blown: p.blown, hand, known: p.known };
 }
 export { NAME, PLANT, turnsOf };

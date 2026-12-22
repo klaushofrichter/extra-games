@@ -36,6 +36,8 @@ export interface Stats {
 }
 export interface Player {
   seat: number; name: string; ai: boolean; role: Role; fav: number; hand: number[]; blown: boolean; points: number;
+  /** The portrait (0 to 15, faces.ts), and whether the player chose it. */
+  face: number; facePicked: boolean;
   /** What the telescope showed this player: corner square -> is it the faulty one? */
   known: Record<string, boolean>;
   stats: Stats;

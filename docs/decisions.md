@@ -4800,3 +4800,19 @@ Records are history: an older record is not edited when a newer one changes it. 
     until the phone is back or the player is exchanged, as the table's board may not act for remote players.
   - The pile is face down and drawn from the number of cards thrown away alone, so it looks the same after a reload and shows
     no kinds. Used action cards and cut lines go there too.
+- **E-213 · 2026-12-22 · Klaus** — **Lights On: sixteen portraits, matched to the players' names, and changeable.**
+  Klaus: "when assigning player images to players, try to match male images to male player and vice versa. You can create
+  additional player images in Higgsfield to have 8 of each gender." Eight women and eight men in `people.webp`.
+  *How (Claude):* `engine/faces.ts` compares the first word of the name, without case and accents, with a list of common first
+  names, and the platform's AI names with a list of their own. A name used for both, an unknown one or a nickname gets any
+  free portrait. No lookup, and nothing about a guess is kept or shown. A guess can be wrong, so every player can take another
+  portrait on the phone (a tap on their own), at any time during the game; the choice stays with the seat to the end. It is a
+  quiet intent (`face`), no move; the platform still logs it. Before the start it can't be offered: a game has no page on the phone
+  in the lobby. Nobody shares a portrait; a ninth name of one kind would take one of the other.
+  Klaus, later the same day: "Portrait selection might have a M/F filter if that's easy to do. The game can remember
+  associations of names to portraits, with a limit, like 100. It can still be edited by the player and remembered." The picker
+  has *All*, *Women*, *Men*. The table's board keeps the portraits people chose by hand in the game's data on the table
+  (`storage`, games-service D-302): name and portrait, at most 100, the one used longest ago dropped first, never AI players'.
+  At the next game the player's phone reads its own and asks for it (`face` with `remembered`), so the rules stay
+  deterministic and a replay has it. It takes the place of a portrait that was only matched, never of one somebody chose.
+  *Forget portraits* in the board's settings, and the table's *Game data*, delete them; nothing is sent anywhere.

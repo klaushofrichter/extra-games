@@ -5,18 +5,20 @@
 // the board. So nobody needs to reach the board. Before one's turn a choice is the phone's own business.
 import { esc, playerColor, ROT, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
-import { cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, facePos, H, ICON, isLine, layers, leanOf, maskOf, pastText, pictureOf, PLANT, placeName, power, rolePos, terminalsSVG, turnsOf, W } from "/games/lights-on/assets/shared.js";
+import { cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, facePos, FACES, H, ICON, isLine, layers, leanOf, maskOf, pastText, pictureOf, PLANT, placeName, power, rolePos, terminalsSVG, turnsOf, W } from "/games/lights-on/assets/shared.js";
+import { KEY, recall } from "/games/lights-on/assets/portraits.js";
 
 export function mount(root, ctx) {
   useStyles("/games/lights-on/assets/shared.css");
   useStyles("/games/lights-on/deck.css");
   root.innerHTML = `<div class="lod" data-lights-on-deck>
-    <header class="lod-top"><b class="lod-say"></b><span class="lod-facts"></span></header>
+    <header class="lod-top"><button type="button" class="lod-me" aria-label="Your portrait: tap to choose another"><i class="lo-facepic"></i></button><b class="lod-say"></b><span class="lod-facts"></span></header>
     <button type="button" class="lod-lid" aria-label="Your secret: tap to cover or show it"></button>
     <div class="lod-mid"><div class="lod-map"><div class="lod-grid"><div class="lod-cells"></div><div class="lod-held" hidden></div></div></div><div class="lod-people" hidden></div></div>
     <p class="lod-hint"></p>
     <div class="lod-hand"></div>
     <div class="lod-act"></div>
+    <div class="lod-faces" hidden></div>
     <div class="lod-end" hidden></div></div>`;
   const box = root.querySelector(".lod"), $ = (s) => box.querySelector(s);
   let view = null, info = null, gone = false, sending = false, covered = false;
@@ -98,10 +100,32 @@ export function mount(root, ctx) {
   };
 
   // ---------- drawing ----------
+  let sort = "all";
+  /** Once a game: the portrait this player chose in an earlier one, if the table remembers it. */
+  let asked = "";
+  async function recallPortrait() {
+    const name = nameOf(view.me);
+    if (view.facePicked || asked === name || !ctx.store) return;
+    asked = name;
+    try {
+      const face = recall(await ctx.store.get(KEY), name);
+      if (face !== null && !gone && !view.facePicked && nameOf(view.me) === name) ctx.send("face", { face, remembered: true });
+    } catch {} // the table can't be asked just now: the matched one stays
+  }
+  /** The sixteen portraits to choose from; those of others are taken. */
+  function drawFaces() {
+    const el = $(".lod-faces");
+    if (el.hidden) return;
+    const mine = view.players[view.me].face, taken = new Set(view.order.map((s) => view.players[s].face));
+    const kinds = [["all", "All"], ["women", "Women"], ["men", "Men"]], show = Array.from({ length: FACES }, (_, i) => i).filter((i) => sort === "all" || (i < 8) === (sort === "women"));
+    el.innerHTML = `<h2>Your portrait</h2><nav>${kinds.map(([k, text]) => `<button type="button" data-sort="${k}" aria-pressed="${k === sort}">${text}</button>`).join("")}</nav><div>${show.map((i) => `<button type="button" data-face="${i}" class="${i === mine ? "on" : ""}" ${taken.has(i) && i !== mine ? "disabled" : ""} aria-label="Portrait ${i + 1}${i === mine ? ", yours" : taken.has(i) ? ", taken" : ""}"><i class="lo-facepic" style="${facePos(i)}"></i></button>`).join("")}</div><button type="button" class="done" data-face="done">Done</button>`;
+  }
   function drawTop() {
     const v = view, over = v.phase !== "playing";
     $(".lod-say").textContent = over ? "The round is over" : v.myTurn ? "Your turn" : `${nameOf(v.turn)} is on`;
     box.classList.toggle("go", v.myTurn);
+    $(".lod-me i").style.cssText = facePos(v.players[v.me].face);
+    drawFaces();
     $(".lod-facts").innerHTML = `<span title="Lights on">${ICON.bulb}<b>${v.lights}</b> of ${v.need}</span><span title="Cards left">${ICON.cards}<b>${v.left}</b></span>${v.rounds > 1 ? `<span>Round ${v.round}/${v.rounds}</span>` : ""}`;
   }
   function drawLid() {
@@ -163,9 +187,9 @@ export function mount(root, ctx) {
     $(".lod-map").hidden = !!on;
     if (!on) return;
     $(".lod-people").innerHTML = view.order
-      .map((s, i) => {
+      .map((s) => {
         const p = view.players[s], ok = c.seats.includes(s);
-        return `<button type="button" data-seat="${s}" class="${to === s ? "on" : ""}" ${ok ? "" : "disabled"} style="--seat:${playerColor(info, s)}"><i class="lo-facepic" style="${facePos(i)}"></i><span><b>${esc(p.name)}${s === view.me ? " (you)" : ""}</b><small>${p.blown ? "Fuse blown" : "Fuse is fine"}</small></span></button>`;
+        return `<button type="button" data-seat="${s}" class="${to === s ? "on" : ""}" ${ok ? "" : "disabled"} style="--seat:${playerColor(info, s)}"><i class="lo-facepic" style="${facePos(p.face)}"></i><span><b>${esc(p.name)}${s === view.me ? " (you)" : ""}</b><small>${p.blown ? "Fuse blown" : "Fuse is fine"}</small></span></button>`;
       })
       .join("");
   }
@@ -233,7 +257,7 @@ export function mount(root, ctx) {
     el.className = `lod-end ${r.result.crew ? "crew" : "night"}`;
     el.innerHTML = `<i class="lod-big lo-role" style="${rolePos(view.role)}"></i><h2>${r.result.crew ? "Lights on!" : "Dawn, and a dark city"}</h2>
       <p>You were ${star ? "a stargazer" : "crew"}: ${mine ? "you win the round, 3 points" : "no points for the city"}.<br>${star ? "Dark" : "Lit"} ${esc(placeName(view.fav))}: ${g.fav ? "as you wished, 2 points" : "not this time"}.</p>
-      <ul>${view.order.map((s, i) => `<li><i class="lo-facepic" style="${facePos(i)}"></i><b>${esc(nameOf(s))}</b><i class="lo-role" style="${rolePos(r.roles[s])}"></i><span>${r.roles[s] === "stars" ? "Stargazer" : "Crew"}</span><em>${view.players[s].points}</em></li>`).join("")}</ul>
+      <ul>${view.order.map((s) => `<li><i class="lo-facepic" style="${facePos(view.players[s].face)}"></i><b>${esc(nameOf(s))}</b><i class="lo-role" style="${rolePos(r.roles[s])}"></i><span>${r.roles[s] === "stars" ? "Stargazer" : "Crew"}</span><em>${view.players[s].points}</em></li>`).join("")}</ul>
       ${view.phase === "roundEnd" ? "<small>The next round begins soon.</small>" : ""}`;
   }
   function draw() {
@@ -270,6 +294,12 @@ export function mount(root, ctx) {
   box.addEventListener("click", (e) => {
     // A card dragged a little and let go is no tap.
     if (!view || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
+    if (e.target.closest(".lod-me")) return ($(".lod-faces").hidden = false), drawFaces();
+    const kind = e.target.closest("[data-sort]")?.dataset.sort;
+    if (kind) return void ((sort = kind), drawFaces());
+    const face = e.target.closest("[data-face]")?.dataset.face;
+    if (face === "done") return void ($(".lod-faces").hidden = true);
+    if (face) return void ctx.send("face", { face: Number(face) });
     if (e.target.closest(".lod-lid")) return (covered = !covered), drawLid();
     const card = e.target.closest("[data-sling]");
     if (card) return choose(Number(card.dataset.sling));
@@ -319,6 +349,7 @@ export function mount(root, ctx) {
         if (before.round !== v.round) (pick = null), (covered = false), (handKey = "");
       }
       flush();
+      recallPortrait();
     },
     destroy() {
       gone = true;

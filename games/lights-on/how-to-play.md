@@ -26,6 +26,8 @@ A storm has blacked out the city. Lay power lines from the plant to the district
 
 Tap the lid of your toolbox to cover your secret, and tap again to see it.
 
+The portrait beside *Your turn* is yours on the board. It says nothing about your role. Tap it to choose another one. The table remembers your choice under your name for the next game; *Forget portraits* in the board's settings deletes all of them.
+
 ## The city
 
 The power plant stands in the middle. Market and Theatre, near the plant, are worth 1 light each. Harbour, Old Town, Museum and Station, in the corners, are worth 3 lights each.

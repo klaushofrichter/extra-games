@@ -7,6 +7,7 @@
 import { esc, localFrame, playerColor, ROT, seatPlates, svg, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { binStack, cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, DISTRICTS, facePos, H, ICON, isLine, layers, leanOf, maskOf, NEXT, pastText, pictureOf, PLANT, placeName, power, rolePos, routePath, terminalsSVG, W } from "/games/lights-on/assets/shared.js";
+import { KEY, remember } from "/games/lights-on/assets/portraits.js";
 import { cityHum, cue, loadSounds } from "/games/lights-on/assets/sounds.js";
 
 const S = 120, X0 = 300, Y0 = 120;
@@ -108,6 +109,19 @@ export function mount(root, ctx) {
     return longest;
   }
 
+  // ---------- the portraits people chose (E-213) ----------
+  // The table's own board keeps them for the next game, one after another; AI players' never.
+  let keeping = Promise.resolve();
+  function keepPortrait({ seat, face }) {
+    const p = info?.players?.find((x) => x.seat === seat);
+    if (!ctx.store || !info.boardControl || !p || p.kind !== "human") return;
+    keeping = keeping.then(async () => {
+      try {
+        await ctx.store.set(KEY, remember(await ctx.store.get(KEY), p.name, face));
+      } catch {} // the table can't be asked just now: this game goes on, the next one matches by name
+    });
+  }
+
   // ---------- plates, strips ----------
   /** The seat plates sit closer to the edge than the platform's, so that the map keeps its size. */
   function plates() {
@@ -118,7 +132,7 @@ export function mount(root, ctx) {
     if (!p) return "";
     const r = view.reveal, role = r?.roles[seat], won = view.phase === "over" && best() > 0 && p.points === best();
     const pts = view.rounds > 1 || r ? ` · ${p.points}${r ? "" : p.points === 1 ? " pt" : " pts"}` : "";
-    return `<i class="lo-facepic" style="${facePos(view.order.indexOf(seat))}"></i>${role ? `<i class="lo-role" style="${rolePos(role)}"></i>` : `<i class="lo-lamp${p.blown ? " blown" : ""}">${p.blown ? ICON.fuse : ICON.bulb}</i>`}
+    return `<i class="lo-facepic" style="${facePos(p.face)}"></i>${role ? `<i class="lo-role" style="${rolePos(role)}"></i>` : `<i class="lo-lamp${p.blown ? " blown" : ""}">${p.blown ? ICON.fuse : ICON.bulb}</i>`}
       ${r ? (role === "stars" ? "Stargazer" : "Crew") : p.blown ? "fuse blown" : `${p.cards} ${p.cards === 1 ? "card" : "cards"}`}${pts}${won ? `<span class="lo-badge">${ICON.trophy}Winner</span>` : ""}`;
   }
   const best = () => Math.max(...view.order.map((x) => view.players[x].points));
@@ -611,7 +625,7 @@ export function mount(root, ctx) {
     const stars = view.order.filter((x) => r.roles[x] === "stars");
     const rows = view.order.map((x) => {
       const g = r.result.gains[x], star = r.roles[x] === "stars";
-      return `<li class="${star ? "stars" : ""}"><i class="lo-facepic" style="${facePos(view.order.indexOf(x))};--seat:${color(x)}"></i><i class="lo-role" style="${rolePos(r.roles[x])}"></i>
+      return `<li class="${star ? "stars" : ""}"><i class="lo-facepic" style="${facePos(view.players[x].face)};--seat:${color(x)}"></i><i class="lo-role" style="${rolePos(r.roles[x])}"></i>
         <b>${esc(nameOf(x))}</b><span class="lo-fav ${g.fav ? "yes" : ""}">${star ? "dark" : "lit"} ${esc(placeName(r.favs[x]))}${g.fav ? " +2" : ""}</span><span class="lo-win">${g.win ? "won +3" : ""}</span><span class="lo-pts">${view.players[x].points}</span></li>`;
     });
     el.innerHTML = `<h2>${r.result.crew ? "Lights on!" : "Dawn, and a dark city"}</h2>
@@ -660,7 +674,8 @@ export function mount(root, ctx) {
       info = i;
       sling.info({ ...i });
       setTimeout(() => !gone && view && watchAway());
-      const news = events ?? [];
+      const news = (events ?? []).filter((e) => e.name !== "portrait");
+      for (const e of events ?? []) if (e.name === "portrait") keepPortrait(e.data);
       if (!view) {
         view = v;
         drawAll(true);
@@ -679,8 +694,11 @@ export function mount(root, ctx) {
       clearTimeout(quiet.get(seat));
       if (data && !data.end) quiet.set(seat, setTimeout(() => !gone && sling.gesture(seat, { id: data.id, end: true }), 2500));
     },
-    settings({ info: now, setPrefs }) {
-      return [{ type: "toggle", label: "Hum of the city", hint: "A quiet hum that grows with every light", value: !!now?.prefs?.hum, onChange: (on) => setPrefs({ hum: on }) }];
+    settings({ info: now, setPrefs, confirm }) {
+      const kept = ctx.store && now?.boardControl !== false ? [{ type: "button", label: "Portraits people chose", hint: "Kept on this table by name, for the next game", action: "Forget portraits", onChange: async () => {
+        if (await confirm("Forget portraits?", "The next game chooses everybody's portrait anew.", "Forget")) ctx.store.set(KEY, null);
+      } }] : [];
+      return [{ type: "toggle", label: "Hum of the city", hint: "A quiet hum that grows with every light", value: !!now?.prefs?.hum, onChange: (on) => setPrefs({ hum: on }) }, ...kept];
     },
     whenIdle: () => (running || queue.length ? new Promise((r) => waiters.push(r)) : Promise.resolve()),
     destroy() {

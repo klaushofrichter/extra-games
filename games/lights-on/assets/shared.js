@@ -45,8 +45,9 @@ export const layers = (name) => `<i class="lo-pic" style="${tilePos(name, false)
 export const cellLayers = (cell) => layers(cellPicture(cell));
 export const ACTIONS = ["blow", "fix", "cut", "look"];
 export const actionPos = (kind) => `background-position:${((ACTIONS.indexOf(kind) * 100) / 3).toFixed(3)}% 0`;
-/** The townspeople are handed out by playing order: they say nothing about anybody's role. */
-export const facePos = (i) => `background-position:${(((i % 4) * 100) / 3).toFixed(3)}% ${Math.floor((i % 8) / 4) * 100}%`;
+/** A portrait in people.webp, 0 to 15 (engine/faces.ts). It says nothing about anybody's role. */
+export const FACES = 16;
+export const facePos = (i) => `background-position:${(((i % 4) * 100) / 3).toFixed(3)}% ${((Math.floor(i / 4) * 100) / 3).toFixed(3)}%`;
 export const rolePos = (role) => `background-position:${role === "stars" ? 100 : 0}% 0`;
 
 // ---------- the cable ----------
