@@ -50,15 +50,6 @@ def keep(page, name):
         shutil.copy(os.path.join(OUT, f"nebula-stars-{name}.png"), os.path.join(SHOTS, f"{'old' if OLD else 'new'}-{name}.png"))
 
 
-def to_lobby(board):
-    if T.a("GET", "/state")["phase"] in ("active", "paused"):
-        T.a("POST", "/game/end")
-        wait(lambda: T.a("GET", "/state")["phase"] not in ("active", "paused"), 10, "the game to end")
-    if T.a("GET", "/state")["phase"] != "idle":
-        T.a("POST", "/game/close")
-    board.wait_for_selector("button.tile", timeout=20000)
-
-
 def seat(n):
     layout = 2 if n <= 2 else 4 if n <= 4 else 6 if n <= 6 else 8
     for p in T.a("GET", "/state").get("players", []):
@@ -291,10 +282,10 @@ def main():
             d = T.phone(browser, "Klaus", 360, 740)
             for mid, n in RUNS:
                 run(board, d, mid, n)
-                to_lobby(board)
+                T.to_lobby(board)
             if not OLD:
                 standings_east(board, d)
-                to_lobby(board)
+                T.to_lobby(board)
             browser.close()
     finally:
         proc.terminate()

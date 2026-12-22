@@ -8,7 +8,7 @@
 // table's design. At the start of a hand the tiles arrive in step with the deal on the board (E-194); the phone holds
 // its buttons and the hand until the deal is over.
 import { esc, noTapAfterDrag, remainingMs, useStyles } from "/shared/board-kit.js";
-import { dealElapsed, dealSchedule, dealSig, reducedMotion, revealedAt, shortened } from "/games/mahjong/assets/deal-hk.js";
+import { dealClock, dealElapsed, dealSig, revealedAt } from "/games/mahjong/assets/deal-hk.js";
 import { kindName, kindOf, setTileDesign, tileSvg, WIND_CHARS, WIND_NAMES } from "/games/mahjong/assets/tiles.js";
 import { BACKGROUNDS, DESIGNS, sideOf, watchLooks } from "/games/mahjong/assets/looks.js";
 import { DEFAULT_MUSIC, MAX_VOLUME, pickStyle, RANDOM, restorePayload, STYLES, validMusic } from "/games/mahjong/assets/music-gen.js";
@@ -357,8 +357,8 @@ export function mount(root, ctx) {
   function tick() {
     clearTimeout(timer);
     const el = body.querySelector(".mjd-count");
-    if (!el || !info?.timers?.claim) return;
-    const ms = Math.max(0, info.timers.claim - (info.now ?? 0) - (Date.now() - (info.receivedAt ?? Date.now())));
+    const ms = remainingMs(info, "claim");
+    if (!el || ms === null) return;
     const full = Math.max(1000, (Number(view?.claimSeconds) || Number(info?.settings?.claimSeconds) || 5) * 1000);
     el.textContent = `${Math.ceil(ms / 1000)} s`;
     const bar = body.querySelector(".mjd-bar i");
@@ -622,11 +622,7 @@ export function mount(root, ctx) {
 
   // ---------- the deal (E-194, Klaus): the hand revealed in step with its seat's blocks on the board ----------
   function startReveal(v, elapsed) {
-    const bonus = Object.fromEntries(v.order.map((s) => [s, v.players[s]?.bonus?.length ?? 0]));
-    const short = reducedMotion();
-    const full = dealSchedule({ order: v.order, dealer: v.dealer, bonus });
-    const sched = short ? shortened(full) : full;
-    const t0 = performance.now() - (short ? 0 : elapsed);
+    const { sched, t0 } = dealClock(v, elapsed);
     reveal = { sched, t0, sig: dealSig(v), timers: [], shown: 0 };
     const later = (ms, f) => reveal.timers.push(setTimeout(f, Math.max(0, ms - (performance.now() - t0))));
     for (const st of sched.steps) if (st.seat === v.seat && st.kind !== "replace") later(st.land, () => ((pending = true), flush()));

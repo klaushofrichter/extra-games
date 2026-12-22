@@ -1,8 +1,9 @@
 // Lights On's rules as pure functions on a plain-JSON state (E-210): a round's deal, laying lines, action cards, the
 // power, the end of a round, and what each seat may see. Randomness only from the context; nothing passed in is changed.
-import { CELLS, CORNERS, DISTRICTS, district, fits, isLine, maskOf, misfit, PLANT, power, sides, turnsOf, type Power } from "../assets/grid.js";
+import { shuffle } from "@game-table/sdk/cards";
+import { CELLS, CORNERS, DISTRICTS, district, fits, isLine, maskOf, misfit, NEXT_MS, power, sides, WATCH_MS, type Power } from "../assets/grid.js";
 import { GREENWICH, PLACES } from "../assets/places.js";
-import { AUTO_START_MS, DRAW_SHOW_MS, KIND_OF, NEVER_MS, NEXT_MS, ROUNDS, RULES, WATCH_MS, type ActionKind, type Held, type Kind, type Past, type Placed, type Player, type Role, type RoundResult, type Sky, type State, type Stats } from "./core.ts";
+import { AUTO_START_MS, DRAW_SHOW_MS, KIND_OF, NEVER_MS, ROUNDS, RULES, type ActionKind, type Held, type Kind, type Past, type Placed, type Player, type Role, type RoundResult, type Sky, type State, type Stats } from "./core.ts";
 
 import { dealFaces, faceFor, FACES } from "./faces.ts";
 
@@ -17,15 +18,6 @@ const EDGES = ["south", "west", "north", "east"];
 /** The seats clockwise round the table, from the south edge (on an edge the seat numbers run the other way). */
 export const tableOrder = (seats: SeatIn[]) =>
   [...seats].sort((a, b) => EDGES.indexOf(a.edge ?? "south") - EDGES.indexOf(b.edge ?? "south") || b.seat - a.seat).map((s) => s.seat);
-
-function shuffle<T>(items: T[], c: Chance): T[] {
-  const a = [...items];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(c.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 
 export function setup(seats: SeatIn[], settings: Record<string, unknown>, c: Chance & Clock): State {
   const order = tableOrder(seats);
@@ -96,8 +88,8 @@ function deal(s: State, c: Chance) {
   s.held = null;
   s.past = [];
   s.result = null;
-  const roles = shuffle<Role>([...Array<Role>(t.crew).fill("crew"), ...Array<Role>(t.stars).fill("stars")], c);
-  s.deck = shuffle(KIND_OF.map((_, i) => i), c).slice(0, t.cards);
+  const roles = shuffle<Role>([...Array<Role>(t.crew).fill("crew"), ...Array<Role>(t.stars).fill("stars")], () => c.random());
+  s.deck = shuffle(KIND_OF.map((_, i) => i), () => c.random()).slice(0, t.cards);
   s.cards = s.deck.length;
   // A favourite is always a district that works: an impossible wish would be no fun, and the player knows that much.
   // A stargazer loves the dark of a far corner: near the plant it would hardly ever stay dark.
@@ -119,7 +111,6 @@ const powerOf = (s: State): Power => power(maskOf(s.grid));
 /** The lights that count: reached districts, without the faulty one. */
 export const lightsOf = (lit: number[], faulty: number) => lit.reduce((a, c) => a + (c === faulty ? 0 : district(c)!.lights), 0);
 
-const NAME: Record<ActionKind, string> = { blow: "Blown fuse", fix: "New fuse", cut: "Cable cutter", look: "Telescope" };
 /** Where an action card may go, from public facts and (for the telescope) what this seat has seen. */
 export function targets(s: State, seat: number, kind: ActionKind): { cells: number[]; seats: number[] } {
   if (kind === "blow") return { cells: [], seats: s.order.filter((x) => x !== seat && !s.players[x].blown) };
@@ -412,7 +403,7 @@ export interface PublicView {
   phase: State["phase"]; round: number; rounds: number; order: number[]; turn: number; need: number; lights: number;
   players: Record<string, PublicPlayer>;
   grid: (Placed | null)[];
-  deck: number; thrown: number; left: number; total: number;
+  thrown: number; left: number; total: number;
   /** The faulty district once it is known to all, else null. */
   faulty: number | null;
   proven: number[]; held: HeldView | null; past: Past[]; moveNo: number;
@@ -423,7 +414,7 @@ export interface PublicView {
   /** Between two rounds: the countdown (the timer `next`), what is left of it while Starview holds it, or stopped for good. */
   pause: { left: number | null; stopped: boolean } | null;
   /** Only once the round is over. */
-  reveal: { roles: Record<string, Role>; favs: Record<string, number>; faulty: number; unseen: Role | null; result: RoundResult; times: Record<string, { crew: number; stars: number }> } | null;
+  reveal: { roles: Record<string, Role>; favs: Record<string, number>; result: RoundResult; times: Record<string, { crew: number; stars: number }> } | null;
 }
 export function publicView(s: State): PublicView {
   const mask = maskOf(s.grid), pw = power(mask), open = s.phase === "roundEnd" || s.phase === "over", choosing = s.phase === "starter" || s.phase === "drawing";
@@ -440,10 +431,10 @@ export function publicView(s: State): PublicView {
     phase: s.phase, round: s.round, rounds: s.rounds, order: s.order, turn: choosing ? -1 : s.turn, need: s.need, lights: lightsOf(pw.lit, s.faulty),
     players: each((p) => ({ seat: p.seat, name: p.name, face: p.face, cards: p.hand.length, blown: p.blown, points: p.points })),
     grid: s.grid.map((g) => g && { ...g }),
-    deck: s.deck.length, thrown: s.thrown, left: s.deck.length + s.order.reduce((a, x) => a + s.players[x].hand.length, 0), total: s.cards ?? KIND_OF.length,
+    thrown: s.thrown, left: s.deck.length + s.order.reduce((a, x) => a + s.players[x].hand.length, 0), total: s.cards ?? KIND_OF.length,
     faulty: s.faultyShown || open ? s.faulty : null,
     proven: s.proven, held, past: s.past, moveNo: s.moveNo, roles: { crew: t.crew, stars: t.stars }, sky: s.sky, starter: s.starter ?? { pick: null, draw: null }, pause: s.pause && { left: s.pause.left, stopped: s.pause.stopped },
-    reveal: open && s.result ? { roles: each((p) => p.role), favs: each((p) => p.fav), faulty: s.faulty, unseen: s.unseen, result: s.result, times: each((p) => ({ crew: p.stats.crew ?? 0, stars: p.stats.stars ?? 0 })) } : null,
+    reveal: open && s.result ? { roles: each((p) => p.role), favs: each((p) => p.fav), result: s.result, times: each((p) => ({ crew: p.stats.crew ?? 0, stars: p.stats.stars ?? 0 })) } : null,
   };
 }
 
@@ -462,4 +453,3 @@ export function seatView(s: State, seat: number): SeatView {
   if (s.phase === "drawing") v.starter = { pick: null, draw: null };
   return { ...v, me: seat, facePicked: p.facePicked, myTurn: s.phase === "playing" && !s.sky.watch && s.turn === seat, role: p.role, fav: p.fav, blown: p.blown, hand, known: p.known };
 }
-export { NAME, PLANT, turnsOf };

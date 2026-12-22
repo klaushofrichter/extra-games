@@ -4,6 +4,7 @@
 import { MAPS } from "../assets/maps.js";
 import {
   bestRoutes,
+  cometCloses,
   EVENT_BAG,
   fareFor,
   graphOf,
@@ -539,7 +540,7 @@ export function checkOrder(s: State, seat: number, o: unknown): string | null {
         if (!Number.isInteger(id) || id < 0 || id >= g.lanes.length || seen.has(id)) return "No such lane";
         seen.add(id);
         if (s.owner[id] >= 0) return "That lane is claimed already";
-        if (s.event.kind === "comet" && s.event.lane === id && !c.modules.includes("shield")) return "The comet closes that lane this round";
+        if (cometCloses(s.event, c.modules, id)) return "The comet closes that lane this round";
         const [a, b] = g.lanes[id];
         if (!served[a] && !served[b]) return "A lane must touch your network";
         served[a] = served[b] = true;
@@ -1013,13 +1014,13 @@ export function playerView(s: State, seat: number) {
   const served = fc.served.flatMap((on, i) => (on ? [i] : []));
   const buildable =
     s.phase === "orders"
-      ? g.lanes.flatMap(([a, b], id) => (s.owner[id] < 0 && (fc.served[a] || fc.served[b]) && !(s.event.kind === "comet" && s.event.lane === id && !c.modules.includes("shield")) ? [{ id, cost: laneCostOf(s, c, id) }] : []))
+      ? g.lanes.flatMap(([a, b], id) => (s.owner[id] < 0 && (fc.served[a] || fc.served[b]) && !cometCloses(s.event, c.modules, id) ? [{ id, cost: laneCostOf(s, c, id) }] : []))
       : [];
   // Free lanes that don't touch the network yet (Klaus, E-142): a second lane may hang on the first one claimed in the
   // same Build, so the phone offers these once a picked lane reaches them.
   const chainable =
     s.phase === "orders"
-      ? g.lanes.flatMap(([a, b], id) => (s.owner[id] < 0 && !fc.served[a] && !fc.served[b] && !(s.event.kind === "comet" && s.event.lane === id && !c.modules.includes("shield")) ? [{ id, cost: laneCostOf(s, c, id) }] : []))
+      ? g.lanes.flatMap(([a, b], id) => (s.owner[id] < 0 && !fc.served[a] && !fc.served[b] && !cometCloses(s.event, c.modules, id) ? [{ id, cost: laneCostOf(s, c, id) }] : []))
       : [];
   return {
     ...pub,

@@ -1186,12 +1186,7 @@ def eight():
                     games += 1
                     print(f"route carousel at 8 players: no passenger with several routes yet; game {games}", flush=True)
                     # Back to the lobby (as common.reset, keeping the players), then a new game: a new draw.
-                    if t8.a("GET", "/state")["phase"] in ("active", "paused"):
-                        t8.a("POST", "/game/end")
-                        wait(lambda: t8.a("GET", "/state")["phase"] not in ("active", "paused"), 10, "the game to end")
-                    if t8.a("GET", "/state")["phase"] != "idle":
-                        t8.a("POST", "/game/close")
-                    board.wait_for_selector("button.tile", timeout=20000)
+                    t8.to_lobby(board)
                     t8.start_game(board, "nebula-express", [d], {"length": "long", "map": "spiral"})
                     board.wait_for_selector(".ne-start")
                     board.locator(".ne-start").click()

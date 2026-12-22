@@ -6,7 +6,7 @@
 // The board may face any edge: the map stays, pictures and words turn. Reduced motion: everything only fades.
 import { esc, localFrame, playerColor, remainingMs, ROT, seatPlates, svg, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
-import { binStack, cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, DISTRICTS, drawSteps, facePos, H, ICON, isLine, layers, leanOf, maskOf, NEXT, pastText, pictureOf, PLANT, placeName, power, rolePos, routePath, starsText, terminalsSVG, W } from "/games/lights-on/assets/shared.js";
+import { binStack, cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, DISTRICTS, drawSteps, facePos, H, ICON, isLine, layers, leanOf, maskOf, NEXT, NEXT_MS, pastText, pictureOf, PLANT, placeName, power, rolePos, routePath, starsText, terminalsSVG, W, WATCH_MS } from "/games/lights-on/assets/shared.js";
 import { placeOfZone } from "/games/lights-on/assets/astro.js";
 import { nightSky } from "/games/lights-on/assets/skyview.js";
 import { KEY, remember } from "/games/lights-on/assets/portraits.js";
@@ -148,7 +148,7 @@ export function mount(root, ctx) {
   const canWatch = () => (view.phase === "over" ? !running || ownWatch : (view.phase === "playing" || view.phase === "roundEnd") && mayWatch());
   function watchHere(on) {
     clearTimeout(ownTimer);
-    if (on) ownTimer = setTimeout(() => !gone && watchHere(false), 120000);
+    if (on) ownTimer = setTimeout(() => !gone && watchHere(false), WATCH_MS);
     if (on === ownWatch) return;
     ownWatch = on;
     holdWinner(on);
@@ -212,13 +212,16 @@ export function mount(root, ctx) {
   function plates() {
     return Object.fromEntries(Object.entries(info.seatPositions ?? {}).map(([seat, p]) => [seat, { ...p, x: p.edge === "east" ? 1920 - 62 : p.edge === "west" ? 62 : p.x, y: p.edge === "south" ? 1080 - 60 : p.edge === "north" ? 60 : p.y }]));
   }
+  /** The way a seat's cards face. */
+  const seatRot = (seat) => plates()[seat]?.rot ?? 0;
+  const roleName = (role) => (role === "stars" ? "Stargazer" : "Crew");
   function plateText(seat) {
     const p = view.players[seat];
     if (!p) return "";
     const r = view.reveal, role = r?.roles[seat], won = view.phase === "over" && !(view.rounds > 1 && (running || winner)) && best() > 0 && p.points === best();
     const pts = view.rounds > 1 || r ? ` · ${p.points}${r ? "" : p.points === 1 ? " pt" : " pts"}` : "";
     return `<i class="lo-facepic" style="${facePos(p.face)}"></i>${role ? `<i class="lo-role" style="${rolePos(role)}"></i>` : `<i class="lo-lamp${p.blown ? " blown" : ""}">${p.blown ? ICON.fuse : ICON.bulb}</i>`}
-      ${r ? (role === "stars" ? "Stargazer" : "Crew") : p.blown ? "fuse blown" : `${p.cards} ${p.cards === 1 ? "card" : "cards"}`}${pts}${won ? `<span class="lo-badge">${ICON.trophy}Winner</span>` : begins(seat) ? `<span class="lo-badge begins">${ICON.bulb}Begins</span>` : ""}`;
+      ${r ? roleName(role) : p.blown ? "fuse blown" : `${p.cards} ${p.cards === 1 ? "card" : "cards"}`}${pts}${won ? `<span class="lo-badge">${ICON.trophy}Winner</span>` : begins(seat) ? `<span class="lo-badge begins">${ICON.bulb}Begins</span>` : ""}`;
   }
   const begins = (seat) => (view.phase === "starter" ? view.starter.pick === seat : !!lit?.final && lit.seat === seat);
   const best = () => Math.max(...view.order.map((x) => view.players[x].points));
@@ -237,19 +240,26 @@ export function mount(root, ctx) {
       el.classList.toggle("lo-first", begins(p.seat));
     }
   }
+  const strips = {}; // what each side strip was last written from: a card on its way changes nothing there
   let pile = 0, airborne = 0; // the cards the bin shows: one on its way there joins it when it lands
   function drawStrips() {
     if (!airborne) pile = view.thrown;
     const v = view, bulbs = Array.from({ length: v.need }, (_, i) => `<i class="${i < v.lights ? "on" : ""}">${ICON.bulb}</i>`).join("");
-    $(".lo-strip.left .lo-in").innerHTML = `<div class="lo-part lo-lights"><b class="lo-num">${v.lights}<small> of ${v.need}</small></b><span>lights on</span><div class="lo-bulbs">${bulbs}</div></div>
+    const left = `<div class="lo-part lo-lights"><b class="lo-num">${v.lights}<small> of ${v.need}</small></b><span>lights on</span><div class="lo-bulbs">${bulbs}</div></div>
       <div class="lo-part"><b class="lo-num">${v.left}</b><span>cards left</span></div>${v.rounds > 1 ? `<div class="lo-part"><span>Round</span><b class="lo-mid">${v.round} of ${v.rounds}</b></div>` : ""}
       <div class="lo-part lo-past"><span>Last moves</span><ul>${lastMoves()}</ul></div>
       ${v.phase === "over" && !running && !ownWatch ? `<div class="lo-part lo-watchers lo-again">${v.rounds > 1 ? `<button type="button" data-show="win" class="${panel === "win" ? "on" : ""}">${ICON.trophy}<span>Show the winner</span></button>` : ""}<button type="button" data-show="result" class="${panel === "result" ? "on" : ""}">${ICON.list}<span>Show the results</span></button></div>` : ""}`;
-    keepScroll(v);
+    const leftKey = `${v.round}:${v.moveNo}:${rot}|${left}`;
+    if (strips.left !== leftKey) {
+      strips.left = leftKey;
+      $(".lo-strip.left .lo-in").innerHTML = left;
+      keepScroll(v);
+    }
     const night = v.left / v.total;
-    $(".lo-strip.right .lo-in").innerHTML = `<div class="lo-part lo-discard"><div role="img" aria-label="The bin: drop a card here to throw it away" class="lo-pile${pile ? " some" : ""}" data-thrown="${pile}">${ICON.bin}${binStack(pile).map(([x, y, a]) => cardHTML(null).replace("<div ", `<div style="transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${a.toFixed(1)}deg)" `)).join("")}</div></div>
+    const right = `<div class="lo-part lo-discard"><div role="img" aria-label="The bin: drop a card here to throw it away" class="lo-pile${pile ? " some" : ""}" data-thrown="${pile}">${ICON.bin}${binStack(pile).map(([x, y, a]) => cardHTML(null).replace("<div ", `<div style="transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${a.toFixed(1)}deg)" `)).join("")}</div></div>
       <div class="lo-part lo-clock"><span>Dawn</span><div class="lo-track" style="--left:${night.toFixed(3)}"><b></b></div><span>Night</span></div>
       ${watching() || canWatch() ? `<div class="lo-part lo-watchers">${watching() ? `<button type="button" data-sky="lines" class="${showLines() ? "on" : ""}">${ICON.figure}<span>Lines</span></button>` : ""}${canWatch() ? `<button type="button" data-sky="watch" class="${watching() ? "go" : ""}">${watching() ? ICON.bulb : ICON.star}<span>${watching() ? "City view" : "Starview"}</span></button>` : ""}</div>` : ""}`;
+    if (strips.right !== right) $(".lo-strip.right .lo-in").innerHTML = strips.right = right;
     $(".lo-dawn").style.opacity = String(Math.max(0, (0.75 - night) / 0.75).toFixed(2));
     for (const el of box.querySelectorAll(".lo-strip")) {
       el.classList.toggle("wide", Math.abs(rot) === 90);
@@ -346,7 +356,7 @@ export function mount(root, ctx) {
     const p = plates()[seat], a = ((p?.rot ?? 0) * Math.PI) / 180;
     return p ? { x: p.x + Math.sin(a) * 70, y: p.y - Math.cos(a) * 70 } : { x: 960, y: 540 };
   }
-  const baseAngle = (h) => (isLine(h.kind) ? h.rot * 90 : (plates()[h.seat]?.rot ?? 0));
+  const baseAngle = (h) => (isLine(h.kind) ? h.rot * 90 : seatRot(h.seat));
   /** What the rules will say about the card as it lies (they check again): shown at once, without waiting. */
   function judged(h) {
     const ok = isLine(h.kind) ? h.cell !== null && h.fits[h.rot].includes(h.cell) : h.cells.includes(h.cell) || h.seats.includes(h.to);
@@ -372,7 +382,7 @@ export function mount(root, ctx) {
     const { frames, ms } = arcFrames(from, to);
     await el.animate(frames, { duration: ms, easing: "cubic-bezier(.4, .1, .4, 1)" }).finished.catch(() => {});
   }
-  const boxOf = (seat) => ({ ...atPlate(seat), angle: plates()[seat]?.rot ?? 0 });
+  const boxOf = (seat) => ({ ...atPlate(seat), angle: seatRot(seat) });
 
   function drawLoose() {
     if (!view.held) {
@@ -423,7 +433,7 @@ export function mount(root, ctx) {
     const say = loose.discard ? "Throw it away?" : h.ok ? (line ? "It fits. Lay it here?" : `${CARDS[loose.kind].name}${h.to !== null ? ` for ${nameOf(h.to)}` : ""}: play it?`) : line ? (over && view.grid[h.cell] === null && h.fits.flat().includes(h.cell) ? "Turn it, then it fits" : "Drag it to a framed square") : `${CARDS[loose.kind].name}: ${where}`;
     tools.innerHTML = `<p>${esc(say)}</p><div><button type="button" data-do="back">${ICON.back}<span>Take back</span></button>${line ? `<button type="button" data-do="turn">${ICON.turn}<span>Turn</span></button>` : ""}<button type="button" class="go" data-do="ok" ${ok ? "" : "disabled"}>${ICON.ok}<span>${loose.discard ? "Throw away" : line ? "Lay it" : "Play it"}</span></button></div>`;
     // Below the card as its player sees it; above it when there is no room there. Never off the board.
-    const at = plates()[loose.seat]?.rot ?? 0, a = (at * Math.PI) / 180, flat = Math.abs(at) === 90;
+    const at = seatRot(loose.seat), a = (at * Math.PI) / 180, flat = Math.abs(at) === 90;
     const hw = flat ? 62 : 190, hh = flat ? 190 : 62, out = 122;
     let x = loose.x - Math.sin(a) * out, y = loose.y + Math.cos(a) * out;
     if (x < hw || x > 1920 - hw || y < hh || y > 1080 - hh) (x = loose.x + Math.sin(a) * out), (y = loose.y - Math.cos(a) * out);
@@ -528,9 +538,9 @@ export function mount(root, ctx) {
     drag = null;
     if (!loose || !view.held) return;
     if (!d.moved) return e.type === "pointerup" ? turn() : undefined;
-    const c = $(".lo-discard").getBoundingClientRect(), h = view.held, seat = plateUnder(), who = loose.kind === "blow" || loose.kind === "fix";
+    const h = view.held, seat = plateUnder(), who = loose.kind === "blow" || loose.kind === "fix";
     cue(info, "card");
-    if (e.clientX > c.left && e.clientX < c.right && e.clientY > c.top && e.clientY < c.bottom) {
+    if (inside($(".lo-discard"), e)) {
       loose.discard = true;
       Object.assign(loose, middleOf($(".lo-pile")));
       aim({ cell: null, to: null });
@@ -617,7 +627,7 @@ export function mount(root, ctx) {
   async function show(v, events) {
     const before = view, still = reduced();
     const ev = (name) => events.find((e) => e.name === name)?.data;
-    const flung = ev("flung"), laid = ev("laid"), blow = ev("blow"), fix = ev("fix"), cut = ev("cut"), look = ev("look"), end = ev("roundEnd"), faulty = ev("faulty");
+    const flung = ev("flung"), laid = ev("laid"), blow = ev("blow"), fix = ev("fix"), cut = ev("cut"), look = ev("look"), faulty = ev("faulty");
     if (ev("started")) {
       view = { ...v, turn: -1 };
       drawAll(true);
@@ -690,12 +700,12 @@ export function mount(root, ctx) {
     const seat = (blow ?? fix ?? cut ?? look ?? ev("toss")).seat, kind = blow ? "blow" : fix ? "fix" : cut ? "cut" : look ? "look" : null;
     const goal = blow || fix ? atPlate((blow ?? fix).to) : cut || look ? middle((cut ?? look).cell) : null;
     if (goal && !own) {
-      if (blow || fix) await arcCard(kind, 0, boxOf(seat), { ...goal, angle: plates()[seat]?.rot ?? 0 });
-      else await sling.fly(seat, { item: { kind }, to: { ...goal, angle: plates()[seat]?.rot ?? 0 } });
+      if (blow || fix) await arcCard(kind, 0, boxOf(seat), { ...goal, angle: seatRot(seat) });
+      else await sling.fly(seat, { item: { kind }, to: { ...goal, angle: seatRot(seat) } });
     }
     if (gone) return;
     // Used or thrown away, it ends face down on the pile; so does a line that was cut.
-    const start = own ? { x: own.x, y: own.y, angle: own.angle } : goal ? { ...goal, angle: plates()[seat]?.rot ?? 0 } : { ...middle(landing(seat)), angle: plates()[seat]?.rot ?? 0 };
+    const start = own ? { x: own.x, y: own.y, angle: own.angle } : goal ? { ...goal, angle: seatRot(seat) } : { ...middle(landing(seat)), angle: seatRot(seat) };
     const binned = (cut ? [{ ...goal, angle: cut.rot * 90 }, start] : [start]).map((from, i, all) => toBin(from, v.thrown - all.length + i, i * 140));
     if (own) looseEl.hidden = tools.hidden = true;
     if (!goal) await Promise.all(binned);
@@ -785,7 +795,7 @@ export function mount(root, ctx) {
   let winner = null;
   /** What the results' countdown shows: { left (ms, null when stopped), all, stopped }, or null without one. */
   function countdown() {
-    if (view?.phase === "roundEnd" && view.pause) return { left: view.pause.stopped ? null : (view.pause.left ?? remainingMs(info, "next") ?? 0), all: 45000, stopped: view.pause.stopped };
+    if (view?.phase === "roundEnd" && view.pause) return { left: view.pause.stopped ? null : (view.pause.left ?? remainingMs(info, "next") ?? 0), all: NEXT_MS, stopped: view.pause.stopped };
     if (view?.phase === "over" && winner) return { left: winner.stopped ? null : (winner.left ?? Math.max(0, winner.until - Date.now())), all: WINNER_MS, stopped: winner.stopped };
     return null;
   }
@@ -824,7 +834,6 @@ export function mount(root, ctx) {
     for (let i = 0; i < 16; i++)
       setTimeout(() => !gone && panel === "win" && glow(Math.floor(Math.random() * CELLS), "warm", 1600, $(".lo-party")), 150 + i * 230);
   }
-  const roleName = (role) => (role === "stars" ? "Stargazer" : "Crew");
   const times = (n, what) => (n ? `${n}× ${what}` : "");
   function drawResult() {
     const el = $(".lo-result"), win = $(".lo-win"), r = view?.reveal, over = view?.phase === "over";
@@ -844,7 +853,7 @@ export function mount(root, ctx) {
     const rows = view.order.map((x) => {
       const g = r.result.gains[x], star = r.roles[x] === "stars";
       return `<li class="${star ? "stars" : ""}"><i class="lo-facepic" style="${facePos(view.players[x].face)};--seat:${color(x)}"></i><i class="lo-role" style="${rolePos(r.roles[x])}"></i>
-        <span class="lo-who"><b>${esc(nameOf(x))}</b><em>${roleName(r.roles[x])}</em></span><span class="lo-fav ${g.fav ? "yes" : ""}">${star ? "dark" : "lit"} ${esc(placeName(r.favs[x]))}${g.fav ? " +2" : ""}</span><span class="lo-gain">${g.win ? "won +3" : ""}</span><span class="lo-pts">${view.players[x].points}</span></li>`;
+        <span class="lo-who"><b>${esc(nameOf(x))}</b><em>${roleName(r.roles[x])}</em></span><span class="lo-fav ${g.fav ? "yes" : ""}">${star ? "dark" : "lit"} ${esc(placeName(r.favs[x]))}${g.fav ? ` +${g.fav}` : ""}</span><span class="lo-gain">${g.win ? `won +${g.win}` : ""}</span><span class="lo-pts">${view.players[x].points}</span></li>`;
     });
     const next = over ? "The winner" : "The next round";
     const foot = !c ? (over ? `<p class="lo-tap">Tap to close</p>` : "") : `<div class="lo-next">

@@ -124,4 +124,10 @@ export function dealElapsed(v, remaining) {
   return elapsed <= DEAL_GRACE_MS ? elapsed : null;
 }
 
+/** The deal of this view, `elapsed` ms into it, as the board and the phones play it: its schedule and when it began. */
+export function dealClock(v, elapsed) {
+  const bonus = Object.fromEntries(v.order.map((s) => [s, v.players[s]?.bonus?.length ?? 0]));
+  const full = dealSchedule({ order: v.order, dealer: v.dealer, bonus }), short = reducedMotion();
+  return { sched: short ? shortened(full) : full, short, t0: performance.now() - (short ? 0 : elapsed) };
+}
 export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;

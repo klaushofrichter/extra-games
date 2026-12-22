@@ -196,7 +196,7 @@ export function mount(root, ctx) {
       const pic = want(`swirl-${view.map}.webp`);
       if (pic) back += `<g class="ne-swirl" style="transform-origin:${x}px ${y}px"><image href="${pic}" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}"/></g>`;
     }
-    $(".ne-backdrop").innerHTML = back;
+    drawLayer($(".ne-backdrop"), back);
     let s = "";
     for (const gx of GALAXIES[view.map] ?? []) {
       const pic = want(`${gx.pic}.webp`);
@@ -209,7 +209,7 @@ export function mount(root, ctx) {
     const hole = want("blackhole-soft.webp"); // E-143: its outline and border taken out, its edge fading (scripts/nebula-swirls.py)
     if (m.hole) s += hole ? `<image class="ne-hole" href="${hole}" x="${m.hole.x - m.hole.r * 1.15}" y="${m.hole.y - m.hole.r * 1.15}" width="${m.hole.r * 2.3}" height="${m.hole.r * 2.3}"/>` : `<circle cx="${m.hole.x}" cy="${m.hole.y}" r="${m.hole.r * 1.25}" fill="url(#ne-donut)"/>`;
     if (m.core) s += `<circle cx="${m.core.x}" cy="${m.core.y}" r="${m.core.r * 1.6}" fill="url(#ne-core)"/>`;
-    $(".ne-bg").innerHTML = s;
+    drawLayer($(".ne-bg"), s);
     let stars = "", names = "";
     const a = (rot * Math.PI) / 180;
     m.stars.forEach((st, i) => {
@@ -221,8 +221,8 @@ export function mount(root, ctx) {
       const lx = st.x - Math.sin(a) * 30, ly = st.y + Math.cos(a) * 30;
       names += `<text class="ne-name" data-star="${i}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" transform="rotate(${rot} ${lx.toFixed(1)} ${ly.toFixed(1)})">${esc(st.n)}</text>`;
     });
-    $(".ne-stars").innerHTML = stars;
-    $(".ne-names").innerHTML = names;
+    drawLayer($(".ne-stars"), stars);
+    drawLayer($(".ne-names"), names);
   }
 
   /** Lanes claimed so far; a lane being beamed in is drawn by its animation, not here. */

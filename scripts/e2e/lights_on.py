@@ -247,15 +247,6 @@ def fling_action(board, d):
     return None
 
 
-def to_lobby(board):
-    if T.a("GET", "/state")["phase"] in ("active", "paused"):
-        T.a("POST", "/game/end")
-        wait(lambda: T.a("GET", "/state")["phase"] not in ("active", "paused"), 10, "the game to end")
-    if T.a("GET", "/state")["phase"] != "idle":
-        T.a("POST", "/game/close")
-    board.wait_for_selector("button.tile", timeout=20000)
-
-
 def clear_seats():
     for p in T.a("GET", "/state")["players"]:
         T.a("DELETE", f"/players/{p['id']}")
@@ -400,14 +391,14 @@ def with_phones(browser, board):
     wait(lambda: board.locator(".lo-result[hidden]").count() and board.locator(".lo-cell.line").count() <= 1, 15, "a dark city for round 2")
     wait(lambda: k.locator(".lod-end[hidden]").count(), 10, "the phone's next round")
     assert "Round 2/2" in k.inner_text(".lod-facts") and board.locator(".lo-role").count() == 0
-    to_lobby(board)
+    T.to_lobby(board)
     # The next game remembers the portrait Klaus chose.
     T.start_game(board, "lights-on", decks, {"rounds": "1"})
     k.wait_for_selector(".lod-me i")
     wait(lambda: k.locator(".lod-me i").evaluate("(e) => e.style.backgroundPosition") == chosen, 8, "the remembered portrait")
     wait(lambda: chosen in pictures(), 5, "and on the board")
     assert len(set(pictures())) == 4
-    to_lobby(board)
+    T.to_lobby(board)
     clear_seats()
 
 
@@ -603,7 +594,7 @@ def starview(browser, board):
     time.sleep(0.6)
     keep(board, "settings-in-game")
     board.keyboard.press("Escape")
-    to_lobby(board)
+    T.to_lobby(board)
     clear_seats()
 
 
@@ -733,7 +724,7 @@ def rounds(browser, board, n):
     room = d.locator(".summary-scroll").evaluate("(e) => e.scrollWidth - e.clientWidth")
     assert room <= 1, f"the table fits the phone at 390 px: {room} px too wide"
     T.check(d, "the end of the game")
-    to_lobby(board)
+    T.to_lobby(board)
     clear_seats()
 
 
@@ -763,10 +754,10 @@ def main():
                 return
 
             ai_game(board, 2, 7, "board-2", ("south", "east"))
-            to_lobby(board)
+            T.to_lobby(board)
             clear_seats()
             ai_game(board, 8, 14, "board-8", ("south", "east", "north", "west"))
-            to_lobby(board)
+            T.to_lobby(board)
             clear_seats()
 
             # Reduced motion: a whole game of AI players, to its end.

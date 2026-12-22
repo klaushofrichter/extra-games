@@ -27,10 +27,6 @@ export const RULES = {
   winPoints: 3,
   favouritePoints: 2,
 };
-/** Between two rounds the board shows the result this long (the board may go on sooner). */
-export const NEXT_MS = 45000;
-/** Starview ends by itself when nobody has touched the sky for this long. */
-export const WATCH_MS = 120000;
 /** A countdown that was stopped or stands still: its timer never runs out by itself, only the board fires it. */
 export const NEVER_MS = 24 * 60 * 60 * 1000;
 /** If nobody presses Start, the table draws who begins after this long. */

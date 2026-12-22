@@ -4,6 +4,8 @@
 // Squares are numbered row by row, 0 to 76. A line is a set of sides: north 1, east 2, south 4, west 8.
 export const W = 11, H = 7, CELLS = W * H;
 export const PLANT = 3 * W + 5;
+/** How long the results stay before the next round, and how long Starview stays, in ms: the rules' timers, and the board's clocks. */
+export const NEXT_MS = 45000, WATCH_MS = 120000;
 /** The six districts: square, name, lights. The two in the middle row are near; the four corners are worth more. */
 export const DISTRICTS = [
   { cell: 0, id: "harbour", name: "Harbour", lights: 3 },

@@ -4,6 +4,7 @@ export interface District { cell: number; id: string; name: string; lights: numb
 export interface Line { kind: LineKind; rot: number }
 export interface Power { live: Uint8Array; lit: number[]; dist: Int16Array }
 export const W: number, H: number, CELLS: number, PLANT: number;
+export const NEXT_MS: number, WATCH_MS: number;
 export const DISTRICTS: District[];
 export const CORNERS: number[];
 export function district(cell: number): District | undefined;

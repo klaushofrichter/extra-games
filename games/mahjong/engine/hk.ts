@@ -5,8 +5,8 @@
 //
 // Every function that answers an intent takes the state as read-only and returns a new one, or a refusal.
 import { score, points, type Meld, type Score, type WinContext } from "./faan.ts";
-import { shanten, waits as waitsOf } from "./hand.ts";
-import { countsOf, isBonus, kindName, kindOf, KINDS, rng, shuffle, suitOf, TILES, WIND_NAMES } from "./tiles.ts";
+import { waits as waitsOf } from "./hand.ts";
+import { countsOf, isBonus, kindOf, KINDS, rng, shuffle, suitOf, TILES } from "./tiles.ts";
 
 export type Length = "hand" | "east" | "two" | "full";
 export interface HkSettings {
@@ -290,7 +290,6 @@ function drawTile(s: HkState, events: Ev[], ctx: Ctx, dead: boolean): boolean {
 
 // ---------------------------------------------------------------- what a seat may do
 
-const exposedCount = (p: Player) => p.melds.length;
 const handKinds = (p: Player) => p.hand.map(kindOf);
 
 function winContext(s: HkState, seat: number, concealedKinds: number[], winKind: number, extra: Partial<WinContext>): WinContext {
@@ -873,7 +872,6 @@ export function publicHk(s: HkState) {
     over: s.phase === "over",
   };
 }
-export type HkBoardView = ReturnType<typeof publicHk>;
 
 export function seatHk(s: HkState, seat: number) {
   const base = publicHk(s);
@@ -913,9 +911,3 @@ export function seatHk(s: HkState, seat: number) {
   };
 }
 export type HkSeatView = ReturnType<typeof seatHk>;
-
-/** Shanten of a seat's concealed hand (for statistics and the AI). */
-export const handShanten = (hand: number[], exposed: number) => shanten(countsOf(hand), exposed);
-
-export const windName = (w: number) => WIND_NAMES[w]!;
-export { kindName };
