@@ -5,14 +5,14 @@
 /** The flying saucer: its size (px of the 1920 board), its time, which share of that it grows and shrinks, how it sways and tilts. */
 export const UFO = { size: 60, ms: 7500, grow: 0.17, wobbles: 3, sway: 26, tilt: 9 };
 /** The comet: slower than a shooting star, with a coma and two tails; its head's place in the picture, and how its way bends. */
-export const COMET = { w: 510, h: 220, head: 105, ms: 7000, bend: 40 };
+export const COMET = { w: 510, h: 220, head: 105, ms: 7000, bend: 40, light: 0.68 };
 /** The satellites: how many, how far apart (a little uneven), how long each needs from side to side. */
-export const PEARLS = { count: 18, gap: 46, ms: 9000 };
-/** Sputnik: its size, its time, and its signal: so long a beep, and so long a pause. */
-export const SPUTNIK = { w: 160, h: 93, ms: 10800, beep: 0.3, pause: 0.3 };
+export const PEARLS = { count: 13, gap: 46, ms: 4500 };
+/** Sputnik: its size (its ball at 170 of the picture's 190), its time, and its signal: so long a beep, and so long a pause. */
+export const SPUTNIK = { w: 80, h: 46, ms: 10800, beep: 0.3, pause: 0.3 };
 
 /** How often each comes instead of a shooting star, the rarest last. */
-export const CHANCES = [["comet", 1 / 18], ["ufo", 1 / 25], ["pearls", 1 / 45], ["sputnik", 1 / 70]];
+export const CHANCES = [["comet", 1 / 15], ["pearls", 1 / 50], ["sputnik", 1 / 70], ["ufo", 1 / 120]];
 /** What the next one is, from a number between 0 and 1. */
 export function nextFlyer(random) {
   for (const [kind, p] of CHANCES) if ((random -= p) < 0) return kind;
@@ -54,11 +54,15 @@ function through({ at, halfW, halfH }, before, after, bend = 0) {
   };
 }
 
-// Drawn once each: the coma's light colour and the tails'.
+// Drawn once each: the coma's light colour and the tails'. Mostly one of the first two, from time to time another.
 const LOOKS = [
   { coma: [120, 235, 200], dust: [226, 178, 190], gas: [255, 205, 214] }, // green and rose
   { coma: [135, 195, 255], dust: [140, 185, 245], gas: [215, 236, 255] }, // blue and white
+  { coma: [255, 206, 130], dust: [235, 170, 120], gas: [255, 232, 190] }, // gold
+  { coma: [196, 160, 255], dust: [168, 140, 230], gas: [235, 215, 255] }, // violet
+  { coma: [255, 160, 150], dust: [225, 140, 150], gas: [255, 215, 205] }, // red
 ];
+const anyLook = () => Math.floor(Math.random() < 0.7 ? between(0, 2) : between(2, LOOKS.length));
 const pictures = [];
 function cometPicture(i) {
   if (pictures[i]) return pictures[i];
@@ -73,7 +77,7 @@ function cometPicture(i) {
       const all = dust + gas + coma + core, o = (y * w + x) * 4;
       if (all < 0.004) continue;
       for (let k = 0; k < 3; k++) img.data[o + k] = (dust * look.dust[k] + gas * look.gas[k] + coma * look.coma[k] + core * 255) / all;
-      img.data[o + 3] = 255 * Math.min(1, all);
+      img.data[o + 3] = 255 * COMET.light * Math.min(1, all);
     }
   Object.assign(c, { width: w, height: h });
   g.putImageData(img, 0, 0);
@@ -104,7 +108,7 @@ const FLYERS = {
       const el = into.appendChild(element("lo-ufo", UFO.size, UFO.size));
       return run(el, steps(72, (t) => {
         const p = path(t), size = Math.min(1, t / UFO.grow, (1 - t) / UFO.grow), tilt = UFO.tilt * Math.sin(2 * Math.PI * UFO.wobbles * t + 1);
-        return { transform: `translate(${(p.x - UFO.size / 2).toFixed(1)}px, ${(p.y - UFO.size / 2).toFixed(1)}px) rotate(${(rot + tilt).toFixed(1)}deg) scale(${(size * (2 - size)).toFixed(3)})` };
+        return { transform: `translate(${(p.x - UFO.size / 2).toFixed(2)}px, ${(p.y - UFO.size / 2).toFixed(2)}px) rotate(${(rot + tilt).toFixed(2)}deg) scale(${(size * (2 - size)).toFixed(3)})` };
       }), UFO.ms);
     },
   },
@@ -113,7 +117,7 @@ const FLYERS = {
     way: (env) => through(env, COMET.head, COMET.w, COMET.bend * (Math.random() < 0.5 ? -1 : 1)),
     fly(into, path) {
       const { w, h, head } = COMET, el = into.appendChild(element("lo-comet", w, h));
-      el.style.backgroundImage = `url(${cometPicture(Math.floor(Math.random() * LOOKS.length))})`;
+      el.style.backgroundImage = `url(${cometPicture(anyLook())})`;
       el.style.transformOrigin = `${w - head}px 50%`;
       return run(el, along(path, 36, w - head, h / 2), COMET.ms);
     },
@@ -126,8 +130,8 @@ const FLYERS = {
       let delay = 0;
       return Promise.all(Array.from({ length: PEARLS.count }, () => {
         const dot = el.appendChild(document.createElement("i"));
-        dot.style.opacity = between(0.7, 1).toFixed(2);
-        const at = (p) => `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+        dot.style.opacity = between(0.45, 0.65).toFixed(2);
+        const at = (p) => `translate(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px)`;
         const done = run(dot, [{ transform: at(a) }, { transform: at(b) }], PEARLS.ms, delay);
         delay += (PEARLS.gap * between(0.7, 1.5)) / speed;
         return done;
@@ -136,9 +140,9 @@ const FLYERS = {
   },
   /** Straight on, its four antennas behind it. */
   sputnik: {
-    way: (env) => through(env, 17, SPUTNIK.w),
+    way: (env) => through(env, 10, SPUTNIK.w),
     fly(into, path) {
-      const { w, h } = SPUTNIK, head = w - 17, el = into.appendChild(element("lo-sputnik", w, h));
+      const { w, h } = SPUTNIK, head = (w * 170) / 190, el = into.appendChild(element("lo-sputnik", w, h));
       el.style.transformOrigin = `${head}px 50%`;
       return run(el, along(path, 1, head, h / 2), SPUTNIK.ms);
     },
@@ -152,7 +156,7 @@ function along(path, n, hx, hy) {
     let a = (Math.atan2(q.y - r.y, q.x - r.x) * 180) / Math.PI;
     if (last !== null) a += 360 * Math.round((last - a) / 360); // never the long way round
     last = a;
-    return { transform: `translate(${(p.x - hx).toFixed(1)}px, ${(p.y - hy).toFixed(1)}px) rotate(${a.toFixed(1)}deg)` };
+    return { transform: `translate(${(p.x - hx).toFixed(2)}px, ${(p.y - hy).toFixed(2)}px) rotate(${a.toFixed(2)}deg)` };
   });
 }
 

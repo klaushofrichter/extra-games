@@ -612,9 +612,9 @@ describe("the game's files", () => {
     expect(cues.length).toBeGreaterThan(8);
     for (const c of [...cues, "hum"]) expect(files, c).toContain(join(dir, `assets/sounds/${c}.mp3`));
   });
-  it("what crosses the sky: a comet a little more often than the saucer, satellites more rarely, Sputnik the rarest; none is told", () => {
+  it("what crosses the sky: a comet most often, then satellites, Sputnik and, the rarest, the saucer; none is told", () => {
     const p = Object.fromEntries(CHANCES), n = 100_000, seen: Record<string, number> = {};
-    expect(p.comet > p.ufo && p.ufo > p.pearls && p.pearls > p.sputnik).toBe(true);
+    expect(p.comet > p.pearls && p.pearls > p.sputnik && p.sputnik > p.ufo).toBe(true);
     for (let i = 0; i < n; i++) seen[nextFlyer(i / n)] = (seen[nextFlyer(i / n)] ?? 0) + 1;
     for (const [kind, share] of CHANCES) expect(seen[kind] / n).toBeCloseTo(share, 3);
     expect(seen.meteor / n).toBeGreaterThan(0.85);

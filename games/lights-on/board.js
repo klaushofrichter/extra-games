@@ -956,7 +956,7 @@ export function mount(root, ctx) {
   box.loFly = fly; // for the browser check
   function shootingStar() {
     star = setTimeout(() => {
-      fly(nextFlyer(Math.random()));
+      if (!box.dataset.calm) fly(nextFlyer(Math.random())); // (the browser check wants the sky to itself)
       shootingStar();
     }, between(25000, 65000));
   }

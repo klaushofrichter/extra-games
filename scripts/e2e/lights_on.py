@@ -240,7 +240,7 @@ def fling_action(board, d):
         wait(lambda: board.locator(".lo-loose.ok").count(), 5, f"the {kind} card on its target")
         time.sleep(0.5)
         keep(board, f"board-{kind}")
-        verb = {"blow": "Break it", "fix": "Insert it"}.get(kind, "Play it")
+        verb = {"blow": "Break it", "fix": "Insert it", "cut": "Remove it"}.get(kind, "Play it")
         assert board.locator(".lo-tools [data-do=ok]").inner_text().strip() == verb and f"{verb.lower()}?" in board.inner_text(".lo-tools p"), verb
         if kind in ("blow", "fix"):
             assert d.locator("[data-do=hok]").inner_text().strip() == verb, verb
@@ -414,9 +414,9 @@ CLEAR = """() => {
   if (!name) return null;
   return { circle: gap(box(name), box(circle)), letters: Math.min(...[...document.querySelectorAll('.lo-heaven .rim b')].map((b) => gap(box(name), box(b)))), info: gap(box(name), box(document.querySelector('.lo-info'))) };
 }"""
-AIR = """() => { const air = [...document.querySelectorAll('.lo-air, .lo-heaven .air')].find((a) => a.children.length); if (!air) return null;
-  const c = getComputedStyle(air.closest('.lo-heaven') ?? air), m = air.getBoundingClientRect(), g = document.querySelector('.lo-city').getBoundingClientRect(), r = air.firstElementChild.getBoundingClientRect();
-  return { clipped: c.overflow === 'hidden' && Math.abs(m.left - g.left) < 2 && Math.abs(m.right - g.right) < 2 && Math.abs(m.top - g.top) < 2 && Math.abs(m.bottom - g.bottom) < 2, x: r.x + r.width / 2 - m.x, y: r.y + r.height / 2 - m.y, tilt: /rotate\\((-?[\\d.]+)/.exec(air.firstElementChild.getAnimations()[0]?.effect.getKeyframes()[0].transform ?? '')?.[1] }; }"""
+AIR = """() => { const air = [...document.querySelectorAll('.lo-air, .lo-heaven .air')].find((a) => a.children.length); if (!air) return null; const it = air.querySelector('.lo-flyer') ?? air.firstElementChild;
+  const c = getComputedStyle(air.closest('.lo-heaven') ?? air), m = air.getBoundingClientRect(), g = document.querySelector('.lo-city').getBoundingClientRect(), r = it.getBoundingClientRect();
+  return { clipped: c.overflow === 'hidden' && Math.abs(m.left - g.left) < 2 && Math.abs(m.right - g.right) < 2 && Math.abs(m.top - g.top) < 2 && Math.abs(m.bottom - g.bottom) < 2, x: r.x + r.width / 2 - m.x, y: r.y + r.height / 2 - m.y, tilt: /rotate\\((-?[\\d.]+)/.exec(it.getAnimations()[0]?.effect.getKeyframes()[0].transform ?? '')?.[1] }; }"""
 
 # Where what flies begins and ends: is that outside the map?
 ENDS = """() => { const e = document.querySelector('.lo-flyer'), m = e.closest('.lo-air, .lo-heaven').getBoundingClientRect(), list = e.getAnimations({ subtree: true }), hits = (r) => r.right > m.left + 1 && r.left < m.right - 1 && r.bottom > m.top + 1 && r.top < m.bottom - 1;
@@ -495,6 +495,7 @@ def starview(browser, board):
         keep(board, f"last-moves-{edge}")
     T.a("POST", "/face", {"edge": "south"})
     # Shooting stars: anywhere on the map, in any direction, cut off at its edge; and one that is none.
+    board.evaluate("document.querySelector('.lo-root').dataset.calm = '1'")
     spots = []
     for i in range(14):
         board.evaluate("document.querySelector('.lo-root').loFly('meteor')")

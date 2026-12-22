@@ -4911,6 +4911,10 @@ Records are history: an older record is not edited when a newer one changes it. 
   Also from Klaus: facing east or west, the last moves are one line each, one under the other for the reader, and scroll that way
   (they stood side by side in narrow columns). The rules now say why the hands run out at the
   end of a round (Klaus asked).
-- **E-220 · 2026-12-22 · Klaus** — **Lights On: a fuse is broken or inserted, not played.** The button for a Blown fuse says *Break it*,
-  for a New fuse *Insert it*, on the board and on the phone, and the board asks "New fuse for Emma: insert it?". The cable
-  cutter and the telescope keep *Play it*.
+- **E-220 · 2026-12-22 · Klaus** — **Lights On: a fuse is broken or inserted and a line removed, not played.** The button says *Break
+  it* for a Blown fuse, *Insert it* for a New fuse and *Remove it* for the Cable cutter on a line, on the board and on the phone,
+  and the board asks the same ("New fuse for Emma: insert it?"). The telescope keeps *Play it*.
+- **E-221 · 2026-12-22 · Klaus** — **Lights On: what crosses the sky, tuned.** After seeing E-219: the comet 1 in 15, dimmer, now and
+  then in another colour (gold, violet, red besides green and rose, blue and white); the satellites 1 in 50, thirteen instead of
+  eighteen, dimmer, twice as fast, with a soft low wind instead of the bells; Sputnik 1 in 70 at half its size; the saucer 1 in
+  120, now the rarest. "We like smooth movement": each moves on a layer of its own, in fractions of a pixel, at an even pace.

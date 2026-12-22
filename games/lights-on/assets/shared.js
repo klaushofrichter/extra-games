@@ -28,7 +28,7 @@ export const CARDS = {
   dead: { name: "Dead end", text: "One cable, and nothing goes on from here." },
   blow: { name: "Blown fuse", play: "Break it", text: "A player can't lay lines until the fuse is repaired." },
   fix: { name: "New fuse", play: "Insert it", text: "Repairs a blown fuse, your own or another's." },
-  cut: { name: "Cable cutter", text: "Takes one line off the board." },
+  cut: { name: "Cable cutter", play: "Remove it", text: "Takes one line off the board." },
   look: { name: "Telescope", text: "Is this corner district the faulty one? Only you see it." },
 };
 

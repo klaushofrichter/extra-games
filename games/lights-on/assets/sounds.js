@@ -17,10 +17,10 @@ export const GAINS = {
   night: 0.7, // dawn comes over a dark city
   swoosh: 0.4, // the city fades to the stars and back
   meteor: 0.3, // a shooting star passes
-  ufo: 0.22, // once in a while
-  comet: 0.45, // more often than that
-  pearls: 0.4, // hardly ever
-  sputnik: 0.12, // almost never
+  ufo: 0.22, // hardly ever
+  comet: 0.45, // the most frequent of them
+  pearls: 0.3, // a string of satellites
+  sputnik: 0.12,
   tick: 0.3, // the light that draws who begins, from player to player
   drawn: 0.4, // it stops: who begins a round
   card: 0.25, // a card lands, is taken back or thrown away
@@ -98,26 +98,33 @@ export function theremin(ac, t, out) {
   wave.start(t);
   wave.stop(end);
 }
-/** The comet: a breath of air that opens and closes again as it passes, with a few high glassy notes sinking in it. */
-function passing(ac, t, out) {
-  const long = COMET.ms / 1000, end = t + long, n = Math.floor(ac.sampleRate * 2), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+/** Air that opens and closes again: noise in a band that goes from the first pitch to the second and to the third. */
+function breath(ac, t, out, long, [from, over, to], type, level) {
+  const end = t + long, n = Math.floor(ac.sampleRate * 2), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
   const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   src.buffer = buf;
   src.loop = true;
-  f.type = "bandpass";
+  f.type = type;
   f.Q.value = 1.4;
-  f.frequency.setValueAtTime(500, t);
-  f.frequency.exponentialRampToValueAtTime(1900, t + long * 0.45);
-  f.frequency.exponentialRampToValueAtTime(350, end);
+  f.frequency.setValueAtTime(from, t);
+  f.frequency.exponentialRampToValueAtTime(over, t + long * 0.45);
+  f.frequency.exponentialRampToValueAtTime(to, end);
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.linearRampToValueAtTime(0.9, t + long * 0.45);
+  g.gain.linearRampToValueAtTime(level, t + long * 0.45);
   g.gain.linearRampToValueAtTime(0.0001, end);
   src.connect(f).connect(g).connect(out);
   src.start(t);
   src.stop(end);
+}
+/** The comet: a breath of air as it passes, with a few high glassy notes sinking in it. */
+function passing(ac, t, out) {
+  const long = COMET.ms / 1000;
+  breath(ac, t, out, long, [500, 1900, 350], "bandpass", 0.9);
   [2637, 2349, 1976, 1760, 1568, 1319, 1175].forEach((freq, i) => ping(ac, out, t + long * (0.16 + i * 0.09), { freq, decay: 1.3, gain: 0.13 }));
 }
+/** The satellites: a low wind, as long as the string needs to pass. */
+const wind = (ac, t, out) => breath(ac, t, out, (PEARLS.ms * 1.5) / 1000, [120, 260, 110], "lowpass", 0.9);
 /** Sputnik's signal: a beep, a pause as long, louder as it comes and softer as it leaves. */
 function signal(ac, t, out) {
   const long = SPUTNIK.ms / 1000, end = t + long, o = ac.createOscillator(), key = ac.createGain(), g = ac.createGain();
@@ -137,11 +144,6 @@ function signal(ac, t, out) {
   o.start(t);
   o.stop(end);
 }
-/** The satellites: a tiny bell for each, up and down a scale. */
-const beads = (ac, t, out) => {
-  const scale = [1047, 1175, 1319, 1568, 1760, 2093];
-  for (let i = 0; i < PEARLS.count; i++) ping(ac, out, t + 0.5 + i * 0.36, { freq: scale[Math.abs((i % 10) - 5)], decay: 0.7, gain: 0.3 });
-};
 const click = (ac, t, out) => ping(ac, out, t, { freq: 1500, decay: 0.05, gain: 0.4 });
 const STAND_IN = {
   relay: click,
@@ -157,7 +159,7 @@ const STAND_IN = {
   meteor: (ac, t, out) => noise(ac, out, t, 1.2, 700, 120, 0.4),
   ufo: theremin,
   comet: passing,
-  pearls: beads,
+  pearls: wind,
   sputnik: signal,
   tick: (ac, t, out) => ping(ac, out, t, { freq: 1100, decay: 0.05, gain: 0.3 }),
   drawn: (ac, t, out) => [523, 784].forEach((f, i) => ping(ac, out, t + i * 0.1, { freq: f, decay: 0.7, gain: 0.35 })),
