@@ -1,14 +1,15 @@
-# Lights On (working title): concept
+# Lights On: concept
 
 A game for 2 to 8 players about power lines and a secret. A storm has blacked out the city. The crew lays cables from
 the power plant to light the districts before dawn. Some players are secretly stargazers, who love the dark sky and
 want the city to stay dark.
 
-Status: concept, nothing built. **Every number below is a first guess** until simulated.
+Status: concept, nothing built. Klaus chose the title and the painted night city (22 Dec 2026). The numbers come from a
+rough simulation (below), not from play.
 
 ## Rules on one page
 
-**Goal.** The crew wins the round with **8 lights** or more. The stargazers win when dawn comes first.
+**Goal.** The crew wins the round when enough lights are on (the table below). The stargazers win when dawn comes first.
 
 **Set-up.** 11 × 7 squares; the power plant in the middle, six districts at the edges. The two near ones (middle left
 and right) are worth 1 light, the four in the corners 3. One corner district, nobody knows which, has a **faulty
@@ -18,8 +19,9 @@ transformer**: when it is reached, it gives no light. Each phone shows, secretly
 
   | Players | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
   | --- | --- | --- | --- | --- | --- | --- | --- |
-  | Crew cards | 2 | 3 | 4 | 4 | 5 | 5 | 6 |
-  | Stargazer cards | 1 | 1 | 1 | 2 | 2 | 3 | 3 |
+  | Crew cards | 2 | 3 | 3 | 4 | 5 | 5 | 6 |
+  | Stargazer cards | 1 | 1 | 2 | 2 | 2 | 3 | 3 |
+  | **Lights the crew needs** | 4 | 9 | 6 | 8 | 9 | 8 | 8 |
 
 - a **favourite district**: crew members want it lit, stargazers want it dark;
 - a **hand of 5 cards** from a deck of 60.
@@ -42,14 +44,36 @@ transformer**: when it is reached, it gives no light. Each phone shows, secretly
 **The power is real.** A district counts only while its line is connected. Cut a line, and everything behind it goes
 dark until somebody mends it.
 
-**End of a round.** At once with 8 lights, or at dawn: the deck is empty and nobody has a card left. All roles are shown.
+**End of a round.** At once when the crew has its lights, or at dawn: the deck is empty and nobody has a card left. All roles are shown.
 
-**Points.** Three rounds. Winners of the round get 3 points each. Everybody gets 2 more when their favourite district is as
+**Points.** One to three rounds, a setting. Winners of the round get 3 points each. Everybody gets 2 more when their favourite district is as
 they wanted it. Most points wins.
 
 **What makes it its own game.** The start in the middle, lines that lose their power, lights to add up, the faulty district
 and the favourites. An honest player pulling towards a favourite looks like a saboteur, and with two players the
 favourites carry the game when no stargazer is dealt. The rules text, cards, names and art are our own.
+
+### What the simulation says
+
+`scripts/lights-on-sim.mjs` plays the rules with simple players: the crew lays what helps most, stargazers hinder more
+boldly towards dawn, everybody remembers who made things worse. 250 games for each table (8 players: 80).
+
+| Players | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Crew wins | 74 % | 51 % | 55 % | 62 % | 55 % | 52 % | 75 % |
+| Turns in a round | 34 | 48 | 46 | 44 | 48 | 48 | 42 |
+
+- **The number of stargazers dealt decides most.** At 4 players the crew wins 99 % against one and 27 % against two. The
+  unseen role card is good for doubt, but makes rounds uneven. If that annoys in play, the lights needed could follow the
+  roles dealt, without being told why.
+- **With one fixed number of lights for all tables** (8), the crew won between 33 % and 100 %; hence a number per table.
+- **Eight players:** 8 lights are a little easy, 9 too hard (36 %).
+- **Dead ends are the sharpest knob:** two more, and fewer good lines, cost the crew 30 to 45 points at 3 to 8 players.
+- **Two players** is the weakest table: without a stargazer the crew always wins. The favourites have to carry it, and
+  they are not in this simulation's result.
+- **Length:** 34 to 48 turns, so about 15 to 25 minutes a round at half a minute a turn: one round is a game.
+
+Real people bluff better and read each other better than this, so expect the numbers to move.
 
 ## The board
 
@@ -66,11 +90,11 @@ Three directions were tried:
 
 | | |
 | --- | --- |
-| **A · Painted night city** (suggested) | ![A](lights-on/a-painted.webp) |
+| **A · Painted night city** (chosen) | ![A](lights-on/a-painted.webp) |
 | **B · Switchboard** | ![B](lights-on/b-switchboard.webp) |
 | **C · Paper cut** | ![C](lights-on/c-paper.webp) |
 
-**A** is the richest and tells the story by itself: laying a line wakes up a street. **B** is handsome, but looks like
+Klaus chose **A**. It is the richest and tells the story by itself: laying a line wakes up a street. **B** is handsome, but looks like
 Copper Pipes again. **C** reads best from far away; its clear, bright cable should be taken over into A.
 
 Title picture, the phone, the cards and the townspeople in style A:
@@ -128,6 +152,6 @@ The hum rising with the lights is the immersive part: a dark city is silent, a l
 
 ## Open questions
 
-1. Style A, with C's clear cable?
-2. A title. *Lights On* is only a working title, not checked against existing games.
-3. The numbers: 8 lights, 60 cards, the roles by player count. To be settled with simulated games before any art is final.
+1. The unseen role card: keep the doubt, or fix the number of stargazers?
+2. Is the two-player game worth having, or is it 3 to 8?
+3. The name: a web search found no board or card game called *Lights On* (22 Dec 2026); that is no trademark check.
