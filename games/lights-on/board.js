@@ -10,7 +10,8 @@ import { binStack, cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, DISTR
 import { placeOfZone } from "/games/lights-on/assets/astro.js";
 import { nightSky } from "/games/lights-on/assets/skyview.js";
 import { KEY, remember } from "/games/lights-on/assets/portraits.js";
-import { cityHum, cue, loadSounds, UFO } from "/games/lights-on/assets/sounds.js";
+import { CALLED, launch, nextFlyer } from "/games/lights-on/assets/flyers.js";
+import { cityHum, cue, loadSounds } from "/games/lights-on/assets/sounds.js";
 
 const S = 120, X0 = 300, Y0 = 120;
 const middle = (cell) => ({ x: X0 + (cell % W) * S + S / 2, y: Y0 + Math.floor(cell / W) * S + S / 2 });
@@ -279,16 +280,15 @@ export function mount(root, ctx) {
     }).join("");
   }
   /** One finger scrolls the last moves, however the board is turned; a new move brings the list back to its beginning. */
-  let scrolled = { key: "", top: 0, left: 0 };
+  let scrolled = { key: "", top: 0 };
   function keepScroll(v) {
     const ul = $(".lo-past ul"), key = `${v.round}:${v.moveNo}:${rot}`;
-    if (scrolled.key === key) (ul.scrollTop = scrolled.top), (ul.scrollLeft = scrolled.left);
-    else scrolled = { key, top: 0, left: 0 };
+    if (scrolled.key === key) ul.scrollTop = scrolled.top;
+    else scrolled = { key, top: 0 };
     touchScroll(ul);
     const more = () => {
       scrolled.top = ul.scrollTop;
-      scrolled.left = ul.scrollLeft;
-      ul.classList.toggle("more", ul.scrollTop + ul.clientHeight < ul.scrollHeight - 2 || ul.scrollLeft + ul.clientWidth < ul.scrollWidth - 2);
+      ul.classList.toggle("more", ul.scrollTop + ul.clientHeight < ul.scrollHeight - 2);
     };
     ul.addEventListener("scroll", more, { passive: true });
     more();
@@ -921,47 +921,28 @@ export function mount(root, ctx) {
     cue(info, "meteor");
   }
   /**
-   * The flying saucer: it grows out of nothing somewhere at one side of the map (as the reader sees it), flies to the other
-   * side and shrinks away there. Lit squares lie over it, so it shows only where it is dark; it takes a way that is mostly dark.
-   * False when nearly everything is lit; `anyway`: then it flies all the same.
+   * One of the others (assets/flyers.js), one at a time. False when there is no dark way for it; `anyway`: then it flies all
+   * the same. Null when nothing flies now.
    */
-  function saucer(anyway = false) {
-    if (reduced() || document.hidden || !view || box.querySelector(".lo-ufo")) return true;
-    const a = (rot * Math.PI) / 180, flat = Math.abs(rot) === 90, halfW = ((flat ? H : W) * S) / 2 - UFO.size, halfH = ((flat ? W : H) * S) / 2 - UFO.size;
-    const night = watching() || box.classList.contains("lo-nightof"), over = box.classList.contains("lo-dayof") && !night;
-    const at = (x, y) => ({ x: (W * S) / 2 + x * Math.cos(a) - y * Math.sin(a), y: (H * S) / 2 + x * Math.sin(a) + y * Math.cos(a) });
-    const dark = (p) => night || !cells[Math.min(H - 1, Math.max(0, Math.floor(p.y / S))) * W + Math.min(W - 1, Math.max(0, Math.floor(p.x / S)))].classList.contains("live");
-    const way = (from, to) => (t) => {
-      const k = Math.max(0, Math.min(1, (t - UFO.grow) / (1 - 2 * UFO.grow))), go = k * k * (3 - 2 * k), calm = Math.sin(Math.PI * k);
-      return at(from.x + (to.x - from.x) * go, from.y + (to.y - from.y) * go + UFO.sway * calm * Math.sin(2 * Math.PI * UFO.wobbles * k));
-    };
-    let best = null;
-    for (let i = 0; i < 40; i++) {
-      const side = Math.random() < 0.5 ? -1 : 1, from = { x: side * between(0.55, 1) * halfW, y: between(-1, 1) * halfH }, to = { x: -side * between(0.55, 1) * halfW, y: between(-1, 1) * halfH }, path = way(from, to);
-      let share = 0;
-      for (let t = 0; t <= 40; t++) share += dark(path(t / 40)) / 41;
-      if (dark(path(0)) && dark(path(1))) share += 0.5;
-      if (!best || share > best.share) best = { path, share };
-      if (best.share > 1.2) break; // both ends and 70 % of the way in the dark: it may pass behind a lit street
-    }
-    if (!anyway && (over || best.share < 0.9)) return false;
-    const el = document.createElement("i"), n = 72;
-    el.className = "lo-ufo";
-    el.style.width = el.style.height = `${UFO.size}px`;
-    const frames = Array.from({ length: n + 1 }, (_, i) => {
-      const t = i / n, p = best.path(t), size = Math.min(1, t / UFO.grow, (1 - t) / UFO.grow), tilt = UFO.tilt * Math.sin(2 * Math.PI * UFO.wobbles * t + 1);
-      return { transform: `translate(${(p.x - UFO.size / 2).toFixed(1)}px, ${(p.y - UFO.size / 2).toFixed(1)}px) rotate(${(rot + tilt).toFixed(1)}deg) scale(${(size * (2 - size)).toFixed(3)})` };
-    });
-    sky().appendChild(el);
-    el.animate(frames, { duration: UFO.ms, fill: "both" }).finished.finally(() => el.remove()).catch(() => {});
-    cue(info, "ufo");
-    return true;
+  function flyer(kind, anyway = false) {
+    if (reduced() || document.hidden || !view || box.querySelector(".lo-flyer")) return null;
+    const night = watching() || box.classList.contains("lo-nightof");
+    if (!anyway && !night && box.classList.contains("lo-dayof")) return false;
+    const a = (rot * Math.PI) / 180, flat = Math.abs(rot) === 90, within = (v, n) => Math.min(n - 1, Math.max(0, Math.floor(v / S)));
+    const flies = launch(kind, sky(), {
+      rot, halfW: ((flat ? H : W) * S) / 2, halfH: ((flat ? W : H) * S) / 2,
+      at: (x, y) => ({ x: (W * S) / 2 + x * Math.cos(a) - y * Math.sin(a), y: (H * S) / 2 + x * Math.sin(a) + y * Math.cos(a) }),
+      dark: (p) => night || !cells[within(p.y, H) * W + within(p.x, W)].classList.contains("live"),
+    }, anyway);
+    if (flies) cue(info, kind);
+    return flies;
   }
-  const fly = (kind) => {
-    if (reduced() || document.hidden || !view || (box.classList.contains("lo-dayof") && !watching())) return;
-    if (kind !== "ufo" || !saucer()) meteor();
+  const fly = (kind, anyway) => {
+    if (reduced() || document.hidden || !view || (box.classList.contains("lo-dayof") && !watching() && !anyway)) return;
+    if (kind === "meteor" || flyer(kind, anyway) === false) meteor();
   };
-  // A drag from the left status box to the bin calls it, for who knows.
+  // A drag from the left status box to the bin calls them, one after the other, for who knows.
+  let called = 0;
   let swipe = null;
   const inside = (el, e) => {
     const r = el.getBoundingClientRect();
@@ -969,13 +950,13 @@ export function mount(root, ctx) {
   };
   box.addEventListener("pointerdown", (e) => (swipe = e.target.closest(".lo-strip.left") ? e.pointerId : null), { capture: true });
   box.addEventListener("pointerup", (e) => {
-    if (swipe === e.pointerId && inside($(".lo-discard"), e)) saucer(true);
+    if (swipe === e.pointerId && inside($(".lo-discard"), e) && flyer(CALLED[called % CALLED.length], true)) called++;
     swipe = null;
   }, { capture: true });
   box.loFly = fly; // for the browser check
   function shootingStar() {
     star = setTimeout(() => {
-      fly(Math.random() < 1 / 25 ? "ufo" : "meteor");
+      fly(nextFlyer(Math.random()));
       shootingStar();
     }, between(25000, 65000));
   }

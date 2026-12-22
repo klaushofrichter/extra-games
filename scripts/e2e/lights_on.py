@@ -414,6 +414,13 @@ AIR = """() => { const air = [...document.querySelectorAll('.lo-air, .lo-heaven 
   const c = getComputedStyle(air.closest('.lo-heaven') ?? air), m = air.getBoundingClientRect(), g = document.querySelector('.lo-city').getBoundingClientRect(), r = air.firstElementChild.getBoundingClientRect();
   return { clipped: c.overflow === 'hidden' && Math.abs(m.left - g.left) < 2 && Math.abs(m.right - g.right) < 2 && Math.abs(m.top - g.top) < 2 && Math.abs(m.bottom - g.bottom) < 2, x: r.x + r.width / 2 - m.x, y: r.y + r.height / 2 - m.y, tilt: /rotate\\((-?[\\d.]+)/.exec(air.firstElementChild.getAnimations()[0]?.effect.getKeyframes()[0].transform ?? '')?.[1] }; }"""
 
+# Where what flies begins and ends: is that outside the map?
+ENDS = """() => { const e = document.querySelector('.lo-flyer'), m = e.closest('.lo-air, .lo-heaven').getBoundingClientRect(), list = e.getAnimations({ subtree: true }), hits = (r) => r.right > m.left + 1 && r.left < m.right - 1 && r.bottom > m.top + 1 && r.top < m.bottom - 1;
+  const one = list[0], was = one.currentTime, box = one.effect.target, out = [];
+  for (const t of [0, one.effect.getComputedTiming().endTime]) { one.currentTime = t; const h = new DOMMatrix(getComputedStyle(box).transform), [ox, oy] = getComputedStyle(box).transformOrigin.split(' ').map(parseFloat), k = m.width / 1320;
+    const x = m.left + (h.e + ox) * k, y = m.top + (h.f + oy) * k; out.push(!hits({ left: x, right: x, top: y, bottom: y })); }
+  one.currentTime = was; return { out }; }"""
+
 
 def saucer(board):
     a = board.evaluate(AIR)
@@ -468,7 +475,9 @@ def starview(browser, board):
         time.sleep(0.6)
         assert board.locator(".lo-past li").count() == 8 and board.locator(".lo-past li.now").count() == 1
         flat = edge in ("west", "east")
-        room = board.evaluate("(flat) => { const u = document.querySelector('.lo-past ul'); return flat ? u.scrollWidth - u.clientWidth : u.scrollHeight - u.clientHeight; }", flat)
+        room = board.evaluate("(() => { const u = document.querySelector('.lo-past ul'); return u.scrollHeight - u.clientHeight; })()")
+        if flat:  # one line a move, one under the other as the reader sees them
+            assert board.locator(".lo-past li").evaluate_all("(l) => l.every((e, i) => e.offsetHeight < 26 && (!i || e.offsetTop > l[i - 1].offsetTop))")
         if room <= 1 and not flat:  # short names: all of them fit
             assert board.locator(".lo-past li").last.evaluate("(e) => { const r = e.getBoundingClientRect(), u = e.parentElement.getBoundingClientRect(); return r.top >= u.top - 1 && r.bottom <= u.bottom + 1; }")
             keep(board, f"last-moves-{edge}")
@@ -476,8 +485,8 @@ def starview(browser, board):
         assert room > 10, f"eight moves need scrolling facing {edge}: {room}"
         b = board.locator(".lo-past ul").bounding_box()
         x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
-        drag(board, (x, y), {"south": (x, y - 90), "north": (x, y + 90), "west": (x, y - 90), "east": (x, y + 90)}[edge])
-        moved = board.evaluate("(flat) => { const u = document.querySelector('.lo-past ul'); return flat ? u.scrollLeft : u.scrollTop; }", flat)
+        drag(board, (x, y), {"south": (x, y - 90), "north": (x, y + 90), "west": (x + 90, y), "east": (x - 90, y)}[edge])
+        moved = board.evaluate("document.querySelector('.lo-past ul').scrollTop")
         assert moved > 5, f"the last moves scroll facing {edge}: {moved}"
         keep(board, f"last-moves-{edge}")
     T.a("POST", "/face", {"edge": "south"})
@@ -503,9 +512,12 @@ def starview(browser, board):
         # A drag inside the box is none; from the box to the bin it is, once at a time.
         a, z = centre(board, ".lo-strip.left .lo-num"), centre(board, ".lo-pile")
         drag(board, a, centre(board, ".lo-past"))
-        assert board.locator(".lo-ufo").count() == 0
-        for _ in range(2):
+        assert board.locator(".lo-flyer").count() == 0
+        if edge == "east":  # the first call by hand, the others below
             drag(board, a, z)
+            drag(board, a, z)
+        else:
+            board.evaluate("document.querySelector('.lo-root').loFly('ufo', true)")
         assert board.locator(".lo-ufo").count() == 1, f"one saucer, facing {edge}"
         start = saucer(board)
         assert start["clipped"] and start["x"] > 0 and start["y"] > 0 and start["size"] < 45, f"it grows out of nothing inside the map: {start}"
@@ -519,6 +531,18 @@ def starview(browser, board):
         half = 660 if side == "x" else 420
         assert late and (start[side] < half) != (late[side] < half), f"from one side to the other, facing {edge}: {start} {late}"
         wait(lambda: board.locator(".lo-ufo").count() == 0, 4, "it is gone")
+    # Called again they come in turn: the comet, the satellites, Sputnik, each through the whole sky; then the saucer again.
+    a, z = centre(board, ".lo-strip.left .lo-num"), centre(board, ".lo-pile")
+    for kind in ("comet", "pearls", "sputnik"):
+        drag(board, a, z)
+        assert board.locator(f".lo-flyer.lo-{kind}").count() == 1 == board.locator(".lo-flyer").count(), kind
+        ends = board.evaluate(ENDS)
+        assert ends["out"] == [True, True], f"{kind} comes in over one edge and leaves over another: {ends}"
+        time.sleep(4.5 if kind == "sputnik" else 3.5)
+        assert board.evaluate(AIR)["clipped"]
+        keep(board, kind)
+        board.evaluate("document.querySelector('.lo-flyer').getAnimations({ subtree: true }).forEach((x) => x.finish())")
+        wait(lambda: board.locator(".lo-flyer").count() == 0, 3, f"{kind} is gone")
     # Lit squares lie over it, dark ones and what is written on districts do not.
     over = board.evaluate("""() => { const z = (e) => Number(getComputedStyle(e).zIndex) || 0, air = z(document.querySelector('.lo-city .lo-air'));
       return getComputedStyle(document.querySelector('.lo-city')).isolation === 'isolate' && [...document.querySelectorAll('.lo-cell')].every((c) => c.classList.contains('live') === z(c) > air) && [...document.querySelectorAll('.lo-tag')].every((t) => z(t) > air); }""")
@@ -538,7 +562,7 @@ def starview(browser, board):
     keep(board, "starview-lines")
     # The drag to the bin works here too: between the stars and their names.
     drag(board, centre(board, ".lo-strip.left .lo-num"), centre(board, ".lo-pile"))
-    assert board.locator(".lo-heaven .air .lo-ufo").count() == 1, "one saucer in Starview"
+    assert board.locator(".lo-heaven .air .lo-ufo").count() == 1, "the saucer again, in Starview"
     time.sleep(3)
     keep(board, "ufo-starview")
     wait(lambda: board.locator(".lo-ufo").count() == 0, 8, "it is gone")
