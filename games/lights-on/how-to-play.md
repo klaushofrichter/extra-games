@@ -34,6 +34,10 @@ The power plant stands in the middle. Market and Theatre, near the plant, are wo
 
 One of the four corner districts has a **faulty transformer**. Nobody knows which. It gives no light, and everybody sees it as soon as a line reaches it.
 
+## Who begins
+
+Tap a player's box on the board to choose who begins, or leave it to chance, and press **Start**. By chance, a light runs round the boxes and stops on the first player. In the next rounds the next player round the table begins.
+
 ## Your turn
 
 ### Lay a line
@@ -73,18 +77,19 @@ The crew wins at once when it has enough lights. Dawn comes when the last card h
 
 Most points after the last round wins the game; a tie is shared.
 
+With more than one round, the board counts down to the next one. **Next round** starts it at once; **Stop** halts the countdown, and then only the button goes on. After the last round you see its results first and then the winner. The buttons at the left of the board show both again.
+
 ## The night sky
 
 The stars over the dark squares are real. They stand as they do over your place at the moment the game began, by day too, and planets and the Moon are where they really are. Where the light comes on, they fade.
 
-Tap **Skywatch** under the dawn on the board to turn the whole city dark. The game waits: nobody can move. Tap a star, a planet or a galaxy to learn its name. **Lines** shows or hides the constellations. **Back to the city** goes on with the game; so does the board by itself after two minutes without a tap.
+Tap **Starview** at the right of the board to turn the whole city dark. The game waits: nobody can move. Tap a star, a planet or a galaxy to learn its name, and often what kind it is and how far away. **Lines** shows or hides the constellations. **City view** goes on with the game; so does the board by itself after two minutes without a tap. After a round, and after the game, you can look at the stars as well; the countdown to the next round waits for you.
 
 > North is at the top and east at the left, as on every star chart: you look up, not down. The arrows in the board's corners turn the words.
 
 ## Settings
 
-- **Rounds**: 1 to 3. Each round has new roles and a dark city.
-
-- **Place for the stars**: where the sky is seen from. *From the table's time zone* takes its main city; or choose a city, or *Latitude and longitude* and type **Latitude (north +, south −)** and **Longitude (east +, west −)**.
+- **Rounds**: 1, 2, 3, *5 (long)* or *7 (infinity)*, which is seven rounds. A round takes about 15 to 25 minutes. Each has new roles and a dark city, and the points add up.
+- **Place for the stars**: where the sky is seen from. *Time zone* takes the main city of the table's time zone; or choose a city, or *Latitude and longitude* and type **Latitude (N +, S −)** and **Longitude (E +, W −)**.
 
 The stars and the constellations' lines can be switched off, and a quiet hum of the city on, in the board's settings while you play.

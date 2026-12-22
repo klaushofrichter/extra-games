@@ -9,7 +9,7 @@ mkdir -p "$OUT"
 sum() { awk "BEGIN{printf \"%.3f\", $1}"; }
 # name, source, start, length, fade out, target loudness
 cue() {
-  local cut="atrim=$3:$(sum "$3+$4"),asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=mono,afade=t=in:d=0.004,afade=t=out:st=$(sum "$4-$5"):d=$5"
+  local cut="atrim=$3:$(sum "$3+$4"),asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=mono,afade=t=in:d=${FADE_IN:-0.004},afade=t=out:st=$(sum "$4-$5"):d=$5"
   local lufs gain
   lufs=$(ffmpeg -hide_banner -i "$2" -af "$cut,apad=pad_dur=0.5,ebur128" -f null - 2>&1 | awk '/^ +I:/{v=$2} END{print v}')
   gain=$(sum "$6-($lufs)")
@@ -25,6 +25,8 @@ cue current $A/current.mp3 0 0.7 0.2 -18
 cue fixed $A/fixed.mp3 0 1.5 0.5 -20
 cue cheer $A/cheer.mp3 0 2.8 1.2 -18
 cue night $A/night.mp3 0 2.9 1.6 -18
+FADE_IN=0.9 cue swoosh $A/swoosh.mp3 0 2.8 1.5 -20 48k
+FADE_IN=0.5 cue meteor $A/meteor.mp3 0 1.7 0.9 -20 48k
 # The hum: 5.2 s of it; the board makes a loop without a seam of it (an MP3 has silence at its ends).
 ffmpeg -y -loglevel error -i $C/hum.mp3 -af "atrim=0.6:5.8,asetpts=PTS-STARTPTS,aresample=32000,aformat=channel_layouts=mono,volume=0.9" -ac 1 -b:a 40k -map_metadata -1 "$OUT/hum.mp3"
 ls -l "$OUT" | awk 'NR>1{print $5, $9; s+=$5} END{print s, "bytes in all"}'

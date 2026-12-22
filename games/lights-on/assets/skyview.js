@@ -1,19 +1,21 @@
 // The night sky on Lights On's board (E-212). Drawn once to a canvas, not per frame: faintly on every square without
-// power during play, and whole over the nearly black map during Skywatch and when dawn finds a dark city. The stars and
-// lines never move; every word turns to the board's front.
+// power during play, and whole over the nearly black map during Starview and when dawn finds a dark city. The stars and
+// lines never move; every word turns to the board's front, the shorter way round.
 import { esc } from "/shared/board-kit.js";
 import { skyOf } from "/games/lights-on/assets/astro.js";
 
-const W = 1320, H = 840, FINGER = 48;
+const W = 1320, H = 840, FINGER = 48, CIRCLE = 20;
 
 /** `map`: the board's map (1320 × 840); `view`: the element that covers it with the sky; `touched()`: somebody tapped it. */
 export function nightSky(box, map, { touched = () => {} } = {}) {
   const view = document.createElement("div");
   view.className = "lo-heaven";
-  view.innerHTML = `<canvas class="stars"></canvas><canvas class="lines"></canvas><canvas class="names"></canvas><div class="rim"><b style="left:50%;top:26px">N</b><b style="left:26px;top:50%">E</b><b style="left:50%;top:${H - 26}px">S</b><b style="left:${W - 26}px;top:50%">W</b></div><i class="spot" hidden></i><div class="lo-info" hidden></div>`;
+  view.innerHTML = `<canvas class="stars"></canvas><canvas class="lines"></canvas><div class="air"></div><div class="names"></div><div class="rim"><b style="left:50%;top:26px">N</b><b style="left:26px;top:50%">E</b><b style="left:50%;top:${H - 26}px">S</b><b style="left:${W - 26}px;top:50%">W</b></div><i class="spot" hidden></i><div class="lo-info" hidden></div>`;
   map.after(view);
   const $ = (s) => view.querySelector(s), info = $(".lo-info"), spot = $(".spot");
   let key = "", sky = { things: [], figures: [] }, rot = 0, lines = true, chosen = null, url = "", gone = false;
+  let turn = 0, spots = [], named = new Map(); // the words' angle, never jumping; where each name may stand
+  const ruler = document.createElement("canvas").getContext("2d");
 
   function canvas(el, k) {
     el.width = W * k;
@@ -92,58 +94,100 @@ export function nightSky(box, map, { touched = () => {} } = {}) {
         c.lineTo(u - (u - x) * k, v - (v - y) * k);
         c.stroke();
       }
-    drawNames();
   }
-  /** Names, turned to the reader, each where no other is: planets first, then figures, the brightest stars, clusters. */
-  function drawNames() {
-    const c = canvas($(".names"), 1.5), a = (rot * Math.PI) / 180, taken = [];
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    const flat = Math.abs(rot) === 90, halfW = (flat ? H : W) / 2, halfH = (flat ? W : H) / 2;
-    // A point of the map in the reader's frame, the map's middle at 0, 0.
-    const seen = (x, y) => [(x - W / 2) * Math.cos(a) + (y - H / 2) * Math.sin(a), -(x - W / 2) * Math.sin(a) + (y - H / 2) * Math.cos(a)];
-    const put = (text, x, y, off, font, color, must = false) => {
-      c.font = font;
-      const w = c.measureText(text).width / 2 + 5, h = 10, [px, py] = seen(x, y);
-      for (const dy of off) {
-        const qx = Math.max(-halfW + w + 8, Math.min(halfW - w - 8, px)), qy = Math.max(-halfH + 14, Math.min(halfH - 14, py + dy));
-        const hit = taken.some((t) => Math.abs(t[0] - qx) < t[2] + w && Math.abs(t[1] - qy) < t[3] + h);
-        if (hit && !(must && dy === off.at(-1))) continue;
-        taken.push([qx, qy, w, h]);
-        c.save();
-        c.translate(W / 2, H / 2);
-        c.rotate(a);
-        c.fillStyle = color;
-        c.shadowColor = "#02050a";
-        c.shadowBlur = 5;
-        c.fillText(text, qx, qy);
-        c.restore();
-        return;
-      }
+  // ---------- the names ----------
+  // One element each, so that they turn with the board and step aside for the circle, smoothly. Everything here is
+  // reckoned in the reader's frame: x to the right, y down as they see it, the map's middle at 0, 0.
+  const toReader = (x, y) => {
+    const a = (rot * Math.PI) / 180;
+    return [(x - W / 2) * Math.cos(a) + (y - H / 2) * Math.sin(a), -(x - W / 2) * Math.sin(a) + (y - H / 2) * Math.cos(a)];
+  };
+  const toMap = (x, y) => {
+    const a = (rot * Math.PI) / 180;
+    return [W / 2 + x * Math.cos(a) - y * Math.sin(a), H / 2 + x * Math.sin(a) + y * Math.cos(a)];
+  };
+  const RIM = [[W / 2, 26], [26, H / 2], [W / 2, H - 26], [W - 26, H / 2]];
+  const clash = (p, q) => Math.abs(p.x - q.x) < p.w + q.w && Math.abs(p.y - q.y) < p.h + q.h;
+  /** Where a name may stand beside its star, `gap` away from its middle: below, above, right, left; whole on the map. */
+  function beside(px, py, w, h, gap) {
+    const flat = Math.abs(rot) === 90, halfW = (flat ? H : W) / 2 - w - 6, halfH = (flat ? W : H) / 2 - h - 4;
+    const at = [[0, gap + h], [0, -gap - h], [gap + w, 0], [-gap - w, 0]].map(([dx, dy]) => ({ x: Math.max(-halfW, Math.min(halfW, px + dx)), y: Math.max(-halfH, Math.min(halfH, py + dy)), w, h }));
+    // Pushed back from the edge it must not lie on the star itself.
+    return at.filter((p) => Math.abs(p.x - px) >= w + gap - 1 || Math.abs(p.y - py) >= h + gap - 1);
+  }
+  function placeNames() {
+    const taken = RIM.map(([x, y]) => { const [qx, qy] = toReader(x, y); return { x: qx, y: qy, w: 13, h: 13 }; });
+    spots = [];
+    const put = (key, text, t, cls, font, color, { gap = null, must = false } = {}) => {
+      ruler.font = font;
+      const w = ruler.measureText(text).width / 2 + 5, h = 10, [px, py] = toReader(t.x, t.y);
+      const at = gap === null ? [0, 22, -22, 40, -40].map((dy) => ({ x: px, y: py + dy, w, h })) : beside(px, py, w, h, gap).slice(0, must ? 4 : 2);
+      const p = at.find((q) => !taken.some((x) => clash(q, x))) ?? (must ? at.at(-1) : null);
+      if (!p) return;
+      taken.push(p);
+      spots.push({ key, text, t, cls, font, color, p, px, py });
     };
-    // The letters on the rim keep their place.
-    for (const [x, y] of [[W / 2, 26], [26, H / 2], [W / 2, H - 26], [W - 26, H / 2]]) taken.push([...seen(x, y), 13, 13]);
-    for (const t of sky.things) if (t.kind === "planet" || t.kind === "moon") put(t.name, t.x, t.y, [t.size + 15, -t.size - 15], "700 17px system-ui, sans-serif", t.tint, true);
-    for (const t of sky.things) if (t.kind === "star" && t.known && t.mag < 1.3) put(t.name, t.x, t.y, [17, -17], "600 14px system-ui, sans-serif", "#e4ebff");
-    if (lines) for (const f of sky.figures) put(f.name.toUpperCase(), f.x, f.y, [0, 22, -22, 40, -40], "600 13px Georgia, serif", "rgba(150,184,255,.85)");
-    for (const t of sky.things) if ((t.kind === "deep" && t.size > 4.6) || (t.kind === "star" && t.known && t.mag >= 1.3 && t.mag < 2.1)) put(t.name, t.x, t.y, [15, -15], "500 13px system-ui, sans-serif", t.kind === "deep" ? "#b9c8f5" : "#bfcae6");
+    for (const t of sky.things) if (t.kind === "planet" || t.kind === "moon") put(t.name, t.name, t, "", "700 17px system-ui, sans-serif", t.tint, { gap: t.size + 5, must: true });
+    for (const t of sky.things) if (t.kind === "star" && t.known && t.mag < 1.3) put(t.name, t.name, t, "", "600 14px system-ui, sans-serif", "#e4ebff", { gap: 7 });
+    if (lines) for (const f of sky.figures) put(`figure ${f.name}`, f.name.toUpperCase(), f, "figure", "600 13px Georgia, serif", "rgba(150,184,255,.85)");
+    for (const t of sky.things) if ((t.kind === "deep" && t.size > 4.6) || (t.kind === "star" && t.known && t.mag >= 1.3 && t.mag < 2.1)) put(t.name, t.name, t, "", "500 13px system-ui, sans-serif", t.kind === "deep" ? "#b9c8f5" : "#bfcae6", { gap: 5 });
+  }
+  /** Draw the names where they stand; the one with the circle steps aside, others that the circle would cross go faint. */
+  function drawNames() {
+    placeNames();
+    const keep = new Set();
+    let own = null;
+    const c = chosen && toReader(chosen.x, chosen.y);
+    for (const n of spots) {
+      let p = n.p, dim = false;
+      if (chosen && n.t === chosen) {
+        const others = [...spots.filter((o) => o !== n).map((o) => o.p), ...RIM.map(([x, y]) => { const [qx, qy] = toReader(x, y); return { x: qx, y: qy, w: 13, h: 13 }; })];
+        const ways = beside(n.px, n.py, p.w, p.h, CIRCLE + 6).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+        own = p = ways.find((q) => !others.some((o) => clash(q, o))) ?? ways[0] ?? p;
+      } else if (c) dim = Math.abs(p.x - c[0]) < p.w + CIRCLE && Math.abs(p.y - c[1]) < p.h + CIRCLE;
+      let el = named.get(n.key);
+      const fresh = !el;
+      if (fresh) {
+        el = document.createElement("span");
+        el.textContent = n.text;
+        el.dataset.name = n.t.name;
+        el.className = n.cls;
+        el.style.font = n.font;
+        el.style.color = n.color;
+        named.set(n.key, el);
+        $(".names").appendChild(el);
+      }
+      const [x, y] = toMap(p.x, p.y);
+      el.classList.toggle("dim", dim);
+      el.classList.toggle("chosen", n.t === chosen);
+      el.style.transform = `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${turn}deg)`;
+      keep.add(n.key);
+    }
+    for (const [key, el] of named) if (!keep.has(key)) named.delete(key), el.remove();
+    return own;
   }
 
   function tell() {
-    const t = chosen;
+    const t = chosen, own = key ? drawNames() : null, was = info.hidden;
     info.hidden = spot.hidden = !t;
     if (!t) return;
     spot.style.transform = `translate(${t.x}px, ${t.y}px)`;
     info.innerHTML = `<b>${esc(t.name)}</b><span>${esc(t.what)}</span>${t.far ? `<p>${esc(t.far)}</p>` : ""}${t.fact ? `<p>${esc(t.fact)}</p>` : ""}`;
-    // Beside it, above as the reader sees it, or below if there is no room; always whole on the map.
-    const a = (rot * Math.PI) / 180, flat = Math.abs(rot) === 90, w = info.offsetWidth / 2, h = info.offsetHeight / 2, hx = flat ? h : w, hy = flat ? w : h, far = h + 34;
-    let x = t.x + Math.sin(a) * far, y = t.y - Math.cos(a) * far;
-    if (x < hx || x > W - hx || y < hy || y > H - hy) (x = t.x - Math.sin(a) * far), (y = t.y + Math.cos(a) * far);
-    info.style.transform = `translate(-50%, -50%) translate(${Math.max(hx + 6, Math.min(W - hx - 6, x))}px, ${Math.max(hy + 6, Math.min(H - hy - 6, y))}px) rotate(${rot}deg)`;
+    // Above it as the reader sees it, or below, and beyond its name; always whole on the map.
+    const w = info.offsetWidth / 2, h = info.offsetHeight / 2, flat = Math.abs(rot) === 90, halfW = (flat ? H : W) / 2 - w - 6, halfH = (flat ? W : H) / 2 - h - 6;
+    const [px, py] = toReader(t.x, t.y), side = (up) => py + (up ? -1 : 1) * (h + CIRCLE + 12 + (own && (up ? own.y < py - 9 : own.y > py + 9) ? 24 : 0));
+    const free = [true, false].filter((up) => Math.abs(side(up)) <= halfH), away = own ? own.y > py : true;
+    const up = free.length === 2 ? away : (free[0] ?? py > 0);
+    const [x, y] = toMap(Math.max(-halfW, Math.min(halfW, px)), Math.max(-halfH, Math.min(halfH, side(up))));
+    if (was) info.style.transition = "none"; // a new card appears in its place; an open one glides and turns
+    info.style.transform = `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${turn}deg)`;
+    if (was) void info.offsetWidth, (info.style.transition = "");
   }
 
   return {
     element: view,
+    /** Between the stars and their names: what flies through the sky. */
+    air: $(".air"),
     /** The moment and the place; drawn only when they change. */
     set(place) {
       const k = `${place.at}:${place.lat}:${place.lon}`;
@@ -153,6 +197,8 @@ export function nightSky(box, map, { touched = () => {} } = {}) {
       view.skyThings = sky.things; // for the browser check
       drawThings(canvas($(".stars"), 1.5));
       drawLines();
+      chosen = null;
+      tell();
       // The same stars behind the dark squares.
       const small = document.createElement("canvas");
       drawThings(canvas(small, 1));
@@ -162,19 +208,19 @@ export function nightSky(box, map, { touched = () => {} } = {}) {
         url = URL.createObjectURL(b);
         box.style.setProperty("--stars", `url("${url}")`);
       });
-      if (chosen) (chosen = null), tell();
     },
     face(r) {
       if (r === rot) return;
+      turn += ((((r - turn) % 360) + 540) % 360) - 180;
       rot = r;
-      if (key) drawNames();
+      view.style.setProperty("--turn", `${turn}deg`);
       tell();
     },
     lines(on) {
       if (on === lines) return;
       lines = on;
       view.classList.toggle("bare", !on);
-      if (key) drawNames();
+      if (key) tell();
     },
     close() {
       chosen = null;

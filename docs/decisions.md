@@ -4841,3 +4841,25 @@ Records are history: an older record is not edited when a newer one changes it. 
   At the next game the player's phone reads its own and asks for it (`face` with `remembered`), so the rules stay
   deterministic and a replay has it. It takes the place of a portrait that was only matched, never of one somebody chose.
   *Forget portraits* in the board's settings, and the table's *Game data*, delete them; nothing is sent anywhere.
+- **E-214 · 2026-12-22 · Klaus** — **Lights On, third round: Starview, who begins, up to seven rounds, countdown and winner.**
+  From Klaus's play test. *Skywatch* (E-212) is now called **Starview**, and its button back **City view**. His other points: more
+  about each star than "Star"; an open info card turns with the board instead of flipping; a picked star's name moves out of the
+  circle; the change to the sky and back twice as slow, with a breath of wind; shooting stars everywhere on the map, in all
+  directions, behind everything and never outside; every player's last move, scrolled with one finger; a lit city without
+  repeating pictures or dark seams; the role behind each name in the results; Dawn at the top of the meter; Starview also after
+  a round and after the game; "5 (long) and 7 (infinity)" rounds; "a timer for the automatic next round, and have a stop"; the
+  last round's results and then "a Winner announcement that can be replayed"; how often each player had each role in the
+  final table.
+  *How (Claude):*
+  - **Who begins** as in Copper Pipes (E-098, E-101): a tap on a player's box (quiet intent `pick`), or Start and a light whose
+    steps follow from the rules' seed. The rules wait for it (`starter`, `drawing`). AI players alone don't wait.
+  - **Countdown:** the rules' own timer. `stop` is a quiet intent and sets the timer to a day, so that the button can still
+    fire it early. Starview keeps what was left and gives it back. After the last round the rules take nothing any more: the
+    wait for the winner, the windows and Starview are then each board's own.
+  - **Rounds** became a choice of 1, 2, 3, 5, 7. A saved number still loads. *7 (infinity)* is seven rounds; its hint says so.
+  - **The city** is one painting under the whole map instead of ten tiles: nothing repeats, and there are no edges to match.
+  - **Stars:** colour and kind from the Yale Bright Star Catalogue's spectral types; distances from Hipparcos and Gaia parallaxes,
+    only up to 326 light years, where they are good to about 10 %; others have none, except a few written by hand
+    (`docs/lights-on-sky-licence.md`). Everything is still baked in.
+  - **Flying things** lie under the lit squares and over the dark ones, so they show where there is no light, like the stars.
+    There is a small surprise among them, which the rules for players don't mention.

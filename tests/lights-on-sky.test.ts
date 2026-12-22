@@ -1,12 +1,13 @@
 // Lights On's night sky (E-212): planets, the Moon and directions against values computed once with PyEphem (J2000, no
-// refraction), the chart's orientation, the data, and Skywatch in the rules.
+// refraction), the chart's orientation, the data, and Starview in the rules.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { bodies, chart, horizontal, MIRROR, placeOfZone, PLANETS, skyOf } from "../games/lights-on/assets/astro.js";
 import { PLACES } from "../games/lights-on/assets/places.js";
 import { decide } from "../games/lights-on/ai/agent.ts";
 import { type State } from "../games/lights-on/engine/core.ts";
-import { loadGame, playOut, replaysExactly, start } from "./harness.ts";
+import { loadGame, playOut, replaysExactly } from "./harness.ts";
+import { begun as start } from "./lights-on-kit.ts";
 
 const REF: [string, Record<string, number[]>, number][] = [["1999-08-11T11:00", {"Mercury": [121.91, 18.15], "Venus": [151.71, 4.31], "Mars": [223.89, -18.47], "Jupiter": [32.88, 11.8], "Saturn": [45.12, 14.58], "Uranus": [317.35, -17.11], "Neptune": [304.76, -19.32], "Moon": [140.87, 15.82], "Sun": [140.8, 15.33]}, 0.0], ["2012-06-06T01:30", {"Mercury": [86.68, 25.18], "Venus": [74.31, 22.81], "Mars": [168.1, 6.16], "Jupiter": [56.47, 19.07], "Saturn": [202.16, -6.43], "Uranus": [7.45, 2.45], "Neptune": [335.13, -10.96], "Moon": [278.31, -20.34], "Sun": [74.35, 22.66]}, 0.96], ["2020-12-21T18:00", {"Mercury": [271.06, -25.01], "Venus": [245.68, -20.48], "Mars": [20.96, 9.5], "Jupiter": [302.5, -20.57], "Saturn": [302.48, -20.48], "Uranus": [34.49, 13.31], "Neptune": [349.41, -5.73], "Moon": [359.72, -5.83], "Sun": [270.06, -23.44]}, 0.48], ["2026-12-22T20:00", {"Mercury": [264.54, -24.3], "Venus": [222.82, -13.07], "Mars": [160.79, 11.32], "Jupiter": [149.03, 13.53], "Saturn": [8.04, 0.75], "Uranus": [60.17, 20.46], "Neptune": [1.71, -0.77], "Moon": [71.03, 27.08], "Sun": [270.66, -23.43]}, 0.98], ["2033-03-30T06:00", {"Mercury": [343.95, -8.77], "Venus": [352.05, 4.51], "Mars": [266.15, -23.31], "Jupiter": [328.97, -13.36], "Saturn": [90.54, 22.73], "Uranus": [87.16, 23.63], "Neptune": [16.07, 5.16], "Moon": [1.51, 2.48], "Sun": [8.63, 3.72]}, 0.0], ["2045-07-15T03:00", {"Mercury": [131.33, 14.5], "Venus": [145.81, 15.43], "Mars": [94.0, 24.0], "Jupiter": [343.25, -8.42], "Saturn": [243.39, -19.29], "Uranus": [147.01, 14.03], "Neptune": [44.18, 14.99], "Moon": [124.86, 21.43], "Sun": [114.22, 21.57]}, 0.01]];
 /** Height and direction at Greenwich. */
@@ -82,7 +83,7 @@ describe("the places", () => {
   });
 });
 
-describe("Skywatch in the rules", async () => {
+describe("Starview in the rules", async () => {
   const game = await loadGame("lights-on");
   const S = (rt: any) => rt.state as State;
   it("takes the moment and the time zone's place from the board, once", () => {
@@ -105,7 +106,7 @@ describe("Skywatch in the rules", async () => {
     expect(rt.submit(turn, { name: "fling", payload: { card } }, "human").ok).toBe(true);
     expect(rt.submit(0, { name: "watch", payload: {} }, "board" as any).ok).toBe(true);
     expect(S(rt)).toMatchObject({ held: null, sky: { watch: true } });
-    for (const name of ["fling", "toss", "lay", "play"]) expect(rt.submit(turn, { name, payload: { card } }, "human")).toMatchObject({ ok: false, reason: expect.stringContaining("Skywatch") });
+    for (const name of ["fling", "toss", "lay", "play"]) expect(rt.submit(turn, { name, payload: { card } }, "human")).toMatchObject({ ok: false, reason: expect.stringContaining("Starview") });
     const v = rt.view(turn) as any;
     expect(v.myTurn).toBe(false);
     expect(decide(v, () => 0.5)).toBeNull();

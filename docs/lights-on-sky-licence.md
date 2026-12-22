@@ -27,5 +27,12 @@ Elsewhere in the sky:
   whole degrees.
 - **Planets:** computed from JPL's [approximate Keplerian elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html) for 1800 to 2050
   (Standish). **The Moon:** the short series of the *Astronomical Almanac*, good to about a third of a degree.
-- **Distances and facts** of a few stars, clusters and galaxies are written by hand in the script, rounded.
+- **Kinds of stars** ("Orange giant"): derived from the spectral types of the Yale Bright Star Catalogue, 5th edition (Hoffleit and Warren
+  1991), as JSON from [YaleBrightStarCatalog](https://github.com/brettonw/YaleBrightStarCatalog) (MIT, Copyright (c) 2016 Bretton Wade).
+- **Distances of stars:** from parallaxes measured by ESA's Hipparcos and Gaia missions (credit: ESA/Hipparcos, ESA/Gaia/DPAC), read
+  from the catalogue file of the npm package [star-catalog-lite](https://www.npmjs.com/package/star-catalog-lite) 1.3.1. Only two numbers of a record are used, the Hipparcos
+  number and the parallax; its star names and constellations, partly from Stellarium under CC BY-SA, are not taken. A distance is given only up to 326 light years, where
+  it is good to about 10 %.
+- **Facts, and the distances** of a few well-known stars, of clusters and of galaxies are written by hand in the script, rounded; where
+  both exist, the script compares them.
 - **Test values** in `tests/lights-on-sky.test.ts` were computed once with PyEphem.

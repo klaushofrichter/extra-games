@@ -27,7 +27,7 @@ export function playGame(game: { manifest: Manifest; def: GameDefinition<any> },
   const rt = new GameRuntime(game.manifest, game.def, seed, settingsWithDefaults(game.manifest, { rounds: o.rounds ?? 1 }), seats, clock, { simulation: true, aiOptions });
   const out: RoundFacts[] = [];
   for (let guard = 0; !rt.over; guard++) {
-    if (guard > 400) throw new Error(`seed ${seed}: the game does not end`);
+    if (guard > 100 * (o.rounds ?? 1) + 300) throw new Error(`seed ${seed}: the game does not end`);
     const s = rt.state as unknown as State;
     if (s.phase !== "playing") {
       clock.advance();

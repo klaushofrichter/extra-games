@@ -3,7 +3,7 @@
 // over a square of the small map or over a player, or put there with two taps: it then lies there on the board as well
 // (view.held), and either side can move, turn, lay it or take it back. The small map shows it wherever it is moved on
 // the board. So nobody needs to reach the board. Before one's turn a choice is the phone's own business.
-import { esc, playerColor, ROT, useStyles } from "/shared/board-kit.js";
+import { esc, playerColor, remainingMs, ROT, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
 import { cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, facePos, FACES, H, ICON, isLine, layers, leanOf, maskOf, pastText, pictureOf, PLANT, placeName, power, rolePos, terminalsSVG, turnsOf, W } from "/games/lights-on/assets/shared.js";
 import { KEY, recall } from "/games/lights-on/assets/portraits.js";
@@ -18,7 +18,7 @@ export function mount(root, ctx) {
     <p class="lod-hint"></p>
     <div class="lod-hand"></div>
     <div class="lod-act"></div>
-    <div class="lod-watch" hidden>${ICON.star}<h2>Skywatch</h2><p>The game waits while the board shows the real night sky. Tap a star or a planet there to learn its name.</p></div>
+    <div class="lod-watch" hidden>${ICON.star}<h2>Starview</h2><p>The game waits while the board shows the current star constellations. Tap a star or a planet there to learn its name.</p></div>
     <div class="lod-faces" hidden></div>
     <div class="lod-end" hidden></div></div>`;
   const box = root.querySelector(".lod"), $ = (s) => box.querySelector(s);
@@ -122,8 +122,8 @@ export function mount(root, ctx) {
     el.innerHTML = `<h2>Your portrait</h2><nav>${kinds.map(([k, text]) => `<button type="button" data-sort="${k}" aria-pressed="${k === sort}">${text}</button>`).join("")}</nav><div>${show.map((i) => `<button type="button" data-face="${i}" class="${i === mine ? "on" : ""}" ${taken.has(i) && i !== mine ? "disabled" : ""} aria-label="Portrait ${i + 1}${i === mine ? ", yours" : taken.has(i) ? ", taken" : ""}"><i class="lo-facepic" style="${facePos(i)}"></i></button>`).join("")}</div><button type="button" class="done" data-face="done">Done</button>`;
   }
   function drawTop() {
-    const v = view, over = v.phase !== "playing";
-    $(".lod-say").textContent = over ? "The round is over" : v.sky.watch ? "Skywatch" : v.myTurn ? "Your turn" : `${nameOf(v.turn)} is on`;
+    const v = view, over = !!v.reveal, choosing = v.phase === "starter" || v.phase === "drawing";
+    $(".lod-say").textContent = over ? "The round is over" : v.sky.watch ? "Starview" : choosing ? "Who begins?" : v.myTurn ? "Your turn" : `${nameOf(v.turn)} is on`;
     box.classList.toggle("go", v.myTurn);
     $(".lod-me i").style.cssText = facePos(v.players[v.me].face);
     drawFaces();
@@ -160,7 +160,7 @@ export function mount(root, ctx) {
     for (let i = 0; i < CELLS; i++) {
       const g = v.grid[i], d = district(i), live = i === PLANT || (!!pw.live[i] && i !== v.faulty), end = d || i === PLANT;
       const cls = ["lod-cell", g ? "line" : d ? "district" : i === PLANT ? "plant" : "empty", live ? "live" : "", now.includes(i) ? "now" : some.has(i) ? "some" : "", v.faulty === i ? "faulty" : ""].join(" ");
-      html += `<i class="${cls}" data-cell="${i}" style="left:${(i % W) * 120}px;top:${Math.floor(i / W) * 120}px">${g ? `<span style="transform:rotate(${g.rot * 90}deg)">${layers(pictureOf(g.kind, g.id))}</span><svg viewBox="-60 -60 120 120">${cableSVG(g.kind, g.rot)}</svg>` : `<span style="${end ? up : ""}">${cellLayers(i)}</span>`}${end ? `<svg viewBox="-60 -60 120 120">${terminalsSVG(i)}</svg>` : ""}${d ? `<em style="${up}">${d.name}${v.faulty === i ? " ✕" : ""}</em>` : ""}</i>`;
+      html += `<i class="${cls}" data-cell="${i}" style="left:${(i % W) * 120}px;top:${Math.floor(i / W) * 120}px">${g ? `<span style="transform:rotate(${g.rot * 90}deg)">${layers(pictureOf(g.kind, g.id))}</span><svg viewBox="-60 -60 120 120">${cableSVG(g.kind, g.rot)}</svg>` : (end ? `<span style="${up}">${cellLayers(i)}</span>` : "")}${end ? `<svg viewBox="-60 -60 120 120">${terminalsSVG(i)}</svg>` : ""}${d ? `<em style="${up}">${d.name}${v.faulty === i ? " ✕" : ""}</em>` : ""}</i>`;
     }
     const map = $(".lod-map");
     map.dataset.turn = String(t);
@@ -234,7 +234,7 @@ export function mount(root, ctx) {
     }
     if (!c) {
       const last = v.past.at(-1);
-      hint.textContent = v.phase !== "playing" ? "" : v.myTurn ? (v.blown ? "Your fuse is blown. Play an action card or throw one away." : "Fling a card up onto the board, or tap it to play it here.") : last ? `${last.seat === v.me ? "You" : nameOf(last.seat)} ${pastText(last, nameOf)}.` : "Look at your cards while you wait.";
+      hint.textContent = v.phase === "starter" ? "Look at your cards. The table chooses on the board who begins." : v.phase === "drawing" ? "Look at the board: a light draws who begins." : v.phase !== "playing" ? "" : v.myTurn ? (v.blown ? "Your fuse is blown. Play an action card or throw one away." : "Fling a card up onto the board, or tap it to play it here.") : last ? `${last.seat === v.me ? "You" : nameOf(last.seat)} ${pastText(last, nameOf)}.` : "Look at your cards while you wait.";
       el.innerHTML = "";
       return;
     }
@@ -259,7 +259,18 @@ export function mount(root, ctx) {
     el.innerHTML = `<i class="lod-big lo-role" style="${rolePos(view.role)}"></i><h2>${r.result.crew ? "Lights on!" : "Dawn, and a dark city"}</h2>
       <p>You were ${star ? "a stargazer" : "crew"}: ${mine ? "you win the round, 3 points" : "no points for the city"}.<br>${star ? "Dark" : "Lit"} ${esc(placeName(view.fav))}: ${g.fav ? "as you wished, 2 points" : "not this time"}.</p>
       <ul>${view.order.map((s) => `<li><i class="lo-facepic" style="${facePos(view.players[s].face)}"></i><b>${esc(nameOf(s))}</b><i class="lo-role" style="${rolePos(r.roles[s])}"></i><span>${r.roles[s] === "stars" ? "Stargazer" : "Crew"}</span><em>${view.players[s].points}</em></li>`).join("")}</ul>
-      ${view.phase === "roundEnd" ? "<small>The next round begins soon.</small>" : ""}`;
+      ${view.phase === "roundEnd" ? `<small class="lod-next"></small>` : ""}`;
+    tellNext();
+  }
+  /** The countdown to the next round as the board shows it; stopped, the table starts it. */
+  let nextTimer = 0;
+  function tellNext() {
+    clearTimeout(nextTimer);
+    const el = $(".lod-next");
+    if (!el || gone || !view.pause) return;
+    const left = view.pause.stopped ? null : (view.pause.left ?? remainingMs(info, "next"));
+    el.textContent = left === null ? "The table starts the next round." : `The next round begins in ${Math.ceil(left / 1000)} s.`;
+    if (left !== null) nextTimer = setTimeout(tellNext, 250);
   }
   function draw() {
     if (!view || gone) return;
@@ -355,6 +366,7 @@ export function mount(root, ctx) {
     },
     destroy() {
       gone = true;
+      clearTimeout(nextTimer);
       sizes.disconnect();
       sling.destroy();
       root.innerHTML = "";

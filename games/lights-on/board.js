@@ -4,16 +4,18 @@
 // A card flung from a phone (the platform's sling) lies loose on the board: its player drags it to a square, a player's
 // box or the discard, taps it to turn it, and says Lay it. Until then it can always be taken back.
 // The board may face any edge: the map stays, pictures and words turn. Reduced motion: everything only fades.
-import { esc, localFrame, playerColor, ROT, seatPlates, svg, useStyles } from "/shared/board-kit.js";
+import { esc, localFrame, playerColor, remainingMs, ROT, seatPlates, svg, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
-import { binStack, cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, DISTRICTS, facePos, H, ICON, isLine, layers, leanOf, maskOf, NEXT, pastText, pictureOf, PLANT, placeName, power, rolePos, routePath, terminalsSVG, W } from "/games/lights-on/assets/shared.js";
+import { binStack, cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, DISTRICTS, drawSteps, facePos, H, ICON, isLine, layers, leanOf, maskOf, NEXT, pastText, pictureOf, PLANT, placeName, power, rolePos, routePath, terminalsSVG, W } from "/games/lights-on/assets/shared.js";
 import { placeOfZone } from "/games/lights-on/assets/astro.js";
 import { nightSky } from "/games/lights-on/assets/skyview.js";
 import { KEY, remember } from "/games/lights-on/assets/portraits.js";
-import { cityHum, cue, loadSounds } from "/games/lights-on/assets/sounds.js";
+import { cityHum, cue, loadSounds, UFO } from "/games/lights-on/assets/sounds.js";
 
 const S = 120, X0 = 300, Y0 = 120;
 const middle = (cell) => ({ x: X0 + (cell % W) * S + S / 2, y: Y0 + Math.floor(cell / W) * S + S / 2 });
+/** With several rounds, the last one's results stay this long before the winner is announced. */
+const WINNER_MS = 15000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function mount(root, ctx) {
@@ -23,13 +25,16 @@ export function mount(root, ctx) {
   const hum = cityHum();
   root.innerHTML = `<div class="lo-root" data-lights-on>
     <div class="lo-dawn"></div>
-    <div class="lo-city"></div>
+    <div class="lo-city"><div class="lo-ground"></div><div class="lo-ground lit"></div><div class="lo-air"></div></div>
     <svg class="lo-wires" viewBox="0 0 ${W * S} ${H * S}" aria-hidden="true"></svg>
     <div class="lo-marks"></div>
     <div class="lo-strip left"><div class="lo-in"></div></div>
     <div class="lo-strip right"><div class="lo-in"></div></div>
     <svg class="lo-fx" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
-    <div class="lo-result" hidden></div>
+    <div class="lo-party"></div>
+    <div class="lo-window lo-begin" hidden></div>
+    <div class="lo-window lo-result" hidden></div>
+    <div class="lo-window lo-win" hidden></div>
     <div class="lo-loose" hidden></div>
     <div class="lo-tools" hidden></div></div>`;
   const box = root.querySelector(".lo-root"), $ = (s) => box.querySelector(s);
@@ -51,6 +56,14 @@ export function mount(root, ctx) {
     el.style.cssText = `left:${(c % W) * S}px;top:${Math.floor(c / W) * S}px`;
     el.innerHTML = `<div class="lo-face">${cellLayers(c)}</div>${c === PLANT ? "" : `<i class="lo-stars" style="background-position:${-(c % W) * S}px ${-Math.floor(c / W) * S}px"></i>`}${d ? `<div class="lo-label"><span>${d.name}</span></div><div class="lo-worth">${ICON.bulb}<b>${d.lights}</b></div><div class="lo-out">${ICON.fuse}<span>faulty</span></div>` : ""}`;
     $(".lo-city").appendChild(el);
+    if (d) {
+      // What is written on a district stands above whatever flies over it.
+      el.tag = document.createElement("div");
+      el.tag.className = "lo-tag";
+      el.tag.style.cssText = el.style.cssText;
+      el.tag.append(...el.querySelectorAll(".lo-label, .lo-worth, .lo-out"));
+      $(".lo-city").appendChild(el.tag);
+    }
     return el;
   });
   const wires = $(".lo-wires");
@@ -97,12 +110,14 @@ export function mount(root, ctx) {
       if (d) {
         el.classList.toggle("faulty", v.faulty === c);
         el.classList.toggle("reached", !!pw.live[c]);
+        el.tag.classList.toggle("faulty", v.faulty === c);
       }
       if (el.classList.contains("live") === on) continue;
       const ms = reduced() ? 0 : Math.max(0, delay(c));
       longest = Math.max(longest, ms);
       el.style.setProperty("--d", `${ms}ms`);
       el.classList.toggle("live", on);
+      el.tag?.classList.toggle("live", on);
       const w = shown.get(c)?.wire ?? ends.get(c);
       w?.style.setProperty("--d", `${ms}ms`);
       w?.classList.toggle("live", on);
@@ -117,17 +132,37 @@ export function mount(root, ctx) {
   let told = false, lines = null, touchedSky = 0;
   const heaven = nightSky(box, $(".lo-marks"), {
     touched: () => {
+      if (ownWatch) return watchHere(true);
       if (!view?.sky.watch || !mayWatch() || Date.now() - touchedSky < 10000) return;
       touchedSky = Date.now();
       ctx.act(info.controlSeats[0], "watch", {});
     },
   });
+  // Until it is wanted it is not there at all: the style sheet may come late, and then it would fade out at the start.
+  heaven.element.style.opacity = "0";
   /** This board may hold the game for everybody: the table's own, with somebody sitting at it. */
   const mayWatch = () => !!info?.boardControl && (info.controlSeats ?? []).length > 0 && !info.over;
+  // When the game is over the rules take nothing any more: then the sky is this board's own affair, also for a remote one.
+  let ownWatch = false, ownTimer = 0;
+  const watching = () => view.sky.watch || ownWatch;
+  const canWatch = () => (view.phase === "over" ? !running || ownWatch : (view.phase === "playing" || view.phase === "roundEnd") && mayWatch());
+  function watchHere(on) {
+    clearTimeout(ownTimer);
+    if (on) ownTimer = setTimeout(() => !gone && watchHere(false), 120000);
+    if (on === ownWatch) return;
+    ownWatch = on;
+    holdWinner(on);
+    drawAll(true);
+  }
+  function toggleSky() {
+    if (view.phase === "over") return watchHere(!ownWatch);
+    if (mayWatch()) view.sky.watch ? ctx.skipTimer?.("watch") : ctx.act(info.controlSeats[0], "watch", {});
+  }
   const showLines = () => lines ?? info?.prefs?.skyLines !== false;
+  let skyDrawn = false, fading = 0;
   function drawSky() {
-    const s = view.sky;
-    if (s.at === null && !told && mayWatch() && view.phase === "playing") {
+    const s = view.sky, on = watching();
+    if (s.at === null && !told && mayWatch()) {
       told = true;
       ctx.act(info.controlSeats[0], "night", { at: born, ...zone });
     }
@@ -135,19 +170,28 @@ export function mount(root, ctx) {
     heaven.face(rot);
     heaven.lines(showLines());
     box.classList.toggle("lo-nostars", info?.prefs?.skyStars === false);
-    if (box.classList.contains("lo-watch") !== s.watch) {
-      box.classList.toggle("lo-watch", s.watch);
+    if (on || view.reveal) heaven.element.style.opacity = "";
+    if (box.classList.contains("lo-watch") !== on) {
+      if (skyDrawn) {
+        cue(info, "swoosh");
+        box.classList.add("lo-fading");
+        clearTimeout(fading);
+        fading = setTimeout(() => box.classList.remove("lo-fading"), 3200);
+      }
+      box.classList.toggle("lo-watch", on);
       heaven.close();
     }
+    skyDrawn = true;
   }
   heaven.element.addEventListener("click", (e) => {
+    if (!watching()) return;
     const p = toSurface(e);
     heaven.tap(p.x - X0, p.y - Y0);
   });
   $(".lo-strip.right").addEventListener("click", (e) => {
     const what = e.target.closest("[data-sky]")?.dataset.sky;
     if (what === "lines") (lines = !showLines()), heaven.lines(lines), drawStrips();
-    else if (what === "watch" && mayWatch()) view.sky.watch ? ctx.skipTimer?.("watch") : ctx.act(info.controlSeats[0], "watch", {});
+    else if (what === "watch") toggleSky();
   });
 
   // ---------- the portraits people chose (E-213) ----------
@@ -171,16 +215,17 @@ export function mount(root, ctx) {
   function plateText(seat) {
     const p = view.players[seat];
     if (!p) return "";
-    const r = view.reveal, role = r?.roles[seat], won = view.phase === "over" && best() > 0 && p.points === best();
+    const r = view.reveal, role = r?.roles[seat], won = view.phase === "over" && !(view.rounds > 1 && (running || winner)) && best() > 0 && p.points === best();
     const pts = view.rounds > 1 || r ? ` · ${p.points}${r ? "" : p.points === 1 ? " pt" : " pts"}` : "";
     return `<i class="lo-facepic" style="${facePos(p.face)}"></i>${role ? `<i class="lo-role" style="${rolePos(role)}"></i>` : `<i class="lo-lamp${p.blown ? " blown" : ""}">${p.blown ? ICON.fuse : ICON.bulb}</i>`}
-      ${r ? (role === "stars" ? "Stargazer" : "Crew") : p.blown ? "fuse blown" : `${p.cards} ${p.cards === 1 ? "card" : "cards"}`}${pts}${won ? `<span class="lo-badge">${ICON.trophy}Winner</span>` : ""}`;
+      ${r ? (role === "stars" ? "Stargazer" : "Crew") : p.blown ? "fuse blown" : `${p.cards} ${p.cards === 1 ? "card" : "cards"}`}${pts}${won ? `<span class="lo-badge">${ICON.trophy}Winner</span>` : begins(seat) ? `<span class="lo-badge begins">${ICON.bulb}Begins</span>` : ""}`;
   }
+  const begins = (seat) => (view.phase === "starter" ? view.starter.pick === seat : !!lit?.final && lit.seat === seat);
   const best = () => Math.max(...view.order.map((x) => view.players[x].points));
   const seated = () => (info?.players ?? []).filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
   const plateOf = (seat) => box.querySelectorAll(".kit-plates > .kit-plate")[seated().findIndex((p) => p.seat === seat)] ?? null;
   function drawPlates() {
-    seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: view.phase === "playing" && !view.sky.watch ? view.turn : null });
+    seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: view.phase === "playing" && !view.sky.watch && !lit && view.turn >= 0 ? view.turn : null });
     const h = view.held, ok = h && !isLine(h.kind) ? h.seats : [];
     for (const p of seated()) {
       const el = plateOf(p.seat);
@@ -188,25 +233,96 @@ export function mount(root, ctx) {
       el.dataset.seat = String(p.seat);
       el.classList.toggle("lo-dark", !!view.players[p.seat]?.blown && !view.reveal);
       el.classList.toggle("lo-target", ok.includes(p.seat));
+      el.classList.toggle("lo-lit", lit?.seat === p.seat);
+      el.classList.toggle("lo-first", begins(p.seat));
     }
   }
   let pile = 0, airborne = 0; // the cards the bin shows: one on its way there joins it when it lands
   function drawStrips() {
     if (!airborne) pile = view.thrown;
     const v = view, bulbs = Array.from({ length: v.need }, (_, i) => `<i class="${i < v.lights ? "on" : ""}">${ICON.bulb}</i>`).join("");
-    const past = v.past.slice(-3).reverse().map((p) => `<li><i style="background:${color(p.seat)}"></i><span><b>${esc(nameOf(p.seat))}</b> ${esc(pastText(p, nameOf))}</span></li>`).join("");
     $(".lo-strip.left .lo-in").innerHTML = `<div class="lo-part lo-lights"><b class="lo-num">${v.lights}<small> of ${v.need}</small></b><span>lights on</span><div class="lo-bulbs">${bulbs}</div></div>
       <div class="lo-part"><b class="lo-num">${v.left}</b><span>cards left</span></div>${v.rounds > 1 ? `<div class="lo-part"><span>Round</span><b class="lo-mid">${v.round} of ${v.rounds}</b></div>` : ""}
-      <div class="lo-part lo-past"><span>Last moves</span><ul>${past || "<li><span>The storm has just passed.</span></li>"}</ul></div>`;
+      <div class="lo-part lo-past"><span>Last moves</span><ul>${lastMoves()}</ul></div>
+      ${v.phase === "over" && !running && !ownWatch ? `<div class="lo-part lo-watchers lo-again">${v.rounds > 1 ? `<button type="button" data-show="win" class="${panel === "win" ? "on" : ""}">${ICON.trophy}<span>Show the winner</span></button>` : ""}<button type="button" data-show="result" class="${panel === "result" ? "on" : ""}">${ICON.list}<span>Show the results</span></button></div>` : ""}`;
+    keepScroll(v);
     const night = v.left / v.total;
-    $(".lo-strip.right .lo-in").innerHTML = `<div class="lo-part lo-discard"><div class="lo-pile${pile ? " some" : ""}" data-thrown="${pile}">${ICON.bin}${binStack(pile).map(([x, y, a]) => cardHTML(null).replace("<div ", `<div style="transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${a.toFixed(1)}deg)" `)).join("")}</div><span>Drop a card here to throw it away</span></div>
-      <div class="lo-part lo-clock"><span>Night</span><div class="lo-track" style="--left:${night.toFixed(3)}"><i></i><b></b></div><span>Dawn</span></div>
-      ${v.sky.watch || (v.phase === "playing" && mayWatch()) ? `<div class="lo-part lo-watchers">${v.sky.watch ? `<button type="button" data-sky="lines" class="${showLines() ? "on" : ""}">${ICON.figure}<span>Lines</span></button>` : ""}${mayWatch() ? `<button type="button" data-sky="watch" class="${v.sky.watch ? "go" : ""}">${v.sky.watch ? ICON.bulb : ICON.star}<span>${v.sky.watch ? "Back to the city" : "Skywatch"}</span></button>` : ""}</div>` : ""}`;
+    $(".lo-strip.right .lo-in").innerHTML = `<div class="lo-part lo-discard"><div role="img" aria-label="The bin: drop a card here to throw it away" class="lo-pile${pile ? " some" : ""}" data-thrown="${pile}">${ICON.bin}${binStack(pile).map(([x, y, a]) => cardHTML(null).replace("<div ", `<div style="transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${a.toFixed(1)}deg)" `)).join("")}</div></div>
+      <div class="lo-part lo-clock"><span>Dawn</span><div class="lo-track" style="--left:${night.toFixed(3)}"><b></b></div><span>Night</span></div>
+      ${watching() || canWatch() ? `<div class="lo-part lo-watchers">${watching() ? `<button type="button" data-sky="lines" class="${showLines() ? "on" : ""}">${ICON.figure}<span>Lines</span></button>` : ""}${canWatch() ? `<button type="button" data-sky="watch" class="${watching() ? "go" : ""}">${watching() ? ICON.bulb : ICON.star}<span>${watching() ? "City view" : "Starview"}</span></button>` : ""}</div>` : ""}`;
     $(".lo-dawn").style.opacity = String(Math.max(0, (0.75 - night) / 0.75).toFixed(2));
     for (const el of box.querySelectorAll(".lo-strip")) {
       el.classList.toggle("wide", Math.abs(rot) === 90);
       el.style.setProperty("--rot", `${rot}deg`);
     }
+  }
+
+  /** Every player's latest move, the newest first; who is on is marked, and who has not moved yet comes last. */
+  function lastMoves() {
+    const v = view, last = new Map();
+    v.past.forEach((p, i) => last.set(p.seat, i));
+    const from = Math.max(0, v.order.indexOf(v.turn));
+    const seats = [...v.order].sort((a, b) => (last.get(b) ?? -1) - (last.get(a) ?? -1) || ((v.order.indexOf(a) - from + v.order.length) % v.order.length) - ((v.order.indexOf(b) - from + v.order.length) % v.order.length));
+    return seats.map((s) => {
+      const p = v.past[last.get(s) ?? -1];
+      return `<li class="${v.phase === "playing" && v.turn === s ? "now" : ""}${p ? "" : " none"}" data-seat="${s}"><i style="background:${color(s)}"></i><span><b>${esc(nameOf(s))}</b> ${p ? esc(pastText(p, nameOf)) : "no move yet"}</span></li>`;
+    }).join("");
+  }
+  /** One finger scrolls the last moves, however the board is turned; a new move brings the list back to its beginning. */
+  let scrolled = { key: "", top: 0, left: 0 };
+  function keepScroll(v) {
+    const ul = $(".lo-past ul"), key = `${v.round}:${v.moveNo}:${rot}`;
+    if (scrolled.key === key) (ul.scrollTop = scrolled.top), (ul.scrollLeft = scrolled.left);
+    else scrolled = { key, top: 0, left: 0 };
+    touchScroll(ul);
+    const more = () => {
+      scrolled.top = ul.scrollTop;
+      scrolled.left = ul.scrollLeft;
+      ul.classList.toggle("more", ul.scrollTop + ul.clientHeight < ul.scrollHeight - 2 || ul.scrollLeft + ul.clientWidth < ul.scrollWidth - 2);
+    };
+    ul.addEventListener("scroll", more, { passive: true });
+    more();
+  }
+  $(".lo-strip.left").addEventListener("click", (e) => {
+    const what = e.target.closest("[data-show]")?.dataset.show;
+    if (what) openPanel(what);
+  });
+
+  // ---------- who begins (E-214, as in Copper Pipes) ----------
+  /** The plate the light is on now: { seat, final }. */
+  let lit = null;
+  function drawBegin() {
+    const el = $(".lo-begin"), on = view.phase === "starter", tap = on && (info.controlSeats ?? []).length > 0;
+    el.hidden = !on;
+    box.classList.toggle("lo-choosing", tap);
+    if (!on) return void (el.innerHTML = "");
+    const pick = view.starter.pick;
+    el.innerHTML = `<h2>Who begins?</h2><p>${tap ? "Tap a player's box to choose who begins, or leave it to chance." : "The table chooses who begins."}</p>
+      <p class="lo-pick">${pick === null ? `${ICON.bulb}<b>Chance decides</b>` : `<i class="lo-facepic" style="${facePos(view.players[pick].face)};--seat:${color(pick)}"></i><b>${esc(nameOf(pick))} begins</b>`}</p>
+      ${info.boardControl ? `<div class="lo-buttons"><button type="button" class="go" data-begin>${ICON.ok}<span>Start</span></button></div>` : ""}`;
+    el.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+  }
+  $(".lo-begin").addEventListener("click", (e) => e.target.closest("[data-begin]") && ctx.skipTimer?.("start"));
+  box.addEventListener("click", (e) => {
+    const seat = view?.phase === "starter" && e.target.closest(".kit-plate")?.dataset.seat;
+    if (!seat || !info.controlSeats?.length) return;
+    cue(info, "tick");
+    ctx.act(info.controlSeats[0], "pick", { seat: Number(seat) });
+  });
+  /** A light runs from box to box, slowing down, and stops on the player who begins; every board shows the same. */
+  async function showDraw(draw) {
+    const steps = drawSteps(draw, view.order), t0 = performance.now();
+    for (const st of reduced() ? steps.slice(-1) : steps) {
+      const left = reduced() ? 0 : st.at - (performance.now() - t0);
+      if (left > 0) await wait(left);
+      if (gone) return;
+      lit = st;
+      drawPlates();
+      cue(info, st.final ? "drawn" : "tick");
+    }
+    await wait(1300);
+    lit = null;
+    if (!gone) drawPlates();
   }
 
   // ---------- the loose card ----------
@@ -488,12 +604,12 @@ export function mount(root, ctx) {
       requestAnimationFrame(step);
     });
   }
-  function glow(cell, cls, ms) {
-    const el = document.createElement("div"), m = middle(cell);
+  function glow(cell, cls, ms, into = box) {
+    const el = document.createElement("div"), at = middle(cell), m = into === box ? at : { x: at.x - X0, y: at.y - Y0 };
     el.className = `lo-ring ${cls}`;
     el.style.cssText = `left:${m.x}px;top:${m.y}px`;
     if (cls === "beam") el.innerHTML = `<span style="transform:rotate(${rot}deg)"><i class="lo-act" style="background-position:100% 0"></i></span>`;
-    box.appendChild(el);
+    into.appendChild(el);
     setTimeout(() => el.remove(), ms);
   }
 
@@ -502,6 +618,17 @@ export function mount(root, ctx) {
     const before = view, still = reduced();
     const ev = (name) => events.find((e) => e.name === name)?.data;
     const flung = ev("flung"), laid = ev("laid"), blow = ev("blow"), fix = ev("fix"), cut = ev("cut"), look = ev("look"), end = ev("roundEnd"), faulty = ev("faulty");
+    if (ev("started")) {
+      view = { ...v, turn: -1 };
+      drawAll(true);
+      await showDraw(ev("started"));
+      return void (view = v);
+    }
+    if (ev("round")) {
+      view = v;
+      drawAll(true);
+      return showDraw({ seat: ev("round").seat, random: false });
+    }
     const own = loose; // the card that was on its way, if any
     if (flung && v.held) {
       const h = v.held;
@@ -631,7 +758,7 @@ export function mount(root, ctx) {
       }
     } finally {
       running = false;
-      if (!gone) drawResult();
+      if (!gone) drawStrips(), drawResult();
       while (waiters.length) waiters.shift()();
     }
   }
@@ -639,31 +766,114 @@ export function mount(root, ctx) {
   // ---------- the end of a round ----------
   async function finale(d) {
     const p = (c) => Math.hypot((c % W) - 5, Math.floor(c / W) - 3);
+    heaven.element.style.opacity = "";
+    void heaven.element.offsetWidth;
     box.classList.add(d.crew ? "lo-dayof" : "lo-nightof");
     cells.forEach((el, c) => el.style.setProperty("--d", reduced() ? "0ms" : `${Math.round(p(c) * (d.crew ? 220 : 120))}ms`));
     cue(info, d.crew ? "cheer" : "night");
     await wait(reduced() ? 400 : 2600);
+    if (view.phase === "over" && view.rounds > 1) winner = { until: Date.now() + WINNER_MS, left: null, stopped: false };
   }
+  /**
+   * After a round its results; after the last of several rounds then the winner, by itself after a while or at a tap. Once
+   * the game is over, a tap closes either, and the buttons in the left strip show them again.
+   */
+  let panel = "result", panelOf = "";
+  /** The board's own countdown to the winner (the rules are done by then): { until, left, stopped }. */
+  let winner = null;
+  /** What the results' countdown shows: { left (ms, null when stopped), all, stopped }, or null without one. */
+  function countdown() {
+    if (view?.phase === "roundEnd" && view.pause) return { left: view.pause.stopped ? null : (view.pause.left ?? remainingMs(info, "next") ?? 0), all: 45000, stopped: view.pause.stopped };
+    if (view?.phase === "over" && winner) return { left: winner.stopped ? null : (winner.left ?? Math.max(0, winner.until - Date.now())), all: WINNER_MS, stopped: winner.stopped };
+    return null;
+  }
+  function holdWinner(on) {
+    if (!winner || winner.stopped) return;
+    if (on) winner.left ??= Math.max(0, winner.until - Date.now());
+    else if (winner.left !== null) (winner.until = Date.now() + Math.max(2000, winner.left)), (winner.left = null);
+  }
+  let ticking = 0;
+  function tick() {
+    clearTimeout(ticking);
+    const c = countdown(), el = $(".lo-count");
+    if (gone || !c || !el) return;
+    if (c.left !== null) {
+      el.querySelector("b").textContent = String(Math.ceil(c.left / 1000));
+      el.querySelector(".run").style.strokeDashoffset = (100 * (1 - Math.min(1, c.left / c.all))).toFixed(1);
+    }
+    if (view.phase === "over" && c.left === 0 && winner.left === null) return openPanel("win");
+    ticking = setTimeout(tick, 200);
+  }
+  function openPanel(what) {
+    winner = null;
+    panel = what;
+    drawPlates();
+    if (what === "win") celebrate();
+    drawStrips();
+    drawResult();
+  }
+  let winTimer = 0;
+  /** The winner's announcement: warm lights go on all over the city behind it. It closes at a tap, or after a while. */
+  function celebrate() {
+    clearTimeout(winTimer);
+    winTimer = setTimeout(() => !gone && panel === "win" && openPanel(null), 25000);
+    cue(info, "cheer");
+    if (reduced()) return;
+    for (let i = 0; i < 16; i++)
+      setTimeout(() => !gone && panel === "win" && glow(Math.floor(Math.random() * CELLS), "warm", 1600, $(".lo-party")), 150 + i * 230);
+  }
+  const roleName = (role) => (role === "stars" ? "Stargazer" : "Crew");
+  const times = (n, what) => (n ? `${n}× ${what}` : "");
   function drawResult() {
-    const el = $(".lo-result"), r = view?.reveal;
+    const el = $(".lo-result"), win = $(".lo-win"), r = view?.reveal, over = view?.phase === "over";
     box.classList.toggle("lo-dayof", !!r && r.result.crew);
     box.classList.toggle("lo-nightof", !!r && !r.result.crew);
-    el.hidden = !r;
-    if (!r) return void (el.innerHTML = "");
-    const stars = view.order.filter((x) => r.roles[x] === "stars");
+    const round = r ? `${view.round}` : "";
+    if (panelOf !== round) (panelOf = round), (panel = "result");
+    el.hidden = !r || panel !== "result";
+    win.hidden = !r || !over || panel !== "win";
+    el.style.transform = win.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+    el.innerHTML = el.hidden ? "" : resultHTML(r, over);
+    win.innerHTML = win.hidden ? "" : winHTML(r);
+    tick();
+  }
+  function resultHTML(r, over) {
+    const stars = view.order.filter((x) => r.roles[x] === "stars"), c = countdown(), many = view.rounds > 1;
     const rows = view.order.map((x) => {
       const g = r.result.gains[x], star = r.roles[x] === "stars";
       return `<li class="${star ? "stars" : ""}"><i class="lo-facepic" style="${facePos(view.players[x].face)};--seat:${color(x)}"></i><i class="lo-role" style="${rolePos(r.roles[x])}"></i>
-        <b>${esc(nameOf(x))}</b><span class="lo-fav ${g.fav ? "yes" : ""}">${star ? "dark" : "lit"} ${esc(placeName(r.favs[x]))}${g.fav ? " +2" : ""}</span><span class="lo-win">${g.win ? "won +3" : ""}</span><span class="lo-pts">${view.players[x].points}</span></li>`;
+        <span class="lo-who"><b>${esc(nameOf(x))}</b><em>${roleName(r.roles[x])}</em></span><span class="lo-fav ${g.fav ? "yes" : ""}">${star ? "dark" : "lit"} ${esc(placeName(r.favs[x]))}${g.fav ? " +2" : ""}</span><span class="lo-gain">${g.win ? "won +3" : ""}</span><span class="lo-pts">${view.players[x].points}</span></li>`;
     });
-    el.innerHTML = `<h2>${r.result.crew ? "Lights on!" : "Dawn, and a dark city"}</h2>
-      <p>${r.result.crew ? `${r.result.lights} lights are on; the crew needed ${view.need}.` : `Only ${r.result.lights} of ${view.need} lights are on. ${stars.length ? "The stargazers win the round." : "There was no stargazer among you."}`} The faulty district was the ${esc(placeName(r.faulty))}.</p>
-      <ul>${rows.join("")}</ul>${view.phase === "roundEnd" && info?.boardControl ? `<button type="button" data-next>${ICON.ok}<span>Next round</span></button>` : ""}`;
-    el.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+    const next = over ? "The winner" : "The next round";
+    const foot = !c ? (over ? `<p class="lo-tap">Tap to close</p>` : "") : `<div class="lo-next">
+        ${c.stopped ? "" : `<span class="lo-count"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><circle class="run" cx="20" cy="20" r="17" pathLength="100"/></svg><b></b></span>`}
+        <span class="lo-say">${c.stopped ? `Stopped. ${next} ${over ? "is announced" : "begins"} when you tap the button.` : `${next} ${over ? "is announced" : "begins"} by itself.`}</span>
+        ${!c.stopped && (over || mayWatch()) ? `<button type="button" data-stop>${ICON.stop}<span>Stop</span></button>` : ""}
+        ${over ? `<button type="button" class="go" data-win>${ICON.trophy}<span>Show the winner</span></button>` : info?.boardControl ? `<button type="button" class="go" data-next>${ICON.ok}<span>Next round</span></button>` : ""}</div>`;
+    return `<h2>${r.result.crew ? "Lights on!" : "Dawn, and a dark city"}</h2>
+      <p>${many ? `Round ${view.round} of ${view.rounds}. ` : ""}${r.result.crew ? `${r.result.lights} lights are on; the crew needed ${view.need}.` : `${r.result.lights ? `Only ${r.result.lights} of ${view.need} lights are on.` : `No light is on; the crew needed ${view.need}.`} ${stars.length ? "The stargazers win the round." : "There was no stargazer among you."}`} The faulty district was the ${esc(placeName(r.faulty))}.</p>
+      <ul>${rows.join("")}</ul>${foot}`;
+  }
+  function winHTML(r) {
+    const top = best(), won = top > 0 ? view.order.filter((x) => view.players[x].points === top) : [], names = won.map((x) => `<span>${esc(nameOf(x))}</span>`);
+    const said = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+    const ranked = [...view.order].sort((a, b) => view.players[b].points - view.players[a].points), rank = (x) => 1 + view.order.filter((y) => view.players[y].points > view.players[x].points).length;
+    return `<small>After ${view.rounds} rounds</small>${won.length ? `<div class="lo-heroes n${won.length}">${won.map((x) => `<i class="lo-facepic" style="${facePos(view.players[x].face)};--seat:${color(x)}"></i>`).join("")}</div>
+      <h2>${said} ${won.length > 1 ? "share the win" : "wins"}!</h2><p>${ICON.trophy} ${top} ${top === 1 ? "point" : "points"}${won.length > 1 ? " each" : ""}</p>` : "<h2>Nobody wins</h2><p>Nobody has a point.</p>"}
+      <ol>${ranked.map((x) => `<li class="${won.includes(x) ? "won" : ""}"><em>${rank(x)}</em><i class="lo-facepic" style="${facePos(view.players[x].face)};--seat:${color(x)}"></i><b>${esc(nameOf(x))}</b><span>${[times(r.times[x].crew, "crew"), times(r.times[x].stars, "stargazer")].filter(Boolean).join(", ")}</span><strong>${view.players[x].points}</strong></li>`).join("")}</ol><p class="lo-tap">Tap to close</p>`;
   }
   $(".lo-result").addEventListener("click", (e) => {
-    if (e.target.closest("[data-next]")) ctx.skipTimer?.("next");
+    const on = (what) => e.target.closest(`[data-${what}]`);
+    if (on("next")) return void ctx.skipTimer?.("next");
+    if (on("win")) return openPanel("win");
+    if (on("stop")) {
+      if (view.phase === "roundEnd") return void (mayWatch() && ctx.act(info.controlSeats[0], "stop", {}));
+      if (winner) (winner.stopped = true), (winner.left = null);
+      return drawResult();
+    }
+    if (view.phase === "over" && !winner) openPanel(null);
   });
+  $(".lo-win").addEventListener("click", () => openPanel(null));
 
   function drawAll(withPower) {
     if (!view || !info || gone) return;
@@ -676,23 +886,87 @@ export function mount(root, ctx) {
     drawLines(view);
     if (withPower) setPower(view);
     drawLoose();
+    drawBegin();
     hum.set(info, Math.min(1, view.lights / view.need));
     if (!running || !view.reveal) drawResult();
   }
 
-  // Now and then a shooting star over the dark city.
+  // ---------- shooting stars ----------
+  // Now and then one crosses the dark sky, anywhere on the map and in any direction. Lit squares, names, cards and
+  // windows lie over it: it shows only where there is no light, and in Starview between the stars and their names. And once in a while
+  // it is none.
   let star = 0;
+  const between = (a, b) => a + Math.random() * (b - a);
+  const sky = () => (watching() || box.classList.contains("lo-nightof") ? heaven.air : $(".lo-city .lo-air"));
+  function meteor() {
+    const el = document.createElement("i"), a = between(0, 360), far = between(320, 900), long = between(70, 190), ms = (far / between(520, 1150)) * 1000;
+    // It passes through a point anywhere on the map.
+    const x = between(0, W * S), y = between(0, H * S), dx = (Math.cos((a * Math.PI) / 180) * far) / 2, dy = (Math.sin((a * Math.PI) / 180) * far) / 2;
+    el.className = "lo-star";
+    el.style.width = `${long.toFixed(0)}px`;
+    sky().appendChild(el);
+    const at = (k) => `translate(${(x + dx * k - long).toFixed(1)}px, ${(y + dy * k).toFixed(1)}px) rotate(${a.toFixed(1)}deg)`;
+    el.animate([{ transform: at(-1), opacity: 0 }, { opacity: 0.95, offset: 0.25 }, { opacity: 0.9, offset: 0.7 }, { transform: at(1), opacity: 0 }], { duration: ms, easing: "ease-in", fill: "both" }).finished.finally(() => el.remove()).catch(() => {});
+    cue(info, "meteor");
+  }
+  /**
+   * The flying saucer: it grows out of nothing somewhere at one side of the map (as the reader sees it), flies to the other
+   * side and shrinks away there. Lit squares lie over it, so it shows only where it is dark; it takes a way that is mostly dark.
+   * False when nearly everything is lit; `anyway`: then it flies all the same.
+   */
+  function saucer(anyway = false) {
+    if (reduced() || document.hidden || !view || box.querySelector(".lo-ufo")) return true;
+    const a = (rot * Math.PI) / 180, flat = Math.abs(rot) === 90, halfW = ((flat ? H : W) * S) / 2 - UFO.size, halfH = ((flat ? W : H) * S) / 2 - UFO.size;
+    const night = watching() || box.classList.contains("lo-nightof"), over = box.classList.contains("lo-dayof") && !night;
+    const at = (x, y) => ({ x: (W * S) / 2 + x * Math.cos(a) - y * Math.sin(a), y: (H * S) / 2 + x * Math.sin(a) + y * Math.cos(a) });
+    const dark = (p) => night || !cells[Math.min(H - 1, Math.max(0, Math.floor(p.y / S))) * W + Math.min(W - 1, Math.max(0, Math.floor(p.x / S)))].classList.contains("live");
+    const way = (from, to) => (t) => {
+      const k = Math.max(0, Math.min(1, (t - UFO.grow) / (1 - 2 * UFO.grow))), go = k * k * (3 - 2 * k), calm = Math.sin(Math.PI * k);
+      return at(from.x + (to.x - from.x) * go, from.y + (to.y - from.y) * go + UFO.sway * calm * Math.sin(2 * Math.PI * UFO.wobbles * k));
+    };
+    let best = null;
+    for (let i = 0; i < 40; i++) {
+      const side = Math.random() < 0.5 ? -1 : 1, from = { x: side * between(0.55, 1) * halfW, y: between(-1, 1) * halfH }, to = { x: -side * between(0.55, 1) * halfW, y: between(-1, 1) * halfH }, path = way(from, to);
+      let share = 0;
+      for (let t = 0; t <= 40; t++) share += dark(path(t / 40)) / 41;
+      if (dark(path(0)) && dark(path(1))) share += 0.5;
+      if (!best || share > best.share) best = { path, share };
+      if (best.share > 1.2) break; // both ends and 70 % of the way in the dark: it may pass behind a lit street
+    }
+    if (!anyway && (over || best.share < 0.9)) return false;
+    const el = document.createElement("i"), n = 72;
+    el.className = "lo-ufo";
+    el.style.width = el.style.height = `${UFO.size}px`;
+    const frames = Array.from({ length: n + 1 }, (_, i) => {
+      const t = i / n, p = best.path(t), size = Math.min(1, t / UFO.grow, (1 - t) / UFO.grow), tilt = UFO.tilt * Math.sin(2 * Math.PI * UFO.wobbles * t + 1);
+      return { transform: `translate(${(p.x - UFO.size / 2).toFixed(1)}px, ${(p.y - UFO.size / 2).toFixed(1)}px) rotate(${(rot + tilt).toFixed(1)}deg) scale(${(size * (2 - size)).toFixed(3)})` };
+    });
+    sky().appendChild(el);
+    el.animate(frames, { duration: UFO.ms, fill: "both" }).finished.finally(() => el.remove()).catch(() => {});
+    cue(info, "ufo");
+    return true;
+  }
+  const fly = (kind) => {
+    if (reduced() || document.hidden || !view || (box.classList.contains("lo-dayof") && !watching())) return;
+    if (kind !== "ufo" || !saucer()) meteor();
+  };
+  // A drag from the left status box to the bin calls it, for who knows.
+  let swipe = null;
+  const inside = (el, e) => {
+    const r = el.getBoundingClientRect();
+    return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
+  };
+  box.addEventListener("pointerdown", (e) => (swipe = e.target.closest(".lo-strip.left") ? e.pointerId : null), { capture: true });
+  box.addEventListener("pointerup", (e) => {
+    if (swipe === e.pointerId && inside($(".lo-discard"), e)) saucer(true);
+    swipe = null;
+  }, { capture: true });
+  box.loFly = fly; // for the browser check
   function shootingStar() {
     star = setTimeout(() => {
-      if (!reduced() && !document.hidden) {
-        const el = document.createElement("i");
-        el.className = "lo-star";
-        el.style.cssText = `left:${300 + Math.random() * 1200}px;top:${40 + Math.random() * 300}px`;
-        box.appendChild(el);
-        setTimeout(() => el.remove(), 1300);
-      }
+      fly(Math.random() < 1 / 25 ? "ufo" : "meteor");
       shootingStar();
-    }, 25000 + Math.random() * 40000);
+    }, between(25000, 65000));
   }
   shootingStar();
 
@@ -707,6 +981,9 @@ export function mount(root, ctx) {
       if (!view) {
         view = v;
         drawAll(true);
+        // A board opened during the draw shows it; with AI players alone the draw is over at once, and they wait for it.
+        const d = v.starter.draw;
+        if (d && v.moveNo === 0 && v.round === 1 && (v.phase === "drawing" || v.order.every((x) => i.players?.find((p) => p.seat === x)?.kind === "ai"))) queue.push({ v, events: [{ name: "started", data: d }] }), pump();
         return;
       }
       if (running || news.length) {
@@ -728,13 +1005,13 @@ export function mount(root, ctx) {
       } }] : [];
       return [{ type: "toggle", label: "Hum of the city", hint: "A quiet hum that grows with every light", value: !!now?.prefs?.hum, onChange: (on) => setPrefs({ hum: on }) },
         { type: "toggle", label: "Stars on the dark squares", hint: "The real sky over the place in the game's settings, as the game began", value: now?.prefs?.skyStars !== false, onChange: (on) => setPrefs({ skyStars: on }) },
-        { type: "toggle", label: "Lines and names of the constellations", hint: "In Skywatch and over a dark city", value: now?.prefs?.skyLines !== false, onChange: (on) => ((lines = null), setPrefs({ skyLines: on })) },
+        { type: "toggle", label: "Lines and names of the constellations", hint: "In Starview", value: now?.prefs?.skyLines !== false, onChange: (on) => ((lines = null), setPrefs({ skyLines: on })) },
         ...kept];
     },
     whenIdle: () => (running || queue.length ? new Promise((r) => waiters.push(r)) : Promise.resolve()),
     destroy() {
       gone = true;
-      clearTimeout(star);
+      for (const t of [star, ownTimer, fading, ticking, winTimer]) clearTimeout(t);
       for (const t of quiet.values()) clearTimeout(t);
       hum.stop();
       heaven.destroy();

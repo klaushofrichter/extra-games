@@ -14,13 +14,15 @@ Checks on the way:
   - a card is also played entirely on the phone: card, square on the small map, Lay it; and thrown away there;
   - the phone layout rules of games-service (D-065) and the rules sheet on the smallest phone;
   - the board's plates, strips and buttons don't overlap each other or the platform's buttons, facing all four edges;
-  - the night sky and Skywatch (skywatch below);
-  - the end of a round: the result with every role on the board and the phones, and the next round from the board;
+  - who begins: chosen by a tap on a player's box, or by the light that runs round them;
+  - the night sky and Starview (starview below), shooting stars and what else flies there;
+  - several rounds (rounds below): the results with every role on the board and the phones, the countdown to the next round,
+    Stop, Starview meanwhile and after the game, the winner's announcement and the buttons that show it again;
   - reduced motion: a game of AI players is shown to its end.
 Screenshots with 2, 4 and 8 players, facing south, east and north (LIGHTS_SHOTS=dir copies them there).
 
-Starts its own Table Host from .games-service (PORT, default 8360) with test games shown. ONLY=phones, sky or board
-runs one part.
+Starts its own Table Host from .games-service (PORT, default 8360) with test games shown. ONLY=phones, sky, rounds or
+board runs one part.
   python3 scripts/e2e/lights_on.py out/
 """
 import os, re, shutil, sys, time
@@ -49,6 +51,8 @@ OVERLAPS = """() => {
   const out = [];
   boxes.forEach(([a, p], i) => boxes.slice(i + 1).forEach(([b, q]) => { if ((a.startsWith('button') && b.startsWith('button')) || (a.startsWith('plate') && b.startsWith('badge'))) return;
     if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) out.push(a + ' / ' + b); }));
+  // The words of the strips' buttons stand on one line, or two at most for the longest ones after the game.
+  for (const e of document.querySelectorAll('.lo-watchers [data-sky] span')) if (e.getClientRects().length > 1 || Math.min(e.offsetHeight, 99) > 24) out.push('wraps: ' + e.textContent);
   for (const e of document.querySelectorAll('.lo-in')) if (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1) out.push(`strip overflows: ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`);
   return out;
 }"""
@@ -257,6 +261,35 @@ def clear_seats():
         T.a("DELETE", f"/players/{p['id']}")
 
 
+def begin(board, pick=None):
+    """Who begins: the player named `pick` by a tap on their box, or the light's draw; then the first turn."""
+    board.wait_for_selector(".lo-begin:not([hidden]) [data-begin]")
+    assert board.locator(".kit-plate.active").count() == 0 and "Chance decides" in board.inner_text(".lo-begin")
+    if pick:
+        plate = board.locator(f".kit-plate:has-text('{pick}')")
+        for want in (1, 0, 1):  # chosen, taken back, chosen
+            plate.click()
+            wait(lambda: board.locator(".kit-plate.lo-first .begins").count() == want, 5, f"{pick} chosen: {want}")
+        assert f"{pick} begins" in board.inner_text(".lo-begin")
+        keep(board, "begin-chosen")
+    else:
+        keep(board, "begin")
+    board.locator("[data-begin]").click()
+    if not pick:
+        seen = set()
+        end = time.time() + 6
+        while time.time() < end and not board.locator(".kit-plate.lo-first").count():
+            seen.add(board.evaluate("document.querySelector('.kit-plate.lo-lit')?.dataset.seat"))
+            if len(seen) == 4:
+                keep(board, "begin-light")
+        assert len(seen - {None}) > 1, f"the light runs round: {seen}"
+        first = board.evaluate("document.querySelector('.kit-plate.lo-first')?.dataset.seat")
+        keep(board, "begin-drawn")
+    wait(lambda: board.locator(".kit-plate.active").count() == 1 and board.locator(".kit-plate.lo-lit").count() == 0, 10, "the first turn")
+    if not pick:
+        assert board.evaluate("document.querySelector('.kit-plate.active').dataset.seat") == first, "the player drawn begins"
+
+
 def ai_game(board, n, lines, name, faces=("south",), settings=None):
     """A game of n AI players until `lines` lines lie on the board; screenshots facing each edge."""
     T.a("POST", "/layout", {"seats": n if n in (2, 4, 6, 8) else 8})
@@ -273,6 +306,10 @@ def ai_game(board, n, lines, name, faces=("south",), settings=None):
     T.a("POST", "/face", {"edge": "south"})
 
 
+def k_say(d):
+    return d.locator(".lod-say").inner_text()
+
+
 def with_phones(browser, board):
     """A round of two played by two phones and two AI players, and the start of the second."""
     T.a("POST", "/layout", {"seats": 4})
@@ -285,6 +322,9 @@ def with_phones(browser, board):
         assert d.locator(".lod-card").count() == 5
         assert d.locator(".lod-lid .lod-medal.lo-role").count() == 1 and d.locator(".lod-fav b").inner_text() in ("Harbour", "Old Town", "Market", "Theatre", "Museum", "Station")
     board.wait_for_selector(".lo-root .kit-plate")
+    assert "Who begins?" in k_say(decks[0])
+    begin(board, "Klaus")
+    assert my_turn(decks[0])
     time.sleep(0.8)
     assert board.locator(".lo-cell").count() == 77 and board.locator(".lo-cell.district").count() == 6
     assert board.locator(".lo-role").count() == 0, "a role on the board before the end"
@@ -362,7 +402,7 @@ def with_phones(browser, board):
     assert "Round 2/2" in k.inner_text(".lod-facts") and board.locator(".lo-role").count() == 0
     to_lobby(board)
     # The next game remembers the portrait Klaus chose.
-    T.start_game(board, "lights-on", decks, {"rounds": 1})
+    T.start_game(board, "lights-on", decks, {"rounds": "1"})
     k.wait_for_selector(".lod-me i")
     wait(lambda: k.locator(".lod-me i").evaluate("(e) => e.style.backgroundPosition") == chosen, 8, "the remembered portrait")
     wait(lambda: chosen in pictures(), 5, "and on the board")
@@ -372,25 +412,52 @@ def with_phones(browser, board):
 
 
 THINGS = "(kinds) => document.querySelector('.lo-heaven').skyThings.filter((t) => kinds.includes(t.kind)).map((t) => ({ name: t.name, x: t.x, y: t.y }))"
+# The chosen thing's name against the circle round it, and every other name and letter: the gaps in pixels (negative: they overlap).
+CLEAR = """() => {
+  const box = (e) => e.getBoundingClientRect(), gap = (p, q) => Math.max(p.left - q.right, q.left - p.right, p.top - q.bottom, q.top - p.bottom);
+  const name = document.querySelector('.lo-heaven .names .chosen'), circle = document.querySelector('.lo-heaven .spot');
+  if (!name) return null;
+  return { circle: gap(box(name), box(circle)), letters: Math.min(...[...document.querySelectorAll('.lo-heaven .rim b')].map((b) => gap(box(name), box(b)))), info: gap(box(name), box(document.querySelector('.lo-info'))) };
+}"""
+AIR = """() => { const air = [...document.querySelectorAll('.lo-air, .lo-heaven .air')].find((a) => a.children.length); if (!air) return null;
+  const c = getComputedStyle(air.closest('.lo-heaven') ?? air), m = air.getBoundingClientRect(), g = document.querySelector('.lo-city').getBoundingClientRect(), r = air.firstElementChild.getBoundingClientRect();
+  return { clipped: c.overflow === 'hidden' && Math.abs(m.left - g.left) < 2 && Math.abs(m.right - g.right) < 2 && Math.abs(m.top - g.top) < 2 && Math.abs(m.bottom - g.bottom) < 2, x: r.x + r.width / 2 - m.x, y: r.y + r.height / 2 - m.y, tilt: /rotate\\((-?[\\d.]+)/.exec(air.firstElementChild.getAnimations()[0]?.effect.getKeyframes()[0].transform ?? '')?.[1] }; }"""
 
 
-def skywatch(browser, board):
-    """The night sky (E-212): one phone and seven AI players, from Greenwich. Stars behind the dark squares; Skywatch
-    holds the game on the board, the phone and for the AI players; a tapped planet tells its name; every word turns with
-    the board's facing while an info card is open; lines and names off and on; back to the city, and the game goes on."""
+def saucer(board):
+    a = board.evaluate(AIR)
+    if a:
+        a["size"] = board.evaluate("(() => { const m = new DOMMatrix(getComputedStyle(document.querySelector('.lo-ufo')).transform); return Math.hypot(m.a, m.b) * document.querySelector('.lo-ufo').offsetWidth; })()")
+    return a
+
+
+def tap_thing(board, t):
+    box = board.locator(".lo-heaven").bounding_box()
+    board.mouse.click(box["x"] + t["x"] + 3, box["y"] + t["y"] - 2)
+    wait(lambda: board.locator(".lo-info:not([hidden])").count() and t["name"] in board.inner_text(".lo-info"), 3, f"the info card of {t['name']}")
+    time.sleep(0.9)
+
+
+def starview(browser, board):
+    """The night sky (E-212, E-214): one phone and seven AI players, from Greenwich. Stars behind the dark squares;
+    Starview holds the game on the board, the phone and for the AI players; a tapped planet or star tells its name and
+    more; its name steps out of the circle; every word turns with the board's facing, smoothly, while an info card is
+    open; lines and names off and on; back to the city, and the game goes on. The last moves of eight players scroll."""
     T.a("POST", "/layout", {"seats": 8})
     d = T.phone(browser, "Klaus", 390, 844)
     for _ in range(7):
         T.a("POST", "/ai", {})
-    # The game's settings before the start: the place for the stars.
+    # The game's settings before the start: the rounds, the place for the stars.
     pick_game(board, "lights-on")
     time.sleep(0.6)
-    assert "Place for the stars" in board.inner_text(".dialog") and "From the table's time zone" in board.inner_text(".dialog")
+    text = board.inner_text(".dialog")
+    assert "Place for the stars" in text and "Time zone" in text and "7 (infinity)" in text and "5 (long)" in text, text
     keep(board, "settings-place")
     board.locator(".dialog [data-x=yes]").click()
     d.click("#ready")
     time.sleep(0.4)
     T.a("POST", "/game/start")
+    begin(board)
     board.wait_for_selector(".lo-watchers [data-sky=watch]")
     wait(lambda: board.evaluate("getComputedStyle(document.querySelector('.lo-root')).getPropertyValue('--stars')").startswith("url("), 10, "the stars behind the squares")
     end = time.time() + 150
@@ -404,43 +471,129 @@ def skywatch(browser, board):
     lit, dark = [board.evaluate(f"getComputedStyle(document.querySelector('{s} .lo-stars')).opacity") for s in (".lo-cell.line.live", ".lo-cell.empty")]
     assert float(lit) == 0 and float(dark) > 0.5, (lit, dark)
     keep(board, "play-stars")
+    # One entry for every player; one finger scrolls the list, facing any edge.
+    for edge in ("south", "west", "north", "east"):
+        T.a("POST", "/face", {"edge": edge})
+        time.sleep(0.6)
+        assert board.locator(".lo-past li").count() == 8 and board.locator(".lo-past li.now").count() == 1
+        flat = edge in ("west", "east")
+        room = board.evaluate("(flat) => { const u = document.querySelector('.lo-past ul'); return flat ? u.scrollWidth - u.clientWidth : u.scrollHeight - u.clientHeight; }", flat)
+        if room <= 1 and not flat:  # short names: all of them fit
+            assert board.locator(".lo-past li").last.evaluate("(e) => { const r = e.getBoundingClientRect(), u = e.parentElement.getBoundingClientRect(); return r.top >= u.top - 1 && r.bottom <= u.bottom + 1; }")
+            keep(board, f"last-moves-{edge}")
+            continue
+        assert room > 10, f"eight moves need scrolling facing {edge}: {room}"
+        b = board.locator(".lo-past ul").bounding_box()
+        x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+        drag(board, (x, y), {"south": (x, y - 90), "north": (x, y + 90), "west": (x, y - 90), "east": (x, y + 90)}[edge])
+        moved = board.evaluate("(flat) => { const u = document.querySelector('.lo-past ul'); return flat ? u.scrollLeft : u.scrollTop; }", flat)
+        assert moved > 5, f"the last moves scroll facing {edge}: {moved}"
+        keep(board, f"last-moves-{edge}")
+    T.a("POST", "/face", {"edge": "south"})
+    # Shooting stars: anywhere on the map, in any direction, cut off at its edge; and one that is none.
+    spots = []
+    for i in range(14):
+        board.evaluate("document.querySelector('.lo-root').loFly('meteor')")
+        time.sleep(0.2)
+        a = board.evaluate(AIR)
+        if a:
+            assert a["clipped"], a
+            spots.append(a)
+        if i == 3:
+            keep(board, "meteor")
+        time.sleep(0.35)
+    tilts = {round(float(a["tilt"]) / 45) for a in spots if a["tilt"]}
+    print("meteors:", [(round(a["x"]), round(a["y"]), a["tilt"]) for a in spots])
+    assert len(tilts) > 2 and any(a["y"] > 420 for a in spots) and any(a["y"] < 420 for a in spots), spots
+    time.sleep(1.5)
+    for edge in ("east", "north", "west", "south"):
+        T.a("POST", "/face", {"edge": edge})
+        time.sleep(0.7)
+        # A drag inside the box is none; from the box to the bin it is, once at a time.
+        a, z = centre(board, ".lo-strip.left .lo-num"), centre(board, ".lo-pile")
+        drag(board, a, centre(board, ".lo-past"))
+        assert board.locator(".lo-ufo").count() == 0
+        for _ in range(2):
+            drag(board, a, z)
+        assert board.locator(".lo-ufo").count() == 1, f"one saucer, facing {edge}"
+        start = saucer(board)
+        assert start["clipped"] and start["x"] > 0 and start["y"] > 0 and start["size"] < 45, f"it grows out of nothing inside the map: {start}"
+        time.sleep(3.0)
+        mid = saucer(board)
+        assert mid["size"] > 50, mid
+        keep(board, f"ufo-{edge}")
+        time.sleep(3.0)
+        late = saucer(board)
+        side = {"south": "x", "north": "x", "east": "y", "west": "y"}[edge]
+        half = 660 if side == "x" else 420
+        assert late and (start[side] < half) != (late[side] < half), f"from one side to the other, facing {edge}: {start} {late}"
+        wait(lambda: board.locator(".lo-ufo").count() == 0, 4, "it is gone")
+    # Lit squares lie over it, dark ones and what is written on districts do not.
+    over = board.evaluate("""() => { const z = (e) => Number(getComputedStyle(e).zIndex) || 0, air = z(document.querySelector('.lo-city .lo-air'));
+      return getComputedStyle(document.querySelector('.lo-city')).isolation === 'isolate' && [...document.querySelectorAll('.lo-cell')].every((c) => c.classList.contains('live') === z(c) > air) && [...document.querySelectorAll('.lo-tag')].every((t) => z(t) > air); }""")
+    assert over, "it shows only where there is no light, and the cables lie over all squares"
     # An AI player is on when the sky opens: it has to wait too.
     d.locator(".lod-card").first.click()
     d.locator("[data-do=toss]").click()
     d.locator("[data-do=toss2]").click()
     board.locator("[data-sky=watch]").click()
-    wait(lambda: board.locator(".lo-root.lo-watch").count() and d.locator(".lod-watch:not([hidden])").count(), 8, "Skywatch on the board and the phone")
-    time.sleep(2.0)
-    keep(d, "phone-skywatch")
+    wait(lambda: board.locator(".lo-root.lo-watch").count() and d.locator(".lod-watch:not([hidden])").count(), 8, "Starview on the board and the phone")
+    time.sleep(3.2)
+    assert "current star constellations" in d.inner_text(".lod-watch")
+    keep(d, "phone-starview")
     left = board.locator(".lo-strip.left").inner_text()
-    time.sleep(4.0)
-    assert board.locator(".lo-strip.left").inner_text() == left, "nobody moves during Skywatch"
-    keep(board, "skywatch-lines")
-    box = board.locator(".lo-heaven").bounding_box()
-    things = board.evaluate(THINGS, ["planet", "moon"]) or board.evaluate(THINGS, ["star"])[:1]
-    t = things[0]
-    board.mouse.click(box["x"] + t["x"] + 9, box["y"] + t["y"] - 7)
-    wait(lambda: board.locator(".lo-info:not([hidden])").count(), 3, "an info card")
-    assert t["name"] in board.inner_text(".lo-info"), (t, board.inner_text(".lo-info"))
-    keep(board, "skywatch-info")
-    # The orientation buttons turn every word, not the stars.
-    for edge, deg in (("east", -90), ("north", 180), ("west", 90), ("south", 0)):
-        T.a("POST", "/face", {"edge": edge})
-        wait(lambda: f"rotate({deg}deg)" in board.locator(".lo-info").get_attribute("style"), 3, f"the info card facing {edge}")
-        assert board.evaluate("getComputedStyle(document.querySelector('.lo-root')).getPropertyValue('--rot')").strip() == f"{deg}deg"
-        assert [x for x in board.evaluate(THINGS, ["planet", "moon", "star"]) if x["name"] == t["name"]][0]["x"] == t["x"], "the stars stay"
-        time.sleep(0.4)
-        r, m = board.locator(".lo-info").bounding_box(), board.locator(".lo-heaven").bounding_box()
-        assert r["x"] >= m["x"] and r["y"] >= m["y"] and r["x"] + r["width"] <= m["x"] + m["width"] and r["y"] + r["height"] <= m["y"] + m["height"], f"the info card stays on the map facing {edge}"
-        assert board.evaluate(OVERLAPS) == [], (edge, board.evaluate(OVERLAPS))
-        if edge == "east":
-            keep(board, "skywatch-east")
+    time.sleep(3.0)
+    assert board.locator(".lo-strip.left").inner_text() == left, "nobody moves during Starview"
+    keep(board, "starview-lines")
+    # The drag to the bin works here too: between the stars and their names.
+    drag(board, centre(board, ".lo-strip.left .lo-num"), centre(board, ".lo-pile"))
+    assert board.locator(".lo-heaven .air .lo-ufo").count() == 1, "one saucer in Starview"
+    time.sleep(3)
+    keep(board, "ufo-starview")
+    wait(lambda: board.locator(".lo-ufo").count() == 0, 8, "it is gone")
+    # Stars tell what they are; where names stand on the map depends on the moment, so what is up now is tapped.
+    stars, planets = board.evaluate(THINGS, ["star"]), board.evaluate(THINGS, ["planet", "moon"])
+    named = set(board.locator(".lo-heaven .names span").evaluate_all("(l) => l.map((e) => e.dataset.name)"))
+    tapped = 0
+    for t in [x for x in stars if x["name"] in named][:3]:
+        tap_thing(board, t)
+        text = board.inner_text(".lo-info")
+        assert re.search(r"(giant|dwarf|star|subgiant) in ", text) and ("sky" in text or "town" in text), text
+        tapped += 1
+        keep(board, f"starview-info-{tapped}")
+    assert tapped == 3, stars[:5]
+    t = (planets or stars)[0]
+    tap_thing(board, t)
+    keep(board, "starview-info")
+    # The orientation buttons turn every word, the shorter way and not at once; the stars stay.
+    angle = "() => { const m = new DOMMatrix(getComputedStyle(document.querySelector('.lo-info')).transform); return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI); }"
+    for u in [t] + [x for x in stars if x["name"] in named][:4] + planets[1:4]:
+        if t is not u:
+            tap_thing(board, u)
+        for edge, deg in (("east", -90), ("north", 180), ("west", 90), ("south", 0)):
+            T.a("POST", "/face", {"edge": edge})
+            if u is t:
+                between = set()
+                end = time.time() + 1.2
+                while time.time() < end:
+                    between.add(board.evaluate(angle))
+                assert len(between) > 4, f"the info card turns facing {edge}, it does not jump: {between}"
+            time.sleep(1.0)
+            assert abs(board.evaluate(angle) - deg) % 360 == 0, (edge, board.evaluate(angle))
+            assert [x for x in board.evaluate(THINGS, ["planet", "moon", "star"]) if x["name"] == u["name"]][0]["x"] == u["x"], "the stars stay"
+            r, m = board.locator(".lo-info").bounding_box(), board.locator(".lo-heaven").bounding_box()
+            assert r["x"] >= m["x"] and r["y"] >= m["y"] and r["x"] + r["width"] <= m["x"] + m["width"] and r["y"] + r["height"] <= m["y"] + m["height"], f"the info card stays on the map facing {edge}"
+            gap = board.evaluate(CLEAR)
+            assert gap is None or (gap["circle"] >= 2 and gap["letters"] >= 0 and gap["info"] >= 0), f"{u['name']} facing {edge}: {gap}"
+            assert board.evaluate(OVERLAPS) == [], (edge, board.evaluate(OVERLAPS))
+            if u is t or edge == "west" and u is stars[0]:
+                keep(board, f"starview-{'star-' if u is not t else ''}{edge}")
     board.locator("[data-sky=lines]").click()
-    time.sleep(1.0)
+    time.sleep(2.0)
     assert board.locator(".lo-heaven.bare").count() == 1
-    keep(board, "skywatch-stars-only")
+    keep(board, "starview-stars-only")
     board.locator("[data-sky=lines]").click()
-    board.locator("[data-sky=watch]").click()
+    board.locator("[data-sky=watch]", has_text="City view").click()
     wait(lambda: board.locator(".lo-root.lo-watch").count() == 0 and d.locator(".lod-watch[hidden]").count(), 8, "back to the city")
     wait(lambda: board.locator(".lo-strip.left").inner_text() != left, 15, "the AI players play on")
     # The game's items in the settings window.
@@ -450,6 +603,136 @@ def skywatch(browser, board):
     time.sleep(0.6)
     keep(board, "settings-in-game")
     board.keyboard.press("Escape")
+    to_lobby(board)
+    clear_seats()
+
+
+def play_round(board, d, done):
+    """Play on, quickly (as with reduced motion), until the round's results stand on the board."""
+    board.emulate_media(reduced_motion="reduce")
+    end = time.time() + 400
+    while time.time() < end and not done():
+        if my_turn(d) and not d.locator(".lod-end:not([hidden])").count():
+            play_on_phone(d)
+        time.sleep(0.05)
+        if board.locator(".lo-strip.left .lo-num").nth(1).inner_text() in ("1", "2"):  # the last cards at their usual pace
+            board.emulate_media(reduced_motion="no-preference")
+    board.emulate_media(reduced_motion="no-preference")
+    assert done(), "the round came to its end"
+    time.sleep(1.0)
+
+
+INSIDE = """(sel) => { const r = document.querySelector(sel).getBoundingClientRect(), m = document.querySelector('.lo-city').getBoundingClientRect(), e = document.querySelector(sel);
+  return r.left >= m.left - 1 && r.right <= m.right + 1 && r.top >= m.top - 1 && r.bottom <= m.bottom + 1 && e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1; }"""
+
+
+def four_ways(board, sel, name):
+    for edge in ("west", "north", "east", "south"):
+        T.a("POST", "/face", {"edge": edge})
+        time.sleep(0.7)
+        assert board.evaluate(INSIDE, sel), f"{sel} stays on the map, facing {edge}"
+        assert board.evaluate(OVERLAPS) == [], (edge, board.evaluate(OVERLAPS))
+        if edge in ("west", "south"):
+            keep(board, f"{name}-{edge}")
+
+
+def rounds(browser, board, n):
+    """Two rounds with one phone and AI players: the results, the countdown, Starview meanwhile, Stop, the next round; then
+    the last round's results, the winner, both again from the buttons, and Starview after the game."""
+    T.a("POST", "/layout", {"seats": n})
+    d = T.phone(browser, "Klaus", 390, 844)
+    for _ in range(n - 1):
+        T.a("POST", "/ai", {})
+    T.start_game(board, "lights-on", [d], {"rounds": "2"})
+    begin(board)
+    first = board.evaluate("document.querySelector('.kit-plate.active').dataset.seat")
+    result = lambda: board.locator(".lo-result:not([hidden])").count() == 1
+    play_round(board, d, result)
+    assert board.locator(".lo-result li").count() == n and set(board.locator(".lo-who em").all_inner_texts()) <= {"Crew", "Stargazer"}
+    secs = lambda: int(board.locator(".lo-count b").inner_text())
+    was = secs()
+    assert 25 < was <= 45, was
+    wait(lambda: secs() < was, 3, "the countdown runs")
+    keep(board, f"countdown-{n}")
+    d.wait_for_selector(".lod-end:not([hidden])")
+    assert re.search(r"begins in \d+ s", d.inner_text(".lod-next")), d.inner_text(".lod-next")
+    assert abs(int(re.search(r"\d+", d.inner_text(".lod-next"))[0]) - secs()) <= 1, "the same countdown on the phone"
+    T.check(d, "the end of a round")
+    keep(d, f"phone-countdown-{n}")
+    # Starview meanwhile: the results go, the countdown stands still, stars can be tapped where the window stood.
+    board.locator("[data-sky=watch]").click()
+    wait(lambda: board.locator(".lo-root.lo-watch").count(), 5, "Starview after a round")
+    time.sleep(3.2)
+    assert board.evaluate("getComputedStyle(document.querySelector('.lo-result')).visibility") == "hidden"
+    near = sorted(board.evaluate(THINGS, ["star", "planet", "moon"]), key=lambda t: abs(t["x"] - 660) + abs(t["y"] - 420))[0]
+    tap_thing(board, near)
+    keep(board, f"starview-after-round-{n}")
+    left = int(re.search(r"\d+", d.locator(".lod-next").text_content())[0])
+    time.sleep(2.0)
+    assert int(re.search(r"\d+", d.locator(".lod-next").text_content())[0]) == left, "the countdown stands still"
+    board.locator("[data-sky=watch]").click()
+    wait(lambda: board.locator(".lo-root.lo-watch").count() == 0 and board.evaluate("getComputedStyle(document.querySelector('.lo-result')).visibility") == "visible", 5, "the results again")
+    assert left - 3 <= secs() <= left, (left, secs())
+    # Stop: nobody but the button goes on.
+    board.locator(".lo-result [data-stop]").click()
+    wait(lambda: "Stopped" in board.inner_text(".lo-result") and "The table starts" in d.inner_text(".lod-next"), 5, "stopped")
+    assert board.locator(".lo-count").count() == 0
+    four_ways(board, ".lo-result", f"stopped-{n}")
+    board.locator(".lo-result [data-next]").click()
+    wait(lambda: board.locator(".lo-result[hidden]").count() and "2 of 2" in board.inner_text(".lo-strip.left"), 10, "round 2")
+    board.wait_for_selector(".kit-plate.active")
+    assert board.evaluate("document.querySelector('.kit-plate.active').dataset.seat") != first, "another player begins"
+    assert board.locator(".lo-role").count() == 0, "no role to be seen"
+    assert "Round 2/2" in d.inner_text(".lod-facts")
+    T.check(d, "the header with the round")
+    play_round(board, d, result)
+    # The last round's results first; the winner follows by itself, or not when stopped.
+    assert "Round 2 of 2" in board.inner_text(".lo-result") and "winner" in board.inner_text(".lo-say")
+    assert board.locator(".lo-badge").count() == 0, "the winner is not told before the announcement"
+    keep(board, f"last-results-{n}")
+    board.locator(".lo-result [data-stop]").click()
+    assert "Stopped" in board.inner_text(".lo-result")
+    board.locator(".lo-result [data-win]").click()
+    board.wait_for_selector(".lo-win:not([hidden])")
+    time.sleep(1.6)
+    keep(board, f"winner-{n}")
+    assert board.locator(".lo-win ol li").count() == n and re.search(r"wins!|share the win!|Nobody", board.inner_text(".lo-win"))
+    four_ways(board, ".lo-win", f"winner-{n}")
+    board.locator(".lo-win").click()
+    wait(lambda: board.locator(".lo-window:not([hidden])").count() == 0, 5, "a tap closes it")
+    board.locator("#stats-button:visible").wait_for(timeout=20000)
+    assert board.evaluate(OVERLAPS) == [], board.evaluate(OVERLAPS)
+    keep(board, f"after-{n}-buttons")
+    for what, sel in (("win", ".lo-win"), ("result", ".lo-result")):
+        board.locator(f"[data-show={what}]").click()
+        board.wait_for_selector(f"{sel}:not([hidden])")
+        time.sleep(0.8)
+    # Starview after the game is this board's own: the same as before, and back to the results.
+    board.locator("[data-sky=watch]").click()
+    time.sleep(3.2)
+    tap_thing(board, near)
+    keep(board, f"starview-after-game-{n}")
+    assert board.evaluate(OVERLAPS) == [], board.evaluate(OVERLAPS)
+    board.locator("[data-sky=watch]").click()
+    wait(lambda: board.evaluate("getComputedStyle(document.querySelector('.lo-result')).visibility") == "visible", 6, "the results again")
+    time.sleep(3.0)
+    # The platform's own last window: how often each role came (E-214), without a wrapped cell.
+    board.locator("#stats-button").click()
+    time.sleep(0.8)
+    keep(board, f"awards-{n}")
+    board.locator(".overlay.statistics [data-x=done], .overlay.statistics button:has-text('Done')").first.click()
+    board.wait_for_selector(".summary-table")
+    head = [x.strip().lower() for x in board.locator(".summary-table th").all_inner_texts()]
+    assert head == ["player", "points", "crew", "stargazer", "favourites"], head
+    rows = board.locator(".summary-table tr").evaluate_all("(l) => l.filter((r) => r.querySelector('td')).map((r) => [...r.children].map((c) => [c.textContent.trim(), c.offsetHeight]))")
+    assert len(rows) == n and all(int(r[2][0]) + int(r[3][0]) == 2 for r in rows), rows
+    assert max(c[1] for r in rows for c in r) < 60, f"no cell wraps: {rows}"
+    keep(board, f"finished-{n}")
+    time.sleep(0.5)
+    keep(d, f"phone-finished-{n}")
+    room = d.locator(".summary-scroll").evaluate("(e) => e.scrollWidth - e.clientWidth")
+    assert room <= 1, f"the table fits the phone at 390 px: {room} px too wide"
+    T.check(d, "the end of the game")
     to_lobby(board)
     clear_seats()
 
@@ -468,8 +751,14 @@ def main():
             if os.environ.get("ONLY") in (None, "phones"):
                 with_phones(browser, board)
             if os.environ.get("ONLY") in (None, "sky"):
-                skywatch(browser, board)
-            if os.environ.get("ONLY") in ("phones", "sky"):
+                try:
+                    starview(browser, board)
+                except Exception:
+                    T.shot(board, "failed")
+                    raise
+            if os.environ.get("ONLY") in (None, "rounds"):
+                rounds(browser, board, int(os.environ.get("N", "8")))
+            if os.environ.get("ONLY") in ("phones", "sky", "rounds"):
                 assert errors == [], "\n".join(errors)
                 return
 

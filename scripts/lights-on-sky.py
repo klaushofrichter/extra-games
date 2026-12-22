@@ -3,17 +3,25 @@
 service). Run with a folder holding these files of d3-celestial (https://github.com/ofrohn/d3-celestial, BSD 3-Clause,
 Copyright (c) 2015 Olaf Frohn; the notice is in docs/lights-on-sky-licence.md and in the data file):
   data/stars.6.json, data/starnames.json, data/constellations.lines.json, data/constellations.json
+with two more star tables (E-214), of which only the numbers named here are taken, matched by catalogue number:
+  bsc5-all.json: the Yale Bright Star Catalogue as JSON (https://github.com/brettonw/YaleBrightStarCatalog, MIT); taken:
+    the spectral type, which gives a star's colour and kind ("orange giant")
+  stars-bright-v5.tsc1 from the npm package star-catalog-lite 1.3.1; taken: Hipparcos number and parallax, measured by
+    ESA's Hipparcos and Gaia missions (each record says which); none of its names, which have another licence
 and with the time zone database's zone.tab and tzdata.zi (public domain), by default from /usr/share/zoneinfo.
 
-  python3 scripts/lights-on-sky.py <dir with d3-celestial's files> [zoneinfo dir]
+  python3 scripts/lights-on-sky.py <dir with these files> [zoneinfo dir]
 
 Taken: positions (J2000), magnitudes, colours and Bayer letters; the lines and Latin names of the constellations below.
-Proper names are only those the IAU lists (NAMES). Distances and facts are few, written by hand and rounded.
+Proper names are only those the IAU lists (NAMES). A distance is told only where it is known well: a parallax of at least
+MIN_PARALLAX, so that an error of one thousandth of an arc second (Hipparcos' for single bright stars is mostly below that)
+makes it wrong by 10 % at most. The others have none, except a few well-known stars whose rounded distance is written by hand.
 """
-import json, math, os, re, sys
+import json, math, os, re, struct, sys
 
 SRC, ZONES = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "/usr/share/zoneinfo"
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "games", "lights-on", "assets", "sky-data.js")
+MIN_PARALLAX = 10  # thousandths of an arc second: 326 light years
 BRIGHT = 3.0  # every star at least this bright, and every star a line needs
 CONS = """Ari Tau Gem Cnc Leo Vir Lib Sco Sgr Cap Aqr Psc Ori CMa CMi UMa UMi Cas Cep Cyg Lyr Aql Peg And Per Aur Boo CrB Her Oph
 Dra Del Crv Cen Cru Car Cet Gru""".split()
@@ -30,27 +38,27 @@ RENAME = {"Shedar": "Schedar", "Kaus Australis": "Kaus Australis", "Kaus Media":
 ABOUT = {
     "Sirius": (8.6, "The brightest star of the night sky."),
     "Canopus": (310, "The second brightest star of the night sky."),
-    "Arcturus": (37, "An orange giant, the brightest star of the northern half of the sky."),
+    "Arcturus": (37, "The brightest star of the northern half of the sky."),
     "Rigil Kentaurus": (4.4, "Alpha Centauri: the nearest stars to the Sun."),
     "Vega": (25, "In about 12,000 years it will be the north star."),
     "Capella": (43, "It looks like one star, but two giants circle each other."),
-    "Rigel": (860, "A blue supergiant, one of Orion's feet."),
+    "Rigel": (860, "One of Orion's feet."),
     "Procyon": (11.5, "The name means “before the dog”: it rises before Sirius."),
     "Achernar": (140, "It spins so fast that it is clearly flattened."),
-    "Betelgeuse": (None, "A red supergiant. One day it will explode as a supernova."),
+    "Betelgeuse": (None, "One day it will explode as a supernova."),
     "Hadar": (390, None),
     "Altair": (17, "It turns once in about nine hours; the Sun takes weeks."),
     "Acrux": (320, "The foot of the Southern Cross."),
-    "Aldebaran": (65, "An orange giant, the eye of the Bull."),
+    "Aldebaran": (65, "The eye of the Bull."),
     "Spica": (250, "Two hot stars, very close together."),
-    "Antares": (550, "A red supergiant. The name means “rival of Mars”."),
-    "Pollux": (34, "An orange giant, one of the Twins."),
+    "Antares": (550, "The name means “rival of Mars”."),
+    "Pollux": (34, "One of the Twins."),
     "Fomalhaut": (25, "A ring of dust surrounds it."),
     "Deneb": (None, "Very far away, and one of the most luminous stars we can see."),
-    "Mimosa": (280, None),
+    "Mimosa": (280, "A corner of the Southern Cross."),
     "Regulus": (79, "The heart of the Lion."),
     "Castor": (51, "Six stars that look like one."),
-    "Gacrux": (89, "The top of the Southern Cross, a red giant."),
+    "Gacrux": (89, "The top of the Southern Cross."),
     "Bellatrix": (250, "One of Orion's shoulders."),
     "Elnath": (134, "The tip of one of the Bull's horns."),
     "Polaris": (430, "The north star: the northern sky turns around it."),
@@ -82,8 +90,52 @@ def load(f):
     return json.load(open(os.path.join(SRC, f), encoding="utf-8"))
 
 
+HUES = {"W": "Blue", "O": "Blue", "B": "Blue-white", "A": "White", "F": "Yellow-white", "G": "Yellow", "K": "Orange", "M": "Red", "C": "Red", "S": "Red"}
+KINDS = [("Ia", "supergiant"), ("Ib", "supergiant"), ("III", "giant"), ("II", "bright giant"), ("IV", "subgiant"), ("I", "supergiant"), ("V", "main-sequence star")]
+
+
+def kind(spectral):
+    """'K1.5IIIFe-0.5' -> 'Orange giant'. Of a pair written as one, the brighter star comes first; without a class: 'Orange star'."""
+    m = re.match(r"\s*(?:g|c|d(?=[A-Z]))?(D|[WOBAFGKMCS])", spectral)
+    if not m:
+        return None
+    if m[1] == "D":
+        return "White dwarf"
+    first = re.split(r"/|\+\s*(?=[a-z]*[OBAFGKMW]\d?)", spectral)[0]
+    size = re.search(r"(Iab|Ia|Ib|III|II|IV|I|V)", first[m.end():])
+    return f"{HUES[m[1]]} {next(w for k, w in KINDS if size[1].startswith(k)) if size else 'star'}"
+
+
+def kinds():
+    out = {}
+    for s in load("bsc5-all.json"):
+        if s.get("HD") and s.get("SpType"):
+            out.setdefault(int(s["HD"]), kind(s["SpType"]))
+    return out
+
+
+def parallaxes():
+    """Hipparcos number -> parallax in thousandths of an arc second, where the record's own flags say that it was measured."""
+    with open(os.path.join(SRC, "stars-bright-v5.tsc1"), "rb") as f:
+        b = f.read()
+    assert b[:4] == b"TSC1" and struct.unpack_from("<I", b, 4)[0] == 1
+    count, start, out = struct.unpack_from("<I", b, 12)[0], struct.unpack_from("<Q", b, 20)[0], {}
+    for i in range(count):
+        o = start + i * 92
+        hip, plx, (source, flags) = struct.unpack_from("<I", b, o + 16)[0], struct.unpack_from("<d", b, o + 60)[0], struct.unpack_from("<HH", b, o + 88)
+        if hip and flags & 32 and source in (1, 2) and math.isfinite(plx):  # Gaia DR3 or Hipparcos
+            out[hip] = plx
+    return out
+
+
+def rounded(ly):
+    """Two figures, as well as it is known: 36.7 -> 37, 134 -> 130."""
+    k = 10 ** (math.floor(math.log10(ly)) - 1)
+    return round(round(ly / k) * k, 1)
+
+
 def sky():
-    names = load("starnames.json")
+    names, kind_of, plx = load("starnames.json"), kinds(), parallaxes()
     stars = {s["id"]: (s["geometry"]["coordinates"], s["properties"]) for s in load("stars.6.json")["features"]}
     latin = {c["id"]: c["properties"]["la"] or c["properties"]["name"] for c in load("constellations.json")["features"]}
     lines, use = {}, {i for i, (_, p) in stars.items() if p["mag"] <= BRIGHT}
@@ -105,6 +157,7 @@ def sky():
             names.setdefault(str(i), {"name": "", "bayer": "", "flam": "", "c": c})
     use = [i for i in sorted(use, key=lambda i: stars[i][1]["mag"]) if names[str(i)]["name"] != "Toliman"]  # too near Rigil Kentaurus to tell apart
     at = {i: k for k, i in enumerate(use)}
+    types, far = [], []
     seen, out, abbr = set(), [], sorted({names[str(i)]["c"] for i in use})
     for i in use:
         n, ((ra, dec), p) = names[str(i)], stars[i]
@@ -113,11 +166,24 @@ def sky():
             name = ""
         seen.add(name)
         d, fact = ABOUT.get(name, (None, None))
-        row = [round(ra % 360, 2), round(dec, 2), round(p["mag"], 1), round(float(p["bv"] or 0), 1), abbr.index(n["c"]), name or 0, (n["bayer"] or n["flam"] or 0) if not name else 0, d or 0, fact or 0]
+        hd = re.search(r"\d+", n.get("hd") or "")
+        what = (hd and kind_of.get(int(hd[0]))) or "Star"
+        if what not in types:
+            types.append(what)
+        if plx.get(i, 0) >= MIN_PARALLAX and not (name in ABOUT and d is None):
+            known = rounded(3261.56 / plx[i])
+            if d:
+                far.append((name, d, known))
+            d = d or known
+        row = [round(ra % 360, 2), round(dec, 2), round(p["mag"], 1), round(float(p["bv"] or 0), 1), abbr.index(n["c"]), types.index(what), name or 0, (n["bayer"] or n["flam"] or 0) if not name else 0, d or 0, fact or 0]
         while row[-1] == 0:
             row.pop()
         out.append(row)
-    return out, [[abbr.index(c), [[at[i] for i in l if i in at] for l in ls]] for c, ls in lines.items()], [[a, "Boötes" if a == "Boo" else latin.get(a, a).replace("Maior", "Major")] for a in abbr]
+    for name, by_hand, known in far:  # what is written by hand must agree with what was measured
+        if abs(by_hand / known - 1) > .12:
+            print(f"check: {name} is {by_hand} light years by hand, {known} measured")
+    print(f"{sum(1 for r in out if len(r) > 8 and r[8])} with a distance, {sum(1 for r in out if types[r[5]] != 'Star')} with a kind; {len(far)} by hand agree or are listed above")
+    return types, out, [[abbr.index(c), [[at[i] for i in l if i in at] for l in ls]] for c, ls in lines.items()], [[a, "Boötes" if a == "Boo" else latin.get(a, a).replace("Maior", "Major")] for a in abbr]
 
 
 def zones():
@@ -136,7 +202,7 @@ def zones():
     return dict(sorted(z.items()))
 
 
-stars, lines, cons = sky()
+types, stars, lines, cons = sky()
 z = zones()
 areas = {}
 for name, at in z.items():
@@ -147,9 +213,12 @@ with open(OUT, "w", encoding="utf-8") as f:
     f.write(f"""// Made by scripts/lights-on-sky.py (E-212); do not edit. Star positions (J2000), magnitudes, colours, letters and the
 // constellations' lines come from d3-celestial's data, https://github.com/ofrohn/d3-celestial:
 // Copyright (c) 2015, Olaf Frohn. All rights reserved. BSD 3-Clause Licence; its text: docs/lights-on-sky-licence.md in the
-// extra-games repository. Time zones: the tz database's zone.tab, public domain.
-/** Stars, brightest first: [right ascension, declination, magnitude, colour index, constellation, name, letter, light years, fact]. */
+// extra-games repository. Kinds of stars from the Yale Bright Star Catalogue's spectral types; distances from parallaxes
+// measured by ESA's Hipparcos and Gaia missions (credit: ESA/Hipparcos, ESA/Gaia/DPAC). Time zones: the tz database's zone.tab, public domain.
+/** Stars, brightest first: [right ascension, declination, magnitude, colour index, constellation, kind, name, letter, light years, fact]. */
 export const STARS = {js(stars)};
+/** What a star is, from its spectral type. */
+export const KINDS = {js(types)};
 /** Constellations: [short name, Latin name]. */
 export const CONSTELLATIONS = {js(cons)};
 /** Lines: [constellation, [[star, star, …], …]]. */
@@ -159,4 +228,4 @@ export const DEEP = {js([[x or 0 for x in d] for d in DEEP])};
 /** Time zones by area: "City:latitude,longitude" in whole degrees. */
 export const ZONES = {js({a: ";".join(v) for a, v in areas.items()})};
 """)
-print(f"{len(stars)} stars ({sum(1 for s in stars if len(s) > 5 and s[5])} named), {len(lines)} constellations, {len(z)} time zones, {os.path.getsize(OUT) // 1024} KB")
+print(f"{len(stars)} stars ({sum(1 for s in stars if len(s) > 6 and s[6])} named), {len(lines)} constellations, {len(z)} time zones, {os.path.getsize(OUT) // 1024} KB")
