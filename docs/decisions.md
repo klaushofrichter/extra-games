@@ -4800,3 +4800,27 @@ Records are history: an older record is not edited when a newer one changes it. 
     until the phone is back or the player is exchanged, as the table's board may not act for remote players.
   - The pile is face down and drawn from the number of cards thrown away alone, so it looks the same after a reload and shows
     no kinds. Used action cards and cut lines go there too.
+- **E-212 · 2026-12-22 · Klaus** — **Lights On: the real night sky behind the dark city, and Skywatch.**
+  Klaus: "Should we add a star overlay that is only visible on the not-connected tiles? … is there a public directory of
+  actual stars that are visible at the time and place where the game PC is running? … We take the real positions even when it's
+  daytime … a snapshot at the time of the game selection or game start is good enough. … We leave out the Sun itself. We want to
+  look for the most bright stars … or those that belong to a constellations … but have all planets … we can draw lines to show
+  the constellations - this may be another toggle … start with manual entry of the location … a toggle button on the East side
+  underneath the Night/Dawn display that turns off the lights everywhere and the stars would show … tapping on a planet or star
+  would show it's name and possibly some info … The game is paused during the skywatch time". On the chart's orientation he keeps
+  "the recommendation and convention"; "we want to recognize the orientation buttons for the text orientation".
+  *How (Claude):*
+  - **No network.** Star positions and lines are baked in from d3-celestial's data files (BSD 3-Clause, notice in
+    `docs/lights-on-sky-licence.md`), planets come from JPL's approximate elements, and **the Moon was added** (with its phase),
+    from the short series of the Astronomical Almanac. Tests compare them with PyEphem's values: within half a degree. The HYG
+    database, which has distances for every star, is share-alike and was not used; distances and facts are given only for some
+    forty well-known stars, by hand.
+  - **North up, east at the left,** not mirrored: one flag, `MIRROR`.
+  - **The moment** can't come from the rules: their clock counts from the game's start. The board tells them once, with the
+    place of its browser's time zone in whole degrees (quiet intent `night`), so that every board shows the same sky and a
+    replay has it too. The place is therefore in the game's log on the table.
+  - **The place** is a game setting, remembered by the table like the others: the time zone, 43 cities, or latitude and
+    longitude. No geolocation and no address lookup.
+  - **Skywatch** starts with a quiet intent (`watch`), which puts a card on its way back into the hand; every move is refused
+    until it ends. It ends as a timer that the button fires early, because the platform wakes AI players after a timer but not
+    after a quiet intent. Only the table's own board can start it, with somebody at the table; anybody may tap the stars.

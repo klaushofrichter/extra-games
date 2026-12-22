@@ -13,12 +13,13 @@ Checks on the way:
   - a card is also played entirely on the phone: card, square on the small map, Lay it; and thrown away there;
   - the phone layout rules of games-service (D-065) and the rules sheet on the smallest phone;
   - the board's plates, strips and buttons don't overlap each other or the platform's buttons, facing all four edges;
+  - the night sky and Skywatch (skywatch below);
   - the end of a round: the result with every role on the board and the phones, and the next round from the board;
   - reduced motion: a game of AI players is shown to its end.
 Screenshots with 2, 4 and 8 players, facing south, east and north (LIGHTS_SHOTS=dir copies them there).
 
-Starts its own Table Host from .games-service (PORT, default 8360) with test games shown. ONLY=board leaves out the part
-with phones.
+Starts its own Table Host from .games-service (PORT, default 8360) with test games shown. ONLY=phones, sky or board
+runs one part.
   python3 scripts/e2e/lights_on.py out/
 """
 import os, shutil, sys, time
@@ -28,7 +29,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 sys.path.insert(0, HERE)
 from playwright.sync_api import sync_playwright  # noqa: E402
-from common import errors, start_table, watch, wait  # noqa: E402
+from common import errors, pick_game, start_table, watch, wait  # noqa: E402
 from game_check import TableCheck, layout_check, sling  # noqa: E402
 
 OUT = next((x for x in sys.argv[1:] if not x.startswith("--")), "e2e-out")
@@ -296,7 +297,7 @@ def with_phones(browser, board):
     k.locator(".lod-lid").click()
     for d in decks:
         T.check(d, f"{d.label} at the start")
-    T.rules_sheet(decks[1], "Lights On", 1)
+    T.rules_sheet(decks[1], "Lights On", 2)
 
     flung, action = False, None
     by_phone = 0
@@ -345,19 +346,107 @@ def with_phones(browser, board):
     clear_seats()
 
 
+THINGS = "(kinds) => document.querySelector('.lo-heaven').skyThings.filter((t) => kinds.includes(t.kind)).map((t) => ({ name: t.name, x: t.x, y: t.y }))"
+
+
+def skywatch(browser, board):
+    """The night sky (E-212): one phone and seven AI players, from Greenwich. Stars behind the dark squares; Skywatch
+    holds the game on the board, the phone and for the AI players; a tapped planet tells its name; every word turns with
+    the board's facing while an info card is open; lines and names off and on; back to the city, and the game goes on."""
+    T.a("POST", "/layout", {"seats": 8})
+    d = T.phone(browser, "Klaus", 390, 844)
+    for _ in range(7):
+        T.a("POST", "/ai", {})
+    # The game's settings before the start: the place for the stars.
+    pick_game(board, "lights-on")
+    time.sleep(0.6)
+    assert "Place for the stars" in board.inner_text(".dialog") and "From the table's time zone" in board.inner_text(".dialog")
+    keep(board, "settings-place")
+    board.locator(".dialog [data-x=yes]").click()
+    d.click("#ready")
+    time.sleep(0.4)
+    T.a("POST", "/game/start")
+    board.wait_for_selector(".lo-watchers [data-sky=watch]")
+    wait(lambda: board.evaluate("getComputedStyle(document.querySelector('.lo-root')).getPropertyValue('--stars')").startswith("url("), 10, "the stars behind the squares")
+    end = time.time() + 150
+    while board.locator(".lo-cell.line").count() < 9 and time.time() < end:
+        if my_turn(d):
+            time.sleep(0.3)
+            play_on_phone(d)
+        time.sleep(0.1)
+    wait(lambda: my_turn(d), 60, "Klaus's turn")
+    time.sleep(0.8)
+    lit, dark = [board.evaluate(f"getComputedStyle(document.querySelector('{s} .lo-stars')).opacity") for s in (".lo-cell.line.live", ".lo-cell.empty")]
+    assert float(lit) == 0 and float(dark) > 0.5, (lit, dark)
+    keep(board, "play-stars")
+    # An AI player is on when the sky opens: it has to wait too.
+    d.locator(".lod-card").first.click()
+    d.locator("[data-do=toss]").click()
+    d.locator("[data-do=toss2]").click()
+    board.locator("[data-sky=watch]").click()
+    wait(lambda: board.locator(".lo-root.lo-watch").count() and d.locator(".lod-watch:not([hidden])").count(), 8, "Skywatch on the board and the phone")
+    time.sleep(2.0)
+    keep(d, "phone-skywatch")
+    left = board.locator(".lo-strip.left").inner_text()
+    time.sleep(4.0)
+    assert board.locator(".lo-strip.left").inner_text() == left, "nobody moves during Skywatch"
+    keep(board, "skywatch-lines")
+    box = board.locator(".lo-heaven").bounding_box()
+    things = board.evaluate(THINGS, ["planet", "moon"]) or board.evaluate(THINGS, ["star"])[:1]
+    t = things[0]
+    board.mouse.click(box["x"] + t["x"] + 9, box["y"] + t["y"] - 7)
+    wait(lambda: board.locator(".lo-info:not([hidden])").count(), 3, "an info card")
+    assert t["name"] in board.inner_text(".lo-info"), (t, board.inner_text(".lo-info"))
+    keep(board, "skywatch-info")
+    # The orientation buttons turn every word, not the stars.
+    for edge, deg in (("east", -90), ("north", 180), ("west", 90), ("south", 0)):
+        T.a("POST", "/face", {"edge": edge})
+        wait(lambda: f"rotate({deg}deg)" in board.locator(".lo-info").get_attribute("style"), 3, f"the info card facing {edge}")
+        assert board.evaluate("getComputedStyle(document.querySelector('.lo-root')).getPropertyValue('--rot')").strip() == f"{deg}deg"
+        assert [x for x in board.evaluate(THINGS, ["planet", "moon", "star"]) if x["name"] == t["name"]][0]["x"] == t["x"], "the stars stay"
+        time.sleep(0.4)
+        r, m = board.locator(".lo-info").bounding_box(), board.locator(".lo-heaven").bounding_box()
+        assert r["x"] >= m["x"] and r["y"] >= m["y"] and r["x"] + r["width"] <= m["x"] + m["width"] and r["y"] + r["height"] <= m["y"] + m["height"], f"the info card stays on the map facing {edge}"
+        assert board.evaluate(OVERLAPS) == [], (edge, board.evaluate(OVERLAPS))
+        if edge == "east":
+            keep(board, "skywatch-east")
+    board.locator("[data-sky=lines]").click()
+    time.sleep(1.0)
+    assert board.locator(".lo-heaven.bare").count() == 1
+    keep(board, "skywatch-stars-only")
+    board.locator("[data-sky=lines]").click()
+    board.locator("[data-sky=watch]").click()
+    wait(lambda: board.locator(".lo-root.lo-watch").count() == 0 and d.locator(".lod-watch[hidden]").count(), 8, "back to the city")
+    wait(lambda: board.locator(".lo-strip.left").inner_text() != left, 15, "the AI players play on")
+    # The game's items in the settings window.
+    board.locator("#settings-button, #gear, button[title*=ettings]").first.click()
+    row = board.get_by_text("Stars on the dark squares").first
+    row.scroll_into_view_if_needed()
+    time.sleep(0.6)
+    keep(board, "settings-in-game")
+    board.keyboard.press("Escape")
+    to_lobby(board)
+    clear_seats()
+
+
 def main():
     proc = start_table(PORT, TABLE_KEY="e2ekey", GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="100", PUBLIC_URL=BASE, SHOW_TEST_GAMES="1", ALLOW_NO_LOCAL_PLAYER="1")
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(**({"executable_path": CHROMIUM} if CHROMIUM else {}))
-            board = browser.new_context(viewport={"width": 1920, "height": 1080}).new_page()
+            board = browser.new_context(viewport={"width": 1920, "height": 1080}, timezone_id="Europe/London").new_page()
             watch(board, "board")
             missing = []
             board.on("response", lambda r: missing.append(r.url) if r.status >= 400 and "/games/lights-on/" in r.url else None)
             board.goto(BASE + "/board/")
             board.wait_for_selector("button.tile")
-            if os.environ.get("ONLY") != "board":
+            if os.environ.get("ONLY") in (None, "phones"):
                 with_phones(browser, board)
+            if os.environ.get("ONLY") in (None, "sky"):
+                skywatch(browser, board)
+            if os.environ.get("ONLY") in ("phones", "sky"):
+                assert errors == [], "\n".join(errors)
+                return
 
             ai_game(board, 2, 7, "board-2", ("south", "east"))
             to_lobby(board)
@@ -367,7 +456,7 @@ def main():
             clear_seats()
 
             # Reduced motion: a whole game of AI players, to its end.
-            quiet = browser.new_context(viewport={"width": 1920, "height": 1080}, reduced_motion="reduce").new_page()
+            quiet = browser.new_context(viewport={"width": 1920, "height": 1080}, reduced_motion="reduce", timezone_id="Europe/London").new_page()
             board.close()
             watch(quiet, "board, reduced motion")
             quiet.goto(BASE + "/board/")

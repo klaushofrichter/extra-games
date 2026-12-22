@@ -7,7 +7,11 @@
 
 .lo-cell { position: absolute; width: 120px; height: 120px; overflow: hidden; }
 .lo-face { position: absolute; inset: 0; }
-.lo-cell.empty .lo-face { opacity: .55; }
+.lo-cell.empty .lo-face { opacity: .5; }
+/* The real stars shine on squares without power, and go where the light comes on. */
+.lo-stars { position: absolute; inset: 0; background: var(--stars, none); opacity: .8; transition: opacity .7s; transition-delay: var(--d, 0ms); pointer-events: none; }
+.lo-cell.line .lo-stars, .lo-cell.district .lo-stars { opacity: .5; }
+.lo-cell.live .lo-stars, .lo-nostars .lo-stars, .lo-dayof .lo-stars { opacity: 0 !important; }
 .lo-cell::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px rgba(120, 170, 178, .16); pointer-events: none; }
 .lo-cell.line::after { inset: 1px; border-radius: 9px; box-shadow: inset 0 0 0 2px rgba(150, 178, 184, .5), 0 0 0 12px #0b1a20; }
 .lo-cell.line.live::after { box-shadow: inset 0 0 0 2.5px #d9a94e, 0 0 0 12px #0b1a20; }
@@ -128,12 +132,34 @@
 .lo-ring span { position: absolute; left: -46px; top: -46px; width: 92px; height: 92px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 4px #cfe4ff; animation: lo-fade 2s both; }
 @keyframes lo-ring { 0% { transform: scale(.3); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(1.15); opacity: 0; } }
 @keyframes lo-fade { 0%, 100% { opacity: 0; } 20%, 75% { opacity: 1; } }
-.lo-star { position: absolute; width: 130px; height: 3px; border-radius: 2px; pointer-events: none; z-index: 3; background: linear-gradient(90deg, transparent, #eaf6ff); transform: rotate(24deg); animation: lo-shoot 1.2s ease-in both; }
+.lo-star { position: absolute; width: 130px; height: 3px; border-radius: 2px; pointer-events: none; z-index: 6; background: linear-gradient(90deg, transparent, #eaf6ff); transform: rotate(24deg); animation: lo-shoot 1.2s ease-in both; }
 @keyframes lo-shoot { from { translate: -60px -30px; opacity: 0; } 30% { opacity: .9; } to { translate: 380px 170px; opacity: 0; } }
 
 /* The end of a round: the whole city lights up, or it sleeps under the Milky Way. */
-.lo-sky { position: absolute; inset: 0; opacity: 0; transition: opacity 2.4s; pointer-events: none; background: url("assets/sky.webp") center / cover; z-index: 3; }
-.lo-nightof .lo-sky { opacity: .86; }
+.lo-heaven { position: absolute; left: 300px; top: 120px; width: 1320px; height: 840px; z-index: 5; overflow: hidden; opacity: 0; pointer-events: none; transition: opacity 1.4s; background: rgba(3, 7, 14, .87); }
+.lo-watch .lo-heaven, .lo-nightof .lo-heaven { opacity: 1; pointer-events: auto; }
+.lo-heaven canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lo-heaven .lines { transition: opacity .6s; }
+.lo-heaven.bare .lines { opacity: 0; }
+.lo-heaven .rim b { position: absolute; font: 700 22px Georgia, serif; color: #d9b05f; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)); text-shadow: 0 0 6px #000, 0 0 3px #000; }
+.lo-heaven .spot { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; box-sizing: border-box; border: 2px solid #ffd05e; border-radius: 50%; }
+.lo-info { position: absolute; left: 0; top: 0; width: max-content; max-width: 330px; box-sizing: border-box; padding: 11px 17px 12px; border-radius: 14px; background: rgba(13, 27, 44, .96); box-shadow: 0 0 0 2px #a07a3c, 0 10px 30px #000; color: #dfe8f5; }
+.lo-info[hidden], .lo-heaven .spot[hidden] { display: none; }
+.lo-info b { display: block; font: 700 25px/1.15 Georgia, serif; color: #ffd05e; }
+.lo-info span { font-size: 17px; color: #a9bce0; }
+.lo-info p { margin: 5px 0 0; font-size: 18px; line-height: 1.3; }
+.lo-watchers { gap: 8px; }
+.lo-watchers button { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 54px; padding: 0 6px; border: 2px solid #a07a3c; border-radius: 14px; background: #112b3b; color: #dce6fb; font: 700 16px/1.1 system-ui, sans-serif; }
+.lo-watchers button svg { width: 22px; height: 22px; flex: none; }
+.lo-watchers button.on { border-color: #8cb0ff; color: #b9ceff; }
+.lo-watchers button.go { background: linear-gradient(#ffdc7a, #eeb03a); border-color: #fff0bd; color: #281a02; }
+.lo-strip.wide .lo-watchers { width: 150px; }
+.lo-watch .lo-dawn, .lo-nightof .lo-dawn { opacity: 0 !important; }
+.lo-watch .lo-cell .lo-pic.lit, .lo-watch .lo-hot, .lo-watch .lo-marks { opacity: 0; }
+/* The districts and the plant stay recognisable through the dark. */
+.lo-cell.district .lo-face, .lo-cell.plant .lo-face { transition: filter 1.4s; }
+.lo-watch .lo-cell.district .lo-face, .lo-watch .lo-cell.plant .lo-face { filter: brightness(3); }
+.lo-watch .kit-plate { filter: brightness(.6); }
 .lo-dayof .lo-cell .lo-pic.lit { opacity: 1; }
 .lo-dayof .lo-cell.empty .lo-face { opacity: .9; transition: opacity .8s; transition-delay: var(--d, 0ms); }
 .lo-nightof .lo-cell .lo-pic.lit { opacity: 0; }

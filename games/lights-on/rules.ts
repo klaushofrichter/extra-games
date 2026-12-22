@@ -5,7 +5,7 @@ import { count, defineGame, leastAward, list, mostAward, type GameAward, type St
 import { decide, quick, type AiOptions } from "./ai/agent.ts";
 import { district } from "./assets/grid.js";
 import { RULES, type State, type Stats } from "./engine/core.ts";
-import { onAim, onBack, onFling, onLay, onNext, onPlay, onSeat, onToss, publicView, seatView, setup, type SeatView } from "./engine/game.ts";
+import { onAim, onBack, onFling, onLay, onNext, onNight, onPlay, onSeat, onToss, onWatch, onWatchEnd, publicView, seatView, setup, type SeatView } from "./engine/game.ts";
 
 const nameOf = (s: State, seat: unknown) => s.players[String(seat)]?.name ?? "somebody";
 const place = (cell: unknown) => district(cell as number)?.name ?? "a street";
@@ -43,6 +43,9 @@ export default defineGame<State>({
       case "fling": return onFling(state, seat, p);
       case "aim": return onAim(state, seat, p);
       case "back": return onBack(state, seat);
+      // Quiet: the night sky, from the board.
+      case "night": return onNight(state, p);
+      case "watch": return onWatch(state, ctx);
       // Moves.
       case "lay": return onLay(state, seat, p, ctx);
       case "play": return onPlay(state, seat, p, ctx);
@@ -52,7 +55,7 @@ export default defineGame<State>({
   },
 
   onTimer(state, id, ctx) {
-    return id === "next" ? onNext(state, ctx) : { state };
+    return id === "next" ? onNext(state, ctx) : id === "watch" ? onWatchEnd(state) : { state };
   },
 
   onSeatChanged(state, seat) {
@@ -94,7 +97,7 @@ export default defineGame<State>({
   },
 
   describe(step: StepInfo<State>) {
-    if (step.kind === "timer") return step.timer === "next" ? { text: "The next round begins" } : null;
+    if (step.kind === "timer") return step.timer === "next" ? { text: "The next round begins" } : step.timer === "watch" ? { text: "Skywatch ends" } : null;
     if (step.kind !== "intent" || !step.intent || !step.accepted) return null;
     const p = (step.intent.payload ?? {}) as Record<string, unknown>;
     const end = step.after.result && step.after.phase !== "playing" && step.before.phase === "playing" ? (step.after.result.crew ? "; the city is lit" : "; dawn comes") : "";
@@ -103,6 +106,8 @@ export default defineGame<State>({
       case "fling": return { text: "brings a card onto the board" };
       case "aim": return { text: "moves the card" };
       case "back": return { text: "takes the card back" };
+      case "night": return { text: "sets the sky for this game" };
+      case "watch": return { text: "watches the sky" };
       case "toss": return { text: `throws a card away${end}` };
       case "lay": return { text: `lays a ${was?.kind === "dead" ? "dead end" : was?.kind === "tee" ? "T-junction" : was?.kind === "cross" ? "crossing" : was?.kind}${end}` };
       case "play":
