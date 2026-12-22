@@ -14,15 +14,20 @@ A storm has blacked out the city. Lay power lines from the plant to the district
 
 ## Your secret
 
-**Crew or stargazer.** One role card more than there are players is shuffled, and one stays unseen. So nobody knows for sure how many stargazers there are.
+**Crew or stargazer.** Everybody knows how many stargazers there are, but not who. With two players there is one role card more than players, and it stays unseen: there may be one stargazer or none.
 
 | Players | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Crew cards | 2 | 3 | 3 | 4 | 5 | 5 | 5 |
-| Stargazer cards | 1 | 1 | 2 | 2 | 2 | 3 | 4 |
-| Lights the crew needs | 5 | 9 | 6 | 8 | 9 | 8 | 7 |
+| Crew | 2 | 2 | 3 | 3 | 4 | 4 | 5 |
+| Stargazers | 0–1 | 1 | 1 | 2 | 2 | 3 | 3 |
+| Lights the crew needs | 3 | 8 | 8 | 5 | 8 | 5 | 6 |
+| Cards in a round | 60 | 58 | 46 | 57 | 57 | 60 | 60 |
 
-**Your favourite district.** Crew members want it lit at the end, stargazers want it dark. Your favourite is never the faulty district (see below).
+At some tables dawn comes earlier: a few cards are put aside at the start, and nobody sees which.
+
+> **Stargazers:** playing it safe loses. Act while it is still dark, and have a good story ready.
+
+**Your favourite district.** Crew members want it lit at the end, stargazers want it dark. It is never the faulty district (see below). A stargazer's favourite is always one of the four corners; a crew member's can be any district.
 
 Tap the lid of your toolbox to cover your secret, and tap again to see it.
 
