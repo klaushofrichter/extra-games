@@ -1,7 +1,7 @@
 {
   "id": "lights-on",
   "name": "Lights On",
-  "version": "2026.12.22.2",
+  "version": "2026.12.22.3",
   "sdk": "^0.1",
   "description": "A storm has blacked out the city. Lay power lines from the plant to the districts and switch the lights on before dawn, for 2 to 8 players. But some of you are secretly stargazers, who love the dark sky.",
   "players": { "min": 2, "max": 8 },
@@ -14,7 +14,18 @@
   "test": true,
   "storage": true,
   "settings": [
-    { "key": "rounds", "type": "int", "min": 1, "max": 3, "default": 1, "label": "Rounds" }
+    { "key": "rounds", "type": "int", "min": 1, "max": 3, "default": 1, "label": "Rounds" },
+    {
+      "key": "skyPlace",
+      "type": "enum",
+      "values": ["zone", "manual", "london", "dublin", "paris", "madrid", "lisbon", "amsterdam", "berlin", "zurich", "vienna", "rome", "athens", "stockholm", "warsaw", "istanbul", "new-york", "toronto", "chicago", "houston", "denver", "los-angeles", "vancouver", "honolulu", "mexico-city", "bogota", "lima", "santiago", "buenos-aires", "sao-paulo", "cairo", "lagos", "nairobi", "cape-town", "dubai", "delhi", "bangkok", "singapore", "hong-kong", "shanghai", "seoul", "tokyo", "perth", "sydney", "auckland"],
+      "default": "zone",
+      "label": "Place for the stars",
+      "labels": {"zone": "From the table's time zone", "manual": "Latitude and longitude", "london": "Europe: London", "dublin": "Europe: Dublin", "paris": "Europe: Paris", "madrid": "Europe: Madrid", "lisbon": "Europe: Lisbon", "amsterdam": "Europe: Amsterdam", "berlin": "Europe: Berlin", "zurich": "Europe: Zurich", "vienna": "Europe: Vienna", "rome": "Europe: Rome", "athens": "Europe: Athens", "stockholm": "Europe: Stockholm", "warsaw": "Europe: Warsaw", "istanbul": "Europe: Istanbul", "new-york": "North America: New York", "toronto": "North America: Toronto", "chicago": "North America: Chicago", "houston": "North America: Houston", "denver": "North America: Denver", "los-angeles": "North America: Los Angeles", "vancouver": "North America: Vancouver", "honolulu": "North America: Honolulu", "mexico-city": "North America: Mexico City", "bogota": "South America: Bogotá", "lima": "South America: Lima", "santiago": "South America: Santiago", "buenos-aires": "South America: Buenos Aires", "sao-paulo": "South America: São Paulo", "cairo": "Africa: Cairo", "lagos": "Africa: Lagos", "nairobi": "Africa: Nairobi", "cape-town": "Africa: Cape Town", "dubai": "Asia: Dubai", "delhi": "Asia: Delhi", "bangkok": "Asia: Bangkok", "singapore": "Asia: Singapore", "hong-kong": "Asia: Hong Kong", "shanghai": "Asia: Shanghai", "seoul": "Asia: Seoul", "tokyo": "Asia: Tokyo", "perth": "Australia and New Zealand: Perth", "sydney": "Australia and New Zealand: Sydney", "auckland": "Australia and New Zealand: Auckland"},
+      "hints": { "zone": "The stars stand as they do over the main city of the table's time zone.", "manual": "Type the place's latitude and longitude below." }
+    },
+    { "key": "skyLat", "type": "number", "min": -90, "max": 90, "step": 0.5, "default": 51.5, "label": "Latitude (north +, south −)", "when": { "skyPlace": "manual" } },
+    { "key": "skyLon", "type": "number", "min": -180, "max": 180, "step": 0.5, "default": 0, "label": "Longitude (east +, west −)", "when": { "skyPlace": "manual" } }
   ],
   "ai": {
     "supported": true,
@@ -37,8 +48,8 @@
   "simulation": { "supported": true, "headless": true },
   "viewer": { "columns": [] },
   "lobbyButton": "top-right",
-  "boardIntents": ["aim", "back", "lay", "play", "toss"],
-  "quietIntents": ["fling", "aim", "back", "face"],
-  "skipTimers": ["next"],
+  "boardIntents": ["aim", "back", "lay", "play", "toss", "night", "watch"],
+  "quietIntents": ["fling", "aim", "back", "face", "night", "watch"],
+  "skipTimers": ["next", "watch"],
   "permissions": []
 }

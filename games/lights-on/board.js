@@ -7,6 +7,8 @@
 import { esc, localFrame, playerColor, ROT, seatPlates, svg, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { binStack, cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, DISTRICTS, facePos, H, ICON, isLine, layers, leanOf, maskOf, NEXT, pastText, pictureOf, PLANT, placeName, power, rolePos, routePath, terminalsSVG, W } from "/games/lights-on/assets/shared.js";
+import { placeOfZone } from "/games/lights-on/assets/astro.js";
+import { nightSky } from "/games/lights-on/assets/skyview.js";
 import { KEY, remember } from "/games/lights-on/assets/portraits.js";
 import { cityHum, cue, loadSounds } from "/games/lights-on/assets/sounds.js";
 
@@ -26,7 +28,6 @@ export function mount(root, ctx) {
     <div class="lo-marks"></div>
     <div class="lo-strip left"><div class="lo-in"></div></div>
     <div class="lo-strip right"><div class="lo-in"></div></div>
-    <div class="lo-sky"></div>
     <svg class="lo-fx" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
     <div class="lo-result" hidden></div>
     <div class="lo-loose" hidden></div>
@@ -48,7 +49,7 @@ export function mount(root, ctx) {
     el.className = `lo-cell ${c === PLANT ? "plant live" : d ? "district" : "empty"}`;
     el.dataset.cell = String(c);
     el.style.cssText = `left:${(c % W) * S}px;top:${Math.floor(c / W) * S}px`;
-    el.innerHTML = `<div class="lo-face">${cellLayers(c)}</div>${d ? `<div class="lo-label"><span>${d.name}</span></div><div class="lo-worth">${ICON.bulb}<b>${d.lights}</b></div><div class="lo-out">${ICON.fuse}<span>faulty</span></div>` : ""}`;
+    el.innerHTML = `<div class="lo-face">${cellLayers(c)}</div>${c === PLANT ? "" : `<i class="lo-stars" style="background-position:${-(c % W) * S}px ${-Math.floor(c / W) * S}px"></i>`}${d ? `<div class="lo-label"><span>${d.name}</span></div><div class="lo-worth">${ICON.bulb}<b>${d.lights}</b></div><div class="lo-out">${ICON.fuse}<span>faulty</span></div>` : ""}`;
     $(".lo-city").appendChild(el);
     return el;
   });
@@ -109,6 +110,46 @@ export function mount(root, ctx) {
     return longest;
   }
 
+  // ---------- the night sky (E-212) ----------
+  // The real sky over the table's place at the moment the game began. The board tells the rules both once (they have no
+  // clock of the day); until they are in the view, and at a table where nobody sits who could say it, it uses its own.
+  const born = Date.now(), zone = placeOfZone(Intl.DateTimeFormat().resolvedOptions().timeZone) ?? {};
+  let told = false, lines = null, touchedSky = 0;
+  const heaven = nightSky(box, $(".lo-marks"), {
+    touched: () => {
+      if (!view?.sky.watch || !mayWatch() || Date.now() - touchedSky < 10000) return;
+      touchedSky = Date.now();
+      ctx.act(info.controlSeats[0], "watch", {});
+    },
+  });
+  /** This board may hold the game for everybody: the table's own, with somebody sitting at it. */
+  const mayWatch = () => !!info?.boardControl && (info.controlSeats ?? []).length > 0 && !info.over;
+  const showLines = () => lines ?? info?.prefs?.skyLines !== false;
+  function drawSky() {
+    const s = view.sky;
+    if (s.at === null && !told && mayWatch() && view.phase === "playing") {
+      told = true;
+      ctx.act(info.controlSeats[0], "night", { at: born, ...zone });
+    }
+    heaven.set(s.at === null ? { at: born, lat: s.lat, lon: s.lon, ...(s.zone ? zone : {}) } : s);
+    heaven.face(rot);
+    heaven.lines(showLines());
+    box.classList.toggle("lo-nostars", info?.prefs?.skyStars === false);
+    if (box.classList.contains("lo-watch") !== s.watch) {
+      box.classList.toggle("lo-watch", s.watch);
+      heaven.close();
+    }
+  }
+  heaven.element.addEventListener("click", (e) => {
+    const p = toSurface(e);
+    heaven.tap(p.x - X0, p.y - Y0);
+  });
+  $(".lo-strip.right").addEventListener("click", (e) => {
+    const what = e.target.closest("[data-sky]")?.dataset.sky;
+    if (what === "lines") (lines = !showLines()), heaven.lines(lines), drawStrips();
+    else if (what === "watch" && mayWatch()) view.sky.watch ? ctx.skipTimer?.("watch") : ctx.act(info.controlSeats[0], "watch", {});
+  });
+
   // ---------- the portraits people chose (E-213) ----------
   // The table's own board keeps them for the next game, one after another; AI players' never.
   let keeping = Promise.resolve();
@@ -139,7 +180,7 @@ export function mount(root, ctx) {
   const seated = () => (info?.players ?? []).filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
   const plateOf = (seat) => box.querySelectorAll(".kit-plates > .kit-plate")[seated().findIndex((p) => p.seat === seat)] ?? null;
   function drawPlates() {
-    seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: view.phase === "playing" ? view.turn : null });
+    seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: view.phase === "playing" && !view.sky.watch ? view.turn : null });
     const h = view.held, ok = h && !isLine(h.kind) ? h.seats : [];
     for (const p of seated()) {
       const el = plateOf(p.seat);
@@ -159,7 +200,8 @@ export function mount(root, ctx) {
       <div class="lo-part lo-past"><span>Last moves</span><ul>${past || "<li><span>The storm has just passed.</span></li>"}</ul></div>`;
     const night = v.left / v.total;
     $(".lo-strip.right .lo-in").innerHTML = `<div class="lo-part lo-discard"><div class="lo-pile${pile ? " some" : ""}" data-thrown="${pile}">${ICON.bin}${binStack(pile).map(([x, y, a]) => cardHTML(null).replace("<div ", `<div style="transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${a.toFixed(1)}deg)" `)).join("")}</div><span>Drop a card here to throw it away</span></div>
-      <div class="lo-part lo-clock"><span>Night</span><div class="lo-track" style="--left:${night.toFixed(3)}"><i></i><b></b></div><span>Dawn</span></div>`;
+      <div class="lo-part lo-clock"><span>Night</span><div class="lo-track" style="--left:${night.toFixed(3)}"><i></i><b></b></div><span>Dawn</span></div>
+      ${v.sky.watch || (v.phase === "playing" && mayWatch()) ? `<div class="lo-part lo-watchers">${v.sky.watch ? `<button type="button" data-sky="lines" class="${showLines() ? "on" : ""}">${ICON.figure}<span>Lines</span></button>` : ""}${mayWatch() ? `<button type="button" data-sky="watch" class="${v.sky.watch ? "go" : ""}">${v.sky.watch ? ICON.bulb : ICON.star}<span>${v.sky.watch ? "Back to the city" : "Skywatch"}</span></button>` : ""}</div>` : ""}`;
     $(".lo-dawn").style.opacity = String(Math.max(0, (0.75 - night) / 0.75).toFixed(2));
     for (const el of box.querySelectorAll(".lo-strip")) {
       el.classList.toggle("wide", Math.abs(rot) === 90);
@@ -172,7 +214,7 @@ export function mount(root, ctx) {
   // it here or on the phone's map; what is shown while a finger drags it is sent on square by square, so that the
   // phone's map follows.
   let loose = null; // { key, seat, kind, card, x, y, angle, discard, want }
-  let drag = null, flying = false, sending = null, touched = 0;
+  let drag = null, flying = false, sending = null;
   const looseEl = $(".lo-loose"), tools = $(".lo-tools");
   const cellAt = (x, y) => {
     const cx = Math.floor((x - X0) / S), cy = Math.floor((y - Y0) / S);
@@ -288,7 +330,6 @@ export function mount(root, ctx) {
   function aim(to) {
     const l = loose, h = view.held;
     if (!l || !h) return;
-    touched = Date.now();
     l.want = { cell: h.cell, to: h.to, rot: h.rot, ...to };
     view.held = judged({ ...h, ...l.want });
     l.fresh = true;
@@ -307,7 +348,6 @@ export function mount(root, ctx) {
     const l = loose;
     if (!l || l.busy) return;
     l.busy = true;
-    touched = Date.now();
     while (sending) await sending;
     if (!gone && loose === l) await ctx.act(l.seat, name, payload);
     l.busy = false;
@@ -408,18 +448,6 @@ export function mount(root, ctx) {
     if (loose.discard) return void act("toss", { card });
     act(isLine(loose.kind) ? "lay" : "play", { card, cell, rot, to });
   });
-  /** A player whose phone went away leaves no card lying about: after half a minute untouched it goes back to the hand. */
-  let awayTimer = 0;
-  function watchAway() {
-    clearTimeout(awayTimer);
-    const h = view?.held, p = h && info.players?.find((x) => x.seat === h.seat);
-    if (!p || p.connected || !mayAct(h.seat)) return;
-    awayTimer = setTimeout(() => {
-      if (gone || !view.held || view.held.card !== h.card) return;
-      if (Date.now() - touched < 29000 || drag) return watchAway();
-      act("back", {});
-    }, 30000);
-  }
 
   // ---------- effects ----------
   const fx = $(".lo-fx");
@@ -644,6 +672,7 @@ export function mount(root, ctx) {
     box.style.setProperty("--rot", `${rot}deg`);
     drawPlates();
     drawStrips();
+    drawSky();
     drawLines(view);
     if (withPower) setPower(view);
     drawLoose();
@@ -673,7 +702,6 @@ export function mount(root, ctx) {
     update(v, events, i) {
       info = i;
       sling.info({ ...i });
-      setTimeout(() => !gone && view && watchAway());
       const news = (events ?? []).filter((e) => e.name !== "portrait");
       for (const e of events ?? []) if (e.name === "portrait") keepPortrait(e.data);
       if (!view) {
@@ -698,15 +726,18 @@ export function mount(root, ctx) {
       const kept = ctx.store && now?.boardControl !== false ? [{ type: "button", label: "Portraits people chose", hint: "Kept on this table by name, for the next game", action: "Forget portraits", onChange: async () => {
         if (await confirm("Forget portraits?", "The next game chooses everybody's portrait anew.", "Forget")) ctx.store.set(KEY, null);
       } }] : [];
-      return [{ type: "toggle", label: "Hum of the city", hint: "A quiet hum that grows with every light", value: !!now?.prefs?.hum, onChange: (on) => setPrefs({ hum: on }) }, ...kept];
+      return [{ type: "toggle", label: "Hum of the city", hint: "A quiet hum that grows with every light", value: !!now?.prefs?.hum, onChange: (on) => setPrefs({ hum: on }) },
+        { type: "toggle", label: "Stars on the dark squares", hint: "The real sky over the place in the game's settings, as the game began", value: now?.prefs?.skyStars !== false, onChange: (on) => setPrefs({ skyStars: on }) },
+        { type: "toggle", label: "Lines and names of the constellations", hint: "In Skywatch and over a dark city", value: now?.prefs?.skyLines !== false, onChange: (on) => ((lines = null), setPrefs({ skyLines: on })) },
+        ...kept];
     },
     whenIdle: () => (running || queue.length ? new Promise((r) => waiters.push(r)) : Promise.resolve()),
     destroy() {
       gone = true;
       clearTimeout(star);
-      clearTimeout(awayTimer);
       for (const t of quiet.values()) clearTimeout(t);
       hum.stop();
+      heaven.destroy();
       sling.destroy();
       while (waiters.length) waiters.shift()();
       root.innerHTML = "";

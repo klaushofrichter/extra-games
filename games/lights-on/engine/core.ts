@@ -25,6 +25,8 @@ export const RULES = {
 };
 /** Between two rounds the board shows the result this long (the board may go on sooner). */
 export const NEXT_MS = 45000;
+/** Skywatch ends by itself when nobody has touched the sky for this long. */
+export const WATCH_MS = 120000;
 export const KINDS = Object.keys(RULES.deck) as Kind[];
 /** Card ids 0 to 59 in the deck's order: an id tells its kind, so an id is as secret as the card. */
 export const KIND_OF: Kind[] = KINDS.flatMap((k) => Array<Kind>(RULES.deck[k]).fill(k));
@@ -47,7 +49,10 @@ export interface Held { seat: number; card: number; kind: Kind; rot: number; cel
 /** What everybody saw this round, in order (the board's last moves, and what the AI players remember). */
 export interface Past { seat: number; a: "lay" | "blow" | "fix" | "cut" | "look" | "toss"; cell?: number; kind?: LineKind; rot?: number; to?: number }
 export interface RoundResult { crew: boolean; lights: number; gains: Record<string, { win: number; fav: number }> }
+/** The real sky behind the city (E-212): the moment (ms since 1970, told by the board) and the place it is seen from. */
+export interface Sky { at: number | null; lat: number; lon: number; zone: boolean; watch: boolean }
 export interface State {
+  sky: Sky;
   phase: "playing" | "roundEnd" | "over";
   rounds: number; round: number;
   /** The seats clockwise; the first player moves on one seat each round. */

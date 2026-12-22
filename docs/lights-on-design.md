@@ -123,6 +123,23 @@ eight men; a player starts with one that goes with their name, where that is a c
 one painting, seen from straight above so that it can be turned). The board shows the dark one and fades the lit one in. The cable is drawn by the game on top, so that it is always sharp and meets the next card exactly. The
 pictures here are concept art: their grids are not 11 × 7 and their cables do not always meet.
 
+## The night sky
+
+The stars behind the city are real (E-212): the half of the sky above the table's place at the moment the game began.
+
+- **What:** some 480 stars (all to magnitude 3, and those the figures need), 38 constellations, 11 galaxies, clusters and
+  nebulae, all planets and the Moon; never the Sun. About half of them are up at a time. The data is baked in
+  (`assets/sky-data.js`, made by `scripts/lights-on-sky.py`); planets and Moon are computed (`assets/astro.js`).
+- **Where and when:** the board tells the rules once the moment and its time zone's place (whole degrees). The setting *Place
+  for the stars* can name a city or a latitude and longitude instead; the table remembers it like any setting.
+- **How:** the zenith in the middle of the board, the horizon along the rim, north up and **east at the left**, as on a star
+  chart (`MIRROR` in `astro.js`). Shapes are true in the middle and stretched only toward the rim. Stars and lines never turn;
+  names, letters and the info card turn to the board's front with the orientation buttons.
+- **In play** the stars shine faintly on squares without power and fade where the light comes on.
+- **Skywatch** (the button under *Dawn*) turns the city nearly black and holds the game for people and AI players alike. A tap
+  names the nearest star, planet or galaxy. It ends with the button or after two minutes without a tap.
+- **Dark city:** when the stargazers win, this sky takes the place of the painted Milky Way on the board.
+
 ## Animations
 
 | When | Board | Phone |
@@ -137,7 +154,7 @@ pictures here are concept art: their grids are not 11 × 7 and their cables do n
 | Line cut | Everything behind the cut goes dark, square by square, the hum falls | A buzz if your favourite went dark |
 | Telescope | A beam of moonlight on the district, for all to see | Only you see what is behind it |
 | Dawn comes | The sky turns from teal to rose over the round | |
-| End of the round | Crew: the whole city lights up. Stargazers: all lamps fade and the Milky Way appears | Your role card turns over |
+| End of the round | Crew: the whole city lights up. Stargazers: all lamps fade and the real night sky appears | Your role card turns over |
 
 With reduced motion, everything only fades.
 

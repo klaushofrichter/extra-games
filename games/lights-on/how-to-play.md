@@ -73,8 +73,18 @@ The crew wins at once when it has enough lights. Dawn comes when the last card h
 
 Most points after the last round wins the game; a tie is shared.
 
+## The night sky
+
+The stars over the dark squares are real. They stand as they do over your place at the moment the game began, by day too, and planets and the Moon are where they really are. Where the light comes on, they fade.
+
+Tap **Skywatch** under the dawn on the board to turn the whole city dark. The game waits: nobody can move. Tap a star, a planet or a galaxy to learn its name. **Lines** shows or hides the constellations. **Back to the city** goes on with the game; so does the board by itself after two minutes without a tap.
+
+> North is at the top and east at the left, as on every star chart: you look up, not down. The arrows in the board's corners turn the words.
+
 ## Settings
 
 - **Rounds**: 1 to 3. Each round has new roles and a dark city.
 
-A quiet hum of the city can be switched on in the board's settings while you play.
+- **Place for the stars**: where the sky is seen from. *From the table's time zone* takes its main city; or choose a city, or *Latitude and longitude* and type **Latitude (north +, south −)** and **Longitude (east +, west −)**.
+
+The stars and the constellations' lines can be switched off, and a quiet hum of the city on, in the board's settings while you play.

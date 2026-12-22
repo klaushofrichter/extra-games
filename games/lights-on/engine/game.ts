@@ -1,7 +1,8 @@
 // Lights On's rules as pure functions on a plain-JSON state (E-210): a round's deal, laying lines, action cards, the
 // power, the end of a round, and what each seat may see. Randomness only from the context; nothing passed in is changed.
 import { CELLS, CORNERS, DISTRICTS, district, fits, isLine, maskOf, misfit, PLANT, power, sides, turnsOf, type Power } from "../assets/grid.js";
-import { KIND_OF, NEXT_MS, RULES, type ActionKind, type Held, type Kind, type Past, type Placed, type Player, type Role, type RoundResult, type State, type Stats } from "./core.ts";
+import { GREENWICH, PLACES } from "../assets/places.js";
+import { KIND_OF, NEXT_MS, RULES, WATCH_MS, type ActionKind, type Held, type Kind, type Past, type Placed, type Player, type Role, type RoundResult, type Sky, type State, type Stats } from "./core.ts";
 
 import { dealFaces, faceFor, FACES } from "./faces.ts";
 
@@ -31,6 +32,7 @@ export function setup(seats: SeatIn[], settings: Record<string, unknown>, c: Cha
   const players: Record<string, Player> = {};
   for (const s of seats) players[s.seat] = { seat: s.seat, name: s.name, ai: s.kind === "ai", role: "crew", fav: 0, hand: [], blown: false, points: 0, face: 0, facePicked: false, known: {}, stats: { ...STATS } };
   const s: State = {
+    sky: skyFor(settings),
     phase: "playing", rounds: Math.max(1, Math.min(3, Number(settings.rounds) || 1)), round: 0, order, first: Math.floor(c.random() * order.length), turn: order[0],
     players, need: 0, grid: [], deck: [], thrown: 0, unseen: "crew", faulty: 0, faultyShown: false, proven: [], held: null, past: [], moveNo: 0, result: null,
   };
@@ -38,6 +40,15 @@ export function setup(seats: SeatIn[], settings: Record<string, unknown>, c: Cha
   deal(s, c);
   return s;
 }
+
+/** Where the sky is seen from: a city, a latitude and longitude, or, until the board tells its time zone's, Greenwich. */
+function skyFor(settings: Record<string, unknown>): Sky {
+  const base = { at: null, zone: false, watch: false }, city = PLACES[String(settings.skyPlace)];
+  if (city) return { ...base, lat: city[0], lon: city[1] };
+  if (settings.skyPlace === "manual") return { ...base, lat: degrees(settings.skyLat, 90) ?? GREENWICH.lat, lon: degrees(settings.skyLon, 180) ?? GREENWICH.lon };
+  return { ...base, ...GREENWICH, zone: true };
+}
+const degrees = (v: unknown, most: number) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= most ? Math.round(v * 10) / 10 : null);
 
 /** A new round: roles, favourites, the faulty district and the hands. Changes the (fresh) state it is given. */
 function deal(s: State, c: Chance) {
@@ -96,11 +107,13 @@ function noTarget(s: State, seat: number, kind: ActionKind, cell: unknown, to: u
 /** The checks every move shares: a running round, this seat's turn, a card in its hand. Returns the card or a reason. */
 function mine(s: State, seat: number, p: Record<string, unknown> | undefined): number | string {
   if (s.phase !== "playing") return "The round is over";
+  if (s.sky.watch) return WAITS;
   if (s.turn !== seat) return "Wait for your turn";
   const card = p?.card;
   if (!Number.isInteger(card) || !s.players[seat]?.hand.includes(card as number)) return "That card is not in your hand";
   return card as number;
 }
+const WAITS = "Skywatch: the game waits";
 const turnOf = (v: unknown) => (Number.isInteger(v) ? (((v as number) % 4) + 4) % 4 : 0);
 
 // ---------- a card on its way (quiet: not a move) ----------
@@ -136,6 +149,29 @@ export function onAim(state: State, seat: number, p: Record<string, unknown> | u
 export function onBack(state: State, seat: number): Step {
   if (!state.held || state.held.seat !== seat) return { reject: "There is no card of yours on the board" };
   return { state: { ...state, held: null }, events: [{ name: "back", data: { seat, card: state.held.card, kind: state.held.kind } }] };
+}
+
+// ---------- the night sky (quiet: not a move) ----------
+
+/** The board tells, once a game, the moment it began and the place of its time zone: the rules have no clock of the day. */
+export function onNight(state: State, p: Record<string, unknown> | undefined): Step {
+  if (state.sky.at !== null) return { reject: "The sky is set for this game" };
+  const at = p?.at;
+  if (typeof at !== "number" || !Number.isFinite(at) || at < Date.UTC(1900, 0, 1) || at > Date.UTC(2050, 0, 1)) return { reject: "That is no moment the sky is known for" };
+  const sky: Sky = { ...state.sky, at: Math.round(at / 60000) * 60000 };
+  const lat = degrees(p?.lat, 90), lon = degrees(p?.lon, 180);
+  if (sky.zone && lat !== null && lon !== null) Object.assign(sky, { lat, lon });
+  return { state: { ...state, sky } };
+}
+/** Skywatch begins (a card on its way goes back to the hand), or somebody touched the sky: it stays a while longer. */
+export function onWatch(state: State, c: Clock): Step {
+  if (state.phase !== "playing") return { reject: "Skywatch is for the night: the round is over" };
+  c.setTimer("watch", WATCH_MS);
+  return state.sky.watch ? { state } : { state: { ...state, held: null, sky: { ...state.sky, watch: true } }, events: [{ name: "watch", data: { on: true } }] };
+}
+/** It ends as a timer, from the button too: a timer's step wakes the AI players, a quiet intent would not. */
+export function onWatchEnd(state: State): Step {
+  return state.sky.watch ? { state: { ...state, sky: { ...state.sky, watch: false } }, events: [{ name: "watch", data: { on: false } }] } : { state };
 }
 
 // ---------- moves ----------
@@ -314,6 +350,7 @@ export interface PublicView {
   faulty: number | null;
   proven: number[]; held: HeldView | null; past: Past[]; moveNo: number;
   roles: { crew: number; stars: number };
+  sky: Sky;
   /** Only once the round is over. */
   reveal: { roles: Record<string, Role>; favs: Record<string, number>; faulty: number; unseen: Role; result: RoundResult } | null;
 }
@@ -334,7 +371,7 @@ export function publicView(s: State): PublicView {
     grid: s.grid.map((g) => g && { ...g }),
     deck: s.deck.length, thrown: s.thrown, left: s.deck.length + s.order.reduce((a, x) => a + s.players[x].hand.length, 0), total: KIND_OF.length,
     faulty: s.faultyShown || open ? s.faulty : null,
-    proven: s.proven, held, past: s.past, moveNo: s.moveNo, roles: { crew: t.crew, stars: t.stars },
+    proven: s.proven, held, past: s.past, moveNo: s.moveNo, roles: { crew: t.crew, stars: t.stars }, sky: s.sky,
     reveal: open && s.result ? { roles: each((p) => p.role), favs: each((p) => p.fav), faulty: s.faulty, unseen: s.unseen, result: s.result } : null,
   };
 }
@@ -350,6 +387,6 @@ export function seatView(s: State, seat: number): SeatView {
     const kind = KIND_OF[id];
     return isLine(kind) ? { id, kind, fits: fits(mask, live, kind), cells: [], seats: [] } : { id, kind, fits: null, ...targets(s, seat, kind) };
   });
-  return { ...v, me: seat, facePicked: p.facePicked, myTurn: s.phase === "playing" && s.turn === seat, role: p.role, fav: p.fav, blown: p.blown, hand, known: p.known };
+  return { ...v, me: seat, facePicked: p.facePicked, myTurn: s.phase === "playing" && !s.sky.watch && s.turn === seat, role: p.role, fav: p.fav, blown: p.blown, hand, known: p.known };
 }
 export { NAME, PLANT, turnsOf };

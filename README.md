@@ -68,7 +68,9 @@ Games here:
   lobbies** with the manifest's `test: true`: a table shows it with `SHOW_TEST_GAMES=1`): the crew lays cables from the
   power plant to light a painted night city before dawn, while secret stargazers keep it dark. Roles, favourite districts
   and cards are on the phones; a card is flung onto the board, dragged to its square and turned there, or played on the
-  phone's own small map. The power is real: cut a line, and everything behind it goes dark. AI players at two levels and
+  phone's own small map. The power is real: cut a line, and everything behind it goes dark. Behind the dark squares stand the
+  real stars, planets and constellations over the table's place, computed without any network (E-212; star data from
+  d3-celestial, `docs/lights-on-sky-licence.md`). AI players at two levels and
   a simulation tool for the balance (`npm run sim:lights-on`). Design: `docs/lights-on-design.md`.
 - **Mahjong** (1 or 4 players, E-163–E-166; on every table since E-190, featured in the lobby since E-196): one game, two modes by the number of players. Alone, Mahjong solitaire played on the board (four
   layouts, every deal can be cleared: deals are built backwards and a test replays thousands of them; Hint, unlimited

@@ -12,6 +12,8 @@ export const ICON = {
   ok: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5.5 5.5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   bin: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l-1.2 14H6.2zM9 3.5h6l1 2h4v1.5H4V5.5h4z" fill="currentColor"/></svg>`,
   fuse: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2L5 13.5h5.5L9 22l9-12.5h-5.800z" fill="currentColor"/></svg>`,
+  star: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.3 7.2 7.2.1-5.8 4.4 2.1 7.3-5.8-4.3-5.8 4.3 2.1-7.3L2.5 8.8l7.2-.1z" fill="currentColor"/></svg>`,
+  figure: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l6 3 5-5 5 6-4 8" fill="none" stroke="currentColor" stroke-width="1.6"/><g fill="currentColor"><circle cx="4" cy="7" r="2.4"/><circle cx="10" cy="10" r="2"/><circle cx="15" cy="5" r="2"/><circle cx="20" cy="11" r="2.4"/><circle cx="16" cy="19" r="2.4"/></g></svg>`,
   trophy: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v3a6 6 0 0 1-12 0zM10 13h4v3h3v3H7v-3h3z" fill="currentColor"/></svg>`,
 };
 

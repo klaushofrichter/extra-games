@@ -18,6 +18,7 @@ export function mount(root, ctx) {
     <p class="lod-hint"></p>
     <div class="lod-hand"></div>
     <div class="lod-act"></div>
+    <div class="lod-watch" hidden>${ICON.star}<h2>Skywatch</h2><p>The game waits while the board shows the real night sky. Tap a star or a planet there to learn its name.</p></div>
     <div class="lod-faces" hidden></div>
     <div class="lod-end" hidden></div></div>`;
   const box = root.querySelector(".lod"), $ = (s) => box.querySelector(s);
@@ -122,7 +123,7 @@ export function mount(root, ctx) {
   }
   function drawTop() {
     const v = view, over = v.phase !== "playing";
-    $(".lod-say").textContent = over ? "The round is over" : v.myTurn ? "Your turn" : `${nameOf(v.turn)} is on`;
+    $(".lod-say").textContent = over ? "The round is over" : v.sky.watch ? "Skywatch" : v.myTurn ? "Your turn" : `${nameOf(v.turn)} is on`;
     box.classList.toggle("go", v.myTurn);
     $(".lod-me i").style.cssText = facePos(v.players[v.me].face);
     drawFaces();
@@ -263,6 +264,7 @@ export function mount(root, ctx) {
   function draw() {
     if (!view || gone) return;
     if (pick && (!cardOf(pick.id) || held())) pick = null;
+    $(".lod-watch").hidden = !view.sky.watch;
     drawTop();
     drawLid();
     drawPeople();
