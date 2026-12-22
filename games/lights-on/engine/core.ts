@@ -12,11 +12,9 @@ export const RULES = {
   deck: { straight: 11, corner: 12, tee: 7, cross: 4, dead: 6, blow: 6, fix: 6, cut: 4, look: 4 } as Record<Kind, number>,
   /**
    * By number of players: the role cards, the lights the crew needs, and how many of the 60 cards the night lasts (the
-   * others are put aside unseen: dawn comes earlier). With two players there is one role card more than players, so that
-   * nobody knows whether there is a stargazer; at the other tables everybody knows how many there are, but not who.
+   * others are put aside unseen: dawn comes earlier). Everybody knows how many stargazers there are, but not who.
    */
   table: {
-    2: { crew: 2, stars: 1, lights: 3, cards: 60 },
     3: { crew: 2, stars: 1, lights: 8, cards: 58 },
     4: { crew: 3, stars: 1, lights: 8, cards: 46 },
     5: { crew: 3, stars: 2, lights: 5, cards: 57 },
@@ -78,8 +76,6 @@ export interface State {
   deck: number[]; thrown: number;
   /** The cards of this round, in the deck and dealt. */
   cards: number;
-  /** The role card nobody has: with two players only. */
-  unseen: Role | null;
   faulty: number; faultyShown: boolean;
   /** Corners that have had light: everybody knows that they work. */
   proven: number[];

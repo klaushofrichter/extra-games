@@ -3,12 +3,12 @@
 // every table, and a stargazer should do as well as a crew member) and find odd games. The numbers are RULES in
 // games/lights-on/engine/core.ts. The concept's rough simulation without the game is scripts/lights-on-sim.mjs.
 //
-//   npm run sim:lights-on -- [--games 200] [--players 2,3,4,5,6,7,8] [--ai normal,easy] [--rounds 1] [--seed 1]
+//   npm run sim:lights-on -- [--games 200] [--players 3,4,5,6,7,8] [--ai normal,easy] [--rounds 1] [--seed 1]
 //       to try other numbers than the game's:  [--lights 8] [--stars 2] [--cards 50] [--deck tee=6,corner=13]
 //
 // Prints per table: the crew's win rate with a 95 % interval, and by the number of stargazers dealt; then for a crew member
 // and for a stargazer the points of a round, how often the favourite was as wished, and how often they had the most points
-// (100 = an even share; ties shared); turns and lines in a round, lights when the crew lost. Exits 1 on any problem (a refused
+// (100 = an even share; ties shared); with several levels the same by level; turns and lines in a round, lights when the crew lost. Exits 1 on any problem (a refused
 // move, a stall, a log that does not replay).
 import { join } from "node:path";
 import { seatEdges, type Manifest, type SeatLayout } from "../.games-service/packages/protocol/src/index.ts";
@@ -18,7 +18,7 @@ import { settingsWithDefaults } from "../.games-service/apps/table-host/src/game
 import { KIND_OF, KINDS, RULES, type Kind, type Role, type State } from "../games/lights-on/engine/core.ts";
 
 const NAMES = ["Ann", "Ben", "Cleo", "Dev", "Eli", "Fay", "Gus", "Hal"];
-export interface RoundFacts { crew: boolean; stars: number; turns: number; lines: number; lights: number; points: number[]; roles: Role[]; gains: { win: number; fav: number }[] }
+export interface RoundFacts { crew: boolean; stars: number; turns: number; lines: number; lights: number; points: number[]; roles: Role[]; levels: string[]; gains: { win: number; fav: number }[] }
 
 export function playGame(game: { manifest: Manifest; def: GameDefinition<any> }, n: number, seed: number, o: { levels?: string[]; rounds?: number; check?: boolean } = {}): RoundFacts[] {
   const edges = seatEdges((n <= 2 ? 2 : n <= 4 ? 4 : n <= 6 ? 6 : 8) as SeatLayout), levels = o.levels ?? ["normal"];
@@ -40,7 +40,7 @@ export function playGame(game: { manifest: Manifest; def: GameDefinition<any> },
     const e = rt.state as unknown as State;
     if (e.result && e.phase !== "playing") {
       const ps = e.order.map((x) => e.players[x]);
-      out.push({ crew: e.result.crew, stars: ps.filter((p) => p.role === "stars").length, turns: e.past.length, lines: e.past.filter((p) => p.a === "lay").length, lights: e.result.lights, points: ps.map((p) => p.points), roles: ps.map((p) => p.role), gains: e.order.map((x) => e.result!.gains[x]) });
+      out.push({ crew: e.result.crew, stars: ps.filter((p) => p.role === "stars").length, turns: e.past.length, lines: e.past.filter((p) => p.a === "lay").length, lights: e.result.lights, points: ps.map((p) => p.points), roles: ps.map((p) => p.role), levels: ps.map((p) => aiOptions[p.seat].level), gains: e.order.map((x) => e.result!.gains[x]) });
     }
   }
   if (o.check !== false) {
@@ -68,7 +68,7 @@ async function main() {
   let bad = 0;
   console.log(`${games} games of ${rounds} round(s) a table, AI players: ${levels.join(", ")}`);
   console.log("players  lights cards  crew wins    by stargazers dealt               points crew/star  favourite    first        turns  lines  lights lost");
-  for (const n of arg("players", "2,3,4,5,6,7,8").split(",").map(Number)) {
+  for (const n of arg("players", "3,4,5,6,7,8").split(",").map(Number)) {
     const t = Object.assign(RULES.table[n], real[n]);
     if (arg("lights", "")) t.lights = Number(arg("lights", ""));
     if (arg("cards", "")) t.cards = Number(arg("cards", ""));
@@ -94,6 +94,13 @@ async function main() {
       return own[i] === top ? (100 * n) / own.filter((x) => x === top).length : 0;
     };
     console.log(`${n}        ${String(t.lights).padStart(2)}     ${t.cards}   ${(p * 100).toFixed(0).padStart(3)} % ± ${w.toFixed(0).padEnd(2)}   ${by.padEnd(32)}  ${both(got, 1).padEnd(16)}  ${both((r, i) => (r.gains[i].fav ? 100 : 0), 0).padEnd(11)}  ${both(first, 0).padEnd(11)}  ${avg(all.map((x) => x.turns)).toFixed(0)}     ${avg(all.map((x) => x.lines)).toFixed(0)}     ${avg(all.filter((x) => !x.crew).map((x) => x.lights)).toFixed(1)}`);
+    // Which level plays better, when several sit at the table: the points of a round and its first places, by role.
+    if (new Set(levels).size > 1)
+      for (const level of new Set(levels)) {
+        const of = (role: Role | null, f: (r: RoundFacts, i: number) => number) => avg(all.flatMap((r) => r.levels.flatMap((l, i) => (l === level && (!role || r.roles[i] === role) ? [f(r, i)] : []))));
+        const three = (f: (r: RoundFacts, i: number) => number, digits: number) => [null, "crew", "stars"].map((x) => of(x as Role | null, f).toFixed(digits)).join(" / ");
+        console.log(`         ${level.padEnd(8)} points ${three(got, 2)}   won ${three((r, i) => (r.gains[i].win ? 100 : 0), 0)} %   first ${three(first, 0)}   (all / as crew / as stargazer)`);
+      }
   }
   if (bad) process.exitCode = 1;
 }
