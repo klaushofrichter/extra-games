@@ -1,0 +1,133 @@
+# Lights On (working title): concept
+
+A game for 2 to 8 players about power lines and a secret. A storm has blacked out the city. The crew lays cables from
+the power plant to light the districts before dawn. Some players are secretly stargazers, who love the dark sky and
+want the city to stay dark.
+
+Status: concept, nothing built. **Every number below is a first guess** until simulated.
+
+## Rules on one page
+
+**Goal.** The crew wins the round with **8 lights** or more. The stargazers win when dawn comes first.
+
+**Set-up.** 11 × 7 squares; the power plant in the middle, six districts at the edges. The two near ones (middle left
+and right) are worth 1 light, the four in the corners 3. One corner district, nobody knows which, has a **faulty
+transformer**: when it is reached, it gives no light. Each phone shows, secretly:
+
+- a **role**. One more role card than players is used, and one stays unseen, so nobody can count them out:
+
+  | Players | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Crew cards | 2 | 3 | 4 | 4 | 5 | 5 | 6 |
+  | Stargazer cards | 1 | 1 | 1 | 2 | 2 | 3 | 3 |
+
+- a **favourite district**: crew members want it lit, stargazers want it dark;
+- a **hand of 5 cards** from a deck of 60.
+
+**Your turn:** do one thing, then draw a card.
+
+1. **Lay a line.** Fling it onto the board, drag it to a square, tap to turn it, let go. It must be connected to the
+   power plant, and every side that touches another card must match: cable to cable, no cable to no cable.
+2. **Play an action card**, by dropping it on a player's box, a line or a district.
+3. **Throw a card away**, face down.
+
+| Lines | 40 | Actions | 20 |
+| --- | --- | --- | --- |
+| Straight | 10 | Blown fuse: that player can't lay lines | 6 |
+| Corner | 10 | New fuse: repairs one, your own or another's | 6 |
+| T-junction | 9 | Cable cutter: takes one line off the board | 4 |
+| Crossing | 5 | Telescope: look at a corner district; say what you like about it | 4 |
+| Dead end | 6 | | |
+
+**The power is real.** A district counts only while its line is connected. Cut a line, and everything behind it goes
+dark until somebody mends it.
+
+**End of a round.** At once with 8 lights, or at dawn: the deck is empty and nobody has a card left. All roles are shown.
+
+**Points.** Three rounds. Winners of the round get 3 points each. Everybody gets 2 more when their favourite district is as
+they wanted it. Most points wins.
+
+**What makes it its own game.** The start in the middle, lines that lose their power, lights to add up, the faulty district
+and the favourites. An honest player pulling towards a favourite looks like a saboteur, and with two players the
+favourites carry the game when no stargazer is dealt. The rules text, cards, names and art are our own.
+
+## The board
+
+![The layout to scale](lights-on/layout.webp)
+
+1920 × 1080: squares of 120 px (1320 × 840), seat plates on all four sides (240 × 92, three above, three below, one at
+each end), strips of 156 px at the left (round, cards left, lights, last moves) and right (discard, the time to dawn).
+Line cards look the same from every side, so nobody sits on the wrong side of the table. Remote players and phones
+without reach to the board can lay their card on the phone's own small map.
+
+## The look
+
+Three directions were tried:
+
+| | |
+| --- | --- |
+| **A · Painted night city** (suggested) | ![A](lights-on/a-painted.webp) |
+| **B · Switchboard** | ![B](lights-on/b-switchboard.webp) |
+| **C · Paper cut** | ![C](lights-on/c-paper.webp) |
+
+**A** is the richest and tells the story by itself: laying a line wakes up a street. **B** is handsome, but looks like
+Copper Pipes again. **C** reads best from far away; its clear, bright cable should be taken over into A.
+
+Title picture, the phone, the cards and the townspeople in style A:
+
+![Title](lights-on/title.webp)
+
+| Phone | Cards | Townspeople (portraits for the seats) |
+| --- | --- | --- |
+| ![Phone](lights-on/phone.webp) | ![Cards](lights-on/cards.webp) | ![People](lights-on/people.webp) |
+
+The townspeople are public and say nothing about the role: everyone could be a stargazer.
+
+**Making the tiles.** Each street exists twice, dark and lit, as the same picture. The board shows the dark one and fades the
+lit one in. The cable is drawn by the game on top, so that it is always sharp and meets the next card exactly. The
+pictures here are concept art: their grids are not 11 × 7 and their cables do not always meet.
+
+## Animations
+
+| When | Board | Phone |
+| --- | --- | --- |
+| Always | The plant glows and breathes; now and then a shooting star | The lantern flickers softly |
+| A card is flung | It sails in, casts a shadow, sparks at its loose ends | The card slides out of the toolbox |
+| A line is laid | Relay clack; a spark runs from the plant to the new card; windows light up house by house | A short buzz |
+| A district is lit | The current rushes in, all lamps flicker on, a warm glow spreads, the counter climbs | The favourite glows if it was yours |
+| Dead end | The torn cable sprays blue sparks for two seconds | |
+| Blown fuse | Pop and smoke on the player's box; its lamp goes out | The toolbox turns dark, the line cards grey |
+| New fuse | It is screwed in; the lamp comes back | The light returns |
+| Line cut | Everything behind the cut goes dark, square by square, the hum falls | A buzz if your favourite went dark |
+| Telescope | A beam of moonlight on the district, for all to see | Only you see what is behind it |
+| Dawn comes | The sky turns from teal to rose over the round | |
+| End of the round | Crew: the whole city lights up. Stargazers: all lamps fade and the Milky Way appears | Your role card turns over |
+
+With reduced motion, everything only fades.
+
+**A test:** [`lights-on/animation-test.mp4`](lights-on/animation-test.mp4) (18 s, with sound): cards fly in, the current runs, the
+theatre lights up, a line is cut and mended. Made from two pictures only, dark and lit, by `lights-on/animation-test.js`
+(expects both as 1280 × 720 JPEGs), as the board would do it.
+
+## Sound
+
+First recordings are in `lights-on/sounds/` (text-to-audio through Higgsfield, not yet trimmed or levelled). On the board only, as in our other games, through the table's sound setting; phones vibrate.
+
+| File | For | Notes |
+| --- | --- | --- |
+| `relay` | A line is laid | The most frequent sound: short and soft |
+| `current` | The spark running along the line | Too quiet as made; to be made again |
+| `district-on` | A district is lit | |
+| `sparks` | Dead end, loose cable | |
+| `fuse-blown` | A blown fuse | |
+| `fuse-repaired` | A new fuse | Still missing: the first try was nearly silent. `relays-three` stands in |
+| `blackout` | A line is cut | |
+| `hum` | Background: louder with every lit district | Off by default? A hum for 40 minutes can tire |
+
+The hum rising with the lights is the immersive part: a dark city is silent, a lit one is alive.
+
+## Open questions
+
+1. Style A, with C's clear cable?
+2. A title. *Lights On* is only a working title, not checked against existing games.
+3. The numbers: 8 lights, 60 cards, the roles by player count. To be settled with simulated games before any art is final.
