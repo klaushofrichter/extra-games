@@ -6,12 +6,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 C=docs/lights-on/sounds A=art/lights-on/sounds OUT=games/lights-on/assets/sounds
 mkdir -p "$OUT"
+sum() { awk "BEGIN{printf \"%.3f\", $1}"; }
 # name, source, start, length, fade out, target loudness
 cue() {
-  local cut="atrim=$3:$(echo "$3+$4" | bc),asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=mono,afade=t=in:d=0.004,afade=t=out:st=$(echo "$4-$5" | bc):d=$5"
+  local cut="atrim=$3:$(sum "$3+$4"),asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=mono,afade=t=in:d=0.004,afade=t=out:st=$(sum "$4-$5"):d=$5"
   local lufs gain
   lufs=$(ffmpeg -hide_banner -i "$2" -af "$cut,apad=pad_dur=0.5,ebur128" -f null - 2>&1 | awk '/^ +I:/{v=$2} END{print v}')
-  gain=$(echo "$6 - ($lufs)" | bc)
+  gain=$(sum "$6-($lufs)")
   ffmpeg -y -loglevel error -i "$2" -af "$cut,volume=${gain}dB,alimiter=limit=0.8:level=0" -ac 1 -ar 44100 -b:a "${7:-64k}" -map_metadata -1 "$OUT/$1.mp3"
   echo "$1: $(stat -c %s "$OUT/$1.mp3") bytes, $lufs LUFS before"
 }

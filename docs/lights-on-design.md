@@ -4,8 +4,9 @@ A game for 2 to 8 players about power lines and a secret. A storm has blacked ou
 the power plant to light the districts before dawn. Some players are secretly stargazers, who love the dark sky and
 want the city to stay dark.
 
-Status: concept, nothing built. Klaus chose the title and the painted night city (22 Dec 2026). The numbers come from a
-rough simulation (below), not from play.
+Status: first playable version built (E-210), hidden from lobbies as a test game. Klaus chose the title and the painted
+night city (22 Dec 2026). The numbers come from simulations of the real game with its AI players (below), not from play.
+The code: `games/lights-on/`; the numbers in one place: `RULES` in `engine/core.ts`.
 
 ## Rules on one page
 
@@ -19,11 +20,11 @@ transformer**: when it is reached, it gives no light. Each phone shows, secretly
 
   | Players | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
   | --- | --- | --- | --- | --- | --- | --- | --- |
-  | Crew cards | 2 | 3 | 3 | 4 | 5 | 5 | 6 |
-  | Stargazer cards | 1 | 1 | 2 | 2 | 2 | 3 | 3 |
-  | **Lights the crew needs** | 4 | 9 | 6 | 8 | 9 | 8 | 8 |
+  | Crew cards | 2 | 3 | 3 | 4 | 5 | 5 | 5 |
+  | Stargazer cards | 1 | 1 | 2 | 2 | 2 | 3 | 4 |
+  | **Lights the crew needs** | 5 | 9 | 6 | 8 | 9 | 8 | 7 |
 
-- a **favourite district**: crew members want it lit, stargazers want it dark;
+- a **favourite district**: crew members want it lit, stargazers want it dark. It is never the faulty one;
 - a **hand of 5 cards** from a deck of 60.
 
 **Your turn:** do one thing, then draw a card.
@@ -55,23 +56,28 @@ favourites carry the game when no stargazer is dealt. The rules text, cards, nam
 
 ### What the simulation says
 
-`scripts/lights-on-sim.mjs` plays the rules with simple players: the crew lays what helps most, stargazers hinder more
-boldly towards dawn, everybody remembers who made things worse. 250 games for each table (8 players: 80).
+`npm run sim:lights-on` (`scripts/lights-on-game-sim.ts`) plays the real game on games-service's runtime with its AI
+players, each seeing only its own view: the crew lays what helps most and remembers who made things worse, stargazers
+hinder more boldly towards dawn. 1,000 rounds for each table, level Normal, 22 Dec 2026:
 
 | Players | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Crew wins | 74 % | 51 % | 55 % | 62 % | 55 % | 52 % | 75 % |
-| Turns in a round | 34 | 48 | 46 | 44 | 48 | 48 | 42 |
+| Crew wins (± 3) | 56 % | 64 % | 55 % | 66 % | 59 % | 54 % | 46 % |
+| with the fewest stargazers | 100 % | 100 % | 100 % | 100 % | 98 % | 89 % | 77 % |
+| with the most stargazers | 35 % | 52 % | 26 % | 50 % | 43 % | 34 % | 22 % |
+| Turns in a round | 42 | 45 | 45 | 43 | 47 | 48 | 50 |
 
-- **The number of stargazers dealt decides most.** At 4 players the crew wins 99 % against one and 27 % against two. The
-  unseen role card is good for doubt, but makes rounds uneven. If that annoys in play, the lights needed could follow the
-  roles dealt, without being told why.
-- **With one fixed number of lights for all tables** (8), the crew won between 33 % and 100 %; hence a number per table.
-- **Eight players:** 8 lights are a little easy, 9 too hard (36 %).
-- **Dead ends are the sharpest knob:** two more, and fewer good lines, cost the crew 30 to 45 points at 3 to 8 players.
-- **Two players** is the weakest table: without a stargazer the crew always wins. The favourites have to carry it, and
-  they are not in this simulation's result.
-- **Length:** 34 to 48 turns, so about 15 to 25 minutes a round at half a minute a turn: one round is a game.
+- **The number of stargazers dealt decides most.** The unseen role card is good for doubt, but makes rounds uneven. If
+  that annoys in play, the lights needed could follow the roles dealt, without being told why.
+- **Changed from the concept's rough simulation** (`scripts/lights-on-sim.mjs`): with its numbers the crew won 77 % with two
+  players and 74 % with eight. Two players now need 5 lights (4 before); eight have 5 crew and 4 stargazer cards and
+  need 7 lights (6, 3 and 8 before; 9 lights would have been 42 %).
+- **Five players** are a little easy at 66 %; 9 lights would be too hard (43 %).
+- **Dead ends are the sharpest knob:** two more, and fewer good lines, cost the crew 30 to 45 points at 3 to 8 players (rough simulation).
+- **Two players** is the weakest table: without a stargazer (one round in three) the crew always wins. There the
+  favourites have to carry it.
+- **Easy AI players** make a poor crew: it wins 28 to 45 % of the rounds among themselves.
+- **Length:** 42 to 50 turns, so about 15 to 25 minutes a round at half a minute a turn: one round is a game.
 
 Real people bluff better and read each other better than this, so expect the numbers to move.
 
@@ -107,8 +113,8 @@ Title picture, the phone, the cards and the townspeople in style A:
 
 The townspeople are public and say nothing about the role: everyone could be a stargazer.
 
-**Making the tiles.** Each street exists twice, dark and lit, as the same picture. The board shows the dark one and fades the
-lit one in. The cable is drawn by the game on top, so that it is always sharp and meets the next card exactly. The
+**Making the tiles.** Each street exists twice, dark and lit, as the same picture (`scripts/lights-on-art.py` makes both from
+one painting, seen from straight above so that it can be turned). The board shows the dark one and fades the lit one in. The cable is drawn by the game on top, so that it is always sharp and meets the next card exactly. The
 pictures here are concept art: their grids are not 11 × 7 and their cables do not always meet.
 
 ## Animations
@@ -135,18 +141,20 @@ theatre lights up, a line is cut and mended. Made from two pictures only, dark a
 
 ## Sound
 
-First recordings are in `lights-on/sounds/` (text-to-audio through Higgsfield, not yet trimmed or levelled). On the board only, as in our other games, through the table's sound setting; phones vibrate.
+On the board only, as in our other games, through the table's sound setting; phones vibrate. The concept's recordings are
+in `lights-on/sounds/`, the later ones in `art/lights-on/sounds/` (all text-to-audio through Higgsfield);
+`scripts/lights-on-sounds.sh` trims and levels them. How loud each is: `GAINS` in `games/lights-on/assets/sounds.js`.
 
-| File | For | Notes |
-| --- | --- | --- |
-| `relay` | A line is laid | The most frequent sound: short and soft |
-| `current` | The spark running along the line | Too quiet as made; to be made again |
-| `district-on` | A district is lit | |
-| `sparks` | Dead end, loose cable | |
-| `fuse-blown` | A blown fuse | |
-| `fuse-repaired` | A new fuse | Still missing: the first try was nearly silent. `relays-three` stands in |
-| `blackout` | A line is cut | |
-| `hum` | Background: louder with every lit district | Off by default? A hum for 40 minutes can tire |
+| File | For |
+| --- | --- |
+| `relay` | A line is laid: the most frequent sound, short and soft |
+| `current` | The spark running along the line (made again) |
+| `district` | A district is lit |
+| `sparks` | Dead end, faulty transformer |
+| `blown`, `fixed` | A blown fuse; a new fuse (made again, with a small bell) |
+| `blackout` | A line is cut |
+| `cheer`, `night` | The end of a round: the city is lit, or it sleeps |
+| `hum` | Background: louder with every lit district; off unless switched on in the board's settings |
 
 The hum rising with the lights is the immersive part: a dark city is silent, a lit one is alive.
 

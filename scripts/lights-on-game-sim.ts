@@ -76,7 +76,7 @@ async function main() {
     }
     const pct = (a: RoundFacts[]) => (100 * a.filter((x) => x.crew).length) / (a.length || 1), avg = (a: number[]) => (a.reduce((x, y) => x + y, 0) / (a.length || 1)).toFixed(1);
     const p = pct(all) / 100, w = 196 * Math.sqrt((p * (1 - p)) / all.length);
-    const by = [0, 1, 2, 3].map((k) => [k, all.filter((x) => x.stars === k)] as const).filter(([, a]) => a.length).map(([k, a]) => `${k}: ${pct(a).toFixed(0)}% of ${a.length}`).join(", ");
+    const by = [0, 1, 2, 3, 4].map((k) => [k, all.filter((x) => x.stars === k)] as const).filter(([, a]) => a.length).map(([k, a]) => `${k}: ${pct(a).toFixed(0)}% of ${a.length}`).join(", ");
     console.log(`${n}        ${String(t.lights).padStart(2)}    ${(p * 100).toFixed(0).padStart(3)} % ± ${w.toFixed(0)}   ${by.padEnd(42)}  ${avg(all.map((x) => x.turns))}   ${avg(all.map((x) => x.lines))}   ${avg(all.filter((x) => !x.crew).map((x) => x.lights))}   ${avg(all.flatMap((x) => x.points))}`);
   }
   if (bad) process.exitCode = 1;

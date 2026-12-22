@@ -1,12 +1,14 @@
 // Lights On (E-209, E-210): the grid's matching and power, the cards, the round's end, secrets, settings, a card on its
 // way, exchanges, replay and whole games of AI players through the runtime.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CELLS, CORNERS, DISTRICTS, fits, maskOf, misfit, PLANT, power, sides, W, type Line, type LineKind } from "../games/lights-on/assets/grid.js";
 import { decide } from "../games/lights-on/ai/agent.ts";
 import { KIND_OF, RULES, type Kind, type State } from "../games/lights-on/engine/core.ts";
 import { onAim, onBack, onFling, onLay, onPlay, onSeat, onToss, publicView, seatView, tableOrder } from "../games/lights-on/engine/game.ts";
 import { playGame } from "../scripts/lights-on-game-sim.ts";
-import { loadGame, playOut, replaysExactly, start } from "./harness.ts";
+import { GAMES_DIR, loadGame, playOut, replaysExactly, start } from "./harness.ts";
 
 const game = await loadGame("lights-on");
 const clock = { setTimer() {} };
@@ -311,5 +313,26 @@ describe("whole games", () => {
     expect(o.table.rows).toHaveLength(6);
     expect(o.table.rows[0][0]).toBe((rt.state as unknown as State).players[(rt.state as unknown as State).order[0]].name);
     expect(o.awards.length).toBeGreaterThan(3);
+  });
+});
+
+describe("the game's files", () => {
+  const dir = join(GAMES_DIR, "lights-on");
+  const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
+  it("stay small: few files, under 3 MB, every sound under 27 KB", () => {
+    expect(files.length).toBeLessThanOrEqual(40);
+    expect(files.reduce((a, f) => a + statSync(f).size, 0)).toBeLessThan(3e6);
+    for (const f of files.filter((x) => x.endsWith(".mp3"))) expect(statSync(f).size, f).toBeLessThan(27_000);
+  });
+  it("every sound has a gain and a file", () => {
+    const src = readFileSync(join(dir, "assets/sounds.js"), "utf8"), gains = /GAINS = \{([\s\S]*?)\n\};/.exec(src)![1];
+    const cues = [...gains.matchAll(/^\s+(\w+):/gm)].map((m) => m[1]).filter((c) => c !== "card");
+    expect(cues.length).toBeGreaterThan(8);
+    for (const c of [...cues, "hum"]) expect(files, c).toContain(join(dir, `assets/sounds/${c}.mp3`));
+  });
+  it("the rules for players and the design give the table's numbers", () => {
+    const rules = readFileSync(join(dir, "how-to-play.md"), "utf8"), design = readFileSync(join(GAMES_DIR, "../docs/lights-on-design.md"), "utf8");
+    const row = (f: (t: (typeof RULES.table)[number]) => number) => [2, 3, 4, 5, 6, 7, 8].map((n) => f(RULES.table[n])).join(" | ");
+    for (const text of [rules, design]) for (const f of [(t: any) => t.crew, (t: any) => t.stars, (t: any) => t.lights]) expect(text).toContain(`| ${row(f)} |`);
   });
 });

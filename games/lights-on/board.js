@@ -110,7 +110,7 @@ export function mount(root, ctx) {
     const p = view.players[seat];
     if (!p) return "";
     const r = view.reveal, role = r?.roles[seat], won = view.phase === "over" && best() > 0 && p.points === best();
-    const pts = view.rounds > 1 || r ? ` · ${p.points} ${p.points === 1 ? "point" : "points"}` : "";
+    const pts = view.rounds > 1 || r ? ` · ${p.points}${r ? "" : p.points === 1 ? " pt" : " pts"}` : "";
     return `<i class="lo-facepic" style="${facePos(view.order.indexOf(seat))}"></i>${role ? `<i class="lo-role" style="${rolePos(role)}"></i>` : `<i class="lo-lamp${p.blown ? " blown" : ""}">${p.blown ? ICON.fuse : ICON.bulb}</i>`}
       ${r ? (role === "stars" ? "Stargazer" : "Crew") : p.blown ? "fuse blown" : `${p.cards} ${p.cards === 1 ? "card" : "cards"}`}${pts}${won ? `<span class="lo-badge">${ICON.trophy}Winner</span>` : ""}`;
   }
@@ -124,7 +124,7 @@ export function mount(root, ctx) {
       const el = plateOf(p.seat);
       if (!el) continue;
       el.dataset.seat = String(p.seat);
-      el.classList.toggle("lo-dark", !!view.players[p.seat]?.blown);
+      el.classList.toggle("lo-dark", !!view.players[p.seat]?.blown && !view.reveal);
       el.classList.toggle("lo-target", ok.includes(p.seat));
       el.classList.toggle("lo-chosen", h?.to === p.seat);
     }
@@ -442,9 +442,7 @@ export function mount(root, ctx) {
   }
 
   // ---------- the end of a round ----------
-  let finaleOf = "";
   async function finale(d) {
-    finaleOf = `${view.round}`;
     const p = (c) => Math.hypot((c % W) - 5, Math.floor(c / W) - 3);
     box.classList.add(d.crew ? "lo-dayof" : "lo-nightof");
     cells.forEach((el, c) => el.style.setProperty("--d", reduced() ? "0ms" : `${Math.round(p(c) * (d.crew ? 220 : 120))}ms`));
@@ -456,15 +454,15 @@ export function mount(root, ctx) {
     box.classList.toggle("lo-dayof", !!r && r.result.crew);
     box.classList.toggle("lo-nightof", !!r && !r.result.crew);
     el.hidden = !r;
-    if (!r) return void (finaleOf = "");
+    if (!r) return void (el.innerHTML = "");
     const stars = view.order.filter((x) => r.roles[x] === "stars");
     const rows = view.order.map((x) => {
       const g = r.result.gains[x], star = r.roles[x] === "stars";
       return `<li class="${star ? "stars" : ""}"><i class="lo-facepic" style="${facePos(view.order.indexOf(x))};--seat:${color(x)}"></i><i class="lo-role" style="${rolePos(r.roles[x])}"></i>
-        <b>${esc(nameOf(x))}</b><span class="lo-fav ${g.fav ? "yes" : ""}">${star ? "dark" : "lit"} ${esc(placeName(r.favs[x]))}${g.fav ? " +2" : ""}</span><span class="lo-pts">${g.win ? "+3 · " : ""}${view.players[x].points}</span></li>`;
+        <b>${esc(nameOf(x))}</b><span class="lo-fav ${g.fav ? "yes" : ""}">${star ? "dark" : "lit"} ${esc(placeName(r.favs[x]))}${g.fav ? " +2" : ""}</span><span class="lo-win">${g.win ? "won +3" : ""}</span><span class="lo-pts">${view.players[x].points}</span></li>`;
     });
     el.innerHTML = `<h2>${r.result.crew ? "Lights on!" : "Dawn, and a dark city"}</h2>
-      <p>${r.result.crew ? `The crew has ${r.result.lights} of ${view.need} lights.` : `Only ${r.result.lights} of ${view.need} lights are on. ${stars.length ? "The stargazers win the round." : "There was no stargazer among you."}`} The faulty district was the ${esc(placeName(r.faulty))}.</p>
+      <p>${r.result.crew ? `${r.result.lights} lights are on; the crew needed ${view.need}.` : `Only ${r.result.lights} of ${view.need} lights are on. ${stars.length ? "The stargazers win the round." : "There was no stargazer among you."}`} The faulty district was the ${esc(placeName(r.faulty))}.</p>
       <ul>${rows.join("")}</ul>${view.phase === "roundEnd" && info?.boardControl ? `<button type="button" data-next>${ICON.ok}<span>Next round</span></button>` : ""}`;
     el.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
   }

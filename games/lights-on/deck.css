@@ -1,6 +1,7 @@
 /* Lights On on the phone (E-210): a wooden toolbox, the secret in its lid. */
 .lod { position: relative; height: calc(100dvh - 96px); min-height: 440px; overflow: hidden; display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); color: #f6e9c8; font-family: system-ui, sans-serif; user-select: none;
   background: linear-gradient(rgba(8, 22, 28, .35), rgba(5, 14, 18, .75)), #1b3b44; }
+.lod > :not(.lod-mid) { flex: none; }
 .lod-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; padding: 0 6px; }
 .lod-say { font: 700 21px/1.2 Georgia, serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c8d9da; }
 .go .lod-say { color: #ffd05e; }
@@ -23,7 +24,7 @@
 .lod-dist { position: relative; width: 42px; height: 42px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 2px #7893a0; }
 .lod-fav.yes .lod-dist { box-shadow: 0 0 0 2px #7fe8c4, 0 0 12px #7fe8c4; }
 
-.lod-mid { position: relative; flex: 1; min-height: 150px; display: grid; place-items: center; }
+.lod-mid { position: relative; flex: 1; min-height: 120px; display: grid; place-items: center; }
 .lod-map { position: relative; overflow: hidden; border-radius: 8px; background: #0b1a20; box-shadow: 0 0 0 2px #a07a3c, 0 0 0 4px #20160a; touch-action: manipulation; }
 .lod-map[hidden], .lod-people[hidden], .lod-end[hidden] { display: none; }
 .lod-grid { position: absolute; left: 50%; top: 50%; width: 1320px; height: 840px; }
@@ -89,11 +90,16 @@
   .lod-slot small { font-size: 11px; }
   .lod-lid { min-height: 62px; grid-template-columns: 48px 1fr auto; padding: 4px 9px; }
   .lod-medal { width: 48px; height: 48px; }
+  .lod-lid b { font-size: 17px; }
   .lod-dist { width: 30px; height: 30px; }
+  .lod-fav small { font-size: 11px; line-height: 1.1; }
+  .lod-fav small b { font-size: 12px; }
   .lod-hint { min-height: 34px; font-size: 14px; }
 }
 @media (max-width: 350px) {
-  .lod-hand { --s: .46; gap: 3px; }
-  .lod-slot { width: 57px; }
-  .lod-slot small { font-size: 10px; letter-spacing: -.2px; }
+  .lod-hand { --s: .4; gap: 4px; flex-wrap: nowrap; }
+  .lod-slot { width: 52px; }
+  .lod-slot small { font-size: 9.5px; letter-spacing: -.3px; }
+  .lod-lid { gap: 7px; }
+  .lod-lid small { font-size: 12px; }
 }

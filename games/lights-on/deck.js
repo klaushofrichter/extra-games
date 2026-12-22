@@ -85,10 +85,14 @@ export function mount(root, ctx) {
     return (((-mine / 90) % 4) + 4) % 4;
   };
   function drawMap() {
-    const v = view, t = mapTurn(), side = t % 2 === 1, cols = side ? H : W, rows = side ? W : H;
-    const r = $(".lod-mid").getBoundingClientRect(), s = Math.max(20, Math.floor(Math.min((r.width - 8) / cols, (r.height - 8) / rows)));
-    const c = pick ? cardOf(pick.id) : null, h = held(), pw = power(maskOf(v.grid));
-    const now = c ? (c.fits ? c.fits[pick.rot] : c.cells) : [], some = c?.fits ? new Set(c.fits.flat()) : new Set();
+    const v = view, r = $(".lod-mid").getBoundingClientRect();
+    const size = (cols, rows) => Math.floor(Math.min((r.width - 8) / cols, (r.height - 8) / rows));
+    let t = mapTurn();
+    // Seen from the board's short side the map stands upright; on a phone too short for that it lies on its side.
+    if (t % 2 && size(H, W) < 22 && size(W, H) > size(H, W)) t -= 1;
+    const side = t % 2 === 1, cols = side ? H : W, rows = side ? W : H, s = Math.max(12, size(cols, rows));
+    const c = pick ? cardOf(pick.id) : null, h = held(), pw = power(maskOf(v.grid)), off = !!c && isLine(c.kind) && v.blown;
+    const now = off ? [] : c ? (c.fits ? c.fits[pick.rot] : c.cells) : [], some = c?.fits && !off ? new Set(c.fits.flat()) : new Set();
     let html = "";
     for (let i = 0; i < CELLS; i++) {
       const g = v.grid[i], d = district(i), live = i === PLANT || (!!pw.live[i] && i !== v.faulty);
@@ -133,6 +137,9 @@ export function mount(root, ctx) {
       e.classList.toggle("on", pick?.id === c.id);
       e.classList.toggle("off", line && v.blown);
       e.classList.toggle("away", h?.card === c.id);
+      // The sling hides a card it has sent off; it is back in the toolbox now (faint while it lies on the board).
+      e.classList.remove("sling-drag", "sling-armed");
+      e.style.visibility = e.style.transform = "";
       const rot = pick?.id === c.id ? pick.rot : 0;
       if (line && e.dataset.rot !== String(rot)) {
         e.dataset.rot = String(rot);
@@ -210,8 +217,11 @@ export function mount(root, ctx) {
     ctx.vibrate(10);
     draw();
   }
+  let down = { x: 0, y: 0 };
+  box.addEventListener("pointerdown", (e) => (down = { x: e.clientX, y: e.clientY }));
   box.addEventListener("click", (e) => {
-    if (!view || sling.busy()) return;
+    // A card dragged a little and let go is no tap.
+    if (!view || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
     if (e.target.closest(".lod-lid")) return (covered = !covered), drawLid();
     const card = e.target.closest("[data-sling]");
     if (card) return choose(Number(card.dataset.sling));
