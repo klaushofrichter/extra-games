@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { binStack, CELLS, CORNERS, DISTRICTS, drawSteps, fits, leanOf, maskOf, misfit, PLANT, power, sides, W, type Line, type LineKind } from "../games/lights-on/assets/grid.js";
 import { recall, remember } from "../games/lights-on/assets/portraits.js";
 import { decide } from "../games/lights-on/ai/agent.ts";
+import { CALLED, CHANCES, nextFlyer } from "../games/lights-on/assets/flyers.js";
 import { DRAW_SHOW_MS, KIND_OF, RULES, type Kind, type State } from "../games/lights-on/engine/core.ts";
 import { dealFaces, facesFor } from "../games/lights-on/engine/faces.ts";
 import { onAim, onBack, onFling, onLay, onPlay, onSeat, onToss, publicView, seatView, tableOrder } from "../games/lights-on/engine/game.ts";
@@ -606,10 +607,19 @@ describe("the game's files", () => {
   it("every sound has a gain and a file", () => {
     const src = readFileSync(join(dir, "assets/sounds.js"), "utf8"), gains = /GAINS = \{([\s\S]*?)\n\};/.exec(src)![1];
     const made = [.../MADE = \[(.*?)\]/.exec(src)![1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
-    expect(made).toContain("ufo");
+    for (const kind of CALLED) expect(made).toContain(kind);
     const cues = [...gains.matchAll(/^\s+(\w+):/gm)].map((m) => m[1]).filter((c) => !made.includes(c));
     expect(cues.length).toBeGreaterThan(8);
     for (const c of [...cues, "hum"]) expect(files, c).toContain(join(dir, `assets/sounds/${c}.mp3`));
+  });
+  it("what crosses the sky: a comet most often, then satellites, Sputnik and, the rarest, the saucer; none is told", () => {
+    const p = Object.fromEntries(CHANCES), n = 100_000, seen: Record<string, number> = {};
+    expect(p.comet > p.pearls && p.pearls > p.sputnik && p.sputnik > p.ufo).toBe(true);
+    for (let i = 0; i < n; i++) seen[nextFlyer(i / n)] = (seen[nextFlyer(i / n)] ?? 0) + 1;
+    for (const [kind, share] of CHANCES) expect(seen[kind] / n).toBeCloseTo(share, 3);
+    expect(seen.meteor / n).toBeGreaterThan(0.85);
+    expect(Object.keys(p).sort()).toEqual([...CALLED].sort());
+    expect(readFileSync(join(dir, "how-to-play.md"), "utf8")).not.toMatch(/comet|saucer|ufo|sputnik|satellite/i);
   });
   it("the rules for players and the design give the table's numbers", () => {
     const rules = readFileSync(join(dir, "how-to-play.md"), "utf8"), design = readFileSync(join(GAMES_DIR, "../docs/lights-on-design.md"), "utf8");

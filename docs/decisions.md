@@ -4899,3 +4899,22 @@ Records are history: an older record is not edited when a newer one changes it. 
 - **E-218 · 2026-12-22 · Claude** — **Lights On: the results name the faulty district again.** The simplify pass (E-217) had taken it
   out of the results' part of the view, which the board still read: the sentence ended without a name. The board now reads the
   view's own `faulty`, and the browser check looks for the name.
+- **E-219 · 2026-12-22 · Klaus** — **Lights On: a comet, a string of satellites and Sputnik cross the sky.** Klaus asked for a comet
+  (slower than a shooting star, a clear halo with a light colour, its own sound, a little more often than the saucer), for
+  Sputnik with its slow beep as the rarest, and for a "string of pearls" of satellites, rarer than the saucer. All three pass
+  through the whole sky, from edge to edge, at any angle. The drag that calls the saucer now calls the four in turn. Like the
+  saucer they are a surprise: the rules for players, the tooltips and the website say nothing about them.
+  *How (Claude):* `assets/flyers.js` has their numbers, ways and pictures (the comet drawn in two colourings, Sputnik an SVG); each
+  takes a way that is mostly dark, one at a time. Of what crosses the sky a comet is 1 in 18, the saucer 1 in 25, the satellites
+  1 in 45, Sputnik 1 in 70. The sounds are made on the board: a breath of air with sinking glassy notes, a small bell for each
+  satellite, and beeps of 0.3 s with pauses as long, as Sputnik sent them.
+  Also from Klaus: facing east or west, the last moves are one line each, one under the other for the reader, and scroll that way
+  (they stood side by side in narrow columns). The rules now say why the hands run out at the
+  end of a round (Klaus asked).
+- **E-220 · 2026-12-22 · Klaus** — **Lights On: a fuse is broken or inserted and a line removed, not played.** The button says *Break
+  it* for a Blown fuse, *Insert it* for a New fuse and *Remove it* for the Cable cutter on a line, on the board and on the phone,
+  and the board asks the same ("New fuse for Emma: insert it?"). The telescope keeps *Play it*.
+- **E-221 · 2026-12-22 · Klaus** — **Lights On: what crosses the sky, tuned.** After seeing E-219: the comet 1 in 15, dimmer, now and
+  then in another colour (gold, violet, red besides green and rose, blue and white); the satellites 1 in 50, thirteen instead of
+  eighteen, dimmer, twice as fast, with a soft low wind instead of the bells; Sputnik 1 in 70 at half its size; the saucer 1 in
+  120, now the rarest. "We like smooth movement": each moves on a layer of its own, in fractions of a pixel, at an even pace.

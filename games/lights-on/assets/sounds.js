@@ -2,6 +2,7 @@
 // through the board kit's playSound, so the table's sound setting applies; a small synthesised stand-in plays when a file
 // can't be loaded. The hum of the city is a loop whose loudness follows the lights; it is off unless the table wants it.
 import { audio, ping, playSound } from "/shared/board-kit.js";
+import { COMET, PEARLS, SPUTNIK, UFO } from "/games/lights-on/assets/flyers.js";
 
 /** One table of gains. The files are all about -18 LUFS (scripts/lights-on-sounds.sh); the relay is heard most, so it is soft. */
 export const GAINS = {
@@ -16,14 +17,17 @@ export const GAINS = {
   night: 0.7, // dawn comes over a dark city
   swoosh: 0.4, // the city fades to the stars and back
   meteor: 0.3, // a shooting star passes
-  ufo: 0.22, // once in a while
+  ufo: 0.22, // hardly ever
+  comet: 0.45, // the most frequent of them
+  pearls: 0.3, // a string of satellites
+  sputnik: 0.12,
   tick: 0.3, // the light that draws who begins, from player to player
   drawn: 0.4, // it stops: who begins a round
   card: 0.25, // a card lands, is taken back or thrown away
 };
 const HUM = 0.16; // with every light on; a dark city is nearly silent
 /** Made here, without a recording. */
-export const MADE = ["card", "ufo", "tick", "drawn"];
+export const MADE = ["card", "ufo", "comet", "pearls", "sputnik", "tick", "drawn"];
 export const CUES = Object.keys(GAINS).filter((k) => !MADE.includes(k));
 const buffers = new Map();
 let loading = null;
@@ -66,12 +70,7 @@ function noise(ac, out, t, dur, from, to, gain) {
   src.connect(f).connect(g).connect(out);
   src.start(t);
 }
-/**
- * The flying saucer, all numbers in one place: its size (px of the 1920 board), how long it is there, which share of that it
- * grows and shrinks, how often and how far it sways, how much it tilts (degrees). Its sound lasts as long and follows it.
- */
-export const UFO = { size: 60, ms: 7500, grow: 0.17, wobbles: 3, sway: 26, tilt: 9 };
-/** What it sounds like: a wavering tone that swells as it comes and fades as it leaves. */
+/** The flying saucer: a wavering tone that swells as it comes and fades as it leaves. */
 export function theremin(ac, t, out) {
   const long = UFO.ms / 1000, grow = long * UFO.grow, end = t + long, g = ac.createGain(), soft = ac.createBiquadFilter(), wave = ac.createOscillator(), depth = ac.createGain();
   soft.type = "lowpass";
@@ -99,6 +98,52 @@ export function theremin(ac, t, out) {
   wave.start(t);
   wave.stop(end);
 }
+/** Air that opens and closes again: noise in a band that goes from the first pitch to the second and to the third. */
+function breath(ac, t, out, long, [from, over, to], type, level) {
+  const end = t + long, n = Math.floor(ac.sampleRate * 2), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = buf;
+  src.loop = true;
+  f.type = type;
+  f.Q.value = 1.4;
+  f.frequency.setValueAtTime(from, t);
+  f.frequency.exponentialRampToValueAtTime(over, t + long * 0.45);
+  f.frequency.exponentialRampToValueAtTime(to, end);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(level, t + long * 0.45);
+  g.gain.linearRampToValueAtTime(0.0001, end);
+  src.connect(f).connect(g).connect(out);
+  src.start(t);
+  src.stop(end);
+}
+/** The comet: a breath of air as it passes, with a few high glassy notes sinking in it. */
+function passing(ac, t, out) {
+  const long = COMET.ms / 1000;
+  breath(ac, t, out, long, [500, 1900, 350], "bandpass", 0.9);
+  [2637, 2349, 1976, 1760, 1568, 1319, 1175].forEach((freq, i) => ping(ac, out, t + long * (0.16 + i * 0.09), { freq, decay: 1.3, gain: 0.13 }));
+}
+/** The satellites: a low wind, as long as the string needs to pass. */
+const wind = (ac, t, out) => breath(ac, t, out, (PEARLS.ms * 1.5) / 1000, [120, 260, 110], "lowpass", 0.9);
+/** Sputnik's signal: a beep, a pause as long, louder as it comes and softer as it leaves. */
+function signal(ac, t, out) {
+  const long = SPUTNIK.ms / 1000, end = t + long, o = ac.createOscillator(), key = ac.createGain(), g = ac.createGain();
+  o.frequency.value = 1000;
+  key.gain.setValueAtTime(0, t);
+  for (let at = t + 0.3; at + SPUTNIK.beep < end; at += SPUTNIK.beep + SPUTNIK.pause) {
+    key.gain.setValueAtTime(0, at);
+    key.gain.linearRampToValueAtTime(1, at + 0.012);
+    key.gain.setValueAtTime(1, at + SPUTNIK.beep - 0.02);
+    key.gain.linearRampToValueAtTime(0, at + SPUTNIK.beep);
+  }
+  g.gain.setValueAtTime(0.15, t);
+  g.gain.linearRampToValueAtTime(1, t + long * 0.4);
+  g.gain.setValueAtTime(1, t + long * 0.6);
+  g.gain.linearRampToValueAtTime(0.08, end);
+  o.connect(key).connect(g).connect(out);
+  o.start(t);
+  o.stop(end);
+}
 const click = (ac, t, out) => ping(ac, out, t, { freq: 1500, decay: 0.05, gain: 0.4 });
 const STAND_IN = {
   relay: click,
@@ -113,13 +158,16 @@ const STAND_IN = {
   swoosh: (ac, t, out) => noise(ac, out, t, 1.8, 300, 1400, 0.3),
   meteor: (ac, t, out) => noise(ac, out, t, 1.2, 700, 120, 0.4),
   ufo: theremin,
+  comet: passing,
+  pearls: wind,
+  sputnik: signal,
   tick: (ac, t, out) => ping(ac, out, t, { freq: 1100, decay: 0.05, gain: 0.3 }),
   drawn: (ac, t, out) => [523, 784].forEach((f, i) => ping(ac, out, t + i * 0.1, { freq: f, decay: 0.7, gain: 0.35 })),
   card: (ac, t, out) => noise(ac, out, t, 0.09, 1800, 700, 0.5),
 };
 
 /** Long sounds never pile up: a new one ends the one before it. */
-const LONG = new Set(["swoosh", "meteor", "ufo", "cheer", "night"]);
+const LONG = new Set(["swoosh", "meteor", "ufo", "comet", "pearls", "sputnik", "cheer", "night"]);
 const playing = new Map();
 /** Play a cue, if the table's sound is on. */
 export function cue(info, name, volume = 1) {

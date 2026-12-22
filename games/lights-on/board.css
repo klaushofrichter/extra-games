@@ -75,9 +75,9 @@
 .lo-past .scroll-rail { display: none; }
 .lo-past ul.more { -webkit-mask: linear-gradient(#000 calc(100% - 46px), transparent); mask: linear-gradient(#000 calc(100% - 46px), transparent); }
 .lo-strip.wide .lo-past { align-self: stretch; }
-.lo-strip.wide .lo-past ul { flex-direction: row; gap: 14px; }
-.lo-strip.wide .lo-past li { flex: none; width: 128px; }
-.lo-strip.wide .lo-past ul.more { -webkit-mask: linear-gradient(90deg, #000 calc(100% - 60px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 60px), transparent); }
+.lo-strip.wide .lo-past ul { gap: 5px; margin-top: 4px; }
+.lo-strip.wide .lo-past li span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lo-strip.wide .lo-past ul.more { -webkit-mask: linear-gradient(#000 calc(100% - 26px), transparent); mask: linear-gradient(#000 calc(100% - 26px), transparent); }
 .lo-past li { flex: none; display: flex; gap: 7px; font-size: 16px; line-height: 1.2; color: #dfe8e4; }
 .lo-past li b { color: #fff3cf; }
 .lo-past li i { flex: none; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; }
@@ -153,7 +153,11 @@
 @keyframes lo-ring { 0% { transform: scale(.3); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(1.15); opacity: 0; } }
 @keyframes lo-fade { 0%, 100% { opacity: 0; } 20%, 75% { opacity: 1; } }
 .lo-star { position: absolute; left: 0; top: 0; height: 3px; border-radius: 2px; background: linear-gradient(90deg, transparent, #eaf6ff); transform-origin: 100% 50%; opacity: 0; }
-.lo-ufo { position: absolute; left: 0; top: 0; background: url("assets/ufo.webp") center / contain no-repeat; }
+.lo-flyer { position: absolute; left: 0; top: 0; background: center / contain no-repeat; }
+.lo-flyer, .lo-pearls i { will-change: transform; } /* smooth on a layer of its own, whatever else the board draws */
+.lo-ufo { background-image: url("assets/ufo.webp"); }
+.lo-sputnik { background-image: url("assets/sputnik.svg"); }
+.lo-pearls i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 2px rgba(205, 225, 255, .6); }
 .lo-party { position: absolute; left: 300px; top: 120px; width: 1320px; height: 840px; z-index: 5; overflow: hidden; pointer-events: none; }
 
 /* Who begins. */
