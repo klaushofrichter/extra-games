@@ -647,8 +647,10 @@ export function mount(root, ctx) {
       cue(info, "card");
       view = v;
       drawLoose();
-      // From now on it lies on a square for everybody, the phone's map too.
-      if (h.cell === null && h.to === null && mayAct(h.seat)) aim({ cell: landing(h.seat) }), placeLoose();
+      // From now on it lies on a square for everybody, the phone's map too: unless its player was quicker, and it has been
+      // placed, laid or taken back while this board was still showing things.
+      const moved = queue.some(({ v: { held: q } }) => q?.card !== h.card || q.cell !== null || q.to !== null);
+      if (h.cell === null && h.to === null && !moved && mayAct(h.seat)) aim({ cell: landing(h.seat) }), placeLoose();
     }
     if (laid && before) {
       const at = middle(laid.cell);

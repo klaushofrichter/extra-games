@@ -179,7 +179,7 @@ export function hkBoard(box, ctx) {
     const total = remainingMs(info, "claim");
     if (total === null) return;
     const end = performance.now() + total;
-    const full = Math.max(total, 1);
+    const full = Math.max(total, view.claimSeconds * 1000); // drawn again mid-window, it goes on from where it was
     const step = () => {
       const left = Math.max(0, end - performance.now());
       el.style.setProperty("--ring", `${Math.min(1, left / full) * 360}deg`);
@@ -336,7 +336,10 @@ export function hkBoard(box, ctx) {
     if (!r?.ok) return home();
     cue(info, p.what === "draw" ? "draw" : "setdown");
     pulledBy = p.what === "draw" ? seat : null;
-    dragEl.animate([{ transform: dragEl.style.transform, opacity: 1 }, { transform: `${dragEl.style.transform} translateY(30px)`, opacity: 0 }], { duration: 260 }).finished.then(() => (dragEl.hidden = true), () => {});
+    dragEl.animate([{ transform: dragEl.style.transform, opacity: 1 }, { transform: `${dragEl.style.transform} translateY(30px)`, opacity: 0 }], { duration: 260 }).finished.then(() => {
+      dragEl.hidden = true;
+      p.src.classList.remove("pulling"); // the stack's other tile stays
+    }, () => {});
   }
   let pulledBy = null;
   box.addEventListener("pointerup", letGo);
@@ -457,7 +460,7 @@ export function hkBoard(box, ctx) {
         landing.add(d.tile);
         const go = sling.fly(d.seat, { id: String(d.tile), item: { t: d.tile }, to: discardPose(d.seat, i, p.discards.length) }).then(() => {
           landing.delete(d.tile);
-          if (!gone && view) drawSeats();
+          if (!gone && view) drawSeats(), drawRing(); // the seats are written anew, the ring's tile with them
         });
         track(go);
       } else if (e.name === "draw") {

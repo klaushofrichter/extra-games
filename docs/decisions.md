@@ -4878,3 +4878,12 @@ Records are history: an older record is not edited when a newer one changes it. 
     Easy stays gentler. Waiting and looking helpful first was tried and did not help the stargazers.
   - With 1,000 rounds a table the crew now wins 45 to 55 % at every table (`docs/lights-on-design.md`; measured with
     `npm run sim:lights-on`, which also prints points, favourites and first places by role).
+- **E-216 · 2026-12-22 · Claude** — **Review of the whole repository: eight corrections.**
+  - **Mahjong, a rule:** a *Heavenly hand* is the dealer's 14 tiles as dealt. A dealer who first declared a concealed kong and
+    won on its replacement tile was paid the limit too; now that is an ordinary win on a kong's replacement tile.
+  - **Mahjong, the board:** the ring round a discard keeps counting down after the tile has landed (it froze as a full circle, without
+    ticks) and always measures the whole time to claim. The wall is no longer pale after a tile was pulled from it.
+  - **Lights On:** a card flung to the board no longer leaves the square its player has meanwhile chosen on the phone. The city's hum
+    can no longer start after it was switched off or the game was left. An Easy stargazer repairs its own fuse.
+  - **Nebula Express:** a passenger taken back or replaced while still flying to the board does not stay there.
+  - **Skat:** the steps above the lowest bid start afresh with every bid; they were carried over to the next one.

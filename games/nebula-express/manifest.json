@@ -1,7 +1,7 @@
 {
   "id": "nebula-express",
   "name": "Nebula Express",
-  "version": "2026.12.21.3",
+  "version": "2026.12.22.1",
   "sdk": "^0.1",
   "description": "Run a passenger liner in a cheerful galaxy, for 2 to 8 players. Every round everyone chooses an order on their phone at the same time: build lanes, fly alien passengers, recruit more, or refit the ship. Others fly your lanes for a toll. Most Smiles wins.",
   "players": { "min": 2, "max": 8 },

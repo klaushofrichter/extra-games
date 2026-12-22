@@ -144,8 +144,9 @@ export function cue(info, name, volume = 1) {
 
 /** The city's hum: `set(info, share)` with 0 to 1 of the lights on, `stop()` when the board goes. */
 export function cityHum() {
-  let on = null;
+  let on = null, wish = null; // what plays, and what was last asked for: the sounds may load after that has changed
   const stop = () => {
+    wish = null;
     try {
       on?.src.stop();
     } catch {}
@@ -154,10 +155,13 @@ export function cityHum() {
   return {
     set(info, share) {
       if (!info?.prefs?.hum || info.sound === false) return stop();
+      const first = !wish;
+      wish = [info, share];
       const level = HUM * (0.15 + 0.85 * share);
       if (on) return void on.g.gain.setTargetAtTime(level, on.ac.currentTime, 0.8);
-      if (!buffers.has("hum")) return void loading?.then(() => buffers.has("hum") && !on && this.set(info, share));
+      if (!buffers.has("hum")) return void (first && loading?.then(() => buffers.has("hum") && !on && wish && this.set(...wish)));
       playSound(info, "hum", (ac, t, out) => {
+        if (on || !wish) return;
         const src = ac.createBufferSource(), g = ac.createGain();
         src.buffer = buffers.get("hum");
         src.loop = true;
