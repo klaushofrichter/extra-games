@@ -240,6 +240,10 @@ def fling_action(board, d):
         wait(lambda: board.locator(".lo-loose.ok").count(), 5, f"the {kind} card on its target")
         time.sleep(0.5)
         keep(board, f"board-{kind}")
+        verb = {"blow": "Break it", "fix": "Insert it"}.get(kind, "Play it")
+        assert board.locator(".lo-tools [data-do=ok]").inner_text().strip() == verb and f"{verb.lower()}?" in board.inner_text(".lo-tools p"), verb
+        if kind in ("blow", "fix"):
+            assert d.locator("[data-do=hok]").inner_text().strip() == verb, verb
         moves = board.inner_text(".lo-past")
         board.locator(".lo-tools [data-do=ok]").click()
         wait(lambda: board.inner_text(".lo-past") != moves, 8, f"the {kind} card played")

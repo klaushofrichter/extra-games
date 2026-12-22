@@ -26,8 +26,8 @@ export const CARDS = {
   tee: { name: "T-junction", text: "A line with a branch." },
   cross: { name: "Crossing", text: "A line to all four sides." },
   dead: { name: "Dead end", text: "One cable, and nothing goes on from here." },
-  blow: { name: "Blown fuse", text: "A player can't lay lines until the fuse is repaired." },
-  fix: { name: "New fuse", text: "Repairs a blown fuse, your own or another's." },
+  blow: { name: "Blown fuse", play: "Break it", text: "A player can't lay lines until the fuse is repaired." },
+  fix: { name: "New fuse", play: "Insert it", text: "Repairs a blown fuse, your own or another's." },
   cut: { name: "Cable cutter", text: "Takes one line off the board." },
   look: { name: "Telescope", text: "Is this corner district the faulty one? Only you see it." },
 };
@@ -48,6 +48,8 @@ const cellPicture = (cell) => (cell === PLANT ? "plant" : (district(cell)?.id ??
 export const layers = (name) => `<i class="lo-pic" style="${tilePos(name, false)}"></i><i class="lo-pic lit" style="${tilePos(name, true)}"></i>`;
 /** A district's or the plant's picture. An empty square has none: the painted map (city.webp) shows through. */
 export const cellLayers = (cell) => (cellPicture(cell) ? layers(cellPicture(cell)) : "");
+/** What the button says that lays a card or plays it. */
+export const verbOf = (kind) => (isLine(kind) ? "Lay it" : CARDS[kind].play ?? "Play it");
 export const ACTIONS = ["blow", "fix", "cut", "look"];
 export const actionPos = (kind) => `background-position:${((ACTIONS.indexOf(kind) * 100) / 3).toFixed(3)}% 0`;
 /** A portrait in people.webp, 0 to 15 (engine/faces.ts). It says nothing about anybody's role. */

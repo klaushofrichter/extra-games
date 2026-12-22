@@ -4911,3 +4911,6 @@ Records are history: an older record is not edited when a newer one changes it. 
   Also from Klaus: facing east or west, the last moves are one line each, one under the other for the reader, and scroll that way
   (they stood side by side in narrow columns). The rules now say why the hands run out at the
   end of a round (Klaus asked).
+- **E-220 · 2026-12-22 · Klaus** — **Lights On: a fuse is broken or inserted, not played.** The button for a Blown fuse says *Break it*,
+  for a New fuse *Insert it*, on the board and on the phone, and the board asks "New fuse for Emma: insert it?". The cable
+  cutter and the telescope keep *Play it*.
