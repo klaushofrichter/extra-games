@@ -4896,3 +4896,6 @@ Records are history: an older record is not edited when a newer one changes it. 
     and Mahjong's boxes while a tile is pulled are written again only when they change; a picture that arrives late no longer
     sends the turning galaxies back to their start.
   - *Checked:* whole games of AI players of the three games and 115 searches of the solver gave the same moves and states as before.
+- **E-218 · 2026-12-22 · Claude** — **Lights On: the results name the faulty district again.** The simplify pass (E-217) had taken it
+  out of the results' part of the view, which the board still read: the sentence ended without a name. The board now reads the
+  view's own `faulty`, and the browser check looks for the name.

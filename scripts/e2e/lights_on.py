@@ -640,6 +640,8 @@ def rounds(browser, board, n):
     result = lambda: board.locator(".lo-result:not([hidden])").count() == 1
     play_round(board, d, result)
     assert board.locator(".lo-result li").count() == n and set(board.locator(".lo-who em").all_inner_texts()) <= {"Crew", "Stargazer"}
+    said = board.inner_text(".lo-result")
+    assert re.search(r"The faulty district was the (Harbour|Old Town|Museum|Station)\.", said), said
     secs = lambda: int(board.locator(".lo-count b").inner_text())
     was = secs()
     assert 25 < was <= 45, was
