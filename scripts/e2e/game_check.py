@@ -78,6 +78,15 @@ class TableCheck:
         time.sleep(0.4)
         self.a("POST", "/game/start")
 
+    def to_lobby(self, board):
+        """End and close the game, the players staying (common.reset sends them away)."""
+        if self.a("GET", "/state")["phase"] in ("active", "paused"):
+            self.a("POST", "/game/end")
+            wait(lambda: self.a("GET", "/state")["phase"] not in ("active", "paused"), 10, "the game to end")
+        if self.a("GET", "/state")["phase"] != "idle":
+            self.a("POST", "/game/close")
+        board.wait_for_selector("button.tile", timeout=20000)
+
     def rules_sheet(self, d, title, settings, shot="rules-illustration", top_shot=None):
         """The rules on a phone (games-service D-099): the game's title, this table's `settings` (how many), the
         illustration loaded (screenshot `shot`; `top_shot` also the sheet scrolled to its top), closed again. During a

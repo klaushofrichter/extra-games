@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 // @ts-ignore: a plain browser module of the game, with no types
 import * as gen from "../games/mahjong/assets/music-gen.js";
-import { DEFAULT_MUSIC, MUSIC_MAX_VOLUME, MUSIC_STYLES } from "../games/mahjong/engine/music.ts";
 import type { SoloState } from "../games/mahjong/engine/solo.ts";
 import { loadGame, replay, ROOT, start, type Game } from "./harness.ts";
 
@@ -19,11 +18,9 @@ const dir = join(ROOT, "games", "mahjong");
 const boardMusic = (rt: { state: unknown }) => (game.def.boardView!(rt.state) as { music: unknown }).music;
 
 describe("the music's choice in the rules", () => {
-  it("the phone's choices and the rules' are the same; the default is Random at volume 0", () => {
-    expect([...MUSIC_STYLES]).toEqual(gen.MUSIC_CHOICES);
-    expect(gen.DEFAULT_MUSIC).toEqual(DEFAULT_MUSIC);
-    expect(DEFAULT_MUSIC.volume).toBe(0);
-    expect(gen.MAX_VOLUME).toBe(MUSIC_MAX_VOLUME);
+  it("the default is Random at volume 0", () => {
+    expect(gen.DEFAULT_MUSIC).toEqual({ style: "random", volume: 0 });
+    expect(gen.MAX_VOLUME).toBe(5);
     expect(gen.MUSIC_CHOICES).not.toContain("blend");
     expect(game.manifest.quietIntents).toContain("music");
     expect(game.manifest.boardIntents!.length).toBeLessThanOrEqual(10);
@@ -155,7 +152,8 @@ describe("the music on the board", () => {
     const c = gen.birdCall(gen.rng(3), sr, "warbler", 0.5) as Float32Array;
     expect(c.length).toBeGreaterThan(sr * 0.3);
     const src = readFileSync(join(dir, "assets", "music-gen.js"), "utf8");
-    expect(src).not.toMatch(/^import /m);
+    // Nothing but the choice of styles beside it, so it runs outside a board too.
+    expect([...src.matchAll(/^(?:import|export)\b.*\bfrom (.*);$/gm)].map((m) => m[1])).toEqual(['"./music-choice.js"', '"./music-choice.js"']);
     expect(src).not.toMatch(/\.mp3|\.wav|fetch\(/);
   });
 });

@@ -4756,3 +4756,143 @@ Records are history: an older record is not edited when a newer one changes it. 
   (Klaus: "on the "What happened to you" … a new lane that was build … the two stars have separate buttons on the lane
   detail card. I would like to see a single button for the lane."): a lane's chip (claimed, lost, the Comet's) opens
   its map with *Point at A – B on the board*, the lane drawn too. `deck.js`. New version of Nebula Express.
+- **E-209 · 2026-12-22 · Klaus** — **Concept for a power-line game with secret saboteurs, *Lights On*.**
+  Klaus, on the next game: "It should have board interaction, e.g. moving figures or cards on the board. It should have
+  secret elements on the phone. It must be at least a 2 to 4 player game, ideally up to 8", then: "I think we try to go with
+  Saboteur" as the model, with square cards and another theme ("we can try power lines"), a fixed board that leaves room for
+  the player boxes, cards flung from the phone and dragged into place, and "rich graphics and suitable sounds".
+  *Concept (Claude):* `docs/lights-on-design.md`: rules of our own on one page, an 11 × 7 board with the power plant in the
+  middle, three directions for the look, animations with a test film, first sounds.
+  Klaus: "Let's go with A. Lights On is a good title, we keep it." No game folder yet. A rough simulation
+  (`scripts/lights-on-sim.mjs`) set the lights needed for each number of players: the crew wins 51 to 75 % of the rounds.
+- **E-210 · 2026-12-22 · Klaus, Claude** — **Lights On, the first playable version** (E-209).
+  Klaus: go ahead ("Good to go"). It is a test game (`"test": true`), not featured, until he has played it.
+  *Decided by Claude, where the concept left it open:*
+  - **Balance** from simulations of the real game: two players need 5 lights instead of 4; eight players have 5 crew and
+    4 stargazer cards and need 7 lights (6, 3 and 8 before). The crew wins 46 to 66 % (`docs/lights-on-design.md`).
+  - **A favourite is never the faulty district,** so that every wish can come true; the rules for players say so.
+  - **Nobody wins a dark city without a stargazer:** the round's 3 points are not given; favourites still count.
+  - **A card flung onto the board is public** and stays in the hand until its player confirms; *Take back* returns it. It
+    lies in the state as `held`, moved by quiet intents (`fling`, `aim`, `back`), so every board and the player's phone
+    show it, and an exchange of the player puts it back.
+  - **A fuse can't be blown on yourself or twice; the telescope looks only at corners that have not had light,** and not
+    at all once the faulty district is known to all.
+  - **The first player is drawn,** and moves on by one each round. Between rounds the result shows for 45 s or until *Next
+    round* on the board.
+  - **One setting,** Rounds (1 to 3). No time per turn yet. The hum is a display choice, off at first.
+  - **The board faces all four edges** (`"facing": "any"`): the map stays, words, districts and strips turn.
+  Art and sounds with Higgsfield; originals in `art/lights-on/`.
+- **E-211 · 2026-12-22 · Klaus** — **Lights On, second round: terminals, the pile in the bin, and one card on two screens.**
+  Klaus: "the power plant should have the four connectors visible"; "The places to connect to (e.g. Market) also need to show
+  where to connect"; "Dragging a card back to the players box means 'take back', except when it is an action card on the
+  player who's turn it is (such as replace fuse on yourself)"; a flung card that is not connected "should be shown in a
+  slight angle"; "The 'Trash' should show the stack of cards that are discarded … not … more than 10"; highlights "less bright
+  and more subtile"; an unconfirmed card in green; "on the phone, when I drag a card on the board, it should land where I
+  dragged it to … the card position should be reflected on the phone when it's moving on the board"; an action card flies
+  from box to box "in an arc". And the *Winner* badge no longer touches the map.
+  *How (Claude):* the card on its way (`held`, E-210) now always has a place, a square or a player's box, and both screens may
+  move it: `fling` takes a place, `aim` moves it, the board sends every square a dragged card passes (one message at a time)
+  and the phone's map glides after it. A card is straight only where it may be played (the same test on both screens as in the
+  rules). These quiet intents are no moves and share log records; the platform still logs them, at most about one a second.
+  - The badge stands beside the plate instead of on its inner edge (the platform's convention, D-235), because the map begins
+    there.
+  - A player whose phone goes away with a card on the board is like any away player (Klaus: "We already deal with this
+    situation in other games. Why do we do different here?"): the seat waits, the card stays, and the platform offers
+    *Exchange …*. The card goes back to the hand when the player is exchanged (`onSeatChanged`).
+  - The pile is face down and drawn from the number of cards thrown away alone, so it looks the same after a reload and shows
+    no kinds. Used action cards and cut lines go there too.
+- **E-212 · 2026-12-22 · Klaus** — **Lights On: the real night sky behind the dark city, and Skywatch.**
+  Klaus: "Should we add a star overlay that is only visible on the not-connected tiles? … is there a public directory of
+  actual stars that are visible at the time and place where the game PC is running? … We take the real positions even when it's
+  daytime … a snapshot at the time of the game selection or game start is good enough. … We leave out the Sun itself. We want to
+  look for the most bright stars … or those that belong to a constellations … but have all planets … we can draw lines to show
+  the constellations - this may be another toggle … start with manual entry of the location … a toggle button on the East side
+  underneath the Night/Dawn display that turns off the lights everywhere and the stars would show … tapping on a planet or star
+  would show it's name and possibly some info … The game is paused during the skywatch time". On the chart's orientation he keeps
+  "the recommendation and convention"; "we want to recognize the orientation buttons for the text orientation".
+  *How (Claude):*
+  - **No network.** Star positions and lines are baked in from d3-celestial's data files (BSD 3-Clause, notice in
+    `docs/lights-on-sky-licence.md`), planets come from JPL's approximate elements, and **the Moon was added** (with its phase),
+    from the short series of the Astronomical Almanac. Tests compare them with PyEphem's values: within half a degree. The HYG
+    database, which has distances for every star, is share-alike and was not used; distances and facts are given only for some
+    forty well-known stars, by hand.
+  - **North up, east at the left,** not mirrored: one flag, `MIRROR`.
+  - **The moment** can't come from the rules: their clock counts from the game's start. The board tells them once, with the
+    place of its browser's time zone in whole degrees (quiet intent `night`), so that every board shows the same sky and a
+    replay has it too. The place is therefore in the game's log on the table.
+  - **The place** is a game setting, remembered by the table like the others: the time zone, 43 cities, or latitude and
+    longitude. No geolocation and no address lookup.
+  - **Skywatch** starts with a quiet intent (`watch`), which puts a card on its way back into the hand; every move is refused
+    until it ends. It ends as a timer that the button fires early, because the platform wakes AI players after a timer but not
+    after a quiet intent. Only the table's own board can start it, with somebody at the table; anybody may tap the stars.
+- **E-213 · 2026-12-22 · Klaus** — **Lights On: sixteen portraits, matched to the players' names, and changeable.**
+  Klaus: "when assigning player images to players, try to match male images to male player and vice versa. You can create
+  additional player images in Higgsfield to have 8 of each gender." Eight women and eight men in `people.webp`.
+  *How (Claude):* `engine/faces.ts` compares the first word of the name, without case and accents, with a list of common first
+  names, and the platform's AI names with a list of their own. A name used for both, an unknown one or a nickname gets any
+  free portrait. No lookup, and nothing about a guess is kept or shown. A guess can be wrong, so every player can take another
+  portrait on the phone (a tap on their own), at any time during the game; the choice stays with the seat to the end. It is a
+  quiet intent (`face`), no move; the platform still logs it. Before the start it can't be offered: a game has no page on the phone
+  in the lobby. Nobody shares a portrait; a ninth name of one kind would take one of the other.
+  Klaus, later the same day: "Portrait selection might have a M/F filter if that's easy to do. The game can remember
+  associations of names to portraits, with a limit, like 100. It can still be edited by the player and remembered." The picker
+  has *All*, *Women*, *Men*. The table's board keeps the portraits people chose by hand in the game's data on the table
+  (`storage`, games-service D-302): name and portrait, at most 100, the one used longest ago dropped first, never AI players'.
+  At the next game the player's phone reads its own and asks for it (`face` with `remembered`), so the rules stay
+  deterministic and a replay has it. It takes the place of a portrait that was only matched, never of one somebody chose.
+  *Forget portraits* in the board's settings, and the table's *Game data*, delete them; nothing is sent anywhere.
+- **E-214 · 2026-12-22 · Klaus** — **Lights On, third round: Starview, who begins, up to seven rounds, countdown and winner.**
+  From Klaus's play test. *Skywatch* (E-212) is now called **Starview**, and its button back **City view**. His other points: more
+  about each star than "Star"; an open info card turns with the board instead of flipping; a picked star's name moves out of the
+  circle; the change to the sky and back twice as slow, with a breath of wind; shooting stars everywhere on the map, in all
+  directions, behind everything and never outside; every player's last move, scrolled with one finger; a lit city without
+  repeating pictures or dark seams; the role behind each name in the results; Dawn at the top of the meter; Starview also after
+  a round and after the game; "5 (long) and 7 (infinity)" rounds; "a timer for the automatic next round, and have a stop"; the
+  last round's results and then "a Winner announcement that can be replayed"; how often each player had each role in the
+  final table.
+  *How (Claude):*
+  - **Who begins** as in Copper Pipes (E-098, E-101): a tap on a player's box (quiet intent `pick`), or Start and a light whose
+    steps follow from the rules' seed. The rules wait for it (`starter`, `drawing`). AI players alone don't wait.
+  - **Countdown:** the rules' own timer. `stop` is a quiet intent and sets the timer to a day, so that the button can still
+    fire it early. Starview keeps what was left and gives it back. After the last round the rules take nothing any more: the
+    wait for the winner, the windows and Starview are then each board's own.
+  - **Rounds** became a choice of 1, 2, 3, 5, 7. A saved number still loads. *7 (infinity)* is seven rounds; its hint says so.
+  - **The city** is one painting under the whole map instead of ten tiles: nothing repeats, and there are no edges to match.
+  - **Stars:** colour and kind from the Yale Bright Star Catalogue's spectral types; distances from Hipparcos and Gaia parallaxes,
+    only up to 326 light years, where they are good to about 10 %; others have none, except a few written by hand
+    (`docs/lights-on-sky-licence.md`). Everything is still baked in.
+  - **Flying things** lie under the lit squares and over the dark ones, so they show where there is no light, like the stars.
+    There is a small surprise among them, which the rules for players don't mention.
+- **E-215 · 2026-12-22 · Klaus** — **Lights On: fair for stargazers.**
+  Klaus: "I think that the stargazers are on a disadvantage. We can consider rule changes for more fairness. We could change the
+  available tiles (e.g. more corners, less X or T pieces) … we can have also more stargazers to even it out." The earlier
+  balance (E-210) had been measured with a stargazer AI that was too timid, which hid the problem. Adopted after measuring on the
+  real rules:
+  - **The number of stargazers is fixed and everybody knows it,** from 3 players on (1, 1, 2, 2, 3, 3). Only with two players does
+    a role card stay unseen: there the doubt is the game.
+  - **Lights needed** 3, 8, 8, 5, 8, 5, 6 for 2 to 8 players, and **cards in a round** 60, 58, 46, 57, 57, 60, 60: the rest is put aside
+    unseen after shuffling. The dawn meter and the cards left count the round's cards.
+  - **The deck:** 11 straights, 12 corners, 7 T-junctions, 4 crossings, 6 dead ends; the action cards as before.
+  - **A stargazer's favourite is always a far corner,** since the districts near the plant hardly ever stay dark.
+  - **AI players** (level Normal): a stargazer always makes its most harmful move, and the crew is quicker to blow a suspect's fuse.
+    Easy stays gentler. Waiting and looking helpful first was tried and did not help the stargazers.
+  - With 1,000 rounds a table the crew now wins 45 to 55 % at every table (`docs/lights-on-design.md`; measured with
+    `npm run sim:lights-on`, which also prints points, favourites and first places by role).
+- **E-216 · 2026-12-22 · Claude** — **Review of the whole repository: eight corrections.**
+  - **Mahjong, a rule:** a *Heavenly hand* is the dealer's 14 tiles as dealt. A dealer who first declared a concealed kong and
+    won on its replacement tile was paid the limit too; now that is an ordinary win on a kong's replacement tile.
+  - **Mahjong, the board:** the ring round a discard keeps counting down after the tile has landed (it froze as a full circle, without
+    ticks) and always measures the whole time to claim. The wall is no longer pale after a tile was pulled from it.
+  - **Lights On:** a card flung to the board no longer leaves the square its player has meanwhile chosen on the phone. The city's hum
+    can no longer start after it was switched off or the game was left. An Easy stargazer repairs its own fuse.
+  - **Nebula Express:** a passenger taken back or replaced while still flying to the board does not stay there.
+  - **Skat:** the steps above the lowest bid start afresh with every bid; they were carried over to the next one.
+- **E-217 · 2026-12-22 · Claude** — **Simplify pass over Lights On, Mahjong and Nebula Express; nothing plays or looks different.**
+  - *One place for what had two or more:* Mahjong's music choice (`assets/music-choice.js`, for the rules, the board and the
+    phone), its deal's clock (`dealClock`) and its AI players' count of unseen tiles; Nebula Express's comet rule (`cometCloses`);
+    Lights On's countdown lengths, now in `assets/grid.js`, and its points, which the screens take from the view.
+  - *Less work:* Nebula Express's AI player keeps what an ownership of the lanes brings for its whole decision, and Mahjong
+    solitaire's solver keeps its positions in a shorter form; both take about half the time. Nebula's map, Lights On's side strips
+    and Mahjong's boxes while a tile is pulled are written again only when they change; a picture that arrives late no longer
+    sends the turning galaxies back to their start.
+  - *Checked:* whole games of AI players of the three games and 115 searches of the solver gave the same moves and states as before.

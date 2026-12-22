@@ -6,7 +6,8 @@ import { describe, expect, it, beforeAll } from "vitest";
 import * as gen from "../games/mahjong/assets/music-gen.js";
 // @ts-ignore: a plain browser module of the game, with no types
 import { watchLooks } from "../games/mahjong/assets/looks.js";
-import { pickStyle, RANDOM_EVERY, MUSIC_TIMER } from "../games/mahjong/engine/music.ts";
+import { RANDOM_EVERY } from "../games/mahjong/assets/music-choice.js";
+import { MUSIC_TIMER } from "../games/mahjong/engine/music.ts";
 import type { SoloState } from "../games/mahjong/engine/solo.ts";
 import { loadGame, replaysExactly, start, type Game } from "./harness.ts";
 
@@ -61,11 +62,6 @@ describe("the music from the board's gear (E-191)", () => {
     expect(rt.submit(0, { name: "giveUp" }, "human").ok).toBe(true);
     expect(replaysExactly(game, rt)).toBe(true);
     expect(MUSIC_TIMER).toBe("music");
-  });
-
-  it("the rules' Random and the board's are the same", () => {
-    expect(RANDOM_EVERY).toBe(gen.RANDOM_EVERY);
-    for (const choice of gen.MUSIC_CHOICES) for (let deal = 1; deal < 40; deal++) for (let p = 0; p < 5; p++) expect(pickStyle(choice, deal, p)).toBe(gen.pickStyle(choice, deal, p));
   });
 });
 

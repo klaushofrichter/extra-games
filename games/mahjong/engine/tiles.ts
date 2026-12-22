@@ -12,9 +12,6 @@ export const TILES = 144;
  */
 export const RANDOM_BACKGROUNDS = ["jade", "lantern", "bamboo", "lacquer", "ink"] as const;
 export const KINDS = 34;
-export const EAST = 27;
-export const RED = 31;
-export const SUITS = ["characters", "dots", "bamboo"] as const;
 export const WIND_NAMES = ["East", "South", "West", "North"] as const;
 export const DRAGON_NAMES = ["Red", "Green", "White"] as const;
 export const FLOWER_NAMES = ["Plum", "Orchid", "Chrysanthemum", "Bamboo"] as const;
@@ -26,7 +23,6 @@ export const kindOf = (id: number): number => (id < 136 ? id >> 2 : 34 + (id - 1
 export const isBonus = (id: number): boolean => id >= 136;
 export const isFlowerKind = (k: number): boolean => k >= 34 && k <= 37;
 export const isSeasonKind = (k: number): boolean => k >= 38;
-export const isSuited = (k: number): boolean => k < 27;
 export const isHonour = (k: number): boolean => k >= 27 && k < 34;
 export const isWind = (k: number): boolean => k >= 27 && k <= 30;
 export const isDragon = (k: number): boolean => k >= 31 && k <= 33;
@@ -46,14 +42,6 @@ export function kindName(k: number): string {
   if (isDragon(k)) return `${DRAGON_NAMES[k - 31]} dragon`;
   if (isFlowerKind(k)) return `${FLOWER_NAMES[k - 34]} (flower ${k - 33})`;
   return `${SEASON_NAMES[k - 38]} (season ${k - 37})`;
-}
-
-/** Short codes as players write hands: "5p", "E", "Rd", "F1". */
-export function kindCode(k: number): string {
-  if (k < 27) return `${rankOf(k)}${"cdb"[suitOf(k)]}`;
-  if (isWind(k)) return "ESWN"[k - 27];
-  if (isDragon(k)) return ["Rd", "Gd", "Wd"][k - 31];
-  return isFlowerKind(k) ? `F${k - 33}` : `S${k - 37}`;
 }
 
 /** Counts of a list of tile ids by kind (34 playing kinds). */

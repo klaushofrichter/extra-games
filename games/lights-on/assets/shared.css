@@ -1,0 +1,34 @@
+/* What the board and the phone share: painted tiles, the cable, cards, townspeople. */
+.lo-pic { position: absolute; inset: 0; background: url("tiles.webp") 0 0 / 400% 800%; }
+.lo-pic.lit { opacity: 0; transition: opacity .7s ease-out; transition-delay: var(--d, 0ms); }
+.live > .lo-pic.lit, .live > * > .lo-pic.lit { opacity: 1; }
+.lo-act { position: absolute; inset: 0; background: url("actions.webp") 0 0 / 400% 100%; }
+.lo-facepic { display: inline-block; background: url("people.webp") 0 0 / 400% 400%; border-radius: 50%; }
+.lo-role { display: inline-block; background: url("roles.webp") 0 0 / 200% 100%; border-radius: 50%; }
+
+.lo-under { fill: none; stroke: #0a1014; stroke-width: 13; stroke-opacity: .55; }
+.lo-wire { fill: none; stroke: #55616a; stroke-width: 6.5; }
+.lo-arm { stroke: #5a3a22; stroke-width: 4.5; stroke-linecap: round; }
+.lo-pole { fill: #c98c4c; stroke: #2a170a; stroke-width: 1.4; }
+.lo-joint { fill: #46525b; stroke: #0a1014; stroke-width: 3; }
+.lo-stub { fill: #20282e; stroke: #8a959d; stroke-width: 2; }
+.lo-frayed { fill: none; stroke: #c07a45; stroke-width: 2.2; stroke-linecap: round; }
+.lo-hot { opacity: 0; transition: opacity .35s ease-out; transition-delay: var(--d, 0ms); }
+.live > .lo-hot, .live > svg > .lo-hot { opacity: 1; }
+.lo-halo { fill: none; stroke: #ffb52e; stroke-width: 24; stroke-opacity: .26; }
+.lo-glow { fill: none; stroke: #ffc53d; stroke-width: 9; }
+.lo-core { fill: none; stroke: #fff6cf; stroke-width: 3.6; }
+.lo-hotjoint { fill: #ffe08a; stroke: #ffb52e; stroke-width: 3; }
+
+.lo-socket { fill: #d8d2c0; stroke: #2a2118; stroke-width: 3; }
+.live > .lo-terminal > .lo-hot, .live > g > .lo-terminal > .lo-hot { opacity: 1; }
+
+/* A card, 120 px at --s 1. */
+.lo-card { position: relative; width: calc(120px * var(--s, 1)); height: calc(120px * var(--s, 1)); border-radius: calc(11px * var(--s, 1)); overflow: hidden; background: #14262e;
+  box-shadow: 0 0 0 calc(2.5px * var(--s, 1)) #c9a25a, 0 4px 14px rgba(0, 0, 0, .55); }
+.lo-card > svg, .lo-spin { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lo-card::after { content: ""; position: absolute; inset: calc(3px * var(--s, 1)); border: 1px solid rgba(236, 206, 140, .4); border-radius: calc(8px * var(--s, 1)); pointer-events: none; }
+.lo-card.line .lo-pic.lit { opacity: 1; }
+.lo-card.line .lo-wire { stroke: #ffcf62; }
+.lo-card.back { display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #1f5560, #0c2028); color: #d9b05f; }
+.lo-card.back svg { position: static; width: 46%; height: 46%; }

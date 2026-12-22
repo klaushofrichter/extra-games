@@ -20,7 +20,7 @@ export function mount(root, ctx) {
   const plaque = ctx.assetUrl ? `url("${ctx.assetUrl("plaque.webp")}")` : "";
   if (plaque) box.style.setProperty("--mj-plaque", plaque);
   if (ctx.assetUrl) loadSounds(ctx.assetUrl);
-  let mode = null, inner = null, view = null, events = [], info = null;
+  let mode = null, inner = null, view = null;
   const looks = watchLooks(ctx, ({ design, background, choice, highlightFree }) => {
     setTileDesign(design);
     box.dataset.design = design;
@@ -35,8 +35,6 @@ export function mount(root, ctx) {
     update(v, ev, i) {
       if (!v) return;
       view = v;
-      info = i;
-      events = ev;
       looks.info(i);
       looks.drawn(v.background);
       if (v.mode !== mode) {
@@ -45,7 +43,7 @@ export function mount(root, ctx) {
         box.dataset.mode = mode;
         inner = mode === "solo" ? soloBoard(box, ctx, looks) : hkBoard(box, ctx);
       }
-      inner.update(v, events, i);
+      inner.update(v, ev, i);
     },
     whenIdle: () => inner?.whenIdle() ?? Promise.resolve(),
     gesture: (seat, data) => inner?.gesture?.(seat, data),

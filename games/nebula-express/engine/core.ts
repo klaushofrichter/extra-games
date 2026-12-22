@@ -326,11 +326,13 @@ export interface TripResult {
   stars: number[];
 }
 
+/** The comet closes this lane this round, for everybody without a shield. */
+export const cometCloses = (ev: Ev, modules: string[], id: number) => ev.kind === "comet" && ev.lane === id && !modules.includes("shield");
 /** Is this lane flyable for this company this round, and how: own, foreign (toll), wormhole, warp (unclaimed). */
 export function laneUse(c: FlyCtx, id: number): "own" | "foreign" | "worm" | "warp" | "closed" {
   const g = c.g;
   if (id === wormId(g)) return c.ev.kind === "wormhole" ? "worm" : "closed";
-  if (c.ev.kind === "comet" && c.ev.lane === id && !c.modules.includes("shield")) return "closed";
+  if (cometCloses(c.ev, c.modules, id)) return "closed";
   const o = c.owner[id];
   if (o === c.seat) return "own";
   if (o >= 0) return "foreign";

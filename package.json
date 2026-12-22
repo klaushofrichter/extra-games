@@ -20,13 +20,14 @@
     "sim:nebula-characters": "node scripts/nebula-characters.ts",
     "nebula:maps": "node scripts/nebula-maps.ts",
     "nebula:art": "node scripts/nebula-art.ts",
+    "sim:lights-on": "node scripts/lights-on-game-sim.ts",
     "sim:mahjong": "node scripts/mahjong-sim.ts",
     "mahjong:art": "node scripts/mahjong-art.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "rolldown": "1.5.0",
-    "typescript": "^7.0.2",
+    "rolldown": "1.5.1",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }
 }

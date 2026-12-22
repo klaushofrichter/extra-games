@@ -2,7 +2,7 @@
 // Spaceport, the events, their own passengers): never another hand, never another company's order before the reveal.
 // One evaluator for everyone: every legal order is valued as the Smiles it is worth, by features weighted per
 // character (ai/characters.ts); the levels differ in what they compute. Randomness only from the AI's own stream.
-import { bestRoutes, graphOf, judgeTrip, MODULE_IDS, MAX_MODULES, RULES, servedBy, SPECIES, wormId, type Card, type FlyCtx, type Graph } from "../engine/core.ts";
+import { bestRoutes, cometCloses, graphOf, judgeTrip, MODULE_IDS, MAX_MODULES, RULES, servedBy, SPECIES, wormId, type Card, type FlyCtx, type Graph } from "../engine/core.ts";
 import { buildMaxOf, capacityOf, handLimitOf, laneCostOf, moduleCostOf, recruitTakeOf, type Order, type PlayerView, type SeatView } from "../engine/game.ts";
 import { base, CHARACTERS, LEVELS, type Level, type Weights } from "./characters.ts";
 
@@ -15,8 +15,8 @@ export interface AiOptions {
 }
 export type { SeatView };
 
-type HandCard = PlayerView["hand"][number];
 
+interface Reach { conn: { cost: number[]; lanes: number[] }; gaps: Map<number, { gap: number; free: number }> }
 interface Ctx {
   v: PlayerView;
   g: Graph;
@@ -31,7 +31,9 @@ interface Ctx {
   players: number;
   served: boolean[];
   /** Within one decision: what an ownership (by its array) brings, so it is worked out once (see reachOf). */
-  memo: WeakMap<number[], { conn: { cost: number[]; lanes: number[] }; gaps: Map<Card, { gap: number; free: number }> }>;
+  memo: WeakMap<number[], Reach>;
+  /** The same by the ownership itself, for the whole decision: most orders looked at ahead leave the lanes as they are. */
+  shared: Map<string, Reach>;
 }
 
 const me = (v: PlayerView, seat: number) => v.companies.find((c) => c.seat === seat)!;
@@ -91,17 +93,23 @@ function gapOf(x: Ctx, owner: number[], conn: { cost: number[]; lanes: number[] 
   return { gap: best[card.to] + conn.cost[end], free: free[card.to] + conn.lanes[end] };
 }
 
-/** The network's reach with this ownership (connection), worked out once per ownership array in a decision. */
+/** The network's reach with this ownership (connection), worked out once per ownership in a decision. */
 function reachOf(x: Ctx, owner: number[]) {
   let m = x.memo.get(owner);
-  if (!m) x.memo.set(owner, (m = { conn: connection(x, owner, servedBy(x.g, owner, x.seat, me(x.v, x.seat).home)), gaps: new Map() }));
+  if (!m) {
+    const key = String.fromCharCode(...owner.map((o) => o + 1));
+    m = x.shared.get(key);
+    if (!m) x.shared.set(key, (m = { conn: connection(x, owner, servedBy(x.g, owner, x.seat, me(x.v, x.seat).home)), gaps: new Map() }));
+    x.memo.set(owner, m);
+  }
   return m;
 }
 /** gapOf for a passenger with this ownership, worked out once per passenger and ownership in a decision. */
 function gapFor(x: Ctx, owner: number[], card: Card) {
   const m = reachOf(x, owner);
-  let r = m.gaps.get(card);
-  if (!r) m.gaps.set(card, (r = gapOf(x, owner, m.conn, card)));
+  const trip = card.from * x.g.n + card.to;
+  let r = m.gaps.get(trip);
+  if (!r) m.gaps.set(trip, (r = gapOf(x, owner, m.conn, card)));
   return r;
 }
 
@@ -286,7 +294,7 @@ function buildCands(x: Ctx, hand: Card[]): Cand[] {
     for (const [id] of [...g.adj[a], ...g.adj[b]]) {
       if (id === first || v.owner[id] >= 0 || lanes.some((l) => l.id === id)) continue;
       const cost = laneCostOf(v, x, id);
-      if (v.event.kind === "comet" && v.event.lane === id && !x.modules.includes("shield")) continue;
+      if (cometCloses(v.event, x.modules, id)) continue;
       const ids = [first, id];
       const owner = [...v.owner];
       owner[first] = owner[id] = x.seat;
@@ -416,11 +424,11 @@ export function decide(view: SeatView, seat: number, random: () => number, optio
 export const openingOf = (rounds: number) => Math.max(2, Math.ceil(rounds / 8));
 
 /** Every order this company may give now, each valued against doing nothing (Smiles). */
-function candidates(v: PlayerView, seat: number, w: Weights, lv: Level): Cand[] {
+function candidates(v: PlayerView, seat: number, w: Weights, lv: Level, shared: Ctx["shared"]): Cand[] {
   const g = graphOf(v.map);
   const c = me(v, seat);
   const left = v.rounds - v.round;
-  const x: Ctx = { v, g, seat, w, lv, left, credits: c.credits, modules: c.modules, lambda: lambdaOf(left, w), players: v.companies.length, served: servedBy(g, v.owner, seat, c.home), memo: new WeakMap() };
+  const x: Ctx = { v, g, seat, w, lv, left, credits: c.credits, modules: c.modules, lambda: lambdaOf(left, w), players: v.companies.length, served: servedBy(g, v.owner, seat, c.home), memo: new WeakMap(), shared };
   const hand: Card[] = v.hand;
   const cands = [...flyCands(x, hand), ...buildCands(x, hand), ...recruitCands(x, hand), ...refitCands(x)];
   // Value of each order against doing nothing useful: Fly realises Smiles; the rest change the potential.
@@ -478,8 +486,7 @@ export function imagine(v: PlayerView, seat: number, order: Order): PlayerView |
   const served = servedBy(g, n.owner, seat, c.home);
   const fc2: FlyCtx = { g, owner: n.owner, seat, served, ev: n.event, modules: c.modules, toll: v.toll };
   n.hand = n.hand.map((h) => ({ ...h, routes: bestRoutes(fc2, h) }));
-  const comet = n.event.kind === "comet" && !c.modules.includes("shield") ? n.event.lane : -1;
-  n.buildable = g.lanes.flatMap(([a, b], id) => (n.owner[id] < 0 && (served[a] || served[b]) && id !== comet ? [{ id, cost: laneCostOf(n, c, id) }] : []));
+  n.buildable = g.lanes.flatMap(([a, b], id) => (n.owner[id] < 0 && (served[a] || served[b]) && !cometCloses(n.event, c.modules, id) ? [{ id, cost: laneCostOf(n, c, id) }] : []));
   n.capacity = capacityOf(n, c);
   n.handLimit = handLimitOf(c);
   n.recruitTake = recruitTakeOf(n, c);
@@ -489,7 +496,8 @@ export function imagine(v: PlayerView, seat: number, order: Order): PlayerView |
 }
 
 export function choose(v: PlayerView, seat: number, w: Weights, lv: Level, random: () => number): Order {
-  const cands = candidates(v, seat, w, lv);
+  const shared: Ctx["shared"] = new Map();
+  const cands = candidates(v, seat, w, lv, shared);
   if (!cands.length) return { kind: "pass" };
   if (lv.noise) for (const k of cands) k.value *= 1 + (random() * 2 - 1) * lv.noise;
   cands.sort((a, b) => b.value - a.value);
@@ -501,7 +509,7 @@ export function choose(v: PlayerView, seat: number, w: Weights, lv: Level, rando
     const plain = { ...lv, ahead: 0, clash: false };
     /** The best this company can make of the rounds after a view, `depth` rounds deep (its own orders only). */
     const best = (view: PlayerView, depth: number): number => {
-      const follow = candidates(view, seat, w, plain);
+      const follow = candidates(view, seat, w, plain, shared);
       if (!follow.length) return 0;
       if (depth <= 1) return follow.reduce((m, f) => Math.max(m, f.value), 0);
       follow.sort((a, b) => b.value - a.value);
