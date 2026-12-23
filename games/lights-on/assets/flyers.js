@@ -1,5 +1,5 @@
 // What crosses Lights On's dark sky once in a while besides the shooting stars (E-214, E-219): a comet, a flying saucer, a
-// string of satellites and Sputnik. Their numbers are here in one place; the sounds (assets/sounds.js) last as long as they
+// string of satellites, Sputnik and, in December, Santa Claus (E-226). Their numbers are here in one place; the sounds (assets/sounds.js) last as long as they
 // do. Lit squares lie over all of them, so each takes a way that is mostly dark.
 
 /** The flying saucer: its size (px of the 1920 board), its time, which share of that it grows and shrinks, how it sways and tilts. */
@@ -11,15 +11,24 @@ export const PEARLS = { count: 13, gap: 46, ms: 4500 };
 /** Sputnik: its size (its ball at 170 of the picture's 190), its time, and its signal: so long a beep, and so long a pause. */
 export const SPUTNIK = { w: 80, h: 46, ms: 10800, beep: 0.3, pause: 0.3 };
 
+/** Santa Claus: his team's size, its time (as long as the tune), and how its way rises and falls. */
+export const SANTA = { w: 290, h: 95, ms: 11500, waves: 2.5, sway: 13 };
+
 /** How often each comes instead of a shooting star, the rarest last. */
 export const CHANCES = [["comet", 1 / 15], ["pearls", 1 / 50], ["sputnik", 1 / 70], ["ufo", 1 / 120]];
+/** Santa Claus flies in December only: seldom, but on the 24th a third as often as the shooting stars. `now`: the board's own day. */
+export function santaChance(now = new Date()) {
+  if (now.getMonth() !== 11) return 0;
+  return now.getDate() === 24 ? (1 - CHANCES.reduce((a, [, p]) => a + p, 0)) / 4 : 1 / 90;
+}
 /** What the next one is, from a number between 0 and 1. */
-export function nextFlyer(random) {
-  for (const [kind, p] of CHANCES) if ((random -= p) < 0) return kind;
+export function nextFlyer(random, now = new Date()) {
+  for (const [kind, p] of [...CHANCES, ["santa", santaChance(now)]]) if ((random -= p) < 0) return kind;
   return "meteor";
 }
-/** The order in which they come when called. */
-export const CALLED = ["ufo", "comet", "pearls", "sputnik"];
+/** The order in which they come when called; Santa Claus only in his month. */
+export const CALLED = ["ufo", "comet", "pearls", "sputnik", "santa"];
+export const calledOn = (now = new Date()) => CALLED.filter((kind) => kind !== "santa" || santaChance(now) > 0);
 
 const between = (a, b) => a + Math.random() * (b - a);
 
@@ -145,6 +154,16 @@ const FLYERS = {
       const { w, h } = SPUTNIK, head = (w * 170) / 190, el = into.appendChild(element("lo-sputnik", w, h));
       el.style.transformOrigin = `${head}px 50%`;
       return run(el, along(path, 1, head, h / 2), SPUTNIK.ms);
+    },
+  },
+  /** From the reader's left to their right, upright, up and down a little like a gallop. */
+  santa: {
+    way: ({ at, halfW, halfH }) => {
+      const y = between(-0.8, 0.8) * (halfH - SANTA.h / 2 - SANTA.sway), far = halfW + SANTA.w / 2 + 10;
+      return (t) => at(-far + 2 * far * t, y - SANTA.sway * Math.sin(2 * Math.PI * SANTA.waves * t));
+    },
+    fly(into, path) {
+      return run(into.appendChild(element("lo-santa", SANTA.w, SANTA.h)), along(path, 72, SANTA.w / 2, SANTA.h / 2), SANTA.ms);
     },
   },
 };
