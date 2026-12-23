@@ -94,7 +94,7 @@ export function mount(root, ctx) {
   let anims = 0; // animations running (whenIdle waits for them)
   const hidden = new Set(); // seats whose front is travelling: drawn by the animation, not the fronts layer
   const queue = []; // moves waiting to be shown, one after another
-  // Everything the board does later goes through these two, so that destroy() can cancel it (E-241): the platform empties
+  // Everything the board does later goes through these two, so that destroy() can cancel it (E-242): the platform empties
   // the root right after, and a step that ran then would look for elements that are gone.
   const timers = new Set(), frames = new Set();
   function later(fn, ms) {
@@ -858,7 +858,7 @@ export function mount(root, ctx) {
     destroy() {
       gone = true;
       queue.length = 0;
-      // Nothing pending runs on in the emptied root (E-241): the instruments' glide did, and threw.
+      // Nothing pending runs on in the emptied root (E-242): the instruments' glide did, and threw.
       for (const id of timers) clearTimeout(id);
       for (const id of frames) cancelAnimationFrame(id);
       timers.clear();
