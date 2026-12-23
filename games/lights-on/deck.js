@@ -5,7 +5,7 @@
 // the board. So nobody needs to reach the board. Before one's turn a choice is the phone's own business.
 import { esc, playerColor, remainingMs, ROT, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
-import { cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, facePos, FACES, H, ICON, isLine, layers, leanOf, maskOf, pastText, pictureOf, PLANT, placeName, power, rolePos, terminalsSVG, turnsOf, W, verbOf } from "/games/lights-on/assets/shared.js";
+import { cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, facePos, FACES, fedSides, H, ICON, isLine, layers, leanOf, maskOf, pastText, pictureOf, PLANT, placeName, power, rolePos, terminalsSVG, turnsOf, W, verbOf } from "/games/lights-on/assets/shared.js";
 import { KEY, recall } from "/games/lights-on/assets/portraits.js";
 
 export function mount(root, ctx) {
@@ -155,14 +155,14 @@ export function mount(root, ctx) {
     // Seen from the board's short side the map stands upright; on a phone too short for that it lies as on the board.
     if (t % 2 && size(H, W) < 22 && size(W, H) > size(H, W)) t = 0;
     const side = t % 2 === 1, cols = side ? H : W, rows = side ? W : H, s = Math.max(12, size(cols, rows));
-    const h = held(), c = chosen(), on = h ?? pick, pw = power(maskOf(v.grid)), off = !!c && isLine(c.kind) && v.blown;
+    const h = held(), c = chosen(), on = h ?? pick, mask = maskOf(v.grid), pw = power(mask), off = !!c && isLine(c.kind) && v.blown;
     const now = off ? [] : c ? (c.fits ? c.fits[on.rot] : c.cells) : [], some = c?.fits && !off ? new Set(c.fits.flat()) : new Set();
     const up = `transform:rotate(${-t * 90}deg)`;
     let html = "";
     for (let i = 0; i < CELLS; i++) {
       const g = v.grid[i], d = district(i), live = i === PLANT || (!!pw.live[i] && i !== v.faulty), end = d || i === PLANT;
       const cls = ["lod-cell", g ? "line" : d ? "district" : i === PLANT ? "plant" : "empty", live ? "live" : "", now.includes(i) ? "now" : some.has(i) ? "some" : "", v.faulty === i ? "faulty" : ""].join(" ");
-      html += `<i class="${cls}" data-cell="${i}" style="left:${(i % W) * 120}px;top:${Math.floor(i / W) * 120}px">${g ? `<span style="transform:rotate(${g.rot * 90}deg)">${layers(pictureOf(g.kind, g.id))}</span><svg viewBox="-60 -60 120 120">${cableSVG(g.kind, g.rot)}</svg>` : (end ? `<span style="${up}">${cellLayers(i)}</span>` : "")}${end ? `<svg viewBox="-60 -60 120 120">${terminalsSVG(i)}</svg>` : ""}${d ? `<em style="${up}">${d.name}${v.faulty === i ? " ✕" : ""}</em>` : ""}</i>`;
+      html += `<i class="${cls}" data-cell="${i}" style="left:${(i % W) * 120}px;top:${Math.floor(i / W) * 120}px">${g ? `<span style="transform:rotate(${g.rot * 90}deg)">${layers(pictureOf(g.kind, g.id))}</span><svg viewBox="-60 -60 120 120">${cableSVG(g.kind, g.rot)}</svg>` : (end ? `<span style="${up}">${cellLayers(i)}</span>` : "")}${end ? `<svg viewBox="-60 -60 120 120">${terminalsSVG(i, i === PLANT ? 15 : live ? fedSides(mask, pw.live, i) : 0)}</svg>` : ""}${d ? `<em style="${up}">${d.name}${v.faulty === i ? " ✕" : ""}</em>` : ""}</i>`;
     }
     const map = $(".lod-map");
     map.dataset.turn = String(t);

@@ -90,12 +90,13 @@ export function cableSVG(kind, rot = 0) {
 /**
  * The terminals of the plant and the districts: where a cable meets them, on every side that has a square beside it. One
  * short stub from the middle of the side inwards with a porcelain socket, so that it joins the cable drawn next to it.
+ * `on`: the sides that have power.
  */
-export function terminalsSVG(cell) {
+export function terminalsSVG(cell, on = 0) {
   return NEXT[cell]
     .map(([, side]) => {
       const [, x, y] = ARMS.find(([b]) => b === side), d = `M${x} ${y}L${x * 0.72} ${y * 0.72}`;
-      return `<g class="lo-terminal" data-side="${side}"><path class="lo-under" d="${d}"/><path class="lo-wire" d="${d}"/><circle cx="${x * 0.72}" cy="${y * 0.72}" r="8.5" class="lo-socket"/>
+      return `<g class="lo-terminal${on & side ? " on" : ""}" data-side="${side}"><path class="lo-under" d="${d}"/><path class="lo-wire" d="${d}"/><circle cx="${x * 0.72}" cy="${y * 0.72}" r="8.5" class="lo-socket"/>
         <g class="lo-hot"><path class="lo-halo" d="${d}"/><path class="lo-glow" d="${d}"/><path class="lo-core" d="${d}"/><circle cx="${x * 0.72}" cy="${y * 0.72}" r="5.5" class="lo-hotjoint"/></g></g>`;
     })
     .join("");

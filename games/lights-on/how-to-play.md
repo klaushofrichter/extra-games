@@ -50,6 +50,7 @@ Tap a player's box on the board to choose who begins, or leave it to chance, and
 - The line must connect to a line that has power, or to the plant.
 - Every side that touches another line or the plant must match: cable to cable, no cable to no cable.
 - A cable may point off the board or at an empty square. Beside a district anything is allowed; a cable that points at the district lights it.
+- A district passes no power on. Only the connector where a cable brings power lights up; the others stay dark until a cable brings power there too, and no line can start from them.
 - A **dead end** has only one cable. It is a line like any other, and a nasty one.
 
 ### Play an action card
@@ -60,6 +61,8 @@ Tap a player's box on the board to choose who begins, or leave it to chance, and
 - **Telescope:** choose a corner district. Only you see whether it is the faulty one. Everybody sees where you look. Say what you like about it.
 
 ### Throw a card away
+
+Tap the card on your phone, then **Throw away** and **Throw it away**. Or fling it onto the board and drop it on the bin. This works for every card.
 
 Face down. Nobody learns which card it was, unless you had already put it on the board.
 

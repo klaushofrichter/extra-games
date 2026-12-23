@@ -6,7 +6,7 @@
 // The board may face any edge: the map stays, pictures and words turn. Reduced motion: everything only fades.
 import { esc, localFrame, playerColor, remainingMs, ROT, seatPlates, svg, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
-import { askOf, binStack, cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, DISTRICTS, drawSteps, facePos, H, ICON, isLine, layers, leanOf, maskOf, NEXT, NEXT_MS, pastText, pictureOf, PLANT, placeName, power, rolePos, routePath, starsText, terminalsSVG, W, WATCH_MS, verbOf } from "/games/lights-on/assets/shared.js";
+import { askOf, binStack, cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, DISTRICTS, drawSteps, facePos, fedSides, H, ICON, isLine, layers, leanOf, maskOf, NEXT, NEXT_MS, pastText, pictureOf, PLANT, placeName, power, rolePos, routePath, starsText, terminalsSVG, W, WATCH_MS, verbOf } from "/games/lights-on/assets/shared.js";
 import { placeOfZone } from "/games/lights-on/assets/astro.js";
 import { nightSky } from "/games/lights-on/assets/skyview.js";
 import { KEY, remember } from "/games/lights-on/assets/portraits.js";
@@ -72,7 +72,7 @@ export function mount(root, ctx) {
   const ends = new Map();
   for (const c of [PLANT, ...DISTRICTS.map((d) => d.cell)]) {
     const g = svg("g", { transform: `translate(${(c % W) * S + S / 2} ${Math.floor(c / W) * S + S / 2})`, class: `lo-ends${c === PLANT ? " live" : ""}`, "data-cell": c }, wires);
-    g.innerHTML = terminalsSVG(c);
+    g.innerHTML = terminalsSVG(c, c === PLANT ? 15 : 0);
     ends.set(c, g);
   }
   const shown = new Map(); // square -> the line drawn there
@@ -96,14 +96,14 @@ export function mount(root, ctx) {
       el.querySelector(".lo-face").innerHTML = layers(pictureOf(g.kind, g.id));
       el.querySelector(".lo-face").style.transform = `rotate(${g.rot * 90}deg)`;
       el.dataset.kind = g.kind;
-      const wire = svg("g", { transform: `translate(${(c % W) * S + S / 2} ${Math.floor(c / W) * S + S / 2})`, class: "lo-cable", "data-cell": c }, wires);
+      const wire = svg("g", { transform: `translate(${(c % W) * S + S / 2} ${Math.floor(c / W) * S + S / 2})`, class: `lo-cable${el.classList.contains("live") ? " live" : ""}`, "data-cell": c }, wires); // (one line in another's place, when the board missed a step: the square stays lit)
       wire.innerHTML = cableSVG(g.kind, g.rot);
       shown.set(c, { key, wire });
     }
   }
   /** Light and darken squares; `delay(cell)` in ms makes it run along the lines. Returns the longest delay. */
   function setPower(v, delay = () => 0) {
-    const pw = power(maskOf(v.grid));
+    const mask = maskOf(v.grid), pw = power(mask);
     let longest = 0;
     for (let c = 0; c < CELLS; c++) {
       if (c === PLANT) continue;
@@ -112,6 +112,11 @@ export function mount(root, ctx) {
         el.classList.toggle("faulty", v.faulty === c);
         el.classList.toggle("reached", !!pw.live[c]);
         el.tag.classList.toggle("faulty", v.faulty === c);
+        const fed = on ? fedSides(mask, pw.live, c) : 0;
+        for (const t of ends.get(c).children) {
+          t.style.setProperty("--d", `${reduced() ? 0 : Math.max(0, delay(c))}ms`);
+          t.classList.toggle("on", !!(fed & Number(t.dataset.side)));
+        }
       }
       if (el.classList.contains("live") === on) continue;
       const ms = reduced() ? 0 : Math.max(0, delay(c));

@@ -15,6 +15,7 @@ export function turnsOf(kind: LineKind): number[];
 export const NEXT: [cell: number, mine: number, its: number][][];
 export function maskOf(lines: (Line | null)[]): number[];
 export function power(mask: number[]): Power;
+export function fedSides(mask: number[], live: Uint8Array, cell: number): number;
 export function misfit(mask: number[], live: Uint8Array, cell: number, sides: number): string | null;
 export function fits(mask: number[], live: Uint8Array, kind: LineKind): number[][];
 export function leanOf(card: number): number;

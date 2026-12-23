@@ -406,7 +406,10 @@ def with_phones(browser, board):
     clear_seats()
 
 
-THINGS = "(kinds) => document.querySelector('.lo-heaven').skyThings.filter((t) => kinds.includes(t.kind)).map((t) => ({ name: t.name, x: t.x, y: t.y }))"
+# Only what a tap at its place gets (`tap` in assets/skyview.js): close to a brighter star that one is meant, and which stars stand close
+# together on the map depends on the hour.
+THINGS = """(kinds) => { const all = document.querySelector('.lo-heaven').skyThings, far = (t, x, y) => Math.hypot(t.x - x, t.y - y) - t.size * 1.5;
+  return all.filter((t) => kinds.includes(t.kind) && all.every((o) => o === t || far(o, t.x + 3, t.y - 2) > far(t, t.x + 3, t.y - 2) + 1)).map((t) => ({ name: t.name, x: t.x, y: t.y })); }"""
 # The chosen thing's name against the circle round it, and every other name and letter: the gaps in pixels (negative: they overlap).
 CLEAR = """() => {
   const box = (e) => e.getBoundingClientRect(), gap = (p, q) => Math.max(p.left - q.right, q.left - p.right, p.top - q.bottom, q.top - p.bottom);
