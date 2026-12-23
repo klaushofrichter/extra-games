@@ -26,7 +26,7 @@ function play(n: number, settings: Record<string, unknown>, seed: number, look?:
 }
 
 describe("Orbit Burn at the table", () => {
-  it.each([[2, { laps: "2" }], [3, { direction: "counterclockwise", races: "3", laps: "2" }], [5, { modifiers: false }], [6, { direction: "random", laps: "4", blockedSwap: true }], [8, { races: "3", thrusters: false }], [8, { direction: "counterclockwise", laps: "2" }]] as const)("%i players, %o: a whole game that replays exactly", (n, settings) => {
+  it.each([[2, { laps: "2" }], [3, { direction: "counterclockwise", races: "3", laps: "2" }], [5, { modifiers: "off" }], [6, { direction: "random", laps: "4", blockedSwap: true }], [8, { races: "3", thrusters: false }], [8, { direction: "counterclockwise", laps: "2", modifiers: "pick" }]] as const)("%i players, %o: a whole game that replays exactly", (n, settings) => {
     const rt = play(n, settings, n * 7);
     expect(rt.over).toBeTruthy();
     expect(replaysExactly(game, rt)).toBe(true);
@@ -46,7 +46,7 @@ describe("Orbit Burn at the table", () => {
     });
   });
   it("refuses what the rules forbid, with a reason, and lets a card be taken back", () => {
-    const { rt, go } = orbit(2, { modifiers: false }), send = (seat: number, name: string, payload?: unknown) => rt.submit(seat, { name, payload } as any, "human") as any;
+    const { rt, go } = orbit(2, { modifiers: "off" }), send = (seat: number, name: string, payload?: unknown) => rt.submit(seat, { name, payload } as any, "human") as any;
     expect(send(0, "pick", { card: 1 })).toMatchObject({ ok: false, reason: "The race is not on" });
     go();
     const v = rt.view(0) as any, other = [1, 2, 3, 4, 5, 6].find((c) => !v.hand.includes(c));
@@ -76,11 +76,33 @@ describe("Orbit Burn at the table", () => {
     expect(past.length).toBeGreaterThan(24);
     expect(past.every((p: any, i: number) => i === 0 || p.round === past[i - 1].round || p.round === past[i - 1].round + 1)).toBe(true);
   });
+  it("lets a player give a dealt modifier back once, or pick one, before the race", () => {
+    const send = (rt: any, seat: number, payload: unknown) => rt.submit(seat, { name: "fit", payload }, "human");
+    const { rt, go } = orbit(8);
+    go();
+    const mods = () => (rt.state as any).race.ships.map((x: any) => x.mod), was = mods();
+    expect(rt.view(2) as any).toMatchObject({ fitting: true, myTurn: true, mod: was[2] });
+    expect(send(rt, 2, { back: true })).toMatchObject({ ok: true });
+    expect(mods()[2]).not.toBe(was[2]);
+    expect(new Set(mods()).size).toBe(8);
+    expect(send(rt, 2, { back: true })).toMatchObject({ ok: false });
+    expect((rt.state as any).phase).toBe("fit");
+    for (const seat of [0, 1, 3, 4, 5, 6, 7]) send(rt, seat, { back: false });
+    expect([(rt.state as any).phase, mods()[0]]).toEqual(["pick", was[0]]);
+    const own = orbit(2, { modifiers: "pick" });
+    own.go();
+    expect((own.rt.view(0) as any).mod).toBeNull();
+    expect(send(own.rt, 0, { mod: "reserve" })).toMatchObject({ ok: false });
+    expect([send(own.rt, 0, { mod: "shield" }).ok, send(own.rt, 1, { mod: "shield" }).ok]).toEqual([true, true]);
+    expect((own.rt.state as any).race.ships.map((x: any) => x.mod)).toEqual(["shield", "shield"]);
+    expect(JSON.stringify(own.rt.boardView())).not.toContain("shield");
+  });
   it("moves a ship from the board as its card was chosen, also with a modifier", () => {
     let done = 0;
     for (let seed = 1; seed < 60 && !done; seed++) {
       const { rt, go } = orbit(2, {}, seed), st = () => rt.state as any;
       go();
+      for (const seat of [0, 1]) rt.submit(seat, { name: "fit", payload: { back: false } } as any, "human");
       const me = st().race.ships.findIndex((x: any) => x.mod === "afterburner");
       if (me < 0) continue;
       const pick = (i: number, mod?: string) => rt.submit(i, { name: "pick", payload: { card: (rt.view(i) as any).playable[0], ...(mod ? { mod } : {}) } } as any, "human");

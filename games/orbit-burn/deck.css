@@ -14,9 +14,12 @@
 .obd-card { height: 100%; aspect-ratio: .69; touch-action: none; } .obd-card.off { opacity: .35; } .obd-card.sel .ob-card { border-color: #ffc45c; box-shadow: 0 0 0 3px #ffc45c; }
 .obd-act { position: absolute; left: 8px; right: 62px; bottom: 8px; display: flex; pointer-events: none; } .obd-act button { flex: 1; pointer-events: auto; box-shadow: 0 3px 10px #000; } .obd-act .fly { border-color: #ffc45c; background: #6b4a16; color: #ffe6b8; }
 .obd .obd-ship { flex: none; width: 52px; min-height: 46px; padding: 0; } .obd-ship img { width: 42px; height: 42px; display: block; margin: auto; }
-.obd-hangar { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #0a0e11; overflow-y: auto; } .obd-hangar[hidden] { display: none; }
-.obd-hangar h2 { margin: 0; font: 700 21px system-ui, sans-serif; color: #ffd48a; } .obd-hangar div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .obd-hangar div button { padding: 4px; aspect-ratio: 1.25; } .obd-hangar div button.on { border-color: #ffc45c; background: #3a2c14; }
-.obd-hangar img { width: 100%; height: 100%; object-fit: contain; display: block; } .obd-hangar .fly { border-color: #ffc45c; background: #6b4a16; color: #ffe6b8; min-height: 52px; }
+.obd-hangar, .obd-fit { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #0a0e11; overflow-y: auto; } .obd-hangar[hidden], .obd-fit[hidden] { display: none; }
+.obd-hangar h2, .obd-fit h2 { margin: 0; font: 700 21px system-ui, sans-serif; color: #ffd48a; } .obd-hangar div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .obd-hangar div button { padding: 4px; aspect-ratio: 1.25; } .obd-hangar div button.on { border-color: #ffc45c; background: #3a2c14; }
+.obd-hangar img { width: 100%; height: 100%; object-fit: contain; display: block; } .obd-fit { z-index: 4; }
+.obd-fit p { margin: 0; font-size: 16px; line-height: 1.35; min-height: 44px; } .obd-fit p b { color: #6fd0da; } .obd-nine { flex: 0 1 auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; } .obd-nine button { padding: 0; min-height: 0; aspect-ratio: .69; border: 0; background: none; } .obd-nine button.on { outline: 3px solid #ffc45c; border-radius: 7%; } .obd-nine .ob-card span { font-size: min(11cqh, 14cqw); }
+.obd-one { height: min(270px, 42dvh); aspect-ratio: .69; margin: 0 auto; }
+.obd-hangar .fly, .obd-fit .fly { border-color: #ffc45c; background: #6b4a16; color: #ffe6b8; min-height: 52px; }
 .obd { border-radius: 10px; }
 @media (max-width: 375px) { .obd-me { gap: 5px; font-size: 13px; } .obd-me .ob-fuel i { width: 6px; } }
 /* Choosing a space: the map takes the room of the cards. */

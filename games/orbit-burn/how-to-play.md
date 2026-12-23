@@ -44,11 +44,16 @@ With **Blocked? Swap a card** on, a blocked ship gets a small consolation: befor
 
 ## Out of cards
 
-With **Auxiliary thrusters (without cards: 1 space a round)** on, your ship goes on by one space a round. Without them it is out of the race and gets no points.
+With **Out of cards? Fly on, 1 space a round** on, a ship without cards is not lost: its auxiliary thrusters push it on by one space a round. Without the setting it is out of the race and gets no points. This is rare: everybody has some cards to spare.
 
 ## Modifiers
 
-With **Modifier cards** on, everybody gets one, for one use in each race. Only you know yours until you use it.
+**Modifier cards** come in two ways, for one use in each race:
+
+- *Dealt by chance*: everybody gets another one. If you do not like yours, you may give it back once, before the race, and get another.
+- *Everybody picks one* of the nine. Two players may pick the same.
+
+Only you know yours until you use it.
 
 | Modifier | What it does |
 | --- | --- |

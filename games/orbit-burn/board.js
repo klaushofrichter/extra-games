@@ -4,7 +4,8 @@
 import { esc, playerColor, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { moveByHand } from "/games/orbit-burn/assets/drag.js";
-import { shape, trackSVG } from "/games/orbit-burn/assets/maps.js";
+import { SLABS } from "/games/orbit-burn/assets/tracks/slabs.js";
+import { shape, trackImage } from "/games/orbit-burn/assets/maps.js";
 import { backHTML, fuelHTML, modHTML, MODS, moveHTML } from "/games/orbit-burn/assets/parts.js";
 import { loadShips, shipImage, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
 
@@ -17,7 +18,7 @@ const nth = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 
 export function mount(root, ctx) {
   useStyles("/games/orbit-burn/assets/shared.css");
   useStyles("/games/orbit-burn/board.css");
-  root.innerHTML = `<div class="ob-root" data-orbit-burn><svg class="ob-map" viewBox="0 0 1920 1080"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs>
+  root.innerHTML = `<div class="ob-root" data-orbit-burn><div class="ob-sky"></div><svg class="ob-map" viewBox="0 0 1920 1080"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs>
     <g class="ob-field" transform="translate(${X0} ${Y0})"><g class="ob-ground"></g><g class="ob-targets"></g><g class="ob-ships"></g></g></svg><div class="ob-square now"></div><div class="ob-square past"><div class="ob-list"></div></div></div>`;
   const box = root.querySelector(".ob-root"), $ = (s) => box.querySelector(s);
   let view = null, info = null, map = "", gone = false, running = false, said = ["", ""], words = null, big = null, turnShown = "", said2 = "", ticking = null;
@@ -28,7 +29,7 @@ export function mount(root, ctx) {
 
   // ---------- plates ----------
   /** The boxes sit close to the edge, so that the map keeps its size. */
-  const plates = () => Object.fromEntries(Object.entries(info.seatPositions ?? {}).map(([seat, p]) => [seat, { ...p, x: p.edge === "east" ? 1920 - 52 : p.edge === "west" ? 52 : p.x, y: p.edge === "south" ? 1080 - 52 : p.edge === "north" ? 52 : p.y }]));
+  const plates = () => Object.fromEntries(Object.entries(info.seatPositions ?? {}).map(([seat, p]) => [seat, { ...p, x: p.edge === "east" ? 1920 - 53 : p.edge === "west" ? 53 : p.x, y: p.edge === "south" ? 1080 - 53 : p.edge === "north" ? 53 : p.y }]));
   const shipOf = (seat) => view.ships.findIndex((s) => s.seat === seat);
   function plateText(seat) {
     const i = shipOf(seat), s = view.ships[i];
@@ -43,8 +44,9 @@ export function mount(root, ctx) {
   function drawMap() {
     if (map === view.map) return;
     map = view.map;
+    $(".ob-sky").style.backgroundImage = `url("${ctx.assetUrl(`board/${map.replace("-ccw", "")}.webp`)}")`;
     const s = shape(map), sign = s.station.sign, a = ((sign.angle % 180) + 180) % 180;
-    $(".ob-ground").innerHTML = `${trackSVG(map)}<text class="ob-sign" transform="translate(${sign.x} ${sign.y}) rotate(${a > 90 ? a - 180 : a})">REFUEL</text>`;
+    $(".ob-ground").innerHTML = `${trackImage(ctx.assetUrl(`tracks/${map}.webp`))}<text class="ob-sign" transform="translate(${sign.x} ${sign.y}) rotate(${a > 90 ? a - 180 : a})">REFUEL</text>`;
   }
   const pose = (space) => { const p = shape(view.map).spaces[space]; return { x: p.x, y: p.y, a: p.angle }; };
   const css = (p) => `translate(${p.x}px, ${p.y}px) rotate(${p.a}deg)`;
@@ -80,6 +82,7 @@ export function mount(root, ctx) {
   function say() {
     const v = view, name = (i) => v.ships[i]?.name ?? "?";
     if (v.phase === "grid") return `Race ${v.raceNo}: the grid is drawn`;
+    if (v.phase === "fit") { const left = v.ships.filter((s) => !s.ready); return left.length === 1 ? `${left[0].name} looks at the modifier` : "Look at your modifier on your phone"; }
     if (v.phase === "result" || v.phase === "over") return `${name(v.ships.findIndex((s) => s.place === 1))} wins the race`;
     if (v.phase === "pick") { const left = v.ships.filter((s) => s.place === 0 && !s.picked); return left.length === 1 ? `${left[0].name} is choosing a card` : "Choose a card on your phone"; }
     return v.moving >= 0 ? (isAI(v.moving) ? `${name(v.moving)} chooses a space` : v.targets.length ? `${name(v.moving)}: drag your ship to a lit space` : `${name(v.moving)} decides on the phone`) : "The ships move";
@@ -100,7 +103,7 @@ export function mount(root, ctx) {
     // The reader's first square is the left or the upper one, whichever side they sit on.
     [[$(".ob-square.now"), now, first], [$(".ob-square.past"), past, -first]].forEach(([el, markup, side], k) => {
       const into = k ? $(".ob-list") : el;
-      el.style.transform = `translate(-50%, -50%) translateX(${side * 162}px) rotate(${rot}deg)`;
+      el.style.transform = `translate(-50%, -50%) translateX(${side * 172}px) rotate(${rot}deg)`;
       if (markup === said[k]) return;
       // Someone who scrolled back keeps their place when a move is added on top.
       const top = into.scrollTop, high = into.scrollHeight;
@@ -119,7 +122,7 @@ export function mount(root, ctx) {
     drawWindow(`${view.ships[i].name} plays`);
     if (!reduced()) {
       const rot = info.rotation ?? 0, r = (rot * Math.PI) / 180, a = ((p.rot ?? 0) * Math.PI) / 180, side = rot === 180 || rot === 90 ? 1 : -1;
-      const from = { x: p.x + 91 * Math.cos(a), y: p.y + 91 * Math.sin(a) }, to = { x: 960 + side * 162 + 90 * Math.cos(r) - 66 * Math.sin(r), y: 530 + 90 * Math.sin(r) + 66 * Math.cos(r) };
+      const from = { x: p.x + 96 * Math.cos(a), y: p.y + 96 * Math.sin(a) }, to = { x: 960 + side * 172 + 84 * Math.cos(r) - 58 * Math.sin(r), y: 530 + 84 * Math.sin(r) + 58 * Math.cos(r) };
       const turn = ((((rot - (p.rot ?? 0)) % 360) + 540) % 360) - 180, el = document.createElement("div");
       el.className = "ob-flying";
       el.innerHTML = moveHTML(card);
@@ -135,7 +138,7 @@ export function mount(root, ctx) {
   const isAI = (i) => info.players?.find((p) => p.seat === view.ships[i].seat)?.kind === "ai";
   function drawTargets() {
     const v = view, open = v.moving >= 0 && v.phase === "move", mine = open && (info.controlSeats ?? []).includes(v.ships[v.moving].seat);
-    const markup = open ? v.targets.map((t) => { const s = shape(v.map).spaces[t]; return s ? `<g class="ob-target ${mine ? "" : "still"}" data-to="${t}"><path d="${s.d}"/></g>` : ""; }).join("") : "";
+    const markup = open ? v.targets.map((t) => { const d = SLABS[v.map][t]; return d ? `<g class="ob-target ${mine ? "" : "still"}" data-to="${t}"><path d="${d}"/></g>` : ""; }).join("") : "";
     if (open) $(".ob-targets").style.setProperty("--c", colour(v.moving));
     if (markup !== said2) { said2 = markup; $(".ob-targets").innerHTML = markup; }
   }
@@ -159,9 +162,9 @@ export function mount(root, ctx) {
       for (const i of view.grid) { if (gone) return; const el = shipEl(i); el.style.opacity = "1"; if (!reduced()) await el.animate([{ opacity: 0, transform: `${css(el.pose)} scale(3)` }, { opacity: 1, transform: css(el.pose) }], { duration: 420, easing: "ease-in" }).finished.catch(() => {}); await wait(120); }
     } else if (e.name === "picked") {
       const s = next.ships[d.ship], p = plates()[s.seat];
-      // Onto the box's place for the movement card, 91 px to the right of its middle as its player sees it.
+      // Onto the box's place for the movement card, 96 px to the right of its middle as its player sees it.
       const a = ((p?.rot ?? 0) * Math.PI) / 180;
-      if (p) sling.fly(s.seat, { item: {}, to: { x: p.x + 91 * Math.cos(a), y: p.y + 91 * Math.sin(a), angle: p.rot, scale: 0.69 } }).catch(() => {});
+      if (p) sling.fly(s.seat, { item: {}, to: { x: p.x + 96 * Math.cos(a), y: p.y + 96 * Math.sin(a), angle: p.rot, scale: 0.69 } }).catch(() => {});
     } else if (e.name === "reveal") {
       faces = d.picks.map((p) => p && { card: p.card });
       view = { ...view, phase: "move", moving: -1, targets: [], ships: view.ships.map((s, i) => ({ ...s, card: d.picks[i]?.card ?? null, picked: false })) };
@@ -176,7 +179,7 @@ export function mount(root, ctx) {
       if (!decided && d.path.length) {
         // Nothing to decide: the space it goes to lights up for a moment.
         $(".ob-targets").style.setProperty("--c", colour(d.ship));
-        $(".ob-targets").innerHTML = `<g class="ob-target still"><path d="${shape(view.map).spaces[d.path.at(-1)].d}"/></g>`;
+        $(".ob-targets").innerHTML = `<g class="ob-target still"><path d="${SLABS[view.map][d.path.at(-1)]}"/></g>`;
         said2 = null;
         await wait(ONE_MS);
       }

@@ -12,11 +12,13 @@ interface Stats { blocked: number; wasted: number; high: number; low: number; le
 interface Pilot { seat: number; name: string; /** The ship's design. */ design: number; points: number; stats: Stats }
 interface Past { round: number; ship: number; card: number; mod?: Mod; note: "" | "blocked" | "refueled" | "finished" | "out" }
 export interface State {
-  phase: "grid" | "pick" | "move" | "result" | "over";
+  phase: "grid" | "fit" | "pick" | "move" | "result" | "over";
   /** The ship's index in the race is the pilot's here. */
   pilots: Pilot[];
-  settings: { map: string; direction: string; laps: number; races: number; mods: boolean; thrusters: boolean; swap: boolean };
+  settings: { map: string; direction: string; laps: number; races: number; mods: "off" | "dealt" | "pick"; thrusters: boolean; swap: boolean };
   raceNo: number; map: string; race: Race; grid: number[]; past: Past[];
+  /** Before the race, by pilot: is the modifier settled (E-237)? */
+  fit: boolean[];
   /** The points of the race that just ended, by pilot. */
   won: number[];
 }
@@ -30,8 +32,9 @@ function pickMap(s: State["settings"], n: number, random: Random): string {
 }
 function newRace(s: State, ctx: Ctx, events: Ev[]): void {
   const n = s.pilots.length, t = trackOf((s.map = pickMap(s.settings, n, ctx.random)));
-  // Every pilot another modifier: nine cards for eight ships.
-  const mods = s.settings.mods ? shuffle([...MODS], ctx.random).slice(0, n) : s.pilots.map(() => null);
+  // Dealt, every pilot gets another one: nine cards for eight ships.
+  const mods = s.settings.mods === "dealt" ? shuffle([...MODS], ctx.random).slice(0, n) : s.pilots.map(() => null);
+  s.fit = s.pilots.map(() => s.settings.mods === "off");
   s.grid = shuffle(s.pilots.map((_, i) => i), ctx.random);
   s.race = startRace(t, { laps: s.settings.laps, cards: cardsFor(t, s.settings.laps), thrusters: s.settings.thrusters, order: "leader", dock: "stop", swap: s.settings.swap }, mods, ctx.random, s.grid);
   s.phase = "grid"; s.past = []; s.won = [];
@@ -45,6 +48,11 @@ function newRound(s: State): void {
 }
 const chosen = (s: State) => s.race.ships.every((x) => x.place !== 0 || x.pick);
 
+/** A card given back goes to the others that nobody has; another one of those comes. */
+function otherMod(s: State, me: number, random: Random): Mod {
+  const held = s.race.ships.map((x) => x.mod), free = MODS.filter((m) => !held.includes(m));
+  return free.length ? free[Math.floor(random() * free.length)] : s.race.ships[me].mod!;
+}
 /** What the ship on turn can do, with each pick it may still make. */
 export function turnChoices(s: State): { pick: Pick; options: Option[] }[] {
   const t = trackOf(s.map), ship = s.race.queue[0];
@@ -117,7 +125,7 @@ function publicView(s: State, me = -1) {
       const x = s.race.ships[i];
       return {
         seat: p.seat, name: p.name, design: p.design, points: p.points, space: x.space, line: x.line, place: x.place, position: x.place > 0 ? x.place : order.indexOf(i) + 1 ? s.race.finished + order.indexOf(i) + 1 : 0, fueled: x.fueled, gauge: gauge(t, s.race, x),
-        cards: x.hand.length + x.draw.length, picked: !!x.pick, card: s.phase === "move" && x.pick ? x.pick.card : null, mods: s.settings.mods, mod: x.used ? x.mod : null,
+        cards: x.hand.length + x.draw.length, picked: !!x.pick, card: s.phase === "move" && x.pick ? x.pick.card : null, mods: s.settings.mods !== "off" && !!x.mod, ready: s.fit[i], mod: x.used ? x.mod : null,
       };
     }),
     leaders: s.phase === "pick" ? leaders(t, r) : [],
@@ -127,9 +135,9 @@ export type BoardView = ReturnType<typeof publicView>;
 function seatView(s: State, seat: number) {
   const me = s.pilots.findIndex((p) => p.seat === seat), v = publicView(s, me);
   if (me < 0) return { ...v, me, myTurn: false };
-  const t = trackOf(s.map), x = s.race.ships[me], picking = s.phase === "pick" && x.place === 0 && !x.pick, going = v.moving === me;
+  const t = trackOf(s.map), x = s.race.ships[me], fitting = s.phase === "fit" && !s.fit[me], picking = s.phase === "pick" && x.place === 0 && !x.pick, going = v.moving === me;
   return {
-    ...v, me, myTurn: picking || going, picking, going,
+    ...v, me, myTurn: picking || going || fitting, picking, going, fitting, fitMode: s.settings.mods,
     hand: x.hand, playable: picking ? choices(t, s.race, me) : [], pick: x.pick, canTakeBack: s.phase === "pick" && !!x.pick && x.pick.card > 0,
     mod: x.mod, used: x.used, maySwap: picking && x.maySwap, usable: picking && !!x.mod && mayUse(t, s.race, me, x.mod),
     turn: going ? turnChoices(s).map((c) => ({ mod: c.pick.mod ?? null, targets: c.options.map((o) => o.to) })) : [],
@@ -165,9 +173,9 @@ export default defineGame<State>({
     const zero = (): Stats => ({ blocked: 0, wasted: 0, high: 0, low: 0, led: 0, passed: 0, gained: 0, stop: 0, left: 0, wins: 0, moves: 0, mods: 0, station: 0 });
     const designs = shuffle(SHIPS.map((_, i) => i), ctx.random);
     const s = {
-      phase: "grid", raceNo: 1, map: "", grid: [], past: [], won: [],
+      phase: "grid", raceNo: 1, map: "", grid: [], past: [], won: [], fit: [],
       pilots: ctx.seats.map((x, i) => ({ seat: x.seat, name: x.name, design: designs[i], points: 0, stats: zero() })),
-      settings: { map: String(settings.map), direction: String(settings.direction), laps: Number(settings.laps), races: Number(settings.races), mods: !!settings.modifiers, thrusters: !!settings.thrusters, swap: !!settings.blockedSwap },
+      settings: { map: String(settings.map), direction: String(settings.direction), laps: Number(settings.laps), races: Number(settings.races), mods: String(settings.modifiers) as State["settings"]["mods"], thrusters: !!settings.thrusters, swap: !!settings.blockedSwap },
     } as unknown as State;
     newRace(s, ctx, []);
     return s;
@@ -193,6 +201,18 @@ export default defineGame<State>({
       if (!o && (p.to !== null || choice.options.length || choice.pick.mod)) return { reject: "Your ship can't go there" };
       fly(s, choice.pick, o ?? null, events);
       advance(s, ctx, events);
+      return { state: s, events };
+    }
+    // Before the race (E-237): take a modifier, or keep the one dealt or give it back once.
+    if (intent.name === "fit") {
+      if (s.phase !== "fit" || s.fit[me]) return { reject: "Your modifier is settled" };
+      if (s.settings.mods === "pick") {
+        if (!MODS.includes(p.mod as Mod)) return { reject: "Pick one of the cards" };
+        x.mod = p.mod as Mod;
+      } else if (p.back === true) x.mod = otherMod(s, me, ctx.random);
+      s.fit[me] = true;
+      events.push({ name: "fit", data: { ship: me } });
+      if (s.fit.every(Boolean)) newRound(s);
       return { state: s, events };
     }
     if (s.phase !== "pick") return { reject: s.phase === "move" ? "Wait until all ships have moved" : "The race is not on" };
@@ -232,7 +252,7 @@ export default defineGame<State>({
 
   onTimer(old, id, ctx) {
     const s = structuredClone(old), events: Ev[] = [];
-    if (id === "go" && s.phase === "grid") { newRound(s); events.push({ name: "start" }); }
+    if (id === "go" && s.phase === "grid") { if (s.fit.every(Boolean)) newRound(s); else s.phase = "fit"; events.push({ name: "start" }); }
     if (id === "next" && s.phase === "result") { s.raceNo++; newRace(s, ctx, events); }
     return { state: s, events };
   },
@@ -262,6 +282,7 @@ export default defineGame<State>({
     const v = view as SeatView;
     if (!v.myTurn || !("race" in v)) return null;
     const t = trackOf(v.map), random = () => ctx.random(), style = (opts as { level?: string })?.level === "easy" ? STYLES.casual : STYLES.steady, race = structuredClone(v.race);
+    if (v.fitting) return { name: "fit", payload: v.fitMode === "pick" ? { mod: MODS[Math.floor(random() * MODS.length)] } : { back: v.mod === "brake" && random() < 0.5 } };
     if (v.picking) {
       const card = swapFirst(t, race, v.me), swap = useFirst(t, race, v.me);
       if (card !== null) return { name: "swap", payload: { card } };
@@ -276,6 +297,7 @@ export default defineGame<State>({
   aiFallback(view) {
     const v = view as SeatView;
     if (!v.myTurn || !("race" in v)) return null;
+    if (v.fitting) return { name: "fit", payload: v.fitMode === "pick" ? { mod: "afterburner" } : { back: false } };
     if (v.picking) return { name: "pick", payload: { card: Math.max(...v.playable) } };
     const c = v.turn.find((x) => x.targets.length) ?? v.turn[0];
     return { name: "go", payload: { to: c.targets[0] ?? null, ...(c.mod ? { mod: c.mod } : {}) } };
@@ -290,6 +312,7 @@ export default defineGame<State>({
       case "pick": return { text: `chooses a ${p.card}${mod}` };
       case "back": return { text: "takes the card back" };
       case "swap": return { text: `throws a ${p.card} away and draws a new card` };
+      case "fit": return { text: p.mod ? `takes ${MOD_INFO[p.mod].name}` : (p as { back?: boolean }).back ? "gives the modifier back and gets another" : "keeps the modifier" };
       case "ship": return { text: `takes the ship ${SHIPS[(p as { design?: number }).design ?? 0]?.name}` };
       case "go": return { text: `moves the ship${mod}` };
     }

@@ -1,29 +1,38 @@
 .ob-root { position: absolute; inset: 0; background: radial-gradient(#141b20, #06090b); font-family: system-ui, sans-serif; color: #e2e8ea; overflow: hidden; }
 .ob-map { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
 .ob-map { touch-action: none; }
-.ob-sign { font: 700 19px system-ui, sans-serif; letter-spacing: .1em; fill: #9fd6db; text-anchor: middle; dominant-baseline: central; }
+.ob-sky { position: absolute; inset: 0; background: center / cover no-repeat; }
+.ob-root .ob-track .bed { fill: rgba(8, 11, 14, .82); stroke: #6a7276; } .ob-root .ob-track .space { fill: rgba(30, 39, 44, .86); } .ob-root .ob-track .narrow { fill: rgba(62, 47, 22, .88); } .ob-root .ob-track .start { fill: rgba(42, 51, 56, .9); } .ob-root .ob-track .station { fill: rgba(20, 60, 68, .9); }
+.ob-sign { font: 800 17px system-ui, sans-serif; letter-spacing: .28em; fill: #b9f2f6; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(4, 20, 24, .85); stroke-width: 4px; }
 .ob-root .kit-plates { position: absolute; z-index: 3; }
-.ob-root .kit-plate { box-sizing: border-box; width: 366px; min-width: 0; height: 92px; padding: 0; text-align: left; border: 3px solid var(--seat); border-radius: 46px 14px 14px 46px; background: #141b20; box-shadow: none; }
-.ob-root .kit-plate.active { box-shadow: 0 0 0 5px #ffc45c, 0 0 26px #b57a1e; }
-.ob-root .kit-name { font-family: system-ui, sans-serif; position: absolute; left: 94px; top: 9px; width: 112px; font-size: 21px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A player's box: a metal plate in a bolted frame, a line of light in the player's colour, the ship behind a porthole. */
+.ob-root .kit-plate { box-sizing: border-box; width: 384px; min-width: 0; height: 100px; padding: 0; text-align: left; border: 0; border-radius: 5px; background: #12171a url("assets/board/plate.webp") center / cover; box-shadow: 0 6px 18px #000c, inset 0 0 0 9px #0b0e10, inset 0 0 0 12px var(--seat), inset 0 0 16px 10px color-mix(in srgb, var(--seat) 32%, transparent); }
+.ob-root .kit-plate::after { content: ""; position: absolute; inset: -2px; border: 19px solid transparent; border-image: url("assets/board/frame.webp") 13.6% / 19px stretch; pointer-events: none; }
+.ob-root .kit-plate.active { box-shadow: 0 0 0 4px var(--seat), 0 0 34px var(--seat), inset 0 0 0 9px #0b0e10, inset 0 0 0 12px var(--seat), inset 0 0 22px 12px color-mix(in srgb, var(--seat) 55%, transparent); }
+.ob-root .kit-name { font-family: system-ui, sans-serif; position: absolute; left: 106px; top: 15px; width: 104px; font-size: 20px; text-shadow: 0 1px 3px #000; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ob-root .kit-dot { display: none; }
 .ob-root .kit-extra { position: static; }
-.ob-face { position: absolute; left: 2px; top: 2px; width: 82px; height: 82px; border-radius: 50%; background: #0a0e11; overflow: hidden; } .ob-face img { width: 76px; height: 76px; margin: 3px; transform: rotate(-32deg); }
-.ob-place { position: absolute; left: 212px; top: 10px; min-width: 28px; height: 26px; border-radius: 4px; background: var(--seat); color: #0b1013; font: 800 19px/26px system-ui, sans-serif; text-align: center; }
-.ob-low { position: absolute; left: 94px; top: 51px; display: flex; align-items: center; gap: 7px; }
-.ob-slot { position: absolute; top: 5px; width: 53px; height: 76px; } .ob-slot.a { left: 247px; } .ob-slot.b { left: 303px; }
+.ob-face { position: absolute; left: 11px; top: 4px; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(#0c1114 50%, #06090b); z-index: 1; }
+.ob-face::after { content: ""; position: absolute; inset: 0; background: url("assets/board/ring.webp") center / 100% 100%; }
+.ob-face img { width: 70px; height: 70px; margin: 11px; transform: rotate(-32deg); }
+.ob-place { position: absolute; left: 216px; top: 15px; min-width: 28px; height: 26px; border-radius: 3px; background: var(--seat); color: #0b1013; font: 800 19px/26px system-ui, sans-serif; text-align: center; }
+.ob-low { position: absolute; left: 107px; top: 57px; display: flex; align-items: center; gap: 6px; }
+.ob-slot { position: absolute; top: 13px; width: 52px; height: 74px; } .ob-slot.a { left: 253px; } .ob-slot.b { left: 310px; }
 .ob-slot.empty { border: 2px dashed #3b464c; border-radius: 5px; box-sizing: border-box; }
 .ob-slot.done { opacity: .45; }
-.ob-square { position: absolute; left: 960px; top: 530px; z-index: 2; box-sizing: border-box; width: 306px; height: 306px; background: rgba(13, 20, 24, .94); border: 2px solid #5a666c; border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 5px; }
+/* The two squares: screens in a console bezel. */
+.ob-square { position: absolute; left: 960px; top: 530px; z-index: 2; box-sizing: border-box; width: 334px; height: 334px; background: linear-gradient(rgba(9, 14, 17, .95), rgba(14, 20, 23, .95)); padding: 36px 38px; display: flex; flex-direction: column; gap: 5px; filter: drop-shadow(0 8px 20px #000a); }
+.ob-square::after { content: ""; position: absolute; inset: 0; border: 45px solid transparent; border-image: url("assets/board/frame.webp") 13.6% / 45px stretch; pointer-events: none; }
+.ob-square::before { content: ""; position: absolute; inset: 28px; background: repeating-linear-gradient(transparent 0 3px, rgba(0, 0, 0, .16) 3px 4px); box-shadow: inset 0 0 34px #000; pointer-events: none; }
 .ob-say { font-size: 25px; line-height: 1.2; font-weight: 700; color: #ffd48a; min-height: 60px; max-height: 92px; overflow: hidden; }
 .ob-facts { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: auto; }
 .ob-facts div { font-size: 16px; color: #93a2a8; } .ob-facts b { display: block; font-size: 42px; line-height: 1.05; color: #e8dfc8; } .ob-facts small { font-size: 18px; color: #93a2a8; }
-.ob-square.past { padding: 6px 4px 6px 14px; }
+.ob-square.past { padding: 32px 33px 32px 37px; }
 .ob-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding: 6px 4px 6px 0; }
 .ob-list.scrolls { padding-right: 34px; }
 .ob-list h3 { margin: 0; font-size: 15px; font-weight: 700; color: #ffd48a; border-bottom: 1px solid #4a555b; padding-bottom: 2px; flex: none; } .ob-move + h3 { margin-top: 9px; }
 .ob-move { flex: none; display: flex; gap: 8px; align-items: baseline; border-left: 6px solid var(--c); padding-left: 8px; font-size: 18px; line-height: 1.35; white-space: nowrap; overflow: hidden; } .ob-square em { font-style: normal; color: #d8a24a; font-size: 15px; overflow: hidden; text-overflow: ellipsis; } .ob-list b { margin-left: auto; }
 .ob-square button { margin-top: 8px; font: 700 18px system-ui, sans-serif; min-height: 44px; border-radius: 8px; border: 2px solid #a8803c; background: #2a241a; color: #ffd48a; }
-.ob-big { position: absolute; right: 16px; bottom: 16px; width: 96px; height: 138px; }
-.ob-square.now .ob-facts { max-width: 172px; }
+.ob-big { position: absolute; right: 36px; bottom: 38px; width: 96px; height: 138px; }
+.ob-square.now .ob-facts { max-width: 150px; gap: 8px 18px; } .ob-square > * { position: relative; z-index: 1; } .ob-square > .ob-big { position: absolute; }
 .ob-flying { position: absolute; left: 0; top: 0; z-index: 6; width: 96px; height: 138px; pointer-events: none; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .7)); }

@@ -164,6 +164,15 @@ def part(browser, ships, port, settings):
             d.wait_for_selector(f'.obd-hangar [data-ship="{2 + k * 5}"].on')
             shot(d, f"{name}-hangar-{d.label}")
             d.locator("[data-ship=done]").click()
+        # The modifier: one gives it back, the other keeps it; or both pick one.
+        for k, d in enumerate(decks):
+            d.wait_for_selector(".obd-fit:not([hidden]) [data-fit], .obd-fit:not([hidden]) [data-like]", timeout=25000)
+            if d.locator("[data-like]").count():
+                assert d.locator("[data-like]").count() == 9
+                d.locator("[data-like]").nth(3 + k).click()
+            T.check(d, f"{name} {d.label} modifier")
+            shot(d, f"{name}-fit-{d.label}")
+            d.locator("[data-fit=take], [data-fit=back]" if k == 0 else "[data-fit=take], [data-fit=keep]").first.click()
         wait(lambda: decks[0].locator(".obd-say").inner_text().startswith(("Choose", "You lead")), 25, "the first round")
         time.sleep(0.5)
         assert board.locator(".ob-ships .ob-ship").count() == ships and board.locator(".ob-root .kit-plate").count() == ships
@@ -229,7 +238,7 @@ def main():
     only = os.environ.get("ORBIT_SHIPS")
     with sync_playwright() as p:
         browser = p.chromium.launch(**({"executable_path": CHROMIUM} if CHROMIUM else {}))
-        for k, (ships, settings) in enumerate(((8, {"laps": "2", "blockedSwap": True}), (3, {"laps": "2", "direction": "counterclockwise", "blockedSwap": True}))):
+        for k, (ships, settings) in enumerate(((8, {"laps": "2", "blockedSwap": True}), (3, {"laps": "2", "direction": "counterclockwise", "blockedSwap": True, "modifiers": "pick"}))):
             if only and int(only) != ships:
                 continue
             text = part(browser, ships, PORT + k, settings)

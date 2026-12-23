@@ -4,8 +4,9 @@
 import { esc, playerColor, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
 import { moveByHand } from "/games/orbit-burn/assets/drag.js";
-import { MAP_H, MAP_W, shape, trackSVG } from "/games/orbit-burn/assets/maps.js";
-import { fuelHTML, modArt, MODS, moveHTML } from "/games/orbit-burn/assets/parts.js";
+import { SLABS } from "/games/orbit-burn/assets/tracks/slabs.js";
+import { MAP_H, MAP_W, shape, trackImage } from "/games/orbit-burn/assets/maps.js";
+import { fuelHTML, modArt, modHTML, MODS, moveHTML } from "/games/orbit-burn/assets/parts.js";
 import { loadShips, shipImage, SHIPS, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
 
 const KEY = "gametable.orbit-burn.ship"; // the ship this phone flew last
@@ -15,9 +16,9 @@ export function mount(root, ctx) {
   useStyles("/games/orbit-burn/deck.css");
   root.innerHTML = `<div class="obd"><div class="obd-say"></div><div class="obd-me"></div>
     <div class="obd-chart"><svg class="obd-map" preserveAspectRatio="none"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs><g class="turn"><g class="ground"></g><g class="targets"></g><g class="ships"></g></g></svg><button type="button" class="obd-home" data-home hidden aria-label="Back to your ship">⌖</button><div class="obd-act"></div></div>
-    <div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>You were blocked</b><br>You may put one card back into your pile and draw another.</div><button type="button" data-swap="blocked"></button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-hangar" hidden></div></div>`;
+    <div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>You were blocked</b><br>You may put one card back into your pile and draw another.</div><button type="button" data-swap="blocked"></button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-fit" hidden></div><div class="obd-hangar" hidden></div></div>`;
   const box = root.querySelector(".obd"), $ = (s) => box.querySelector(s);
-  let view = null, info = null, map = "", sel = null, arm = false, swap = false, busy = false, asked = false, dragging = false;
+  let view = null, info = null, map = "", sel = null, arm = false, swap = false, busy = false, asked = false, liked = null, dragging = false;
   let eye = null, eyeKey = ""; // what the map shows: { x, y, w, h } with the ship at 0,0 and its heading up; when to look anew
 
   /** Writes only what changed: a button or card drawn anew under a finger would lose its tap. */
@@ -66,10 +67,21 @@ export function mount(root, ctx) {
     else if (view.phase === "grid" && view.raceNo === 1) $(".obd-hangar").hidden = false;
   }
 
+  // ---------- before the race: the modifier ----------
+  function drawFit() {
+    const v = view, el = $(".obd-fit"), m = liked && MODS[liked];
+    el.hidden = !v.fitting;
+    if (!v.fitting) { liked = null; return; }
+    put(el, v.fitMode === "pick"
+      ? `<h2>Pick your modifier</h2><div class="obd-nine">${Object.keys(MODS).map((k) => `<button type="button" data-like="${k}" class="${k === liked ? "on" : ""}" aria-label="${MODS[k].name}">${modHTML(k)}</button>`).join("")}</div><p>${m ? `<b>${m.name}</b> ${esc(m.text)}` : "One card, for one use in this race. Tap a card to read it."}</p>${m ? `<button type="button" class="fly" data-fit="take">Take ${m.name}</button>` : ""}`
+      : `<h2>Your modifier</h2><div class="obd-one">${modHTML(v.mod)}</div><p><b>${MODS[v.mod].name}</b> ${esc(MODS[v.mod].text)}</p><button type="button" class="fly" data-fit="keep">Keep it</button><button type="button" data-fit="back">Give it back for another one</button>`);
+  }
+
   function say() {
     const v = view, me = v.ships[v.me];
     if (!me) return "You are watching";
     if (v.phase === "grid") return "The grid is drawn";
+    if (v.phase === "fit") return "Waiting for the others";
     if (v.phase === "result" || v.phase === "over") return me.place === 1 ? "You win the race!" : me.place > 1 ? `You are number ${me.place}` : "You are out of the race";
     if (me.place > 0) return `You are over the line: number ${me.place}`;
     if (me.place < 0) return "You are out of the race";
@@ -115,13 +127,13 @@ export function mount(root, ctx) {
   }
   function drawMap() {
     const v = view, me = v.ships[v.me] ?? v.ships[0], s = shape(v.map), here = s.spaces[me.space];
-    if (map !== v.map) { map = v.map; $(".ground").innerHTML = trackSVG(map); }
+    if (map !== v.map) { map = v.map; $(".ground").innerHTML = trackImage(ctx.assetUrl(`tracks/${map}.webp`)); }
     $(".turn").setAttribute("transform", `rotate(${-90 - here.angle}) translate(${-here.x} ${-here.y})`);
     $(".ships").innerHTML = v.ships.map((x, i) => (x.place ? "" : `<g data-of="${i}" transform="translate(${s.spaces[x.space].x} ${s.spaces[x.space].y}) rotate(${s.spaces[x.space].angle})">${shipImage(x.design, playerColor(info, x.seat), shipSize(x.design, s.w))}</g>`)).join("");
     // Your card's spaces, and with a dashed edge those that a modifier opens.
     const goals = goalsOf(v);
     $(".targets").style.setProperty("--c", playerColor(info, me.seat));
-    $(".targets").innerHTML = goals.length ? goals.map((g) => `<g class="ob-target ${g.mod ? "mod" : ""}" data-to="${g.to}"><path d="${s.spaces[g.to].d}"/></g>`).join("") : "";
+    $(".targets").innerHTML = goals.length ? goals.map((g) => `<g class="ob-target ${g.mod ? "mod" : ""}" data-to="${g.to}"><path d="${SLABS[v.map][g.to]}"/></g>`).join("") : "";
     frame(here, goals, s.w, `${v.raceNo}|${v.map}|${me.space}|${v.going}|${v.round}`);
     const sure = (v.turn ?? []).find((c) => !c.mod), mod = goals.find((g) => g.mod)?.mod;
     put($(".obd-go"), v.going ? `${mod ? `<p>Dashed: with ${MODS[mod].name}</p>` : ""}${sure && !sure.targets.length ? '<button type="button" data-stay>Stay<small>card back</small></button>' : ""}` : "");
@@ -130,6 +142,7 @@ export function mount(root, ctx) {
     if (dragging) return; // the ship is in the hand: drawn when it is put down
     const v = view, me = v.ships[v.me];
     drawHangar();
+    drawFit();
     $(".obd-say").textContent = say();
     box.classList.toggle("choosing", !!v.going); // the map takes the room of the cards while a space is chosen
     drawMap();
@@ -154,7 +167,10 @@ export function mount(root, ctx) {
   box.addEventListener("click", async (e) => {
     const at = (s) => e.target.closest?.(s), card = at("[data-sling]");
     const ship = at("[data-ship]")?.dataset.ship;
-    if (at("[data-hangar]")) { $(".obd-hangar").hidden = false; drawHangar(); }
+    const like = at("[data-like]")?.dataset.like, fit = at("[data-fit]")?.dataset.fit;
+    if (like) { liked = like; render(); }
+    else if (fit) await ctx.send("fit", fit === "take" ? { mod: liked } : { back: fit === "back" });
+    else if (at("[data-hangar]")) { $(".obd-hangar").hidden = false; drawHangar(); }
     else if (ship === "done") { $(".obd-hangar").hidden = true; try { localStorage.setItem(KEY, String(view.ships[view.me].design)); } catch {} }
     else if (ship) await ctx.send("ship", { design: Number(ship) });
     else if (at("[data-home]")) { eyeKey = ""; render(); }

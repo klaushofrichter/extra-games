@@ -3,11 +3,11 @@
 // drawing has 1720 × 848 units; the race goes clockwise and starts at the bottom.
 export const MAP_W = 1720, MAP_H = 848;
 export const MAPS = [
-  { id: "broken-moon", name: "Broken Moon", ships: 4, w: 56, line: [[560, 712], [250, 660], [135, 430], [260, 190], [600, 130], [900, 175], [1200, 125], [1490, 215], [1585, 440], [1460, 670], [960, 715]], sections: [
+  { id: "broken-moon", name: "Broken Moon", ships: 4, w: 56, line: [[560, 712], [250, 660], [135, 430], [260, 185], [600, 118], [900, 146], [1200, 112], [1490, 210], [1585, 440], [1460, 670], [960, 715]], sections: [
     { len: 3.2, lanes: 2, n: 3, outer: 1 }, { len: 4, lanes: 2, n: 4, outer: 2, back: { from: 0, to: 3, spaces: 3 } }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
     { len: 3.6, lanes: 3, n: 4, outer: 1, walls: [[1, 0.3, 0.8]] }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
     { len: 5.4, lanes: 2, n: 5, outer: 2, station: { from: 1, to: 4, spaces: 3 } }, { len: 3.2, lanes: 4, n: 3, kind: "start" }] },
-  { id: "iron-ring", name: "Iron Ring", ships: 6, w: 50, line: [[470, 733], [190, 650], [120, 420], [225, 200], [480, 130], [760, 180], [1040, 125], [1360, 130], [1580, 270], [1595, 520], [1430, 700], [960, 730]], sections: [
+  { id: "iron-ring", name: "Iron Ring", ships: 6, w: 50, line: [[470, 733], [190, 650], [120, 420], [225, 200], [480, 125], [760, 157], [1040, 116], [1360, 130], [1580, 270], [1595, 520], [1430, 700], [960, 730]], sections: [
     { len: 4, lanes: 2, n: 4, outer: 1, back: { from: 0, to: 3, spaces: 3 } }, { len: 4, lanes: 3, n: 4, outer: 2, walls: [[2, 0.2, 0.75]] }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
     { len: 4, lanes: 3, n: 4, outer: 1 }, { len: 2, lanes: 1, n: 2, kind: "narrow" }, { len: 3, lanes: 2, n: 3, outer: 1 },
     { len: 6, lanes: 3, n: 6, outer: 3, station: { from: 2, to: 5, spaces: 3 } }, { len: 3.4, lanes: 4, n: 3, kind: "start" }] },
@@ -77,13 +77,13 @@ export function shape(id) {
       const g0 = f0 + ((f1 - f0) * j) / c, g1 = f0 + ((f1 - f0) * (j + 1)) / c, pad = 0.04 * (g1 - g0), a = (lane - k / 2) * w;
       spaces.push({ d: quad(g0 + pad, g1 - pad, a + 3, a + w - 3), ...at((g0 + g1) / 2, a + w / 2), kind: s.kind ?? "" });
     }
-    if (s.kind === "start") for (let q = 0; q < k * 2; q++) for (let z = 0; z < 2; z++) if ((q + z) % 2) flags.push(quad(f1 - 0.0022 * (z + 1), f1 - 0.0022 * z, (q / 2 - k / 2) * w, ((q + 1) / 2 - k / 2) * w));
+    if (s.kind === "start") for (let q = 0; q < k * 2; q++) for (let z = 0; z < 2; z++) if ((q + z) % 2) flags.push(quad(f1 - 0.0014 - 0.003 * (z + 1), f1 - 0.0014 - 0.003 * z, (q / 2 - k / 2) * w, ((q + 1) / 2 - k / 2) * w));
     for (const [b, u, v] of s.walls ?? []) walls.push(`M${Array.from({ length: 13 }, (_, i) => at(f0 + (f1 - f0) * (u + ((v - u) * i) / 12), (b - k / 2) * w)).map((p) => `${r1(p.x)} ${r1(p.y)}`).join("L")}`);
     if (s.station) {
       const c = countOf(s, 0), { from, to, spaces: n } = s.station, u = f0 + ((f1 - f0) * (from + 0.75)) / c, v = f0 + ((f1 - f0) * (to + 0.25)) / c, base = (-k * w) / 2 - w - 14, pad = (v - u) * 0.1;
       station.bed = quad(u - pad * 0.6, v + pad * 0.6, base - 8, base + w + 8);
       for (let j = 0; j < n; j++) { const g0 = u + ((v - u) * j) / n, g1 = u + ((v - u) * (j + 1)) / n; station.spaces.push({ d: quad(g0 + 0.0006, g1 - 0.0006, base + 3, base + w - 3), ...at((g0 + g1) / 2, base + w / 2), kind: "station" }); }
-      station.sign = at((u + v) / 2, base - 30);
+      station.sign = at((u + v) / 2, base + w / 2);
       const arrow = (a, x, b, y) => { const p = at(a, x), q = at(b, y); return `M${r1(p.x)} ${r1(p.y)}L${r1(q.x)} ${r1(q.y)}`; };
       station.arrows = [arrow(u - pad * 1.2, (-k * w) / 2 + w * 0.3, u - pad * 0.1, base + w * 0.8), arrow(v + pad * 0.1, base + w * 0.8, v + pad * 1.2, (-k * w) / 2 + w * 0.3)];
     }
@@ -94,7 +94,9 @@ export function shape(id) {
   shapes.set(id, out);
   return out;
 }
-/** The track as SVG markup, everything that never changes. */
+/** The painted track (scripts/orbit-burn-track.py), in the units of the drawing. */
+export const trackImage = (url) => `<image href="${url}" width="${MAP_W}" height="${MAP_H}" preserveAspectRatio="none"/>`;
+/** The track as SVG markup, plain: for the picture in the rules. */
 export function trackSVG(id) {
   const s = shape(id);
   return `<g class="ob-track">${s.beds.map((d) => `<path class="bed" d="${d}"/>`).join("")}<path class="bed dock" d="${s.station.bed}"/>

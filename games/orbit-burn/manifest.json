@@ -18,10 +18,10 @@
       "labels": { "auto": "By number of pilots", "broken-moon": "Broken Moon (up to 4)", "iron-ring": "Iron Ring (up to 6)", "grave-of-titans": "Grave of Titans (up to 8)" },
       "hints": { "auto": "The smallest track that everybody fits on.", "broken-moon": "The shortest lap. With more than 4 pilots a larger track is taken.", "iron-ring": "With more than 6 pilots the largest track is taken.", "grave-of-titans": "The longest lap." },
       "pictures": {
-        "auto": { "image": "assets/maps/auto.svg", "detail": "The smallest track with room for all" },
-        "broken-moon": { "image": "assets/maps/broken-moon.svg", "detail": "Up to 4 ships · a lap of 23 spaces · two narrows, one wall" },
-        "iron-ring": { "image": "assets/maps/iron-ring.svg", "detail": "Up to 6 ships · a lap of 28 spaces · two narrows, one wall" },
-        "grave-of-titans": { "image": "assets/maps/grave-of-titans.svg", "detail": "Up to 8 ships · a lap of 34 spaces · two narrows, one wall" }
+        "auto": { "image": "assets/maps/auto.webp", "detail": "The smallest track with room for all" },
+        "broken-moon": { "image": "assets/maps/broken-moon.webp", "detail": "Up to 4 ships · a lap of 23 spaces · two narrows, one wall" },
+        "iron-ring": { "image": "assets/maps/iron-ring.webp", "detail": "Up to 6 ships · a lap of 28 spaces · two narrows, one wall" },
+        "grave-of-titans": { "image": "assets/maps/grave-of-titans.webp", "detail": "Up to 8 ships · a lap of 34 spaces · two narrows, one wall" }
       }
     },
     {
@@ -34,9 +34,13 @@
       "hints": { "2": "Short: refuel in the first lap.", "3": "Refuel in the first or second lap.", "4": "Refuel in one of the first three laps." }
     },
     { "key": "races", "type": "enum", "values": ["1", "3", "5"], "default": "1", "label": "Races", "hints": { "3": "The points add up.", "5": "The points add up. A long evening." } },
-    { "key": "modifiers", "type": "bool", "default": true, "label": "Modifier cards" },
+    {
+      "key": "modifiers", "type": "enum", "values": ["off", "dealt", "pick"], "default": "dealt", "label": "Modifier cards",
+      "labels": { "off": "None", "dealt": "Dealt by chance", "pick": "Everybody picks one" },
+      "hints": { "off": "The pure race.", "dealt": "One card each. Whoever does not like theirs may give it back once and gets another.", "pick": "Before the race everybody chooses one of nine cards. Two players may have the same." }
+    },
     { "key": "blockedSwap", "type": "bool", "default": false, "label": "Blocked? Swap a card" },
-    { "key": "thrusters", "type": "bool", "default": true, "label": "Auxiliary thrusters (without cards: 1 space a round)" }
+    { "key": "thrusters", "type": "bool", "default": true, "label": "Out of cards? Fly on, 1 space a round" }
   ],
   "ai": {
     "supported": true,
