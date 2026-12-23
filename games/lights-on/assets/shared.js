@@ -29,7 +29,7 @@ export const CARDS = {
   blow: { name: "Blown fuse", play: "Break it", text: "A player can't lay lines until the fuse is repaired." },
   fix: { name: "New fuse", play: "Insert it", text: "Repairs a blown fuse, your own or another's." },
   cut: { name: "Cable cutter", play: "Remove it", text: "Takes one line off the board." },
-  look: { name: "Telescope", text: "Is this corner district the faulty one? Only you see it." },
+  look: { name: "Telescope", play: "Look!", ask: "look here", text: "Is this corner district the faulty one? Only you see it." },
 };
 
 // ---------- the atlases ----------
@@ -49,7 +49,9 @@ export const layers = (name) => `<i class="lo-pic" style="${tilePos(name, false)
 /** A district's or the plant's picture. An empty square has none: the painted map (city.webp) shows through. */
 export const cellLayers = (cell) => (cellPicture(cell) ? layers(cellPicture(cell)) : "");
 /** What the button says that lays a card or plays it. */
-export const verbOf = (kind) => (isLine(kind) ? "Lay it" : CARDS[kind].play ?? "Play it");
+export const verbOf = (kind) => (isLine(kind) ? "Lay it" : CARDS[kind].play);
+/** The same as the board's question: "insert it?", "look here?". */
+export const askOf = (kind) => `${CARDS[kind].ask ?? verbOf(kind).toLowerCase()}?`;
 export const ACTIONS = ["blow", "fix", "cut", "look"];
 export const actionPos = (kind) => `background-position:${((ACTIONS.indexOf(kind) * 100) / 3).toFixed(3)}% 0`;
 /** A portrait in people.webp, 0 to 15 (engine/faces.ts). It says nothing about anybody's role. */
