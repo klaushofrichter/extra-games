@@ -4933,3 +4933,5 @@ Records are history: an older record is not edited when a newer one changes it. 
   [`docs/lights-on-ai.md`](lights-on-ai.md)): Normal is fair at every table (the crew wins 45 to 52 %) and beats Easy at every
   size and in both roles; Easy among themselves is even only with five, seven and eight players. Nothing retuned; Easy's crews
   with three, four and six are the thing to improve.
+- **E-225 · 2026-12-22 · Klaus** — **Lights On: with the telescope you look.** The button says *Look!* instead of *Play it*, on the board
+  and on the phone, and the board asks "Telescope: look here?" (after E-220). Screenshots and videos stay as they are.
