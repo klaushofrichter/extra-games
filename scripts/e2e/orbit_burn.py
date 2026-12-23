@@ -29,7 +29,7 @@ def middle(el):
     return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
 
 
-def act(d, board, name):
+def act(d, board, name, again=1):
     """Whatever this phone may do now. True if it did something."""
     if d.locator("[data-stay]").count() and not d.locator(".ob-target").count():
         d.locator("[data-stay]").click()
@@ -68,6 +68,10 @@ def act(d, board, name):
             wait(lambda: not d.locator(".ob-target").count(), 4, f"the ship to go ({way})")
             seen[way] += 1
         except Exception as e:
+            if again and page is board:
+                # The same player had two turns in a row and the board was a step behind: tap again, as a person would.
+                time.sleep(1)
+                return act(d, board, name, again - 1)
             T.shot(d, "failed-phone"), T.shot(board, "failed-board")
             why = board.evaluate("document.body.innerText").replace("\n", " | ")[:300]
             raise AssertionError(f"{way}: {e}; table {T.a('GET', '/state')['phase']}, phone {d.locator('.obd-say').all_inner_texts()}, board {why}")
