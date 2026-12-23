@@ -59,6 +59,50 @@ describe("Orbit Burn at the table", () => {
     expect(send(0, "back").ok).toBe(true);
     expect((rt.view(0) as any).picking).toBe(true);
   });
+  it("a swap: the log says so, and only the pilot's phone says which card for which, the same one included", () => {
+    let seen = 0, same = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const { rt, go } = orbit(2, { modifiers: "off", blockedSwap: true }, seed);
+      go();
+      (rt.state as any).race.ships[0].maySwap = true;
+      const before = [...(rt.view(0) as any).hand];
+      expect(rt.submit(0, { name: "swap", payload: { card: before[0] } } as any, "human")).toMatchObject({ ok: true });
+      const mine = rt.view(0) as any, x = mine.swapped;
+      expect(x).toMatchObject({ gave: before[0], n: 1 });
+      expect([...mine.hand].sort()).toEqual([before[1], before[2], x.got].sort());
+      expect(mine.past.at(-1)).toEqual({ round: 1, ship: 0, card: 0, note: "swapped" });
+      expect((rt.view(1) as any).swapped).toBeNull();
+      expect(JSON.stringify(rt.boardView())).not.toContain("gave");
+      seen++;
+      if (x.gave === x.got) same++;
+    }
+    expect(seen).toBe(60);
+    expect(same).toBeGreaterThan(0);
+  });
+  it("tells the board every modifier that is played, by whom, and a Gravity Well before anybody moves, with its target", () => {
+    let wells = 0, held = 0, tanks = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      const rt = play(6, { laps: "2" }, seed), end = rt.state as any, events = rt.log.flatMap((x: any) => x.events ?? []), mods = end.race.ships.map((x: any) => x.mod);
+      for (const e of events.filter((x: any) => x.name === "reveal")) for (const w of e.data.wells) {
+        expect(w.target).not.toBe(w.ship);
+        expect(e.data.picks[w.ship].mod).toBe("gravity-well");
+        expect(w.held).toBe(mods[w.target] === "shield");
+        // and the log tells it with the move, if the ship did move or was blocked
+        const line = events.find((x: any) => x.name === "move" && x.data.ship === w.ship && x.data.mod === "gravity-well");
+        expect(line.data).toMatchObject({ on: w.target, held: w.held });
+        wells++;
+        if (w.held) held++;
+      }
+      // A ship that has used its card has told so exactly once.
+      end.race.ships.forEach((x: any, ship: number) => {
+        const said = events.filter((e: any) => (e.name === "move" || e.name === "swap") && e.data.ship === ship && e.data.mod).length + (x.mod === "gravity-well" ? events.filter((e: any) => e.name === "reveal" && e.data.wells.some((w: any) => w.ship === ship)).length : 0);
+        if (x.mod === "gravity-well") return;
+        expect(said, x.mod).toBe(x.used ? 1 : 0);
+        if (x.mod === "extra-tank" && x.used) tanks++;
+      });
+    }
+    expect(Math.min(wells, held, tanks)).toBeGreaterThan(0);
+  });
   it("gives everybody another ship, and lets a player change it at any time", () => {
     const { rt } = orbit(8), designs = () => (rt.boardView() as any).ships.map((s: any) => s.design);
     expect(new Set(designs()).size).toBe(8);

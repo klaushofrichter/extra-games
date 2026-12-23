@@ -157,6 +157,17 @@ describe("Orbit Burn's races", () => {
     expect([...new Set([...read("games/orbit-burn/board.js").matchAll(/cue\(info, "(\w+)"/g)].map((m) => m[1]))].sort()).toEqual(table.map(([n]) => n).sort());
     expect(existsSync(join(dir, "games/orbit-burn/assets/sounds.mp3"))).toBe(true);
   });
+  it("a ship that has refueled may fly into the station again, and through it", () => {
+    for (const t of tracks) {
+      const first = t.spaces.findIndex((s) => s.station), before = t.spaces.findIndex((s) => s.next.includes(first) && !s.station), r = put(t, [before, at(t, 0, 0, 0), at(t, 0, 1, 0)]);
+      Object.assign(r.ships[0], { fueled: true, line: 1, hand: [1, 5, 5], pick: { card: 1 } });
+      r.queue = [0];
+      const o = options(t, r, 0, { card: 1 }).find((x) => x.to === first)!;
+      move(t, r, o);
+      expect(r.ships[0]).toMatchObject({ place: 0, fueled: true, space: first });
+      expect(options(t, r, 0, { card: 5 }).some((x) => !t.spaces[x.to].station)).toBe(true);
+    }
+  });
   it("without the thrusters a ship without cards is out", () => {
     const t = tracks[0], r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0), at(t, 0, 1, 0)], { thrusters: false });
     Object.assign(r.ships[2], { hand: [], draw: [] });

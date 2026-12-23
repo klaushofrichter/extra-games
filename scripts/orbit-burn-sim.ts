@@ -1,5 +1,5 @@
 // Orbit Burn: thousands of races between AI players, for tuning the maps, the decks and the modifiers.
-//   node scripts/orbit-burn-sim.ts [races per row] [maps|dock|swap|order|spare|styles|mods|all] [map 0-5: each map, then the same the other way round]
+//   node scripts/orbit-burn-sim.ts [races per row] [maps|dock|swap|order|spare|styles|mods|dealt|all] [map 0-5: each map, then the same the other way round]
 import { choosePick, chooseTurn, STYLES, swapFirst, useFirst, type Style } from "../games/orbit-burn/ai/agent.ts";
 import { cardsFor, endRound, MODS, move, pointsFor, reveal, startRace, swapCard, useNow, viewOf, type Mod, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, mapOf, MAPS, type Track } from "../games/orbit-burn/engine/track.ts";
@@ -47,6 +47,26 @@ function summary(t: Track, rules: Rules, n: number, players = t.ships, mods = fa
   }
   return { rounds: (rounds / n).toFixed(1), blocked: pct(blocked, blocked + moves), swaps: (swaps / n).toFixed(1), outOfRace: pct(drift, ships), ranDry: pct(dry, ships), leadChanges: (changes / n).toFixed(1), cardsLeft: (left / ships).toFixed(1), winByGrid: pole.map((p) => Math.round((100 * p) / n)).join("/") };
 }
+/** The strongest AI player found so far (E-242): blocks more and saves cards a little more than the game's Normal. */
+export const STRONG: Style = { ...S.steady, block: 2.2, thrift: 0.35, tries: 12 };
+export interface Dealt { n: number; wins: number; points: number; used: number }
+/**
+ * Races as a table plays them with modifiers dealt: every ship has a different one, and a ship for which `back` says so
+ * gives it back once for one that nobody has. What each modifier (as raced with) and each place on the grid brought.
+ */
+export function dealt(t: Track, rules: Rules, styles: Style[], n: number, back: (mod: Mod, ship: number) => boolean = () => false, from = 0) {
+  const zero = (): Dealt => ({ n: 0, wins: 0, points: 0, used: 0 }), mods = Object.fromEntries(MODS.map((m) => [m, zero()])) as Record<Mod, Dealt>;
+  const grid = styles.map(zero), ships = styles.map(zero);
+  for (let k = from; k < from + n; k++) {
+    const random = rng(k * 104729 + 11), pile = [...MODS];
+    for (let i = pile.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [pile[i], pile[j]] = [pile[j], pile[i]]; }
+    const has = pile.splice(0, styles.length);
+    has.forEach((m, i) => { if (back(m, i)) { has[i] = pile.splice(Math.floor(random() * pile.length), 1)[0]; pile.push(m); } });
+    const x = race(t, rules, styles, has, k * 7919 + 1);
+    x.r.ships.forEach((s, i) => { for (const d of [mods[has[i]], grid[x.grid.indexOf(i)], ships[i]]) { d.n++; if (s.place === 1) d.wins++; d.points += pointsFor(s.place, styles.length); if (s.used) d.used++; } });
+  }
+  return { mods, grid, ships };
+}
 if (process.argv[1]?.endsWith("orbit-burn-sim.ts")) {
   const tracks = MAPS.flatMap((m) => [m, mapOf(`${m.id}-ccw`)]).map(buildTrack).filter((_, i) => !process.argv[4] || i === Number(process.argv[4])), only = process.argv[3] ?? "all";
   const base = (t: Track, laps = 3, spare = 0.15): Rules => ({ laps, cards: cardsFor(t, laps, spare), thrusters: true, order: "leader", dock: "stop", swap: false });
@@ -74,6 +94,10 @@ if (process.argv[1]?.endsWith("orbit-burn-sim.ts")) {
     console.log("One ship with another style among steady ones: wins, and average points (a fair share in brackets)");
     console.table(tracks.map((t) => { const row: Record<string, string> = { map: t.id, fair: pct(1, t.ships) };
       for (const [name, st] of Object.entries(S)) { let w = 0, p = 0; for (let k = 0; k < N; k++) { const x = race(t, base(t), [st, ...Array(t.ships - 1).fill(S.steady)], Array(t.ships).fill(null), k * 7919 + 3); if (x.r.ships[0].place === 1) w++; p += pointsFor(x.r.ships[0].place, t.ships); } row[name] = `${pct(w, N)} ${(p / N).toFixed(2)}`; } return row; }));
+  }
+  if (only === "all" || only === "dealt") {
+    console.log("Four of the strongest AI players, each dealt another modifier: wins (a fair share is 25 %)");
+    for (const laps of [2, 3, 4]) console.table(tracks.map((t) => { const x = dealt(t, base(t, laps), Array(4).fill(STRONG), N); return { map: t.id, laps, ...Object.fromEntries(Object.entries(x.mods).map(([m, d]) => [m, pct(d.wins, d.n)])), grid: x.grid.map((d) => Math.round((100 * d.wins) / d.n)).join("/") }; }));
   }
   if (only === "all" || only === "mods") {
     console.log("One ship with a modifier among ships without: wins, and how often it was used");
