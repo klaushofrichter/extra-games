@@ -7,6 +7,7 @@ import { moveByHand } from "/games/orbit-burn/assets/drag.js";
 import { SLABS } from "/games/orbit-burn/assets/tracks/slabs.js";
 import { shape, trackImage } from "/games/orbit-burn/assets/maps.js";
 import { backHTML, fuelHTML, modHTML, MODS, moveHTML } from "/games/orbit-burn/assets/parts.js";
+import { cue, loadSounds } from "/games/orbit-burn/assets/sounds.js";
 import { loadShips, shipImage, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
 
 const X0 = 100, Y0 = 116, STEP = 210;
@@ -118,6 +119,7 @@ export function mount(root, ctx) {
     if (turnShown === key || !p) return;
     turnShown = key;
     big = null;
+    cue(info, "clack");
     seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: view.ships[i].seat });
     drawWindow(`${view.ships[i].name} plays`);
     if (!reduced()) {
@@ -159,16 +161,18 @@ export function mount(root, ctx) {
       drawMap();
       view.ships.forEach((s, i) => place(i, s.space, false));
       drawWindow();
-      for (const i of view.grid) { if (gone) return; const el = shipEl(i); el.style.opacity = "1"; if (!reduced()) await el.animate([{ opacity: 0, transform: `${css(el.pose)} scale(3)` }, { opacity: 1, transform: css(el.pose) }], { duration: 420, easing: "ease-in" }).finished.catch(() => {}); await wait(120); }
+      for (const i of view.grid) { if (gone) return; const el = shipEl(i); el.style.opacity = "1"; if (!reduced()) await el.animate([{ opacity: 0, transform: `${css(el.pose)} scale(3)` }, { opacity: 1, transform: css(el.pose) }], { duration: 420, easing: "ease-in" }).finished.catch(() => {}); if (gone) return; cue(info, "land", { rate: 0.94 + (i % 4) * 0.04 }); await wait(120); }
     } else if (e.name === "picked") {
       const s = next.ships[d.ship], p = plates()[s.seat];
       // Onto the box's place for the movement card, 96 px to the right of its middle as its player sees it.
       const a = ((p?.rot ?? 0) * Math.PI) / 180;
+      cue(info, "clack", { rate: 0.85 });
       if (p) sling.fly(s.seat, { item: {}, to: { x: p.x + 96 * Math.cos(a), y: p.y + 96 * Math.sin(a), angle: p.rot, scale: 0.69 } }).catch(() => {});
     } else if (e.name === "reveal") {
       faces = d.picks.map((p) => p && { card: p.card });
       view = { ...view, phase: "move", moving: -1, targets: [], ships: view.ships.map((s, i) => ({ ...s, card: d.picks[i]?.card ?? null, picked: false })) };
       seatPlates(box, { ...info, seatPositions: plates() }, plateText);
+      cue(info, "clack", { times: d.picks.filter(Boolean).length });
       drawWindow("The cards are shown");
       drawTargets();
       await wait(1100);
@@ -187,11 +191,18 @@ export function mount(root, ctx) {
       seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: s.seat });
       drawTargets();
       drawWindow(d.note === "blocked" ? `${s.name} is blocked` : d.note === "refueled" ? `${s.name} refuels` : d.finish ? `${s.name} is over the line!` : `${s.name} flies ${d.card || 1}${d.mod ? ` with ${MODS[d.mod].name}` : ""}`);
+      const legs = shipEl(d.ship).put && d.path.length ? 1 : d.path.length;
+      if (d.note === "blocked") cue(info, "blocked");
+      // Every ship's engine has its own pitch.
+      if (legs) cue(info, "flight", { ms: STEP * legs, rate: 0.88 + (s.design % 5) * 0.06 });
+      if (d.mod) cue(info, "boost");
       if (d.note === "blocked" && !reduced()) { const el = shipEl(d.ship); await el.animate([0, 5, -5, 4, 0].map((x) => ({ transform: `${css(el.pose)} translateX(${x}px)` })), { duration: 380 }).finished.catch(() => {}); }
       // A ship put down by hand is there already.
       const put = shipEl(d.ship).put && d.path.length;
       shipEl(d.ship).put = false;
       await glide(d.ship, put ? [pose(d.path.at(-1))] : d.path.map(pose), STEP);
+      if (d.note === "refueled") cue(info, "refuel");
+      if (d.finish) cue(info, "flyby");
       if (d.finish || d.out) { const el = shipEl(d.ship), p = el.pose, r = (p.a * Math.PI) / 180; if (!reduced()) await el.animate([{ transform: css(p), opacity: 1 }, { transform: css({ ...p, x: p.x + 190 * Math.cos(r), y: p.y + 190 * Math.sin(r) }), opacity: 0 }], { duration: 650, easing: "ease-in" }).finished.catch(() => {}); el.style.opacity = "0"; }
       await wait(d.path.length ? 160 : 420);
     }
@@ -207,8 +218,12 @@ export function mount(root, ctx) {
         if (view.round === v.round) await present(v.moving, v.ships[v.moving].card);
         if (gone) break;
       }
+      const over = (x) => x.phase === "result" || x.phase === "over";
+      if (over(v) && !over(view)) cue(info, "win");
+      else if (v.ships.some((s, i) => s.place < 0 && view.ships[i]?.place === 0)) cue(info, "out");
       view = v;
       draw();
+      if (v.phase === "move" && v.moving >= 0 && v.targets.length) cue(info, "lit");
       // An AI player's choice stays lit long enough to be seen (the table waits for the board before it moves).
       if (v.phase === "move" && v.moving >= 0 && isAI(v.moving)) await wait(LIT_MS);
     }
@@ -241,6 +256,7 @@ export function mount(root, ctx) {
   });
   ticking = setInterval(() => { const el = $("[data-next] span"), ms = info && remainingMs(info, "next"); if (el && ms !== null) el.textContent = `(${Math.ceil(ms / 1000)})`; }, 500);
 
+  loadSounds(ctx.assetUrl);
   loadShips(ctx.assetUrl("ships.webp"), () => { if (view && !gone) { view.ships.forEach((_, i) => shipEl(i)); if (!running) draw(); } });
 
   return {

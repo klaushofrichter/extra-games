@@ -223,6 +223,13 @@ def part(browser, ships, port, settings):
             assert board.locator(".ob-list").evaluate("e => e.scrollTop") > 60, "the last moves scroll under a finger"
             shot(board, f"{name}-scrolled")
             shot(decks[0], f"{name}-end-phone")
+            # Sounds: the last 50 asked for, played or (a browser without sound) dropped. The fanfare comes when the board
+            # has shown the last ships' flights, which takes a slow machine a while after the race has ended.
+            want, heard, end = {"clack", "lit", "flight", "win"}, set(), time.time() + 20
+            while not want <= heard and time.time() < end:
+                heard |= set(board.evaluate("[...(window.gameTableSounds || []), ...(window.gameTableSoundsDropped || []).map((s) => s.split(':')[0])]"))
+                time.sleep(0.3)
+            assert want <= heard, heard
             text = a("GET", "/state")["summary"]["text"]
             assert "win" in text, text
         for d in decks:
