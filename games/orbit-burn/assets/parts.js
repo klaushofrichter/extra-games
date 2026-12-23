@@ -1,0 +1,22 @@
+// What the board and the phone draw alike: the movement cards, the modifier cards and the fuel gauge.
+export const MODS = {
+  afterburner: { name: "Afterburner", text: "Fly one space more than your card says.", when: "pick" },
+  "gravity-well": { name: "Gravity Well", text: "Take one space from the leader's move and add it to yours.", when: "pick" },
+  "hyper-jump": { name: "Hyper Jump", text: "Jump over one ship on your way. Its space counts.", when: "pick" },
+  sidestep: { name: "Sidestep", text: "Slip one lane to the side, then fly one space more than your card.", when: "turn" },
+  "extra-tank": { name: "Extra Tank", text: "You need not refuel. It opens by itself when you pass the station for the last time.", when: "auto" },
+  reboot: { name: "System Reboot", text: "Throw one card away and draw a new one, before you choose.", when: "swap" },
+  shield: { name: "Deflector Shield", text: "Gravity Well never works on you. Once, when you are blocked, push on as far as the track is free.", when: "turn" },
+  slipstream: { name: "Slipstream", text: "Fly two spaces more, if a ship is one or two spaces ahead in your lane when you choose.", when: "pick" },
+  brake: { name: "Emergency Brake", text: "Fly one space less than your card says, on your turn.", when: "turn" },
+};
+/** The pictures in cards.webp, four in a row (scripts/orbit-burn-cards.py). */
+const CARDS = ["move-1", "move-2", "move-3", "move-4", "move-5", "move-6", "back", "afterburner", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "reboot", "shield", "slipstream", "brake"];
+const art = (name) => { const k = Math.max(0, CARDS.indexOf(name)); return `background-position:${((k % 4) * 100) / 3}% ${(Math.floor(k / 4) * 100) / 3}%`; };
+export const backHTML = `<div class="ob-card back" style="${art("back")}"></div>`;
+export const moveHTML = (n) => `<div class="ob-card move ${n ? "" : "dry"}" style="${art(`move-${n || 1}`)}"><b>${n || 1}</b>${n ? "" : "<span>Thrusters</span>"}</div>`;
+export const modHTML = (m) => `<div class="ob-card mod" style="${art(m)}"><span>${MODS[m]?.name ?? ""}</span></div>`;
+/** A modifier's picture without its name. */
+export const modArt = (m) => `<div class="ob-card" style="${art(m)}"></div>`;
+export const pumpSVG = '<svg class="ob-pump" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v18M2 22h15M7 6h5v5H7zM15 12h2v5a2 2 0 0 0 4 0V8l-4-4"/></svg>';
+export const fuelHTML = (g, done) => `<div class="ob-fuel${g < 0.25 ? " low" : ""}" title="Fuel">${Array.from({ length: 10 }, (_, i) => `<i class="${i < Math.ceil(g * 10 - 0.001) ? "on" : ""}"></i>`).join("")}</div><div class="ob-tank ${done ? "done" : ""}" title="${done ? "Refueled" : "Not refueled yet"}">${pumpSVG}</div>`;

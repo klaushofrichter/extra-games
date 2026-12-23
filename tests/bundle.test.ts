@@ -31,7 +31,7 @@ async function repoFiles() {
 
 /** The game folders under games/. */
 /** Games kept from tables' lobbies until Klaus approves them (the manifest's `test: true`; E-122). */
-const UNRELEASED = new Set<string>([]);
+const UNRELEASED = new Set<string>(["orbit-burn"]);
 
 async function gameIds() {
   return (await readdir(GAMES_DIR, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name);

@@ -1,0 +1,261 @@
+// Orbit Burn's board: the track around a free middle, the ships, and two squares in the middle, one with
+// what happens now and one with the last moves; each turns on its spot to the side the game faces. The players' boxes show ship, place, fuel and cards. The moves of
+// a round arrive together and are shown one after another.
+import { esc, playerColor, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
+import { slingBoard } from "/shared/sling.js";
+import { moveByHand } from "/games/orbit-burn/assets/drag.js";
+import { SLABS } from "/games/orbit-burn/assets/tracks/slabs.js";
+import { shape, trackImage } from "/games/orbit-burn/assets/maps.js";
+import { backHTML, fuelHTML, modHTML, MODS, moveHTML } from "/games/orbit-burn/assets/parts.js";
+import { loadShips, shipImage, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
+
+const X0 = 100, Y0 = 116, STEP = 210;
+/** A card on its way to the middle; how long the spaces an AI player may choose from stay lit; and a single space. */
+const CARD_MS = 480, LIT_MS = 750, ONE_MS = 380;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const nth = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
+
+export function mount(root, ctx) {
+  useStyles("/games/orbit-burn/assets/shared.css");
+  useStyles("/games/orbit-burn/board.css");
+  root.innerHTML = `<div class="ob-root" data-orbit-burn><div class="ob-sky"></div><svg class="ob-map" viewBox="0 0 1920 1080"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs>
+    <g class="ob-field" transform="translate(${X0} ${Y0})"><g class="ob-ground"></g><g class="ob-targets"></g><g class="ob-ships"></g></g></svg><div class="ob-square now"></div><div class="ob-square past"><div class="ob-list"></div></div></div>`;
+  const box = root.querySelector(".ob-root"), $ = (s) => box.querySelector(s);
+  let view = null, info = null, map = "", gone = false, running = false, said = ["", ""], words = null, big = null, turnShown = "", said2 = "", ticking = null;
+  const queue = [], waiters = [], ships = new Map();
+  let faces = []; // the round's cards, also after a ship has moved
+  const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const sling = slingBoard(box, { render: () => backHTML, size: { w: 76, h: 110 } });
+
+  // ---------- plates ----------
+  /** The boxes sit close to the edge, so that the map keeps its size. */
+  const plates = () => Object.fromEntries(Object.entries(info.seatPositions ?? {}).map(([seat, p]) => [seat, { ...p, x: p.edge === "east" ? 1920 - 53 : p.edge === "west" ? 53 : p.x, y: p.edge === "south" ? 1080 - 53 : p.edge === "north" ? 53 : p.y }]));
+  const shipOf = (seat) => view.ships.findIndex((s) => s.seat === seat);
+  function plateText(seat) {
+    const i = shipOf(seat), s = view.ships[i];
+    if (!s) return "";
+    const card = s.card ?? faces[i]?.card, face = card !== null && card !== undefined && view.phase === "move";
+    return `<div class="ob-face"><img alt="" src="${shipURL(s.design, playerColor(info, seat))}"></div><span class="ob-place">${s.place < 0 ? "–" : s.position || ""}</span><div class="ob-low">${fuelHTML(s.gauge, s.fueled)}</div>
+      <div class="ob-slot a ${face ? (s.card === null ? "done" : "") : s.picked ? "" : "empty"}">${face ? moveHTML(card) : s.picked ? backHTML : ""}</div><div class="ob-slot b ${s.mods ? "" : "empty"}">${s.mods ? (s.mod ? modHTML(s.mod) : backHTML) : ""}</div>`;
+  }
+  const colour = (i) => playerColor(info, view.ships[i].seat);
+
+  // ---------- the track ----------
+  function drawMap() {
+    if (map === view.map) return;
+    map = view.map;
+    $(".ob-sky").style.backgroundImage = `url("${ctx.assetUrl(`board/${map.replace("-ccw", "")}.webp`)}")`;
+    const s = shape(map), sign = s.station.sign, a = ((sign.angle % 180) + 180) % 180;
+    $(".ob-ground").innerHTML = `${trackImage(ctx.assetUrl(`tracks/${map}.webp`))}<text class="ob-sign" transform="translate(${sign.x} ${sign.y}) rotate(${a > 90 ? a - 180 : a})">REFUEL</text>`;
+  }
+  const pose = (space) => { const p = shape(view.map).spaces[space]; return { x: p.x, y: p.y, a: p.angle }; };
+  const css = (p) => `translate(${p.x}px, ${p.y}px) rotate(${p.a}deg)`;
+  function shipEl(i) {
+    let el = ships.get(i);
+    if (!el) {
+      el = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      el.setAttribute("class", "ob-ship");
+      $(".ob-ships").append(el);
+      ships.set(i, el);
+      el.dataset.of = String(i);
+    }
+    const { design } = view.ships[i], look = shipImage(design, colour(i), shipSize(design, shape(view.map).w));
+    if (el.look !== look) el.innerHTML = el.look = look;
+    return el;
+  }
+  function place(i, space, shown = true) {
+    const el = shipEl(i);
+    el.pose = pose(space);
+    el.style.transform = css(el.pose);
+    el.style.opacity = shown ? "1" : "0";
+  }
+  async function glide(i, poses, ms) {
+    const el = shipEl(i), all = [el.pose];
+    // Turn the short way from one space to the next.
+    for (const p of poses) { const last = all.at(-1); all.push({ ...p, a: last.a + ((((p.a - last.a) % 360) + 540) % 360) - 180 }); }
+    if (all.length > 1 && !reduced()) await el.animate(all.map((p) => ({ transform: css(p) })), { duration: ms * poses.length, easing: "ease-in-out" }).finished.catch(() => {});
+    el.pose = all.at(-1);
+    el.style.transform = css(el.pose);
+  }
+
+  // ---------- the squares in the middle ----------
+  function say() {
+    const v = view, name = (i) => v.ships[i]?.name ?? "?";
+    if (v.phase === "grid") return `Race ${v.raceNo}: the grid is drawn`;
+    if (v.phase === "fit") { const left = v.ships.filter((s) => !s.ready); return left.length === 1 ? `${left[0].name} looks at the modifier` : "Look at your modifier on your phone"; }
+    if (v.phase === "result" || v.phase === "over") return `${name(v.ships.findIndex((s) => s.place === 1))} wins the race`;
+    if (v.phase === "pick") { const left = v.ships.filter((s) => s.place === 0 && !s.picked); return left.length === 1 ? `${left[0].name} is choosing a card` : "Choose a card on your phone"; }
+    return v.moving >= 0 ? (isAI(v.moving) ? `${name(v.moving)} chooses a space` : v.targets.length ? `${name(v.moving)}: drag your ship to a lit space` : `${name(v.moving)} decides on the phone`) : "The ships move";
+  }
+  function drawWindow(text) {
+    words = text ?? null; // kept, so that the squares can turn in the middle of a move
+    text ??= say();
+    const v = view, rot = info.rotation ?? 0, end = v.phase === "result" || v.phase === "over", first = rot === 180 || rot === 90 ? 1 : -1;
+    const lap = Math.min(v.laps, Math.max(1, ...v.ships.map((s) => s.line)));
+    const row = (i, right, note = "") => `<div class="ob-move" style="--c:${colour(i)}"><span>${esc(v.ships[i].name)}</span><em>${esc(note)}</em><b>${right}</b></div>`;
+    const list = end
+      ? v.ships.map((s, i) => ({ s, i })).sort((a, b) => (a.s.place < 0 ? 99 : a.s.place) - (b.s.place < 0 ? 99 : b.s.place)).map(({ s, i }) => row(i, `+${v.won[i] ?? 0}`, s.place > 0 ? nth(s.place) : "out"))
+      : [];
+    // The newest round first, each under its own heading.
+    const rounds = [...v.past].reverse().map((p, k, all) => `${p.round !== all[k - 1]?.round ? `<h3>Round ${p.round}</h3>` : ""}${row(p.ship, p.card || 1, [p.note, p.mod ? MODS[p.mod].name : ""].filter(Boolean).join(", "))}`);
+    const now = `<div class="ob-say">${esc(text)}</div><div class="ob-facts"><div>Round<b>${v.round}</b></div><div>Lap<b>${lap} <small>of ${v.laps}</small></b></div>${v.races > 1 ? `<div>Race<b>${v.raceNo} <small>of ${v.races}</small></b></div>` : ""}</div>${big !== null && !end ? `<div class="ob-big">${moveHTML(big)}</div>` : ""}${v.phase === "result" ? `<button type="button" data-next>Next race <span></span></button>` : ""}`;
+    const past = `${end ? `<h3>Result</h3>${list.join("")}` : ""}${rounds.length ? rounds.join("") : end ? "" : "<h3>Last moves</h3>"}`;
+    // The reader's first square is the left or the upper one, whichever side they sit on.
+    [[$(".ob-square.now"), now, first], [$(".ob-square.past"), past, -first]].forEach(([el, markup, side], k) => {
+      const into = k ? $(".ob-list") : el;
+      el.style.transform = `translate(-50%, -50%) translateX(${side * 172}px) rotate(${rot}deg)`;
+      if (markup === said[k]) return;
+      // Someone who scrolled back keeps their place when a move is added on top.
+      const top = into.scrollTop, high = into.scrollHeight;
+      said[k] = markup;
+      into.innerHTML = markup;
+      if (k && top > 4) into.scrollTop = top + into.scrollHeight - high;
+    });
+  }
+  /** A ship's turn: its card flies from the player's box to the middle, before its spaces light up. */
+  async function present(i, card) {
+    const key = `${view.raceNo}:${view.round}:${i}`, p = plates()[view.ships[i].seat];
+    if (turnShown === key || !p) return;
+    turnShown = key;
+    big = null;
+    seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: view.ships[i].seat });
+    drawWindow(`${view.ships[i].name} plays`);
+    if (!reduced()) {
+      const rot = info.rotation ?? 0, r = (rot * Math.PI) / 180, a = ((p.rot ?? 0) * Math.PI) / 180, side = rot === 180 || rot === 90 ? 1 : -1;
+      const from = { x: p.x + 96 * Math.cos(a), y: p.y + 96 * Math.sin(a) }, to = { x: 960 + side * 172 + 84 * Math.cos(r) - 58 * Math.sin(r), y: 530 + 84 * Math.sin(r) + 58 * Math.cos(r) };
+      const turn = ((((rot - (p.rot ?? 0)) % 360) + 540) % 360) - 180, el = document.createElement("div");
+      el.className = "ob-flying";
+      el.innerHTML = moveHTML(card);
+      box.append(el);
+      const at = (q, deg, k) => `translate(${q.x}px, ${q.y}px) translate(-50%, -50%) rotate(${deg}deg) scale(${k})`;
+      await el.animate([{ transform: at(from, p.rot ?? 0, 0.54) }, { transform: at({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, (p.rot ?? 0) + turn / 2, 1.25), offset: 0.55 }, { transform: at(to, (p.rot ?? 0) + turn, 1) }], { duration: CARD_MS, easing: "ease-in-out" }).finished.catch(() => {});
+      el.remove();
+    }
+    if (gone) return;
+    big = card;
+    drawWindow(`${view.ships[i].name} plays`);
+  }
+  const isAI = (i) => info.players?.find((p) => p.seat === view.ships[i].seat)?.kind === "ai";
+  function drawTargets() {
+    const v = view, open = v.moving >= 0 && v.phase === "move", mine = open && (info.controlSeats ?? []).includes(v.ships[v.moving].seat);
+    const markup = open ? v.targets.map((t) => { const d = SLABS[v.map][t]; return d ? `<g class="ob-target ${mine ? "" : "still"}" data-to="${t}"><path d="${d}"/></g>` : ""; }).join("") : "";
+    if (open) $(".ob-targets").style.setProperty("--c", colour(v.moving));
+    if (markup !== said2) { said2 = markup; $(".ob-targets").innerHTML = markup; }
+  }
+  function draw() {
+    drawMap();
+    if (view.phase !== "move") { faces = []; big = null; }
+    view.ships.forEach((s, i) => place(i, s.space, s.place === 0));
+    seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: view.moving >= 0 && view.phase === "move" ? view.ships[view.moving].seat : null });
+    drawWindow();
+    drawTargets();
+  }
+
+  // ---------- what happened ----------
+  async function show(e, next) {
+    const d = e.data ?? {};
+    if (e.name === "grid") {
+      view = next;
+      drawMap();
+      view.ships.forEach((s, i) => place(i, s.space, false));
+      drawWindow();
+      for (const i of view.grid) { if (gone) return; const el = shipEl(i); el.style.opacity = "1"; if (!reduced()) await el.animate([{ opacity: 0, transform: `${css(el.pose)} scale(3)` }, { opacity: 1, transform: css(el.pose) }], { duration: 420, easing: "ease-in" }).finished.catch(() => {}); await wait(120); }
+    } else if (e.name === "picked") {
+      const s = next.ships[d.ship], p = plates()[s.seat];
+      // Onto the box's place for the movement card, 96 px to the right of its middle as its player sees it.
+      const a = ((p?.rot ?? 0) * Math.PI) / 180;
+      if (p) sling.fly(s.seat, { item: {}, to: { x: p.x + 96 * Math.cos(a), y: p.y + 96 * Math.sin(a), angle: p.rot, scale: 0.69 } }).catch(() => {});
+    } else if (e.name === "reveal") {
+      faces = d.picks.map((p) => p && { card: p.card });
+      view = { ...view, phase: "move", moving: -1, targets: [], ships: view.ships.map((s, i) => ({ ...s, card: d.picks[i]?.card ?? null, picked: false })) };
+      seatPlates(box, { ...info, seatPositions: plates() }, plateText);
+      drawWindow("The cards are shown");
+      drawTargets();
+      await wait(1100);
+    } else if (e.name === "move") {
+      const s = view.ships[d.ship], decided = turnShown === `${view.raceNo}:${view.round}:${d.ship}`;
+      await present(d.ship, d.card);
+      if (gone) return;
+      if (!decided && d.path.length) {
+        // Nothing to decide: the space it goes to lights up for a moment.
+        $(".ob-targets").style.setProperty("--c", colour(d.ship));
+        $(".ob-targets").innerHTML = `<g class="ob-target still"><path d="${SLABS[view.map][d.path.at(-1)]}"/></g>`;
+        said2 = null;
+        await wait(ONE_MS);
+      }
+      view = { ...view, moving: -1, targets: [], past: [...view.past, { round: view.round, ship: d.ship, card: d.card, mod: d.mod ?? undefined, note: d.note }], ships: view.ships.map((x, i) => (i === d.ship ? { ...x, card: null, mod: d.mod ?? x.mod, fueled: d.fueled, gauge: d.gauge, space: d.path.at(-1) ?? x.space } : x)) };
+      seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: s.seat });
+      drawTargets();
+      drawWindow(d.note === "blocked" ? `${s.name} is blocked` : d.note === "refueled" ? `${s.name} refuels` : d.finish ? `${s.name} is over the line!` : `${s.name} flies ${d.card || 1}${d.mod ? ` with ${MODS[d.mod].name}` : ""}`);
+      if (d.note === "blocked" && !reduced()) { const el = shipEl(d.ship); await el.animate([0, 5, -5, 4, 0].map((x) => ({ transform: `${css(el.pose)} translateX(${x}px)` })), { duration: 380 }).finished.catch(() => {}); }
+      // A ship put down by hand is there already.
+      const put = shipEl(d.ship).put && d.path.length;
+      shipEl(d.ship).put = false;
+      await glide(d.ship, put ? [pose(d.path.at(-1))] : d.path.map(pose), STEP);
+      if (d.finish || d.out) { const el = shipEl(d.ship), p = el.pose, r = (p.a * Math.PI) / 180; if (!reduced()) await el.animate([{ transform: css(p), opacity: 1 }, { transform: css({ ...p, x: p.x + 190 * Math.cos(r), y: p.y + 190 * Math.sin(r) }), opacity: 0 }], { duration: 650, easing: "ease-in" }).finished.catch(() => {}); el.style.opacity = "0"; }
+      await wait(d.path.length ? 160 : 420);
+    }
+  }
+  async function run() {
+    if (running) return;
+    running = true;
+    while (queue.length && !gone) {
+      const { v, events } = queue.shift();
+      try { for (const e of events) { if (gone) break; await show(e, v); } } catch (err) { console.error(err); }
+      if (gone) break;
+      if (v.phase === "move" && v.moving >= 0) {
+        if (view.round === v.round) await present(v.moving, v.ships[v.moving].card);
+        if (gone) break;
+      }
+      view = v;
+      draw();
+      // An AI player's choice stays lit long enough to be seen (the table waits for the board before it moves).
+      if (v.phase === "move" && v.moving >= 0 && isAI(v.moving)) await wait(LIT_MS);
+    }
+    running = false;
+    waiters.splice(0).forEach((f) => f());
+  }
+  box.addEventListener("click", (e) => {
+    if (e.target.closest?.("[data-next]")) ctx.skipTimer("next");
+  });
+  touchScroll($(".ob-list"));
+  const lit = (to) => box.querySelectorAll(".ob-target").forEach((g) => g.classList.toggle("on", Number(g.dataset.to) === to));
+  const letGo = moveByHand($(".ob-map"), $(".ob-field"), {
+    turn: () => {
+      if (!view || running || view.phase !== "move" || view.moving < 0 || !view.targets.length || !(info.controlSeats ?? []).includes(view.ships[view.moving].seat)) return null;
+      const s = shape(view.map);
+      return { ship: shipEl(view.moving).pose, lane: s.w, targets: view.targets.map((to) => ({ to, x: s.spaces[to].x, y: s.spaces[to].y })) };
+    },
+    follow: (p, target) => {
+      if (view.moving < 0) return;
+      const el = shipEl(view.moving);
+      el.style.transform = css(p ? { ...p, a: target ? shape(view.map).spaces[target.to].angle : el.pose.a } : el.pose);
+      lit(target?.to ?? -1);
+    },
+    drop: async (target, dragged) => {
+      const i = view.moving, el = shipEl(i), home = el.pose;
+      if (dragged) { el.put = true; el.pose = pose(target.to); el.style.transform = css(el.pose); }
+      const r = await ctx.act(view.ships[i].seat, "go", { to: target.to });
+      if (!r?.ok && el.put) { el.put = false; el.pose = home; el.style.transform = css(home); }
+    },
+  });
+  ticking = setInterval(() => { const el = $("[data-next] span"), ms = info && remainingMs(info, "next"); if (el && ms !== null) el.textContent = `(${Math.ceil(ms / 1000)})`; }, 500);
+
+  loadShips(ctx.assetUrl("ships.webp"), () => { if (view && !gone) { view.ships.forEach((_, i) => shipEl(i)); if (!running) draw(); } });
+
+  return {
+    update(v, events, i) {
+      const turned = view && info?.rotation !== i.rotation;
+      info = i;
+      sling.info?.(i);
+      if (turned) { drawWindow(words); drawTargets(); }
+      if (!view) { view = v; if (!events.some((e) => e.name === "grid")) draw(); }
+      else if (!events.length && !running && !queue.length) { view = v; draw(); return; }
+      queue.push({ v, events });
+      run();
+    },
+    gesture: (seat, data) => sling.gesture(seat, data),
+    whenIdle: () => (running || queue.length ? new Promise((r) => waiters.push(r)) : Promise.resolve()),
+    destroy() { gone = true; clearInterval(ticking); letGo(); sling.destroy(); waiters.splice(0).forEach((f) => f()); },
+  };
+}
