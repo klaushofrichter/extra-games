@@ -1,4 +1,4 @@
-// Lights On (E-209, E-210): a game of power lines and a secret for 2 to 8 players. The rules are in engine/ (pure
+// Lights On (E-209, E-210): a game of power lines and a secret for 3 to 8 players. The rules are in engine/ (pure
 // functions on plain JSON), what fits and what has power in assets/grid.js (shared with the board and the phones), the
 // AI players in ai/. This file is the SDK adapter: intents, the pause between rounds, views, the end and the awards.
 import { count, defineGame, leastAward, list, mostAward, type GameAward, type StepInfo } from "@game-table/sdk";

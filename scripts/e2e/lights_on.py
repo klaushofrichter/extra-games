@@ -19,7 +19,7 @@ Checks on the way:
   - several rounds (rounds below): the results with every role on the board and the phones, the countdown to the next round,
     Stop, Starview meanwhile and after the game, the winner's announcement and the buttons that show it again;
   - reduced motion: a game of AI players is shown to its end.
-Screenshots with 2, 4 and 8 players, facing south, east and north (LIGHTS_SHOTS=dir copies them there).
+Screenshots with 3, 4 and 8 players, facing south, east and north (LIGHTS_SHOTS=dir copies them there).
 
 Starts its own Table Host from .games-service (PORT, default 8360) with test games shown. ONLY=phones, sky, rounds or
 board runs one part.
@@ -784,7 +784,7 @@ def main():
                 assert errors == [], "\n".join(errors)
                 return
 
-            ai_game(board, 2, 7, "board-2", ("south", "east"))
+            ai_game(board, 3, 7, "board-3", ("south", "east"))
             T.to_lobby(board)
             clear_seats()
             ai_game(board, 8, 14, "board-8", ("south", "east", "north", "west"))

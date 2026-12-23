@@ -307,7 +307,7 @@ export function mount(root, ctx) {
     box.classList.toggle("lo-choosing", tap);
     if (!on) return void (el.innerHTML = "");
     const pick = view.starter.pick;
-    el.innerHTML = `<h2>Who begins?</h2><p>${tap ? "Tap a player's box to choose who begins, or leave it to chance." : "The table chooses who begins."}</p><p class="lo-stargazers"><i class="lo-role" style="${rolePos("stars")}"></i>${starsText(view.roles, view.order.length)} The crew needs ${view.need} lights.</p>
+    el.innerHTML = `<h2>Who begins?</h2><p>${tap ? "Tap a player's box to choose who begins, or leave it to chance." : "The table chooses who begins."}</p><p class="lo-stargazers"><i class="lo-role" style="${rolePos("stars")}"></i>${starsText(view.roles)} The crew needs ${view.need} lights.</p>
       <p class="lo-pick">${pick === null ? `${ICON.bulb}<b>Chance decides</b>` : `<i class="lo-facepic" style="${facePos(view.players[pick].face)};--seat:${color(pick)}"></i><b>${esc(nameOf(pick))} begins</b>`}</p>
       ${info.boardControl ? `<div class="lo-buttons"><button type="button" class="go" data-begin>${ICON.ok}<span>Start</span></button></div>` : ""}`;
     el.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;

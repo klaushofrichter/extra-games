@@ -87,7 +87,7 @@ describe("Starview in the rules", async () => {
   const game = await loadGame("lights-on");
   const S = (rt: any) => rt.state as State;
   it("takes the moment and the time zone's place from the board, once", () => {
-    const { rt } = start(game, 2), at = Date.UTC(2026, 11, 22, 20, 0, 30);
+    const { rt } = start(game, 3), at = Date.UTC(2026, 11, 22, 20, 0, 30);
     expect(rt.boardView()).toMatchObject({ sky: { at: null, lat: 51.5, lon: 0, watch: false } });
     for (const bad of [{}, { at: "x" }, { at: -1e15 }, { at: Infinity }]) expect(rt.submit(0, { name: "night", payload: bad }, "board" as any).ok).toBe(false);
     expect(rt.submit(0, { name: "night", payload: { at, lat: 35.68, lon: 139.7 } }, "board" as any).ok).toBe(true);
@@ -96,7 +96,7 @@ describe("Starview in the rules", async () => {
   });
   it("uses the setting's city or latitude and longitude, whatever the board's time zone", () => {
     for (const [settings, want] of [[{ skyPlace: "sydney" }, { lat: -33.9, lon: 151.2 }], [{ skyPlace: "manual", skyLat: -12.34, skyLon: 170 }, { lat: -12.3, lon: 170 }]] as const) {
-      const { rt } = start(game, 2, settings);
+      const { rt } = start(game, 3, settings);
       rt.submit(0, { name: "night", payload: { at: Date.UTC(2030, 0, 1), lat: 1, lon: 1 } }, "board" as any);
       expect(S(rt).sky).toMatchObject(want);
     }

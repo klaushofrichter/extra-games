@@ -100,15 +100,13 @@ describe("the grid", () => {
 });
 
 describe("a round", () => {
-  it("deals the round's cards, the roles, one more with two players only, and a favourite that works: a far corner for stargazers", () => {
+  it("deals the round's cards, the roles, and a favourite that works: a far corner for stargazers", () => {
     expect(KIND_OF).toHaveLength(60);
-    for (let n = 2; n <= 8; n++)
+    for (let n = 3; n <= 8; n++)
       for (let seed = 1; seed < 6; seed++) {
         const s = start(game, n, {}, seed).rt.state as unknown as State, t = RULES.table[n];
-        expect(t.crew + t.stars).toBe(n === 2 ? 3 : n);
-        expect(s.unseen === null).toBe(n > 2);
-        const roles = [...s.order.map((x) => s.players[x].role), s.unseen];
-        expect(roles.filter((r) => r === "stars")).toHaveLength(t.stars);
+        expect(t.crew + t.stars).toBe(n);
+        expect(s.order.filter((x) => s.players[x].role === "stars")).toHaveLength(t.stars);
         const all = [...s.deck, ...s.order.flatMap((x) => s.players[x].hand)];
         expect(all).toHaveLength(t.cards);
         expect(new Set(all).size).toBe(t.cards);
@@ -229,11 +227,11 @@ describe("a round", () => {
 describe("several rounds (E-214)", () => {
   const S = (rt: any) => rt.state as State;
   it("offers 1, 2, 3, 5 or 7 rounds; a number kept from before still counts", () => {
-    for (const [given, want] of [[undefined, 1], [2, 2], ["3", 3], ["5", 5], ["7", 7]] as const) expect(S(table(game, 2, given === undefined ? {} : { rounds: given }).rt).rounds).toBe(want);
-    for (const bad of [4, 6, 8, "x"]) expect(() => table(game, 2, { rounds: bad })).toThrow(/Rounds/);
+    for (const [given, want] of [[undefined, 1], [2, 2], ["3", 3], ["5", 5], ["7", 7]] as const) expect(S(table(game, 3, given === undefined ? {} : { rounds: given }).rt).rounds).toBe(want);
+    for (const bad of [4, 6, 8, "x"]) expect(() => table(game, 3, { rounds: bad })).toThrow(/Rounds/);
   });
-  it("adds up seven rounds with 2 and with 8 players: the first player passes on, points, roles and favourites count", () => {
-    for (const n of [2, 8]) {
+  it("adds up seven rounds with 3 and with 8 players: the first player passes on, points, roles and favourites count", () => {
+    for (const n of [3, 8]) {
       const { rt, clock: time } = start(game, n, { rounds: "7" }, 11), firsts: number[] = [], points: Record<number, number> = {};
       let round = 0;
       while (!rt.over) {
@@ -326,7 +324,7 @@ describe("a game from before (E-214)", () => {
     delete s.starter;
     delete s.pause;
     delete s.cards;
-    s.unseen = "crew";
+    s.unseen = null;
     for (const x of s.order) (delete s.players[x].stats.crew), delete s.players[x].stats.stars;
     expect((rt.boardView() as any).starter).toEqual({ pick: null, draw: null });
     playOut(rt, time, (v) => decide(v, () => 0.5));
@@ -364,13 +362,13 @@ describe("who begins (E-214)", () => {
     time.advance();
     expect(time.now()).toBe(300000);
     expect(S(rt).phase).toBe("drawing");
-    const two = table(game, 2).rt;
-    for (const seat of [0, 1]) two.seatChanged({ seat, playerId: `x${seat}`, name: "Bot", kind: "ai", edge: "south" } as any);
-    expect(S(two).phase).toBe("playing");
+    const all = table(game, 3).rt;
+    for (const seat of [0, 1, 2]) all.seatChanged({ seat, playerId: `x${seat}`, name: "Bot", kind: "ai", edge: "south" } as any);
+    expect(S(all).phase).toBe("playing");
   });
   it("the light ends on the player drawn, inside the time the rules wait", () => {
     for (let seed = 1; seed < 200; seed++) {
-      const order = [0, 1, 2, 3, 4, 5, 6, 7].slice(0, 2 + (seed % 7)), steps = drawSteps({ seat: seed % order.length, seed, random: true }, order);
+      const order = [0, 1, 2, 3, 4, 5, 6, 7].slice(0, 3 + (seed % 6)), steps = drawSteps({ seat: seed % order.length, seed, random: true }, order);
       expect(steps.at(-1)).toMatchObject({ seat: seed % order.length, final: true });
       expect(steps.at(-1)!.at).toBeLessThan(DRAW_SHOW_MS);
       steps.slice(1).forEach((x, i) => expect(x.seat).not.toBe(steps[i].seat));
@@ -442,11 +440,10 @@ describe("secrets", () => {
       o.players[x].hand = pool.splice(0, o.players[x].hand.length);
     }
     o.deck = pool;
-    o.unseen = o.unseen && flip(o.unseen);
     if (!o.faultyShown) o.faulty = CORNERS.find((c) => c !== o.faulty && !o.proven.includes(c))!;
     return o;
   }
-  it("roles, hands, favourites, the faulty district and the unseen role reach nobody else until the round ends", () => {
+  it("roles, hands, favourites and the faulty district reach nobody else until the round ends", () => {
     for (const seed of [1, 2, 3]) {
       const { rt } = start(game, 5, {}, seed);
       let checked = 0;
@@ -457,7 +454,7 @@ describe("secrets", () => {
           expect(publicView(scrambled(s, null))).toEqual(publicView(s));
           for (const x of s.order) expect(seatView(scrambled(s, x), x), `seat ${x}`).toEqual(seatView(s, x));
           expect(publicView(s).reveal).toBeNull();
-          expect(JSON.stringify(publicView(s))).not.toMatch(/"(hand|role|fav|unseen|known)"/);
+          expect(JSON.stringify(publicView(s))).not.toMatch(/"(hand|role|fav|known)"/);
         }
         const n = rt.log.length;
         rt.submit(s.turn, decide(rt.view(s.turn) as any, () => 0.3) as any, "ai");
@@ -472,12 +469,12 @@ describe("secrets", () => {
 });
 
 describe("whole games", () => {
-  it("AI players at both levels play 2 to 8 players to the end with legal moves, and every game replays", () => {
-    for (let n = 2; n <= 8; n++)
+  it("AI players at both levels play 3 to 8 players to the end with legal moves, and every game replays", () => {
+    for (let n = 3; n <= 8; n++)
       for (let seed = 1; seed <= 4; seed++) expect(playGame(game, n, seed * 31 + n, { levels: ["normal", "easy"], rounds: seed === 1 ? 2 : 1 }).length).toBe(seed === 1 ? 2 : 1);
   });
-  it("a seven-round game of AI players ends and replays, with 2 and with 8", () => {
-    for (const n of [2, 8]) expect(playGame(game, n, 5, { rounds: 7 })).toHaveLength(7);
+  it("a seven-round game of AI players ends and replays, with 3 and with 8", () => {
+    for (const n of [3, 8]) expect(playGame(game, n, 5, { rounds: 7 })).toHaveLength(7);
   });
   it("random intents never break a game: refused ones leave the state as it was", () => {
     const { rt } = start(game, 4, {}, 9);
@@ -623,7 +620,7 @@ describe("the game's files", () => {
   });
   it("the rules for players and the design give the table's numbers", () => {
     const rules = readFileSync(join(dir, "how-to-play.md"), "utf8"), design = readFileSync(join(GAMES_DIR, "../docs/lights-on-design.md"), "utf8");
-    const row = (f: (t: (typeof RULES.table)[number]) => number) => [2, 3, 4, 5, 6, 7, 8].map((n) => (n === 2 && f(RULES.table[n]) === 1 ? "0–1" : f(RULES.table[n]))).join(" | ");
+    const row = (f: (t: (typeof RULES.table)[number]) => number) => [3, 4, 5, 6, 7, 8].map((n) => f(RULES.table[n])).join(" | ");
     for (const text of [rules, design]) for (const f of [(t: any) => t.crew, (t: any) => t.stars, (t: any) => t.lights, (t: any) => t.cards]) expect(text).toContain(`| ${row(f)} |`);
   });
 });
