@@ -62,6 +62,9 @@ export function power(mask) {
   return { live, lit, dist };
 }
 
+/** The sides of a district on which power comes in (E-228). It passes none on, so its other sides stay dead. */
+export const fedSides = (mask, live, cell) => NEXT[cell].reduce((a, [j, mine, its]) => (!BY_CELL.has(j) && live[j] && mask[j] & its ? a | mine : a), 0);
+
 /** Why a line with these sides can't lie on this square, or null when it can. */
 export function misfit(mask, live, cell, m) {
   if (!Number.isInteger(cell) || cell < 0 || cell >= CELLS) return "That is not on the board";
