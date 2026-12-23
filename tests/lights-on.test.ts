@@ -162,11 +162,22 @@ describe("a round", () => {
     expect(why(onPlay(r, b, { card: r.players[b].hand[1], to: a }, clock))).toMatch(/fine/);
     expect(ok(onPlay(r, b, { card: r.players[b].hand[1], to: b }, clock)).state.players[b].blown).toBe(false);
   });
-  it("a stargazer repairs its own fuse at both levels", () => {
+  it("a stargazer repairs its own fuse at every level", () => {
     const s = scene(["straight", "fix"]), me = s.turn;
     Object.assign(s.players[me], { role: "stars", blown: true });
-    for (const level of ["easy", "normal"] as const)
+    for (const level of ["easy", "normal", "hard"] as const)
       for (const random of [0, 0.5, 0.99]) expect(decide(seatView(s, me), () => random, { level })).toMatchObject({ name: "play", payload: { to: me } });
+  });
+  it("Hard's stargazer saves the cutter until a place goes dark, and cuts where the gap is hardest to mend (E-229)", () => {
+    const at3 = (lines: [number, LineKind, number][]) => {
+      const s = scene(["cut", "straight"], { lines }), me = s.turn;
+      Object.assign(s.players[me], { role: "stars", fav: DISTRICTS.find((d) => d.id === "theatre")!.cell });
+      return decide(seatView(s, me), () => 0.5, { level: "hard" })!;
+    };
+    expect(at3(EAST.slice(0, 2)).name).not.toBe("play"); // no place is lit yet
+    // The same line with a crossing in it: only a crossing or a T-junction fits back there beside a second branch.
+    const cross: [number, LineKind, number][] = [...EAST.filter(([c]) => c !== at(8, 3)), [at(8, 3), "cross", 0], [at(8, 2), "straight", 0], [at(8, 4), "straight", 0]];
+    expect(at3(cross)).toMatchObject({ name: "play", payload: { cell: at(8, 3) } });
   });
   it("the cutter darkens what is behind the cut; it never takes the plant or a district", () => {
     const s = scene(["cut", "straight"], { lines: EAST }), a = s.turn, card = s.players[a].hand[0];
@@ -469,9 +480,9 @@ describe("secrets", () => {
 });
 
 describe("whole games", () => {
-  it("AI players at both levels play 3 to 8 players to the end with legal moves, and every game replays", () => {
+  it("AI players at every level play 3 to 8 players to the end with legal moves, and every game replays", () => {
     for (let n = 3; n <= 8; n++)
-      for (let seed = 1; seed <= 4; seed++) expect(playGame(game, n, seed * 31 + n, { levels: ["normal", "easy"], rounds: seed === 1 ? 2 : 1 }).length).toBe(seed === 1 ? 2 : 1);
+      for (let seed = 1; seed <= 4; seed++) expect(playGame(game, n, seed * 31 + n, { levels: ["normal", "easy", "hard"], rounds: seed === 1 ? 2 : 1 }).length).toBe(seed === 1 ? 2 : 1);
   });
   it("a seven-round game of AI players ends and replays, with 3 and with 8", () => {
     for (const n of [3, 8]) expect(playGame(game, n, 5, { rounds: 7 })).toHaveLength(7);

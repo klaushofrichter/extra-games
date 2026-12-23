@@ -1,6 +1,6 @@
-// Lights On: the AI levels compared at every number of players (E-224). Two studies, one round a game, on the runtime a table
+// Lights On: the AI levels compared at every number of players (E-224, with Hard E-229). Two studies, one round a game, on the runtime a table
 // runs, through the real rules and each seat's own view:
-//   1. teams: the whole crew at one level, all stargazers at one level, all four combinations. Who wins the round?
+//   1. teams: the whole crew at one level, all stargazers at one level, all nine combinations. Who wins the round?
 //   2. mixed: the levels sit in turn round the table and the roles fall as they fall. What does a level earn?
 // Results in docs/lights-on-ai.md; the picture is made from the JSON by scripts/lights-on-levels-picture.py.
 //
@@ -11,7 +11,7 @@ import { fork } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { loadLightsOn, playGame, type RoundFacts } from "./lights-on-game-sim.ts";
 
-const LEVELS = ["easy", "normal"] as const;
+const LEVELS = ["easy", "normal", "hard"] as const;
 type Level = (typeof LEVELS)[number];
 interface Job { n: number; study: "teams" | "mixed"; crew: Level; stars: Level; games: number; seed: number }
 /** Sums, so that the parts of a table add up. `by`: study 2's level-role pairs. */

@@ -4961,7 +4961,71 @@ Records are history: an older record is not edited when a newer one changes it. 
   players now say it too.
   Klaus also asked how to throw a New fuse away: tapping a card on the phone offers *Throw away*, for every card; the rules now say so, and both
   questions start the game's questions and answers on the website (games-service D-455).
-- **E-229 · 2026-12-23 · Claude** — **Copper Pipes: when the board goes, everything it had pending is cancelled.** A game ended or
+- **E-229 · 2026-12-23 · Klaus** — **Lights On: AI players at a Hard level.** Klaus asked whether the AI considers cutting close to the power plant, where
+  a line feeds several places. Normal's stargazers do (1.1 squares from the plant on average); the cuts near the ends are the crew's, clearing bad tiles,
+  and Easy stargazers'. Then: "Make cuts smarter", and "You can investigate also other opportunities for smarter moves. You could invent a "hard"
+  level for these improvements, if there is a significant change". (E-222 had left Hard out.) Easy and Normal play as before.
+  *How (Claude), each tried by simulation first:*
+  - **Stargazers** cut where the gap is hardest to mend (few line cards fit back) and save the cutter until a place goes dark or dawn is near; they blow the fuse of whoever
+    helps the city most, preferably early. Klaus: "Blowing a fuse early is possibly good (but it gives the identity away). Doing cuts late is probably better."
+    Early or late fuses came out the same.
+  - **Disguise.** Klaus: "consider how stargazers could not give away their identity early". Against AI players a quiet start costs a lone stargazer more than it hides (the crew won
+    7 points more often with 12 % of the night quiet, 14 with 25 %). With three stargazers it makes the round even, so there they begin by throwing the city's best cards away, face down.
+  - **The crew** counts dead lines that one new line would wake, plans for the cheapest set of places that gives enough lights, looks for the faulty district sooner, mends the fuses
+    only of those it trusts, and remembers who blew and who mended a fuse. Looking two of its own cards ahead did not help and was left out.
+  *Result* ([`docs/lights-on-ai.md`](lights-on-ai.md), 240,000 rounds): Hard among themselves is even (45 to 55 %); a Hard crew wins 53 to 62 % against Normal
+  stargazers, Hard stargazers let a Normal crew win 36 to 43 %. A Hard player among Normal ones makes hardly more points: it pays as a team.
+- **E-230 · 2026-12-23 · Klaus** — **Orbit Burn, a new game, as a test game.** A space race for 2 to 8 players from Klaus's design document: everybody chooses a movement card in
+  secret, then the ships move one after another, the leader first; one ship per space, one stop to refuel, a hand of three cards. "Orbit Burn" is a working title. Plain shapes
+  for now; ships, cards, sounds and background come later. Hidden (`"test": true`) until then. Klaus: "you can put it into the repository".
+  *Klaus along the way:*
+  - **The middle of the track** holds the game's information instead of side strips, and turns to every side ("the racetrack is around it"); as "2 square boxes that are easier to
+    rotate": round, lap and what happens in one, the last moves in the other. So no figure-eight tracks for now. The players' boxes follow Lights On's.
+  - **Clockwise and counterclockwise** are a setting ("Not sure about the fuel place"). Rightly so: right behind the start the outside lanes can't reach the station in time, so
+    the other direction has its own station on the other side. The finish line moves to the other end of the grid.
+  - **Never more than three cards in the hand**, and rules and modifiers may change for balance ("not one card is like the winner card and the other one's always losing").
+  *From simulations (Claude; `npm run sim:orbit-burn`, thousands of races between AI players):*
+  - A ship may stop at the station even if its card says more, and can't fly past its last chance: with exact moves only, about one ship in ten missed it with 3 laps, one in three with 2.
+  - The deck is the shortest way and 15 % more (Klaus: "more cards to make it easier"). With no spare cards nearly everybody ran out on two of three maps, with 5 % nobody.
+  - The largest map opens with 4 and 3 lanes: its back row now wins about 42 % of the races (28 % before).
+  - **Nine modifiers**, each winning 91 to 108 % of a fair share. Hyper Jump: the jumped space counts (else 1.7 to 2 times as many wins). Gravity Well: the space taken from the leader
+    is yours. Sidestep: one space more, and like Emergency Brake decided on the ship's turn. Slipstream: two spaces, from one or two spaces behind. Deflector Shield: also pushes a blocked ship
+    on. System Reboot: one card thrown away for a new one. **Reserve Cells** became nearly the same card and is left out (Klaus: "if one is really not solvable … let's drop it").
+  - Everybody gets another modifier by chance; choosing one, ship designs and a grid by agreement are still to come, and Klaus's idea of other movement decks (higher values and fewer cards, or the other way round).
+- **E-231 · 2026-12-23 · Klaus** — **Orbit Burn: ten ships.** Made with Higgsfield, twelve to choose from; Klaus: "Let's drop number 7 and 6. We keep the rest" (a flying wing and a thin dart,
+  too small in a lane 44 px wide). Seen from above, worn gunmetal, with panels in the player's colour: painted magenta in the originals (`art/orbit-burn/`), coloured in the browser (`assets/ships.js`), so one
+  picture of 172 KB serves every colour; on the track a ship has a thin rim of light. Everybody starts with another one and may change it on the phone at any time (a quiet intent; the same ship twice is fine); the phone remembers it.
+  Klaus, after a first look at the game: "I would like to see pictures of the maps when we pick the maps": **Track** is a picture choice, drawn from the tracks themselves (`scripts/orbit-burn-maps.ts`; a test keeps them current).
+  Klaus also thought of 5 and 6 laps ("long and extra long"), and postponed them: "so that we first get the 2, 3, and 4 right".
+  Klaus: "I would like to be able to drag and drop the spaceship instead of picking A, B, C": the ship is dragged to a lit space, on the board and on the phone's map (which zooms out to show them all); a tap on the space does it too (`assets/drag.js`).
+  Klaus: the last moves stand under a heading for each round, the newest first, and scroll with a finger ("I cannot easily see where the new round is"). He also asked for a random start: the grid is drawn by chance
+  for every race (a test counts it); in the first round, as always, the inside lane of a row goes first.
+- **E-232 · 2026-12-23 · Klaus** — **Orbit Burn: a blocked ship may swap a card**, a setting (*Blocked? Swap a card*, off by default). Klaus: "when you are blocked, then you can pick a card to drop and get exchanged. So that's
+  maybe an optional rule … Doesn't need to be the card that is blocked". The swap comes before the next choice, so nobody waits in the middle of a round; the card thrown away is gone for the race. In simulations it does no harm
+  (`node scripts/orbit-burn-sim.ts 500 swap`): races are about a round shorter, nobody runs out of cards, blocked moves go from 8–11 % to 8–12 %, and the starting places win as before.
+- **E-233 · 2026-12-23 · Klaus** — **Orbit Burn: every turn shows its card.** Klaus: "when I pick my move card, I would like to see some kind of animation that it appears on the screen … after that, the options where I move will be shown", "for the AI
+  players as well", and an AI player's options for "at least half a second". When a ship's turn comes, its card flies from the player's box to the middle and stays there, large; then its spaces light up, for an AI player 0.75 s (the board tells the
+  table it is not idle until then), and for a ship with nothing to choose the one space for 0.4 s; then it flies.
+- **E-234 · 2026-12-23 · Klaus** — **Orbit Burn: the phone's map is pushed with one finger.** Klaus: "We need to be able to do a one-finger scroll on the map on the phone … Sometimes it's too small, I can't see it". The map no longer zooms out until every space fits: it keeps a
+  readable size (at most 1.3 times further away), opens where the lit spaces are, and a finger pushes it anywhere on the track, also while waiting; a button brings it back. A ship dragged to the edge takes the map along.
+- **E-235 · 2026-12-23 · Klaus** — **Orbit Burn: the cards' design, and the phone's two tabs.** Klaus: "some better designs. If you can design the cards that we play". Made with Higgsfield (`art/orbit-burn/cards/`, `scripts/orbit-burn-cards.py`): an engine that burns harder
+  from 1 to 6, one armoured back, and a turquoise picture for each modifier; numbers and names are written by the game, so they stay sharp. "In all other games, we have two tabs … We don't have that here": the game's page lay over the
+  platform's tabs; it now leaves them their place, and the browser check looks for them.
+  Klaus: "the highlight should be in the color of the player", on the board and the phone; on the phone the spaces a modifier opens have a dashed edge (they were blue).
+- **E-236 · 2026-12-23 · Klaus** — **Orbit Burn: the swapped card goes back into the pile** (changes E-232). Klaus: "it goes back to the stack, and you get another one. Might be the same, might be a different one. And that is optional". So a blocked ship
+  loses no card; the pile is shuffled before the draw. The setting stays, off by default. In simulations races stay as long as without it, nobody runs
+  out of cards, and the starting places win as before.
+  While a space is chosen, the phone hides the cards and gives their room to the map: on a small phone the own ship was out of the picture, with nothing to drag.
+- **E-237 · 2026-12-23 · Klaus** — **Orbit Burn: modifiers dealt or picked.** Klaus: "can a player pick a card or not? … if yes, then you should show a selection of the cards and the player picks one. And if no … The player can return a card and gets another one
+  back". *Modifier cards* is now None, *Dealt by chance* (default) or *Everybody picks one*. After the grid is drawn everybody settles their card on the phone: a dealt one may be given back once, for another that nobody has ("not an option", always possible); picked ones may be
+  the same. The race begins when all are done. The thrusters' setting is called *Out of cards? Fly on, 1 space a round* (Klaus: "What does that actually mean?").
+- **E-238 · 2026-12-23 · Klaus** — **Orbit Burn: a background for each track, and frames.** Klaus: "ask Higgsfield also to design, at least for one map, maybe the 4-player map, background", "customize the player boxes to fit the theme … also for the 2 square boxes in the middle, some frame". Broken Moon lies over a shattered moon, Iron Ring in an
+  abandoned shipyard, Grave of Titans among dead hulks (the first picture's wedge-shaped cruisers looked like a well-known film's and were replaced). The boxes are metal plates in a bolted frame with a line of light in the player's colour and the ship behind a porthole, the squares screens in
+  a console bezel. Originals in `art/orbit-burn/board/`, made ready by `scripts/orbit-burn-board.py`; the track is slightly transparent. The tracks are drawn from scratch; before a public release they are compared with those of older racing games.
+- **E-239 · 2026-12-23 · Klaus** — **Orbit Burn: painted tracks.** Klaus: "I like the background, but I don't like the track itself … maybe a little bit irregular", "I'm actually okay to lock in the track design to the background image itself … for each field an extra image … to overlay and color it". Every space is a slab of its own: moon
+  rock, deck plating or hull armour, with chipped edges, cracks, rubble and dark gaps instead of lines; worn hazard stripes mark the narrows, worn white paint the grid, turquoise the station, and a wall is a ridge of glowing wreckage. `scripts/orbit-burn-track.py` paints them from the shapes the rules' spaces have (a test compares a fingerprint) and writes
+  each slab's outline, which lights up in the player's colour. The pictures for choosing a track are small versions of the same.
+- **E-240 · 2026-12-23 · Claude** — **Copper Pipes: when the board goes, everything it had pending is cancelled.** A game ended or
   closed while a tube of the instruments (E-107) glided to its new value raised "Cannot read properties of null (reading
   'querySelectorAll')" on the board, once in CI: `destroy()` stopped only the gauge's frame, and the glide's next frame jumped to
   its end and drew it in a root the platform had already emptied. The steps of a move, the steam, the light show and the puffs
