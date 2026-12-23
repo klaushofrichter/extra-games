@@ -87,6 +87,9 @@ describe("Orbit Burn at the table", () => {
         expect(w.target).not.toBe(w.ship);
         expect(e.data.picks[w.ship].mod).toBe("gravity-well");
         expect(w.held).toBe(mods[w.target] === "shield");
+        // and the log tells it with the move, if the ship did move or was blocked
+        const line = events.find((x: any) => x.name === "move" && x.data.ship === w.ship && x.data.mod === "gravity-well");
+        expect(line.data).toMatchObject({ on: w.target, held: w.held });
         wells++;
         if (w.held) held++;
       }

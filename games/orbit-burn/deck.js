@@ -16,7 +16,7 @@ export function mount(root, ctx) {
   useStyles("/games/orbit-burn/deck.css");
   root.innerHTML = `<div class="obd"><div class="obd-say"></div><div class="obd-me"></div>
     <div class="obd-chart"><svg class="obd-map" preserveAspectRatio="none"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs><g class="turn"><g class="ground"></g><g class="targets"></g><g class="ships"></g></g></svg><button type="button" class="obd-home" data-home hidden aria-label="Back to your ship">⌖</button><div class="obd-act"></div></div>
-    <div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>You were blocked</b><br>Drag a card here or tap Swap, and draw another.</div><button type="button" data-swap="blocked"></button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-fit" hidden></div><div class="obd-swapped" hidden></div><div class="obd-hangar" hidden></div></div>`;
+    <div class="obd-played" hidden></div><div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>You were blocked</b><br>Drag a card here or tap Swap, and draw another.</div><button type="button" data-swap="blocked"></button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-fit" hidden></div><div class="obd-swapped" hidden></div><div class="obd-hangar" hidden></div></div>`;
   const box = root.querySelector(".obd"), $ = (s) => box.querySelector(s);
   let view = null, info = null, map = "", sel = null, arm = false, swap = false, busy = false, asked = false, liked = null, dragging = false;
   let eye = null, eyeKey = ""; // what the map shows: { x, y, w, h } with the ship at 0,0 and its heading up; when to look anew
@@ -127,7 +127,7 @@ export function mount(root, ctx) {
     if (!me) return "You are watching";
     if (v.phase === "grid") return "The grid is drawn";
     if (v.phase === "fit") return "Waiting for the others";
-    if (v.phase === "result" || v.phase === "over") return me.place === 1 ? "You win the race!" : me.place > 1 ? `You are number ${me.place}` : "You are out of the race";
+    if (v.phase === "result" || v.phase === "over") return me.place === 1 ? "You win the race!" : me.place > 1 ? `You are number ${me.place}${me.line <= v.laps ? ": only you were left on the track" : ""}` : "You are out of the race";
     if (me.place > 0) return `You are over the line: number ${me.place}`;
     if (me.place < 0) return "You are out of the race";
     if (v.picking) return swap === "blocked" ? "Which card goes back?" : swap ? "Which card do you throw away?" : v.leaders.includes(v.me) ? `You ${v.leaders.length > 1 ? "co-lead" : "lead"}: choose a card (no 6)` : "Choose a card";
@@ -194,6 +194,11 @@ export function mount(root, ctx) {
     if (!me) return;
     $(".obd-me").style.setProperty("--c", playerColor(info, me.seat));
     put($(".obd-me"), `<button type="button" class="obd-ship" data-hangar aria-label="Change your ship"><img alt="" src="${shipURL(me.design, playerColor(info, me.seat))}"></button><b>${me.position ? `${me.position}.` : ""}</b>${fuelHTML(me.gauge, me.fueled)}<span>Lap ${Math.min(v.laps, Math.max(1, me.line))}/${v.laps}</span><span class="obd-left">${me.cards} cards</span>`);
+    // The card I played, until my ship has flown.
+    const mineIs = v.flies != null && !me.place;
+    $(".obd-played").hidden = !mineIs;
+    $(".obd-played").style.setProperty("--c", playerColor(info, me.seat));
+    if (mineIs) put($(".obd-played"), `<i>${moveHTML(v.pick.card)}</i><div><b>You fly ${v.flies}</b>${[`Your card: ${v.pick.card || 1}`, v.pick.mod ? `with ${MODS[v.pick.mod].name}` : "", v.pulledBy.length ? `−1: ${esc(v.pulledBy.join(", "))}'s Gravity Well` : ""].filter(Boolean).join(" · ")}</div>`);
     $(".obd-blocked").hidden = !v.maySwap;
     $(".obd-blocked button").textContent = swap === "blocked" ? "Cancel" : "Swap";
     const m = v.mod && MODS[v.mod], el = $(".obd-mod:not(.obd-blocked)");

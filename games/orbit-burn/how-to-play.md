@@ -36,7 +36,7 @@ Everybody starts with another ship. Tap your ship on the phone to choose one of 
 
 Your fuel gauge shows how long the first tank lasts: until the station's last allowed pass. That is always the last lap but one: with 3 laps the second, with 4 laps the third.
 
-The station lies in a side lane of its own, beside the inside lane. Stop on one of its spaces and your tank is full to the end. You may stop there even if your card says more. If the station is your last chance, you cannot fly past it: you wait until there is room.
+The station lies in a side lane of its own, beside the inside lane. Stop on one of its spaces and your tank is full to the end. You may stop there even if your card says more. Once you have refueled you may still fly through it: it is a lane like any other then, and your card counts in full. If the station is your last chance, you cannot fly past it: you wait until there is room.
 
 ## Blocked
 
@@ -82,3 +82,37 @@ The race ends when only one ship is left on the track; it takes the last place. 
 - **Track**: three tracks, for up to 4, 6 and 8 ships.
 - **Direction**: clockwise, counterclockwise or by chance. The other way round is another race: the narrows come in the opposite order, and the station lies on the other side.
 - **Laps**: 2, 3 or 4. The longer the race, the more cards you get. **Races**: 1, 3 or 5.
+
+## Questions and answers
+
+### The race was over, but I was still on the track. Why?
+
+You were the only one left. Everybody else had finished or was out, so the last place was yours and there was nothing left to race for. The board and your phone say so.
+
+### Does a second visit to the station cost me the race?
+
+No. Once you have refueled, the station is a lane like any other: fly into it or through it, as often as you like. It is one space longer than the inside lane.
+
+### Who moves first when two ships are side by side?
+
+Whoever is ahead, even by half a space, whichever the lane. Only when both are exactly level does the inside lane go first. The number in your box is your turn in the round.
+
+### The space was free when I chose my card. Why was I blocked?
+
+All ships ahead of you move before you do, and one of them took your space or your way. That is the game: think about where the others may go.
+
+### What happens when I am blocked?
+
+You stay where you are and keep the card. With *Blocked? Swap a card* you may also change one card before the next round.
+
+### Why may I not fly a 6?
+
+You lead, alone or together with others. At the start everybody in the front row leads.
+
+### Whom does Gravity Well work on?
+
+The ship in the lead when the cards are shown. It flies one space less, and the ship that played the card one more. A *Deflector Shield* protects the leader; the other ship still gets its extra space.
+
+### What if I run out of cards?
+
+With *Out of cards? Fly on, 1 space a round* your thrusters carry you on, one space each round. Without it your ship is out of the race.

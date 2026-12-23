@@ -86,7 +86,11 @@ export function mount(root, ctx) {
     const v = view, name = (i) => v.ships[i]?.name ?? "?";
     if (v.phase === "grid") return `Race ${v.raceNo}: the grid is drawn`;
     if (v.phase === "fit") { const left = v.ships.filter((s) => !s.ready); return left.length === 1 ? `${left[0].name} looks at the modifier` : "Look at your modifier on your phone"; }
-    if (v.phase === "result" || v.phase === "over") return `${name(v.ships.findIndex((s) => s.place === 1))} wins the race`;
+    if (v.phase === "result" || v.phase === "over") {
+      // Whoever is left alone on the track gets the last place without crossing the line: say why it is over.
+      const alone = v.ships.findIndex((s) => s.place > 0 && s.line <= v.laps);
+      return `${name(v.ships.findIndex((s) => s.place === 1))} wins the race${alone < 0 ? "" : `. Only ${name(alone)} was left on the track`}`;
+    }
     if (v.phase === "pick") { const left = v.ships.filter((s) => s.place === 0 && !s.picked); return left.length === 1 ? `${left[0].name} is choosing a card` : "Choose a card on your phone"; }
     return v.moving >= 0 ? (isAI(v.moving) ? `${name(v.moving)} chooses a space` : v.targets.length ? `${name(v.moving)}: drag your ship to a lit space` : `${name(v.moving)} decides on the phone`) : "The ships move";
   }
@@ -99,8 +103,10 @@ export function mount(root, ctx) {
     const list = end
       ? v.ships.map((s, i) => ({ s, i })).sort((a, b) => (a.s.place < 0 ? 99 : a.s.place) - (b.s.place < 0 ? 99 : b.s.place)).map(({ s, i }) => row(i, `+${v.won[i] ?? 0}`, s.place > 0 ? nth(s.place) : "out"))
       : [];
+    // A modifier has a line of its own: its name, and whom it hit.
+    const howLine = (p) => `<div class="ob-how" style="--c:${colour(p.ship)}">${esc(MODS[p.mod].name)}${p.on === undefined ? "" : ` on <b style="--c:${colour(p.on)}">${esc(v.ships[p.on].name)}</b>${p.held ? ": shield holds" : ": −1 space"}`}</div>`;
     // The newest round first, each under its own heading.
-    const rounds = [...v.past].reverse().map((p, k, all) => `${p.round !== all[k - 1]?.round ? `<h3>Round ${p.round}</h3>` : ""}${row(p.ship, p.note === "swapped" ? "⇄" : p.card || 1, [p.note === "swapped" ? "swapped a card" : p.note, p.mod ? MODS[p.mod].name : ""].filter(Boolean).join(", "))}`);
+    const rounds = [...v.past].reverse().map((p, k, all) => `${p.round !== all[k - 1]?.round ? `<h3>Round ${p.round}</h3>` : ""}${row(p.ship, p.note === "swapped" ? "⇄" : p.card || 1, p.note === "swapped" ? "swapped a card" : p.note)}${p.mod ? howLine(p) : ""}`);
     const now = `<div class="ob-say">${esc(text)}</div><div class="ob-facts"><div>Round<b>${v.round}</b></div><div>Lap<b>${lap} <small>of ${v.laps}</small></b></div>${v.races > 1 ? `<div>Race<b>${v.raceNo} <small>of ${v.races}</small></b></div>` : ""}</div>${big !== null && !end ? `<div class="ob-big">${moveHTML(big)}</div>` : ""}${v.phase === "result" ? `<button type="button" data-next>Next race <span></span></button>` : ""}`;
     const past = `${end ? `<h3>Result</h3>${list.join("")}` : ""}${rounds.length ? rounds.join("") : end ? "" : "<h3>Last moves</h3>"}`;
     // The reader's first square is the left or the upper one, whichever side they sit on.
@@ -219,7 +225,7 @@ export function mount(root, ctx) {
         said2 = null;
         await wait(ONE_MS);
       }
-      view = { ...view, moving: -1, targets: [], past: [...view.past, { round: view.round, ship: d.ship, card: d.card, mod: d.mod ?? undefined, note: d.note }], ships: view.ships.map((x, i) => (i === d.ship ? { ...x, card: null, mod: d.mod ?? x.mod, fueled: d.fueled, gauge: d.gauge, space: d.path.at(-1) ?? x.space } : x)) };
+      view = { ...view, moving: -1, targets: [], past: [...view.past, { round: view.round, ship: d.ship, card: d.card, mod: d.mod ?? undefined, on: d.on, held: d.held, note: d.note }], ships: view.ships.map((x, i) => (i === d.ship ? { ...x, card: null, mod: d.mod ?? x.mod, fueled: d.fueled, gauge: d.gauge, space: d.path.at(-1) ?? x.space } : x)) };
       seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: s.seat });
       drawTargets();
       drawWindow(d.note === "blocked" ? `${s.name} is blocked` : d.note === "refueled" ? `${s.name} refuels` : d.finish ? `${s.name} is over the line!` : `${s.name} flies ${d.card || 1}${d.mod ? ` with ${MODS[d.mod].name}` : ""}`);

@@ -6,7 +6,7 @@ there and nothing private shows on the board; a card pushed off a phone and one 
 be made on the phone and on the board; the race ends with a result.
   python3 scripts/e2e/orbit_burn.py out/
 """
-import os, sys, time
+import os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -36,6 +36,7 @@ def act(d, board, name, again=1):
         return True
     if d.locator(".ob-target").count():
         if seen["phone"] < 2:
+            assert re.search(r"You fly \d", d.locator(".obd-played:not([hidden])").inner_text(timeout=2000)), "the phone shows the card that was played"
             T.shot(d, f"{name}-choice-{d.label}")
         # In turn: a tap and a drag on the phone, a tap and a drag on the board.
         way = min(("phone", "drag", "board", "bdrag"), key=lambda k: seen[k])
@@ -208,7 +209,8 @@ def part(browser, ships, port, settings):
             shot(d, f"{name}-fit-{d.label}")
             d.locator("[data-fit=take], [data-fit=back]" if k == 0 else "[data-fit=take], [data-fit=keep]").first.click()
         wait(lambda: decks[0].locator(".obd-say").inner_text().startswith(("Choose", "You lead", "You co-lead")), 25, "the first round")
-        assert decks[0].locator(".obd-say").inner_text().startswith("You co-lead"), "side by side on the grid, everybody leads"
+        if ships <= 4:  # more start in two rows
+            assert decks[0].locator(".obd-say").inner_text().startswith("You co-lead"), "side by side on the grid, everybody leads"
         time.sleep(0.5)
         assert board.locator(".ob-ships .ob-ship").count() == ships and board.locator(".ob-root .kit-plate").count() == ships
         assert board.locator(".ob-square:not(.ob-notice)").count() == 2
