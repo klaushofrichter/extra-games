@@ -71,7 +71,7 @@ Games here:
   phone's own small map. The power is real: cut a line, and everything behind it goes dark. Behind the dark squares stand the
   real stars, planets and constellations over the table's place, computed without any network (E-212; star data from
   d3-celestial, `docs/lights-on-sky-licence.md`). One to seven rounds (E-214). AI players at two levels and
-  a simulation tool for the balance (`npm run sim:lights-on`). Design: `docs/lights-on-design.md`.
+  a simulation tool for the balance (`npm run sim:lights-on`; the levels compared: `npm run sim:lights-on-levels`, results in `docs/lights-on-ai.md`). Design: `docs/lights-on-design.md`.
 - **Mahjong** (1 or 4 players, E-163–E-166; on every table since E-190, featured in the lobby since E-196): one game, two modes by the number of players. Alone, Mahjong solitaire played on the board (four
   layouts, every deal can be cleared: deals are built backwards and a test replays thousands of them; Hint, unlimited
   Undo, Reset and New deal on the phone). Four players, the Hong Kong game with flowers and seasons: hidden tiles on
