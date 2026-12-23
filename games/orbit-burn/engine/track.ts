@@ -131,7 +131,7 @@ export const MAPS: TrackMap[] = [
     { len: 4, lanes: 3, n: 4, outer: 1 }, { len: 2, lanes: 1, n: 2, kind: "narrow" }, { len: 3, lanes: 2, n: 3, outer: 1 },
     { len: 6, lanes: 3, n: 6, outer: 3, station: { from: 2, to: 5, spaces: 3 } }, { len: 3.4, lanes: 4, n: 3, kind: "start" }] },
   { id: "grave-of-titans", name: "Grave of Titans", ships: 8, sections: [
-    { len: 4, lanes: 3, n: 4, outer: 1 }, { len: 4, lanes: 2, n: 4, outer: 1 }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
+    { len: 4, lanes: 4, n: 4, outer: 1 }, { len: 4, lanes: 3, n: 4, outer: 1 }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
     { len: 5, lanes: 3, n: 5, outer: 2, walls: [[1, 0.25, 0.7]] }, { len: 4, lanes: 4, n: 4, outer: 1 }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
     { len: 5, lanes: 3, n: 5, outer: 2 }, { len: 5, lanes: 3, n: 5, outer: 2, station: { from: 0, to: 4, spaces: 4 } }, { len: 3.6, lanes: 4, n: 3, kind: "start" }] },
 ];

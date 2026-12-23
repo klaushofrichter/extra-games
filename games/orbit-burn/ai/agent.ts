@@ -1,6 +1,6 @@
 // The AI players: which card (and modifier) to pick, and where to go with it. They see only what a player sees
 // (`viewOf`): where the ships are and their own cards.
-import { choices, lastChanceGone, leaders, mayUse, occupied, options, progress, raceOrder, reachable, turnPicks, type Mod, type Option, type Pick, type Race, type Random, type Ship } from "../engine/race.ts";
+import { choices, lastChanceGone, leaders, mayUse, occupied, options, progress, raceOrder, reachable, TUNE, turnPicks, type Mod, type Option, type Pick, type Race, type Random, type Ship } from "../engine/race.ts";
 import type { Track } from "../engine/track.ts";
 
 export interface Style {
@@ -68,7 +68,7 @@ export function choosePick(t: Track, r: Race, me: number, style: Style, random: 
   const lead = leaders(t, r), fueled = s.fueled || spareTank(s), now = toGo(t, r.rules.laps, s.space, s.line, fueled), whole = t.lap * r.rules.laps;
   const points = [...s.hand, ...s.draw].reduce((a, c) => a + c, 0), tight = points - now < 6 ? 0.35 : 0, frac = now / whole;
   const mods: (Mod | undefined)[] = [undefined];
-  if (s.mod && ["afterburner", "hyper-jump", "slipstream"].includes(s.mod) && mayUse(t, r, me, s.mod)) mods.push(s.mod);
+  if (s.mod && ["afterburner", "hyper-jump", "slipstream", "gravity-well"].includes(s.mod) && mayUse(t, r, me, s.mod)) mods.push(s.mod);
   const plans = cards.flatMap((card) => mods.map((mod) => ({ pick: { card, mod } as Pick, sum: 0 })));
   const tries = Math.max(1, style.tries);
   for (let k = 0; k < tries; k++) {
@@ -100,7 +100,6 @@ export function choosePick(t: Track, r: Race, me: number, style: Style, random: 
   for (const p of plans) { if (!p.pick.mod && p.sum > plain.sum) plain = p; if (p.sum > best.sum) best = p; }
   // A modifier is worth waiting for a good moment, less so towards the end.
   if (best.pick.mod && (best.sum - plain.sum) / tries < 0.6 + 2.2 * frac) best = plain;
-  if (s.mod === "gravity-well" && mayUse(t, r, me, "gravity-well") && (frac < 0.45 || random() < 0.03)) return { ...best.pick, mod: "gravity-well", target: lead[0] };
   return best.pick;
 }
 /** My turn: where to go, and whether Sidestep or the brake helps enough. `r` holds my pick. */
@@ -113,10 +112,9 @@ export function chooseTurn(t: Track, r: Race, me: number, style: Style): { pick:
   });
   return extra && extra.v - plain.v > 0.6 + (2 * -base) / (t.lap * r.rules.laps) ? extra : plain;
 }
-/** Modifiers used before picking: a new card for a bad hand, a fourth card at once. */
-export function useFirst(t: Track, r: Race, me: number): { mod: Mod; card?: number } | null {
-  const s = r.ships[me];
-  if (s.mod === "reboot" && mayUse(t, r, me, "reboot") && s.hand.every((c) => c <= 2)) return { mod: "reboot", card: Math.min(...s.hand) };
-  if (s.mod === "reserve" && mayUse(t, r, me, "reserve")) return { mod: "reserve" };
+/** Modifiers used before picking: other cards for a bad hand. */
+export function useFirst(t: Track, r: Race, me: number): { mod: Mod; give: number[] } | null {
+  const s = r.ships[me], low = [...s.hand].sort((a, b) => a - b);
+  if (s.mod === "reboot" && mayUse(t, r, me, "reboot") && (TUNE.reboot === 1 ? low[0] === 1 : low[1] <= 2)) return { mod: "reboot", give: low.slice(0, TUNE.reboot) };
   return null;
 }

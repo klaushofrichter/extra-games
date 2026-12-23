@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STYLES } from "../games/orbit-burn/ai/agent.ts";
-import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, raceOrder, reachable, reveal, startRace, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
+import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, power, raceOrder, reachable, reveal, startRace, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, MAPS } from "../games/orbit-burn/engine/track.ts";
 import { race, rng } from "../scripts/orbit-burn-sim.ts";
 
@@ -87,16 +87,15 @@ describe("Orbit Burn's moves", () => {
       r.ships[0].pick = { card: 4 }; r.ships[1].pick = { card: 2, mod: "gravity-well" };
       reveal(t, r);
       expect(r.dragged).toEqual(shield ? [] : [0]);
+      expect([power(r, 0, { card: 4 }), power(r, 1, r.ships[1].pick!)]).toEqual([shield ? 4 : 3, 3]);
       expect(r.ships[1].used).toBe(true);
     }
   });
-  it("System Reboot and Reserve Cells keep the number of cards right", () => {
+  it("System Reboot swaps one card and keeps the hand at three", () => {
     const r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0)]), s = r.ships[0], all = () => [...s.hand, ...s.draw, ...s.played].sort().join("");
     const before = all();
-    useNow(r, 0, "reboot", rng(3), s.hand[0]);
+    useNow(r, 0, "reboot", rng(3), [s.hand[0]]);
     expect([s.hand.length, all()]).toEqual([3, before]);
-    useNow(r, 0, "reserve", rng(4));
-    expect([s.hand.length, all()]).toEqual([4, before]);
   });
   it("a player's view hides the cards of the others and the order of the own pile", () => {
     const r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0)]);

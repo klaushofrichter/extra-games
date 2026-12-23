@@ -15,7 +15,7 @@ export function race(t: Track, rules: Rules, styles: Style[], mods: (Mod | null)
       if (s.place) return;
       let v = viewOf(r, i);
       const u = useFirst(t, v, i);
-      if (u) { useNow(r, i, u.mod, random, u.card); v = viewOf(r, i); }
+      if (u) { useNow(r, i, u.mod, random, u.give); v = viewOf(r, i); }
       if (!s.hand.length) dry.add(i);
       s.pick = choosePick(t, v, i, styles[i], random);
     });
@@ -39,7 +39,7 @@ const N = Number(process.argv[2] ?? 1000), S = STYLES;
 function summary(t: Track, rules: Rules, n: number, players = t.ships, mods = false, style = S.steady) {
   let rounds = 0, blocked = 0, moves = 0, drift = 0, dry = 0, changes = 0, left = 0, ships = 0; const pole = Array(players).fill(0);
   for (let k = 0; k < n; k++) {
-    const rand = rng(k + 7), m = Array.from({ length: players }, () => (mods ? MODS[Math.floor(rand() * 10)] : null)), x = race(t, rules, Array(players).fill(style), m, k * 7919 + 1);
+    const rand = rng(k + 7), m = Array.from({ length: players }, () => (mods ? MODS[Math.floor(rand() * MODS.length)] : null)), x = race(t, rules, Array(players).fill(style), m, k * 7919 + 1);
     rounds += x.r.round - 1; changes += x.changes; dry += x.dry.size;
     x.r.ships.forEach((s, i) => { ships++; blocked += s.blocked; moves += s.moves; if (s.place < 0) drift++; left += s.hand.length + s.draw.length; if (s.place === 1) pole[x.grid.indexOf(i)]++; });
   }
