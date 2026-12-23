@@ -14,14 +14,14 @@ A storm has blacked out the city. Lay power lines from the plant to the district
 
 ## Your secret
 
-**Crew or stargazer.** Everybody knows how many stargazers there are, but not who. With two players there is one role card more than players, and it stays unseen: there may be one stargazer or none.
+**Crew or stargazer.** Everybody knows how many stargazers there are, but not who.
 
-| Players | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Crew | 2 | 2 | 3 | 3 | 4 | 4 | 5 |
-| Stargazers | 0–1 | 1 | 1 | 2 | 2 | 3 | 3 |
-| Lights the crew needs | 3 | 8 | 8 | 5 | 8 | 5 | 6 |
-| Cards in a round | 60 | 58 | 46 | 57 | 57 | 60 | 60 |
+| Players | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Crew | 2 | 3 | 3 | 4 | 4 | 5 |
+| Stargazers | 1 | 1 | 2 | 2 | 3 | 3 |
+| Lights the crew needs | 8 | 8 | 5 | 8 | 5 | 6 |
+| Cards in a round | 58 | 46 | 57 | 57 | 60 | 60 |
 
 At some tables dawn comes earlier: a few cards are put aside at the start, and nobody sees which.
 

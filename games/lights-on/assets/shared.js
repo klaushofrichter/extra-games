@@ -115,11 +115,8 @@ export function cardHTML(kind, { id = 0, rot = 0, live = false, cls = "" } = {})
   return `<div class="lo-card line ${live ? "live" : ""} ${cls}" data-kind="${kind}"><div class="lo-spin" style="transform:rotate(${rot * 90}deg)">${layers(pictureOf(kind, id))}</div>
     <svg viewBox="-60 -60 120 120" aria-hidden="true">${cableSVG(kind, rot)}</svg></div>`;
 }
-/** How many stargazers there are, as everybody may know: `roles` counts the role cards, with two players one more than players. */
-export function starsText({ crew, stars }, players) {
-  if (crew + stars > players) return "There may be a stargazer among you.";
-  return stars === 1 ? "There is one stargazer among you." : `There are ${stars} stargazers among you.`;
-}
+/** How many stargazers there are, as everybody may know. */
+export const starsText = ({ stars }) => (stars === 1 ? "There is one stargazer among you." : `There are ${stars} stargazers among you.`);
 export const placeName = (cell) => district(cell)?.name ?? "";
 export { DISTRICTS };
 

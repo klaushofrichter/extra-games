@@ -4918,3 +4918,13 @@ Records are history: an older record is not edited when a newer one changes it. 
   then in another colour (gold, violet, red besides green and rose, blue and white); the satellites 1 in 50, thirteen instead of
   eighteen, dimmer, twice as fast, with a soft low wind instead of the bells; Sputnik 1 in 70 at half its size; the saucer 1 in
   120, now the rarest. "We like smooth movement": each moves on a layer of its own, in fractions of a pixel, at an even pace.
+- **E-222 · 2026-12-22 · Klaus** — **Lights On is for 3 to 8 players.** Klaus asked whether two players are worth it, then: "Let's go
+  for 3 to 8 players only, and drop 2 players." With two there is nobody to suspect: each knows what the other did. The special
+  rule for them (a third role card, unseen, so there might be no stargazer) goes too; it decided most rounds by the deal (2,000
+  simulated rounds: without a stargazer the crew always won, with one 27 %). Two people play with one or more AI players. With
+  three the crew wins 48 % of the rounds, and both roles score about the same.
+  *Levels (Klaus: "make sure that Normal beats Easy"; there is no Hard):* with both at a table (1,500 rounds at each size) Normal scores
+  2.7 to 3.1 points a round and Easy 1.9 to 2.3, and Normal does better at every size, as crew and as stargazer. The simulation
+  now prints this when several levels are given (`--ai normal,easy`).
+- **E-223 · 2026-12-22 · Klaus** — **Lights On is on every table.** Klaus: "Release Lights On", after playing it on his table and
+  with its two videos ready. The manifest's `test: true` goes. It is not featured.

@@ -26,7 +26,7 @@ export function setup(seats: SeatIn[], settings: Record<string, unknown>, c: Cha
   const s: State = {
     sky: skyFor(settings),
     phase: "starter", starter: { pick: null, draw: null }, pause: null, rounds: ROUNDS.includes(Number(settings.rounds)) ? Number(settings.rounds) : 1, round: 0, order, first: 0, turn: order[0],
-    players, need: 0, grid: [], deck: [], thrown: 0, cards: 0, unseen: null, faulty: 0, faultyShown: false, proven: [], held: null, past: [], moveNo: 0, result: null,
+    players, need: 0, grid: [], deck: [], thrown: 0, cards: 0, faulty: 0, faultyShown: false, proven: [], held: null, past: [], moveNo: 0, result: null,
   };
   for (const [seat, face] of Object.entries(dealFaces(seats, c))) players[seat].face = face;
   deal(s, c);
@@ -75,7 +75,7 @@ const degrees = (v: unknown, most: number) => (typeof v === "number" && Number.i
 
 /** A new round: roles, favourites, the faulty district and the hands. Changes the (fresh) state it is given. */
 function deal(s: State, c: Chance) {
-  const t = RULES.table[s.order.length] ?? RULES.table[8];
+  const t = RULES.table[s.order.length];
   s.round++;
   s.phase = "playing";
   s.pause = null;
@@ -103,7 +103,6 @@ function deal(s: State, c: Chance) {
     p.blown = false;
     p.known = {};
   });
-  s.unseen = roles[s.order.length] ?? null;
   s.turn = s.order[(s.first + s.round - 1) % s.order.length];
 }
 
@@ -407,7 +406,7 @@ export interface PublicView {
   /** The faulty district once it is known to all, else null. */
   faulty: number | null;
   proven: number[]; held: HeldView | null; past: Past[]; moveNo: number;
-  /** How many role cards of each kind: as many as players, or one more, which nobody has. */
+  /** How many players have each role. */
   roles: { crew: number; stars: number };
   sky: Sky;
   starter: State["starter"];
@@ -419,7 +418,7 @@ export interface PublicView {
 export function publicView(s: State): PublicView {
   const mask = maskOf(s.grid), pw = power(mask), open = s.phase === "roundEnd" || s.phase === "over", choosing = s.phase === "starter" || s.phase === "drawing";
   const each = <T,>(f: (p: Player) => T) => Object.fromEntries(s.order.map((x) => [x, f(s.players[x])]));
-  const t = RULES.table[s.order.length] ?? RULES.table[8];
+  const t = RULES.table[s.order.length];
   let held: HeldView | null = null;
   if (s.held) {
     const h = s.held, line = isLine(h.kind);
