@@ -38,6 +38,10 @@ Your fuel gauge shows how long the first tank lasts: until the station's last al
 
 The station lies in a side lane of its own, beside the inside lane. Stop on one of its spaces and your tank is full to the end. You may stop there even if your card says more. If the station is your last chance, you cannot fly past it: you wait until there is room.
 
+## Blocked
+
+With **Blocked? Swap a card** on, a blocked ship gets a small consolation: before the next round's choice you may throw away one card, whichever you like, and draw a new one. The card is gone for this race.
+
 ## Out of cards
 
 With **Auxiliary thrusters (without cards: 1 space a round)** on, your ship goes on by one space a round. Without them it is out of the race and gets no points.

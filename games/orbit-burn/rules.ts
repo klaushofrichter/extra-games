@@ -2,10 +2,10 @@
 // engine/race.ts (pure functions on plain JSON), the tracks in engine/track.ts and assets/maps.js, the AI players in ai/. This
 // file is the SDK adapter: seats, the series of races, views, the end and the awards.
 import { count, defineGame, leastAward, list, mostAward, type GameAward, type StepInfo } from "@game-table/sdk";
-import { choosePick, chooseTurn, STYLES, useFirst } from "./ai/agent.ts";
+import { choosePick, chooseTurn, STYLES, swapFirst, useFirst } from "./ai/agent.ts";
 import { MODS as MOD_INFO } from "./assets/parts.js";
 import { SHIPS } from "./assets/ships.js";
-import { cardsFor, choices, endRound, gauge, leaders, mayUse, MODS, move, occupied, options, pathOf, pointsFor, power, raceOrder, reveal, shuffle, startRace, turnPicks, useNow, viewOf, type Mod, type Option, type Pick, type Race, type Random } from "./engine/race.ts";
+import { cardsFor, choices, endRound, gauge, leaders, mayUse, MODS, move, occupied, options, pathOf, pointsFor, power, raceOrder, reveal, shuffle, startRace, swapCard, turnPicks, useNow, viewOf, type Mod, type Option, type Pick, type Race, type Random } from "./engine/race.ts";
 import { MAPS, trackOf } from "./engine/track.ts";
 
 interface Stats { blocked: number; wasted: number; high: number; low: number; led: number; passed: number; gained: number; stop: number; left: number; wins: number; moves: number; mods: number; station: number }
@@ -15,7 +15,7 @@ export interface State {
   phase: "grid" | "pick" | "move" | "result" | "over";
   /** The ship's index in the race is the pilot's here. */
   pilots: Pilot[];
-  settings: { map: string; direction: string; laps: number; races: number; mods: boolean; thrusters: boolean };
+  settings: { map: string; direction: string; laps: number; races: number; mods: boolean; thrusters: boolean; swap: boolean };
   raceNo: number; map: string; race: Race; grid: number[]; past: Past[];
   /** The points of the race that just ended, by pilot. */
   won: number[];
@@ -33,7 +33,7 @@ function newRace(s: State, ctx: Ctx, events: Ev[]): void {
   // Every pilot another modifier: nine cards for eight ships.
   const mods = s.settings.mods ? shuffle([...MODS], ctx.random).slice(0, n) : s.pilots.map(() => null);
   s.grid = shuffle(s.pilots.map((_, i) => i), ctx.random);
-  s.race = startRace(t, { laps: s.settings.laps, cards: cardsFor(t, s.settings.laps), thrusters: s.settings.thrusters, order: "leader", dock: "stop" }, mods, ctx.random, s.grid);
+  s.race = startRace(t, { laps: s.settings.laps, cards: cardsFor(t, s.settings.laps), thrusters: s.settings.thrusters, order: "leader", dock: "stop", swap: s.settings.swap }, mods, ctx.random, s.grid);
   s.phase = "grid"; s.past = []; s.won = [];
   events.push({ name: "grid", data: { race: s.raceNo } });
   ctx.setTimer("go", GRID_MS * n + 2500);
@@ -131,7 +131,7 @@ function seatView(s: State, seat: number) {
   return {
     ...v, me, myTurn: picking || going, picking, going,
     hand: x.hand, playable: picking ? choices(t, s.race, me) : [], pick: x.pick, canTakeBack: s.phase === "pick" && !!x.pick && x.pick.card > 0,
-    mod: x.mod, used: x.used, usable: picking && !!x.mod && mayUse(t, s.race, me, x.mod),
+    mod: x.mod, used: x.used, maySwap: picking && x.maySwap, usable: picking && !!x.mod && mayUse(t, s.race, me, x.mod),
     turn: going ? turnChoices(s).map((c) => ({ mod: c.pick.mod ?? null, targets: c.options.map((o) => o.to) })) : [],
     // For the AI players: the race as this seat may know it.
     race: { ...viewOf(s.race, me) },
@@ -167,7 +167,7 @@ export default defineGame<State>({
     const s = {
       phase: "grid", raceNo: 1, map: "", grid: [], past: [], won: [],
       pilots: ctx.seats.map((x, i) => ({ seat: x.seat, name: x.name, design: designs[i], points: 0, stats: zero() })),
-      settings: { map: String(settings.map), direction: String(settings.direction), laps: Number(settings.laps), races: Number(settings.races), mods: !!settings.modifiers, thrusters: !!settings.thrusters },
+      settings: { map: String(settings.map), direction: String(settings.direction), laps: Number(settings.laps), races: Number(settings.races), mods: !!settings.modifiers, thrusters: !!settings.thrusters, swap: !!settings.blockedSwap },
     } as unknown as State;
     newRace(s, ctx, []);
     return s;
@@ -215,6 +215,12 @@ export default defineGame<State>({
         return { state: s, events: [{ name: "back", data: { ship: me } }] };
       case "swap":
         if (x.pick) return { reject: "You have chosen already" };
+        // After being blocked (the house rule), or with System Reboot, which has to be named then.
+        if (x.maySwap && p.mod === undefined) {
+          if (!x.hand.includes(p.card as number)) return { reject: "You don't have that card" };
+          swapCard(s.race, me, p.card as number);
+          return { state: s, events: [{ name: "swap", data: { ship: me } }] };
+        }
         if (!mayUse(t, s.race, me, "reboot")) return { reject: "You can't swap a card now" };
         if (!x.hand.includes(p.card as number)) return { reject: "You don't have that card" };
         useNow(s.race, me, "reboot", ctx.random, [p.card as number]);
@@ -257,8 +263,9 @@ export default defineGame<State>({
     if (!v.myTurn || !("race" in v)) return null;
     const t = trackOf(v.map), random = () => ctx.random(), style = (opts as { level?: string })?.level === "easy" ? STYLES.casual : STYLES.steady, race = structuredClone(v.race);
     if (v.picking) {
-      const swap = useFirst(t, race, v.me);
-      if (swap) return { name: "swap", payload: { card: swap.give[0] } };
+      const card = swapFirst(t, race, v.me), swap = useFirst(t, race, v.me);
+      if (card !== null) return { name: "swap", payload: { card } };
+      if (swap) return { name: "swap", payload: { card: swap.give[0], mod: "reboot" } };
       const p = choosePick(t, race, v.me, style, random);
       return { name: "pick", payload: { card: p.card, ...(p.mod ? { mod: p.mod } : {}) } };
     }

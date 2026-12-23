@@ -112,6 +112,11 @@ export function chooseTurn(t: Track, r: Race, me: number, style: Style): { pick:
   });
   return extra && extra.v - plain.v > 0.6 + (2 * -base) / (t.lap * r.rules.laps) ? extra : plain;
 }
+/** Blocked, with the house rule: which card to swap, if any. A swapped card is gone, so only with cards to spare. */
+export function swapFirst(t: Track, r: Race, me: number): number | null {
+  const s = r.ships[me], low = Math.min(...s.hand), points = [...s.hand, ...s.draw].reduce((a, c) => a + c, 0);
+  return s.maySwap && low <= 2 && points - low > toGo(t, r.rules.laps, s.space, s.line, s.fueled || spareTank(s)) + 3 ? low : null;
+}
 /** Modifiers used before picking: other cards for a bad hand. */
 export function useFirst(t: Track, r: Race, me: number): { mod: Mod; give: number[] } | null {
   const s = r.ships[me], low = [...s.hand].sort((a, b) => a - b);

@@ -5000,3 +5000,6 @@ Records are history: an older record is not edited when a newer one changes it. 
   Klaus: "I would like to be able to drag and drop the spaceship instead of picking A, B, C": the ship is dragged to a lit space, on the board and on the phone's map (which zooms out to show them all); a tap on the space does it too (`assets/drag.js`).
   Klaus: the last moves stand under a heading for each round, the newest first, and scroll with a finger ("I cannot easily see where the new round is"). He also asked for a random start: the grid is drawn by chance
   for every race (a test counts it); in the first round, as always, the inside lane of a row goes first.
+- **E-232 · 2026-12-23 · Klaus** — **Orbit Burn: a blocked ship may swap a card**, a setting (*Blocked? Swap a card*, off by default). Klaus: "when you are blocked, then you can pick a card to drop and get exchanged. So that's
+  maybe an optional rule … Doesn't need to be the card that is blocked". The swap comes before the next choice, so nobody waits in the middle of a round; the card thrown away is gone for the race. In simulations it does no harm
+  (`node scripts/orbit-burn-sim.ts 500 swap`): races are about a round shorter, nobody runs out of cards, blocked moves go from 8–11 % to 8–12 %, and the starting places win as before.

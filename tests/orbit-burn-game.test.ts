@@ -26,7 +26,7 @@ function play(n: number, settings: Record<string, unknown>, seed: number, look?:
 }
 
 describe("Orbit Burn at the table", () => {
-  it.each([[2, { laps: "2" }], [3, { direction: "counterclockwise", races: "3", laps: "2" }], [5, { modifiers: false }], [6, { direction: "random", laps: "4" }], [8, { races: "3", thrusters: false }], [8, { direction: "counterclockwise", laps: "2" }]] as const)("%i players, %o: a whole game that replays exactly", (n, settings) => {
+  it.each([[2, { laps: "2" }], [3, { direction: "counterclockwise", races: "3", laps: "2" }], [5, { modifiers: false }], [6, { direction: "random", laps: "4", blockedSwap: true }], [8, { races: "3", thrusters: false }], [8, { direction: "counterclockwise", laps: "2" }]] as const)("%i players, %o: a whole game that replays exactly", (n, settings) => {
     const rt = play(n, settings, n * 7);
     expect(rt.over).toBeTruthy();
     expect(replaysExactly(game, rt)).toBe(true);

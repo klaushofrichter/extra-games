@@ -15,7 +15,7 @@ export function mount(root, ctx) {
   useStyles("/games/orbit-burn/deck.css");
   root.innerHTML = `<div class="obd"><div class="obd-say"></div><div class="obd-me"></div>
     <svg class="obd-map" viewBox="-250 -330 500 440" preserveAspectRatio="xMidYMid slice"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs><g class="turn"><g class="ground"></g><g class="targets"></g><g class="ships"></g></g></svg>
-    <div class="obd-go"></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-act"></div><div class="obd-hangar" hidden></div></div>`;
+    <div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>You were blocked</b><br>You may throw one card away for a new one.</div><button type="button" data-swap="blocked"></button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-act"></div><div class="obd-hangar" hidden></div></div>`;
   const box = root.querySelector(".obd"), $ = (s) => box.querySelector(s);
   let view = null, info = null, map = "", sel = null, arm = false, swap = false, busy = false, asked = false, dragging = false;
 
@@ -95,11 +95,13 @@ export function mount(root, ctx) {
     if (!me) return;
     $(".obd-me").style.setProperty("--c", playerColor(info, me.seat));
     $(".obd-me").innerHTML = `<button type="button" class="obd-ship" data-hangar aria-label="Change your ship"><img alt="" src="${shipURL(me.design, playerColor(info, me.seat))}"></button><b>${me.position ? `${me.position}.` : ""}</b>${fuelHTML(me.gauge, me.fueled)}<span>Lap ${Math.min(v.laps, Math.max(1, me.line))} of ${v.laps}</span><span class="obd-left">${me.cards} cards</span>`;
-    const m = v.mod && MODS[v.mod], el = $(".obd-mod");
+    $(".obd-blocked").hidden = !v.maySwap;
+    $(".obd-blocked button").textContent = swap === "blocked" ? "Cancel" : "Swap";
+    const m = v.mod && MODS[v.mod], el = $(".obd-mod:not(.obd-blocked)");
     el.hidden = !m;
     if (m) {
       el.className = `obd-mod ${v.used ? "used" : ""}`;
-      const button = v.used || !v.picking || !v.usable ? "" : m.when === "pick" ? `<button type="button" data-arm class="${arm ? "on" : ""}">${arm ? "In use" : "Use"}</button>` : m.when === "swap" ? `<button type="button" data-swap class="${swap ? "on" : ""}">${swap ? "Cancel" : "Swap"}</button>` : "";
+      const button = v.used || !v.picking || !v.usable ? "" : m.when === "pick" ? `<button type="button" data-arm class="${arm ? "on" : ""}">${arm ? "In use" : "Use"}</button>` : m.when === "swap" ? `<button type="button" data-swap="reboot" class="${swap === "reboot" ? "on" : ""}">${swap === "reboot" ? "Cancel" : "Swap"}</button>` : "";
       el.innerHTML = `${modIcon(v.mod)}<div><b>${m.name}</b><br>${v.used ? "Used" : esc(m.text)}</div>${button}`;
     }
     if (!sling.busy?.()) {
@@ -116,12 +118,12 @@ export function mount(root, ctx) {
     else if (ship) await ctx.send("ship", { design: Number(ship) });
     else if (at("[data-stay]")) await ctx.send("go", { to: null });
     else if (at("[data-arm]")) { arm = !arm; render(); }
-    else if (at("[data-swap]")) { swap = !swap; sel = null; render(); }
+    else if (at("[data-swap]")) { const which = at("[data-swap]").dataset.swap; swap = swap === which ? false : which; sel = null; render(); }
     else if (at("[data-fly]")) await fly(sel);
     else if (at("[data-back]")) await ctx.send("back");
     else if (card && view.picking) {
       const i = Number(card.dataset.sling);
-      if (swap) { swap = false; await ctx.send("swap", { card: cardAt(i) }); return; }
+      if (swap) { const mod = swap === "reboot" ? { mod: "reboot" } : {}; swap = false; await ctx.send("swap", { card: cardAt(i), ...mod }); return; }
       if (!view.playable.includes(cardAt(i))) return ctx.toast("The leader may not fly a 6");
       sel = sel === i ? null : i;
       render();

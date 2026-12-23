@@ -20,7 +20,7 @@ os.makedirs(OUT, exist_ok=True)
 PORT = int(os.environ.get("PORT", "8113"))
 T = None  # the table of the part that runs
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
-seen = {"sling": 0, "tap": 0, "phone": 0, "drag": 0, "board": 0, "bdrag": 0, "mod": 0}
+seen = {"sling": 0, "tap": 0, "phone": 0, "drag": 0, "board": 0, "bdrag": 0, "mod": 0, "swap": 0}
 ME = "() => Number(document.querySelector('.obd').dataset.me)"
 
 
@@ -75,6 +75,16 @@ def act(d, board, name):
     cards = d.locator(".obd-card[data-sling]:not(.off)")
     if not d.locator(".obd-say").inner_text().startswith(("Choose", "You lead")) or not cards.count():
         return False
+    if d.locator(".obd-blocked:not([hidden])").count():
+        # Blocked last round, with the house rule on: one card for another.
+        if not seen["swap"]:
+            T.check(d, f"{name} {d.label} blocked")
+            T.shot(d, f"{name}-blocked-{d.label}")
+        d.locator(".obd-blocked button").click()
+        d.locator(".obd-card[data-sling]").last.click()
+        wait(lambda: not d.locator(".obd-blocked:not([hidden])").count(), 5, "the swap")
+        seen["swap"] += 1
+        return True
     if seen["mod"] < 3 and d.locator("[data-arm]:not(.on)").count():
         d.locator("[data-arm]").click()
         seen["mod"] += 1
@@ -184,7 +194,7 @@ def main():
     only = os.environ.get("ORBIT_SHIPS")
     with sync_playwright() as p:
         browser = p.chromium.launch(**({"executable_path": CHROMIUM} if CHROMIUM else {}))
-        for k, (ships, settings) in enumerate(((8, {"laps": "2"}), (3, {"laps": "2", "direction": "counterclockwise"}))):
+        for k, (ships, settings) in enumerate(((8, {"laps": "2", "blockedSwap": True}), (3, {"laps": "2", "direction": "counterclockwise", "blockedSwap": True}))):
             if only and int(only) != ships:
                 continue
             text = part(browser, ships, PORT + k, settings)

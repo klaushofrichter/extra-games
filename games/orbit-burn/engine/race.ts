@@ -16,6 +16,8 @@ export interface Rules {
   order: "leader" | "last";
   /** Refuelling: only by an exact move, or a ship may stop at the station early (and never flies past its last chance). */
   dock: "exact" | "stop";
+  /** House rule: a blocked ship may swap one card, whichever, before it picks again. */
+  swap: boolean;
 }
 export interface Pick { card: number; mod?: Mod; target?: number }
 export interface Ship {
@@ -26,6 +28,8 @@ export interface Ship {
   hand: number[]; draw: number[]; played: number[];
   mod: Mod | null; used: boolean;
   pick: Pick | null;
+  /** Was blocked and may swap a card (the house rule). */
+  maySwap: boolean;
   /** Finishing place from 1, 0 while racing, -1 out of the race. */
   place: number;
   blocked: number; moves: number; wasted: number;
@@ -51,7 +55,7 @@ export function shuffle<T>(a: T[], random: Random): T[] {
 export function startRace(t: Track, rules: Rules, mods: (Mod | null)[], random: Random, grid = shuffle(mods.map((_, i) => i), random)): Race {
   const ships = mods.map((mod): Ship => {
     const draw = shuffle(deck(rules.cards), random);
-    return { space: 0, line: 0, fueled: false, hand: draw.splice(0, 3), draw, played: [], mod, used: false, pick: null, place: 0, blocked: 0, moves: 0, wasted: 0 };
+    return { space: 0, line: 0, fueled: false, hand: draw.splice(0, 3), draw, played: [], mod, used: false, pick: null, maySwap: false, place: 0, blocked: 0, moves: 0, wasted: 0 };
   });
   grid.forEach((ship, i) => (ships[ship].space = t.grid[i]));
   const r: Race = { round: 1, rules, ships, queue: [], dragged: [], behind: [], finished: 0 };
@@ -104,6 +108,15 @@ export function useNow(r: Race, ship: number, mod: Mod, random: Random, give: nu
     for (const c of back) { s.hand.splice(s.hand.indexOf(c), 1); s.played.push(c); }
     s.hand.push(...s.draw.splice(0, back.length));
   }
+}
+
+/** The house rule for a blocked ship: one card of the hand for good, and a new one from the pile. */
+export function swapCard(r: Race, ship: number, card: number): void {
+  const s = r.ships[ship];
+  s.maySwap = false;
+  s.hand.splice(s.hand.indexOf(card), 1);
+  s.played.push(card);
+  s.hand.push(s.draw.pop()!);
 }
 
 /** The race as one ship's player knows it: no cards or secret modifiers of the others, and no order of the own pile. */
@@ -187,6 +200,7 @@ export const turnPicks = (t: Track, r: Race, ship: number): Pick[] => {
 };
 /** All have picked: reveal, and set who moves when. */
 export function reveal(t: Track, r: Race): void {
+  for (const s of r.ships) s.maySwap = false; // only before the next pick
   const o = raceOrder(t, r);
   r.dragged = [];
   for (const i of o) {
@@ -202,7 +216,7 @@ export function reveal(t: Track, r: Race): void {
 export function move(t: Track, r: Race, option: Option | null): void {
   const ship = r.queue.shift()!, s = r.ships[ship], p = s.pick!;
   s.pick = null;
-  if (!option) { s.blocked++; return; }
+  if (!option) { s.blocked++; s.maySwap = r.rules.swap && s.draw.length > 0; return; }
   const before = s.line * t.lap - t.spaces[s.space].toLine;
   if (p.mod && p.mod !== "gravity-well" && (p.mod !== "hyper-jump" || option.jumped)) s.used = true;
   if (p.card > 0) {

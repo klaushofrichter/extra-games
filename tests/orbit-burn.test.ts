@@ -2,13 +2,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { STYLES } from "../games/orbit-burn/ai/agent.ts";
-import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, power, raceOrder, reachable, reveal, startRace, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
+import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, power, raceOrder, reachable, reveal, startRace, swapCard, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, mapOf, MAPS } from "../games/orbit-burn/engine/track.ts";
 import { pictures } from "../scripts/orbit-burn-maps.ts";
 import { race, rng } from "../scripts/orbit-burn-sim.ts";
 
 const tracks = MAPS.flatMap((m) => [m, mapOf(`${m.id}-ccw`)]).map(buildTrack);
-const rules = (laps = 3, more: Partial<Rules> = {}): Rules => ({ laps, cards: 24, thrusters: true, order: "leader", dock: "stop", ...more });
+const rules = (laps = 3, more: Partial<Rules> = {}): Rules => ({ laps, cards: 24, thrusters: true, order: "leader", dock: "stop", swap: false, ...more });
 const at = (t: (typeof tracks)[0], section: number, lane: number, j: number) => t.spaces.findIndex((s, i) => s.section === section && s.lane === lane && t.spaces.slice(0, i).filter((x) => x.section === section && x.lane === lane).length === j);
 /** A race with the ships put on given spaces, in lap 1. */
 function put(t: (typeof tracks)[0], spaces: number[], more: Partial<Rules> = {}): Race {
@@ -76,6 +76,17 @@ describe("Orbit Burn's moves", () => {
     expect(options(t, r, 0, { card: 2 })).toEqual([]);
     move(t, r, null);
     expect(r.ships[0]).toMatchObject({ space: at(t, 1, 0, 3), hand: [2, 3, 4], blocked: 1 });
+  });
+  it("house rule: a blocked ship may swap any one card before it picks again", () => {
+    const r = put(t, [at(t, 1, 0, 3), at(t, 2, 0, 0)], { order: "last", swap: true });
+    r.ships[0].hand = [2, 3, 4]; r.ships[0].draw = [1, 6]; r.ships[1].hand = [1, 1, 1];
+    r.ships[0].pick = { card: 2 }; r.ships[1].pick = { card: 1 };
+    reveal(t, r);
+    move(t, r, null);
+    expect(r.ships[0].maySwap).toBe(true);
+    swapCard(r, 0, 4);
+    expect(r.ships[0]).toMatchObject({ hand: [2, 3, 6], draw: [1], played: [4], maySwap: false });
+    expect(r.ships[1].maySwap).toBe(false);
   });
   it("a ship may stop at the station early, and cannot fly past its last chance", () => {
     const from = at(t, 5, 0, 1), station = t.spaces.findIndex((s) => s.station), r = put(t, [from, at(t, 0, 0, 0)]);
