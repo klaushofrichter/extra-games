@@ -5028,3 +5028,5 @@ Records are history: an older record is not edited when a newer one changes it. 
 - **E-240 · 2026-12-23 · Klaus** — **Orbit Burn: sounds.** Klaus: "Can you do some sounds as well already?" Ten, on the board only and under the table's sound setting: engines that burn as long as the ship flies, each design at its own pitch; metal clacks for cards put
   down and turned over; a soft scanner tone when spaces light up; a surge for a modifier, a scrape when blocked, the station's hose, clamps on the grid, a fly-by over the line, a short fanfare, an engine that dies. Made with Higgsfield (`art/orbit-burn/sounds/`,
   `scripts/orbit-burn-sounds.sh`; packed into one file: one quick load, and tables from before D-448 take 500 files at most); lengths and gains are one table in `assets/sounds.js`. No music and no steady hum.
+- **E-241 · 2026-12-23 · Klaus** — **Orbit Burn: no coloured line in the player boxes** (changes E-238). Klaus: "we have the number with the color and the picture of the rocket ship, so we don't need this frame". The box is plain metal; on a player's turn it still glows in
+  their colour from outside.
