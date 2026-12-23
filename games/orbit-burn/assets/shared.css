@@ -1,0 +1,22 @@
+/* Orbit Burn: what the board and the phone share. Dark, worn metal; plain shapes for now. */
+.ob-track path { stroke-width: 2; }
+.ob-track .bed { fill: #0b0f12; stroke: #4a4f50; }
+.ob-track .dock { stroke: #5f7f86; }
+.ob-track .space { fill: #1c2327; stroke: #465259; }
+.ob-track .narrow { fill: #33291b; stroke: #8a6a33; }
+.ob-track .start { fill: #232a2e; stroke: #8b989e; }
+.ob-track .station { fill: #17343a; stroke: #5fb0b8; }
+.ob-track .flag { fill: #d8dedf; stroke: none; }
+.ob-track .wall { fill: none; stroke: #b5462a; stroke-width: 9; stroke-linecap: round; }
+.ob-track .way { fill: none; stroke: #5fb0b8; stroke-width: 5; }
+.ob-ship .paint { fill: currentColor; } .ob-ship .hull { fill: #59646a; } .ob-ship .metal { fill: #8b979c; } .ob-ship .glass { fill: #10181c; stroke: #b8c6cc; stroke-width: 1; }
+.ob-ship .flame { fill: #e08a3a; opacity: .8; } .ob-ship path { stroke: #0a0d0f; stroke-width: 2; } .ob-ship .flame, .ob-ship .paint { stroke: none; }
+.ob-target { cursor: pointer; } .ob-target path { fill: rgba(224, 160, 60, .4); stroke: #ffc45c; stroke-width: 4; }
+.ob-target circle { fill: #ffc45c; } .ob-target text { font: 800 26px system-ui, sans-serif; fill: #14100a; text-anchor: middle; dominant-baseline: central; }
+.ob-card { box-sizing: border-box; width: 100%; height: 100%; border-radius: 8%; background: #262d31; border: 2px solid #7a868b; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; color: #e8dfc8; font-family: system-ui, sans-serif; container-type: size; }
+.ob-card.move b { font-size: 62cqh; line-height: 1; } .ob-card.move span, .ob-card.mod span { font-weight: 700; color: #aeb9bd; font-size: 11cqh; letter-spacing: .06em; } .ob-card.mod span { font-size: min(14cqh, 17cqw); line-height: 1.05; text-align: center; letter-spacing: 0; color: #e2e8ea; }
+.ob-card.back { background: repeating-linear-gradient(105deg, #1a2024 0 9px, #283035 9px 14px); } .ob-card.back i { width: 34cqh; height: 34cqh; border-radius: 50%; background: #1a2024; border: 3px solid #a8803c; }
+.ob-icon { width: 60%; fill: #aeb9bd; } .ob-icon .hot { fill: #e08a3a; } .ob-icon .ring { fill: none; stroke: #6fc3cc; stroke-width: 5; stroke-linecap: round; } .ob-icon .cut { stroke: #14191c; stroke-width: 6; }
+.ob-fuel { display: flex; gap: 2px; } .ob-fuel i { width: 10px; height: 20px; background: #1f272b; box-shadow: inset 0 0 0 1px #3b464c; } .ob-fuel i.on { background: #c99a3f; } .ob-fuel.low i.on { background: #d6452e; }
+.ob-tank { position: relative; width: 24px; height: 24px; } .ob-pump { width: 24px; height: 24px; fill: none; stroke: #7d6a66; stroke-width: 2.2; } .ob-tank.done .ob-pump { stroke: #57c06a; }
+.ob-tank:not(.done)::after { content: ""; position: absolute; left: -2px; right: -2px; top: 10px; height: 3px; background: #c0503d; transform: rotate(-42deg); }

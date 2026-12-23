@@ -1,0 +1,44 @@
+{
+  "id": "orbit-burn",
+  "name": "Orbit Burn",
+  "version": "2026.12.23.1",
+  "sdk": "^0.1",
+  "description": "A race of worn-out ships around a dead world, for 2 to 8 pilots. Everybody chooses a movement card in secret, then the ships move one after another, the leader first. Block, slip through the narrows, refuel once, and do not run out of cards.",
+  "players": { "min": 2, "max": 8 },
+  "turnModel": "simultaneous",
+  "seatLayouts": [2, 4, 6, 8],
+  "edges": ["north", "south", "east", "west"],
+  "dynamicPlayers": false,
+  "saveGame": false,
+  "facing": "any",
+  "test": true,
+  "settings": [
+    {
+      "key": "map", "type": "enum", "values": ["auto", "broken-moon", "iron-ring", "grave-of-titans"], "default": "auto", "label": "Track",
+      "labels": { "auto": "By number of pilots", "broken-moon": "Broken Moon (up to 4)", "iron-ring": "Iron Ring (up to 6)", "grave-of-titans": "Grave of Titans (up to 8)" },
+      "hints": { "auto": "The smallest track that everybody fits on.", "broken-moon": "The shortest lap. With more than 4 pilots a larger track is taken.", "iron-ring": "With more than 6 pilots the largest track is taken.", "grave-of-titans": "The longest lap." }
+    },
+    {
+      "key": "direction", "type": "enum", "values": ["clockwise", "counterclockwise", "random"], "default": "clockwise", "label": "Direction",
+      "labels": { "clockwise": "Clockwise", "counterclockwise": "Counterclockwise", "random": "By chance" },
+      "hints": { "counterclockwise": "The narrows come in the opposite order, and the station lies on the other side.", "random": "Drawn anew for every race." }
+    },
+    { "key": "laps", "type": "enum", "values": ["2", "3", "4"], "default": "3", "label": "Laps", "hints": { "2": "Short: refuel in the first lap.", "3": "Refuel in the first or second lap.", "4": "Long: refuel in one of the first three laps." } },
+    { "key": "races", "type": "enum", "values": ["1", "3", "5"], "default": "1", "label": "Races", "hints": { "3": "The points add up.", "5": "The points add up. A long evening." } },
+    { "key": "modifiers", "type": "bool", "default": true, "label": "Modifier cards" },
+    { "key": "thrusters", "type": "bool", "default": true, "label": "Auxiliary thrusters (without cards: 1 space a round)" }
+  ],
+  "ai": {
+    "supported": true,
+    "options": [
+      { "key": "level", "type": "enum", "values": ["easy", "normal"], "default": "normal", "label": "Level", "labels": { "easy": "Easy", "normal": "Normal" }, "hints": { "easy": "Looks at the track as it is, and is careless now and then.", "normal": "Thinks about where the others may go, and gets in their way." } }
+    ],
+    "hostConfig": []
+  },
+  "simulation": { "supported": true, "headless": true },
+  "viewer": { "columns": [] },
+  "lobbyButton": "top-right",
+  "boardIntents": ["go"],
+  "skipTimers": ["go", "next"],
+  "permissions": []
+}

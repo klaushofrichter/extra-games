@@ -1,6 +1,9 @@
 // The tracks: a map is a loop of sections, each with lanes of spaces. This file turns one into a graph the rules can
 // walk: which spaces come next from each space, where the station is and how far it is to the finish line.
-// Lane 0 is the inside lane. The finish line is the end of the last section, which is the starting grid.
+// The maps themselves are in assets/maps.js, which the board and the phones draw from too. Lane 0 is the inside lane. The finish line is the end of the last section, which is the starting grid.
+import { countOf, mapOf, MAPS } from "../assets/maps.js";
+
+export { countOf, mapOf, MAPS };
 export interface Section {
   /** Share of the loop when drawn. */
   len: number;
@@ -13,6 +16,8 @@ export interface Section {
   walls?: [b: number, from: number, to: number][];
   /** The station's side lane: it leaves the inside lane after space `from` and comes back on space `to`. */
   station?: { from: number; to: number; spaces: number };
+  /** The station when the track is run counterclockwise. */
+  back?: { from: number; to: number; spaces: number };
 }
 export interface TrackMap { id: string; name: string; ships: number; sections: Section[] }
 
@@ -82,7 +87,7 @@ export function buildTrack(map: TrackMap): Track {
         } else {
           // The next section: the lanes that lie in front, or the nearest one.
           const x = lane - (s.lanes - 1) / 2, gap = (l: number) => Math.abs(x - (l - (after.lanes - 1) / 2));
-          const all = into.map((_, l) => l), near = Math.min(...all.map(gap)), to = all.filter((l) => gap(l) <= Math.max(1, near));
+          const all = into.map((_, l) => l), near = Math.min(...all.map(gap)), to = all.filter((l) => gap(l) <= Math.max(s.lanes === 1 ? 1.5 : 1, near));
           sp.next.push(...to.map((l) => into[l][0]));
           sp.ahead = into[all.find((l) => gap(l) === near)!][0];
         }
@@ -119,19 +124,10 @@ export function buildTrack(map: TrackMap): Track {
   for (let row = 0; row < 2; row++) for (const lane of start) grid.push(lane[lane.length - 1 - row]);
   return { id: map.id, name: map.name, ships: map.ships, spaces, grid, lap, detour: inLap - lap, entry, exit, toStation };
 }
-export const countOf = (s: Section, lane: number) => s.n + Math.floor(((s.outer ?? 0) * lane) / Math.max(1, s.lanes - 1));
 
-export const MAPS: TrackMap[] = [
-  { id: "broken-moon", name: "Broken Moon", ships: 4, sections: [
-    { len: 3.2, lanes: 2, n: 3, outer: 1 }, { len: 4, lanes: 2, n: 4, outer: 2 }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
-    { len: 3.6, lanes: 3, n: 4, outer: 1, walls: [[1, 0.3, 0.8]] }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
-    { len: 5.4, lanes: 2, n: 5, outer: 2, station: { from: 1, to: 4, spaces: 3 } }, { len: 3.2, lanes: 4, n: 3, kind: "start" }] },
-  { id: "iron-ring", name: "Iron Ring", ships: 6, sections: [
-    { len: 4, lanes: 2, n: 4, outer: 1 }, { len: 4, lanes: 3, n: 4, outer: 2, walls: [[2, 0.2, 0.75]] }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
-    { len: 4, lanes: 3, n: 4, outer: 1 }, { len: 2, lanes: 1, n: 2, kind: "narrow" }, { len: 3, lanes: 2, n: 3, outer: 1 },
-    { len: 6, lanes: 3, n: 6, outer: 3, station: { from: 2, to: 5, spaces: 3 } }, { len: 3.4, lanes: 4, n: 3, kind: "start" }] },
-  { id: "grave-of-titans", name: "Grave of Titans", ships: 8, sections: [
-    { len: 4, lanes: 4, n: 4, outer: 1 }, { len: 4, lanes: 3, n: 4, outer: 1 }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
-    { len: 5, lanes: 3, n: 5, outer: 2, walls: [[1, 0.25, 0.7]] }, { len: 4, lanes: 4, n: 4, outer: 1 }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
-    { len: 5, lanes: 3, n: 5, outer: 2 }, { len: 5, lanes: 3, n: 5, outer: 2, station: { from: 0, to: 4, spaces: 4 } }, { len: 3.6, lanes: 4, n: 3, kind: "start" }] },
-];
+const built = new Map<string, Track>();
+export function trackOf(id: string): Track {
+  let t = built.get(id);
+  if (!t) built.set(id, (t = buildTrack(mapOf(id))));
+  return t;
+}

@@ -1,0 +1,22 @@
+.ob-root { position: absolute; inset: 0; background: radial-gradient(#141b20, #06090b); font-family: system-ui, sans-serif; color: #e2e8ea; overflow: hidden; }
+.ob-map { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+.ob-sign { font: 700 19px system-ui, sans-serif; letter-spacing: .1em; fill: #9fd6db; text-anchor: middle; dominant-baseline: central; }
+.ob-root .kit-plates { position: absolute; z-index: 3; }
+.ob-root .kit-plate { box-sizing: border-box; width: 366px; min-width: 0; height: 92px; padding: 0; text-align: left; border: 3px solid var(--seat); border-radius: 46px 14px 14px 46px; background: #141b20; box-shadow: none; }
+.ob-root .kit-plate.active { box-shadow: 0 0 0 5px #ffc45c, 0 0 26px #b57a1e; }
+.ob-root .kit-name { font-family: system-ui, sans-serif; position: absolute; left: 94px; top: 9px; width: 112px; font-size: 21px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ob-root .kit-dot { display: none; }
+.ob-root .kit-extra { position: static; }
+.ob-face { position: absolute; left: 2px; top: 2px; width: 82px; height: 82px; border-radius: 50%; background: #0a0e11; color: var(--seat); }
+.ob-place { position: absolute; left: 212px; top: 10px; min-width: 28px; height: 26px; border-radius: 4px; background: var(--seat); color: #0b1013; font: 800 19px/26px system-ui, sans-serif; text-align: center; }
+.ob-low { position: absolute; left: 94px; top: 51px; display: flex; align-items: center; gap: 7px; }
+.ob-slot { position: absolute; top: 5px; width: 53px; height: 76px; } .ob-slot.a { left: 247px; } .ob-slot.b { left: 303px; }
+.ob-slot.empty { border: 2px dashed #3b464c; border-radius: 5px; box-sizing: border-box; }
+.ob-slot.done { opacity: .45; }
+.ob-square { position: absolute; left: 960px; top: 530px; z-index: 2; box-sizing: border-box; width: 306px; height: 306px; background: rgba(13, 20, 24, .94); border: 2px solid #5a666c; border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 5px; }
+.ob-say { font-size: 25px; line-height: 1.2; font-weight: 700; color: #ffd48a; min-height: 60px; max-height: 92px; overflow: hidden; }
+.ob-facts { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: auto; }
+.ob-facts div { font-size: 16px; color: #93a2a8; } .ob-facts b { display: block; font-size: 42px; line-height: 1.05; color: #e8dfc8; } .ob-facts small { font-size: 18px; color: #93a2a8; }
+.ob-head { font-size: 15px; color: #93a2a8; }
+.ob-square.past > div:not(.ob-head) { display: flex; gap: 8px; align-items: baseline; border-left: 6px solid var(--c); padding-left: 8px; font-size: 18px; line-height: 1.35; white-space: nowrap; overflow: hidden; } .ob-square em { font-style: normal; color: #d8a24a; font-size: 15px; overflow: hidden; text-overflow: ellipsis; } .ob-square.past b { margin-left: auto; }
+.ob-square button { margin-top: 8px; font: 700 18px system-ui, sans-serif; min-height: 44px; border-radius: 8px; border: 2px solid #a8803c; background: #2a241a; color: #ffd48a; }

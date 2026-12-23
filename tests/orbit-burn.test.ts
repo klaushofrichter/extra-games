@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { STYLES } from "../games/orbit-burn/ai/agent.ts";
 import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, power, raceOrder, reachable, reveal, startRace, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
-import { buildTrack, MAPS } from "../games/orbit-burn/engine/track.ts";
+import { buildTrack, mapOf, MAPS } from "../games/orbit-burn/engine/track.ts";
 import { race, rng } from "../scripts/orbit-burn-sim.ts";
 
-const tracks = MAPS.map(buildTrack);
+const tracks = MAPS.flatMap((m) => [m, mapOf(`${m.id}-ccw`)]).map(buildTrack);
 const rules = (laps = 3, more: Partial<Rules> = {}): Rules => ({ laps, cards: 24, thrusters: true, order: "leader", dock: "stop", ...more });
 const at = (t: (typeof tracks)[0], section: number, lane: number, j: number) => t.spaces.findIndex((s, i) => s.section === section && s.lane === lane && t.spaces.slice(0, i).filter((x) => x.section === section && x.lane === lane).length === j);
 /** A race with the ships put on given spaces, in lap 1. */
@@ -15,7 +15,7 @@ function put(t: (typeof tracks)[0], spaces: number[], more: Partial<Rules> = {})
 }
 
 describe("Orbit Burn's tracks", () => {
-  it.each(tracks.map((t) => [t.name, t] as const))("%s: every space leads on, can be reached and lies on the loop", (_, t) => {
+  it.each(tracks.map((t) => [t.id, t] as const))("%s: every space leads on, can be reached and lies on the loop", (_, t) => {
     const into = new Set(t.spaces.flatMap((s) => s.next));
     t.spaces.forEach((s, i) => {
       expect(s.next.length).toBeGreaterThan(0);
@@ -107,7 +107,7 @@ describe("Orbit Burn's moves", () => {
 });
 
 describe("Orbit Burn's races", () => {
-  it.each(tracks.map((t) => [t.name, t] as const))("%s: whole races end, with a place for everybody, and the same seed gives the same race", (_, t) => {
+  it.each(tracks.map((t) => [t.id, t] as const))("%s: whole races end, with a place for everybody, and the same seed gives the same race", (_, t) => {
     for (let seed = 1; seed <= 12; seed++) for (const laps of [2, 3, 4]) {
       const mods = Array.from({ length: t.ships }, (_, i) => (seed % 2 ? null : MODS[(i + seed) % MODS.length]));
       const go = () => race(t, rules(laps, { cards: cardsFor(t, laps, 0.05) }), mods.map(() => STYLES.steady), mods, seed);

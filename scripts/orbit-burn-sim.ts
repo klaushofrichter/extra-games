@@ -1,8 +1,8 @@
 // Orbit Burn: thousands of races between AI players, for tuning the maps, the decks and the modifiers.
-//   node scripts/orbit-burn-sim.ts [races per row] [maps|dock|order|spare|styles|mods|all] [map 0-2]
+//   node scripts/orbit-burn-sim.ts [races per row] [maps|dock|order|spare|styles|mods|all] [map 0-5: each map, then the same the other way round]
 import { choosePick, chooseTurn, STYLES, useFirst, type Style } from "../games/orbit-burn/ai/agent.ts";
 import { cardsFor, endRound, MODS, move, pointsFor, reveal, startRace, useNow, viewOf, type Mod, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
-import { buildTrack, MAPS, type Track } from "../games/orbit-burn/engine/track.ts";
+import { buildTrack, mapOf, MAPS, type Track } from "../games/orbit-burn/engine/track.ts";
 
 export function rng(seed: number) { return () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
 export function race(t: Track, rules: Rules, styles: Style[], mods: (Mod | null)[], seed: number) {
@@ -46,7 +46,7 @@ function summary(t: Track, rules: Rules, n: number, players = t.ships, mods = fa
   return { rounds: (rounds / n).toFixed(1), blocked: pct(blocked, blocked + moves), outOfRace: pct(drift, ships), ranDry: pct(dry, ships), leadChanges: (changes / n).toFixed(1), cardsLeft: (left / ships).toFixed(1), winByGrid: pole.map((p) => Math.round((100 * p) / n)).join("/") };
 }
 if (process.argv[1]?.endsWith("orbit-burn-sim.ts")) {
-  const tracks = MAPS.map(buildTrack).filter((_, i) => !process.argv[4] || i === Number(process.argv[4])), only = process.argv[3] ?? "all";
+  const tracks = MAPS.flatMap((m) => [m, mapOf(`${m.id}-ccw`)]).map(buildTrack).filter((_, i) => !process.argv[4] || i === Number(process.argv[4])), only = process.argv[3] ?? "all";
   const base = (t: Track, laps = 3, spare = 0.15): Rules => ({ laps, cards: cardsFor(t, laps, spare), thrusters: true, order: "leader", dock: "stop" });
   if (only === "all" || only === "maps") {
     console.log("Maps, by laps");

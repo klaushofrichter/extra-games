@@ -135,6 +135,25 @@ export function reachable(t: Track, taken: Uint8Array | boolean[], from: number,
   }
   return [...layer.values()];
 }
+/** The spaces a move passes, its end last, for the board to fly along. A jump leaves out the space jumped over. */
+export function pathOf(t: Track, taken: Uint8Array | boolean[], from: number, n: number, o: Option): number[] {
+  const go = (at: number, left: number, jumped: boolean, crossed: boolean): number[] | null => {
+    if (at === o.to && crossed === o.crossed && jumped === o.jumped && (left === 0 || t.spaces[at].station)) return [];
+    if (left <= 0) return null;
+    if (o.finish && t.spaces[at].last && jumped === o.jumped) return [];
+    for (const to of t.spaces[at].next) {
+      const over = crossed || t.spaces[at].last;
+      if (!taken[to]) { const r = go(to, left - 1, jumped, over); if (r) return [to, ...r]; }
+      else if (o.jumped && !jumped && left >= 2) {
+        if (o.finish && t.spaces[to].last) return [];
+        for (const land of t.spaces[to].next) if (!taken[land]) { const r = go(land, left - 2, true, over || t.spaces[to].last); if (r) return [land, ...r]; }
+      }
+    }
+    return null;
+  };
+  const start = o.side >= 0 ? o.side : from, way = go(start, n, false, false) ?? (o.finish ? [] : [o.to]);
+  return o.side >= 0 ? [start, ...way] : way;
+}
 export function occupied(t: Track, r: Race, but = -1): Uint8Array {
   const o = new Uint8Array(t.spaces.length);
   r.ships.forEach((s, i) => { if (racing(s) && i !== but) o[s.space] = 1; });

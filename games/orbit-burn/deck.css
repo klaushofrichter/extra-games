@@ -1,0 +1,12 @@
+.obd { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 12px; box-sizing: border-box; overflow: hidden; background: #0a0e11; color: #e2e8ea; font-family: system-ui, sans-serif; }
+.obd-say { font-size: 19px; font-weight: 700; color: #ffd48a; min-height: 25px; }
+.obd-me { display: flex; align-items: center; gap: 9px; font-size: 15px; color: #aeb9bd; } .obd-me b { font-size: 20px; color: var(--c); } .obd-me .ob-fuel i { height: 18px; width: 9px; } .obd-me span { white-space: nowrap; } .obd-me .obd-left { margin-left: auto; white-space: nowrap; }
+.obd-map { flex: 1 1 auto; min-height: 120px; border: 2px solid #38434a; border-radius: 10px; background: #06090b; width: 100%; box-sizing: border-box; }
+.obd-map .ob-ship { transition: transform .3s; }
+.obd-go { display: flex; flex-wrap: wrap; gap: 8px; } .obd-go:empty { display: none; }
+.obd button { min-height: 46px; border-radius: 9px; border: 2px solid #5a666c; background: #1c2428; color: #e2e8ea; font: 700 17px system-ui, sans-serif; padding: 6px 12px; }
+.obd-go button { flex: 1 1 60px; border-color: #ffc45c; color: #ffd48a; font-size: 20px; } .obd-go button small { display: block; font-size: 13px; font-weight: 600; }
+.obd-mod { display: flex; align-items: center; gap: 10px; border: 2px solid #38434a; border-radius: 10px; padding: 5px 9px; font-size: 14px; line-height: 1.25; } .obd-mod[hidden] { display: none; } .obd-mod .ob-icon { width: 36px; height: 36px; flex: none; } .obd-mod div { flex: 1; } .obd-mod b { font-size: 16px; } .obd-mod.used { opacity: .5; } .obd-mod button.on { background: #6b4a16; border-color: #ffc45c; }
+.obd-hand { display: flex; justify-content: center; gap: 12px; height: 142px; flex: none; }
+.obd-card { width: 98px; height: 142px; touch-action: none; } .obd-card.off { opacity: .35; } .obd-card.sel .ob-card { border-color: #ffc45c; box-shadow: 0 0 0 3px #ffc45c; }
+.obd-act { display: flex; gap: 8px; min-height: 50px; } .obd-act button { flex: 1; } .obd-act .fly { border-color: #ffc45c; background: #6b4a16; color: #ffe6b8; }

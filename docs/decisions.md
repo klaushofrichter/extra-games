@@ -4975,3 +4975,20 @@ Records are history: an older record is not edited when a newer one changes it. 
     only of those it trusts, and remembers who blew and who mended a fuse. Looking two of its own cards ahead did not help and was left out.
   *Result* ([`docs/lights-on-ai.md`](lights-on-ai.md), 240,000 rounds): Hard among themselves is even (45 to 55 %); a Hard crew wins 53 to 62 % against Normal
   stargazers, Hard stargazers let a Normal crew win 36 to 43 %. A Hard player among Normal ones makes hardly more points: it pays as a team.
+- **E-230 · 2026-12-23 · Klaus** — **Orbit Burn, a new game, as a test game.** A space race for 2 to 8 players from Klaus's design document: everybody chooses a movement card in
+  secret, then the ships move one after another, the leader first; one ship per space, one stop to refuel, a hand of three cards. "Orbit Burn" is a working title. Plain shapes
+  for now; ships, cards, sounds and background come later. Hidden (`"test": true`) until then. Klaus: "you can put it into the repository".
+  *Klaus along the way:*
+  - **The middle of the track** holds the game's information instead of side strips, and turns to every side ("the racetrack is around it"); as "2 square boxes that are easier to
+    rotate": round, lap and what happens in one, the last moves in the other. So no figure-eight tracks for now. The players' boxes follow Lights On's.
+  - **Clockwise and counterclockwise** are a setting ("Not sure about the fuel place"). Rightly so: right behind the start the outside lanes can't reach the station in time, so
+    the other direction has its own station on the other side. The finish line moves to the other end of the grid.
+  - **Never more than three cards in the hand**, and rules and modifiers may change for balance ("not one card is like the winner card and the other one's always losing").
+  *From simulations (Claude; `npm run sim:orbit-burn`, thousands of races between AI players):*
+  - A ship may stop at the station even if its card says more, and can't fly past its last chance: with exact moves only, about one ship in ten missed it with 3 laps, one in three with 2.
+  - The deck is the shortest way and 15 % more (Klaus: "more cards to make it easier"). With no spare cards nearly everybody ran out on two of three maps, with 5 % nobody.
+  - The largest map opens with 4 and 3 lanes: its back row now wins about 42 % of the races (28 % before).
+  - **Nine modifiers**, each winning 91 to 108 % of a fair share. Hyper Jump: the jumped space counts (else 1.7 to 2 times as many wins). Gravity Well: the space taken from the leader
+    is yours. Sidestep: one space more, and like Emergency Brake decided on the ship's turn. Slipstream: two spaces, from one or two spaces behind. Deflector Shield: also pushes a blocked ship
+    on. System Reboot: one card thrown away for a new one. **Reserve Cells** became nearly the same card and is left out (Klaus: "if one is really not solvable … let's drop it").
+  - Everybody gets another modifier by chance; choosing one, ship designs and a grid by agreement are still to come, and Klaus's idea of other movement decks (higher values and fewer cards, or the other way round).
