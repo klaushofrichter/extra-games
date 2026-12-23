@@ -5,12 +5,14 @@ import { describe, expect, it } from "vitest";
 import { STYLES } from "../games/orbit-burn/ai/agent.ts";
 import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, power, raceOrder, reachable, reveal, startRace, swapCard, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, mapOf, MAPS } from "../games/orbit-burn/engine/track.ts";
+import { countOf } from "../games/orbit-burn/assets/maps.js";
 import { SLABS } from "../games/orbit-burn/assets/tracks/slabs.js";
-import { linksFile, rulesPicture } from "../scripts/orbit-burn-maps.ts";
+import { linksFile, look } from "../scripts/orbit-burn-links.ts";
+import { rulesPicture } from "../scripts/orbit-burn-maps.ts";
 import { trackData } from "../scripts/orbit-burn-track-data.ts";
 import { race, rng } from "../scripts/orbit-burn-sim.ts";
 
-const tracks = MAPS.flatMap((m) => [m, mapOf(`${m.id}-ccw`)]).map(buildTrack);
+const tracks = MAPS.flatMap((m) => [m, mapOf(`${m.id}-ccw`)]).map((m) => buildTrack(m));
 const rules = (laps = 3, more: Partial<Rules> = {}): Rules => ({ laps, cards: 24, thrusters: true, order: "leader", dock: "stop", swap: false, ...more });
 const at = (t: (typeof tracks)[0], section: number, lane: number, j: number) => t.spaces.findIndex((s, i) => s.section === section && s.lane === lane && t.spaces.slice(0, i).filter((x) => x.section === section && x.lane === lane).length === j);
 /** A race with the ships put on given spaces, in lap 1. */
@@ -42,7 +44,7 @@ describe("Orbit Burn's pictures of the tracks", () => {
   it("are drawn from the tracks as they are, and say the right lap (node scripts/orbit-burn-maps.ts)", () => {
     const dir = join(import.meta.dirname, "..", "games", "orbit-burn"), manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
     expect(readFileSync(join(dir, "assets", "rules.svg"), "utf8") === rulesPicture(), "node scripts/orbit-burn-maps.ts").toBe(true);
-    expect(readFileSync(join(dir, "assets", "tracks", "links.js"), "utf8") === linksFile(), "node scripts/orbit-burn-maps.ts").toBe(true);
+    expect(readFileSync(join(dir, "assets", "tracks", "links.js"), "utf8") === linksFile(), "node scripts/orbit-burn-links.ts").toBe(true);
     const made = JSON.parse(readFileSync(join(dir, "assets", "tracks", "made.json"), "utf8"));
     expect(made.from, "python3 scripts/orbit-burn-track.py").toBe(createHash("sha256").update(trackData()).digest("hex"));
     for (const t of tracks) expect(SLABS[t.id], t.id).toHaveLength(t.spaces.length);
@@ -177,6 +179,24 @@ describe("Orbit Burn's races", () => {
       expect(r.ships[0]).toMatchObject({ place: 0, fueled: true, space: first });
       expect(options(t, r, 0, { card: 5 }).some((x) => !t.spaces[x.to].station)).toBe(true);
     }
+  });
+  it("one step looks like one step: every connection agrees with the painted picture, and lanes side by side match", () => {
+    for (const t of tracks) {
+      const see = look(t.id);
+      t.spaces.forEach((a, i) => {
+        if (a.station) return;
+        for (const j of a.next) {
+          const b = t.spaces[j], v = see(i, j), what = `${t.id} ${i} → ${j}`;
+          if (b.station) continue; // the way in has its own lights
+          expect(v.turn, `${what} goes sideways`).toBeLessThan(48);
+          expect(v.length / see(i, a.ahead).length, `${what} looks like two steps`).toBeLessThan(1.4);
+          expect(v.over, `${what} leads over another slab`).toBeLessThan(32);
+          expect(v.wall, `${what} runs into a wall`).toBeGreaterThan(12);
+        }
+      });
+    }
+    // The same number of spaces in lanes side by side, or a wall between them.
+    for (const m of MAPS) for (const s of m.sections) for (let lane = 1; lane < s.lanes; lane++) if (!(s.walls ?? []).some(([b]) => b === lane)) expect(countOf(s, lane), m.id).toBe(countOf(s, lane - 1));
   });
   it("without the thrusters a ship without cards is out", () => {
     const t = tracks[0], r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0), at(t, 0, 1, 0)], { thrusters: false });
