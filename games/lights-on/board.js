@@ -96,7 +96,7 @@ export function mount(root, ctx) {
       el.querySelector(".lo-face").innerHTML = layers(pictureOf(g.kind, g.id));
       el.querySelector(".lo-face").style.transform = `rotate(${g.rot * 90}deg)`;
       el.dataset.kind = g.kind;
-      const wire = svg("g", { transform: `translate(${(c % W) * S + S / 2} ${Math.floor(c / W) * S + S / 2})`, class: "lo-cable", "data-cell": c }, wires);
+      const wire = svg("g", { transform: `translate(${(c % W) * S + S / 2} ${Math.floor(c / W) * S + S / 2})`, class: `lo-cable${el.classList.contains("live") ? " live" : ""}`, "data-cell": c }, wires); // (one line in another's place, when the board missed a step: the square stays lit)
       wire.innerHTML = cableSVG(g.kind, g.rot);
       shown.set(c, { key, wire });
     }
