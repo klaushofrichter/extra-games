@@ -5025,7 +5025,10 @@ Records are history: an older record is not edited when a newer one changes it. 
 - **E-239 · 2026-12-23 · Klaus** — **Orbit Burn: painted tracks.** Klaus: "I like the background, but I don't like the track itself … maybe a little bit irregular", "I'm actually okay to lock in the track design to the background image itself … for each field an extra image … to overlay and color it". Every space is a slab of its own: moon
   rock, deck plating or hull armour, with chipped edges, cracks, rubble and dark gaps instead of lines; worn hazard stripes mark the narrows, worn white paint the grid, turquoise the station, and a wall is a ridge of glowing wreckage. `scripts/orbit-burn-track.py` paints them from the shapes the rules' spaces have (a test compares a fingerprint) and writes
   each slab's outline, which lights up in the player's colour. The pictures for choosing a track are small versions of the same.
-- **E-240 · 2026-12-23 · Claude** — **Copper Pipes: when the board goes, everything it had pending is cancelled.** A game ended or
+- **E-240 · 2026-12-23 · Klaus** — **Orbit Burn: sounds.** Klaus: "Can you do some sounds as well already?" Ten, on the board only and under the table's sound setting: engines that burn as long as the ship flies, each design at its own pitch; metal clacks for cards put
+  down and turned over; a soft scanner tone when spaces light up; a surge for a modifier, a scrape when blocked, the station's hose, clamps on the grid, a fly-by over the line, a short fanfare, an engine that dies. Made with Higgsfield (`art/orbit-burn/sounds/`,
+  `scripts/orbit-burn-sounds.sh`; packed into one file: one quick load, and tables from before D-448 take 500 files at most); lengths and gains are one table in `assets/sounds.js`. No music and no steady hum.
+- **E-241 · 2026-12-23 · Claude** — **Copper Pipes: when the board goes, everything it had pending is cancelled.** A game ended or
   closed while a tube of the instruments (E-107) glided to its new value raised "Cannot read properties of null (reading
   'querySelectorAll')" on the board, once in CI: `destroy()` stopped only the gauge's frame, and the glide's next frame jumped to
   its end and drew it in a root the platform had already emptied. The steps of a move, the steam, the light show and the puffs
