@@ -4950,3 +4950,6 @@ Records are history: an older record is not edited when a newer one changes it. 
   the crew has won nothing flies, called or not, and what was flying ends; Starview, which shows the night sky again, still has them.
   And: "reduce the Easter Egg sound effect for all except the meteor by 25%": the gains of the saucer, the comet, the satellites, Sputnik and
   Santa Claus are three quarters of what they were (`GAINS` in `assets/sounds.js`).
+- **E-227 · 2026-12-23 · Klaus** — **Lights On: the tiles' corners and edges are transparent.** Klaus, with a photo of the lit city: the corners
+  "are black. Can we make them transparent? There seems to be also a 1px wide black frame around each tile." A tile, a district and the plant
+  now end at their frame (`clip-path` instead of a dark surround), so the painted city shows through the round corners and between two tiles.
