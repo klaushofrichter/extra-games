@@ -10,6 +10,20 @@ export const MODS = {
   slipstream: { name: "Slipstream", text: "Fly two spaces more, if a ship is one or two spaces ahead in your lane when you choose.", when: "pick" },
   brake: { name: "Emergency Brake", text: "Fly one space less than your card says, on your turn.", when: "turn" },
 };
+/** What the board says when a modifier is played: `by` played it, `on` is the ship it works on, if another one. */
+export function playedText(mod, by, on, held) {
+  if (mod === "gravity-well") return held ? `${on}'s Deflector Shield holds: nothing is taken. ${by} still flies one space more.` : `${on} flies one space less, ${by} one space more.`;
+  return {
+    afterburner: `${by} flies one space more than the card says.`,
+    "hyper-jump": `${by} jumps over a ship on the way.`,
+    sidestep: `${by} slips one lane to the side and flies one space more.`,
+    "extra-tank": `${by} need not refuel: the spare tank opens.`,
+    reboot: `${by} throws a card away and draws a new one.`,
+    shield: `${by} was blocked, and pushes on as far as the track is free.`,
+    slipstream: `${by} flies two spaces more, in the wake of the ship ahead.`,
+    brake: `${by} flies one space less than the card says.`,
+  }[mod];
+}
 /** The pictures in cards.webp, four in a row (scripts/orbit-burn-cards.py). */
 const CARDS = ["move-1", "move-2", "move-3", "move-4", "move-5", "move-6", "back", "afterburner", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "reboot", "shield", "slipstream", "brake"];
 const art = (name) => { const k = Math.max(0, CARDS.indexOf(name)); return `background-position:${((k % 4) * 100) / 3}% ${(Math.floor(k / 4) * 100) / 3}%`; };

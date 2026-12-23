@@ -265,7 +265,9 @@ export function mount(root, ctx) {
   });
   loadShips(ctx.assetUrl("ships.webp"), () => { if (view && box.isConnected) render(); });
   return {
-    update(v, _events, i) {
+    update(v, events, i) {
+      const well = events?.find((e) => e.name === "reveal")?.data?.wells?.find((w) => w.target === v.me);
+      if (well) ctx.toast?.(well.held ? `Your shield holds ${v.ships[well.ship].name}'s Gravity Well` : `${v.ships[well.ship].name}'s Gravity Well: you fly one space less`);
       if (view && (view.round !== v.round || !v.picking)) { sel = null; swap = false; if (!v.picking) arm = false; }
       view = v; info = i;
       box.dataset.me = String(v.me);

@@ -70,7 +70,8 @@ function fly(s: State, pick: Pick, o: Option | null, events: Ev[]): void {
   x.pick = pick;
   move(t, r, o);
   const note: Past["note"] = !o ? "blocked" : x.place > 0 ? "finished" : x.place < 0 ? "out" : !was && x.fueled && t.spaces[x.space].station ? "refueled" : "";
-  const mod = pick.mod && (x.used || pick.mod === "gravity-well") ? pick.mod : undefined;
+  // The spare tank is never picked: it opens by itself.
+  const mod = pick.mod && (x.used || pick.mod === "gravity-well") ? pick.mod : x.used && !used && x.mod === "extra-tank" ? x.mod : undefined;
   s.past.push({ round: r.round, ship, card: pick.card, ...(mod ? { mod } : {}), note });
   s.past = s.past.slice(-160); // twenty rounds with eight ships
   if (!o) st.blocked++;
@@ -99,7 +100,9 @@ function open(s: State, ctx: Ctx, events: Ev[]): void {
   const picks = s.race.ships.map((x) => x.pick);
   reveal(trackOf(s.map), s.race);
   s.phase = "move";
-  events.push({ name: "reveal", data: { picks, order: [...s.race.queue], dragged: [...s.race.dragged] } });
+  // Who uses a Gravity Well on whom, and whether a shield holds: the board shows it before anybody moves.
+  const wells = s.race.queue.filter((i) => picks[i]?.mod === "gravity-well").map((ship) => { const target = picks[ship]!.target ?? s.race.queue[0]; return { ship, target, held: !s.race.dragged.includes(target) }; });
+  events.push({ name: "reveal", data: { picks, order: [...s.race.queue], dragged: [...s.race.dragged], wells } });
   advance(s, ctx, events);
 }
 function endRace(s: State, ctx: Ctx, events: Ev[]): void {
@@ -121,7 +124,7 @@ function endRace(s: State, ctx: Ctx, events: Ev[]): void {
 function swapped(s: State, ship: number, gave: number, mod?: Mod) {
   (s.swaps ??= s.pilots.map(() => null))[ship] = { gave, got: s.race.ships[ship].hand.at(-1) ?? 0, n: (s.swaps?.[ship]?.n ?? 0) + 1 };
   s.past.push({ round: s.race.round, ship, card: 0, ...(mod ? { mod } : {}), note: "swapped" });
-  return { state: s, events: [{ name: "swap", data: { ship } }] };
+  return { state: s, events: [{ name: "swap", data: { ship, mod: mod ?? null } }] };
 }
 
 function publicView(s: State, me = -1) {

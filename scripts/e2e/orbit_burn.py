@@ -20,7 +20,7 @@ os.makedirs(OUT, exist_ok=True)
 PORT = int(os.environ.get("PORT", "8113"))
 T = None  # the table of the part that runs
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
-seen = {"sling": 0, "tap": 0, "phone": 0, "drag": 0, "board": 0, "bdrag": 0, "mod": 0, "swap": 0}
+seen = {"sling": 0, "tap": 0, "phone": 0, "drag": 0, "board": 0, "bdrag": 0, "mod": 0, "swap": 0, "notice": 0}
 ME = "() => Number(document.querySelector('.obd').dataset.me)"
 
 
@@ -135,6 +135,15 @@ def rounds(board, decks, name, until, secs):
     end, slips = time.time() + secs, 0
     while time.time() < end and not until():
         try:
+            # A modifier that is played: its card in the left square, gone at a tap.
+            note = board.locator(".ob-notice:not([hidden])")
+            if note.count():
+                if not seen["notice"]:
+                    time.sleep(0.4)
+                    T.shot(board, f"{name}-notice")
+                assert note.locator(".ob-card").count() == 1 and "plays" in note.inner_text(), note.inner_text()
+                note.click()
+                seen["notice"] += 1
             if not any([act(d, board, name) for d in decks]):
                 time.sleep(0.15)
             slips = 0
@@ -202,7 +211,7 @@ def part(browser, ships, port, settings):
         assert decks[0].locator(".obd-say").inner_text().startswith("You co-lead"), "side by side on the grid, everybody leads"
         time.sleep(0.5)
         assert board.locator(".ob-ships .ob-ship").count() == ships and board.locator(".ob-root .kit-plate").count() == ships
-        assert board.locator(".ob-square").count() == 2
+        assert board.locator(".ob-square:not(.ob-notice)").count() == 2
         shot(board, f"{name}-start")
         # One finger pushes the phone's map; the button brings it back.
         d = decks[1]

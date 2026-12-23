@@ -79,6 +79,27 @@ describe("Orbit Burn at the table", () => {
     expect(seen).toBe(60);
     expect(same).toBeGreaterThan(0);
   });
+  it("tells the board every modifier that is played, by whom, and a Gravity Well before anybody moves, with its target", () => {
+    let wells = 0, held = 0, tanks = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      const rt = play(6, { laps: "2" }, seed), end = rt.state as any, events = rt.log.flatMap((x: any) => x.events ?? []), mods = end.race.ships.map((x: any) => x.mod);
+      for (const e of events.filter((x: any) => x.name === "reveal")) for (const w of e.data.wells) {
+        expect(w.target).not.toBe(w.ship);
+        expect(e.data.picks[w.ship].mod).toBe("gravity-well");
+        expect(w.held).toBe(mods[w.target] === "shield");
+        wells++;
+        if (w.held) held++;
+      }
+      // A ship that has used its card has told so exactly once.
+      end.race.ships.forEach((x: any, ship: number) => {
+        const said = events.filter((e: any) => (e.name === "move" || e.name === "swap") && e.data.ship === ship && e.data.mod).length + (x.mod === "gravity-well" ? events.filter((e: any) => e.name === "reveal" && e.data.wells.some((w: any) => w.ship === ship)).length : 0);
+        if (x.mod === "gravity-well") return;
+        expect(said, x.mod).toBe(x.used ? 1 : 0);
+        if (x.mod === "extra-tank" && x.used) tanks++;
+      });
+    }
+    expect(Math.min(wells, held, tanks)).toBeGreaterThan(0);
+  });
   it("gives everybody another ship, and lets a player change it at any time", () => {
     const { rt } = orbit(8), designs = () => (rt.boardView() as any).ships.map((s: any) => s.design);
     expect(new Set(designs()).size).toBe(8);
