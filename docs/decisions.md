@@ -5030,3 +5030,7 @@ Records are history: an older record is not edited when a newer one changes it. 
   `scripts/orbit-burn-sounds.sh`; packed into one file: one quick load, and tables from before D-448 take 500 files at most); lengths and gains are one table in `assets/sounds.js`. No music and no steady hum.
 - **E-241 · 2026-12-23 · Klaus** — **Orbit Burn: no coloured line in the player boxes** (changes E-238). Klaus: "we have the number with the color and the picture of the rocket ship, so we don't need this frame". The box is plain metal; on a player's turn it still glows in
   their colour from outside.
+- **E-242 · 2026-12-23 · Klaus** — **Orbit Burn: is it balanced for four with modifiers dealt?** Klaus: "an analysis for 4 players with assigned card options … the best strength we have … see if it's balanced". 180,000 races on Broken Moon, all ships the strongest AI player found
+  (`STRONG` in `scripts/orbit-burn-sim.ts`, `npm run sim:orbit-burn -- 3000 dealt`), a fair share being 25 %. *Modifiers:* over three laps between 23 % (Emergency Brake) and 27.5 % (Hyper Jump), over four 23–27 %, over two 20–29 % (Extra Tank best, Emergency Brake and Shield weakest); the same
+  clockwise and counterclockwise. *Giving a weak card back* gains less than one point: a choice, not a must. *Places on the grid* matter more: over three laps 27/29/24/20 %, over two 30/32/23/15 %; the grid is drawn by chance, so nobody is at a lasting disadvantage. `STRONG` wins 27.4 % against three
+  of today's Normal: Normal is close to the best this way of thinking gives.
