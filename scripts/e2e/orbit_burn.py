@@ -39,6 +39,13 @@ def act(d, board, name):
             T.shot(d, f"{name}-choice-{d.label}")
         # In turn: a tap and a drag on the phone, a tap and a drag on the board.
         way = min(("phone", "drag", "board", "bdrag"), key=lambda k: seen[k])
+        if way in ("board", "bdrag"):
+            # Blocked but for a modifier, which is the player's secret: only the phone shows it.
+            end = time.time() + 5
+            while time.time() < end and not board.locator(".ob-target:not(.still)").count() and "on the phone" not in board.locator(".ob-say").inner_text():
+                time.sleep(0.1)
+            if not board.locator(".ob-target:not(.still)").count():
+                way = "phone"
         page = d if way in ("phone", "drag") else board
         try:
             if page is board:

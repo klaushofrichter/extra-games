@@ -80,7 +80,7 @@ export function mount(root, ctx) {
     if (v.phase === "grid") return `Race ${v.raceNo}: the grid is drawn`;
     if (v.phase === "result" || v.phase === "over") return `${name(v.ships.findIndex((s) => s.place === 1))} wins the race`;
     if (v.phase === "pick") { const left = v.ships.filter((s) => s.place === 0 && !s.picked); return left.length === 1 ? `${left[0].name} is choosing a card` : "Choose a card on your phone"; }
-    return v.moving >= 0 ? `${name(v.moving)}: drag your ship to a lit space` : "The ships move";
+    return v.moving >= 0 ? (v.targets.length ? `${name(v.moving)}: drag your ship to a lit space` : `${name(v.moving)} decides on the phone`) : "The ships move";
   }
   function drawWindow(text) {
     words = text ?? null; // kept, so that the squares can turn in the middle of a move
@@ -109,7 +109,7 @@ export function mount(root, ctx) {
   }
   function drawTargets() {
     const v = view, open = v.moving >= 0 && v.phase === "move", mine = open && (info.controlSeats ?? []).includes(v.ships[v.moving].seat);
-    const markup = open && v.targets.length > 1 ? v.targets.map((t) => { const s = shape(v.map).spaces[t]; return s ? `<g class="ob-target ${mine ? "" : "still"}" data-to="${t}"><path d="${s.d}"/></g>` : ""; }).join("") : "";
+    const markup = open ? v.targets.map((t) => { const s = shape(v.map).spaces[t]; return s ? `<g class="ob-target ${mine ? "" : "still"}" data-to="${t}"><path d="${s.d}"/></g>` : ""; }).join("") : "";
     if (markup !== said2) { said2 = markup; $(".ob-targets").innerHTML = markup; }
   }
   function draw() {
@@ -177,7 +177,7 @@ export function mount(root, ctx) {
   const lit = (to) => box.querySelectorAll(".ob-target").forEach((g) => g.classList.toggle("on", Number(g.dataset.to) === to));
   const letGo = moveByHand($(".ob-map"), $(".ob-field"), {
     turn: () => {
-      if (!view || running || view.phase !== "move" || view.moving < 0 || view.targets.length < 2 || !(info.controlSeats ?? []).includes(view.ships[view.moving].seat)) return null;
+      if (!view || running || view.phase !== "move" || view.moving < 0 || !view.targets.length || !(info.controlSeats ?? []).includes(view.ships[view.moving].seat)) return null;
       const s = shape(view.map);
       return { ship: shipEl(view.moving).pose, lane: s.w, targets: view.targets.map((to) => ({ to, x: s.spaces[to].x, y: s.spaces[to].y })) };
     },
