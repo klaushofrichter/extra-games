@@ -62,6 +62,8 @@ Tap a player's box on the board to choose who begins, or leave it to chance, and
 
 ### Throw a card away
 
+Tap the card on your phone, then **Throw away** and **Throw it away**. Or fling it onto the board and drop it on the bin. This works for every card.
+
 Face down. Nobody learns which card it was, unless you had already put it on the board.
 
 ## Moving cards

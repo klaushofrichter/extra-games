@@ -4959,3 +4959,5 @@ Records are history: an older record is not edited when a newer one changes it. 
   or to the plant). So on the board and on the phone's map only the connector where a live cable arrives glows; the plant's all do. The
   others stay as pale sockets, for they can still be connected (Klaus: "we can't take the others away"). The rules for
   players now say it too.
+  Klaus also asked how to throw a New fuse away: tapping a card on the phone offers *Throw away*, for every card; the rules now say so, and both
+  questions start the game's questions and answers on the website (games-service D-455).
