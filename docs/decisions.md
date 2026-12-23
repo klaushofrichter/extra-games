@@ -4933,3 +4933,11 @@ Records are history: an older record is not edited when a newer one changes it. 
   [`docs/lights-on-ai.md`](lights-on-ai.md)): Normal is fair at every table (the crew wins 45 to 52 %) and beats Easy at every
   size and in both roles; Easy among themselves is even only with five, seven and eight players. Nothing retuned; Easy's crews
   with three, four and six are the thing to improve.
+- **E-226 · 2026-12-23 · Claude** — **Copper Pipes: when the board goes, everything it had pending is cancelled.** A game ended or
+  closed while a tube of the instruments (E-107) glided to its new value raised "Cannot read properties of null (reading
+  'querySelectorAll')" on the board, once in CI: `destroy()` stopped only the gauge's frame, and the glide's next frame jumped to
+  its end and drew it in a root the platform had already emptied. The steps of a move, the steam, the light show and the puffs
+  ran on as well, mostly unseen. All timers and frames of the board now go through two functions, and `destroy()` cancels
+  what is pending and answers an open `whenIdle`; there are no guards against missing elements.
+  *Checked:* `copper_pipes_instruments.py` takes the board away in the middle of each animation and lets nothing scheduled run
+  after that, then ends three real games during a glide (`--teardown` runs only this); it fails on the board as it was.
