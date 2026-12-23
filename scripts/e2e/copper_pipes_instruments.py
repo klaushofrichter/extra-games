@@ -10,7 +10,7 @@ teams show two layers of colour and the team letter. Then real games of AI playe
 against the seat plates' points, lamps dark for fronts that are out, the thermometer against the status box's pile), and
 the screenshots for Klaus.
 
-Then the board's end at any moment (E-229): the made-up board is destroyed and its root emptied, as the platform does
+Then the board's end at any moment (E-240): the made-up board is destroyed and its root emptied, as the platform does
 it, while each of its animations runs (the glide, a fitting turning into place, steam on its way, a puff, the light
 show, the pressure gauge); nothing it had scheduled may run after that, and whenIdle answers. Then real games of AI
 players are ended in the middle of a glide.
@@ -383,7 +383,7 @@ END_DURING = """async ([what, ms]) => {
 
 
 def teardown(page):
-    """The board goes while something is still pending (E-229)."""
+    """The board goes while something is still pending (E-240)."""
     page.evaluate(PROBE)
     for what, ms, shows in [("glide", 150, "glide"), ("move", 100, "move"), ("move", 700, "steam"), ("move", 1100, "puff"), ("draw", 600, "draw"), ("gauge", 300, "gauge")]:
         page.evaluate(GALLERY, [4, False, 0, "scoring", [12, 9, 15, 4], [], 20, None])
@@ -399,7 +399,7 @@ def teardown(page):
 
 
 def end_during_glide(browser, games=3):
-    """Real games of two AI players, each ended while a tube glides to its new value (E-229)."""
+    """Real games of two AI players, each ended while a tube glides to its new value (E-240)."""
     board = browser.new_context(viewport={"width": 1920, "height": 1080}).new_page()
     watch(board, "ended board")
     board.goto(T.base + "/board/")
