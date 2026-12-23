@@ -4961,3 +4961,17 @@ Records are history: an older record is not edited when a newer one changes it. 
   players now say it too.
   Klaus also asked how to throw a New fuse away: tapping a card on the phone offers *Throw away*, for every card; the rules now say so, and both
   questions start the game's questions and answers on the website (games-service D-455).
+- **E-229 · 2026-12-23 · Klaus** — **Lights On: AI players at a Hard level.** Klaus asked whether the AI considers cutting close to the power plant, where
+  a line feeds several places. Normal's stargazers do (1.1 squares from the plant on average); the cuts near the ends are the crew's, clearing bad tiles,
+  and Easy stargazers'. Then: "Make cuts smarter", and "You can investigate also other opportunities for smarter moves. You could invent a "hard"
+  level for these improvements, if there is a significant change". (E-222 had left Hard out.) Easy and Normal play as before.
+  *How (Claude), each tried by simulation first:*
+  - **Stargazers** cut where the gap is hardest to mend (few line cards fit back) and save the cutter until a place goes dark or dawn is near; they blow the fuse of whoever
+    helps the city most, preferably early. Klaus: "Blowing a fuse early is possibly good (but it gives the identity away). Doing cuts late is probably better."
+    Early or late fuses came out the same.
+  - **Disguise.** Klaus: "consider how stargazers could not give away their identity early". Against AI players a quiet start costs a lone stargazer more than it hides (the crew won
+    7 points more often with 12 % of the night quiet, 14 with 25 %). With three stargazers it makes the round even, so there they begin by throwing the city's best cards away, face down.
+  - **The crew** counts dead lines that one new line would wake, plans for the cheapest set of places that gives enough lights, looks for the faulty district sooner, mends the fuses
+    only of those it trusts, and remembers who blew and who mended a fuse. Looking two of its own cards ahead did not help and was left out.
+  *Result* ([`docs/lights-on-ai.md`](lights-on-ai.md), 240,000 rounds): Hard among themselves is even (45 to 55 %); a Hard crew wins 53 to 62 % against Normal
+  stargazers, Hard stargazers let a Normal crew win 36 to 43 %. A Hard player among Normal ones makes hardly more points: it pays as a team.
