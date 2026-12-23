@@ -10,7 +10,7 @@ import { MAPS, trackOf } from "./engine/track.ts";
 
 interface Stats { blocked: number; wasted: number; high: number; low: number; led: number; passed: number; gained: number; stop: number; left: number; wins: number; moves: number; mods: number; station: number }
 interface Pilot { seat: number; name: string; /** The ship's design. */ design: number; points: number; stats: Stats }
-interface Past { round: number; ship: number; card: number; mod?: Mod; note: "" | "blocked" | "refueled" | "finished" | "out" }
+interface Past { round: number; ship: number; card: number; mod?: Mod; note: "" | "blocked" | "refueled" | "finished" | "out" | "swapped" }
 export interface State {
   phase: "grid" | "fit" | "pick" | "move" | "result" | "over";
   /** The ship's index in the race is the pilot's here. */
@@ -19,6 +19,8 @@ export interface State {
   raceNo: number; map: string; race: Race; grid: number[]; past: Past[];
   /** Before the race, by pilot: is the modifier settled (E-237)? */
   fit: boolean[];
+  /** Each pilot's last swap: the card given and the card got, for their own phone only; `n` counts them. */
+  swaps?: ({ gave: number; got: number; n: number } | null)[];
   /** The points of the race that just ended, by pilot. */
   won: number[];
 }
@@ -115,6 +117,13 @@ function endRace(s: State, ctx: Ctx, events: Ev[]): void {
   if (s.phase === "result") ctx.setTimer("next", RESULT_MS);
 }
 
+/** After a swap: the log tells everybody that a card was swapped, the pilot's phone which one for which. */
+function swapped(s: State, ship: number, gave: number, mod?: Mod) {
+  (s.swaps ??= s.pilots.map(() => null))[ship] = { gave, got: s.race.ships[ship].hand.at(-1) ?? 0, n: (s.swaps?.[ship]?.n ?? 0) + 1 };
+  s.past.push({ round: s.race.round, ship, card: 0, ...(mod ? { mod } : {}), note: "swapped" });
+  return { state: s, events: [{ name: "swap", data: { ship } }] };
+}
+
 function publicView(s: State, me = -1) {
   const t = trackOf(s.map), r = viewOf(s.race, me), order = raceOrder(t, s.race), moving = s.phase === "move" ? s.race.queue[0] : -1;
   const open = moving >= 0 ? turnChoices(s) : [];
@@ -139,7 +148,7 @@ function seatView(s: State, seat: number) {
   return {
     ...v, me, myTurn: picking || going || fitting, picking, going, fitting, fitMode: s.settings.mods,
     hand: x.hand, playable: picking ? choices(t, s.race, me) : [], pick: x.pick, canTakeBack: s.phase === "pick" && !!x.pick && x.pick.card > 0,
-    mod: x.mod, used: x.used, maySwap: picking && x.maySwap, usable: picking && !!x.mod && mayUse(t, s.race, me, x.mod),
+    mod: x.mod, used: x.used, maySwap: picking && x.maySwap, swapped: s.swaps?.[me] ?? null, usable: picking && !!x.mod && mayUse(t, s.race, me, x.mod),
     turn: going ? turnChoices(s).map((c) => ({ mod: c.pick.mod ?? null, targets: c.options.map((o) => o.to) })) : [],
     // For the AI players: the race as this seat may know it.
     race: { ...viewOf(s.race, me) },
@@ -239,13 +248,13 @@ export default defineGame<State>({
         if (x.maySwap && p.mod === undefined) {
           if (!x.hand.includes(p.card as number)) return { reject: "You don't have that card" };
           swapCard(s.race, me, p.card as number, ctx.random);
-          return { state: s, events: [{ name: "swap", data: { ship: me } }] };
+          return swapped(s, me, p.card as number);
         }
         if (!mayUse(t, s.race, me, "reboot")) return { reject: "You can't swap a card now" };
         if (!x.hand.includes(p.card as number)) return { reject: "You don't have that card" };
         useNow(s.race, me, "reboot", ctx.random, [p.card as number]);
         s.pilots[me].stats.mods++;
-        return { state: s, events: [{ name: "swap", data: { ship: me } }] };
+        return swapped(s, me, p.card as number, "reboot");
     }
     return { reject: "Unknown move" };
   },

@@ -98,7 +98,7 @@ export function mount(root, ctx) {
       ? v.ships.map((s, i) => ({ s, i })).sort((a, b) => (a.s.place < 0 ? 99 : a.s.place) - (b.s.place < 0 ? 99 : b.s.place)).map(({ s, i }) => row(i, `+${v.won[i] ?? 0}`, s.place > 0 ? nth(s.place) : "out"))
       : [];
     // The newest round first, each under its own heading.
-    const rounds = [...v.past].reverse().map((p, k, all) => `${p.round !== all[k - 1]?.round ? `<h3>Round ${p.round}</h3>` : ""}${row(p.ship, p.card || 1, [p.note, p.mod ? MODS[p.mod].name : ""].filter(Boolean).join(", "))}`);
+    const rounds = [...v.past].reverse().map((p, k, all) => `${p.round !== all[k - 1]?.round ? `<h3>Round ${p.round}</h3>` : ""}${row(p.ship, p.note === "swapped" ? "⇄" : p.card || 1, [p.note === "swapped" ? "swapped a card" : p.note, p.mod ? MODS[p.mod].name : ""].filter(Boolean).join(", "))}`);
     const now = `<div class="ob-say">${esc(text)}</div><div class="ob-facts"><div>Round<b>${v.round}</b></div><div>Lap<b>${lap} <small>of ${v.laps}</small></b></div>${v.races > 1 ? `<div>Race<b>${v.raceNo} <small>of ${v.races}</small></b></div>` : ""}</div>${big !== null && !end ? `<div class="ob-big">${moveHTML(big)}</div>` : ""}${v.phase === "result" ? `<button type="button" data-next>Next race <span></span></button>` : ""}`;
     const past = `${end ? `<h3>Result</h3>${list.join("")}` : ""}${rounds.length ? rounds.join("") : end ? "" : "<h3>Last moves</h3>"}`;
     // The reader's first square is the left or the upper one, whichever side they sit on.
@@ -168,6 +168,10 @@ export function mount(root, ctx) {
       const a = ((p?.rot ?? 0) * Math.PI) / 180;
       cue(info, "clack", { rate: 0.85 });
       if (p) sling.fly(s.seat, { item: {}, to: { x: p.x + 96 * Math.cos(a), y: p.y + 96 * Math.sin(a), angle: p.rot, scale: 0.69 } }).catch(() => {});
+    } else if (e.name === "swap") {
+      cue(info, "clack", { times: 2, gap: 0.22, rate: 0.9 });
+      drawWindow(`${next.ships[d.ship].name} swaps a card`);
+      await wait(500);
     } else if (e.name === "reveal") {
       faces = d.picks.map((p) => p && { card: p.card });
       view = { ...view, phase: "move", moving: -1, targets: [], ships: view.ships.map((s, i) => ({ ...s, card: d.picks[i]?.card ?? null, picked: false })) };

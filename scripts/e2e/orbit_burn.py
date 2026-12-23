@@ -83,16 +83,38 @@ def act(d, board, name, again=1):
         time.sleep(0.2)
         return True
     cards = d.locator(".obd-card[data-sling]:not(.off)")
-    if not d.locator(".obd-say").count() or not d.locator(".obd-say").inner_text(timeout=2000).startswith(("Choose", "You lead")) or not cards.count():
+    if not d.locator(".obd-say").count() or not d.locator(".obd-say").inner_text(timeout=2000).startswith(("Choose", "You lead", "You co-lead")) or not cards.count():
         return False
     if d.locator(".obd-blocked:not([hidden])").count():
-        # Blocked last round, with the house rule on: one card for another.
+        # Blocked last round, with the house rule on: one card for another. The cards stay whole.
+        cut = d.evaluate("document.querySelector('.obd-hand').getBoundingClientRect().bottom - document.querySelector('.obd').getBoundingClientRect().bottom")
+        assert cut <= 0, f"the cards are cut off by {cut:.0f} px"
         if not seen["swap"]:
             T.check(d, f"{name} {d.label} blocked")
             T.shot(d, f"{name}-blocked-{d.label}")
-        d.locator(".obd-blocked button").click()
-        d.locator(".obd-card[data-sling]").last.click()
+        if seen["swap"] % 2 == 0:
+            # Dragged onto the strip, even a 6 the leader may not fly.
+            (x, y), (tx, ty) = middle(d.locator(".obd-card[data-sling]").last), middle(d.locator(".obd-blocked"))
+            d.mouse.move(x, y)
+            d.mouse.down()
+            for i in range(1, 9):
+                d.mouse.move(x + (tx - x) * i / 8, y + (ty - y) * i / 8)
+                time.sleep(0.02)
+            assert d.locator(".obd-blocked.drop").count() == 1, "the strip lights up under the card"
+            d.mouse.up()
+        else:
+            d.locator(".obd-blocked button").click()
+            d.locator(".obd-card[data-sling]").last.click()
         wait(lambda: not d.locator(".obd-blocked:not([hidden])").count(), 5, "the swap")
+        d.wait_for_selector(".obd-swapped:not([hidden]) .got.open", timeout=4000)
+        if not seen["swap"]:
+            time.sleep(0.6)
+            T.shot(d, f"{name}-swapped-{d.label}")
+        got = d.locator(".obd-swapped .got .move b").inner_text()
+        d.locator(".obd-swapped").click()
+        time.sleep(0.3)
+        assert d.locator(".obd-hand .move b").last.inner_text() == got, "the hand shows the card that was drawn"
+        assert d.locator(".obd-card.sel").count() == 0, "a swapped card is not chosen"
         seen["swap"] += 1
         return True
     if seen["mod"] < 3 and d.locator("[data-arm]:not(.on)").count():
@@ -169,11 +191,15 @@ def part(browser, ships, port, settings):
             d.wait_for_selector(".obd-fit:not([hidden]) [data-fit], .obd-fit:not([hidden]) [data-like]", timeout=25000)
             if d.locator("[data-like]").count():
                 assert d.locator("[data-like]").count() == 9
-                d.locator("[data-like]").nth(3 + k).click()
+                assert d.locator("[data-fit=take]").is_disabled(), "nothing to confirm before a card is chosen"
+                d.locator("[data-like]").nth(8 - k).click()  # near the end of the list: it scrolls there, and stays
+                assert d.locator(".obd-list").evaluate("e => e.scrollTop") > 60, "the list keeps its place when a card is tapped"
+                assert d.locator("[data-like][aria-pressed=true]").count() == 1 and d.locator("[data-fit=take]").is_enabled()
             T.check(d, f"{name} {d.label} modifier")
             shot(d, f"{name}-fit-{d.label}")
             d.locator("[data-fit=take], [data-fit=back]" if k == 0 else "[data-fit=take], [data-fit=keep]").first.click()
-        wait(lambda: decks[0].locator(".obd-say").inner_text().startswith(("Choose", "You lead")), 25, "the first round")
+        wait(lambda: decks[0].locator(".obd-say").inner_text().startswith(("Choose", "You lead", "You co-lead")), 25, "the first round")
+        assert decks[0].locator(".obd-say").inner_text().startswith("You co-lead"), "side by side on the grid, everybody leads"
         time.sleep(0.5)
         assert board.locator(".ob-ships .ob-ship").count() == ships and board.locator(".ob-root .kit-plate").count() == ships
         assert board.locator(".ob-square").count() == 2
@@ -188,9 +214,18 @@ def part(browser, ships, port, settings):
             d.mouse.move(x + 6 * i, y + 10 * i)
         d.mouse.up()
         assert box() != was, "the map follows the finger"
+        # The Fly button is as wide as the map, and makes room while the button that brings the map back is there.
+        d.locator(".obd-card[data-sling]:not(.off)").first.click()
+        wide = lambda: d.locator("[data-fly]").bounding_box()["width"] / d.locator(".obd-map").bounding_box()["width"]
+        time.sleep(0.4)
+        assert wide() < 0.88, wide()
         shot(d, f"{name}-pushed")
         d.locator("[data-home]").click()
         assert box() == was, "the button brings the map back"
+        time.sleep(0.4)
+        assert wide() > 0.93, wide()
+        shot(d, f"{name}-fly")
+        d.locator(".obd-card.sel").click()
         for d in decks:
             assert d.locator(".obd-card").count() == 3
             # The platform's two tabs: the player's own and the game's.

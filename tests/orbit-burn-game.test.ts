@@ -59,6 +59,26 @@ describe("Orbit Burn at the table", () => {
     expect(send(0, "back").ok).toBe(true);
     expect((rt.view(0) as any).picking).toBe(true);
   });
+  it("a swap: the log says so, and only the pilot's phone says which card for which, the same one included", () => {
+    let seen = 0, same = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const { rt, go } = orbit(2, { modifiers: "off", blockedSwap: true }, seed);
+      go();
+      (rt.state as any).race.ships[0].maySwap = true;
+      const before = [...(rt.view(0) as any).hand];
+      expect(rt.submit(0, { name: "swap", payload: { card: before[0] } } as any, "human")).toMatchObject({ ok: true });
+      const mine = rt.view(0) as any, x = mine.swapped;
+      expect(x).toMatchObject({ gave: before[0], n: 1 });
+      expect([...mine.hand].sort()).toEqual([before[1], before[2], x.got].sort());
+      expect(mine.past.at(-1)).toEqual({ round: 1, ship: 0, card: 0, note: "swapped" });
+      expect((rt.view(1) as any).swapped).toBeNull();
+      expect(JSON.stringify(rt.boardView())).not.toContain("gave");
+      seen++;
+      if (x.gave === x.got) same++;
+    }
+    expect(seen).toBe(60);
+    expect(same).toBeGreaterThan(0);
+  });
   it("gives everybody another ship, and lets a player change it at any time", () => {
     const { rt } = orbit(8), designs = () => (rt.boardView() as any).ships.map((s: any) => s.design);
     expect(new Set(designs()).size).toBe(8);

@@ -5034,3 +5034,8 @@ Records are history: an older record is not edited when a newer one changes it. 
   (`STRONG` in `scripts/orbit-burn-sim.ts`, `npm run sim:orbit-burn -- 3000 dealt`), a fair share being 25 %. *Modifiers:* over three laps between 23 % (Emergency Brake) and 27.5 % (Hyper Jump), over four 23–27 %, over two 20–29 % (Extra Tank best, Emergency Brake and Shield weakest); the same
   clockwise and counterclockwise. *Giving a weak card back* gains less than one point: a choice, not a must. *Places on the grid* matter more: over three laps 27/29/24/20 %, over two 30/32/23/15 %; the grid is drawn by chance, so nobody is at a lasting disadvantage. `STRONG` wins 27.4 % against three
   of today's Normal: Normal is close to the best this way of thinking gives.
+- **E-243 · 2026-12-23 · Klaus** — **Orbit Burn's phone: modifiers in a list, brighter ships, co-leaders.** Klaus: "a list of all modifiers with a little text behind it that you can scroll … you tap the card and then you confirm once"; its order is random on every phone and in every race. The ships to choose
+  from stand on black and are brighter ("this is a little bit too little"). When several ships are level at the front, each phone says *You co-lead* instead of *You lead*.
+  A swapped card shows on the phone as a card given and a card got, turning over, also when it is the same number again ("nothing happened apparently"); the board's last moves say that a card was swapped, not which: hands are secret.
+  The *Fly* button on the map is half transparent and as wide as the map; it makes room only while the button that brings the map back is there.
+  A card can also be dragged onto the strip with *Swap* ("I also would like to drag the card on the swap button").
