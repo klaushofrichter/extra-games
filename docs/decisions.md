@@ -4926,3 +4926,5 @@ Records are history: an older record is not edited when a newer one changes it. 
   *Levels (Klaus: "make sure that Normal beats Easy"; there is no Hard):* with both at a table (1,500 rounds at each size) Normal scores
   2.7 to 3.1 points a round and Easy 1.9 to 2.3, and Normal does better at every size, as crew and as stargazer. The simulation
   now prints this when several levels are given (`--ai normal,easy`).
+- **E-223 · 2026-12-22 · Klaus** — **Lights On is on every table.** Klaus: "Release Lights On", after playing it on his table and
+  with its two videos ready. The manifest's `test: true` goes. It is not featured.

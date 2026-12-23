@@ -4,7 +4,7 @@ A game for 3 to 8 players about power lines and a secret. A storm has blacked ou
 the power plant to light the districts before dawn. Some players are secretly stargazers, who love the dark sky and
 want the city to stay dark.
 
-Status: first playable version built (E-210), hidden from lobbies as a test game. Klaus chose the title and the painted
+Status: on every table since E-223 (first playable version: E-210). Klaus chose the title and the painted
 night city (22 Dec 2026). The numbers come from simulations of the real game with its AI players (below), not from play.
 The code: `games/lights-on/`; the numbers in one place: `RULES` in `engine/core.ts`.
 

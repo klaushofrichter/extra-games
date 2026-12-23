@@ -64,8 +64,8 @@ Games here:
   lanes stay with their owner and others pay a toll to fly them. Three maps, space events, ship modules, AI players with
   five characters at three levels and a simulation tool to compare and tune them (`npm run sim:nebula`,
   `npm run sim:nebula-characters`; results in `docs/nebula-express-ai.md`). Design: `docs/nebula-express-design.md`.
-- **Lights On** (3–8 players, an original game of power lines and a secret, E-209, E-210; **in development, hidden from
-  lobbies** with the manifest's `test: true`: a table shows it with `SHOW_TEST_GAMES=1`): the crew lays cables from the
+- **Lights On** (3–8 players, an original game of power lines and a secret, E-209, E-210; on every table since E-223):
+  the crew lays cables from the
   power plant to light a painted night city before dawn, while secret stargazers keep it dark. Roles, favourite districts
   and cards are on the phones; a card is flung onto the board, dragged to its square and turned there, or played on the
   phone's own small map. The power is real: cut a line, and everything behind it goes dark. Behind the dark squares stand the
