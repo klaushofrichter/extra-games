@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { STYLES } from "../games/orbit-burn/ai/agent.ts";
@@ -149,6 +149,13 @@ describe("Orbit Burn's races", () => {
       expect(r.ships.map((s) => s.place).sort((a, b) => a - b)).toEqual(r.ships.map((_, i) => i + 1));
       if (seed < 3) expect(go().r).toEqual(r);
     }
+  });
+  it("the board plays every sound of the packed file, and its table has the file's order and lengths", () => {
+    const dir = join(import.meta.dirname, ".."), read = (f: string) => readFileSync(join(dir, f), "utf8");
+    const table = [.../SOUNDS = \{([\s\S]*?)\n\};/.exec(read("games/orbit-burn/assets/sounds.js"))![1].matchAll(/^\s+(\w+): \[([\d.]+)/gm)].map((m) => [m[1], Number(m[2])]);
+    expect(table).toEqual([...read("scripts/orbit-burn-sounds.sh").matchAll(/^cue (\w+) [\d.]+ ([\d.]+)/gm)].map((m) => [m[1], Number(m[2])]));
+    expect([...new Set([...read("games/orbit-burn/board.js").matchAll(/cue\(info, "(\w+)"/g)].map((m) => m[1]))].sort()).toEqual(table.map(([n]) => n).sort());
+    expect(existsSync(join(dir, "games/orbit-burn/assets/sounds.mp3"))).toBe(true);
   });
   it("without the thrusters a ship without cards is out", () => {
     const t = tracks[0], r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0), at(t, 0, 1, 0)], { thrusters: false });
