@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 from playwright.sync_api import sync_playwright  # noqa: E402
-from common import errors, start_table, watch, wait  # noqa: E402
+from common import errors, pick_game, start_table, watch, wait  # noqa: E402
 from game_check import TableCheck, layout_check, sling  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "e2e-out"
@@ -20,28 +20,50 @@ os.makedirs(OUT, exist_ok=True)
 PORT = int(os.environ.get("PORT", "8113"))
 T = None  # the table of the part that runs
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
-seen = {"sling": 0, "tap": 0, "phone": 0, "board": 0, "mod": 0}
+seen = {"sling": 0, "tap": 0, "phone": 0, "drag": 0, "board": 0, "bdrag": 0, "mod": 0}
+ME = "() => Number(document.querySelector('.obd').dataset.me)"
+
+
+def middle(el):
+    b = el.bounding_box()
+    return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
 
 
 def act(d, board, name):
     """Whatever this phone may do now. True if it did something."""
-    if d.locator(".obd-go button").count():
-        T.shot(d, f"{name}-choice-{d.label}") if not seen["phone"] else None
-        targets = board.locator(".ob-target")
-        if seen["phone"] > seen["board"] and targets.count():
-            try:
-                targets.first.click(timeout=1500)
-                seen["board"] += 1
-                time.sleep(0.4)
-                return True
-            except Exception:
-                pass  # the board moved on meanwhile
+    if d.locator("[data-stay]").count() and not d.locator(".ob-target").count():
+        d.locator("[data-stay]").click()
+        return True
+    if d.locator(".ob-target").count():
+        if seen["phone"] < 2:
+            T.shot(d, f"{name}-choice-{d.label}")
+        # In turn: a tap and a drag on the phone, a tap and a drag on the board.
+        way = min(("phone", "drag", "board", "bdrag"), key=lambda k: seen[k])
+        page = d if way in ("phone", "drag") else board
         try:
-            d.locator(".obd-go button").first.click(timeout=1500)
-        except Exception:
-            return False
-        seen["phone"] += 1
-        time.sleep(0.4)
+            if page is board:
+                board.wait_for_selector(".ob-target:not(.still)", timeout=4000)
+                time.sleep(0.2)
+            goal = middle(page.locator(".ob-target path").last)
+            ship = middle(page.locator(f'.obd-map [data-of="{d.evaluate(ME)}"]') if page is d else page.locator(f'.ob-ships [data-of="{d.evaluate(ME)}"]'))
+            if way in ("drag", "bdrag"):
+                page.mouse.move(*ship)
+                page.mouse.down()
+                for i in range(1, 9):
+                    page.mouse.move(ship[0] + (goal[0] - ship[0]) * i / 8, ship[1] + (goal[1] - ship[1]) * i / 8)
+                    time.sleep(0.02)
+                assert page.locator(".ob-target.on").count() == 1, "the space under the ship lights up"
+                if seen[way] == 0:
+                    T.shot(page, f"{name}-{way}")
+                page.mouse.up()
+            else:
+                page.mouse.click(*goal)
+            wait(lambda: not d.locator(".ob-target").count(), 4, f"the ship to go ({way})")
+            seen[way] += 1
+        except Exception as e:
+            T.shot(d, "failed-phone"), T.shot(board, "failed-board")
+            raise AssertionError(f"{way}: {e}")
+        time.sleep(0.2)
         return True
     cards = d.locator(".obd-card[data-sling]:not(.off)")
     if not d.locator(".obd-say").inner_text().startswith(("Choose", "You lead")) or not cards.count():
@@ -65,7 +87,11 @@ def rounds(board, decks, name, until, secs):
     while time.time() < end and not until():
         if not any([act(d, board, name) for d in decks]):
             time.sleep(0.15)
-    assert until(), f"{name}: not reached within {secs} s"
+    if not until():
+        T.shot(board, f"{name}-stuck")
+        for d in decks:
+            T.shot(d, f"{name}-stuck-{d.label}")
+        raise AssertionError(f"{name}: not reached within {secs} s: {[d.locator('.obd-say').inner_text() for d in decks]} {dict(seen)}")
 
 
 def part(browser, ships, port, settings):
@@ -84,8 +110,25 @@ def part(browser, ships, port, settings):
         decks = [T.phone(browser, "Klaus", 390, 844), T.phone(browser, "Jo", 360, 600)]
         for _ in range(ships - 2):
             a("POST", "/ai", {})
+        if ships == 8:
+            # The tracks as pictures when choosing one.
+            pick_game(board, "orbit-burn")
+            shot(board, "settings")
+            board.locator(".dialog .pc-open").click()
+            time.sleep(0.6)
+            shot(board, "tracks")
+            board.keyboard.press("Escape")
+            board.locator(".dialog [data-x=no]").first.click()
         T.start_game(board, "orbit-burn", decks, settings)
         board.wait_for_selector(".ob-root .ob-ships .ob-ship")
+        # The hangar opens on the first grid: choose a ship, then fly it.
+        for k, d in enumerate(decks):
+            d.wait_for_selector(".obd-hangar:not([hidden]) [data-ship] img[src^=data]")
+            T.check(d, f"{name} {d.label} hangar")
+            d.locator("[data-ship]").nth(2 + k * 5).click()
+            d.wait_for_selector(f'.obd-hangar [data-ship="{2 + k * 5}"].on')
+            shot(d, f"{name}-hangar-{d.label}")
+            d.locator("[data-ship=done]").click()
         wait(lambda: decks[0].locator(".obd-say").inner_text().startswith(("Choose", "You lead")), 25, "the first round")
         time.sleep(0.5)
         assert board.locator(".ob-ships .ob-ship").count() == ships and board.locator(".ob-root .kit-plate").count() == ships
@@ -104,9 +147,20 @@ def part(browser, ships, port, settings):
                 want = {"east": -90, "north": 180, "west": 90, "south": 0}[edge]
                 assert f"rotate({want}deg)" in board.locator(".ob-square.now").get_attribute("style"), f"the squares face {edge}"
         else:
-            rounds(board, decks, name, lambda: a("GET", "/state")["phase"] == "finished", 400)
+            rounds(board, decks, name, lambda: a("GET", "/state")["phase"] == "finished", int(os.environ.get("ORBIT_SECS", "400")))
             time.sleep(2)
             shot(board, f"{name}-end")
+            # The last moves by round, scrolled with a finger.
+            assert board.locator(".ob-list h3").count() > 8, board.locator(".ob-list").inner_text()
+            x, y = middle(board.locator(".ob-list"))
+            board.mouse.move(x, y + 60)
+            board.mouse.down()
+            for i in range(1, 11):
+                board.mouse.move(x, y + 60 - 16 * i)
+                time.sleep(0.02)
+            board.mouse.up()
+            assert board.locator(".ob-list").evaluate("e => e.scrollTop") > 60, "the last moves scroll under a finger"
+            shot(board, f"{name}-scrolled")
             shot(decks[0], f"{name}-end-phone")
             text = a("GET", "/state")["summary"]["text"]
             assert "win" in text, text
@@ -114,6 +168,8 @@ def part(browser, ships, port, settings):
             T.check(d, f"{name} {d.label} later")
         return text
     finally:
+        for c in browser.contexts:
+            c.close()  # before their table stops, or their lost connections count as errors
         proc.terminate()
 
 
@@ -132,7 +188,7 @@ def main():
     if errors or T.problems:
         print("BROWSER ERRORS:\n" + "\n".join(errors), "\nLAYOUT PROBLEMS:\n" + "\n".join(T.problems))
         sys.exit(1)
-    assert min(seen["sling"], seen["tap"], seen["phone"]) > 0, seen
+    assert min(seen[k] for k in ("sling", "tap", "phone", "drag", "board", "bdrag")) > 0 or only, seen
     print("ok: Orbit Burn")
 
 

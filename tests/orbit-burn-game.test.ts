@@ -59,6 +59,40 @@ describe("Orbit Burn at the table", () => {
     expect(send(0, "back").ok).toBe(true);
     expect((rt.view(0) as any).picking).toBe(true);
   });
+  it("gives everybody another ship, and lets a player change it at any time", () => {
+    const { rt } = orbit(8), designs = () => (rt.boardView() as any).ships.map((s: any) => s.design);
+    expect(new Set(designs()).size).toBe(8);
+    expect(rt.submit(3, { name: "ship", payload: { design: 9 } } as any, "human")).toMatchObject({ ok: true });
+    expect(designs()[3]).toBe(9);
+    for (const design of [10, -1, 1.5, "x", null]) expect(rt.submit(3, { name: "ship", payload: { design } } as any, "human")).toMatchObject({ ok: false });
+  });
+  it("draws the grid by chance: over many games everybody starts everywhere about as often", () => {
+    const n = 4, games = 400, count = Array.from({ length: n }, () => Array(n).fill(0));
+    for (let seed = 1; seed <= games; seed++) (orbit(n, {}, seed * 7717).rt.boardView() as any).grid.forEach((ship: number, place: number) => count[ship][place]++);
+    for (const row of count) for (const c of row) expect(c).toBeGreaterThan(games / n / 1.5), expect(c).toBeLessThan((games / n) * 1.5);
+  });
+  it("tells the moves of the last rounds, each with its round", () => {
+    const rt = play(3, { laps: "2" }, 4), past = (rt.boardView() as any).past;
+    expect(past.length).toBeGreaterThan(24);
+    expect(past.every((p: any, i: number) => i === 0 || p.round === past[i - 1].round || p.round === past[i - 1].round + 1)).toBe(true);
+  });
+  it("moves a ship from the board as its card was chosen, also with a modifier", () => {
+    let done = 0;
+    for (let seed = 1; seed < 60 && !done; seed++) {
+      const { rt, go } = orbit(2, {}, seed), st = () => rt.state as any;
+      go();
+      const me = st().race.ships.findIndex((x: any) => x.mod === "afterburner");
+      if (me < 0) continue;
+      const pick = (i: number, mod?: string) => rt.submit(i, { name: "pick", payload: { card: (rt.view(i) as any).playable[0], ...(mod ? { mod } : {}) } } as any, "human");
+      expect(pick(me, "afterburner")).toMatchObject({ ok: true });
+      pick(1 - me);
+      while (st().phase === "move" && st().race.queue[0] !== me) rt.submit(1 - me, { name: "go", payload: { to: (rt.boardView() as any).targets[0] } } as any, "human");
+      if (st().phase !== "move") continue;
+      expect(rt.submit(me, { name: "go", payload: { to: (rt.boardView() as any).targets[0] } } as any, "human")).toMatchObject({ ok: true });
+      done++;
+    }
+    expect(done).toBe(1);
+  });
   it("takes a larger track when the chosen one is too small, and another name after an exchange", () => {
     const { rt } = orbit(5, { map: "broken-moon" });
     expect((rt.boardView() as any).map).toBe("iron-ring");

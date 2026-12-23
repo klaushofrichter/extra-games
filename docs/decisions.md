@@ -4992,3 +4992,11 @@ Records are history: an older record is not edited when a newer one changes it. 
     is yours. Sidestep: one space more, and like Emergency Brake decided on the ship's turn. Slipstream: two spaces, from one or two spaces behind. Deflector Shield: also pushes a blocked ship
     on. System Reboot: one card thrown away for a new one. **Reserve Cells** became nearly the same card and is left out (Klaus: "if one is really not solvable … let's drop it").
   - Everybody gets another modifier by chance; choosing one, ship designs and a grid by agreement are still to come, and Klaus's idea of other movement decks (higher values and fewer cards, or the other way round).
+- **E-231 · 2026-12-23 · Klaus** — **Orbit Burn: ten ships.** Made with Higgsfield, twelve to choose from; Klaus: "Let's drop number 7 and 6. We keep the rest" (a flying wing and a thin dart,
+  too small in a lane 44 px wide). Seen from above, worn gunmetal, with panels in the player's colour: painted magenta in the originals (`art/orbit-burn/`), coloured in the browser (`assets/ships.js`), so one
+  picture of 172 KB serves every colour; on the track a ship has a thin rim of light. Everybody starts with another one and may change it on the phone at any time (a quiet intent; the same ship twice is fine); the phone remembers it.
+  Klaus, after a first look at the game: "I would like to see pictures of the maps when we pick the maps": **Track** is a picture choice, drawn from the tracks themselves (`scripts/orbit-burn-maps.ts`; a test keeps them current).
+  Klaus also thought of 5 and 6 laps ("long and extra long"), and postponed them: "so that we first get the 2, 3, and 4 right".
+  Klaus: "I would like to be able to drag and drop the spaceship instead of picking A, B, C": the ship is dragged to a lit space, on the board and on the phone's map (which zooms out to show them all); a tap on the space does it too (`assets/drag.js`).
+  Klaus: the last moves stand under a heading for each round, the newest first, and scroll with a finger ("I cannot easily see where the new round is"). He also asked for a random start: the grid is drawn by chance
+  for every race (a test counts it); in the first round, as always, the inside lane of a row goes first.

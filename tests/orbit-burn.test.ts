@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { STYLES } from "../games/orbit-burn/ai/agent.ts";
 import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, power, raceOrder, reachable, reveal, startRace, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, mapOf, MAPS } from "../games/orbit-burn/engine/track.ts";
+import { pictures } from "../scripts/orbit-burn-maps.ts";
 import { race, rng } from "../scripts/orbit-burn-sim.ts";
 
 const tracks = MAPS.flatMap((m) => [m, mapOf(`${m.id}-ccw`)]).map(buildTrack);
@@ -29,6 +32,15 @@ describe("Orbit Burn's tracks", () => {
   it("walls keep the lanes apart", () => {
     const t = tracks[0], beside = at(t, 3, 0, 1);
     expect(t.spaces[beside].next.map((n) => t.spaces[n].lane)).toEqual([0]);
+  });
+});
+
+describe("Orbit Burn's pictures of the tracks", () => {
+  it("are drawn from the tracks as they are, and say the right lap (node scripts/orbit-burn-maps.ts)", () => {
+    const dir = join(import.meta.dirname, "..", "games", "orbit-burn"), manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+    for (const [name, text] of Object.entries(pictures())) expect(readFileSync(join(dir, "assets", name), "utf8") === text, name).toBe(true);
+    const cards = manifest.settings.find((s: any) => s.key === "map").pictures;
+    for (const m of MAPS) expect(cards[m.id].detail).toContain(`Up to ${m.ships} ships · a lap of ${buildTrack(m).lap} spaces`);
   });
 });
 

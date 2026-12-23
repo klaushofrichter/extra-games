@@ -12,7 +12,8 @@
 .ob-ship .paint { fill: currentColor; } .ob-ship .hull { fill: #59646a; } .ob-ship .metal { fill: #8b979c; } .ob-ship .glass { fill: #10181c; stroke: #b8c6cc; stroke-width: 1; }
 .ob-ship .flame { fill: #e08a3a; opacity: .8; } .ob-ship path { stroke: #0a0d0f; stroke-width: 2; } .ob-ship .flame, .ob-ship .paint { stroke: none; }
 .ob-target { cursor: pointer; } .ob-target path { fill: rgba(224, 160, 60, .4); stroke: #ffc45c; stroke-width: 4; }
-.ob-target circle { fill: #ffc45c; } .ob-target text { font: 800 26px system-ui, sans-serif; fill: #14100a; text-anchor: middle; dominant-baseline: central; }
+.ob-target.on path { fill: rgba(255, 210, 110, .8); } .ob-target.still { cursor: default; }
+.ob-target.mod path { fill: rgba(80, 190, 205, .4); stroke: #6fd0da; } .ob-target.mod.on path { fill: rgba(120, 220, 232, .8); }
 .ob-card { box-sizing: border-box; width: 100%; height: 100%; border-radius: 8%; background: #262d31; border: 2px solid #7a868b; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; color: #e8dfc8; font-family: system-ui, sans-serif; container-type: size; }
 .ob-card.move b { font-size: 62cqh; line-height: 1; } .ob-card.move span, .ob-card.mod span { font-weight: 700; color: #aeb9bd; font-size: 11cqh; letter-spacing: .06em; } .ob-card.mod span { font-size: min(14cqh, 17cqw); line-height: 1.05; text-align: center; letter-spacing: 0; color: #e2e8ea; }
 .ob-card.back { background: repeating-linear-gradient(105deg, #1a2024 0 9px, #283035 9px 14px); } .ob-card.back i { width: 34cqh; height: 34cqh; border-radius: 50%; background: #1a2024; border: 3px solid #a8803c; }

@@ -4,12 +4,13 @@
 import { count, defineGame, leastAward, list, mostAward, type GameAward, type StepInfo } from "@game-table/sdk";
 import { choosePick, chooseTurn, STYLES, useFirst } from "./ai/agent.ts";
 import { MODS as MOD_INFO } from "./assets/parts.js";
+import { SHIPS } from "./assets/ships.js";
 import { cardsFor, choices, endRound, gauge, leaders, mayUse, MODS, move, occupied, options, pathOf, pointsFor, power, raceOrder, reveal, shuffle, startRace, turnPicks, useNow, viewOf, type Mod, type Option, type Pick, type Race, type Random } from "./engine/race.ts";
 import { MAPS, trackOf } from "./engine/track.ts";
 
 interface Stats { blocked: number; wasted: number; high: number; low: number; led: number; passed: number; gained: number; stop: number; left: number; wins: number; moves: number; mods: number; station: number }
-interface Pilot { seat: number; name: string; points: number; stats: Stats }
-interface Past { ship: number; card: number; mod?: Mod; note: "" | "blocked" | "refueled" | "finished" | "out" }
+interface Pilot { seat: number; name: string; /** The ship's design. */ design: number; points: number; stats: Stats }
+interface Past { round: number; ship: number; card: number; mod?: Mod; note: "" | "blocked" | "refueled" | "finished" | "out" }
 export interface State {
   phase: "grid" | "pick" | "move" | "result" | "over";
   /** The ship's index in the race is the pilot's here. */
@@ -60,8 +61,8 @@ function fly(s: State, pick: Pick, o: Option | null, events: Ev[]): void {
   move(t, r, o);
   const note: Past["note"] = !o ? "blocked" : x.place > 0 ? "finished" : x.place < 0 ? "out" : !was && x.fueled && t.spaces[x.space].station ? "refueled" : "";
   const mod = pick.mod && (x.used || pick.mod === "gravity-well") ? pick.mod : undefined;
-  s.past.push({ ship, card: pick.card, ...(mod ? { mod } : {}), note });
-  s.past = s.past.slice(-12);
+  s.past.push({ round: r.round, ship, card: pick.card, ...(mod ? { mod } : {}), note });
+  s.past = s.past.slice(-160); // twenty rounds with eight ships
   if (!o) st.blocked++;
   else { st.moves++; st.wasted += x.wasted - wasted; if (pick.card > 4) st.high++; if (pick.card === 1 || pick.card === 2) st.low++; }
   if (x.used && !used) st.mods++;
@@ -115,7 +116,7 @@ function publicView(s: State, me = -1) {
     ships: s.pilots.map((p, i) => {
       const x = s.race.ships[i];
       return {
-        seat: p.seat, name: p.name, points: p.points, space: x.space, line: x.line, place: x.place, position: x.place > 0 ? x.place : order.indexOf(i) + 1 ? s.race.finished + order.indexOf(i) + 1 : 0, fueled: x.fueled, gauge: gauge(t, s.race, x),
+        seat: p.seat, name: p.name, design: p.design, points: p.points, space: x.space, line: x.line, place: x.place, position: x.place > 0 ? x.place : order.indexOf(i) + 1 ? s.race.finished + order.indexOf(i) + 1 : 0, fueled: x.fueled, gauge: gauge(t, s.race, x),
         cards: x.hand.length + x.draw.length, picked: !!x.pick, card: s.phase === "move" && x.pick ? x.pick.card : null, mods: s.settings.mods, mod: x.used ? x.mod : null,
       };
     }),
@@ -162,9 +163,10 @@ function awards(s: State): GameAward[] {
 export default defineGame<State>({
   setup(ctx, settings) {
     const zero = (): Stats => ({ blocked: 0, wasted: 0, high: 0, low: 0, led: 0, passed: 0, gained: 0, stop: 0, left: 0, wins: 0, moves: 0, mods: 0, station: 0 });
+    const designs = shuffle(SHIPS.map((_, i) => i), ctx.random);
     const s = {
       phase: "grid", raceNo: 1, map: "", grid: [], past: [], won: [],
-      pilots: ctx.seats.map((x) => ({ seat: x.seat, name: x.name, points: 0, stats: zero() })),
+      pilots: ctx.seats.map((x, i) => ({ seat: x.seat, name: x.name, design: designs[i], points: 0, stats: zero() })),
       settings: { map: String(settings.map), direction: String(settings.direction), laps: Number(settings.laps), races: Number(settings.races), mods: !!settings.modifiers, thrusters: !!settings.thrusters },
     } as unknown as State;
     newRace(s, ctx, []);
@@ -175,9 +177,16 @@ export default defineGame<State>({
     const me = old.pilots.findIndex((p) => p.seat === seat), p = (intent.payload ?? {}) as Record<string, unknown>;
     if (me < 0) return { reject: "You are not in this race" };
     const s = structuredClone(old), t = trackOf(s.map), x = s.race.ships[me], events: Ev[] = [];
+    // Quiet: another ship, at any time; it changes nothing but the look.
+    if (intent.name === "ship") {
+      if (!Number.isInteger(p.design) || !SHIPS[p.design as number]) return { reject: "There is no such ship" };
+      s.pilots[me].design = p.design as number;
+      return { state: s, events };
+    }
     if (intent.name === "go") {
       if (s.phase !== "move" || s.race.queue[0] !== me) return { reject: "It is not your ship's turn" };
-      const choice = turnChoices(s).find((c) => (c.pick.mod ?? null) === ((p.mod as string) ?? null));
+      // Without a modifier named (from the board): as it was chosen with the card.
+      const all = turnChoices(s), choice = p.mod === undefined ? all[0] : all.find((c) => (c.pick.mod ?? null) === p.mod);
       if (!choice) return { reject: "You can't do that now" };
       const o = choice.options.find((c) => c.to === p.to);
       // Staying put is only for a ship that is blocked and saves its modifier.
@@ -274,6 +283,7 @@ export default defineGame<State>({
       case "pick": return { text: `chooses a ${p.card}${mod}` };
       case "back": return { text: "takes the card back" };
       case "swap": return { text: `throws a ${p.card} away and draws a new card` };
+      case "ship": return { text: `takes the ship ${SHIPS[(p as { design?: number }).design ?? 0]?.name}` };
       case "go": return { text: `moves the ship${mod}` };
     }
     return null;

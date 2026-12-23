@@ -12,11 +12,15 @@ Be the first ship over the finish line. Every move is a card, every space holds 
 
 ![The track: narrows, a wall, the station and the finish line](assets/rules.svg)
 
+## Your ship
+
+Everybody starts with another ship. Tap your ship on the phone to choose one of ten designs, at any time; the phone remembers it. All ships fly alike.
+
 ## A round
 
 1. Push one of your cards off the top of the phone, or tap it and then *Fly*. A **modifier** may go with it.
 2. When all have chosen, the cards are shown on the players' boxes.
-3. The ships move in race order. Side by side, the inside lane goes first. If your ship can end on several spaces, tap one on the phone or on the board.
+3. The ships move in race order. Side by side, the inside lane goes first. If your ship can end on several spaces, they light up: drag it to one, on the board or on the phone, or tap the space.
 4. You draw a new card. You always hold three, until your pile is empty.
 
 **The leader may not fly a 6**, also when several ships share the lead.
@@ -30,7 +34,7 @@ Be the first ship over the finish line. Every move is a card, every space holds 
 
 ## Refueling
 
-Your fuel gauge shows how long the first tank lasts: until the station's last allowed pass. With 2 laps that is the first lap, with 3 laps the second, with 4 laps the third.
+Your fuel gauge shows how long the first tank lasts: until the station's last allowed pass. That is always the last lap but one: with 3 laps the second, with 4 laps the third.
 
 The station lies in a side lane of its own, beside the inside lane. Stop on one of its spaces and your tank is full to the end. You may stop there even if your card says more. If the station is your last chance, you cannot fly past it: you wait until there is room.
 
@@ -68,4 +72,4 @@ The race ends when only one ship is left on the track; it takes the last place. 
 
 - **Track**: three tracks, for up to 4, 6 and 8 ships.
 - **Direction**: clockwise, counterclockwise or by chance. The other way round is another race: the narrows come in the opposite order, and the station lies on the other side.
-- **Laps**: 2, 3 or 4. **Races**: 1, 3 or 5.
+- **Laps**: 2, 3 or 4. The longer the race, the more cards you get. **Races**: 1, 3 or 5.
