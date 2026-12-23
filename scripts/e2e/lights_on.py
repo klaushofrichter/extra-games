@@ -240,8 +240,8 @@ def fling_action(board, d):
         wait(lambda: board.locator(".lo-loose.ok").count(), 5, f"the {kind} card on its target")
         time.sleep(0.5)
         keep(board, f"board-{kind}")
-        verb = {"blow": "Break it", "fix": "Insert it", "cut": "Remove it"}.get(kind, "Play it")
-        assert board.locator(".lo-tools [data-do=ok]").inner_text().strip() == verb and f"{verb.lower()}?" in board.inner_text(".lo-tools p"), verb
+        verb, ask = {"blow": ("Break it", "break it?"), "fix": ("Insert it", "insert it?"), "cut": ("Remove it", "remove it?"), "look": ("Look!", "look here?")}[kind]
+        assert board.locator(".lo-tools [data-do=ok]").inner_text().strip() == verb and ask in board.inner_text(".lo-tools p"), verb
         if kind in ("blow", "fix"):
             assert d.locator("[data-do=hok]").inner_text().strip() == verb, verb
         moves = board.inner_text(".lo-past")
@@ -406,7 +406,10 @@ def with_phones(browser, board):
     clear_seats()
 
 
-THINGS = "(kinds) => document.querySelector('.lo-heaven').skyThings.filter((t) => kinds.includes(t.kind)).map((t) => ({ name: t.name, x: t.x, y: t.y }))"
+# Only what a tap at its place gets (`tap` in assets/skyview.js): close to a brighter star that one is meant, and which stars stand close
+# together on the map depends on the hour.
+THINGS = """(kinds) => { const all = document.querySelector('.lo-heaven').skyThings, far = (t, x, y) => Math.hypot(t.x - x, t.y - y) - t.size * 1.5;
+  return all.filter((t) => kinds.includes(t.kind) && all.every((o) => o === t || far(o, t.x + 3, t.y - 2) > far(t, t.x + 3, t.y - 2) + 1)).map((t) => ({ name: t.name, x: t.x, y: t.y })); }"""
 # The chosen thing's name against the circle round it, and every other name and letter: the gaps in pixels (negative: they overlap).
 CLEAR = """() => {
   const box = (e) => e.getBoundingClientRect(), gap = (p, q) => Math.max(p.left - q.right, q.left - p.right, p.top - q.bottom, q.top - p.bottom);
@@ -424,6 +427,14 @@ ENDS = """() => { const e = document.querySelector('.lo-flyer'), m = e.closest('
   for (const t of [0, one.effect.getComputedTiming().endTime]) { one.currentTime = t; const h = new DOMMatrix(getComputedStyle(box).transform), [ox, oy] = getComputedStyle(box).transformOrigin.split(' ').map(parseFloat), k = m.width / 1320;
     const x = m.left + (h.e + ox) * k, y = m.top + (h.f + oy) * k; out.push(!hits({ left: x, right: x, top: y, bottom: y })); }
   one.currentTime = was; return { out }; }"""
+
+
+# Santa Claus' way as the reader of a board turned by `rot` sees it: x and y from the map's middle, and how far he leans, along his flight.
+SLEIGH = """(rot) => { const e = document.querySelector('.lo-santa'), one = e.getAnimations()[0], was = one.currentTime, r = (-rot * Math.PI) / 180, out = [];
+  one.pause();
+  for (const k of [0, 0.25, 0.5, 0.75, 1]) { one.currentTime = k * one.effect.getComputedTiming().endTime; const m = new DOMMatrix(getComputedStyle(e).transform), a = Math.atan2(m.b, m.a), cx = m.e + e.offsetWidth / 2 - 660, cy = m.f + e.offsetHeight / 2 - 420;
+    out.push([Math.round(cx * Math.cos(r) - cy * Math.sin(r)), Math.round(cx * Math.sin(r) + cy * Math.cos(r)), Math.round((((a * 180) / Math.PI - rot + 540) % 360) - 180)]); }
+  one.currentTime = was; one.play(); return out; }"""
 
 
 def saucer(board):
@@ -536,9 +547,45 @@ def starview(browser, board):
         half = 660 if side == "x" else 420
         assert late and (start[side] < half) != (late[side] < half), f"from one side to the other, facing {edge}: {start} {late}"
         wait(lambda: board.locator(".lo-ufo").count() == 0, 4, "it is gone")
-    # Called again they come in turn: the comet, the satellites, Sputnik, each through the whole sky; then the saucer again.
+        # The swipe goes from the status box to anywhere on the box with the bin and the dawn, also from the last moves.
+        for begin_at, end_at in ((".lo-strip.left .lo-num", ".lo-strip.right .lo-track"), (".lo-strip.left .lo-past li", ".lo-strip.right .lo-in")):
+            drag(board, centre(board, begin_at), centre(board, end_at))
+            assert board.locator(".lo-flyer").count() == 1, f"a swipe from {begin_at} to {end_at} calls one, facing {edge}"
+            board.evaluate("document.querySelector('.lo-flyer').remove()")
+        if edge == "north":  # nothing in the sky over a city that is all lit
+            board.evaluate("document.querySelector('.lo-root').classList.add('lo-dayof')")
+            drag(board, a, centre(board, ".lo-strip.right .lo-track"))
+            board.evaluate("(() => { const r = document.querySelector('.lo-root'); r.loFly('ufo', true); r.loFly('meteor'); })()")
+            assert board.locator(".lo-flyer, .lo-star").count() == 0, "nothing flies over a lit city"
+            board.evaluate("document.querySelector('.lo-root').classList.remove('lo-dayof')")
+        # Santa Claus (E-226): from the reader's left edge to their right, upright.
+        rot = int(board.evaluate("document.querySelector('.lo-root').dataset.facing"))
+        board.evaluate("document.querySelector('.lo-root').loFly('santa', true)")
+        way = board.evaluate(SLEIGH, rot)
+        half = 660 if side == "x" else 420
+        print(f"Santa Claus, facing {edge} ({rot}):", way)
+        assert way[0][0] < -half - 140 and way[-1][0] > half + 140 and all(p[0] < q[0] for p, q in zip(way, way[1:])), f"from left to right, facing {edge}: {way}"
+        assert all(abs(p[2]) < 15 and abs(p[1]) < 840 for p in way), f"upright, facing {edge}: {way}"
+        time.sleep(5.2)
+        assert board.evaluate(AIR)["clipped"]
+        keep(board, f"santa-{edge}")
+        if edge == "south":  # the board turns under him: he starts again, upright for the new reader
+            T.a("POST", "/face", {"edge": "east"})
+            wait(lambda: board.evaluate("document.querySelector('.lo-root').dataset.facing") != str(rot), 4, "the board turned")
+            time.sleep(0.3)
+            assert board.locator(".lo-santa").count() == 1, "one Santa Claus after the turn"
+            way = board.evaluate(SLEIGH, int(board.evaluate("document.querySelector('.lo-root').dataset.facing")))
+            assert way[0][0] < way[-1][0] and all(abs(p[2]) < 15 for p in way), f"upright after the turn: {way}"
+            T.a("POST", "/face", {"edge": "south"})
+            time.sleep(0.5)
+        board.evaluate("document.querySelector('.lo-flyer').getAnimations().forEach((x) => x.finish())")
+        wait(lambda: board.locator(".lo-flyer").count() == 0, 3, "he is gone")
+    while board.evaluate("document.querySelector('.lo-root').loNext()") != "comet":  # (on to where the round of calls begins)
+        drag(board, centre(board, ".lo-strip.left .lo-num"), centre(board, ".lo-pile"))
+        board.evaluate("document.querySelector('.lo-flyer').remove()")
+    # Called again they come in turn: the comet, the satellites, Sputnik and in December Santa Claus, each through the whole sky; then the saucer again.
     a, z = centre(board, ".lo-strip.left .lo-num"), centre(board, ".lo-pile")
-    for kind in ("comet", "pearls", "sputnik"):
+    for kind in ("comet", "pearls", "sputnik", *(["santa"] if board.evaluate("new Date().getMonth()") == 11 else [])):
         drag(board, a, z)
         assert board.locator(f".lo-flyer.lo-{kind}").count() == 1 == board.locator(".lo-flyer").count(), kind
         ends = board.evaluate(ENDS)

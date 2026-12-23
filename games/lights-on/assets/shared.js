@@ -29,7 +29,7 @@ export const CARDS = {
   blow: { name: "Blown fuse", play: "Break it", text: "A player can't lay lines until the fuse is repaired." },
   fix: { name: "New fuse", play: "Insert it", text: "Repairs a blown fuse, your own or another's." },
   cut: { name: "Cable cutter", play: "Remove it", text: "Takes one line off the board." },
-  look: { name: "Telescope", text: "Is this corner district the faulty one? Only you see it." },
+  look: { name: "Telescope", play: "Look!", ask: "look here", text: "Is this corner district the faulty one? Only you see it." },
 };
 
 // ---------- the atlases ----------
@@ -49,7 +49,9 @@ export const layers = (name) => `<i class="lo-pic" style="${tilePos(name, false)
 /** A district's or the plant's picture. An empty square has none: the painted map (city.webp) shows through. */
 export const cellLayers = (cell) => (cellPicture(cell) ? layers(cellPicture(cell)) : "");
 /** What the button says that lays a card or plays it. */
-export const verbOf = (kind) => (isLine(kind) ? "Lay it" : CARDS[kind].play ?? "Play it");
+export const verbOf = (kind) => (isLine(kind) ? "Lay it" : CARDS[kind].play);
+/** The same as the board's question: "insert it?", "look here?". */
+export const askOf = (kind) => `${CARDS[kind].ask ?? verbOf(kind).toLowerCase()}?`;
 export const ACTIONS = ["blow", "fix", "cut", "look"];
 export const actionPos = (kind) => `background-position:${((ACTIONS.indexOf(kind) * 100) / 3).toFixed(3)}% 0`;
 /** A portrait in people.webp, 0 to 15 (engine/faces.ts). It says nothing about anybody's role. */
@@ -88,12 +90,13 @@ export function cableSVG(kind, rot = 0) {
 /**
  * The terminals of the plant and the districts: where a cable meets them, on every side that has a square beside it. One
  * short stub from the middle of the side inwards with a porcelain socket, so that it joins the cable drawn next to it.
+ * `on`: the sides that have power.
  */
-export function terminalsSVG(cell) {
+export function terminalsSVG(cell, on = 0) {
   return NEXT[cell]
     .map(([, side]) => {
       const [, x, y] = ARMS.find(([b]) => b === side), d = `M${x} ${y}L${x * 0.72} ${y * 0.72}`;
-      return `<g class="lo-terminal" data-side="${side}"><path class="lo-under" d="${d}"/><path class="lo-wire" d="${d}"/><circle cx="${x * 0.72}" cy="${y * 0.72}" r="8.5" class="lo-socket"/>
+      return `<g class="lo-terminal${on & side ? " on" : ""}" data-side="${side}"><path class="lo-under" d="${d}"/><path class="lo-wire" d="${d}"/><circle cx="${x * 0.72}" cy="${y * 0.72}" r="8.5" class="lo-socket"/>
         <g class="lo-hot"><path class="lo-halo" d="${d}"/><path class="lo-glow" d="${d}"/><path class="lo-core" d="${d}"/><circle cx="${x * 0.72}" cy="${y * 0.72}" r="5.5" class="lo-hotjoint"/></g></g>`;
     })
     .join("");

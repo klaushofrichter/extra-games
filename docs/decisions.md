@@ -4933,7 +4933,35 @@ Records are history: an older record is not edited when a newer one changes it. 
   [`docs/lights-on-ai.md`](lights-on-ai.md)): Normal is fair at every table (the crew wins 45 to 52 %) and beats Easy at every
   size and in both roles; Easy among themselves is even only with five, seven and eight players. Nothing retuned; Easy's crews
   with three, four and six are the thing to improve.
-- **E-226 · 2026-12-23 · Claude** — **Copper Pipes: when the board goes, everything it had pending is cancelled.** A game ended or
+- **E-225 · 2026-12-22 · Klaus** — **Lights On: with the telescope you look.** The button says *Look!* instead of *Play it*, on the board
+  and on the phone, and the board asks "Telescope: look here?" (after E-220). Screenshots and videos stay as they are.
+- **E-226 · 2026-12-23 · Klaus** — **Lights On: in December Santa Claus flies by.** Klaus, with a picture: "an additional Easteregg Flying:
+  Santa Claus … It should only fly in the month of December rarely, 1:90, and frequently on December 24, about 1/3 of the meteorite
+  frequency. Flight pattern is from the left edge to west right when considering the orientation, with a sound track like jingle
+  bells. Also, make sure that the orientation is recognized when showing this or the UFO." He crosses from the reader's left to their right,
+  upright, a little up and down. Like the others a surprise: no text for players or on the website names him.
+  *How (Claude):* `santaChance` in `assets/flyers.js`, by the board's own date; on the 24th a quarter of what the others leave, so a third of
+  the shooting stars' share. The drag calls him too, in December, after Sputnik. The picture is AI generated (Higgsfield), our own. The tune is the
+  chorus of "Jingle Bells" (1857, public domain), made on the board with small bells and sleigh bells, as long as the flight. When the board turns while
+  he or the saucer flies, the flight starts again the right way up.
+  Then: "we can trigger the easter egg using left/right swipe from the status to the dawn indicator box. That should also work when the
+  orientation is east, west or north. We do not show the effects at all when the city is fully lit". The swipe may now end anywhere on the box with
+  the bin and the dawn (before: on the bin only, which lies at the box's end when the board faces east or west). Over the lit city after
+  the crew has won nothing flies, called or not, and what was flying ends; Starview, which shows the night sky again, still has them.
+  And: "reduce the Easter Egg sound effect for all except the meteor by 25%": the gains of the saucer, the comet, the satellites, Sputnik and
+  Santa Claus are three quarters of what they were (`GAINS` in `assets/sounds.js`).
+- **E-227 · 2026-12-23 · Klaus** — **Lights On: the tiles' corners and edges are transparent.** Klaus, with a photo of the lit city: the corners
+  "are black. Can we make them transparent? There seems to be also a 1px wide black frame around each tile." A tile, a district and the plant
+  now end at their frame (`clip-path` instead of a dark surround), so the painted city shows through the round corners and between two tiles.
+- **E-228 · 2026-12-23 · Klaus** — **Lights On: a district's connectors light up only where power comes in.** Klaus: "When one is connected, all light up.
+  But other than the plant in the middle, the unconnected don't carry power. Please confirm with the rules. If so, can we show that by not lighting up
+  the unconnected connectors?" The rules say so (`power` in `assets/grid.js`: districts pass no power on; a line must connect to a line with power
+  or to the plant). So on the board and on the phone's map only the connector where a live cable arrives glows; the plant's all do. The
+  others stay as pale sockets, for they can still be connected (Klaus: "we can't take the others away"). The rules for
+  players now say it too.
+  Klaus also asked how to throw a New fuse away: tapping a card on the phone offers *Throw away*, for every card; the rules now say so, and both
+  questions start the game's questions and answers on the website (games-service D-455).
+- **E-229 · 2026-12-23 · Claude** — **Copper Pipes: when the board goes, everything it had pending is cancelled.** A game ended or
   closed while a tube of the instruments (E-107) glided to its new value raised "Cannot read properties of null (reading
   'querySelectorAll')" on the board, once in CI: `destroy()` stopped only the gauge's frame, and the glide's next frame jumped to
   its end and drew it in a root the platform had already emptied. The steps of a move, the steam, the light show and the puffs

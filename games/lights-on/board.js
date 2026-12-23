@@ -6,12 +6,12 @@
 // The board may face any edge: the map stays, pictures and words turn. Reduced motion: everything only fades.
 import { esc, localFrame, playerColor, remainingMs, ROT, seatPlates, svg, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
-import { binStack, cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, DISTRICTS, drawSteps, facePos, H, ICON, isLine, layers, leanOf, maskOf, NEXT, NEXT_MS, pastText, pictureOf, PLANT, placeName, power, rolePos, routePath, starsText, terminalsSVG, W, WATCH_MS, verbOf } from "/games/lights-on/assets/shared.js";
+import { askOf, binStack, cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, DISTRICTS, drawSteps, facePos, fedSides, H, ICON, isLine, layers, leanOf, maskOf, NEXT, NEXT_MS, pastText, pictureOf, PLANT, placeName, power, rolePos, routePath, starsText, terminalsSVG, W, WATCH_MS, verbOf } from "/games/lights-on/assets/shared.js";
 import { placeOfZone } from "/games/lights-on/assets/astro.js";
 import { nightSky } from "/games/lights-on/assets/skyview.js";
 import { KEY, remember } from "/games/lights-on/assets/portraits.js";
-import { CALLED, launch, nextFlyer } from "/games/lights-on/assets/flyers.js";
-import { cityHum, cue, loadSounds } from "/games/lights-on/assets/sounds.js";
+import { calledOn, launch, nextFlyer } from "/games/lights-on/assets/flyers.js";
+import { cityHum, cue, hush, loadSounds } from "/games/lights-on/assets/sounds.js";
 
 const S = 120, X0 = 300, Y0 = 120;
 const middle = (cell) => ({ x: X0 + (cell % W) * S + S / 2, y: Y0 + Math.floor(cell / W) * S + S / 2 });
@@ -72,7 +72,7 @@ export function mount(root, ctx) {
   const ends = new Map();
   for (const c of [PLANT, ...DISTRICTS.map((d) => d.cell)]) {
     const g = svg("g", { transform: `translate(${(c % W) * S + S / 2} ${Math.floor(c / W) * S + S / 2})`, class: `lo-ends${c === PLANT ? " live" : ""}`, "data-cell": c }, wires);
-    g.innerHTML = terminalsSVG(c);
+    g.innerHTML = terminalsSVG(c, c === PLANT ? 15 : 0);
     ends.set(c, g);
   }
   const shown = new Map(); // square -> the line drawn there
@@ -96,14 +96,14 @@ export function mount(root, ctx) {
       el.querySelector(".lo-face").innerHTML = layers(pictureOf(g.kind, g.id));
       el.querySelector(".lo-face").style.transform = `rotate(${g.rot * 90}deg)`;
       el.dataset.kind = g.kind;
-      const wire = svg("g", { transform: `translate(${(c % W) * S + S / 2} ${Math.floor(c / W) * S + S / 2})`, class: "lo-cable", "data-cell": c }, wires);
+      const wire = svg("g", { transform: `translate(${(c % W) * S + S / 2} ${Math.floor(c / W) * S + S / 2})`, class: `lo-cable${el.classList.contains("live") ? " live" : ""}`, "data-cell": c }, wires); // (one line in another's place, when the board missed a step: the square stays lit)
       wire.innerHTML = cableSVG(g.kind, g.rot);
       shown.set(c, { key, wire });
     }
   }
   /** Light and darken squares; `delay(cell)` in ms makes it run along the lines. Returns the longest delay. */
   function setPower(v, delay = () => 0) {
-    const pw = power(maskOf(v.grid));
+    const mask = maskOf(v.grid), pw = power(mask);
     let longest = 0;
     for (let c = 0; c < CELLS; c++) {
       if (c === PLANT) continue;
@@ -112,6 +112,11 @@ export function mount(root, ctx) {
         el.classList.toggle("faulty", v.faulty === c);
         el.classList.toggle("reached", !!pw.live[c]);
         el.tag.classList.toggle("faulty", v.faulty === c);
+        const fed = on ? fedSides(mask, pw.live, c) : 0;
+        for (const t of ends.get(c).children) {
+          t.style.setProperty("--d", `${reduced() ? 0 : Math.max(0, delay(c))}ms`);
+          t.classList.toggle("on", !!(fed & Number(t.dataset.side)));
+        }
       }
       if (el.classList.contains("live") === on) continue;
       const ms = reduced() ? 0 : Math.max(0, delay(c));
@@ -430,7 +435,7 @@ export function mount(root, ctx) {
     if (tools.hidden) return;
     const ok = loose.discard || h.ok, line = isLine(loose.kind), who = loose.kind === "blow" || loose.kind === "fix";
     const where = who ? "drop it on a player's box" : loose.kind === "cut" ? "drop it on a line" : "drop it on a corner district";
-    const say = loose.discard ? "Throw it away?" : h.ok ? (line ? "It fits. Lay it here?" : `${CARDS[loose.kind].name}${h.to !== null ? ` for ${nameOf(h.to)}` : ""}: ${verbOf(loose.kind).toLowerCase()}?`) : line ? (over && view.grid[h.cell] === null && h.fits.flat().includes(h.cell) ? "Turn it, then it fits" : "Drag it to a framed square") : `${CARDS[loose.kind].name}: ${where}`;
+    const say = loose.discard ? "Throw it away?" : h.ok ? (line ? "It fits. Lay it here?" : `${CARDS[loose.kind].name}${h.to !== null ? ` for ${nameOf(h.to)}` : ""}: ${askOf(loose.kind)}`) : line ? (over && view.grid[h.cell] === null && h.fits.flat().includes(h.cell) ? "Turn it, then it fits" : "Drag it to a framed square") : `${CARDS[loose.kind].name}: ${where}`;
     tools.innerHTML = `<p>${esc(say)}</p><div><button type="button" data-do="back">${ICON.back}<span>Take back</span></button>${line ? `<button type="button" data-do="turn">${ICON.turn}<span>Turn</span></button>` : ""}<button type="button" class="go" data-do="ok" ${ok ? "" : "disabled"}>${ICON.ok}<span>${loose.discard ? "Throw away" : verbOf(loose.kind)}</span></button></div>`;
     // Below the card as its player sees it; above it when there is no room there. Never off the board.
     const at = seatRot(loose.seat), a = (at * Math.PI) / 180, flat = Math.abs(at) === 90;
@@ -781,6 +786,7 @@ export function mount(root, ctx) {
     heaven.element.style.opacity = "";
     void heaven.element.offsetWidth;
     box.classList.add(d.crew ? "lo-dayof" : "lo-nightof");
+    if (d.crew) box.querySelectorAll(".lo-flyer, .lo-star").forEach((el) => el.remove()), hush();
     cells.forEach((el, c) => el.style.setProperty("--d", reduced() ? "0ms" : `${Math.round(p(c) * (d.crew ? 220 : 120))}ms`));
     cue(info, d.crew ? "cheer" : "night");
     await wait(reduced() ? 400 : 2600);
@@ -888,7 +894,9 @@ export function mount(root, ctx) {
 
   function drawAll(withPower) {
     if (!view || !info || gone) return;
+    const was = rot;
     rot = ROT[info.frontEdge] ?? info.rotation ?? 0;
+    if (rot !== was) upright();
     box.dataset.facing = String(rot);
     box.style.setProperty("--rot", `${rot}deg`);
     drawPlates();
@@ -909,6 +917,8 @@ export function mount(root, ctx) {
   let star = 0;
   const between = (a, b) => a + Math.random() * (b - a);
   const sky = () => (watching() || box.classList.contains("lo-nightof") ? heaven.air : $(".lo-city .lo-air"));
+  /** The crew has won: the whole city is lit, and nobody sees the sky, except in Starview. */
+  const cityLit = () => box.classList.contains("lo-dayof") && !watching();
   function meteor() {
     const el = document.createElement("i"), a = between(0, 360), far = between(320, 900), long = between(70, 190), ms = (far / between(520, 1150)) * 1000;
     // It passes through a point anywhere on the map.
@@ -925,9 +935,8 @@ export function mount(root, ctx) {
    * the same. Null when nothing flies now.
    */
   function flyer(kind, anyway = false) {
-    if (reduced() || document.hidden || !view || box.querySelector(".lo-flyer")) return null;
+    if (reduced() || document.hidden || !view || cityLit() || box.querySelector(".lo-flyer")) return null;
     const night = watching() || box.classList.contains("lo-nightof");
-    if (!anyway && !night && box.classList.contains("lo-dayof")) return false;
     const a = (rot * Math.PI) / 180, flat = Math.abs(rot) === 90, within = (v, n) => Math.min(n - 1, Math.max(0, Math.floor(v / S)));
     const flies = launch(kind, sky(), {
       rot, halfW: ((flat ? H : W) * S) / 2, halfH: ((flat ? W : H) * S) / 2,
@@ -937,12 +946,20 @@ export function mount(root, ctx) {
     if (flies) cue(info, kind);
     return flies;
   }
+  /** The board has turned while something flies that has an up and a down: it starts again, the right way for the reader. */
+  function upright() {
+    const el = box.querySelector(".lo-ufo, .lo-santa");
+    if (!el) return;
+    el.remove();
+    flyer(el.classList.contains("lo-santa") ? "santa" : "ufo", true);
+  }
   const fly = (kind, anyway) => {
-    if (reduced() || document.hidden || !view || (box.classList.contains("lo-dayof") && !watching() && !anyway)) return;
+    if (reduced() || document.hidden || !view || cityLit()) return;
     if (kind === "meteor" || flyer(kind, anyway) === false) meteor();
   };
-  // A drag from the left status box to the bin calls them, one after the other, for who knows.
+  // A swipe from the status box to the box with the bin and the dawn calls them, one after the other, for who knows.
   let called = 0;
+  const next = () => calledOn()[called % calledOn().length];
   let swipe = null;
   const inside = (el, e) => {
     const r = el.getBoundingClientRect();
@@ -950,10 +967,10 @@ export function mount(root, ctx) {
   };
   box.addEventListener("pointerdown", (e) => (swipe = e.target.closest(".lo-strip.left") ? e.pointerId : null), { capture: true });
   box.addEventListener("pointerup", (e) => {
-    if (swipe === e.pointerId && inside($(".lo-discard"), e) && flyer(CALLED[called % CALLED.length], true)) called++;
+    if (swipe === e.pointerId && inside($(".lo-strip.right .lo-in"), e) && flyer(next(), true)) called++;
     swipe = null;
   }, { capture: true });
-  box.loFly = fly; // for the browser check
+  Object.assign(box, { loFly: fly, loNext: next }); // for the browser check
   function shootingStar() {
     star = setTimeout(() => {
       if (!box.dataset.calm) fly(nextFlyer(Math.random())); // (the browser check wants the sky to itself)

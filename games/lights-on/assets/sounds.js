@@ -2,7 +2,7 @@
 // through the board kit's playSound, so the table's sound setting applies; a small synthesised stand-in plays when a file
 // can't be loaded. The hum of the city is a loop whose loudness follows the lights; it is off unless the table wants it.
 import { audio, ping, playSound } from "/shared/board-kit.js";
-import { COMET, PEARLS, SPUTNIK, UFO } from "/games/lights-on/assets/flyers.js";
+import { COMET, PEARLS, SANTA, SPUTNIK, UFO } from "/games/lights-on/assets/flyers.js";
 
 /** One table of gains. The files are all about -18 LUFS (scripts/lights-on-sounds.sh); the relay is heard most, so it is soft. */
 export const GAINS = {
@@ -17,17 +17,18 @@ export const GAINS = {
   night: 0.7, // dawn comes over a dark city
   swoosh: 0.4, // the city fades to the stars and back
   meteor: 0.3, // a shooting star passes
-  ufo: 0.22, // hardly ever
-  comet: 0.45, // the most frequent of them
-  pearls: 0.3, // a string of satellites
-  sputnik: 0.12,
+  ufo: 0.165, // hardly ever
+  comet: 0.3375, // the most frequent of them
+  pearls: 0.225, // a string of satellites
+  sputnik: 0.09,
+  santa: 0.3, // in December
   tick: 0.3, // the light that draws who begins, from player to player
   drawn: 0.4, // it stops: who begins a round
   card: 0.25, // a card lands, is taken back or thrown away
 };
 const HUM = 0.16; // with every light on; a dark city is nearly silent
 /** Made here, without a recording. */
-export const MADE = ["card", "ufo", "comet", "pearls", "sputnik", "tick", "drawn"];
+export const MADE = ["card", "ufo", "comet", "pearls", "sputnik", "santa", "tick", "drawn"];
 export const CUES = Object.keys(GAINS).filter((k) => !MADE.includes(k));
 const buffers = new Map();
 let loading = null;
@@ -144,6 +145,36 @@ function signal(ac, t, out) {
   o.start(t);
   o.stop(end);
 }
+// The chorus of "Jingle Bells" (James Lord Pierpont, 1857, long in the public domain): notes above C and their beats.
+const JINGLE = [[4, 1], [4, 1], [4, 2], [4, 1], [4, 1], [4, 2], [4, 1], [7, 1], [0, 1.5], [2, 0.5], [4, 4], [5, 1], [5, 1], [5, 1.5], [5, 0.5], [5, 1], [4, 1], [4, 1], [4, 0.5], [4, 0.5], [7, 1], [7, 1], [5, 1], [2, 1], [0, 4]];
+/** Santa Claus: the tune on small bells, and sleigh bells shaken on every beat; louder as he comes and softer as he leaves. */
+function jingle(ac, t, out) {
+  const long = SANTA.ms / 1000, beat = (long - 1.4) / 32, g = ac.createGain(), n = Math.floor(ac.sampleRate * 0.12), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+  g.gain.setValueAtTime(0.25, t);
+  g.gain.linearRampToValueAtTime(1, t + long * 0.35);
+  g.gain.setValueAtTime(1, t + long * 0.7);
+  g.gain.linearRampToValueAtTime(0.12, t + long);
+  g.connect(out);
+  let at = t + 0.4;
+  for (const [note, beats] of JINGLE) {
+    const freq = 1046.5 * 2 ** (note / 12);
+    ping(ac, g, at, { freq, partials: [1, 2, 3.01], decay: 0.35 + 0.3 * Math.min(beats, 2), gain: 0.32 });
+    ping(ac, g, at, { freq: freq / 2, partials: [1], decay: 0.3, gain: 0.12 });
+    at += beats * beat;
+  }
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+  const high = ac.createBiquadFilter();
+  high.type = "highpass";
+  high.frequency.value = 6500;
+  high.connect(g);
+  for (let i = 0; i < 32; i++) {
+    const src = ac.createBufferSource(), own = ac.createGain();
+    src.buffer = buf;
+    own.gain.value = i % 2 ? 0.16 : 0.3;
+    src.connect(own).connect(high);
+    src.start(t + 0.4 + i * beat);
+  }
+}
 const click = (ac, t, out) => ping(ac, out, t, { freq: 1500, decay: 0.05, gain: 0.4 });
 const STAND_IN = {
   relay: click,
@@ -161,13 +192,14 @@ const STAND_IN = {
   comet: passing,
   pearls: wind,
   sputnik: signal,
+  santa: jingle,
   tick: (ac, t, out) => ping(ac, out, t, { freq: 1100, decay: 0.05, gain: 0.3 }),
   drawn: (ac, t, out) => [523, 784].forEach((f, i) => ping(ac, out, t + i * 0.1, { freq: f, decay: 0.7, gain: 0.35 })),
   card: (ac, t, out) => noise(ac, out, t, 0.09, 1800, 700, 0.5),
 };
 
 /** Long sounds never pile up: a new one ends the one before it. */
-const LONG = new Set(["swoosh", "meteor", "ufo", "comet", "pearls", "sputnik", "cheer", "night"]);
+const LONG = new Set(["swoosh", "meteor", "ufo", "comet", "pearls", "sputnik", "santa", "cheer", "night"]);
 const playing = new Map();
 /** Play a cue, if the table's sound is on. */
 export function cue(info, name, volume = 1) {
@@ -188,6 +220,11 @@ export function cue(info, name, volume = 1) {
     if (name === "cheer" || name === "night") STAND_IN[name](ac, t + 0.1, g);
     if (name === "fixed") ping(ac, g, t + 0.85, { freq: 660, decay: 0.5, gain: 0.3 }); // the lamp comes back
   });
+}
+
+/** Ends what sounds along with something in the sky. */
+export function hush() {
+  for (const name of ["meteor", "ufo", "comet", "pearls", "sputnik", "santa"]) playing.get(name)?.gain.setTargetAtTime(0.0001, audio()?.currentTime ?? 0, 0.15);
 }
 
 /** The city's hum: `set(info, share)` with 0 to 1 of the lights on, `stop()` when the board goes. */
