@@ -21,7 +21,9 @@ export function moveByHand(svg, group, { turn, follow, drop, pan }) {
     const r = svg.getBoundingClientRect(), { clientX: x, clientY: y } = held.last;
     // Over a lit space it stays: that is where the ship was going.
     const there = nearest(held.t, at(held.last));
-    const dx = there ? 0 : x < r.left + EDGE ? 5 : x > r.right - EDGE ? -5 : 0, dy = there ? 0 : y < r.top + EDGE ? 5 : y > r.bottom - EDGE ? -5 : 0;
+    // Only the way the finger went: a ship may well lie at the edge when it is taken.
+    const mx = x - held.first.clientX, my = y - held.first.clientY;
+    const dx = there ? 0 : mx < -20 && x < r.left + EDGE ? 5 : mx > 20 && x > r.right - EDGE ? -5 : 0, dy = there ? 0 : my < -20 && y < r.top + EDGE ? 5 : my > 20 && y > r.bottom - EDGE ? -5 : 0;
     if (dx || dy) { pan(dx, dy); carry(); }
     frame = requestAnimationFrame(edge);
   };

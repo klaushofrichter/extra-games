@@ -218,7 +218,7 @@ export default defineGame<State>({
         // After being blocked (the house rule), or with System Reboot, which has to be named then.
         if (x.maySwap && p.mod === undefined) {
           if (!x.hand.includes(p.card as number)) return { reject: "You don't have that card" };
-          swapCard(s.race, me, p.card as number);
+          swapCard(s.race, me, p.card as number, ctx.random);
           return { state: s, events: [{ name: "swap", data: { ship: me } }] };
         }
         if (!mayUse(t, s.race, me, "reboot")) return { reject: "You can't swap a card now" };

@@ -84,8 +84,12 @@ describe("Orbit Burn's moves", () => {
     reveal(t, r);
     move(t, r, null);
     expect(r.ships[0].maySwap).toBe(true);
-    swapCard(r, 0, 4);
-    expect(r.ships[0]).toMatchObject({ hand: [2, 3, 6], draw: [1], played: [4], maySwap: false });
+    swapCard(r, 0, 4, rng(2));
+    const s = r.ships[0];
+    expect([s.hand.length, s.hand.slice(0, 2), [...s.hand, ...s.draw].sort(), s.played, s.maySwap]).toEqual([3, [2, 3], [1, 2, 3, 4, 6], [], false]);
+    // It may be the same card again.
+    const drawn = new Set(Array.from({ length: 40 }, (_, k) => { const q = put(t, [at(t, 1, 0, 3), at(t, 2, 0, 0)]); q.ships[0].hand = [2, 3, 4]; q.ships[0].draw = [1, 6]; swapCard(q, 0, 4, rng(k)); return q.ships[0].hand[2]; }));
+    expect(drawn).toEqual(new Set([1, 4, 6]));
     expect(r.ships[1].maySwap).toBe(false);
   });
   it("a ship may stop at the station early, and cannot fly past its last chance", () => {

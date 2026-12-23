@@ -40,7 +40,7 @@ The station lies in a side lane of its own, beside the inside lane. Stop on one 
 
 ## Blocked
 
-With **Blocked? Swap a card** on, a blocked ship gets a small consolation: before the next round's choice you may throw away one card, whichever you like, and draw a new one. The card is gone for this race.
+With **Blocked? Swap a card** on, a blocked ship gets a small consolation: before the next round's choice you may put one card, whichever you like, back into your pile. The pile is shuffled and you draw a card. With bad luck it is the same one.
 
 ## Out of cards
 

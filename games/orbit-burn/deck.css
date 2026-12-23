@@ -19,3 +19,5 @@
 .obd-hangar img { width: 100%; height: 100%; object-fit: contain; display: block; } .obd-hangar .fly { border-color: #ffc45c; background: #6b4a16; color: #ffe6b8; min-height: 52px; }
 .obd { border-radius: 10px; }
 @media (max-width: 375px) { .obd-me { gap: 5px; font-size: 13px; } .obd-me .ob-fuel i { width: 6px; } }
+/* Choosing a space: the map takes the room of the cards. */
+.obd.choosing .obd-hand, .obd.choosing .obd-mod { display: none; }

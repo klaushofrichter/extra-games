@@ -15,7 +15,7 @@ export function mount(root, ctx) {
   useStyles("/games/orbit-burn/deck.css");
   root.innerHTML = `<div class="obd"><div class="obd-say"></div><div class="obd-me"></div>
     <div class="obd-chart"><svg class="obd-map" preserveAspectRatio="none"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs><g class="turn"><g class="ground"></g><g class="targets"></g><g class="ships"></g></g></svg><button type="button" class="obd-home" data-home hidden aria-label="Back to your ship">⌖</button><div class="obd-act"></div></div>
-    <div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>You were blocked</b><br>You may throw one card away for a new one.</div><button type="button" data-swap="blocked"></button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-hangar" hidden></div></div>`;
+    <div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>You were blocked</b><br>You may put one card back into your pile and draw another.</div><button type="button" data-swap="blocked"></button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-hangar" hidden></div></div>`;
   const box = root.querySelector(".obd"), $ = (s) => box.querySelector(s);
   let view = null, info = null, map = "", sel = null, arm = false, swap = false, busy = false, asked = false, dragging = false;
   let eye = null, eyeKey = ""; // what the map shows: { x, y, w, h } with the ship at 0,0 and its heading up; when to look anew
@@ -40,7 +40,7 @@ export function mount(root, ctx) {
     if (view) render();
   }
   const sling = slingDeck(box, ctx, {
-    canSling: (id) => (!view?.picking ? "Wait for the next round" : swap ? "Tap the card to throw away" : !view.playable.includes(cardAt(id)) ? "The leader may not fly a 6" : true),
+    canSling: (id) => (!view?.picking ? "Wait for the next round" : swap ? "Tap the card to swap" : !view.playable.includes(cardAt(id)) ? "The leader may not fly a 6" : true),
     onSling: async (id) => {
       const ok = await fly(id);
       setTimeout(settle, 60);
@@ -73,8 +73,8 @@ export function mount(root, ctx) {
     if (v.phase === "result" || v.phase === "over") return me.place === 1 ? "You win the race!" : me.place > 1 ? `You are number ${me.place}` : "You are out of the race";
     if (me.place > 0) return `You are over the line: number ${me.place}`;
     if (me.place < 0) return "You are out of the race";
-    if (v.picking) return swap ? "Which card do you throw away?" : v.leaders.includes(v.me) ? "You lead: choose a card (no 6)" : "Choose a card";
-    if (v.going) return (v.turn ?? []).some((c) => c.targets.length) ? "Drag your ship to a lit space" : "Blocked";
+    if (v.picking) return swap === "blocked" ? "Which card goes back?" : swap ? "Which card do you throw away?" : v.leaders.includes(v.me) ? "You lead: choose a card (no 6)" : "Choose a card";
+    if (v.going) return (v.turn ?? []).some((c) => c.targets.length) ? "Drag your ship, or tap a space" : "Blocked";
     if (v.phase === "pick") return "Waiting for the others";
     return v.moving >= 0 ? `${v.ships[v.moving].name} decides` : "The ships move";
   }
@@ -131,6 +131,7 @@ export function mount(root, ctx) {
     const v = view, me = v.ships[v.me];
     drawHangar();
     $(".obd-say").textContent = say();
+    box.classList.toggle("choosing", !!v.going); // the map takes the room of the cards while a space is chosen
     drawMap();
     if (!me) return;
     $(".obd-me").style.setProperty("--c", playerColor(info, me.seat));

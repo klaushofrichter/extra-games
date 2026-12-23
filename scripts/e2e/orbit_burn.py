@@ -53,6 +53,11 @@ def act(d, board, name, again=1):
                 time.sleep(0.2)
             goal = middle(page.locator(".ob-target path").last)
             ship = middle(page.locator(f'.obd-map [data-of="{d.evaluate(ME)}"]') if page is d else page.locator(f'.ob-ships [data-of="{d.evaluate(ME)}"]'))
+            if way == "drag":
+                m = d.locator(".obd-map").bounding_box()
+                assert m["height"] > 250, f"the map is only {m['height']:.0f} px high while a space is chosen"
+                if not (m["x"] < ship[0] < m["x"] + m["width"] and m["y"] < ship[1] < m["y"] + m["height"]):
+                    way = "phone"  # a long way round a bend: the ship is out of the picture, the space is tapped
             if way in ("drag", "bdrag"):
                 page.mouse.move(*ship)
                 page.mouse.down()

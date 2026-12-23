@@ -5012,3 +5012,7 @@ Records are history: an older record is not edited when a newer one changes it. 
   from 1 to 6, one armoured back, and a turquoise picture for each modifier; numbers and names are written by the game, so they stay sharp. "In all other games, we have two tabs … We don't have that here": the game's page lay over the
   platform's tabs; it now leaves them their place, and the browser check looks for them.
   Klaus: "the highlight should be in the color of the player", on the board and the phone; on the phone the spaces a modifier opens have a dashed edge (they were blue).
+- **E-236 · 2026-12-23 · Klaus** — **Orbit Burn: the swapped card goes back into the pile** (changes E-232). Klaus: "it goes back to the stack, and you get another one. Might be the same, might be a different one. And that is optional". So a blocked ship
+  loses no card; the pile is shuffled before the draw. The setting stays, off by default. In simulations races stay as long as without it, nobody runs
+  out of cards, and the starting places win as before.
+  While a space is chosen, the phone hides the cards and gives their room to the map: on a small phone the own ship was out of the picture, with nothing to drag.

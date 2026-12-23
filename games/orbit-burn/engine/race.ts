@@ -110,12 +110,13 @@ export function useNow(r: Race, ship: number, mod: Mod, random: Random, give: nu
   }
 }
 
-/** The house rule for a blocked ship: one card of the hand for good, and a new one from the pile. */
-export function swapCard(r: Race, ship: number, card: number): void {
+/** The house rule for a blocked ship: one card of the hand back into the pile, shuffled, and one drawn (maybe the same). */
+export function swapCard(r: Race, ship: number, card: number, random: Random): void {
   const s = r.ships[ship];
   s.maySwap = false;
   s.hand.splice(s.hand.indexOf(card), 1);
-  s.played.push(card);
+  s.draw.push(card);
+  shuffle(s.draw, random);
   s.hand.push(s.draw.pop()!);
 }
 
