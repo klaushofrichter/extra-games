@@ -21,7 +21,8 @@
 .lo-hotjoint { fill: #ffe08a; stroke: #ffb52e; stroke-width: 3; }
 
 .lo-socket { fill: #d8d2c0; stroke: #2a2118; stroke-width: 3; }
-.live > .lo-terminal > .lo-hot, .live > g > .lo-terminal > .lo-hot { opacity: 1; }
+/* All of the plant's have power; a district's only where a cable brings it, for a district passes none on (E-228). */
+.lo-terminal.on > .lo-hot { opacity: 1; }
 
 /* A card, 120 px at --s 1. */
 .lo-card { position: relative; width: calc(120px * var(--s, 1)); height: calc(120px * var(--s, 1)); border-radius: calc(11px * var(--s, 1)); overflow: hidden; background: #14262e;

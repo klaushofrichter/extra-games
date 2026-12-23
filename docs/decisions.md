@@ -4953,3 +4953,9 @@ Records are history: an older record is not edited when a newer one changes it. 
 - **E-227 · 2026-12-23 · Klaus** — **Lights On: the tiles' corners and edges are transparent.** Klaus, with a photo of the lit city: the corners
   "are black. Can we make them transparent? There seems to be also a 1px wide black frame around each tile." A tile, a district and the plant
   now end at their frame (`clip-path` instead of a dark surround), so the painted city shows through the round corners and between two tiles.
+- **E-228 · 2026-12-23 · Klaus** — **Lights On: a district's connectors light up only where power comes in.** Klaus: "When one is connected, all light up.
+  But other than the plant in the middle, the unconnected don't carry power. Please confirm with the rules. If so, can we show that by not lighting up
+  the unconnected connectors?" The rules say so (`power` in `assets/grid.js`: districts pass no power on; a line must connect to a line with power
+  or to the plant). So on the board and on the phone's map only the connector where a live cable arrives glows; the plant's all do. The
+  others stay as pale sockets, for they can still be connected (Klaus: "we can't take the others away"). The rules for
+  players now say it too.

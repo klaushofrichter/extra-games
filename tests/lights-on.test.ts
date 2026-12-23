@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { binStack, CELLS, CORNERS, DISTRICTS, drawSteps, fits, leanOf, maskOf, misfit, PLANT, power, sides, W, type Line, type LineKind } from "../games/lights-on/assets/grid.js";
+import { binStack, CELLS, CORNERS, DISTRICTS, drawSteps, fedSides, fits, leanOf, maskOf, misfit, PLANT, power, sides, W, type Line, type LineKind } from "../games/lights-on/assets/grid.js";
 import { recall, remember } from "../games/lights-on/assets/portraits.js";
 import { decide } from "../games/lights-on/ai/agent.ts";
 import { CALLED, calledOn, CHANCES, nextFlyer, santaChance } from "../games/lights-on/assets/flyers.js";
@@ -600,6 +600,21 @@ describe("the game's files", () => {
     expect(files.length).toBeLessThanOrEqual(60);
     expect(files.reduce((a, f) => a + statSync(f).size, 0)).toBeLessThan(3e6);
     for (const f of files.filter((x) => x.endsWith(".mp3"))) expect(statSync(f).size, f).toBeLessThan(27_000);
+  });
+  it("a district has power only on the sides where a cable brings it, and passes none on (E-228)", () => {
+    // West from the plant to the Market, and a corner that would lead on from the Market's south side.
+    const lines: ({ kind: "straight" | "corner" | "tee"; rot: number } | null)[] = Array.from({ length: CELLS }, () => null), market = 3 * 11, bend = 4 * 11;
+    for (let c = market + 1; c < PLANT; c++) lines[c] = { kind: "straight", rot: 1 };
+    lines[bend] = { kind: "corner", rot: 0 }; // north and east
+    let mask = maskOf(lines), pw = power(mask);
+    expect([pw.live[market], pw.live[bend], fedSides(mask, pw.live, market)]).toEqual([1, 0, 2]);
+    // A branch reaches the bend from the street: now power comes in from the south as well.
+    lines[market + 1] = { kind: "tee", rot: 1 }; // east, south, west
+    lines[bend + 1] = { kind: "corner", rot: 3 }; // north and west
+    mask = maskOf(lines);
+    pw = power(mask);
+    expect([pw.live[bend], fedSides(mask, pw.live, market)]).toEqual([1, 6]);
+    expect(fedSides(mask, pw.live, 0)).toBe(0);
   });
   it("every sound has a gain and a file", () => {
     const src = readFileSync(join(dir, "assets/sounds.js"), "utf8"), gains = /GAINS = \{([\s\S]*?)\n\};/.exec(src)![1];
