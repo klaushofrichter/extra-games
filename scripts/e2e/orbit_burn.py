@@ -73,7 +73,7 @@ def act(d, board, name):
         time.sleep(0.2)
         return True
     cards = d.locator(".obd-card[data-sling]:not(.off)")
-    if not d.locator(".obd-say").inner_text().startswith(("Choose", "You lead")) or not cards.count():
+    if not d.locator(".obd-say").count() or not d.locator(".obd-say").inner_text(timeout=2000).startswith(("Choose", "You lead")) or not cards.count():
         return False
     if d.locator(".obd-blocked:not([hidden])").count():
         # Blocked last round, with the house rule on: one card for another.
@@ -102,8 +102,14 @@ def act(d, board, name):
 def rounds(board, decks, name, until, secs):
     end = time.time() + secs
     while time.time() < end and not until():
-        if not any([act(d, board, name) for d in decks]):
-            time.sleep(0.15)
+        try:
+            if not any([act(d, board, name) for d in decks]):
+                time.sleep(0.15)
+        except Exception:
+            # The race may end while a phone is looked at: it is back in the lobby then.
+            time.sleep(0.5)
+            if not until():
+                raise
     if not until():
         T.shot(board, f"{name}-stuck")
         for d in decks:
