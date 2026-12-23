@@ -10,8 +10,8 @@ import { askOf, binStack, cableSVG, cardHTML, CARDS, CELLS, cellLayers, district
 import { placeOfZone } from "/games/lights-on/assets/astro.js";
 import { nightSky } from "/games/lights-on/assets/skyview.js";
 import { KEY, remember } from "/games/lights-on/assets/portraits.js";
-import { CALLED, launch, nextFlyer } from "/games/lights-on/assets/flyers.js";
-import { cityHum, cue, loadSounds } from "/games/lights-on/assets/sounds.js";
+import { calledOn, launch, nextFlyer } from "/games/lights-on/assets/flyers.js";
+import { cityHum, cue, hush, loadSounds } from "/games/lights-on/assets/sounds.js";
 
 const S = 120, X0 = 300, Y0 = 120;
 const middle = (cell) => ({ x: X0 + (cell % W) * S + S / 2, y: Y0 + Math.floor(cell / W) * S + S / 2 });
@@ -781,6 +781,7 @@ export function mount(root, ctx) {
     heaven.element.style.opacity = "";
     void heaven.element.offsetWidth;
     box.classList.add(d.crew ? "lo-dayof" : "lo-nightof");
+    if (d.crew) box.querySelectorAll(".lo-flyer, .lo-star").forEach((el) => el.remove()), hush();
     cells.forEach((el, c) => el.style.setProperty("--d", reduced() ? "0ms" : `${Math.round(p(c) * (d.crew ? 220 : 120))}ms`));
     cue(info, d.crew ? "cheer" : "night");
     await wait(reduced() ? 400 : 2600);
@@ -888,7 +889,9 @@ export function mount(root, ctx) {
 
   function drawAll(withPower) {
     if (!view || !info || gone) return;
+    const was = rot;
     rot = ROT[info.frontEdge] ?? info.rotation ?? 0;
+    if (rot !== was) upright();
     box.dataset.facing = String(rot);
     box.style.setProperty("--rot", `${rot}deg`);
     drawPlates();
@@ -909,6 +912,8 @@ export function mount(root, ctx) {
   let star = 0;
   const between = (a, b) => a + Math.random() * (b - a);
   const sky = () => (watching() || box.classList.contains("lo-nightof") ? heaven.air : $(".lo-city .lo-air"));
+  /** The crew has won: the whole city is lit, and nobody sees the sky, except in Starview. */
+  const cityLit = () => box.classList.contains("lo-dayof") && !watching();
   function meteor() {
     const el = document.createElement("i"), a = between(0, 360), far = between(320, 900), long = between(70, 190), ms = (far / between(520, 1150)) * 1000;
     // It passes through a point anywhere on the map.
@@ -925,9 +930,8 @@ export function mount(root, ctx) {
    * the same. Null when nothing flies now.
    */
   function flyer(kind, anyway = false) {
-    if (reduced() || document.hidden || !view || box.querySelector(".lo-flyer")) return null;
+    if (reduced() || document.hidden || !view || cityLit() || box.querySelector(".lo-flyer")) return null;
     const night = watching() || box.classList.contains("lo-nightof");
-    if (!anyway && !night && box.classList.contains("lo-dayof")) return false;
     const a = (rot * Math.PI) / 180, flat = Math.abs(rot) === 90, within = (v, n) => Math.min(n - 1, Math.max(0, Math.floor(v / S)));
     const flies = launch(kind, sky(), {
       rot, halfW: ((flat ? H : W) * S) / 2, halfH: ((flat ? W : H) * S) / 2,
@@ -937,12 +941,20 @@ export function mount(root, ctx) {
     if (flies) cue(info, kind);
     return flies;
   }
+  /** The board has turned while something flies that has an up and a down: it starts again, the right way for the reader. */
+  function upright() {
+    const el = box.querySelector(".lo-ufo, .lo-santa");
+    if (!el) return;
+    el.remove();
+    flyer(el.classList.contains("lo-santa") ? "santa" : "ufo", true);
+  }
   const fly = (kind, anyway) => {
-    if (reduced() || document.hidden || !view || (box.classList.contains("lo-dayof") && !watching() && !anyway)) return;
+    if (reduced() || document.hidden || !view || cityLit()) return;
     if (kind === "meteor" || flyer(kind, anyway) === false) meteor();
   };
-  // A drag from the left status box to the bin calls them, one after the other, for who knows.
+  // A swipe from the status box to the box with the bin and the dawn calls them, one after the other, for who knows.
   let called = 0;
+  const next = () => calledOn()[called % calledOn().length];
   let swipe = null;
   const inside = (el, e) => {
     const r = el.getBoundingClientRect();
@@ -950,10 +962,10 @@ export function mount(root, ctx) {
   };
   box.addEventListener("pointerdown", (e) => (swipe = e.target.closest(".lo-strip.left") ? e.pointerId : null), { capture: true });
   box.addEventListener("pointerup", (e) => {
-    if (swipe === e.pointerId && inside($(".lo-discard"), e) && flyer(CALLED[called % CALLED.length], true)) called++;
+    if (swipe === e.pointerId && inside($(".lo-strip.right .lo-in"), e) && flyer(next(), true)) called++;
     swipe = null;
   }, { capture: true });
-  box.loFly = fly; // for the browser check
+  Object.assign(box, { loFly: fly, loNext: next }); // for the browser check
   function shootingStar() {
     star = setTimeout(() => {
       if (!box.dataset.calm) fly(nextFlyer(Math.random())); // (the browser check wants the sky to itself)

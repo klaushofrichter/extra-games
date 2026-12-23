@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { binStack, CELLS, CORNERS, DISTRICTS, drawSteps, fits, leanOf, maskOf, misfit, PLANT, power, sides, W, type Line, type LineKind } from "../games/lights-on/assets/grid.js";
 import { recall, remember } from "../games/lights-on/assets/portraits.js";
 import { decide } from "../games/lights-on/ai/agent.ts";
-import { CALLED, CHANCES, nextFlyer } from "../games/lights-on/assets/flyers.js";
+import { CALLED, calledOn, CHANCES, nextFlyer, santaChance } from "../games/lights-on/assets/flyers.js";
 import { DRAW_SHOW_MS, KIND_OF, RULES, type Kind, type State } from "../games/lights-on/engine/core.ts";
 import { dealFaces, facesFor } from "../games/lights-on/engine/faces.ts";
 import { onAim, onBack, onFling, onLay, onPlay, onSeat, onToss, publicView, seatView, tableOrder } from "../games/lights-on/engine/game.ts";
@@ -612,11 +612,24 @@ describe("the game's files", () => {
   it("what crosses the sky: a comet most often, then satellites, Sputnik and, the rarest, the saucer; none is told", () => {
     const p = Object.fromEntries(CHANCES), n = 100_000, seen: Record<string, number> = {};
     expect(p.comet > p.pearls && p.pearls > p.sputnik && p.sputnik > p.ufo).toBe(true);
-    for (let i = 0; i < n; i++) seen[nextFlyer(i / n)] = (seen[nextFlyer(i / n)] ?? 0) + 1;
+    for (let i = 0; i < n; i++) seen[nextFlyer(i / n, new Date(2026, 6, 1))] = (seen[nextFlyer(i / n, new Date(2026, 6, 1))] ?? 0) + 1;
     for (const [kind, share] of CHANCES) expect(seen[kind] / n).toBeCloseTo(share, 3);
     expect(seen.meteor / n).toBeGreaterThan(0.85);
-    expect(Object.keys(p).sort()).toEqual([...CALLED].sort());
-    expect(readFileSync(join(dir, "how-to-play.md"), "utf8")).not.toMatch(/comet|saucer|ufo|sputnik|satellite/i);
+    expect(Object.keys(p).sort()).toEqual(calledOn(new Date(2026, 6, 1)).sort());
+    expect(readFileSync(join(dir, "how-to-play.md"), "utf8")).not.toMatch(/comet|saucer|ufo|sputnik|satellite|santa|christmas/i);
+  });
+  it("Santa Claus: only in December, 1 in 90, and on the 24th a third as often as the shooting stars (E-226)", () => {
+    const share = (now: Date) => {
+      const n = 100_000, seen: Record<string, number> = {};
+      for (let i = 0; i < n; i++) seen[nextFlyer(i / n, now)] = (seen[nextFlyer(i / n, now)] ?? 0) + 1;
+      return { santa: (seen.santa ?? 0) / n, meteor: seen.meteor / n, comet: seen.comet / n };
+    };
+    for (const now of [new Date(2026, 10, 30, 23, 59), new Date(2027, 0, 1), new Date(2026, 6, 24)]) expect([santaChance(now), share(now).santa, calledOn(now).includes("santa")]).toEqual([0, 0, false]);
+    for (const now of [new Date(2026, 11, 1), new Date(2026, 11, 23, 23, 59), new Date(2026, 11, 25), new Date(2026, 11, 31, 23, 59)]) expect(share(now).santa).toBeCloseTo(1 / 90, 3);
+    const eve = share(new Date(2026, 11, 24, 18));
+    expect(eve.santa / eve.meteor).toBeCloseTo(1 / 3, 2);
+    expect(eve.comet).toBeCloseTo(1 / 15, 3);
+    expect(calledOn(new Date(2026, 11, 24))).toEqual(CALLED);
   });
   it("the rules for players and the design give the table's numbers", () => {
     const rules = readFileSync(join(dir, "how-to-play.md"), "utf8"), design = readFileSync(join(GAMES_DIR, "../docs/lights-on-design.md"), "utf8");

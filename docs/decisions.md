@@ -4935,3 +4935,18 @@ Records are history: an older record is not edited when a newer one changes it. 
   with three, four and six are the thing to improve.
 - **E-225 · 2026-12-22 · Klaus** — **Lights On: with the telescope you look.** The button says *Look!* instead of *Play it*, on the board
   and on the phone, and the board asks "Telescope: look here?" (after E-220). Screenshots and videos stay as they are.
+- **E-226 · 2026-12-23 · Klaus** — **Lights On: in December Santa Claus flies by.** Klaus, with a picture: "an additional Easteregg Flying:
+  Santa Claus … It should only fly in the month of December rarely, 1:90, and frequently on December 24, about 1/3 of the meteorite
+  frequency. Flight pattern is from the left edge to west right when considering the orientation, with a sound track like jingle
+  bells. Also, make sure that the orientation is recognized when showing this or the UFO." He crosses from the reader's left to their right,
+  upright, a little up and down. Like the others a surprise: no text for players or on the website names him.
+  *How (Claude):* `santaChance` in `assets/flyers.js`, by the board's own date; on the 24th a quarter of what the others leave, so a third of
+  the shooting stars' share. The drag calls him too, in December, after Sputnik. The picture is AI generated (Higgsfield), our own. The tune is the
+  chorus of "Jingle Bells" (1857, public domain), made on the board with small bells and sleigh bells, as long as the flight. When the board turns while
+  he or the saucer flies, the flight starts again the right way up.
+  Then: "we can trigger the easter egg using left/right swipe from the status to the dawn indicator box. That should also work when the
+  orientation is east, west or north. We do not show the effects at all when the city is fully lit". The swipe may now end anywhere on the box with
+  the bin and the dawn (before: on the bin only, which lies at the box's end when the board faces east or west). Over the lit city after
+  the crew has won nothing flies, called or not, and what was flying ends; Starview, which shows the night sky again, still has them.
+  And: "reduce the Easter Egg sound effect for all except the meteor by 25%": the gains of the saucer, the comet, the satellites, Sputnik and
+  Santa Claus are three quarters of what they were (`GAINS` in `assets/sounds.js`).
