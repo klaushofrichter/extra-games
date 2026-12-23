@@ -33,7 +33,7 @@ Everybody starts with another ship. Tap your ship on the phone to choose one of 
 - Red walls between lanes cannot be crossed.
 - In the narrows there is one lane only: a good place to be in the way.
 - Outside lanes are longer than inside lanes.
-- A change of lane is one space, like a move straight on. The board's settings can show it: *Lines between the spaces* draws a line from every space to those it leads to.
+- A change of lane is one space, like a move straight on.
 
 ## Refueling
 

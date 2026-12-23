@@ -215,10 +215,14 @@ def part(browser, ships, port, settings):
         assert board.locator(".ob-ships .ob-ship").count() == ships and board.locator(".ob-root .kit-plate").count() == ships
         assert board.locator(".ob-square:not(.ob-notice)").count() == 2
         shot(board, f"{name}-start")
-        # The lines between the spaces: switched on in the board's settings, they show on the board and the phones.
+        # The lines between the spaces: switched on in the developer settings (behind the gear on a platform before D-459), they show on the board and the phones.
         for want in (1, 0):
-            board.locator("#settings-button").first.click()
-            row = board.locator("label,.row,.setting", has_text="Lines between the spaces").last
+            board.locator("#tools-button").click()
+            board.wait_for_selector(".overlay.advanced")
+            if not board.locator(".overlay.advanced [data-game-tool]").count():
+                board.locator(".overlay.advanced [data-close-overlay]").click()
+                board.locator("#settings-button").first.click()
+            row = board.locator(".overlay .row", has_text="Lines between the spaces").last
             row.locator("input,button").first.click(force=True)
             board.keyboard.press("Escape")
             wait(lambda: [p.locator(".ob-links").count() for p in (board, *decks)] == [want] * 3, 6, f"the lines are {'on' if want else 'off'} everywhere")
