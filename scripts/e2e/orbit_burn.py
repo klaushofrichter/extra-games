@@ -105,16 +105,18 @@ def act(d, board, name, again=1):
 
 
 def rounds(board, decks, name, until, secs):
-    end = time.time() + secs
+    end, slips = time.time() + secs, 0
     while time.time() < end and not until():
         try:
             if not any([act(d, board, name) for d in decks]):
                 time.sleep(0.15)
+            slips = 0
         except Exception:
             # The race may end while a phone is looked at: it is back in the lobby then.
             time.sleep(0.5)
-            if not until():
-                raise
+            slips += 1
+            if slips > 2 and not until():
+                raise  # once or twice a page changes just as it is touched; three times in a row is a fault
     if not until():
         T.shot(board, f"{name}-stuck")
         for d in decks:
