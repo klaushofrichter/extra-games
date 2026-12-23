@@ -25,12 +25,15 @@ Everybody starts with another ship. Tap your ship on the phone to choose one of 
 
 **The leader may not fly a 6**, also when several ships share the lead.
 
+**Start push**: with four ships or more, the last two of the grid fly further in the first round, whatever their card: the last ship two spaces, the last but one a single space. They move when the good spaces are taken.
+
 ## Flying
 
 - Go straight on, or change by one lane diagonally ahead.
 - Red walls between lanes cannot be crossed.
 - In the narrows there is one lane only: a good place to be in the way.
 - Outside lanes are longer than inside lanes.
+- A change of lane is one space, like a move straight on. The board's settings can show it: *Lines between the spaces* draws a line from every space to those it leads to.
 
 ## Refueling
 
@@ -96,6 +99,10 @@ No. Once you have refueled, the station is a lane like any other: fly into it or
 ### Who moves first when two ships are side by side?
 
 Whoever is ahead, even by half a space, whichever the lane. Only when both are exactly level does the inside lane go first. The number in your box is your turn in the round.
+
+### Why does my ship fly further than my card in the first round?
+
+You are one of the last two on the grid and get the *start push*: two spaces for the last ship, one for the last but one. There is none with two or three ships, where the start is fair without it.
 
 ### The space was free when I chose my card. Why was I blocked?
 

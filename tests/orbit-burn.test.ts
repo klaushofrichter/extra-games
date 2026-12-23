@@ -6,7 +6,7 @@ import { STYLES } from "../games/orbit-burn/ai/agent.ts";
 import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, power, raceOrder, reachable, reveal, startRace, swapCard, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, mapOf, MAPS } from "../games/orbit-burn/engine/track.ts";
 import { SLABS } from "../games/orbit-burn/assets/tracks/slabs.js";
-import { rulesPicture } from "../scripts/orbit-burn-maps.ts";
+import { linksFile, rulesPicture } from "../scripts/orbit-burn-maps.ts";
 import { trackData } from "../scripts/orbit-burn-track-data.ts";
 import { race, rng } from "../scripts/orbit-burn-sim.ts";
 
@@ -42,6 +42,7 @@ describe("Orbit Burn's pictures of the tracks", () => {
   it("are drawn from the tracks as they are, and say the right lap (node scripts/orbit-burn-maps.ts)", () => {
     const dir = join(import.meta.dirname, "..", "games", "orbit-burn"), manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
     expect(readFileSync(join(dir, "assets", "rules.svg"), "utf8") === rulesPicture(), "node scripts/orbit-burn-maps.ts").toBe(true);
+    expect(readFileSync(join(dir, "assets", "tracks", "links.js"), "utf8") === linksFile(), "node scripts/orbit-burn-maps.ts").toBe(true);
     const made = JSON.parse(readFileSync(join(dir, "assets", "tracks", "made.json"), "utf8"));
     expect(made.from, "python3 scripts/orbit-burn-track.py").toBe(createHash("sha256").update(trackData()).digest("hex"));
     for (const t of tracks) expect(SLABS[t.id], t.id).toHaveLength(t.spaces.length);
@@ -156,6 +157,15 @@ describe("Orbit Burn's races", () => {
     expect(table).toEqual([...read("scripts/orbit-burn-sounds.sh").matchAll(/^cue (\w+) [\d.]+ ([\d.]+)/gm)].map((m) => [m[1], Number(m[2])]));
     expect([...new Set([...read("games/orbit-burn/board.js").matchAll(/cue\(info, "(\w+)"/g)].map((m) => m[1]))].sort()).toEqual(table.map(([n]) => n).sort());
     expect(existsSync(join(dir, "games/orbit-burn/assets/sounds.mp3"))).toBe(true);
+  });
+  it("the start push: from four ships on the last two of the grid fly further, in the first round only", () => {
+    for (const n of [2, 3, 4, 5, 8]) {
+      const t = tracks.find((x) => x.ships >= n)!, grid = Array.from({ length: n }, (_, i) => (i * 3 + 1) % n === 0 && n % 3 === 0 ? i : n - 1 - i), r = startRace(t, rules(3, { push: true }), Array(n).fill(null), rng(4), grid);
+      const extra = grid.map((ship) => power(r, ship, { card: 3 }) - 3);
+      expect(extra).toEqual(grid.map((_, i) => (n < 4 ? 0 : i === n - 1 ? 2 : i === n - 2 ? 1 : 0)));
+      r.round = 2;
+      expect(grid.map((ship) => power(r, ship, { card: 3 }))).toEqual(grid.map(() => 3));
+    }
   });
   it("a ship that has refueled may fly into the station again, and through it", () => {
     for (const t of tracks) {

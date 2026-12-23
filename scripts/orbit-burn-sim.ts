@@ -69,7 +69,7 @@ export function dealt(t: Track, rules: Rules, styles: Style[], n: number, back: 
 }
 if (process.argv[1]?.endsWith("orbit-burn-sim.ts")) {
   const tracks = MAPS.flatMap((m) => [m, mapOf(`${m.id}-ccw`)]).map(buildTrack).filter((_, i) => !process.argv[4] || i === Number(process.argv[4])), only = process.argv[3] ?? "all";
-  const base = (t: Track, laps = 3, spare = 0.15): Rules => ({ laps, cards: cardsFor(t, laps, spare), thrusters: true, order: "leader", dock: "stop", swap: false });
+  const base = (t: Track, laps = 3, spare = 0.15): Rules => ({ laps, cards: cardsFor(t, laps, spare), thrusters: true, order: "leader", dock: "stop", swap: false, push: true });
   if (only === "all" || only === "maps") {
     console.log("Maps, by laps");
     console.table(tracks.flatMap((t) => [2, 3, 4].map((laps) => ({ map: t.id, lap: t.lap, detour: t.detour, laps, cards: base(t, laps).cards, ...summary(t, base(t, laps), N) }))));
