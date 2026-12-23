@@ -4973,3 +4973,5 @@ Records are history: an older record is not edited when a newer one changes it. 
     7 points more often with 12 % of the night quiet, 14 with 25 %). With three stargazers it makes the round even, so there they begin by throwing the city's best cards away, face down.
   - **The crew** counts dead lines that one new line would wake, plans for the cheapest set of places that gives enough lights, looks for the faulty district sooner, mends the fuses
     only of those it trusts, and remembers who blew and who mended a fuse. Looking two of its own cards ahead did not help and was left out.
+  *Result* ([`docs/lights-on-ai.md`](lights-on-ai.md), 240,000 rounds): Hard among themselves is even (45 to 55 %); a Hard crew wins 53 to 62 % against Normal
+  stargazers, Hard stargazers let a Normal crew win 36 to 43 %. A Hard player among Normal ones makes hardly more points: it pays as a team.
