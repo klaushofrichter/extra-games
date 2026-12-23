@@ -17,11 +17,11 @@ export const GAINS = {
   night: 0.7, // dawn comes over a dark city
   swoosh: 0.4, // the city fades to the stars and back
   meteor: 0.3, // a shooting star passes
-  ufo: 0.22, // hardly ever
-  comet: 0.45, // the most frequent of them
-  pearls: 0.3, // a string of satellites
-  sputnik: 0.12,
-  santa: 0.4, // in December
+  ufo: 0.165, // hardly ever
+  comet: 0.3375, // the most frequent of them
+  pearls: 0.225, // a string of satellites
+  sputnik: 0.09,
+  santa: 0.3, // in December
   tick: 0.3, // the light that draws who begins, from player to player
   drawn: 0.4, // it stops: who begins a round
   card: 0.25, // a card lands, is taken back or thrown away

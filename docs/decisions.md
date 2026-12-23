@@ -4948,3 +4948,5 @@ Records are history: an older record is not edited when a newer one changes it. 
   orientation is east, west or north. We do not show the effects at all when the city is fully lit". The swipe may now end anywhere on the box with
   the bin and the dawn (before: on the bin only, which lies at the box's end when the board faces east or west). Over the lit city after
   the crew has won nothing flies, called or not, and what was flying ends; Starview, which shows the night sky again, still has them.
+  And: "reduce the Easter Egg sound effect for all except the meteor by 25%": the gains of the saucer, the comet, the satellites, Sputnik and
+  Santa Claus are three quarters of what they were (`GAINS` in `assets/sounds.js`).
