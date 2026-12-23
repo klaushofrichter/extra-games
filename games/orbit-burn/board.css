@@ -24,3 +24,6 @@
 .ob-list h3 { margin: 0; font-size: 15px; font-weight: 700; color: #ffd48a; border-bottom: 1px solid #4a555b; padding-bottom: 2px; flex: none; } .ob-move + h3 { margin-top: 9px; }
 .ob-move { flex: none; display: flex; gap: 8px; align-items: baseline; border-left: 6px solid var(--c); padding-left: 8px; font-size: 18px; line-height: 1.35; white-space: nowrap; overflow: hidden; } .ob-square em { font-style: normal; color: #d8a24a; font-size: 15px; overflow: hidden; text-overflow: ellipsis; } .ob-list b { margin-left: auto; }
 .ob-square button { margin-top: 8px; font: 700 18px system-ui, sans-serif; min-height: 44px; border-radius: 8px; border: 2px solid #a8803c; background: #2a241a; color: #ffd48a; }
+.ob-big { position: absolute; right: 16px; bottom: 16px; width: 96px; height: 138px; }
+.ob-square.now .ob-facts { max-width: 172px; }
+.ob-flying { position: absolute; left: 0; top: 0; z-index: 6; width: 96px; height: 138px; pointer-events: none; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .7)); }

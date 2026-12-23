@@ -5003,3 +5003,6 @@ Records are history: an older record is not edited when a newer one changes it. 
 - **E-232 · 2026-12-23 · Klaus** — **Orbit Burn: a blocked ship may swap a card**, a setting (*Blocked? Swap a card*, off by default). Klaus: "when you are blocked, then you can pick a card to drop and get exchanged. So that's
   maybe an optional rule … Doesn't need to be the card that is blocked". The swap comes before the next choice, so nobody waits in the middle of a round; the card thrown away is gone for the race. In simulations it does no harm
   (`node scripts/orbit-burn-sim.ts 500 swap`): races are about a round shorter, nobody runs out of cards, blocked moves go from 8–11 % to 8–12 %, and the starting places win as before.
+- **E-233 · 2026-12-23 · Klaus** — **Orbit Burn: every turn shows its card.** Klaus: "when I pick my move card, I would like to see some kind of animation that it appears on the screen … after that, the options where I move will be shown", "for the AI
+  players as well", and an AI player's options for "at least half a second". When a ship's turn comes, its card flies from the player's box to the middle and stays there, large; then its spaces light up, for an AI player 0.75 s (the board tells the
+  table it is not idle until then), and for a ship with nothing to choose the one space for 0.4 s; then it flies.

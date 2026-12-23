@@ -40,11 +40,11 @@ def act(d, board, name):
         # In turn: a tap and a drag on the phone, a tap and a drag on the board.
         way = min(("phone", "drag", "board", "bdrag"), key=lambda k: seen[k])
         if way in ("board", "bdrag"):
-            # Blocked but for a modifier, which is the player's secret: only the phone shows it.
-            end = time.time() + 5
-            while time.time() < end and not board.locator(".ob-target:not(.still)").count() and "on the phone" not in board.locator(".ob-say").inner_text():
-                time.sleep(0.1)
-            if not board.locator(".ob-target:not(.still)").count():
+            # The board may still show the move before. Blocked but for a modifier, which is the player's secret, only the
+            # phone shows the choice.
+            words = lambda: board.locator(".ob-say").inner_text()
+            wait(lambda: words().startswith((f"{d.label}: drag", f"{d.label} decides")), 20, f"the board to come to {d.label}'s turn")
+            if "decides" in words():
                 way = "phone"
         page = d if way in ("phone", "drag") else board
         try:
@@ -69,7 +69,8 @@ def act(d, board, name):
             seen[way] += 1
         except Exception as e:
             T.shot(d, "failed-phone"), T.shot(board, "failed-board")
-            raise AssertionError(f"{way}: {e}")
+            why = board.evaluate("document.body.innerText").replace("\n", " | ")[:300]
+            raise AssertionError(f"{way}: {e}; table {T.a('GET', '/state')['phase']}, phone {d.locator('.obd-say').all_inner_texts()}, board {why}")
         time.sleep(0.2)
         return True
     cards = d.locator(".obd-card[data-sling]:not(.off)")

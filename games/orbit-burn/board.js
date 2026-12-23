@@ -9,6 +9,8 @@ import { backHTML, fuelHTML, modHTML, MODS, moveHTML } from "/games/orbit-burn/a
 import { loadShips, shipImage, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
 
 const X0 = 100, Y0 = 116, STEP = 210;
+/** A card on its way to the middle; how long the spaces an AI player may choose from stay lit; and a single space. */
+const CARD_MS = 480, LIT_MS = 750, ONE_MS = 380;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const nth = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
 
@@ -18,7 +20,7 @@ export function mount(root, ctx) {
   root.innerHTML = `<div class="ob-root" data-orbit-burn><svg class="ob-map" viewBox="0 0 1920 1080"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs>
     <g class="ob-field" transform="translate(${X0} ${Y0})"><g class="ob-ground"></g><g class="ob-targets"></g><g class="ob-ships"></g></g></svg><div class="ob-square now"></div><div class="ob-square past"><div class="ob-list"></div></div></div>`;
   const box = root.querySelector(".ob-root"), $ = (s) => box.querySelector(s);
-  let view = null, info = null, map = "", gone = false, running = false, said = ["", ""], words = null, said2 = "", ticking = null;
+  let view = null, info = null, map = "", gone = false, running = false, said = ["", ""], words = null, big = null, turnShown = "", said2 = "", ticking = null;
   const queue = [], waiters = [], ships = new Map();
   let faces = []; // the round's cards, also after a ship has moved
   const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -80,7 +82,7 @@ export function mount(root, ctx) {
     if (v.phase === "grid") return `Race ${v.raceNo}: the grid is drawn`;
     if (v.phase === "result" || v.phase === "over") return `${name(v.ships.findIndex((s) => s.place === 1))} wins the race`;
     if (v.phase === "pick") { const left = v.ships.filter((s) => s.place === 0 && !s.picked); return left.length === 1 ? `${left[0].name} is choosing a card` : "Choose a card on your phone"; }
-    return v.moving >= 0 ? (v.targets.length ? `${name(v.moving)}: drag your ship to a lit space` : `${name(v.moving)} decides on the phone`) : "The ships move";
+    return v.moving >= 0 ? (isAI(v.moving) ? `${name(v.moving)} chooses a space` : v.targets.length ? `${name(v.moving)}: drag your ship to a lit space` : `${name(v.moving)} decides on the phone`) : "The ships move";
   }
   function drawWindow(text) {
     words = text ?? null; // kept, so that the squares can turn in the middle of a move
@@ -93,7 +95,7 @@ export function mount(root, ctx) {
       : [];
     // The newest round first, each under its own heading.
     const rounds = [...v.past].reverse().map((p, k, all) => `${p.round !== all[k - 1]?.round ? `<h3>Round ${p.round}</h3>` : ""}${row(p.ship, p.card || 1, [p.note, p.mod ? MODS[p.mod].name : ""].filter(Boolean).join(", "))}`);
-    const now = `<div class="ob-say">${esc(text)}</div><div class="ob-facts"><div>Round<b>${v.round}</b></div><div>Lap<b>${lap} <small>of ${v.laps}</small></b></div>${v.races > 1 ? `<div>Race<b>${v.raceNo} <small>of ${v.races}</small></b></div>` : ""}</div>${v.phase === "result" ? `<button type="button" data-next>Next race <span></span></button>` : ""}`;
+    const now = `<div class="ob-say">${esc(text)}</div><div class="ob-facts"><div>Round<b>${v.round}</b></div><div>Lap<b>${lap} <small>of ${v.laps}</small></b></div>${v.races > 1 ? `<div>Race<b>${v.raceNo} <small>of ${v.races}</small></b></div>` : ""}</div>${big !== null && !end ? `<div class="ob-big">${moveHTML(big)}</div>` : ""}${v.phase === "result" ? `<button type="button" data-next>Next race <span></span></button>` : ""}`;
     const past = `${end ? `<h3>Result</h3>${list.join("")}` : ""}${rounds.length ? rounds.join("") : end ? "" : "<h3>Last moves</h3>"}`;
     // The reader's first square is the left or the upper one, whichever side they sit on.
     [[$(".ob-square.now"), now, first], [$(".ob-square.past"), past, -first]].forEach(([el, markup, side], k) => {
@@ -107,6 +109,30 @@ export function mount(root, ctx) {
       if (k && top > 4) into.scrollTop = top + into.scrollHeight - high;
     });
   }
+  /** A ship's turn: its card flies from the player's box to the middle, before its spaces light up. */
+  async function present(i, card) {
+    const key = `${view.raceNo}:${view.round}:${i}`, p = plates()[view.ships[i].seat];
+    if (turnShown === key || !p) return;
+    turnShown = key;
+    big = null;
+    seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: view.ships[i].seat });
+    drawWindow(`${view.ships[i].name} plays`);
+    if (!reduced()) {
+      const rot = info.rotation ?? 0, r = (rot * Math.PI) / 180, a = ((p.rot ?? 0) * Math.PI) / 180, side = rot === 180 || rot === 90 ? 1 : -1;
+      const from = { x: p.x + 91 * Math.cos(a), y: p.y + 91 * Math.sin(a) }, to = { x: 960 + side * 162 + 90 * Math.cos(r) - 66 * Math.sin(r), y: 530 + 90 * Math.sin(r) + 66 * Math.cos(r) };
+      const turn = ((((rot - (p.rot ?? 0)) % 360) + 540) % 360) - 180, el = document.createElement("div");
+      el.className = "ob-flying";
+      el.innerHTML = moveHTML(card);
+      box.append(el);
+      const at = (q, deg, k) => `translate(${q.x}px, ${q.y}px) translate(-50%, -50%) rotate(${deg}deg) scale(${k})`;
+      await el.animate([{ transform: at(from, p.rot ?? 0, 0.54) }, { transform: at({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, (p.rot ?? 0) + turn / 2, 1.25), offset: 0.55 }, { transform: at(to, (p.rot ?? 0) + turn, 1) }], { duration: CARD_MS, easing: "ease-in-out" }).finished.catch(() => {});
+      el.remove();
+    }
+    if (gone) return;
+    big = card;
+    drawWindow(`${view.ships[i].name} plays`);
+  }
+  const isAI = (i) => info.players?.find((p) => p.seat === view.ships[i].seat)?.kind === "ai";
   function drawTargets() {
     const v = view, open = v.moving >= 0 && v.phase === "move", mine = open && (info.controlSeats ?? []).includes(v.ships[v.moving].seat);
     const markup = open ? v.targets.map((t) => { const s = shape(v.map).spaces[t]; return s ? `<g class="ob-target ${mine ? "" : "still"}" data-to="${t}"><path d="${s.d}"/></g>` : ""; }).join("") : "";
@@ -114,7 +140,7 @@ export function mount(root, ctx) {
   }
   function draw() {
     drawMap();
-    if (view.phase !== "move") faces = [];
+    if (view.phase !== "move") { faces = []; big = null; }
     view.ships.forEach((s, i) => place(i, s.space, s.place === 0));
     seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: view.moving >= 0 && view.phase === "move" ? view.ships[view.moving].seat : null });
     drawWindow();
@@ -143,7 +169,15 @@ export function mount(root, ctx) {
       drawTargets();
       await wait(1100);
     } else if (e.name === "move") {
-      const s = view.ships[d.ship];
+      const s = view.ships[d.ship], decided = turnShown === `${view.raceNo}:${view.round}:${d.ship}`;
+      await present(d.ship, d.card);
+      if (gone) return;
+      if (!decided && d.path.length) {
+        // Nothing to decide: the space it goes to lights up for a moment.
+        $(".ob-targets").innerHTML = `<g class="ob-target still"><path d="${shape(view.map).spaces[d.path.at(-1)].d}"/></g>`;
+        said2 = null;
+        await wait(ONE_MS);
+      }
       view = { ...view, moving: -1, targets: [], past: [...view.past, { round: view.round, ship: d.ship, card: d.card, mod: d.mod ?? undefined, note: d.note }], ships: view.ships.map((x, i) => (i === d.ship ? { ...x, card: null, mod: d.mod ?? x.mod, fueled: d.fueled, gauge: d.gauge, space: d.path.at(-1) ?? x.space } : x)) };
       seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: s.seat });
       drawTargets();
@@ -164,8 +198,14 @@ export function mount(root, ctx) {
       const { v, events } = queue.shift();
       try { for (const e of events) { if (gone) break; await show(e, v); } } catch (err) { console.error(err); }
       if (gone) break;
+      if (v.phase === "move" && v.moving >= 0) {
+        if (view.round === v.round) await present(v.moving, v.ships[v.moving].card);
+        if (gone) break;
+      }
       view = v;
       draw();
+      // An AI player's choice stays lit long enough to be seen (the table waits for the board before it moves).
+      if (v.phase === "move" && v.moving >= 0 && isAI(v.moving)) await wait(LIT_MS);
     }
     running = false;
     waiters.splice(0).forEach((f) => f());
