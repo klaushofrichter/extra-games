@@ -20,12 +20,15 @@ import { KIND_OF, KINDS, RULES, type Kind, type Role, type State } from "../game
 const NAMES = ["Ann", "Ben", "Cleo", "Dev", "Eli", "Fay", "Gus", "Hal"];
 export interface RoundFacts { crew: boolean; stars: number; turns: number; lines: number; lights: number; points: number[]; roles: Role[]; levels: string[]; gains: { win: number; fav: number }[] }
 
-export function playGame(game: { manifest: Manifest; def: GameDefinition<any> }, n: number, seed: number, o: { levels?: string[]; rounds?: number; check?: boolean } = {}): RoundFacts[] {
+export function playGame(game: { manifest: Manifest; def: GameDefinition<any> }, n: number, seed: number, o: { levels?: string[]; byRole?: Record<Role, string>; rounds?: number; check?: boolean } = {}): RoundFacts[] {
   const edges = seatEdges((n <= 2 ? 2 : n <= 4 ? 4 : n <= 6 ? 6 : 8) as SeatLayout), levels = o.levels ?? ["normal"];
   const seats: SeatInfo[] = Array.from({ length: n }, (_, i) => ({ seat: i, playerId: `p${i}`, name: NAMES[i], kind: "ai", edge: edges[i] }));
   const aiOptions = Object.fromEntries(seats.map((s) => [s.seat, { level: levels[(s.seat + seed) % levels.length] }]));
   const clock = new VirtualClock(), rng = createRng(seed * 7919 + 3);
   const rt = new GameRuntime(game.manifest, game.def, seed, settingsWithDefaults(game.manifest, { rounds: o.rounds ?? 1 }), seats, clock, { simulation: true, aiOptions });
+  // The level by role instead of by seat (E-224): known once the roles are dealt, so for one round only.
+  if (o.byRole)
+    for (const p of Object.values((rt.state as unknown as State).players)) rt.setAiOptions(p.seat, (aiOptions[p.seat] = { level: o.byRole[p.role] }));
   const out: RoundFacts[] = [];
   for (let guard = 0; !rt.over; guard++) {
     if (guard > 100 * (o.rounds ?? 1) + 300) throw new Error(`seed ${seed}: the game does not end`);

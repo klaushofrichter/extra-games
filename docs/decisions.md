@@ -4928,3 +4928,8 @@ Records are history: an older record is not edited when a newer one changes it. 
   now prints this when several levels are given (`--ai normal,easy`).
 - **E-223 · 2026-12-22 · Klaus** — **Lights On is on every table.** Klaus: "Release Lights On", after playing it on his table and
   with its two videos ready. The manifest's `test: true` goes. It is not featured.
+- **E-224 · 2026-12-22 · Klaus** — **Lights On: the AI levels compared at every number of players.** Klaus: "Friday the analysis of
+  the player levels vs player number based on simulations for Lights on". 150,000 rounds (`npm run sim:lights-on-levels`,
+  [`docs/lights-on-ai.md`](lights-on-ai.md)): Normal is fair at every table (the crew wins 45 to 52 %) and beats Easy at every
+  size and in both roles; Easy among themselves is even only with five, seven and eight players. Nothing retuned; Easy's crews
+  with three, four and six are the thing to improve.
