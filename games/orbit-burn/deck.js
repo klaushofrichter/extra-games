@@ -1,6 +1,6 @@
 // Orbit Burn's phone: the track around your ship with your heading up, your fuel, your modifier and your three movement
 // cards. Push a card off the top of the phone (or tap it, then Fly). When your ship can end on several spaces, drag it to one
-// of the lit ones, or tap one; those that take a modifier are blue.
+// of the lit ones, or tap one; those that take a modifier have a dashed edge.
 import { esc, playerColor, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
 import { moveByHand } from "/games/orbit-burn/assets/drag.js";
@@ -118,12 +118,13 @@ export function mount(root, ctx) {
     if (map !== v.map) { map = v.map; $(".ground").innerHTML = trackSVG(map); }
     $(".turn").setAttribute("transform", `rotate(${-90 - here.angle}) translate(${-here.x} ${-here.y})`);
     $(".ships").innerHTML = v.ships.map((x, i) => (x.place ? "" : `<g data-of="${i}" transform="translate(${s.spaces[x.space].x} ${s.spaces[x.space].y}) rotate(${s.spaces[x.space].angle})">${shipImage(x.design, playerColor(info, x.seat), shipSize(x.design, s.w))}</g>`)).join("");
-    // Your card's spaces, and in blue those that a modifier opens.
+    // Your card's spaces, and with a dashed edge those that a modifier opens.
     const goals = goalsOf(v);
+    $(".targets").style.setProperty("--c", playerColor(info, me.seat));
     $(".targets").innerHTML = goals.length ? goals.map((g) => `<g class="ob-target ${g.mod ? "mod" : ""}" data-to="${g.to}"><path d="${s.spaces[g.to].d}"/></g>`).join("") : "";
     frame(here, goals, s.w, `${v.raceNo}|${v.map}|${me.space}|${v.going}|${v.round}`);
     const sure = (v.turn ?? []).find((c) => !c.mod), mod = goals.find((g) => g.mod)?.mod;
-    put($(".obd-go"), v.going ? `${mod ? `<p>Blue: with ${MODS[mod].name}</p>` : ""}${sure && !sure.targets.length ? '<button type="button" data-stay>Stay<small>card back</small></button>' : ""}` : "");
+    put($(".obd-go"), v.going ? `${mod ? `<p>Dashed: with ${MODS[mod].name}</p>` : ""}${sure && !sure.targets.length ? '<button type="button" data-stay>Stay<small>card back</small></button>' : ""}` : "");
   }
   function render() {
     if (dragging) return; // the ship is in the hand: drawn when it is put down

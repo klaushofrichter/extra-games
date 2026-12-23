@@ -136,6 +136,7 @@ export function mount(root, ctx) {
   function drawTargets() {
     const v = view, open = v.moving >= 0 && v.phase === "move", mine = open && (info.controlSeats ?? []).includes(v.ships[v.moving].seat);
     const markup = open ? v.targets.map((t) => { const s = shape(v.map).spaces[t]; return s ? `<g class="ob-target ${mine ? "" : "still"}" data-to="${t}"><path d="${s.d}"/></g>` : ""; }).join("") : "";
+    if (open) $(".ob-targets").style.setProperty("--c", colour(v.moving));
     if (markup !== said2) { said2 = markup; $(".ob-targets").innerHTML = markup; }
   }
   function draw() {
@@ -174,6 +175,7 @@ export function mount(root, ctx) {
       if (gone) return;
       if (!decided && d.path.length) {
         // Nothing to decide: the space it goes to lights up for a moment.
+        $(".ob-targets").style.setProperty("--c", colour(d.ship));
         $(".ob-targets").innerHTML = `<g class="ob-target still"><path d="${shape(view.map).spaces[d.path.at(-1)].d}"/></g>`;
         said2 = null;
         await wait(ONE_MS);

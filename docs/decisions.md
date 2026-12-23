@@ -5011,3 +5011,4 @@ Records are history: an older record is not edited when a newer one changes it. 
 - **E-235 · 2026-12-23 · Klaus** — **Orbit Burn: the cards' design, and the phone's two tabs.** Klaus: "some better designs. If you can design the cards that we play". Made with Higgsfield (`art/orbit-burn/cards/`, `scripts/orbit-burn-cards.py`): an engine that burns harder
   from 1 to 6, one armoured back, and a turquoise picture for each modifier; numbers and names are written by the game, so they stay sharp. "In all other games, we have two tabs … We don't have that here": the game's page lay over the
   platform's tabs; it now leaves them their place, and the browser check looks for them.
+  Klaus: "the highlight should be in the color of the player", on the board and the phone; on the phone the spaces a modifier opens have a dashed edge (they were blue).
