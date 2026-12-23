@@ -4,8 +4,8 @@
 import { esc, playerColor, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
 import { moveByHand } from "/games/orbit-burn/assets/drag.js";
-import { shape, trackSVG } from "/games/orbit-burn/assets/maps.js";
-import { fuelHTML, modIcon, MODS, moveHTML } from "/games/orbit-burn/assets/parts.js";
+import { MAP_H, MAP_W, shape, trackSVG } from "/games/orbit-burn/assets/maps.js";
+import { fuelHTML, modArt, MODS, moveHTML } from "/games/orbit-burn/assets/parts.js";
 import { loadShips, shipImage, SHIPS, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
 
 const KEY = "gametable.orbit-burn.ship"; // the ship this phone flew last
@@ -14,10 +14,11 @@ export function mount(root, ctx) {
   useStyles("/games/orbit-burn/assets/shared.css");
   useStyles("/games/orbit-burn/deck.css");
   root.innerHTML = `<div class="obd"><div class="obd-say"></div><div class="obd-me"></div>
-    <svg class="obd-map" viewBox="-250 -330 500 440" preserveAspectRatio="xMidYMid slice"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs><g class="turn"><g class="ground"></g><g class="targets"></g><g class="ships"></g></g></svg>
-    <div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>You were blocked</b><br>You may throw one card away for a new one.</div><button type="button" data-swap="blocked"></button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-act"></div><div class="obd-hangar" hidden></div></div>`;
+    <div class="obd-chart"><svg class="obd-map" preserveAspectRatio="none"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs><g class="turn"><g class="ground"></g><g class="targets"></g><g class="ships"></g></g></svg><button type="button" class="obd-home" data-home hidden aria-label="Back to your ship">⌖</button><div class="obd-act"></div></div>
+    <div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>You were blocked</b><br>You may throw one card away for a new one.</div><button type="button" data-swap="blocked"></button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-hangar" hidden></div></div>`;
   const box = root.querySelector(".obd"), $ = (s) => box.querySelector(s);
   let view = null, info = null, map = "", sel = null, arm = false, swap = false, busy = false, asked = false, dragging = false;
+  let eye = null, eyeKey = ""; // what the map shows: { x, y, w, h } with the ship at 0,0 and its heading up; when to look anew
 
   /** Writes only what changed: a button or card drawn anew under a finger would lose its tap. */
   const put = (el, markup) => { if (el.markup !== markup) el.innerHTML = el.markup = markup; };
@@ -78,14 +79,39 @@ export function mount(root, ctx) {
     return v.moving >= 0 ? `${v.ships[v.moving].name} decides` : "The ships move";
   }
   const goalsOf = (v) => { const seen = new Set(), s = shape(v.map); return !v.going ? [] : [...v.turn].sort((a, b) => (a.mod ? 1 : 0) - (b.mod ? 1 : 0)).flatMap((c) => c.targets.filter((to) => to >= 0 && !seen.has(to) && seen.add(to)).map((to) => ({ to, mod: c.mod && c.mod !== v.pick?.mod ? c.mod : null, send: c.mod, x: s.spaces[to].x, y: s.spaces[to].y }))); };
-  /** The map shows the ship with what lies ahead, and all the spaces it may go to. */
-  function frame(here, goals, lane) {
-    const r = ((-90 - here.angle) * Math.PI) / 180, m = lane * 1.7;
-    const all = goals.map((g) => { const x = g.x - here.x, y = g.y - here.y; return [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)]; });
-    const x0 = Math.min(-250, ...all.map((p) => p[0] - m)), x1 = Math.max(250, ...all.map((p) => p[0] + m)), y0 = Math.min(-330, ...all.map((p) => p[1] - m)), y1 = Math.max(110, ...all.map((p) => p[1] + m));
-    const el = $(".obd-map");
-    el.setAttribute("viewBox", `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
-    el.setAttribute("preserveAspectRatio", `xMidYMid ${goals.length ? "meet" : "slice"}`);
+  /**
+   * The map at a size to read: the ship low in the picture with what lies ahead. For a choice it steps back a little if
+   * that shows ship and spaces together, else it shows the spaces. A finger pushes it around from there.
+   */
+  function frame(here, goals, lane, key) {
+    const el = $(".obd-map"), W = el.clientWidth || 340, H = el.clientHeight || 300;
+    key += `|${W}x${H}`;
+    if (key !== eyeKey) {
+      eyeKey = key;
+      const r = ((-90 - here.angle) * Math.PI) / 180, m = lane * 1.5, unit = 470 / W;
+      const all = goals.map((g) => { const x = g.x - here.x, y = g.y - here.y; return [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)]; });
+      const span = (k, pts) => [Math.min(...pts.map((p) => p[k])) - m, Math.max(...pts.map((p) => p[k])) + m];
+      const [x0, x1] = span(0, [[0, 0], ...all]), [y0, y1] = span(1, [[0, 0], ...all]), need = Math.max((x1 - x0) / W, (y1 - y0) / H), k = Math.min(Math.max(need, unit), unit * 1.3), w = W * k, h = H * k;
+      if (!all.length) eye = { x: -w / 2, y: -h * 0.76, w, h };
+      else if (need <= k) eye = { x: Math.max(Math.min(-w / 2, x0), x1 - w), y: Math.max(Math.min(-h * 0.76, y0), y1 - h), w, h };
+      else {
+        const [a0, a1] = span(0, all), [b0, b1] = span(1, all), near = (lo, hi, size) => (hi - lo > size ? (lo + hi - size) / 2 : Math.max(Math.min(-size / 2, lo), hi - size));
+        eye = { x: near(a0, a1, w), y: near(b0, b1, h), w, h };
+      }
+      $(".obd-home").hidden = true;
+    }
+    look();
+  }
+  const look = () => $(".obd-map").setAttribute("viewBox", `${eye.x} ${eye.y} ${eye.w} ${eye.h}`);
+  /** The finger pushes the map, but never off the track. */
+  function pan(dx, dy) {
+    const el = $(".obd-map"), k = eye.w / el.clientWidth, here = shape(view.map).spaces[(view.ships[view.me] ?? view.ships[0]).space], r = ((90 + here.angle) * Math.PI) / 180;
+    const x = eye.x - dx * k + eye.w / 2, y = eye.y - dy * k + eye.h / 2; // the middle, as the phone shows it
+    const tx = Math.max(60, Math.min(MAP_W - 60, here.x + x * Math.cos(r) - y * Math.sin(r))) - here.x, ty = Math.max(60, Math.min(MAP_H - 60, here.y + x * Math.sin(r) + y * Math.cos(r))) - here.y;
+    eye.x = tx * Math.cos(r) + ty * Math.sin(r) - eye.w / 2;
+    eye.y = -tx * Math.sin(r) + ty * Math.cos(r) - eye.h / 2;
+    look();
+    $(".obd-home").hidden = false;
   }
   function drawMap() {
     const v = view, me = v.ships[v.me] ?? v.ships[0], s = shape(v.map), here = s.spaces[me.space];
@@ -95,7 +121,7 @@ export function mount(root, ctx) {
     // Your card's spaces, and in blue those that a modifier opens.
     const goals = goalsOf(v);
     $(".targets").innerHTML = goals.length ? goals.map((g) => `<g class="ob-target ${g.mod ? "mod" : ""}" data-to="${g.to}"><path d="${s.spaces[g.to].d}"/></g>`).join("") : "";
-    frame(here, goals, s.w);
+    frame(here, goals, s.w, `${v.raceNo}|${v.map}|${me.space}|${v.going}|${v.round}`);
     const sure = (v.turn ?? []).find((c) => !c.mod), mod = goals.find((g) => g.mod)?.mod;
     put($(".obd-go"), v.going ? `${mod ? `<p>Blue: with ${MODS[mod].name}</p>` : ""}${sure && !sure.targets.length ? '<button type="button" data-stay>Stay<small>card back</small></button>' : ""}` : "");
   }
@@ -107,7 +133,7 @@ export function mount(root, ctx) {
     drawMap();
     if (!me) return;
     $(".obd-me").style.setProperty("--c", playerColor(info, me.seat));
-    put($(".obd-me"), `<button type="button" class="obd-ship" data-hangar aria-label="Change your ship"><img alt="" src="${shipURL(me.design, playerColor(info, me.seat))}"></button><b>${me.position ? `${me.position}.` : ""}</b>${fuelHTML(me.gauge, me.fueled)}<span>Lap ${Math.min(v.laps, Math.max(1, me.line))} of ${v.laps}</span><span class="obd-left">${me.cards} cards</span>`);
+    put($(".obd-me"), `<button type="button" class="obd-ship" data-hangar aria-label="Change your ship"><img alt="" src="${shipURL(me.design, playerColor(info, me.seat))}"></button><b>${me.position ? `${me.position}.` : ""}</b>${fuelHTML(me.gauge, me.fueled)}<span>Lap ${Math.min(v.laps, Math.max(1, me.line))}/${v.laps}</span><span class="obd-left">${me.cards} cards</span>`);
     $(".obd-blocked").hidden = !v.maySwap;
     $(".obd-blocked button").textContent = swap === "blocked" ? "Cancel" : "Swap";
     const m = v.mod && MODS[v.mod], el = $(".obd-mod:not(.obd-blocked)");
@@ -115,7 +141,7 @@ export function mount(root, ctx) {
     if (m) {
       el.className = `obd-mod ${v.used ? "used" : ""}`;
       const button = v.used || !v.picking || !v.usable ? "" : m.when === "pick" ? `<button type="button" data-arm class="${arm ? "on" : ""}">${arm ? "In use" : "Use"}</button>` : m.when === "swap" ? `<button type="button" data-swap="reboot" class="${swap === "reboot" ? "on" : ""}">${swap === "reboot" ? "Cancel" : "Swap"}</button>` : "";
-      put(el, `${modIcon(v.mod)}<div><b>${m.name}</b><br>${v.used ? "Used" : esc(m.text)}</div>${button}`);
+      put(el, `<i>${modArt(v.mod)}</i><div><b>${m.name}</b><br>${v.used ? "Used" : esc(m.text)}</div>${button}`);
     }
     if (!sling.busy?.()) {
       const chosen = v.pick && !v.picking ? v.hand.indexOf(v.pick.card) : -1;
@@ -129,6 +155,7 @@ export function mount(root, ctx) {
     if (at("[data-hangar]")) { $(".obd-hangar").hidden = false; drawHangar(); }
     else if (ship === "done") { $(".obd-hangar").hidden = true; try { localStorage.setItem(KEY, String(view.ships[view.me].design)); } catch {} }
     else if (ship) await ctx.send("ship", { design: Number(ship) });
+    else if (at("[data-home]")) { eyeKey = ""; render(); }
     else if (at("[data-stay]")) await ctx.send("go", { to: null });
     else if (at("[data-arm]")) { arm = !arm; render(); }
     else if (at("[data-swap]")) { const which = at("[data-swap]").dataset.swap; swap = swap === which ? false : which; sel = null; render(); }
@@ -144,6 +171,7 @@ export function mount(root, ctx) {
   });
   const mine = () => $(`.ships [data-of="${view.me}"]`);
   const letGo = moveByHand($(".obd-map"), $(".turn"), {
+    pan,
     turn: () => {
       const goals = view ? goalsOf(view) : [];
       if (!goals.length) return null;

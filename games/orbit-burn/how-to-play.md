@@ -20,7 +20,7 @@ Everybody starts with another ship. Tap your ship on the phone to choose one of 
 
 1. Push one of your cards off the top of the phone, or tap it and then *Fly*. A **modifier** may go with it.
 2. When all have chosen, the cards are shown on the players' boxes.
-3. The ships move in race order. Side by side, the inside lane goes first. If your ship can end on several spaces, they light up: drag it to one, on the board or on the phone, or tap the space.
+3. The ships move in race order. Side by side, the inside lane goes first. If your ship can end on several spaces, they light up: drag it to one, on the board or on the phone, or tap the space. Push the phone's map with a finger to look around.
 4. You draw a new card. You always hold three, until your pile is empty.
 
 **The leader may not fly a 6**, also when several ships share the lead.

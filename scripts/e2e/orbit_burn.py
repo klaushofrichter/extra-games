@@ -164,8 +164,25 @@ def part(browser, ships, port, settings):
         assert board.locator(".ob-ships .ob-ship").count() == ships and board.locator(".ob-root .kit-plate").count() == ships
         assert board.locator(".ob-square").count() == 2
         shot(board, f"{name}-start")
+        # One finger pushes the phone's map; the button brings it back.
+        d = decks[1]
+        box = lambda: d.locator(".obd-map").get_attribute("viewBox")
+        was, (x, y) = box(), middle(d.locator(".obd-map"))
+        d.mouse.move(x, y)
+        d.mouse.down()
+        for i in range(1, 9):
+            d.mouse.move(x + 6 * i, y + 10 * i)
+        d.mouse.up()
+        assert box() != was, "the map follows the finger"
+        shot(d, f"{name}-pushed")
+        d.locator("[data-home]").click()
+        assert box() == was, "the button brings the map back"
         for d in decks:
             assert d.locator(".obd-card").count() == 3
+            # The platform's two tabs: the player's own and the game's.
+            d.locator("#tab-table").click(timeout=5000)
+            d.locator("#tab-game").click(timeout=5000)
+            d.wait_for_selector(".obd-card")
             T.check(d, f"{name} {d.label}")
             shot(d, f"{name}-{d.label}")
         if ships == 8:
