@@ -5,10 +5,10 @@
 .ob-root .ob-track .bed { fill: rgba(8, 11, 14, .82); stroke: #6a7276; } .ob-root .ob-track .space { fill: rgba(30, 39, 44, .86); } .ob-root .ob-track .narrow { fill: rgba(62, 47, 22, .88); } .ob-root .ob-track .start { fill: rgba(42, 51, 56, .9); } .ob-root .ob-track .station { fill: rgba(20, 60, 68, .9); }
 .ob-sign { font: 800 17px system-ui, sans-serif; letter-spacing: .28em; fill: #b9f2f6; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(4, 20, 24, .85); stroke-width: 4px; }
 .ob-root .kit-plates { position: absolute; z-index: 3; }
-/* A player's box: a metal plate in a bolted frame, a line of light in the player's colour, the ship behind a porthole. */
-.ob-root .kit-plate { box-sizing: border-box; width: 384px; min-width: 0; height: 100px; padding: 0; text-align: left; border: 0; border-radius: 5px; background: #12171a url("assets/board/plate.webp") center / cover; box-shadow: 0 6px 18px #000c, inset 0 0 0 9px #0b0e10, inset 0 0 0 12px var(--seat), inset 0 0 16px 10px color-mix(in srgb, var(--seat) 32%, transparent); }
+/* A player's box: a metal plate in a bolted frame, the ship behind a porthole. The ship and the place have the player's colour; the whole box glows in it on their turn. */
+.ob-root .kit-plate { box-sizing: border-box; width: 384px; min-width: 0; height: 100px; padding: 0; text-align: left; border: 0; border-radius: 5px; background: #12171a url("assets/board/plate.webp") center / cover; box-shadow: 0 6px 18px #000c, inset 0 0 0 9px #0b0e10, inset 0 0 14px 10px #0009; }
 .ob-root .kit-plate::after { content: ""; position: absolute; inset: -2px; border: 19px solid transparent; border-image: url("assets/board/frame.webp") 13.6% / 19px stretch; pointer-events: none; }
-.ob-root .kit-plate.active { box-shadow: 0 0 0 4px var(--seat), 0 0 34px var(--seat), inset 0 0 0 9px #0b0e10, inset 0 0 0 12px var(--seat), inset 0 0 22px 12px color-mix(in srgb, var(--seat) 55%, transparent); }
+.ob-root .kit-plate.active { box-shadow: 0 0 0 4px var(--seat), 0 0 34px var(--seat), inset 0 0 0 9px #0b0e10, inset 0 0 14px 10px #0009; }
 .ob-root .kit-name { font-family: system-ui, sans-serif; position: absolute; left: 106px; top: 15px; width: 104px; font-size: 20px; text-shadow: 0 1px 3px #000; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ob-root .kit-dot { display: none; }
 .ob-root .kit-extra { position: static; }
