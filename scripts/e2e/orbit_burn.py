@@ -223,6 +223,9 @@ def part(browser, ships, port, settings):
             assert board.locator(".ob-list").evaluate("e => e.scrollTop") > 60, "the last moves scroll under a finger"
             shot(board, f"{name}-scrolled")
             shot(decks[0], f"{name}-end-phone")
+            # Sounds: the last 50 asked for, played or (a browser without sound) dropped.
+            heard = set(board.evaluate("[...(window.gameTableSounds || []), ...(window.gameTableSoundsDropped || []).map((s) => s.split(':')[0])]"))
+            assert {"clack", "lit", "flight", "win"} <= heard, heard
             text = a("GET", "/state")["summary"]["text"]
             assert "win" in text, text
         for d in decks:
