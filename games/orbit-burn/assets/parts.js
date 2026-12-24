@@ -2,14 +2,14 @@
 import { mapOf } from "./maps.js";
 export const MODS = {
   "gravity-well": { name: "Gravity Well", text: "Take one space from the leader's move and add it to yours.", when: "pick" },
-  "hyper-jump": { name: "Hyper Jump", text: "Jump over one ship in your way; its space counts, and the jump costs one space. Nobody there? You keep the card.", when: "pick" },
-  sidestep: { name: "Sidestep", text: "Slip one lane to the side, then fly one space more than your card.", when: "turn" },
+  "hyper-jump": { name: "Hyper Jump", text: "Jump over one ship. Its space counts, the jump costs one more. Nobody there? You keep this.", when: "pick" },
+  sidestep: { name: "Sidestep", text: "Slip one lane to the side, even over a wall, and fly one space more.", when: "turn" },
   "extra-tank": { name: "Extra Tank", text: "You need not refuel. It opens by itself when you pass the station for the last time.", when: "auto" },
   shield: { name: "Deflector Shield", text: "Gravity Well never works on you. Once, when you are blocked, push on by up to two spaces.", when: "turn" },
   slipstream: { name: "Slipstream", text: "Fly two spaces more, if a ship is one or two spaces ahead in your lane when you choose.", when: "pick" },
   brake: { name: "Emergency Brake", text: "Fly one space less than your card says, on your turn.", when: "turn" },
   "early-ignition": { name: "Early Ignition", text: "In the next round you move first, whatever your position.", when: "pick" },
-  "computer-reset": { name: "Computer Reset", text: "Draw three other cards before you choose. Your lowest old card is out for good, the others go back into your pile.", when: "reset" },
+  "computer-reset": { name: "Computer Reset", text: "Draw three other cards. Your lowest old card is out for good, the others go back.", when: "reset" },
 };
 /** What the board says when a modifier is played: `by` played it, `on` is the ship it works on, if another one. */
 export function playedText(mod, by, on, held) {
@@ -34,10 +34,12 @@ export const startFacts = (v) => [
   ["Direction", wayRound(v.map)],
   ["Laps", `${v.laps}, with ${v.start.cards} cards`],
   ["Refuel", `by the end of lap ${v.laps - 1}`],
-  ["Modifiers", { off: "none", dealt: "one each, dealt", pick: "one each, own choice" }[v.start.mods]],
+  ["Modifiers", { off: "none", dealt: "dealt", pick: "own choice" }[v.start.mods] + (v.start.mods === "off" ? "" : v.start.replenish ? ", replenished" : ", one use")],
   ["Blocked", v.start.swap ? "swap a card" : "keep the card"],
   ["No cards", v.start.thrusters ? "1 space a round" : "out of the race"],
 ];
+/** Was this ship blocked in the round before? */
+export const wasBlocked = (v, ship) => v.past.some((p) => p.ship === ship && p.round === v.round - 1 && p.note === "blocked");
 /** The pictures in cards.webp, four in a row (scripts/orbit-burn-cards.py). */
 const CARDS = ["move-1", "move-2", "move-3", "move-4", "move-5", "move-6", "back", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "shield", "slipstream", "brake", "early-ignition", "computer-reset"];
 const art = (name) => { const k = Math.max(0, CARDS.indexOf(name)); return `background-position:${((k % 4) * 100) / 3}% ${(Math.floor(k / 4) * 100) / 3}%`; };

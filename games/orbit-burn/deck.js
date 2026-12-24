@@ -7,7 +7,7 @@ import { moveByHand } from "/games/orbit-burn/assets/drag.js";
 import { LINKS } from "/games/orbit-burn/assets/tracks/links.js";
 import { SLABS } from "/games/orbit-burn/assets/tracks/slabs.js";
 import { MAP_H, MAP_W, shape, trackImage } from "/games/orbit-burn/assets/maps.js";
-import { backHTML, fuelHTML, linksSVG, modArt, modHTML, MODS, moveHTML, trackName } from "/games/orbit-burn/assets/parts.js";
+import { backHTML, fuelHTML, linksSVG, modArt, modHTML, MODS, moveHTML, trackName, wasBlocked } from "/games/orbit-burn/assets/parts.js";
 import { loadShips, shipImage, SHIPS, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
 
 const KEY = "gametable.orbit-burn.ship"; // the ship this phone flew last
@@ -17,9 +17,9 @@ export function mount(root, ctx) {
   useStyles("/games/orbit-burn/deck.css");
   root.innerHTML = `<div class="obd"><div class="obd-say"></div><div class="obd-me"></div>
     <div class="obd-chart"><svg class="obd-map" preserveAspectRatio="none"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs><g class="turn"><g class="ground"></g><g class="targets"></g><g class="ships"></g></g></svg><button type="button" class="obd-home" data-home hidden aria-label="Back to your ship">⌖</button><div class="obd-act"></div></div>
-    <div class="obd-played" hidden></div><div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>You were blocked</b><br>Drag a card here or tap Swap, and draw another.</div><button type="button" data-swap></button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-fit" hidden></div><div class="obd-swapped" hidden></div><div class="obd-hangar" hidden></div></div>`;
+    <div class="obd-played" hidden></div><div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>Swap a card?</b><br>One for another from your pile.</div><button type="button" data-swap></button><button type="button" data-keep>Keep</button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-fit" hidden></div><div class="obd-swapped" hidden></div><div class="obd-hangar" hidden></div></div>`;
   const box = root.querySelector(".obd"), $ = (s) => box.querySelector(s);
-  let view = null, info = null, map = "", sel = null, arm = false, swap = false, busy = false, asked = false, liked = null, dragging = false;
+  let view = null, info = null, map = "", sel = null, arm = false, swap = false, passed = "", busy = false, asked = false, liked = null, dragging = false;
   let eye = null, eyeKey = ""; // what the map shows: { x, y, w, h } with the ship at 0,0 and its heading up; when to look anew
 
   /** Writes only what changed: a button or card drawn anew under a finger would lose its tap. */
@@ -29,9 +29,12 @@ export function mount(root, ctx) {
     const card = cardAt(id);
     if (!card || busy) return false;
     busy = true;
+    const was = sel;
+    sel = null; // now, not with the answer: the next card may be chosen before that comes
     const r = await ctx.send("pick", { card, ...(arm && view.usable && MODS[view.mod].when === "pick" ? { mod: view.mod } : {}) });
     busy = false;
-    if (r?.ok) { arm = false; sel = null; }
+    if (r?.ok) arm = false;
+    else sel ??= was;
     return !!r?.ok;
   }
   /** A pushed card is hidden by the sling: once it is out, the hand is drawn anew even if it reads the same. */
@@ -44,12 +47,12 @@ export function mount(root, ctx) {
     if (view) render();
   }
   // ---------- a card dropped on Swap: these listeners hear of the finger before the sling's do ----------
-  let over = null, dropped = false;
+  let over = null, dropped = false, early = false, onShip = false; // onShip: the finger went down on my ship on the map; early: a tap that chose the card for the next round
   const hear = new AbortController();
   /** The strip with a Swap button under the finger, while a card is dragged. */
   const swapAt = (e) => !$(".sling-drag") || !view?.picking ? null : [...box.querySelectorAll(".obd-mod:not([hidden]) [data-swap]")].map((b) => b.closest(".obd-mod")).find((el) => { const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }) ?? null;
   const hover = (el) => { if (over === el) return; over?.classList.remove("drop"); over = el; over?.classList.add("drop"); };
-  box.addEventListener("pointerdown", () => { dropped = false; }, { capture: true, signal: hear.signal });
+  box.addEventListener("pointerdown", (e) => { dropped = early = false; onShip = !view?.going && !!e.target.closest?.(".obd-map") && onMine(e); }, { capture: true, signal: hear.signal });
   box.addEventListener("pointermove", (e) => hover(swapAt(e)), { capture: true, signal: hear.signal });
   box.addEventListener("pointercancel", () => hover(null), { capture: true, signal: hear.signal });
   box.addEventListener("pointerup", async (e) => {
@@ -62,7 +65,7 @@ export function mount(root, ctx) {
     setTimeout(settle, 60);
   }, { capture: true, signal: hear.signal });
   // A card that may not be flown may still be swapped: then it goes back without the reason.
-  const quiet = Object.create(ctx, { toast: { value: (text) => (dropped ? undefined : ctx.toast(text)) } });
+  const quiet = Object.create(ctx, { toast: { value: (text) => (dropped || early ? undefined : ctx.toast(text)) } });
   const sling = slingDeck(box, quiet, {
     canSling: (id) => (!view?.picking ? "Wait for the next round" : swap ? "Tap the card to swap" : !view.playable.includes(cardAt(id)) ? "The leader may not fly a 6" : true),
     onSling: async (id) => {
@@ -74,32 +77,41 @@ export function mount(root, ctx) {
   });
 
   // ---------- a swap: what I gave and what I got, also when it is the same number again ----------
-  let shown = null, hide = 0;
+  let shown = null, renewed = null, hide = 0;
   function showSwap(x) {
+    const many = x.gave.length > 1;
+    exchange(many ? "Your new cards" : `A ${x.gave[0]} for a ${x.got[0]}${x.gave[0] === x.got[0] ? ": the same again" : ""}`, x.gave.map((c) => moveHTML(c)), x.got.map((c) => moveHTML(c)), "You gave", "You got");
+  }
+  /** Replenished (E-262): the modifier I used goes away, and the next one comes in. */
+  const showMod = (old, now) => exchange("Your new modifier", [modHTML(old)], [modHTML(now)], "", MODS[now].text, "mods");
+  /** Cards that go, on the left, and cards that come in face down and turn over. */
+  function exchange(title, gave, got, left, right, kind = "") {
     const el = $(".obd-swapped"), still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const many = x.gave.length > 1, cards = (name, a) => a.map((c) => `<div class="${name}">${name === "got" ? backHTML : ""}${moveHTML(c)}</div>`).join("");
-    el.classList.toggle("many", many);
-    el.innerHTML = `<h2>${many ? "Your new cards" : `A ${x.gave[0]} for a ${x.got[0]}${x.gave[0] === x.got[0] ? ": the same again" : ""}`}</h2><div><figure><div>${cards("gave", x.gave)}</div><figcaption>You gave</figcaption></figure><i>→</i><figure><div>${cards("got", x.got)}</div><figcaption>You got</figcaption></figure></div>`;
+    const cards = (name, a) => a.map((c) => `<div class="${name}">${name === "got" ? backHTML : ""}${c}</div>`).join("");
+    el.className = `obd-swapped ${gave.length > 1 ? "many" : ""} ${kind}`;
+    el.innerHTML = `<h2>${title}</h2><div><figure><div>${cards("gave", gave)}</div><figcaption>${left}</figcaption></figure><i>→</i><figure><div>${cards("got", got)}</div><figcaption>${right}</figcaption></figure></div>`;
     el.hidden = false;
     clearTimeout(hide);
     hide = setTimeout(() => (el.hidden = true), 3200);
-    const got = [...el.querySelectorAll(".got")], open = () => got.forEach((c) => c.classList.add("open"));
+    const came = [...el.querySelectorAll(".got")], open = () => came.forEach((c) => c.classList.add("open"));
     if (still) return void open();
-    for (const c of el.querySelectorAll(".gave")) c.animate([{ transform: "translateY(120%) scale(.8)", opacity: 0 }, { transform: "none", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 0.55 }], { duration: 900, easing: "ease-out", fill: "forwards" });
-    Promise.all(got.map((c, k) => c.animate([{ transform: "translateY(-130%) rotate(-14deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 520, delay: 450 + 130 * k, easing: "ease-out", fill: "backwards" }).finished)).then(open, () => {});
+    for (const c of el.querySelectorAll(".gave")) c.animate([...(kind ? [{ transform: "none", opacity: 1 }, { transform: "none", opacity: 1, offset: 0.35 }, { transform: "translateY(-160%) rotate(-24deg) scale(.7)", opacity: 0 }] : [{ transform: "translateY(120%) scale(.8)", opacity: 0 }, { transform: "none", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 0.55 }])], { duration: 900, easing: "ease-out", fill: "forwards" });
+    Promise.all(came.map((c, k) => c.animate([{ transform: "translateY(-130%) rotate(-14deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 520, delay: (kind ? 700 : 450) + 130 * k, easing: "ease-out", fill: "backwards" }).finished)).then(open, () => {});
   }
 
   // ---------- the hangar: which ship to fly ----------
   const kept = () => { try { const n = Number(localStorage.getItem(KEY) ?? NaN); return SHIPS[n] ? n : null; } catch { return null; } };
+  function keepShip() { $(".obd-hangar").hidden = true; try { localStorage.setItem(KEY, String(view.ships[view.me].design)); } catch {} }
   function drawHangar() {
     const me = view.ships[view.me], el = $(".obd-hangar");
+    if (!el.hidden && !view.changeShip) keepShip(); // the race is on: the ship chosen last flies
     if (el.hidden || !me) return;
     const markup = `<h2>Your ship: ${SHIPS[me.design].name}</h2><div>${SHIPS.map((s, i) => `<button type="button" data-ship="${i}" class="${i === me.design ? "on" : ""}" aria-label="${s.name}"><img alt="" src="${shipURL(i, playerColor(info, me.seat))}"></button>`).join("")}</div><button type="button" class="fly" data-ship="done">Fly this ship</button>`;
     if (el.markup !== markup) el.innerHTML = el.markup = markup;
   }
   /** Once a game: the ship this phone flew last, or the choice on the first grid. */
   function firstShip() {
-    if (asked || view.me < 0) return;
+    if (asked || view.me < 0 || !view.changeShip) return;
     asked = true;
     const last = kept();
     if (last !== null) { if (last !== view.ships[view.me].design) ctx.send("ship", { design: last }); }
@@ -135,10 +147,11 @@ export function mount(root, ctx) {
       const best = Math.max(...v.ships.map((x) => x.points)), won = v.ships.filter((x) => x.points === best);
       return `${me.points < best ? `${won.map((x) => x.name).join(" and ")} ${won.length > 1 ? "win" : "wins"}` : won.length > 1 ? "You share the win" : "You win"} after ${v.races} races. You have ${me.points} points`;
     }
-    if (v.phase === "result" || v.phase === "over") return me.place === 1 ? (v.ships.filter((x) => x.place === 1).length > 1 ? "You share the win!" : "You win the race!") : me.place > 1 ? `You are number ${me.place}${me.line <= v.laps ? ": only you were left on the track" : ""}` : "You are out of the race";
+    if (v.phase === "result") return "The race is over: look at the board"; // which still shows its last moves
+    if (v.phase === "over") return me.place === 1 ? (v.ships.filter((x) => x.place === 1).length > 1 ? "You share the win!" : "You win the race!") : me.place > 1 ? `You are number ${me.place}${me.line <= v.laps ? ": only you were left on the track" : ""}` : "You are out of the race";
     if (me.place > 0) return `You are over the line: number ${me.place}${v.phase === "move" ? ", with all who follow this round" : ""}`;
     if (me.place < 0) return "You are out of the race";
-    if (v.picking) return swap ? "Which card goes back?" : v.leaders.includes(v.me) ? `You ${v.leaders.length > 1 ? "co-lead" : "lead"}: choose a card (no 6)` : "Choose a card";
+    if (v.picking) return swap ? "Which card goes back?" : v.leaders.includes(v.me) ? `You ${v.leaders.length > 1 ? "co-lead" : "lead"}: choose a card (no 6)` : wasBlocked(v, v.me) ? "You were blocked: choose again" : "Choose a card";
     if (v.going) return (v.turn ?? []).some((c) => c.targets.length) ? "Drag your ship, or tap a space" : "Blocked";
     if (v.phase === "pick") return "Waiting for the others";
     return v.moving >= 0 ? `${v.ships[v.moving].name} decides` : "The ships move";
@@ -202,7 +215,7 @@ export function mount(root, ctx) {
     drawMap();
     if (!me) return;
     $(".obd-me").style.setProperty("--c", playerColor(info, me.seat));
-    put($(".obd-me"), `<button type="button" class="obd-ship" data-hangar aria-label="Change your ship"><img alt="" src="${shipURL(me.design, playerColor(info, me.seat))}"></button><b>${me.position ? `${me.position}.` : ""}</b>${fuelHTML(me.gauge, me.fueled)}<span>Lap ${Math.min(v.laps, Math.max(1, me.line))}/${v.laps}</span><span class="obd-left">${me.cards} cards</span>`);
+    put($(".obd-me"), `<button type="button" class="obd-ship" data-hangar aria-label="${v.changeShip ? "Change your ship" : "Show my ship on the board"}"><img alt="" src="${shipURL(me.design, playerColor(info, me.seat))}"></button><b>${me.position ? `${me.position}.` : ""}</b>${fuelHTML(me.gauge, me.fueled)}<span>Lap ${Math.min(v.laps, Math.max(1, me.line))}/${v.laps}</span><span class="obd-left">${me.cards} cards</span>`);
     // The card I played, until my ship has flown.
     const mineIs = v.flies != null && !me.place;
     $(".obd-played").hidden = !mineIs;
@@ -218,12 +231,14 @@ export function mount(root, ctx) {
       put($(".obd-played"), `<i class="push">1st</i><div>Early Ignition: you move first this round</div>`);
     }
     if (mineIs) put($(".obd-played"), `<i>${moveHTML(v.pick.card)}</i><div><b>You fly ${v.flies}</b>${[`Your card: ${v.pick.card || 1}`, me.push ? `+${me.push} start push` : "", v.pick.mod ? `with ${MODS[v.pick.mod].name}${v.pick.mod === "hyper-jump" ? " (a jump costs 1)" : ""}` : "", v.pulledBy.length ? `−1: ${esc(v.pulledBy.join(", "))}'s Gravity Well` : ""].filter(Boolean).join(" · ")}</div>`);
-    $(".obd-blocked").hidden = !v.maySwap;
-    $(".obd-blocked button").textContent = swap ? "Cancel" : "Swap";
+    // After being blocked: a card may be swapped, until I say that I keep them all.
+    const offer = v.maySwap && passed !== `${v.raceNo}:${v.round}`;
+    $(".obd-blocked").hidden = !offer;
+    $(".obd-blocked [data-swap]").textContent = swap ? "Cancel" : "Swap";
     const m = v.mod && MODS[v.mod], el = $(".obd-mod:not(.obd-blocked)");
-    el.hidden = !m || (v.used && v.maySwap); // the room is for the cards then
+    el.hidden = !m || (v.used && offer); // the room is for the cards then
     if (m) {
-      el.className = `obd-mod ${v.used ? "used" : ""} ${v.maySwap ? "small" : ""} ${arm && v.picking && v.usable ? "armed" : ""}`;
+      el.className = `obd-mod ${v.used ? "used" : ""} ${offer ? "small" : ""} ${arm && v.picking && v.usable ? "armed" : ""}`;
       const button = v.used || !v.picking || !v.usable ? "" : m.when === "pick" ? `<button type="button" data-arm class="${arm ? "on" : ""}">${arm ? "Don't use" : "Use"}</button>` : m.when === "reset" ? '<button type="button" data-reset>Reset</button>' : "";
       put(el, `<i>${modArt(v.mod)}</i><div><b>${m.name}</b><br>${v.used ? "Used" : arm && v.picking && v.usable ? "Goes with your next card." : esc(m.text)}</div>${button}`);
     }
@@ -237,6 +252,22 @@ export function mount(root, ctx) {
     }
     put($(".obd-act"), v.picking && sel !== null && cardAt(sel) && !swap ? `<button type="button" class="fly" data-fly>Fly ${cardAt(sel)}${me.push ? ` + ${me.push}` : ""}${arm ? ` with ${m.name}` : ""}</button>` : v.canTakeBack ? `<button type="button" data-back>Take the ${v.pick.card} back</button>` : "");
   }
+  /** While the ships move, a tap already chooses the card for the next round; it can be flown when that begins. */
+  const ahead = (v) => v.phase === "move" && !v.going && !v.ships[v.me]?.place;
+  /** Where the chosen card is in the new hand: my own move takes a card out and draws one. */
+  function carry(old, v) {
+    const card = old.hand?.[sel], out = v.pick && !v.picking ? v.hand.indexOf(v.pick.card) : -1;
+    if (sel === null || !card || old.raceNo !== v.raceNo || old.swapped?.n !== v.swapped?.n || !(ahead(v) || v.going || v.picking)) return null;
+    const at = v.hand[sel] === card && sel !== out ? sel : v.hand.findIndex((c, i) => c === card && i !== out);
+    if (at >= 0 && v.picking && !v.playable.includes(card)) return ctx.toast("You lead now: no 6"), null;
+    return at < 0 ? null : at;
+  }
+  /** My ship lights up on the board: a live gesture, no move. */
+  function findMe() {
+    if (view.ships[view.me]?.place) return ctx.toast("Your ship is not on the track any more");
+    ctx.gesture?.({ id: "find" }); // the table lets only the fields of a card pushed off through
+    ctx.vibrate?.(30);
+  }
   box.addEventListener("click", async (e) => {
     const at = (s) => e.target.closest?.(s), card = at("[data-sling]");
     if (dropped) return; // the click that ends a drop is no tap on the card
@@ -245,16 +276,25 @@ export function mount(root, ctx) {
     const like = at("[data-like]")?.dataset.like, fit = at("[data-fit]")?.dataset.fit;
     if (like) { liked = like; render(); }
     else if (fit) await ctx.send("fit", fit === "take" ? { mod: liked } : { back: fit === "back" });
+    else if (at("[data-hangar]") && !view.changeShip) findMe();
     else if (at("[data-hangar]")) { $(".obd-hangar").hidden = false; drawHangar(); }
-    else if (ship === "done") { $(".obd-hangar").hidden = true; try { localStorage.setItem(KEY, String(view.ships[view.me].design)); } catch {} }
+    else if (ship === "done") keepShip();
     else if (ship) await ctx.send("ship", { design: Number(ship) });
     else if (at("[data-home]")) { eyeKey = ""; render(); }
     else if (at("[data-stay]")) await ctx.send("go", { to: null });
     else if (at("[data-arm]")) { arm = !arm; render(); }
     else if (at("[data-reset]")) { swap = false; sel = null; await ctx.send("swap", { mod: "computer-reset" }); }
+    else if (at("[data-keep]")) { passed = `${view.raceNo}:${view.round}`; swap = false; sel = null; render(); }
     else if (at("[data-swap]")) { swap = !swap; sel = null; render(); }
     else if (at("[data-fly]")) await fly(sel);
     else if (at("[data-back]")) await ctx.send("back");
+    else if (onShip && at(".obd-map") && onMine(e)) findMe(); // not when it flew under the finger
+    else if (card && ahead(view)) {
+      early = true; // no "Wait for the next round" then
+      const i = Number(card.dataset.sling);
+      sel = sel === i ? null : i;
+      render();
+    }
     else if (card && view.picking) {
       const i = Number(card.dataset.sling);
       if (swap) { swap = false; await ctx.send("swap", { card: cardAt(i) }); return; }
@@ -264,6 +304,7 @@ export function mount(root, ctx) {
     }
   });
   const mine = () => $(`.ships [data-of="${view.me}"]`);
+  const onMine = (e) => document.elementsFromPoint(e.clientX, e.clientY).some((x) => mine()?.contains(x));
   const letGo = moveByHand($(".obd-map"), $(".turn"), {
     pan,
     turn: () => {
@@ -293,7 +334,8 @@ export function mount(root, ctx) {
     update(v, events, i) {
       const well = events?.find((e) => e.name === "reveal")?.data?.wells?.find((w) => w.target === v.me);
       if (well) ctx.toast?.(well.held ? `Your shield holds ${v.ships[well.ship].name}'s Gravity Well` : `${v.ships[well.ship].name}'s Gravity Well: you fly one space less`);
-      if (view && (view.round !== v.round || !v.picking)) { sel = null; swap = false; if (!v.picking) arm = false; }
+      if (view && (view.round !== v.round || !v.picking)) { swap = false; if (!v.picking) arm = false; }
+      if (view) sel = view.picking && !v.picking ? null : carry(view, v);
       view = v; info = i;
       box.dataset.me = String(v.me);
       firstShip();
@@ -301,6 +343,9 @@ export function mount(root, ctx) {
       const n = v.swapped?.n ?? 0;
       if (shown !== null && n > shown) showSwap(v.swapped);
       shown = n;
+      const fresh = v.renewed?.n ?? 0;
+      if (renewed !== null && fresh > renewed) showMod(v.renewed.from, v.mod);
+      renewed = fresh;
     },
     destroy() { clearTimeout(hide); hear.abort(); letGo(); sling.destroy(); },
   };

@@ -507,6 +507,7 @@ def starview(browser, board):
     T.a("POST", "/face", {"edge": "south"})
     # Shooting stars: anywhere on the map, in any direction, cut off at its edge; and one that is none.
     board.evaluate("document.querySelector('.lo-root').dataset.calm = '1'")
+    wait(lambda: board.evaluate(AIR) is None, 20, "the sky to be empty")  # what flew before crosses it first: up to 12 s
     spots = []
     for i in range(14):
         board.evaluate("document.querySelector('.lo-root').loFly('meteor')")

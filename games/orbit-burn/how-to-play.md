@@ -14,11 +14,11 @@ Be over the finish line in an earlier round than the others. Every move is a car
 
 ## Your ship
 
-Everybody starts with another ship. Tap your ship on the phone to choose one of ten designs, at any time; the phone remembers it. All ships fly alike.
+Everybody starts with another ship. Tap your ship on the phone to choose one of ten designs, until the first move of a race; the phone remembers it. During the race the same tap shows you where you are: your ship lights up on the board. All ships fly alike.
 
 ## A round
 
-1. Push one of your cards off the top of the phone, or tap it and then *Fly*. A **modifier** may go with it.
+1. Push one of your cards off the top of the phone, or tap it and then *Fly*. A **modifier** may go with it. While the ships still move you can already tap the card for the next round; *Fly* appears when it begins.
 2. When all have chosen, the cards are shown on the players' boxes.
 3. The ships move in race order: the number in each player's box is their turn, unless a modifier lets somebody move first. Even half a space ahead counts as ahead, whichever the lane; only exactly level does the inside lane go first. The order of a round is fixed before the first ship moves. If your ship can end on several spaces, they light up: drag it to one, on the board or on the phone, or tap the space. Push the phone's map with a finger to look around.
 4. You draw a new card. You always hold three, until your pile is empty.
@@ -40,7 +40,7 @@ On a larger track than you need the push is smaller: with 4 ships on Iron Ring o
 ## Flying
 
 - Go straight on, or change by one lane diagonally ahead.
-- Red walls between lanes cannot be crossed.
+- Red walls between lanes cannot be crossed, except with the modifier *Sidestep*.
 - In the narrows there is one lane only: a good place to be in the way.
 - Lanes side by side have the same number of spaces. Only where a red wall parts them is the outside one space longer: choose your side before the wall begins.
 - A change of lane is one space, like a move straight on.
@@ -53,7 +53,7 @@ The station lies in a side lane of its own, beside the inside lane. Stop on one 
 
 ## Blocked
 
-With **Blocked? Swap a card** on, a blocked ship gets a small consolation: before the next round's choice you may put one card, whichever you like, back into your pile. The pile is shuffled and you draw a card. With bad luck it is the same one.
+With **Blocked? Swap a card** on, a blocked ship gets a small consolation: before the next round's choice you may put one card, whichever you like, back into your pile. The pile is shuffled and you draw a card. With bad luck it is the same one. You need not: tap *Keep*, or just fly a card.
 
 ## Out of cards
 
@@ -67,6 +67,8 @@ With **Out of cards? Fly on, 1 space a round** on, a ship without cards is not l
 - *Everybody picks one* of the nine. Two players may pick the same.
 
 Only you know yours until you use it. Then the board shows it to everybody. If your ship is blocked, or the modifier finds nothing to work on, you keep it for later; only a Gravity Well is spent as soon as the cards are shown.
+
+With **Modifier used? Get a new one** on, you never run out: when the round in which you used yours is over, you get another one by chance. It is not the same as the one before, and no Extra Tank once you have refueled. The players' boxes on the board show the modifier each of them used last.
 
 ### With your movement card
 
@@ -85,7 +87,7 @@ You decide when you see where the others have gone. The spaces it opens have a d
 
 ![Sidestep: to the lane beside, then 4 spaces with card 3. Emergency Brake: the fourth space is taken, the ship flies 3 with card 4. Deflector Shield: blocked with a 5, the ship flies 2.](assets/help-turn.svg)
 
-- **Sidestep**: slip to the lane beside you, if the space there is free, then fly one space more than your card.
+- **Sidestep**: slip to the lane beside you, if the space there is free, then fly one space more than your card. It is the only way over a red wall.
 - **Emergency Brake**: one space less than your card.
 - **Deflector Shield**: once, when you are blocked, push on by up to two spaces, if there is room. And Gravity Well never works on you, the whole race.
 

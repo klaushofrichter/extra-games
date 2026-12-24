@@ -30,7 +30,9 @@ export const STYLES: Record<string, Style> = {
  * its start (waiting for a better moment is worth more then). Computer Reset: how far the hand is below the pile's average.
  */
 export const WAIT: Partial<Record<Mod, [end: number, start: number]>> & { other: [number, number] } = { other: [0.6, 2.2], sidestep: [0.6, 2], brake: [0.6, 2], shield: [0.6, 2], "computer-reset": [1.3, 0] };
-const wait = (mod: Mod, frac: number) => { const [end, start] = WAIT[mod] ?? WAIT.other; return end + start * frac; };
+/** With replenished modifiers there is always a next one: hardly any reason to wait. */
+export const EAGER = { share: 0.3 };
+const wait = (r: Race, mod: Mod, frac: number) => { const [end, start] = WAIT[mod] ?? WAIT.other; return (end + start * frac) * (r.rules.replenish ? EAGER.share : 1); };
 
 const spareTank = (s: Ship) => s.mod === "extra-tank" && !s.used;
 /** Fewest moves to the end of the race, the stop included. */
@@ -106,7 +108,7 @@ export function choosePick(t: Track, r: Race, me: number, style: Style, random: 
   let plain = plans[0], best = plans[0];
   for (const p of plans) { if (!p.pick.mod && p.sum > plain.sum) plain = p; if (p.sum > best.sum) best = p; }
   // A modifier is worth waiting for a good moment, less so towards the end.
-  if (best.pick.mod && (best.sum - plain.sum) / tries < wait(best.pick.mod, frac)) best = plain;
+  if (best.pick.mod && (best.sum - plain.sum) / tries < wait(r, best.pick.mod, frac)) best = plain;
   // Early Ignition pays in the crowd: right after the start, or when the field is close together (scripts/orbit-burn-sim.ts).
   if (!best.pick.mod && mayUse(t, r, me, "early-ignition")) {
     const others = r.ships.filter((x, i) => i !== me && x.place === 0), close = others.filter((x) => { const d = (progress(t, x) - progress(t, s)) * t.lap; return d >= -3 && d <= 4; }).length;
@@ -122,7 +124,7 @@ export function chooseTurn(t: Track, r: Race, me: number, style: Style): { pick:
     const option = chooseMove(t, r, me, options(t, r, me, pick), hand, style);
     return { pick, option, v: option ? worth(t, r, me, option, hand, style) : base - 1.5 };
   });
-  return extra && extra.v - plain.v > wait(s.mod!, -base / (t.lap * r.rules.laps)) ? extra : plain;
+  return extra && extra.v - plain.v > wait(r, s.mod!, -base / (t.lap * r.rules.laps)) ? extra : plain;
 }
 /** Blocked, with the house rule: which card to swap, if any: the lowest, when the pile is likely to give a better one. */
 export function swapFirst(_t: Track, r: Race, me: number): number | null {
@@ -134,7 +136,7 @@ export function useFirst(t: Track, r: Race, me: number): Mod | null {
   const s = r.ships[me];
   if (s.mod === "computer-reset" && mayUse(t, r, me, s.mod)) {
     const mean = (a: number[]) => a.reduce((x, c) => x + c, 0) / a.length;
-    if (mean(s.hand) < mean(s.draw) - wait(s.mod, toGo(t, r.rules.laps, s.space, s.line, s.fueled) / (t.lap * r.rules.laps))) return s.mod;
+    if (mean(s.hand) < mean(s.draw) - wait(r, s.mod, toGo(t, r.rules.laps, s.space, s.line, s.fueled) / (t.lap * r.rules.laps))) return s.mod;
   }
   return null;
 }

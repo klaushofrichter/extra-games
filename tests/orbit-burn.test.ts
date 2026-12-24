@@ -38,6 +38,10 @@ describe("Orbit Burn's tracks", () => {
   it("walls keep the lanes apart", () => {
     const t = tracks[0], beside = at(t, 3, 0, 1);
     expect(t.spaces[beside].next.map((n) => t.spaces[n].lane)).toEqual([0]);
+    // Only Sidestep gets over: one lane to the side, then the card and one more in the new lane.
+    expect(t.spaces[beside].beside.map((n) => t.spaces[n].lane)).toEqual([1]);
+    const r = put(t, [beside, at(t, 0, 0, 0)]), lanes = (mod?: "sidestep") => new Set(options(t, r, 0, { card: 1, mod }).map((o) => t.spaces[o.to].lane));
+    expect([[...lanes()], lanes("sidestep").has(1)]).toEqual([[0], true]);
   });
 });
 
@@ -180,6 +184,20 @@ describe("Orbit Burn's moves", () => {
     const from = at(t, 1, 0, 0), r = put(t, [from, at(t, 2, 0, 0)]), far = (card: number) => options(t, r, 0, { card, mod: "shield" }).map((o) => o.to);
     expect(far(6)).toEqual(options(t, r, 0, { card: 2 }).map((o) => o.to));
     expect(far(2)).toEqual(options(t, r, 0, { card: 1 }).map((o) => o.to));
+  });
+  it("replenish: whoever used their modifier gets another one when the round is over, but no spare tank for a full ship", () => {
+    const got = new Set<string>();
+    for (let seed = 1; seed <= 80; seed++) for (const on of [true, false]) {
+      const r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0), at(t, 0, 1, 0)], { replenish: on });
+      Object.assign(r.ships[0], { mod: "brake", used: true, fueled: true });
+      Object.assign(r.ships[1], { mod: "shield", used: false });
+      endRound(t, r, rng(seed));
+      expect(r.ships[1]).toMatchObject({ mod: "shield", used: false });
+      expect([r.ships[0].used, r.ships[2].mod]).toEqual([!on, null]);
+      expect(r.ships[0].renewed).toEqual(on ? { from: "brake", n: 1 } : undefined);
+      if (on) got.add(r.ships[0].mod!); else expect(r.ships[0].mod).toBe("brake");
+    }
+    expect([...got].sort()).toEqual(MODS.filter((m) => m !== "brake" && m !== "extra-tank").sort());
   });
   it("a player's view hides the cards of the others and the order of the own pile", () => {
     const r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0)]);

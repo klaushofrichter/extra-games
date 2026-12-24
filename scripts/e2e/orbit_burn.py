@@ -20,7 +20,8 @@ os.makedirs(OUT, exist_ok=True)
 PORT = int(os.environ.get("PORT", "8113"))
 T = None  # the table of the part that runs
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
-seen = {"sling": 0, "tap": 0, "phone": 0, "drag": 0, "board": 0, "bdrag": 0, "mod": 0, "swap": 0, "notice": 0}
+early = {}  # the card a phone chose while the ships still moved
+seen = {"new": 0, "early": 0, "sling": 0, "tap": 0, "phone": 0, "drag": 0, "board": 0, "bdrag": 0, "mod": 0, "swap": 0, "notice": 0}
 ME = "() => Number(document.querySelector('.obd').dataset.me)"
 
 
@@ -31,6 +32,19 @@ def middle(el):
 
 def act(d, board, name, again=1):
     """Whatever this phone may do now. True if it did something."""
+    if d.locator(".obd-swapped.mods:not([hidden])").count():
+        # Replenished: the used modifier goes, the next one turns over; a tap closes it.
+        d.wait_for_selector(".obd-swapped.mods .got.open", timeout=3000)
+        new = d.locator(".obd-swapped .got .mod span").inner_text()
+        if not seen["new"]:
+            time.sleep(0.7)
+            T.check(d, f"{name} {d.label} new modifier")
+            T.shot(d, f"{name}-replenished-{d.label}")
+        if d.locator(".obd-swapped").is_visible():
+            d.locator(".obd-swapped").click()
+        if new != d.locator(".obd-mod:not(.obd-blocked) b").inner_text():
+            T.problems.append(f"the new modifier {new} is not in the strip")
+        seen["new"] += 1
     if d.locator("[data-stay]").count() and not d.locator(".ob-target").count():
         d.locator("[data-stay]").click()
         return True
@@ -84,8 +98,33 @@ def act(d, board, name, again=1):
         time.sleep(0.2)
         return True
     cards = d.locator(".obd-card[data-sling]:not(.off)")
-    if not d.locator(".obd-say").count() or not d.locator(".obd-say").inner_text(timeout=2000).startswith(("Choose", "You lead", "You co-lead")) or not cards.count():
+    if seen["early"] < 3 and d.label not in early and re.search(r"decides$|^The ships move", d.locator(".obd-say").inner_text(timeout=2000)) and cards.count():
+        # The others move: a tap chooses the card for the next round, without a word and without a button to fly it.
+        cards.last.click()
+        early[d.label] = ""  # one tap only: a second one lets the card go
+        try:
+            early[d.label] = d.locator(".obd-card.sel .move b").inner_text(timeout=2500)
+        except Exception:
+            pass  # the last ship finished meanwhile, or the round began
+        else:
+            if "Wait" in d.locator(".deck-toast").inner_text():
+                T.problems.append("a card chosen early is told to wait")
         return False
+    if not d.locator(".obd-say").count() or not d.locator(".obd-say").inner_text(timeout=2000).startswith(("Choose", "You lead", "You co-lead", "You were blocked")) or not cards.count():
+        return False
+    n = early.pop(d.label, None)
+    if n:
+        # The round begins: the card is still chosen, and Fly is there (but for a leader's 6).
+        time.sleep(0.2)
+        fly = d.locator("[data-fly]")
+        if fly.count() and fly.inner_text().startswith(f"Fly {n}"):
+            seen["early"] += 1
+        elif n != "6":
+            T.problems.append(f"the {n} chosen early is not ready to fly: {d.locator('.obd-act').inner_text()}")
+        if fly.count() and not d.locator(".obd-blocked:not([hidden])").count():
+            fly.click()
+            time.sleep(0.5)
+            return True
     if d.locator(".obd-blocked:not([hidden])").count():
         # Blocked last round, with the house rule on: one card for another. The cards stay whole.
         cut = d.evaluate("document.querySelector('.obd-hand').getBoundingClientRect().bottom - document.querySelector('.obd').getBoundingClientRect().bottom")
@@ -93,6 +132,14 @@ def act(d, board, name, again=1):
         if not seen["swap"]:
             T.check(d, f"{name} {d.label} blocked")
             T.shot(d, f"{name}-blocked-{d.label}")
+        if seen["swap"] == 1:
+            # Or no swap at all: the offer goes, and the hand stays.
+            had = d.locator(".obd-hand .move b").all_inner_texts()
+            d.locator("[data-keep]").click()
+            wait(lambda: not d.locator(".obd-blocked:not([hidden])").count(), 5, "the offer to go")
+            assert d.locator(".obd-hand .move b").all_inner_texts() == had and not d.locator(".obd-swapped:not([hidden])").count()
+            seen["swap"] += 1
+            return True
         if seen["swap"] % 2 == 0:
             # Dragged onto the strip, even a 6 the leader may not fly.
             (x, y), (tx, ty) = middle(d.locator(".obd-card[data-sling]").last), middle(d.locator(".obd-blocked"))
@@ -104,7 +151,7 @@ def act(d, board, name, again=1):
             assert d.locator(".obd-blocked.drop").count() == 1, "the strip lights up under the card"
             d.mouse.up()
         else:
-            d.locator(".obd-blocked button").click()
+            d.locator(".obd-blocked [data-swap]").click()
             d.locator(".obd-card[data-sling]").last.click()
         wait(lambda: not d.locator(".obd-blocked:not([hidden])").count(), 5, "the swap")
         d.wait_for_selector(".obd-swapped:not([hidden]) .got.open", timeout=4000)
@@ -285,6 +332,15 @@ def part(browser, ships, port, settings):
                 shot(board, f"{name}-{edge}")
                 want = {"east": -90, "north": 180, "west": 90, "south": 0}[edge]
                 assert f"rotate({want}deg)" in board.locator(".ob-square.now").get_attribute("style"), f"the squares face {edge}"
+            # During the race a tap on the own ship, in the row or on the map, shows it on the board; no other ship can be taken.
+            d = decks[0]
+            for spot in (".obd-ship", f'.obd-map .ships [data-of="{d.locator(".obd").get_attribute("data-me")}"]'):
+                d.mouse.click(*middle(d.locator(spot).first))
+                board.wait_for_selector(".ob-ship .ob-found", state="attached", timeout=4000)
+                assert d.locator(".obd-hangar:not([hidden])").count() == 0, "the hangar stays closed during the race"
+                time.sleep(0.75)
+                shot(board, f"{name}-found")
+                board.wait_for_selector(".ob-found", state="detached", timeout=6000)
         else:
             rounds(board, decks, name, lambda: a("GET", "/state")["phase"] == "finished", int(os.environ.get("ORBIT_SECS", "400")))
             time.sleep(2)
@@ -323,7 +379,7 @@ def main():
     only = os.environ.get("ORBIT_SHIPS")
     with sync_playwright() as p:
         browser = p.chromium.launch(**({"executable_path": CHROMIUM} if CHROMIUM else {}))
-        for k, (ships, settings) in enumerate(((8, {"laps": "2", "blockedSwap": True}), (3, {"laps": "2", "direction": "counterclockwise", "blockedSwap": True, "modifiers": "pick"}))):
+        for k, (ships, settings) in enumerate(((8, {"laps": "2", "blockedSwap": True}), (3, {"laps": "2", "direction": "counterclockwise", "blockedSwap": True, "modifiers": "pick", "replenish": True}))):
             if only and int(only) != ships:
                 continue
             text = part(browser, ships, PORT + k, settings)
