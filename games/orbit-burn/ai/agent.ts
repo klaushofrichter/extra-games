@@ -1,6 +1,6 @@
 // The AI players: which card (and modifier) to pick, and where to go with it. They see only what a player sees
 // (`viewOf`): where the ships are and their own cards.
-import { choices, lastChanceGone, leaders, mayUse, occupied, options, progress, raceOrder, reachable, TUNE, turnPicks, type Mod, type Option, type Pick, type Race, type Random, type Ship } from "../engine/race.ts";
+import { choices, lastChanceGone, leaders, mayUse, occupied, options, progress, reachable, TUNE, turnOrder, turnPicks, type Mod, type Option, type Pick, type Race, type Random, type Ship } from "../engine/race.ts";
 import type { Track } from "../engine/track.ts";
 
 export interface Style {
@@ -64,7 +64,7 @@ export function chooseMove(t: Track, r: Race, me: number, opts: Option[], hand: 
 export function choosePick(t: Track, r: Race, me: number, style: Style, random: Random): Pick {
   const s = r.ships[me], cards = choices(t, r, me);
   if (random() < style.slip) return { card: cards[Math.floor(random() * cards.length)] };
-  const order = raceOrder(t, r), before = (r.rules.order === "leader" ? order : [...order].reverse()), ahead = before.slice(0, before.indexOf(me));
+  const before = turnOrder(t, r), ahead = before.slice(0, before.indexOf(me));
   const lead = leaders(t, r), fueled = s.fueled || spareTank(s), now = toGo(t, r.rules.laps, s.space, s.line, fueled), whole = t.lap * r.rules.laps;
   const points = [...s.hand, ...s.draw].reduce((a, c) => a + c, 0), tight = points - now < 6 ? 0.35 : 0, frac = now / whole;
   const mods: (Mod | undefined)[] = [undefined];
@@ -100,6 +100,11 @@ export function choosePick(t: Track, r: Race, me: number, style: Style, random: 
   for (const p of plans) { if (!p.pick.mod && p.sum > plain.sum) plain = p; if (p.sum > best.sum) best = p; }
   // A modifier is worth waiting for a good moment, less so towards the end.
   if (best.pick.mod && (best.sum - plain.sum) / tries < 0.6 + 2.2 * frac) best = plain;
+  // Early Ignition pays in the crowd: right after the start, or when the field is close together (scripts/orbit-burn-sim.ts).
+  if (!best.pick.mod && mayUse(t, r, me, "early-ignition")) {
+    const others = r.ships.filter((x, i) => i !== me && x.place === 0), close = others.filter((x) => { const d = (progress(t, x) - progress(t, s)) * t.lap; return d >= -3 && d <= 4; }).length;
+    if (close >= Math.min(3, others.length)) return { ...best.pick, mod: "early-ignition" };
+  }
   return best.pick;
 }
 /** My turn: where to go, and whether Sidestep or the brake helps enough. `r` holds my pick. */

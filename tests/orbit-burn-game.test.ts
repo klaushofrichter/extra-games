@@ -103,6 +103,20 @@ describe("Orbit Burn at the table", () => {
     }
     expect(Math.min(wells, held, tanks)).toBeGreaterThan(0);
   });
+  it("lets whoever flew with Early Ignition move first in the next round, and tells everybody before they choose", () => {
+    let seen = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      const events = play(6, { laps: "2" }, seed).log.flatMap((x: any) => x.events ?? []);
+      events.forEach((e: any, i: number) => {
+        if (e.name !== "move" || e.data.mod !== "early-ignition") return;
+        const next = events.slice(i).find((x: any) => x.name === "reveal" || x.name === "race");
+        if (next?.name !== "reveal" || e.data.finish || e.data.out) return;
+        expect(next.data.order[0]).toBe(e.data.ship);
+        seen++;
+      });
+    }
+    expect(seen).toBeGreaterThan(5);
+  });
   it("gives everybody another ship, and lets a player change it at any time", () => {
     const { rt } = orbit(8), designs = () => (rt.boardView() as any).ships.map((s: any) => s.design);
     expect(new Set(designs()).size).toBe(8);

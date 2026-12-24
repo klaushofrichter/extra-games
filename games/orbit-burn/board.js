@@ -40,7 +40,7 @@ export function mount(root, ctx) {
     if (!s) return "";
     const card = s.card ?? faces[i]?.card, face = card !== null && card !== undefined && view.phase === "move";
     return `<div class="ob-face"><img alt="" src="${shipURL(s.design, playerColor(info, seat))}"></div><span class="ob-place">${s.place < 0 ? "–" : s.position || ""}</span><div class="ob-low">${fuelHTML(s.gauge, s.fueled)}</div>
-      <div class="ob-slot a ${face ? (s.card === null ? "done" : "") : s.picked ? "" : "empty"}">${face ? moveHTML(card) : s.picked ? backHTML : ""}</div><div class="ob-slot b ${s.mods ? "" : "empty"}">${s.mods ? (s.mod ? modHTML(s.mod) : backHTML) : ""}</div>`;
+      <div class="ob-slot a ${face ? (s.card === null ? "done" : "") : s.picked ? "" : "empty"}">${face ? moveHTML(card) : s.picked ? backHTML : ""}${s.first ? `<span class="ob-early">moves <b>1st</b></span>` : ""}</div><div class="ob-slot b ${s.mods ? "" : "empty"}">${s.mods ? (s.mod ? modHTML(s.mod) : backHTML) : ""}</div>`;
   }
   const colour = (i) => playerColor(info, view.ships[i].seat);
 
@@ -107,7 +107,7 @@ export function mount(root, ctx) {
       ? v.ships.map((s, i) => ({ s, i })).sort((a, b) => (a.s.place < 0 ? 99 : a.s.place) - (b.s.place < 0 ? 99 : b.s.place)).map(({ s, i }) => row(i, `+${v.won[i] ?? 0}`, s.place > 0 ? nth(s.place) : "out"))
       : [];
     // A modifier has a line of its own: its name, and whom it hit.
-    const howLine = (p) => `<div class="ob-how" style="--c:${colour(p.ship)}">${esc(MODS[p.mod].name)}${p.on === undefined ? "" : ` on <b style="--c:${colour(p.on)}">${esc(v.ships[p.on].name)}</b>${p.held ? ": shield holds" : ": −1 space"}`}</div>`;
+    const howLine = (p) => `<div class="ob-how" style="--c:${colour(p.ship)}">${esc(MODS[p.mod].name)}${p.on === undefined ? "" : ` on <b style="--c:${colour(p.on)}">${esc(v.ships[p.on].name)}</b>${p.held ? ": shield holds" : ": −1 space"}`}${p.mod === "early-ignition" ? ": first next round" : ""}</div>`;
     // The newest round first, each under its own heading.
     const rounds = [...v.past].reverse().map((p, k, all) => `${p.round !== all[k - 1]?.round ? `<h3>Round ${p.round}</h3>` : ""}${row(p.ship, p.note === "swapped" ? "⇄" : p.card || 1, p.note === "swapped" ? "swapped a card" : p.note)}${p.push ? `<div class="ob-how" style="--c:${colour(p.ship)}">Start push: +${p.push}</div>` : ""}${p.mod ? howLine(p) : ""}`);
     const now = `<div class="ob-say">${esc(text)}</div><div class="ob-facts"><div>Round<b>${v.round}</b></div><div>Lap<b>${lap} <small>of ${v.laps}</small></b></div>${v.races > 1 ? `<div>Race<b>${v.raceNo} <small>of ${v.races}</small></b></div>` : ""}</div>${big !== null && !end ? `<div class="ob-big">${moveHTML(big)}</div>` : ""}${v.phase === "result" ? `<button type="button" data-next>Next race <span></span></button>` : ""}`;
@@ -207,7 +207,7 @@ export function mount(root, ctx) {
       else await wait(500);
     } else if (e.name === "reveal") {
       faces = d.picks.map((p) => p && { card: p.card });
-      view = { ...view, phase: "move", moving: -1, targets: [], ships: view.ships.map((s, i) => ({ ...s, card: d.picks[i]?.card ?? null, picked: false })) };
+      view = { ...view, phase: "move", moving: -1, targets: [], ships: view.ships.map((s, i) => ({ ...s, card: d.picks[i]?.card ?? null, picked: false, first: false })) };
       seatPlates(box, { ...info, seatPositions: plates() }, plateText);
       cue(info, "clack", { times: d.picks.filter(Boolean).length });
       drawWindow("The cards are shown");
@@ -228,7 +228,7 @@ export function mount(root, ctx) {
         said2 = null;
         await wait(ONE_MS);
       }
-      view = { ...view, moving: -1, targets: [], past: [...view.past, { round: view.round, ship: d.ship, card: d.card, mod: d.mod ?? undefined, on: d.on, held: d.held, push: d.push, note: d.note }], ships: view.ships.map((x, i) => (i === d.ship ? { ...x, card: null, mod: d.mod ?? x.mod, fueled: d.fueled, gauge: d.gauge, space: d.path.at(-1) ?? x.space } : x)) };
+      view = { ...view, moving: -1, targets: [], past: [...view.past, { round: view.round, ship: d.ship, card: d.card, mod: d.mod ?? undefined, on: d.on, held: d.held, push: d.push, note: d.note }], ships: view.ships.map((x, i) => (i === d.ship ? { ...x, card: null, mod: d.mod ?? x.mod, first: x.first || d.mod === "early-ignition", fueled: d.fueled, gauge: d.gauge, space: d.path.at(-1) ?? x.space } : x)) };
       seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: s.seat });
       drawTargets();
       drawWindow(d.note === "blocked" ? `${s.name} is blocked` : d.note === "refueled" ? `${s.name} refuels` : d.finish ? `${s.name} is over the line!` : `${s.name} flies ${d.card || 1}${d.push ? ` and ${d.push} more` : ""}${d.mod ? ` with ${MODS[d.mod].name}` : ""}`);

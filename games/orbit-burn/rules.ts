@@ -36,7 +36,7 @@ function pickMap(s: State["settings"], n: number, random: Random): string {
 }
 function newRace(s: State, ctx: Ctx, events: Ev[]): void {
   const n = s.pilots.length, t = trackOf((s.map = pickMap(s.settings, n, ctx.random)));
-  // Dealt, every pilot gets another one: nine cards for eight ships.
+  // Dealt, every pilot gets another one: there are more cards than ships.
   const mods = s.settings.mods === "dealt" ? shuffle([...MODS], ctx.random).slice(0, n) : s.pilots.map(() => null);
   s.fit = s.pilots.map(() => s.settings.mods === "off");
   s.grid = shuffle(s.pilots.map((_, i) => i), ctx.random);
@@ -100,11 +100,11 @@ function advance(s: State, ctx: Ctx, events: Ev[]): void {
   if (chosen(s)) open(s, ctx, events);
 }
 function open(s: State, ctx: Ctx, events: Ev[]): void {
-  const picks = s.race.ships.map((x) => x.pick);
+  const picks = s.race.ships.map((x) => x.pick), leader = raceOrder(trackOf(s.map), s.race)[0]; // not always the first to move
   reveal(trackOf(s.map), s.race);
   s.phase = "move";
   // Who uses a Gravity Well on whom, and whether a shield holds: the board shows it before anybody moves.
-  const wells = s.race.queue.filter((i) => picks[i]?.mod === "gravity-well").map((ship) => { const target = picks[ship]!.target ?? s.race.queue[0]; return { ship, target, held: !s.race.dragged.includes(target) }; });
+  const wells = s.race.queue.filter((i) => picks[i]?.mod === "gravity-well").map((ship) => { const target = picks[ship]!.target ?? leader; return { ship, target, held: !s.race.dragged.includes(target) }; });
   s.wells = wells;
   events.push({ name: "reveal", data: { picks, order: [...s.race.queue], dragged: [...s.race.dragged], wells } });
   advance(s, ctx, events);
@@ -141,7 +141,7 @@ function publicView(s: State, me = -1) {
       const x = s.race.ships[i];
       return {
         seat: p.seat, name: p.name, design: p.design, points: p.points, space: x.space, line: x.line, place: x.place, position: x.place > 0 ? x.place : order.indexOf(i) + 1 ? s.race.finished + order.indexOf(i) + 1 : 0, fueled: x.fueled, gauge: gauge(t, s.race, x),
-        cards: x.hand.length + x.draw.length, picked: !!x.pick, card: s.phase === "move" && x.pick ? x.pick.card : null, mods: s.settings.mods !== "off" && !!x.mod, ready: s.fit[i], mod: x.used ? x.mod : null, push: pushOf(s.race, i),
+        cards: x.hand.length + x.draw.length, picked: !!x.pick, card: s.phase === "move" && x.pick ? x.pick.card : null, mods: s.settings.mods !== "off" && !!x.mod, ready: s.fit[i], mod: x.used ? x.mod : null, push: pushOf(s.race, i), /** Moves before the others in the round to come (Early Ignition). */ first: !!s.race.first?.includes(i),
       };
     }),
     leaders: s.phase === "pick" ? leaders(t, r) : [],
