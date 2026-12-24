@@ -5109,3 +5109,4 @@ Records are history: an older record is not edited when a newer one changes it. 
   its layout nor any other game (`body:has(.ob-root)`).
 - **E-265 · 2026-12-24 · Klaus** — **Last Card, Liar's Dice and Mexican Train leave this repository** for [minor-games](https://github.com/klaushofrichter/minor-games) (its M-001): "they are not that great and may not be played very often". They live on there unchanged, with their tests, browser
   checks and tools. The order was minor-games first: Klaus confirmed that every table has it ("Every table has it"), so no table is without the games. Decisions about them stay in this log. The tests that used Liar's Dice as their example use Chess, Backgammon or Skat now.
+- **E-266 · 2026-12-24 · Klaus** — **Orbit Burn is on every table.** Klaus: "Make Orbit Burn public", after playing it on his table and with its two videos ready. The manifest's `test: true` goes, and the working title stays as the name. It is not featured.
