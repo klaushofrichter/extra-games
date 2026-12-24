@@ -84,7 +84,7 @@ def act(d, board, name, again=1):
         time.sleep(0.2)
         return True
     cards = d.locator(".obd-card[data-sling]:not(.off)")
-    if not d.locator(".obd-say").count() or not d.locator(".obd-say").inner_text(timeout=2000).startswith(("Choose", "You lead", "You co-lead")) or not cards.count():
+    if not d.locator(".obd-say").count() or not d.locator(".obd-say").inner_text(timeout=2000).startswith(("Choose", "You lead", "You co-lead", "You were blocked")) or not cards.count():
         return False
     if d.locator(".obd-blocked:not([hidden])").count():
         # Blocked last round, with the house rule on: one card for another. The cards stay whole.

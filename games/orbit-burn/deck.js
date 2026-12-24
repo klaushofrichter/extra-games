@@ -7,7 +7,7 @@ import { moveByHand } from "/games/orbit-burn/assets/drag.js";
 import { LINKS } from "/games/orbit-burn/assets/tracks/links.js";
 import { SLABS } from "/games/orbit-burn/assets/tracks/slabs.js";
 import { MAP_H, MAP_W, shape, trackImage } from "/games/orbit-burn/assets/maps.js";
-import { backHTML, fuelHTML, linksSVG, modArt, modHTML, MODS, moveHTML, trackName } from "/games/orbit-burn/assets/parts.js";
+import { backHTML, fuelHTML, linksSVG, modArt, modHTML, MODS, moveHTML, trackName, wasBlocked } from "/games/orbit-burn/assets/parts.js";
 import { loadShips, shipImage, SHIPS, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
 
 const KEY = "gametable.orbit-burn.ship"; // the ship this phone flew last
@@ -138,7 +138,7 @@ export function mount(root, ctx) {
     if (v.phase === "result" || v.phase === "over") return me.place === 1 ? (v.ships.filter((x) => x.place === 1).length > 1 ? "You share the win!" : "You win the race!") : me.place > 1 ? `You are number ${me.place}${me.line <= v.laps ? ": only you were left on the track" : ""}` : "You are out of the race";
     if (me.place > 0) return `You are over the line: number ${me.place}${v.phase === "move" ? ", with all who follow this round" : ""}`;
     if (me.place < 0) return "You are out of the race";
-    if (v.picking) return swap ? "Which card goes back?" : v.leaders.includes(v.me) ? `You ${v.leaders.length > 1 ? "co-lead" : "lead"}: choose a card (no 6)` : "Choose a card";
+    if (v.picking) return swap ? "Which card goes back?" : v.leaders.includes(v.me) ? `You ${v.leaders.length > 1 ? "co-lead" : "lead"}: choose a card (no 6)` : wasBlocked(v, v.me) ? "You were blocked: choose again" : "Choose a card";
     if (v.going) return (v.turn ?? []).some((c) => c.targets.length) ? "Drag your ship, or tap a space" : "Blocked";
     if (v.phase === "pick") return "Waiting for the others";
     return v.moving >= 0 ? `${v.ships[v.moving].name} decides` : "The ships move";

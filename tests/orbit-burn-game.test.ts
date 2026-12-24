@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadGame, replaysExactly, start } from "./harness.ts";
-import { startFacts } from "../games/orbit-burn/assets/parts.js";
+import { startFacts, wasBlocked } from "../games/orbit-burn/assets/parts.js";
 
 const game = await loadGame("orbit-burn");
 const orbit = (n: number, settings: Record<string, unknown> = {}, seed = 1) => { const r = start(game, n, settings, seed); return { ...r, go: () => r.clock.advance() }; };
@@ -139,6 +139,10 @@ describe("Orbit Burn at the table", () => {
     expect(startFacts(v).slice(0, 4)).toEqual([["Track", "Iron Ring"], ["Direction", "clockwise"], ["Laps", `2, with ${v.start.cards} cards`], ["Refuel", "by the end of lap 1"]]);
     go();
     expect((rt.view(1) as any).start).toEqual(v.start);
+  });
+  it("remembers for one round who was blocked, so that board and phone can say why somebody chooses again", () => {
+    const v = { round: 4, past: [{ round: 2, ship: 1, note: "blocked" }, { round: 3, ship: 0, note: "blocked" }, { round: 3, ship: 1, note: "" }] };
+    expect([0, 1].map((i) => wasBlocked(v, i))).toEqual([true, false]);
   });
   it("keeps the points of every race for the winner's announcement", () => {
     const rt = play(4, { laps: "2", races: "3" }, 5), v = rt.boardView() as any;

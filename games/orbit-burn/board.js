@@ -7,7 +7,7 @@ import { moveByHand } from "/games/orbit-burn/assets/drag.js";
 import { LINKS } from "/games/orbit-burn/assets/tracks/links.js";
 import { SLABS } from "/games/orbit-burn/assets/tracks/slabs.js";
 import { shape, trackImage } from "/games/orbit-burn/assets/maps.js";
-import { backHTML, fuelHTML, linksSVG, modHTML, MODS, moveHTML, playedText, startFacts } from "/games/orbit-burn/assets/parts.js";
+import { backHTML, fuelHTML, linksSVG, modHTML, MODS, moveHTML, playedText, startFacts, wasBlocked } from "/games/orbit-burn/assets/parts.js";
 import { cue, loadSounds } from "/games/orbit-burn/assets/sounds.js";
 import { loadShips, shipImage, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
 
@@ -96,7 +96,7 @@ export function mount(root, ctx) {
       const won = v.ships.flatMap((s, i) => (s.place === 1 ? [name(i)] : []));
       return `${won.length > 1 ? `${won.slice(0, -1).join(", ")} and ${won.at(-1)} win` : `${won[0] ?? "Nobody"} wins`} the race${alone < 0 ? "" : `. Only ${name(alone)} was left on the track`}`;
     }
-    if (v.phase === "pick") { const left = v.ships.filter((s) => s.place === 0 && !s.picked); return left.length === 1 ? `${left[0].name} is choosing a card` : "Choose a card on your phone"; }
+    if (v.phase === "pick") { const left = v.ships.filter((s) => s.place === 0 && !s.picked), stuck = left.filter((s) => wasBlocked(v, v.ships.indexOf(s))).map((s) => s.name); return left.length === 1 ? (stuck.length ? `${stuck[0]} was blocked and is choosing a card again` : `${left[0].name} is choosing a card`) : `Choose a card on your phone${stuck.length ? `. Blocked: ${stuck.join(", ")}` : ""}`; }
     return v.moving >= 0 ? (isAI(v.moving) ? `${name(v.moving)} chooses a space` : v.targets.length ? `${name(v.moving)}: drag your ship to a lit space` : `${name(v.moving)} decides on the phone`) : "The ships move";
   }
   function drawWindow(text) {

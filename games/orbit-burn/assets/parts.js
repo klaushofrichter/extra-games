@@ -38,6 +38,8 @@ export const startFacts = (v) => [
   ["Blocked", v.start.swap ? "swap a card" : "keep the card"],
   ["No cards", v.start.thrusters ? "1 space a round" : "out of the race"],
 ];
+/** Was this ship blocked in the round before? */
+export const wasBlocked = (v, ship) => v.past.some((p) => p.ship === ship && p.round === v.round - 1 && p.note === "blocked");
 /** The pictures in cards.webp, four in a row (scripts/orbit-burn-cards.py). */
 const CARDS = ["move-1", "move-2", "move-3", "move-4", "move-5", "move-6", "back", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "shield", "slipstream", "brake", "early-ignition", "computer-reset"];
 const art = (name) => { const k = Math.max(0, CARDS.indexOf(name)); return `background-position:${((k % 4) * 100) / 3}% ${(Math.floor(k / 4) * 100) / 3}%`; };
