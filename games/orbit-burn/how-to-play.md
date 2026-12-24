@@ -118,6 +118,10 @@ The race ends when only one ship is left on the track; it takes the last place. 
 
 ## Questions and answers
 
+### Which ship is the best?
+
+None. The ten ships only look different: all of them fly alike, with the same cards, the same tank and the same chances. Take the one you like.
+
 ### The race was over, but I was still on the track. Why?
 
 You were the only one left. Everybody else had finished or was out, so the last place was yours and there was nothing left to race for. The board and your phone say so.
