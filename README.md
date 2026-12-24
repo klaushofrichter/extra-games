@@ -60,8 +60,8 @@ Games here:
   real stars, planets and constellations over the table's place, computed without any network (E-212; star data from
   d3-celestial, `docs/lights-on-sky-licence.md`). One to seven rounds (E-214). AI players at three levels (Hard since E-229) and
   a simulation tool for the balance (`npm run sim:lights-on`; the levels compared: `npm run sim:lights-on-levels`, results in `docs/lights-on-ai.md`). Design: `docs/lights-on-design.md`.
-- **Orbit Burn** (2–8 players, a space race with secretly chosen movement cards, E-230; working title, **in development, hidden from lobbies** with the
-  manifest's `test: true`: a table shows it with `SHOW_TEST_GAMES=1`): the ships move in race order, one to a space, around a track whose middle holds the
+- **Orbit Burn** (2–8 players, a space race with secretly chosen movement cards, E-230; on every table
+  since E-266): the ships move in race order, one to a space, around a track whose middle holds the
   game's information. Three tracks, each in both directions, nine modifier cards, AI players at two levels, and a simulation tool that tuned them (`npm run sim:orbit-burn`).
 - **Mahjong** (1 or 4 players, E-163–E-166; on every table since E-190, featured in the lobby since E-196): one game, two modes by the number of players. Alone, Mahjong solitaire played on the board (four
   layouts, every deal can be cleared: deals are built backwards and a test replays thousands of them; Hint, unlimited
