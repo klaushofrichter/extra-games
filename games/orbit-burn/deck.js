@@ -137,7 +137,8 @@ export function mount(root, ctx) {
       const best = Math.max(...v.ships.map((x) => x.points)), won = v.ships.filter((x) => x.points === best);
       return `${me.points < best ? `${won.map((x) => x.name).join(" and ")} ${won.length > 1 ? "win" : "wins"}` : won.length > 1 ? "You share the win" : "You win"} after ${v.races} races. You have ${me.points} points`;
     }
-    if (v.phase === "result" || v.phase === "over") return me.place === 1 ? (v.ships.filter((x) => x.place === 1).length > 1 ? "You share the win!" : "You win the race!") : me.place > 1 ? `You are number ${me.place}${me.line <= v.laps ? ": only you were left on the track" : ""}` : "You are out of the race";
+    if (v.phase === "result") return "The race is over: look at the board"; // which still shows its last moves
+    if (v.phase === "over") return me.place === 1 ? (v.ships.filter((x) => x.place === 1).length > 1 ? "You share the win!" : "You win the race!") : me.place > 1 ? `You are number ${me.place}${me.line <= v.laps ? ": only you were left on the track" : ""}` : "You are out of the race";
     if (me.place > 0) return `You are over the line: number ${me.place}${v.phase === "move" ? ", with all who follow this round" : ""}`;
     if (me.place < 0) return "You are out of the race";
     if (v.picking) return swap ? "Which card goes back?" : v.leaders.includes(v.me) ? `You ${v.leaders.length > 1 ? "co-lead" : "lead"}: choose a card (no 6)` : wasBlocked(v, v.me) ? "You were blocked: choose again" : "Choose a card";
