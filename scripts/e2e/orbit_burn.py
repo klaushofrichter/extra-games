@@ -20,7 +20,8 @@ os.makedirs(OUT, exist_ok=True)
 PORT = int(os.environ.get("PORT", "8113"))
 T = None  # the table of the part that runs
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
-seen = {"sling": 0, "tap": 0, "phone": 0, "drag": 0, "board": 0, "bdrag": 0, "mod": 0, "swap": 0, "notice": 0}
+early = {}  # the card a phone chose while the ships still moved
+seen = {"early": 0, "sling": 0, "tap": 0, "phone": 0, "drag": 0, "board": 0, "bdrag": 0, "mod": 0, "swap": 0, "notice": 0}
 ME = "() => Number(document.querySelector('.obd').dataset.me)"
 
 
@@ -84,8 +85,30 @@ def act(d, board, name, again=1):
         time.sleep(0.2)
         return True
     cards = d.locator(".obd-card[data-sling]:not(.off)")
+    if seen["early"] < 3 and d.label not in early and re.search(r"decides$|^The ships move", d.locator(".obd-say").inner_text(timeout=2000)) and cards.count():
+        # The others move: a tap chooses the card for the next round, without a word and without a button to fly it.
+        cards.last.click()
+        time.sleep(0.35)
+        if d.locator(".obd-card.sel").count():
+            early[d.label] = d.locator(".obd-card.sel .move b").inner_text()
+            if "Wait" in d.locator(".deck-toast").inner_text():
+                T.problems.append("a card chosen early is told to wait")
+        return False
     if not d.locator(".obd-say").count() or not d.locator(".obd-say").inner_text(timeout=2000).startswith(("Choose", "You lead", "You co-lead", "You were blocked")) or not cards.count():
         return False
+    n = early.pop(d.label, None)
+    if n:
+        # The round begins: the card is still chosen, and Fly is there (but for a leader's 6).
+        time.sleep(0.2)
+        fly = d.locator("[data-fly]")
+        if fly.count() and fly.inner_text().startswith(f"Fly {n}"):
+            seen["early"] += 1
+        elif n != "6":
+            T.problems.append(f"the {n} chosen early is not ready to fly: {d.locator('.obd-act').inner_text()}")
+        if fly.count() and not d.locator(".obd-blocked:not([hidden])").count():
+            fly.click()
+            time.sleep(0.5)
+            return True
     if d.locator(".obd-blocked:not([hidden])").count():
         # Blocked last round, with the house rule on: one card for another. The cards stay whole.
         cut = d.evaluate("document.querySelector('.obd-hand').getBoundingClientRect().bottom - document.querySelector('.obd').getBoundingClientRect().bottom")

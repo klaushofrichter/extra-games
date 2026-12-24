@@ -44,12 +44,12 @@ export function mount(root, ctx) {
     if (view) render();
   }
   // ---------- a card dropped on Swap: these listeners hear of the finger before the sling's do ----------
-  let over = null, dropped = false;
+  let over = null, dropped = false, early = false; // early: a tap that chose the card for the next round
   const hear = new AbortController();
   /** The strip with a Swap button under the finger, while a card is dragged. */
   const swapAt = (e) => !$(".sling-drag") || !view?.picking ? null : [...box.querySelectorAll(".obd-mod:not([hidden]) [data-swap]")].map((b) => b.closest(".obd-mod")).find((el) => { const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }) ?? null;
   const hover = (el) => { if (over === el) return; over?.classList.remove("drop"); over = el; over?.classList.add("drop"); };
-  box.addEventListener("pointerdown", () => { dropped = false; }, { capture: true, signal: hear.signal });
+  box.addEventListener("pointerdown", () => { dropped = early = false; }, { capture: true, signal: hear.signal });
   box.addEventListener("pointermove", (e) => hover(swapAt(e)), { capture: true, signal: hear.signal });
   box.addEventListener("pointercancel", () => hover(null), { capture: true, signal: hear.signal });
   box.addEventListener("pointerup", async (e) => {
@@ -62,7 +62,7 @@ export function mount(root, ctx) {
     setTimeout(settle, 60);
   }, { capture: true, signal: hear.signal });
   // A card that may not be flown may still be swapped: then it goes back without the reason.
-  const quiet = Object.create(ctx, { toast: { value: (text) => (dropped ? undefined : ctx.toast(text)) } });
+  const quiet = Object.create(ctx, { toast: { value: (text) => (dropped || early ? undefined : ctx.toast(text)) } });
   const sling = slingDeck(box, quiet, {
     canSling: (id) => (!view?.picking ? "Wait for the next round" : swap ? "Tap the card to swap" : !view.playable.includes(cardAt(id)) ? "The leader may not fly a 6" : true),
     onSling: async (id) => {
@@ -242,6 +242,16 @@ export function mount(root, ctx) {
     }
     put($(".obd-act"), v.picking && sel !== null && cardAt(sel) && !swap ? `<button type="button" class="fly" data-fly>Fly ${cardAt(sel)}${me.push ? ` + ${me.push}` : ""}${arm ? ` with ${m.name}` : ""}</button>` : v.canTakeBack ? `<button type="button" data-back>Take the ${v.pick.card} back</button>` : "");
   }
+  /** While the ships move, a tap already chooses the card for the next round; it can be flown when that begins. */
+  const ahead = (v) => v.phase === "move" && !v.going && !v.ships[v.me]?.place;
+  /** Where the chosen card is in the new hand: my own move takes a card out and draws one. */
+  function carry(old, v) {
+    const card = old.hand?.[sel], out = v.pick && !v.picking ? v.hand.indexOf(v.pick.card) : -1;
+    if (sel === null || !card || old.raceNo !== v.raceNo || old.swapped?.n !== v.swapped?.n || !(ahead(v) || v.going || v.picking)) return null;
+    const at = v.hand[sel] === card && sel !== out ? sel : v.hand.findIndex((c, i) => c === card && i !== out);
+    if (at >= 0 && v.picking && !v.playable.includes(card)) return ctx.toast("You lead now: no 6"), null;
+    return at < 0 ? null : at;
+  }
   /** My ship lights up on the board: a live gesture, no move. */
   function findMe() {
     if (view.ships[view.me]?.place) return ctx.toast("Your ship is not on the track any more");
@@ -269,6 +279,12 @@ export function mount(root, ctx) {
     else if (at("[data-fly]")) await fly(sel);
     else if (at("[data-back]")) await ctx.send("back");
     else if (at(".obd-map") && document.elementsFromPoint(e.clientX, e.clientY).some((x) => mine()?.contains(x))) findMe();
+    else if (card && ahead(view)) {
+      early = true; // no "Wait for the next round" then
+      const i = Number(card.dataset.sling);
+      sel = sel === i ? null : i;
+      render();
+    }
     else if (card && view.picking) {
       const i = Number(card.dataset.sling);
       if (swap) { swap = false; await ctx.send("swap", { card: cardAt(i) }); return; }
@@ -307,7 +323,8 @@ export function mount(root, ctx) {
     update(v, events, i) {
       const well = events?.find((e) => e.name === "reveal")?.data?.wells?.find((w) => w.target === v.me);
       if (well) ctx.toast?.(well.held ? `Your shield holds ${v.ships[well.ship].name}'s Gravity Well` : `${v.ships[well.ship].name}'s Gravity Well: you fly one space less`);
-      if (view && (view.round !== v.round || !v.picking)) { sel = null; swap = false; if (!v.picking) arm = false; }
+      if (view && (view.round !== v.round || !v.picking)) { swap = false; if (!v.picking) arm = false; }
+      if (view) sel = view.picking && !v.picking ? null : carry(view, v);
       view = v; info = i;
       box.dataset.me = String(v.me);
       firstShip();
