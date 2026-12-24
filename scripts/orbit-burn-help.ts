@@ -39,9 +39,10 @@ const SCENES: Record<string, Scene[]> = {
     { name: "Extra Tank", card: "5", lanes: 2, me: [0, 0], end: [5, 0], station: [2, 3, 4], note: "Fly past the station: you need not refuel." },
   ],
 };
-/** The rules' three pictures, and each scene alone for the phone's window about a modifier (E-263). */
+const idOf = (s: Scene) => ({ "Deflector Shield": "shield", "Emergency Brake": "brake" })[s.name] ?? s.name.toLowerCase().replace(" ", "-");
+/** The rules' three pictures, and each scene alone for the phone's window about a modifier (E-263): those in one file. */
 export const HELP: Record<string, string> = {
   ...Object.fromEntries(Object.entries(SCENES).map(([file, scenes]) => [file, page(scenes)])),
-  ...Object.fromEntries(Object.values(SCENES).flat().map((s) => [`about/${{ "Deflector Shield": "shield", "Emergency Brake": "brake" }[s.name] ?? s.name.toLowerCase().replace(" ", "-")}.svg`, page([s])])),
+  "about.js": `// Made by scripts/orbit-burn-help.ts: the drawing of each modifier, for the phone.\nexport const ABOUT = ${JSON.stringify(Object.fromEntries(Object.values(SCENES).flat().map((s) => [idOf(s), page([s]).trim()])), null, 1)};\n`,
 };
 if (process.argv[1]?.endsWith("orbit-burn-help.ts")) for (const [file, svg] of Object.entries(HELP)) writeFileSync(join(import.meta.dirname, "..", "games", "orbit-burn", "assets", file), svg);

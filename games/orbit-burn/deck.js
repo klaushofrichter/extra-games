@@ -3,6 +3,7 @@
 // of the lit ones, or tap one; those that take a modifier have a dashed edge.
 import { esc, playerColor, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
+import { ABOUT } from "/games/orbit-burn/assets/about.js";
 import { moveByHand } from "/games/orbit-burn/assets/drag.js";
 import { LINKS } from "/games/orbit-burn/assets/tracks/links.js";
 import { SLABS } from "/games/orbit-burn/assets/tracks/slabs.js";
@@ -96,7 +97,7 @@ export function mount(root, ctx) {
   function about(mod) {
     const m = MODS[mod], el = $(".obd-about");
     if (!m) return;
-    el.innerHTML = `<div class="top"><div class="pic">${modArt(mod)}</div><div><h2>${m.name}</h2><b>${m.use}</b></div></div>${mod === "computer-reset" ? "" : `<img alt="" src="${ctx.assetUrl(`about/${mod}.svg`)}">`}<p>${m.more}</p><button type="button" class="fly">Close</button>`;
+    el.innerHTML = `<div class="top"><div class="pic">${modArt(mod)}</div><div><h2>${m.name}</h2><b>${m.use}</b></div></div>${ABOUT[mod] ? `<img alt="" src="data:image/svg+xml,${encodeURIComponent(ABOUT[mod])}">` : ""}<p>${m.more}</p><button type="button" class="fly">Close</button>`;
     el.hidden = false;
     el.scrollTop = 0;
   }
