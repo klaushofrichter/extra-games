@@ -280,7 +280,7 @@ export function mount(root, ctx) {
       view = { ...view, moving: -1, targets: [], past: [...view.past, { round: view.round, ship: d.ship, card: d.card, mod: d.mod ?? undefined, on: d.on, held: d.held, push: d.push, note: d.note }], ships: view.ships.map((x, i) => (i === d.ship ? { ...x, card: null, mod: d.mod ?? x.mod, first: x.first || d.mod === "early-ignition", fueled: d.fueled, gauge: d.gauge, space: d.path.at(-1) ?? x.space } : x)) };
       seatPlates(box, { ...info, seatPositions: plates() }, plateText, { active: s.seat });
       drawTargets();
-      drawWindow(d.note === "blocked" ? `${s.name} is blocked` : d.note === "refueled" ? `${s.name} refuels` : d.finish ? `${s.name} is over the line!` : `${s.name} flies ${d.card || 1}${d.push ? ` and ${d.push} more` : ""}${d.mod ? ` with ${MODS[d.mod].name}` : ""}`);
+      drawWindow(d.note === "blocked" ? `${s.name} is blocked` : d.note === "refueled" ? `${s.name} refuels` : d.finish ? `${s.name} is over the line!` : d.mod === "brake" && !d.path.length ? `${s.name} brakes and stands still` : `${s.name} flies ${d.card || 1}${d.push ? ` and ${d.push} more` : ""}${d.mod ? ` with ${MODS[d.mod].name}` : ""}`);
       const legs = shipEl(d.ship).put && d.path.length ? 1 : d.path.length;
       if (d.note === "blocked") cue(info, "blocked");
       // Every ship's engine has its own pitch.

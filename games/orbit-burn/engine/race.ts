@@ -9,8 +9,8 @@ export type Mod = (typeof MODS)[number];
  * `jumpCost`: spaces a jump takes off the card; `shieldMax`: how far a blocked ship pushes on.
  */
 export const TUNE = { slipstream: 2, slipRange: 2, pull: 1, tow: 1, sidestep: 1, jumpCost: 1, shieldMax: 2 };
-/** The start push by number of ships, for the last ship on the grid, the last but one and so on (E-259). */
-export const PUSH: Record<number, number[]> = { 4: [2, 1], 5: [1, 1], 6: [2, 1, 1], 7: [2, 1, 1, 1], 8: [2, 2, 1, 1, 1] };
+/** The start push by number of ships, for the last ship on the grid, the last but one and so on (E-259, E-274). */
+export const PUSH: Record<number, number[]> = { 4: [2, 1], 5: [1, 1], 6: [2, 1, 1], 7: [2, 1, 1], 8: [3, 2, 2, 1] };
 /** The start push on a track: on a larger one than the ships need, a smaller push does for four and for six ships (E-260). */
 export const startPush = (t: Track, ships: number): number[] => (t.ships >= ships + 2 ? ({ 4: [1], 6: [1, 1] } as typeof PUSH)[ships] : undefined) ?? PUSH[ships] ?? [];
 export interface Rules {
@@ -204,7 +204,7 @@ export const pushOf = (r: Race, ship: number) => (r.round === 1 ? (r.push?.[ship
 export function power(r: Race, ship: number, p: Pick): number {
   const more = p.mod === "slipstream" ? TUNE.slipstream : p.mod === "sidestep" ? TUNE.sidestep : p.mod === "gravity-well" ? TUNE.tow : p.mod === "brake" ? -1 : 0;
   const n = Math.max(1, p.card) + more + pushOf(r, ship);
-  return r.dragged.includes(ship) ? Math.max(1, n - TUNE.pull) : n;
+  return r.dragged.includes(ship) && n > 0 ? Math.max(1, n - TUNE.pull) : n; // 0: a 1 with the brake on, the ship stands still (E-275)
 }
 /** How far it goes to an option: a jump takes a space off. */
 export const reach = (r: Race, ship: number, p: Pick, o: Option) => power(r, ship, p) - (o.jumped ? TUNE.jumpCost : 0);
@@ -229,8 +229,10 @@ export function options(t: Track, r: Race, ship: number, p: Pick): Option[] {
 /** Sidestep, Emergency Brake and a blocked ship's Deflector Shield may wait until it is the ship's turn: the picks to choose between then. */
 export const turnPicks = (t: Track, r: Race, ship: number): Pick[] => {
   const s = r.ships[ship], p = s.pick!;
-  const may = s.mod === "sidestep" || s.mod === "brake" || (s.mod === "shield" && !options(t, r, ship, p).length);
-  return !p.mod && p.card > (s.mod === "sidestep" ? 0 : 1) && may && !s.used ? [p, { ...p, mod: s.mod! }] : [p];
+  const blocked = () => !options(t, r, ship, p).length;
+  // A blocked ship stands still anyway, and keeps its 1 and its brake.
+  const may = s.mod === "sidestep" || (s.mod === "brake" && (p.card > 1 || !blocked())) || (s.mod === "shield" && blocked());
+  return !p.mod && p.card > (s.mod === "shield" ? 1 : 0) && may && !s.used ? [p, { ...p, mod: s.mod! }] : [p];
 };
 /** All have picked: reveal, and set who moves when. */
 export function reveal(t: Track, r: Race): void {
