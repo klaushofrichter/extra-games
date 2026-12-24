@@ -362,7 +362,7 @@ export function mount(root, ctx) {
     },
     // For looking at the track, not for playing: in Advanced, Developer settings (games-service D-459).
     settings: ({ info: now, setPrefs }) => [{ type: "toggle", developer: true, label: "Lines between the spaces", value: !!now?.prefs?.lines, hint: "Shows where each space leads, on the board and the phones. Every line is one space, straight on or to another lane.", onChange: (on) => setPrefs({ lines: on }) }],
-    gesture: (seat, data) => (data?.find ? found(seat) : sling.gesture(seat, data)),
+    gesture: (seat, data) => (data?.id === "find" ? found(seat) : sling.gesture(seat, data)),
     whenIdle: () => (running || queue.length ? new Promise((r) => waiters.push(r)) : Promise.resolve()),
     destroy() { gone = true; tapped?.(); clearInterval(ticking); clearTimeout(winTimer); letGo(); sling.destroy(); waiters.splice(0).forEach((f) => f()); },
   };

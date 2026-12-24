@@ -244,7 +244,7 @@ export function mount(root, ctx) {
   /** My ship lights up on the board: a live gesture, no move. */
   function findMe() {
     if (view.ships[view.me]?.place) return ctx.toast("Your ship is not on the track any more");
-    ctx.gesture?.({ find: 1 });
+    ctx.gesture?.({ id: "find" }); // the table lets only the fields of a card pushed off through
     ctx.toast("Your ship lights up on the board");
   }
   box.addEventListener("click", async (e) => {
