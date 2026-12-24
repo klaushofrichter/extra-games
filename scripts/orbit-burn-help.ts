@@ -1,5 +1,5 @@
-// The drawings that explain Orbit Burn's modifiers in the rules for players (E-251): games/orbit-burn/assets/help-*.svg, two or
-// three modifiers in each. A piece of track flown to the right: your ship is gold, the others are blue, an outline shows where
+// The drawings that explain Orbit Burn's modifiers in the rules for players (E-251): games/orbit-burn/assets/help-*.svg, one for
+// each way to use them. A piece of track flown to the right: your ship is gold, the others are blue, an outline shows where
 // a ship ends. tests/orbit-burn.test.ts checks that they are current.  node scripts/orbit-burn-help.ts
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,18 +24,18 @@ ${(s.moved ?? []).map(([a, b]) => way([a, b], y, BLUE) + ship(b, y, BLUE, true))
 const page = (scenes: Scene[]) => { let y = 0; const parts = scenes.map((s) => { const out = scene(s, y); y += 44 + (s.lanes ?? 2) * ROW + 42; return out; }); return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${y}" width="${W}" height="${y}"><style>text{font-family:system-ui,sans-serif;fill:#e2e8ea}.h{font-size:24px;font-weight:700;fill:#6fd0da}.n{font-size:18px;fill:#c4ccd0}.c{font-size:30px;font-weight:900;text-anchor:middle}</style><rect width="${W}" height="${y}" rx="10" fill="#0a0e11"/>${parts.join("\n")}</svg>\n`; };
 
 export const HELP: Record<string, string> = {
-  "help-further.svg": page([
+  "help-card.svg": page([
     { name: "Afterburner", card: "3", me: [0, 1], end: [4, 1], note: "Your card says 3, you fly 4." },
     { name: "Slipstream", card: "2", me: [0, 1], end: [4, 1], moved: [[[2, 1], [6, 1]]], note: "A ship close ahead when you choose: 2 + 2 = 4." },
     { name: "Gravity Well", card: "3", me: [0, 1], end: [4, 1], moved: [[[3, 0], [7, 0]]], note: "The leader played a 5 and flies 4. You fly 3 + 1 = 4." },
-  ]),
-  "help-past.svg": page([
     { name: "Hyper Jump", card: "4", me: [0, 1], way: [[0, 1], [1, 1], [3, 1], [4, 1]], hop: 2, ships: [[2, 0], [2, 1]], note: "Over one ship. Its space counts: 1, 2 (the ship), 3, 4." },
+  ]),
+  "help-turn.svg": page([
     { name: "Sidestep", card: "3", me: [0, 1], way: [[0, 1], [0, 0], [4, 0]], ships: [[1, 1], [2, 1]], note: "To the lane beside you first, then 3 + 1 = 4." },
+    { name: "Emergency Brake", card: "4", me: [0, 1], end: [3, 1], ships: [[4, 1], [4, 0]], note: "The 4 is taken: fly one space less, 3." },
     { name: "Deflector Shield", card: "5", me: [0, 1], end: [3, 1], ships: [[4, 0], [4, 1]], note: "Blocked with a 5? Fly as far as there is room: 3." },
   ]),
-  "help-refuel.svg": page([
-    { name: "Emergency Brake", card: "4", me: [0, 1], end: [3, 1], ships: [[4, 1], [4, 0]], note: "The 4 is taken: fly one space less, 3." },
+  "help-tank.svg": page([
     { name: "Extra Tank", card: "5", lanes: 2, me: [0, 0], end: [5, 0], station: [2, 3, 4], note: "Fly past the station: you need not refuel." },
   ]),
 };
