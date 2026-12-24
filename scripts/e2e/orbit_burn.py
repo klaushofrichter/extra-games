@@ -205,9 +205,9 @@ def part(browser, ships, port, settings):
         for k, d in enumerate(decks):
             d.wait_for_selector(".obd-fit:not([hidden]) [data-fit], .obd-fit:not([hidden]) [data-like]", timeout=25000)
             if d.locator("[data-like]").count():
-                assert d.locator("[data-like]").count() == 11
+                assert d.locator("[data-like]").count() == 9
                 assert d.locator("[data-fit=take]").is_disabled(), "nothing to confirm before a card is chosen"
-                d.locator("[data-like]").nth(10 - k).click()  # near the end of the list: it scrolls there, and stays
+                d.locator("[data-like]").nth(8 - k).click()  # near the end of the list: it scrolls there, and stays
                 assert d.locator(".obd-list").evaluate("e => e.scrollTop") > 60, "the list keeps its place when a card is tapped"
                 assert d.locator("[data-like][aria-pressed=true]").count() == 1 and d.locator("[data-fit=take]").is_enabled()
             T.check(d, f"{name} {d.label} modifier")
@@ -235,7 +235,7 @@ def part(browser, ships, port, settings):
                 time.sleep(0.5)
                 shot(board, f"{name}-lines")
                 shot(decks[0], f"{name}-lines-phone")
-        # The start push: from four ships on, the last two on the grid are told so on the phone, and the cards stay whole.
+        # The start push: from four ships on, those at the back of the grid are told so on the phone, and the cards stay whole.
         for d in decks:
             if d.locator(".obd-played .push").count():
                 assert ships >= 4, "no start push with three ships"

@@ -1,6 +1,6 @@
 // The AI players: which card (and modifier) to pick, and where to go with it. They see only what a player sees
 // (`viewOf`): where the ships are and their own cards.
-import { choices, lastChanceGone, leaders, mayUse, occupied, options, progress, reachable, TUNE, turnOrder, turnPicks, type Mod, type Option, type Pick, type Race, type Random, type Ship } from "../engine/race.ts";
+import { choices, lastChanceGone, leaders, mayUse, occupied, options, progress, reachable, turnOrder, turnPicks, type Mod, type Option, type Pick, type Race, type Random, type Ship } from "../engine/race.ts";
 import type { Track } from "../engine/track.ts";
 
 export interface Style {
@@ -75,7 +75,7 @@ export function choosePick(t: Track, r: Race, me: number, style: Style, random: 
   const lead = leaders(t, r), fueled = s.fueled || spareTank(s), now = toGo(t, r.rules.laps, s.space, s.line, fueled), whole = t.lap * r.rules.laps;
   const points = [...s.hand, ...s.draw].reduce((a, c) => a + c, 0), tight = points - now < 6 ? 0.35 : 0, frac = now / whole;
   const mods: (Mod | undefined)[] = [undefined];
-  if (s.mod && ["afterburner", "hyper-jump", "slipstream", "gravity-well"].includes(s.mod) && mayUse(t, r, me, s.mod)) mods.push(s.mod);
+  if (s.mod && ["hyper-jump", "slipstream", "gravity-well"].includes(s.mod) && mayUse(t, r, me, s.mod)) mods.push(s.mod);
   const plans = cards.flatMap((card) => mods.map((mod) => ({ pick: { card, mod } as Pick, sum: 0 })));
   const tries = Math.max(1, style.tries);
   for (let k = 0; k < tries; k++) {
@@ -130,12 +130,11 @@ export function swapFirst(_t: Track, r: Race, me: number): number | null {
   return s.maySwap && low < s.draw.reduce((a, c) => a + c, low) / (s.draw.length + 1) - 0.5 ? low : null;
 }
 /** Modifiers used before picking: other cards for a bad hand. */
-export function useFirst(t: Track, r: Race, me: number): { mod: Mod; give: number[] } | null {
-  const s = r.ships[me], low = [...s.hand].sort((a, b) => a - b);
-  if (s.mod === "reboot" && mayUse(t, r, me, "reboot") && (TUNE.reboot === 1 ? low[0] === 1 : low[1] <= 2)) return { mod: "reboot", give: low.slice(0, TUNE.reboot) };
+export function useFirst(t: Track, r: Race, me: number): Mod | null {
+  const s = r.ships[me];
   if (s.mod === "computer-reset" && mayUse(t, r, me, s.mod)) {
     const mean = (a: number[]) => a.reduce((x, c) => x + c, 0) / a.length;
-    if (mean(s.hand) < mean(s.draw) - wait(s.mod, toGo(t, r.rules.laps, s.space, s.line, s.fueled) / (t.lap * r.rules.laps))) return { mod: s.mod, give: [] };
+    if (mean(s.hand) < mean(s.draw) - wait(s.mod, toGo(t, r.rules.laps, s.space, s.line, s.fueled) / (t.lap * r.rules.laps))) return s.mod;
   }
   return null;
 }

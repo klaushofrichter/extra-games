@@ -53,7 +53,7 @@ describe("Orbit Burn at the table", () => {
     expect(send(0, "pick", { card: other })).toMatchObject({ ok: false, reason: "You don't have that card" });
     expect(send(0, "go", { to: 3 }).ok).toBe(false);
     expect(send(0, "swap", { card: v.hand[0] }).ok).toBe(false);
-    expect(send(0, "pick", { card: v.playable[0], mod: "afterburner" }).ok).toBe(false);
+    expect(send(0, "pick", { card: v.playable[0], mod: "slipstream" }).ok).toBe(false);
     expect(send(0, "pick", { card: v.playable[0] }).ok).toBe(true);
     expect(send(0, "pick", { card: v.playable[0] })).toMatchObject({ ok: false });
     expect(send(0, "back").ok).toBe(true);
@@ -181,10 +181,10 @@ describe("Orbit Burn at the table", () => {
       const { rt, go } = orbit(2, {}, seed), st = () => rt.state as any;
       go();
       for (const seat of [0, 1]) rt.submit(seat, { name: "fit", payload: { back: false } } as any, "human");
-      const me = st().race.ships.findIndex((x: any) => x.mod === "afterburner");
+      const me = st().race.ships.findIndex((x: any) => x.mod === "early-ignition");
       if (me < 0) continue;
       const pick = (i: number, mod?: string) => rt.submit(i, { name: "pick", payload: { card: (rt.view(i) as any).playable[0], ...(mod ? { mod } : {}) } } as any, "human");
-      expect(pick(me, "afterburner")).toMatchObject({ ok: true });
+      expect(pick(me, "early-ignition")).toMatchObject({ ok: true });
       pick(1 - me);
       while (st().phase === "move" && st().race.queue[0] !== me) rt.submit(1 - me, { name: "go", payload: { to: (rt.boardView() as any).targets[0] } } as any, "human");
       if (st().phase !== "move") continue;

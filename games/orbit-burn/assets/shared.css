@@ -14,7 +14,7 @@
 .ob-target { --t: color-mix(in srgb, var(--c, #ffc45c) 58%, #79848a); cursor: pointer; } .ob-target path { fill: color-mix(in srgb, var(--t) 32%, transparent); stroke: var(--t); stroke-width: 2.5; stroke-linejoin: round; filter: drop-shadow(0 0 4px #000); }
 .ob-target.on path { fill: color-mix(in srgb, var(--t) 68%, transparent); } .ob-target.still { cursor: default; }
 .ob-target.mod path { fill: color-mix(in srgb, var(--t) 12%, transparent); stroke-dasharray: 13 8; } .ob-target.mod.on path { fill: color-mix(in srgb, var(--t) 55%, transparent); }
-.ob-card { position: relative; box-sizing: border-box; width: 100%; height: 100%; border-radius: 7%; border: 2px solid #4a5358; background: #14191c url("cards.webp") 0 0 / 400% 500% no-repeat; overflow: hidden; color: #f4ead2; font-family: system-ui, sans-serif; container-type: size; }
+.ob-card { position: relative; box-sizing: border-box; width: 100%; height: 100%; border-radius: 7%; border: 2px solid #4a5358; background: #14191c url("cards.webp") 0 0 / 400% 400% no-repeat; overflow: hidden; color: #f4ead2; font-family: system-ui, sans-serif; container-type: size; }
 .ob-card.move::before, .ob-card.mod::before { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgba(6, 9, 11, .82) 70%); }
 .ob-card.move { border-color: #a8803c; } .ob-card.mod { border-color: #4f9ba4; }
 .ob-card.move b { position: absolute; inset: auto 0 1%; text-align: center; font: 900 50cqh/1 system-ui, sans-serif; text-shadow: 0 0 4cqh #06090b, 0 2cqh 5cqh #06090b, 0 0 1.5cqh #06090b; }
