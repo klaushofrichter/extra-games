@@ -217,11 +217,7 @@ def fling_action(board, d):
         board.wait_for_selector(".lo-tools:not([hidden])", timeout=8000)
         time.sleep(0.4)
         spot = ".kit-plate.lo-target" if kind in ("blow", "fix") else ".lo-marks i.now"
-        if not board.locator(spot).count():  # nowhere to play it: both say why (E-270); into the bin, and back to the hand
-            assert board.inner_text(".lo-tools p").endswith(". Throw it away?") and d.inner_text(".lod-hint").endswith(". Throw it away?"), (board.inner_text(".lo-tools p"), d.inner_text(".lod-hint"))
-            assert board.locator(".lo-tools [data-do=ok]:not([disabled])").inner_text().strip() == "Throw away" == d.locator("[data-do=htoss]").inner_text().strip()
-            keep(board, f"board-{kind}-no-use")
-            keep(d, f"phone-{kind}-no-use")
+        if not board.locator(spot).count():  # nowhere to play it: into the bin, and back to the hand
             drag(board, centre(board, ".lo-loose"), centre(board, ".lo-pile"))
             wait(lambda: "Throw it away?" in board.inner_text(".lo-tools"), 5, "the bin asks first")
             board.locator(".lo-tools [data-do=back]").click()
@@ -253,6 +249,29 @@ def fling_action(board, d):
         wait(lambda: board.inner_text(".lo-past") != moves, 8, f"the {kind} card played")
         return kind
     return None
+
+
+def nothing_to_do(board, d):
+    """At the first turn a new fuse and a cable cutter have nothing to do: both screens say why, and offer to throw it away (E-270)."""
+    say = board.evaluate("""async () => (await import('/games/lights-on/assets/shared.js')).noUse('look', { cells: [], seats: [] }, 66)""")
+    assert say == "Everybody knows the faulty district: the Museum.", say
+    kinds = d.locator(".lod-card .lo-card").evaluate_all("(l) => l.map((e) => e.dataset.kind)")
+    kind = next((k for k in ("fix", "cut") if k in kinds), None)
+    if not kind:
+        return False
+    why = {"fix": "No fuse is blown now.", "cut": "There is no line to cut yet."}[kind]
+    sling(d, d.locator(".lod-card").nth(kinds.index(kind)), ".lod", beyond=0.6)
+    board.wait_for_selector(".lo-tools:not([hidden])", timeout=8000)
+    time.sleep(0.5)
+    for text in (board.inner_text(".lo-tools p"), d.inner_text(".lod-hint")):
+        assert text == f"{why} Throw it away?", text
+    assert board.locator(".lo-tools [data-do=ok]:not([disabled])").inner_text().strip() == "Throw away" == d.locator("[data-do=htoss]").inner_text().strip()
+    keep(board, "board-no-use")
+    keep(d, "phone-no-use")
+    d.locator("[data-do=back]").click()
+    wait(lambda: d.locator(".lod.onboard").count() == 0, 5, "the card back in the hand")
+    time.sleep(1.0)
+    return True
 
 
 def clear_seats():
@@ -330,6 +349,7 @@ def with_phones(browser, board):
     assert board.evaluate(OVERLAPS) == [], board.evaluate(OVERLAPS)
     # The lid covers the secret.
     k = decks[0]
+    print("a card with nothing to do:", nothing_to_do(board, k))
     keep(k, "phone-start")
     keep(decks[1], "phone-small-start")
     k.locator(".lod-lid").click()
