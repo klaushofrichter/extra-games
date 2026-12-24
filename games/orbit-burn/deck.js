@@ -7,7 +7,7 @@ import { moveByHand } from "/games/orbit-burn/assets/drag.js";
 import { LINKS } from "/games/orbit-burn/assets/tracks/links.js";
 import { SLABS } from "/games/orbit-burn/assets/tracks/slabs.js";
 import { MAP_H, MAP_W, shape, trackImage } from "/games/orbit-burn/assets/maps.js";
-import { backHTML, fuelHTML, linksSVG, modArt, modHTML, MODS, moveHTML } from "/games/orbit-burn/assets/parts.js";
+import { backHTML, fuelHTML, linksSVG, modArt, modHTML, MODS, moveHTML, trackName } from "/games/orbit-burn/assets/parts.js";
 import { loadShips, shipImage, SHIPS, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
 
 const KEY = "gametable.orbit-burn.ship"; // the ship this phone flew last
@@ -114,9 +114,10 @@ export function mount(root, ctx) {
     el.hidden = !v.fitting;
     if (!v.fitting) { liked = order = null; return; }
     order ??= Object.keys(MODS).map((k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    const me = v.ships[v.me], start = `<p class="start">${trackName(v.map)}, ${v.laps} laps. You start as number ${me.position} of ${v.ships.length}${me.push ? ` and fly <b>${me.push} further</b> in the first round` : ""}.</p>`;
     put(el, pick
-      ? `<h2>Pick your modifier</h2><div class="obd-list">${order.map((k) => `<button type="button" data-like="${k}" aria-pressed="false">${modArt(k)}<span><b>${MODS[k].name}</b>${esc(MODS[k].text)}</span></button>`).join("")}</div><button type="button" class="fly" data-fit="take" disabled></button>`
-      : `<h2>Your modifier</h2><div class="obd-one">${modHTML(v.mod)}</div><p><b>${MODS[v.mod].name}</b> ${esc(MODS[v.mod].text)}</p><button type="button" class="fly" data-fit="keep">Keep it</button><button type="button" data-fit="back">Give it back for another one</button>`);
+      ? `<h2>Pick your modifier</h2>${start}<div class="obd-list">${order.map((k) => `<button type="button" data-like="${k}" aria-pressed="false">${modArt(k)}<span><b>${MODS[k].name}</b>${esc(MODS[k].text)}</span></button>`).join("")}</div><button type="button" class="fly" data-fit="take" disabled></button>`
+      : `<h2>Your modifier</h2>${start}<div class="obd-one">${modHTML(v.mod)}</div><p><b>${MODS[v.mod].name}</b> ${esc(MODS[v.mod].text)}</p><button type="button" class="fly" data-fit="keep">Keep it</button><button type="button" data-fit="back">Give it back for another one</button>`);
     if (!pick) return;
     // Only marks what is chosen: the list drawn anew would jump back to its top.
     for (const b of el.querySelectorAll("[data-like]")) b.setAttribute("aria-pressed", String(b.dataset.like === liked));
@@ -137,7 +138,7 @@ export function mount(root, ctx) {
     if (v.phase === "result" || v.phase === "over") return me.place === 1 ? (v.ships.filter((x) => x.place === 1).length > 1 ? "You share the win!" : "You win the race!") : me.place > 1 ? `You are number ${me.place}${me.line <= v.laps ? ": only you were left on the track" : ""}` : "You are out of the race";
     if (me.place > 0) return `You are over the line: number ${me.place}${v.phase === "move" ? ", with all who follow this round" : ""}`;
     if (me.place < 0) return "You are out of the race";
-    if (v.picking) return swap === "blocked" ? "Which card goes back?" : swap ? "Which card do you throw away?" : v.leaders.includes(v.me) ? `You ${v.leaders.length > 1 ? "co-lead" : "lead"}: choose a card (no 6)` : "Choose a card";
+    if (v.picking) return swap ? "Which card goes back?" : v.leaders.includes(v.me) ? `You ${v.leaders.length > 1 ? "co-lead" : "lead"}: choose a card (no 6)` : "Choose a card";
     if (v.going) return (v.turn ?? []).some((c) => c.targets.length) ? "Drag your ship, or tap a space" : "Blocked";
     if (v.phase === "pick") return "Waiting for the others";
     return v.moving >= 0 ? `${v.ships[v.moving].name} decides` : "The ships move";

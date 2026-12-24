@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadGame, replaysExactly, start } from "./harness.ts";
+import { startFacts } from "../games/orbit-burn/assets/parts.js";
 
 const game = await loadGame("orbit-burn");
 const orbit = (n: number, settings: Record<string, unknown> = {}, seed = 1) => { const r = start(game, n, settings, seed); return { ...r, go: () => r.clock.advance() }; };
@@ -130,6 +131,14 @@ describe("Orbit Burn at the table", () => {
     expect(mine.past.at(-1)).toEqual({ round: 1, ship: 0, card: 0, mod: "computer-reset", note: "swapped" });
     expect(JSON.stringify([rt.boardView(), (rt.view(1) as any).swapped])).not.toContain("gave");
     expect(send(0, "swap", { mod: "computer-reset" })).toBe(false);
+  });
+  it("tells everybody the starting conditions, all race", () => {
+    const { rt, go } = orbit(4, { map: "iron-ring", laps: "2", modifiers: "off", thrusters: false }), v = rt.boardView() as any;
+    expect(v.start).toMatchObject({ mods: "off", thrusters: false, swap: false, cards: v.ships[0].cards });
+    expect(v.start.push).toEqual(v.ships.map((_: any, i: number) => (i === v.grid[3] ? 1 : 0)));
+    expect(startFacts(v).slice(0, 4)).toEqual([["Track", "Iron Ring"], ["Direction", "clockwise"], ["Laps", `2, with ${v.start.cards} cards`], ["Refuel", "by the end of lap 1"]]);
+    go();
+    expect((rt.view(1) as any).start).toEqual(v.start);
   });
   it("keeps the points of every race for the winner's announcement", () => {
     const rt = play(4, { laps: "2", races: "3" }, 5), v = rt.boardView() as any;

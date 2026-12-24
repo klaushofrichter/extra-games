@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { STYLES } from "../games/orbit-burn/ai/agent.ts";
-import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, pathOf, pointsFor, power, PUSH, raceOrder, reach, reachable, reveal, startRace, swapCard, turnOrder, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
+import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, pathOf, pointsFor, power, raceOrder, reach, reachable, reveal, startPush, startRace, swapCard, turnOrder, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, mapOf, MAPS } from "../games/orbit-burn/engine/track.ts";
 import { countOf } from "../games/orbit-burn/assets/maps.js";
 import { SLABS } from "../games/orbit-burn/assets/tracks/slabs.js";
@@ -213,11 +213,15 @@ describe("Orbit Burn's races", () => {
     for (const n of [2, 3, 4, 5, 6, 7, 8]) {
       const t = tracks.find((x) => x.ships >= n)!, grid = Array.from({ length: n }, (_, i) => (i * 3 + 1) % n === 0 && n % 3 === 0 ? i : n - 1 - i), r = startRace(t, rules(3, { push: true }), Array(n).fill(null), rng(4), grid);
       const extra = grid.map((ship) => power(r, ship, { card: 3 }) - 3);
-      expect(extra).toEqual(grid.map((_, i) => PUSH[n]?.[n - 1 - i] ?? 0));
+      expect(extra).toEqual(grid.map((_, i) => startPush(t, n)[n - 1 - i] ?? 0));
       expect(extra.some(Boolean)).toBe(n >= 4);
       r.round = 2;
       expect(grid.map((ship) => power(r, ship, { card: 3 }))).toEqual(grid.map(() => 3));
     }
+  });
+  it("the start push is smaller for four and six ships on a larger track than they need", () => {
+    const on = (id: string, n: number) => startPush(tracks.find((x) => x.id === id)!, n);
+    expect([on("broken-moon", 4), on("iron-ring", 4), on("grave-of-titans-ccw", 4), on("iron-ring", 5), on("grave-of-titans", 5), on("iron-ring-ccw", 6), on("grave-of-titans", 6), on("grave-of-titans", 8)]).toEqual([[2, 1], [1], [1], [1, 1], [1, 1], [2, 1, 1], [1, 1], [2, 2, 1, 1, 1]]);
   });
   it("a ship that has refueled may fly into the station again, and through it", () => {
     for (const t of tracks) {

@@ -25,7 +25,7 @@ Everybody starts with another ship. Tap your ship on the phone to choose one of 
 
 **The leader may not fly a 6**, also when several ships share the lead.
 
-**Start push**: with four ships or more, those at the back of the grid fly further in the first round, whatever their card. They move when the good spaces are taken. Your phone tells you.
+**Start push**: with four ships or more, those at the back of the grid fly further in the first round, whatever their card. They move when the good spaces are taken. Before the first move the board lists the **starting conditions**: track and direction, laps, cards, modifiers and who gets a push. They stay below the last moves. Your phone tells you your own place and push.
 
 | Ships | Last on the grid | 2nd last | 3rd last | 4th last | 5th last |
 | --- | --- | --- | --- | --- | --- |
@@ -34,6 +34,8 @@ Everybody starts with another ship. Tap your ship on the phone to choose one of 
 | 6 | +2 | +1 | +1 | | |
 | 7 | +2 | +1 | +1 | +1 | |
 | 8 | +2 | +2 | +1 | +1 | +1 |
+
+On a larger track than you need the push is smaller: with 4 ships on Iron Ring or Grave of Titans +1 for the last ship only, with 6 ships on Grave of Titans +1 for each of the last two.
 
 ## Flying
 
