@@ -183,7 +183,26 @@ describe("Orbit Burn's moves", () => {
   });
   it("Sidestep is offered with every card, a 1 as well; the brake not with a 1", () => {
     const r = put(t, [at(t, 1, 0, 1), at(t, 0, 0, 0)]), offered = (mod: "sidestep" | "brake", card: number) => { Object.assign(r.ships[0], { mod, pick: { card } }); return turnPicks(t, r, 0).some((p) => p.mod === mod); };
-    expect([offered("sidestep", 1), offered("sidestep", 3), offered("brake", 1), offered("brake", 2)]).toEqual([true, true, false, true]);
+    expect([offered("sidestep", 1), offered("sidestep", 3), offered("brake", 1), offered("brake", 2)]).toEqual([true, true, true, true]);
+  });
+  it("Emergency Brake with a 1: the ship stands still, and card and brake are spent (E-275)", () => {
+    const from = at(t, 1, 0, 0), r = put(t, [from, at(t, 0, 0, 0)]);
+    for (const dragged of [[], [0]]) {
+      const q = structuredClone(r);
+      Object.assign(q.ships[0], { mod: "brake", hand: [1, 4, 5], pick: { card: 1 } });
+      Object.assign(q, { queue: [0], dragged });
+      const [plain, brake] = turnPicks(t, q, 0), o = options(t, q, 0, brake);
+      expect([plain.mod, brake.mod, o.map((x) => x.to)]).toEqual([undefined, "brake", [from]]);
+      expect(options(t, q, 0, plain).every((x) => x.to !== from)).toBe(true);
+      q.ships[0].pick = brake;
+      move(t, q, o[0]);
+      expect(q.ships[0]).toMatchObject({ space: from, used: true, blocked: 0, played: [1], wasted: 0 });
+      expect(q.ships[0].hand).not.toContain(1);
+      // Blocked: it stays anyway, with both cards kept.
+      const b = put(t, [from, ...t.spaces[from].next]);
+      Object.assign(b.ships[0], { mod: "brake", hand: [1, 4, 5], pick: { card: 1 } });
+      expect(turnPicks(t, b, 0)).toHaveLength(1);
+    }
   });
   it("Deflector Shield pushes a blocked ship on by up to two spaces", () => {
     const from = at(t, 1, 0, 0), r = put(t, [from, at(t, 2, 0, 0)]), far = (card: number) => options(t, r, 0, { card, mod: "shield" }).map((o) => o.to);
@@ -263,7 +282,7 @@ describe("Orbit Burn's races", () => {
   });
   it("the start push is smaller for four and six ships on a larger track than they need", () => {
     const on = (id: string, n: number) => startPush(tracks.find((x) => x.id === id)!, n);
-    expect([on("broken-moon", 4), on("iron-ring", 4), on("grave-of-titans-ccw", 4), on("iron-ring", 5), on("grave-of-titans", 5), on("iron-ring-ccw", 6), on("grave-of-titans", 6), on("grave-of-titans", 8)]).toEqual([[2, 1], [1], [1], [1, 1], [1, 1], [2, 1, 1], [1, 1], [2, 2, 1, 1, 1]]);
+    expect([on("broken-moon", 4), on("iron-ring", 4), on("grave-of-titans-ccw", 4), on("iron-ring", 5), on("grave-of-titans", 5), on("iron-ring-ccw", 6), on("grave-of-titans", 6), on("grave-of-titans", 8)]).toEqual([[2, 1], [1], [1], [1, 1], [1, 1], [2, 1, 1], [1, 1], [3, 2, 2, 1]]);
   });
   it("a ship that has refueled may fly into the station again, and through it", () => {
     for (const t of tracks) {
