@@ -26,6 +26,8 @@ def cut(name, size):
 for name, light in (("broken-moon", 0.72), ("iron-ring", 0.8), ("grave-of-titans", 0.72)):
     im = Image.open(os.path.join(SRC, f"{name}.webp")).convert("RGB").resize((1920, 1080), Image.LANCZOS)
     save(ImageEnhance.Brightness(im).enhance(light), name, quality=76)
+# The finish gate, behind the winner and the head of Awards & Results (E-264).
+save(Image.open(os.path.join(SRC, "gate.webp")).convert("RGB").resize((1280, 720), Image.LANCZOS), "gate", quality=74)
 save(cut("frame", 640), "frame", quality=88)
 save(cut("ring", 220), "ring", quality=88)
 save(Image.open(os.path.join(SRC, "plate.webp")).convert("RGB").resize((800, 200), Image.LANCZOS), "plate", quality=78)

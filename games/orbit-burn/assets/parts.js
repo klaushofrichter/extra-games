@@ -1,15 +1,15 @@
 // What the board and the phone draw alike: the movement cards, the modifier cards and the fuel gauge.
 import { mapOf } from "./maps.js";
 export const MODS = {
-  "gravity-well": { name: "Gravity Well", text: "Take one space from the leader's move and add it to yours.", when: "pick" },
-  "hyper-jump": { name: "Hyper Jump", text: "Jump over one ship. Its space counts, the jump costs one more. Nobody there? You keep this.", when: "pick" },
-  sidestep: { name: "Sidestep", text: "Slip one lane to the side, even over a wall, and fly one space more.", when: "turn" },
-  "extra-tank": { name: "Extra Tank", text: "You need not refuel. It opens by itself when you pass the station for the last time.", when: "auto" },
-  shield: { name: "Deflector Shield", text: "Gravity Well never works on you. Once, when you are blocked, push on by up to two spaces.", when: "turn" },
-  slipstream: { name: "Slipstream", text: "Fly two spaces more, if a ship is one or two spaces ahead in your lane when you choose.", when: "pick" },
-  brake: { name: "Emergency Brake", text: "Fly one space less than your card says, on your turn.", when: "turn" },
-  "early-ignition": { name: "Early Ignition", text: "In the next round you move first, whatever your position.", when: "pick" },
-  "computer-reset": { name: "Computer Reset", text: "Draw three other cards. Your lowest old card is out for good, the others go back.", when: "reset" },
+  "gravity-well": { name: "Gravity Well", text: "Take one space from the leader's move and add it to yours.", when: "pick", use: "With your card", more: "The leader flies one space less, and you fly one more. You cannot use it while you lead. A Deflector Shield protects the leader, but you still get your space. It is spent as soon as the cards are shown, even if you are blocked." },
+  "hyper-jump": { name: "Hyper Jump", text: "Jump over one ship. Its space counts, the jump costs one more. Nobody there? You keep this.", when: "pick", use: "With your card", more: "Jump over one ship in your way. The space it stands on counts, the one behind it must be free, and the jump itself costs one space: with a 5 you land four spaces ahead. So it takes a 3 at least. If the ship has flown on by your turn, you fly as usual and keep this card." },
+  sidestep: { name: "Sidestep", text: "Slip one lane to the side, even over a wall, and fly one space more.", when: "turn", use: "On your turn", more: "Slip to the lane beside you if the space there is free, then fly one space more than your card. It is the only way over a red wall. You decide when you see where the others have gone: the spaces it opens have a dashed edge." },
+  "extra-tank": { name: "Extra Tank", text: "You need not refuel. It opens by itself when you pass the station for the last time.", when: "auto", use: "By itself", more: "You need not stop at the station at all. The spare tank opens when you pass the station for the last time. If you refuel anyway, it stays unused." },
+  shield: { name: "Deflector Shield", text: "Gravity Well never works on you. Once, when you are blocked, push on by up to two spaces.", when: "turn", use: "On your turn, when blocked", more: "Once, when you are blocked, push on by up to two spaces, if there is room. And as long as you have it, Gravity Well does not work on you." },
+  slipstream: { name: "Slipstream", text: "Fly two spaces more, if a ship is one or two spaces ahead in your lane when you choose.", when: "pick", use: "With your card", more: "Fly two spaces more. A ship must be one or two spaces ahead of you in your lane when you choose your card. It may be gone by the time you fly." },
+  brake: { name: "Emergency Brake", text: "Fly one space less than your card says, on your turn.", when: "turn", use: "On your turn", more: "Fly one space less than your card says. Good when the space you wanted is taken, or to stop exactly where you like. You decide when you see where the others have gone." },
+  "early-ignition": { name: "Early Ignition", text: "In the next round you move first, whatever your position.", when: "pick", use: "With your card", more: "Fly your card as usual. In the next round you move first, whatever your position, so nobody has taken your space yet. If several ships did it, they go first in race order. It helps most in a crowd, like right after the start." },
+  "computer-reset": { name: "Computer Reset", text: "Draw three other cards. Your lowest old card is out for good, the others go back.", when: "reset", use: "Before you choose a card", more: "Change your whole hand: you draw as many other cards from your pile. Your lowest old card is gone for good, the others go back into the pile. You have one card less for the race then, but better ones." },
 };
 /** What the board says when a modifier is played: `by` played it, `on` is the ship it works on, if another one. */
 export function playedText(mod, by, on, held) {

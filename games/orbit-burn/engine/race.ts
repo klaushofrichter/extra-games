@@ -230,7 +230,7 @@ export function options(t: Track, r: Race, ship: number, p: Pick): Option[] {
 export const turnPicks = (t: Track, r: Race, ship: number): Pick[] => {
   const s = r.ships[ship], p = s.pick!;
   const may = s.mod === "sidestep" || s.mod === "brake" || (s.mod === "shield" && !options(t, r, ship, p).length);
-  return !p.mod && p.card > 1 && may && !s.used ? [p, { ...p, mod: s.mod! }] : [p];
+  return !p.mod && p.card > (s.mod === "sidestep" ? 0 : 1) && may && !s.used ? [p, { ...p, mod: s.mod! }] : [p];
 };
 /** All have picked: reveal, and set who moves when. */
 export function reveal(t: Track, r: Race): void {

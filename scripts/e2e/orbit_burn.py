@@ -100,7 +100,16 @@ def act(d, board, name, again=1):
     cards = d.locator(".obd-card[data-sling]:not(.off)")
     if seen["early"] < 3 and d.label not in early and re.search(r"decides$|^The ships move", d.locator(".obd-say").inner_text(timeout=2000)) and cards.count():
         # The others move: a tap chooses the card for the next round, without a word and without a button to fly it.
-        cards.last.click()
+        if seen["early"] % 2:
+            cards.last.click()
+        else:  # pushed up: it slides back and is chosen as well
+            x, y = middle(cards.last)
+            d.mouse.move(x, y)
+            d.mouse.down()
+            for i in range(1, 9):
+                d.mouse.move(x, y - 25 * i)
+                time.sleep(0.02)
+            d.mouse.up()
         early[d.label] = ""  # one tap only: a second one lets the card go
         try:
             early[d.label] = d.locator(".obd-card.sel .move b").inner_text(timeout=2500)
@@ -258,6 +267,15 @@ def part(browser, ships, port, settings):
                 assert d.locator(".obd-list").evaluate("e => e.scrollTop") > 60, "the list keeps its place when a card is tapped"
                 assert d.locator("[data-like][aria-pressed=true]").count() == 1 and d.locator("[data-fit=take]").is_enabled()
             T.check(d, f"{name} {d.label} modifier")
+            if d.locator(".obd-one[data-about]").count():
+                # A tap on the card's picture explains it.
+                d.locator(".obd-one").click()
+                d.wait_for_selector(".obd-about:not([hidden]) p")
+                time.sleep(0.4)
+                T.check(d, f"{name} {d.label} about the modifier")
+                shot(d, f"{name}-about-{d.label}")
+                d.locator(".obd-about .fly").click()
+                assert d.locator(".obd-about:not([hidden])").count() == 0 and d.locator("[data-fit=keep]").count()
             shot(d, f"{name}-fit-{d.label}")
             d.locator("[data-fit=take], [data-fit=back]" if k == 0 else "[data-fit=take], [data-fit=keep]").first.click()
         wait(lambda: decks[0].locator(".obd-say").inner_text().startswith(("Choose", "You lead", "You co-lead")), 25, "the first round")
