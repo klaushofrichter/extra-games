@@ -98,7 +98,7 @@ def act(d, board, name, again=1):
         time.sleep(0.2)
         return True
     cards = d.locator(".obd-card[data-sling]:not(.off)")
-    if seen["early"] < 3 and d.label not in early and re.search(r"decides$|^The ships move", d.locator(".obd-say").inner_text(timeout=2000)) and cards.count():
+    if seen["early"] < int(os.environ.get("ORBIT_EARLY", 3)) and d.label not in early and re.search(r"decides$|^The ships move", d.locator(".obd-say").inner_text(timeout=2000)) and cards.count():
         # The others move: a tap chooses the card for the next round, without a word and without a button to fly it.
         if seen["early"] % 2:
             cards.last.click()
@@ -129,7 +129,9 @@ def act(d, board, name, again=1):
         if fly.count() and fly.inner_text().startswith(f"Fly {n}"):
             seen["early"] += 1
         elif n != "6":
-            T.problems.append(f"the {n} chosen early is not ready to fly: {d.locator('.obd-act').inner_text()}")
+            T.shot(d, "failed-early")
+            T.problems.append(f"the {n} chosen early is not ready to fly: {d.locator('.obd-act').inner_text()!r}, the phone says {d.locator('.obd-say').inner_text()!r}, "
+                              f"hand {d.locator('.obd-hand .move b').all_inner_texts()}, chosen {d.locator('.obd-card.sel .move b').all_inner_texts()}, toast {d.locator('.deck-toast').all_inner_texts()}")
         if fly.count() and not d.locator(".obd-blocked:not([hidden])").count():
             fly.click()
             time.sleep(0.5)
