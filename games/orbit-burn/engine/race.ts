@@ -229,7 +229,9 @@ export function options(t: Track, r: Race, ship: number, p: Pick): Option[] {
 /** Sidestep, Emergency Brake and a blocked ship's Deflector Shield may wait until it is the ship's turn: the picks to choose between then. */
 export const turnPicks = (t: Track, r: Race, ship: number): Pick[] => {
   const s = r.ships[ship], p = s.pick!;
-  const may = s.mod === "sidestep" || s.mod === "brake" || (s.mod === "shield" && !options(t, r, ship, p).length);
+  const blocked = () => !options(t, r, ship, p).length;
+  // A blocked ship stands still anyway, and keeps its 1 and its brake.
+  const may = s.mod === "sidestep" || (s.mod === "brake" && (p.card > 1 || !blocked())) || (s.mod === "shield" && blocked());
   return !p.mod && p.card > (s.mod === "shield" ? 1 : 0) && may && !s.used ? [p, { ...p, mod: s.mod! }] : [p];
 };
 /** All have picked: reveal, and set who moves when. */

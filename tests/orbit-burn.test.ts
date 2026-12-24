@@ -198,6 +198,10 @@ describe("Orbit Burn's moves", () => {
       move(t, q, o[0]);
       expect(q.ships[0]).toMatchObject({ space: from, used: true, blocked: 0, played: [1], wasted: 0 });
       expect(q.ships[0].hand).not.toContain(1);
+      // Blocked: it stays anyway, with both cards kept.
+      const b = put(t, [from, ...t.spaces[from].next]);
+      Object.assign(b.ships[0], { mod: "brake", hand: [1, 4, 5], pick: { card: 1 } });
+      expect(turnPicks(t, b, 0)).toHaveLength(1);
     }
   });
   it("Deflector Shield pushes a blocked ship on by up to two spaces", () => {
