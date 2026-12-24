@@ -5093,3 +5093,5 @@ Records are history: an older record is not edited when a newer one changes it. 
 - **E-261 · 2026-12-24 · Klaus** — **Orbit Burn: comments from a game with four players.** After a blocked round the board only said "Klaus is choosing a card"; Klaus: "I would like to clarify Klaus is choosing a card because of blocking". It now says "Klaus was blocked and is choosing a card again", names the blocked ones while several still choose, and the phone says "You were
   blocked: choose again".
   "There should also be an option not to exchange a card when I was blocked": it was enough to fly a card, but nothing said so. The offer has *Keep* beside *Swap*, which puts it away.
+  "I don't think you should be able to change your ship during the flight … when you tap your own ship on the phone, the ship position should highlight on the board": another ship can be taken until the first move of a race (this changes E-231); after that a tap on the ship, in the row at the top or on the phone's map, lets rings close in on it on the board for three seconds
+  (a live gesture: no rules run, nothing is logged).

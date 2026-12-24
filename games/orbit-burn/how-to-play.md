@@ -14,7 +14,7 @@ Be over the finish line in an earlier round than the others. Every move is a car
 
 ## Your ship
 
-Everybody starts with another ship. Tap your ship on the phone to choose one of ten designs, at any time; the phone remembers it. All ships fly alike.
+Everybody starts with another ship. Tap your ship on the phone to choose one of ten designs, until the first move of a race; the phone remembers it. During the race the same tap shows you where you are: your ship lights up on the board. All ships fly alike.
 
 ## A round
 

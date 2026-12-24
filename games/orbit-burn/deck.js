@@ -91,15 +91,17 @@ export function mount(root, ctx) {
 
   // ---------- the hangar: which ship to fly ----------
   const kept = () => { try { const n = Number(localStorage.getItem(KEY) ?? NaN); return SHIPS[n] ? n : null; } catch { return null; } };
+  function keepShip() { $(".obd-hangar").hidden = true; try { localStorage.setItem(KEY, String(view.ships[view.me].design)); } catch {} }
   function drawHangar() {
     const me = view.ships[view.me], el = $(".obd-hangar");
+    if (!el.hidden && !view.changeShip) keepShip(); // the race is on: the ship chosen last flies
     if (el.hidden || !me) return;
     const markup = `<h2>Your ship: ${SHIPS[me.design].name}</h2><div>${SHIPS.map((s, i) => `<button type="button" data-ship="${i}" class="${i === me.design ? "on" : ""}" aria-label="${s.name}"><img alt="" src="${shipURL(i, playerColor(info, me.seat))}"></button>`).join("")}</div><button type="button" class="fly" data-ship="done">Fly this ship</button>`;
     if (el.markup !== markup) el.innerHTML = el.markup = markup;
   }
   /** Once a game: the ship this phone flew last, or the choice on the first grid. */
   function firstShip() {
-    if (asked || view.me < 0) return;
+    if (asked || view.me < 0 || !view.changeShip) return;
     asked = true;
     const last = kept();
     if (last !== null) { if (last !== view.ships[view.me].design) ctx.send("ship", { design: last }); }
@@ -202,7 +204,7 @@ export function mount(root, ctx) {
     drawMap();
     if (!me) return;
     $(".obd-me").style.setProperty("--c", playerColor(info, me.seat));
-    put($(".obd-me"), `<button type="button" class="obd-ship" data-hangar aria-label="Change your ship"><img alt="" src="${shipURL(me.design, playerColor(info, me.seat))}"></button><b>${me.position ? `${me.position}.` : ""}</b>${fuelHTML(me.gauge, me.fueled)}<span>Lap ${Math.min(v.laps, Math.max(1, me.line))}/${v.laps}</span><span class="obd-left">${me.cards} cards</span>`);
+    put($(".obd-me"), `<button type="button" class="obd-ship" data-hangar aria-label="${v.changeShip ? "Change your ship" : "Show my ship on the board"}"><img alt="" src="${shipURL(me.design, playerColor(info, me.seat))}"></button><b>${me.position ? `${me.position}.` : ""}</b>${fuelHTML(me.gauge, me.fueled)}<span>Lap ${Math.min(v.laps, Math.max(1, me.line))}/${v.laps}</span><span class="obd-left">${me.cards} cards</span>`);
     // The card I played, until my ship has flown.
     const mineIs = v.flies != null && !me.place;
     $(".obd-played").hidden = !mineIs;
@@ -239,6 +241,12 @@ export function mount(root, ctx) {
     }
     put($(".obd-act"), v.picking && sel !== null && cardAt(sel) && !swap ? `<button type="button" class="fly" data-fly>Fly ${cardAt(sel)}${me.push ? ` + ${me.push}` : ""}${arm ? ` with ${m.name}` : ""}</button>` : v.canTakeBack ? `<button type="button" data-back>Take the ${v.pick.card} back</button>` : "");
   }
+  /** My ship lights up on the board: a live gesture, no move. */
+  function findMe() {
+    if (view.ships[view.me]?.place) return ctx.toast("Your ship is not on the track any more");
+    ctx.gesture?.({ find: 1 });
+    ctx.toast("Your ship lights up on the board");
+  }
   box.addEventListener("click", async (e) => {
     const at = (s) => e.target.closest?.(s), card = at("[data-sling]");
     if (dropped) return; // the click that ends a drop is no tap on the card
@@ -247,8 +255,9 @@ export function mount(root, ctx) {
     const like = at("[data-like]")?.dataset.like, fit = at("[data-fit]")?.dataset.fit;
     if (like) { liked = like; render(); }
     else if (fit) await ctx.send("fit", fit === "take" ? { mod: liked } : { back: fit === "back" });
+    else if (at("[data-hangar]") && !view.changeShip) findMe();
     else if (at("[data-hangar]")) { $(".obd-hangar").hidden = false; drawHangar(); }
-    else if (ship === "done") { $(".obd-hangar").hidden = true; try { localStorage.setItem(KEY, String(view.ships[view.me].design)); } catch {} }
+    else if (ship === "done") keepShip();
     else if (ship) await ctx.send("ship", { design: Number(ship) });
     else if (at("[data-home]")) { eyeKey = ""; render(); }
     else if (at("[data-stay]")) await ctx.send("go", { to: null });
@@ -258,6 +267,7 @@ export function mount(root, ctx) {
     else if (at("[data-swap]")) { swap = !swap; sel = null; render(); }
     else if (at("[data-fly]")) await fly(sel);
     else if (at("[data-back]")) await ctx.send("back");
+    else if (at(".obd-map") && document.elementsFromPoint(e.clientX, e.clientY).some((x) => mine()?.contains(x))) findMe();
     else if (card && view.picking) {
       const i = Number(card.dataset.sling);
       if (swap) { swap = false; await ctx.send("swap", { card: cardAt(i) }); return; }

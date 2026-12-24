@@ -215,6 +215,21 @@ export function mount(root, ctx) {
   }
   function hideWin() { clearTimeout(winTimer); $(".ob-win").hidden = true; }
 
+  // ---------- where is my ship? ----------
+  /** A player tapped their own ship on the phone: rings close in on it on the board, and fly along when it moves. */
+  function found(seat) {
+    const i = view ? shipOf(seat) : -1;
+    if (i < 0 || view.ships[i].place) return;
+    const el = shipEl(i), r = shape(view.map).w * 0.95, ring = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    el.querySelector(".ob-found")?.remove();
+    ring.setAttribute("class", "ob-found");
+    ring.style.setProperty("--c", colour(i));
+    ring.innerHTML = `<circle r="${r}"/><circle class="in" r="${r}"/>`;
+    el.append(ring);
+    const last = reduced() ? null : ring.querySelector(".in").animate([{ transform: "scale(5)", opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: "scale(1)", opacity: 1 }], { duration: 850, iterations: 4, easing: "ease-in" });
+    setTimeout(() => ring.remove(), last ? 3400 : 3000);
+  }
+
   // ---------- what happened ----------
   async function show(e, next) {
     const d = e.data ?? {};
@@ -347,7 +362,7 @@ export function mount(root, ctx) {
     },
     // For looking at the track, not for playing: in Advanced, Developer settings (games-service D-459).
     settings: ({ info: now, setPrefs }) => [{ type: "toggle", developer: true, label: "Lines between the spaces", value: !!now?.prefs?.lines, hint: "Shows where each space leads, on the board and the phones. Every line is one space, straight on or to another lane.", onChange: (on) => setPrefs({ lines: on }) }],
-    gesture: (seat, data) => sling.gesture(seat, data),
+    gesture: (seat, data) => (data?.find ? found(seat) : sling.gesture(seat, data)),
     whenIdle: () => (running || queue.length ? new Promise((r) => waiters.push(r)) : Promise.resolve()),
     destroy() { gone = true; tapped?.(); clearInterval(ticking); clearTimeout(winTimer); letGo(); sling.destroy(); waiters.splice(0).forEach((f) => f()); },
   };

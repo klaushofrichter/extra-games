@@ -293,6 +293,15 @@ def part(browser, ships, port, settings):
                 shot(board, f"{name}-{edge}")
                 want = {"east": -90, "north": 180, "west": 90, "south": 0}[edge]
                 assert f"rotate({want}deg)" in board.locator(".ob-square.now").get_attribute("style"), f"the squares face {edge}"
+            # During the race a tap on the own ship, in the row or on the map, shows it on the board; no other ship can be taken.
+            d = decks[0]
+            for spot in (".obd-ship", f'.obd-map .ships [data-of="{d.locator(".obd").get_attribute("data-me")}"]'):
+                d.mouse.click(*middle(d.locator(spot).first))
+                board.wait_for_selector(".ob-ship .ob-found", state="attached", timeout=4000)
+                assert d.locator(".obd-hangar:not([hidden])").count() == 0, "the hangar stays closed during the race"
+                time.sleep(0.75)
+                shot(board, f"{name}-found")
+                board.wait_for_selector(".ob-found", state="detached", timeout=6000)
         else:
             rounds(board, decks, name, lambda: a("GET", "/state")["phase"] == "finished", int(os.environ.get("ORBIT_SECS", "400")))
             time.sleep(2)

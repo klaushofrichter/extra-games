@@ -150,12 +150,17 @@ describe("Orbit Burn at the table", () => {
     expect(v.ships.map((x: any) => x.points)).toEqual(v.ships.map((_: any, i: number) => v.results.reduce((a: number, r: number[]) => a + r[i], 0)));
     expect(v.results.at(-1)).toEqual(v.won);
   });
-  it("gives everybody another ship, and lets a player change it at any time", () => {
+  it("gives everybody another ship, and lets a player change it until the first move", () => {
     const { rt } = orbit(8), designs = () => (rt.boardView() as any).ships.map((s: any) => s.design);
     expect(new Set(designs()).size).toBe(8);
     expect(rt.submit(3, { name: "ship", payload: { design: 9 } } as any, "human")).toMatchObject({ ok: true });
     expect(designs()[3]).toBe(9);
     for (const design of [10, -1, 1.5, "x", null]) expect(rt.submit(3, { name: "ship", payload: { design } } as any, "human")).toMatchObject({ ok: false });
+    const { rt: on, go } = orbit(2, { modifiers: "off" }), ship = (design: number) => (on.submit(0, { name: "ship", payload: { design } } as any, "human") as any).ok, change = () => (on.view(0) as any).changeShip;
+    go();
+    expect([change(), ship(3)]).toEqual([true, true]); // the first cards are being chosen
+    for (const seat of [0, 1]) on.submit(seat, { name: "pick", payload: { card: (on.view(seat) as any).playable[0] } } as any, "human");
+    expect([change(), ship(4)]).toEqual([false, false]);
   });
   it("draws the grid by chance: over many games everybody starts everywhere about as often", () => {
     const n = 4, games = 400, count = Array.from({ length: n }, () => Array(n).fill(0));

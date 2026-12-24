@@ -52,6 +52,8 @@ function newRound(s: State): void {
   s.phase = "pick";
   for (const x of s.race.ships) if (x.place === 0 && !x.hand.length) x.pick = { card: 0 };
 }
+/** Another ship can be taken from the grid on until the first ship of a race moves. */
+const mayChangeShip = (s: State) => s.phase === "grid" || s.phase === "fit" || (s.phase === "pick" && s.race.round === 1);
 const chosen = (s: State) => s.race.ships.every((x) => x.place !== 0 || x.pick);
 
 /** A card given back goes to the others that nobody has; another one of those comes. */
@@ -139,6 +141,7 @@ function publicView(s: State, me = -1) {
   const open = moving >= 0 ? turnChoices(s) : [];
   return {
     phase: s.phase, map: s.map, laps: s.settings.laps, races: s.settings.races, raceNo: s.raceNo, round: s.race.round, grid: s.grid, past: s.past, won: s.won, results: s.results ?? [],
+    changeShip: mayChangeShip(s),
     /** The starting conditions, the same all race. */
     start: { cards: s.race.rules.cards, mods: s.settings.mods, thrusters: s.race.rules.thrusters, swap: s.race.rules.swap, push: s.pilots.map((_, i) => s.race.push?.[i] ?? 0) },
     moving, targets: moving >= 0 ? open[0].options.map((o) => o.to) : [],
@@ -207,8 +210,9 @@ export default defineGame<State>({
     const me = old.pilots.findIndex((p) => p.seat === seat), p = (intent.payload ?? {}) as Record<string, unknown>;
     if (me < 0) return { reject: "You are not in this race" };
     const s = structuredClone(old), t = trackOf(s.map), x = s.race.ships[me], events: Ev[] = [];
-    // Quiet: another ship, at any time; it changes nothing but the look.
+    // Quiet: another ship, until a race's first move; it changes nothing but the look.
     if (intent.name === "ship") {
+      if (!mayChangeShip(s)) return { reject: "You choose your ship before the first move" };
       if (!Number.isInteger(p.design) || !SHIPS[p.design as number]) return { reject: "There is no such ship" };
       s.pilots[me].design = p.design as number;
       return { state: s, events };
