@@ -25,6 +25,8 @@ export interface State {
   swaps?: ({ gave: number[]; got: number[]; n: number } | null)[];
   /** The points of the race that just ended, by pilot. */
   won: number[];
+  /** The points of every race so far, by pilot. */
+  results?: number[][];
 }
 type Ev = { name: string; data?: unknown };
 interface Ctx { random: Random; setTimer(id: string, ms: number): void; clearTimer(id: string): void }
@@ -112,6 +114,7 @@ function open(s: State, ctx: Ctx, events: Ev[]): void {
 function endRace(s: State, ctx: Ctx, events: Ev[]): void {
   const n = s.pilots.length;
   s.won = s.race.ships.map((x) => pointsFor(x.place, n));
+  (s.results ??= []).push(s.won);
   s.race.ships.forEach((x, i) => {
     const p = s.pilots[i];
     p.points += s.won[i];
@@ -135,7 +138,7 @@ function publicView(s: State, me = -1) {
   const t = trackOf(s.map), r = viewOf(s.race, me), order = raceOrder(t, s.race), moving = s.phase === "move" ? s.race.queue[0] : -1;
   const open = moving >= 0 ? turnChoices(s) : [];
   return {
-    phase: s.phase, map: s.map, laps: s.settings.laps, races: s.settings.races, raceNo: s.raceNo, round: s.race.round, grid: s.grid, past: s.past, won: s.won,
+    phase: s.phase, map: s.map, laps: s.settings.laps, races: s.settings.races, raceNo: s.raceNo, round: s.race.round, grid: s.grid, past: s.past, won: s.won, results: s.results ?? [],
     moving, targets: moving >= 0 ? open[0].options.map((o) => o.to) : [],
     ships: s.pilots.map((p, i) => {
       const x = s.race.ships[i];

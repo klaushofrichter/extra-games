@@ -131,6 +131,12 @@ describe("Orbit Burn at the table", () => {
     expect(JSON.stringify([rt.boardView(), (rt.view(1) as any).swapped])).not.toContain("gave");
     expect(send(0, "swap", { mod: "computer-reset" })).toBe(false);
   });
+  it("keeps the points of every race for the winner's announcement", () => {
+    const rt = play(4, { laps: "2", races: "3" }, 5), v = rt.boardView() as any;
+    expect(v.results.length).toBe(3);
+    expect(v.ships.map((x: any) => x.points)).toEqual(v.ships.map((_: any, i: number) => v.results.reduce((a: number, r: number[]) => a + r[i], 0)));
+    expect(v.results.at(-1)).toEqual(v.won);
+  });
   it("gives everybody another ship, and lets a player change it at any time", () => {
     const { rt } = orbit(8), designs = () => (rt.boardView() as any).ships.map((s: any) => s.design);
     expect(new Set(designs()).size).toBe(8);

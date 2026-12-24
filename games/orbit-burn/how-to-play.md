@@ -98,7 +98,7 @@ The round is always played to its end. **Everybody who crosses the line in the s
 | 7 | 8, 6, 5, 4, 3, 2, 1 |
 | 8 | 10, 8, 6, 5, 4, 3, 2, 1 |
 
-The race ends when only one ship is left on the track; it takes the last place. With several **Races** the points add up.
+The race ends when only one ship is left on the track; it takes the last place. With several **Races** the points add up, and after the last one the board announces who won them all together. *Show the winner* beside the round shows it again.
 
 ## Settings
 
