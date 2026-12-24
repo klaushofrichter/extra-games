@@ -29,6 +29,6 @@ describe("the soak's AI styles (E-059)", () => {
       { styles: ["basic"], games: 200, slow: false },
       { styles: ["basic", "expert"], games: 1, slow: true, budget: 15 },
     ]);
-    expect(soakRuns("liars-dice", ["cautious", "bold"], 200)).toEqual([{ styles: ["cautious", "bold"], games: 200, slow: false }]);
+    expect(soakRuns("backgammon", ["beginner", "strong"], 200)).toEqual([{ styles: ["beginner", "strong"], games: 200, slow: false }]);
   });
 });

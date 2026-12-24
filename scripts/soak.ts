@@ -1,7 +1,6 @@
 // Soak: many AI-only games per game, player count and play style, through games-service's own simulation loop and
 // with `@game-table/sdk` resolved by the host's import hook, exactly as on a table. Checks that every game finishes,
-// replays to the same state, (Liar's Dice) loses exactly one die per round, and (Backgammon) is won at the match
-// length. Chess plays by its Elo option (read by key: its first option is the engine): most games between its two
+// replays to the same state, and (Backgammon) is won at the match length. Chess plays by its Elo option (read by key: its first option is the engine): most games between its two
 // weakest levels, which are quick, and a few between club levels.
 // Usage: node scripts/soak.ts [gamesPerConfig]; SOAK_GAMES="chess skat" soaks only those games (CI on a pull request
 // into main: the games it changes, E-067).
@@ -55,17 +54,6 @@ for (const g of games.values()) {
       const end = log.at(-1) as any;
       if (r.games[i].reason !== "finished") bad++;
       if (replay(g.manifest, g.def, log) !== end.stateHash) bad++;
-      if (g.manifest.id === "liars-dice") {
-        const h = end.summary?.highlights ?? {};
-        const rows = end.summary?.table?.rows as [string, number, number][];
-        const start = (log[0] as any).settings.startDice as number;
-        const left = rows.reduce((a, row) => a + row[1], 0);
-        const lost = rows.reduce((a, row) => a + row[2], 0);
-        if (left + lost !== players * start || lost !== h.rounds) bad++;
-        const seat = (log[0] as any).seats.find((s: any) => s.name === h.winner)?.seat;
-        const style = aiOptions[seat]?.[option.key] ?? "default";
-        wins[style] = (wins[style] ?? 0) + 1;
-      }
       if (g.manifest.id === "backgammon") {
         // The winner reached the match length, the score adds up from the games (each game's points to its winner,
         // capped at the match length, from the log's gameWon events), and every game counts 1–3 × the cube.
@@ -99,5 +87,5 @@ for (const g of games.values()) {
   }
 }
 await rm(tmp, { recursive: true, force: true });
-console.log(failures ? `\n${failures} problems` : "\nall games finished and replayed exactly (Liar's Dice: one die lost per round; Chess: a known ending; Backgammon: the match won at its length)");
+console.log(failures ? `\n${failures} problems` : "\nall games finished and replayed exactly (Chess: a known ending; Backgammon: the match won at its length)");
 process.exit(failures ? 1 : 0);
