@@ -5,7 +5,7 @@
 // the board. So nobody needs to reach the board. Before one's turn a choice is the phone's own business.
 import { esc, playerColor, remainingMs, ROT, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
-import { cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, facePos, FACES, fedSides, H, ICON, isLine, layers, leanOf, maskOf, pastText, pictureOf, PLANT, placeName, power, rolePos, terminalsSVG, turnsOf, W, verbOf } from "/games/lights-on/assets/shared.js";
+import { cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, facePos, FACES, fedSides, H, ICON, isLine, layers, leanOf, lookedAt, maskOf, noUse, pastText, pictureOf, PLANT, placeName, power, rolePos, terminalsSVG, turnsOf, W, verbOf } from "/games/lights-on/assets/shared.js";
 import { KEY, recall } from "/games/lights-on/assets/portraits.js";
 
 export function mount(root, ctx) {
@@ -242,8 +242,9 @@ export function mount(root, ctx) {
     if (h) {
       const line = isLine(h.kind);
       const fitsTurned = line && h.cell !== null && h.fits.flat().includes(h.cell);
-      hint.textContent = h.ok ? (line ? "It fits. Lay it there?" : h.to !== null ? `${CARDS[h.kind].name} for ${h.to === v.me ? "yourself" : nameOf(h.to)}?` : h.kind === "look" ? `Look at the ${placeName(h.cell)}?` : "Remove this line?") : fitsTurned ? "It doesn't fit this way. Turn it." : line ? "Drag it on the board, or tap a framed square here." : h.kind === "cut" ? "Tap a line here, or drop it on one on the board." : h.kind === "look" ? "Tap a corner district, or drop it on one on the board." : "Choose a player here, or drop it on their box on the board.";
-      el.innerHTML = btn("back", ICON.back, "Take back") + (line ? btn("hturn", ICON.turn, "Turn") : "") + btn("hok", ICON.ok, verbOf(h.kind), "go", !h.ok);
+      const none = noUse(h.kind, h, v.faulty);
+      hint.textContent = none ? `${none} Throw it away?` : h.ok ? (line ? "It fits. Lay it there?" : h.to !== null ? `${CARDS[h.kind].name} for ${h.to === v.me ? "yourself" : nameOf(h.to)}?` : h.kind === "look" ? `Look at the ${placeName(h.cell)}?` : "Remove this line?") : fitsTurned ? "It doesn't fit this way. Turn it." : line ? "Drag it on the board, or tap a framed square here." : h.kind === "cut" ? "Tap a line here, or drop it on one on the board." : h.kind === "look" ? (lookedAt(h.kind, h, h.cell) ?? "Tap a corner district, or drop it on one on the board.") : "Choose a player here, or drop it on their box on the board.";
+      el.innerHTML = btn("back", ICON.back, "Take back") + (line ? btn("hturn", ICON.turn, "Turn") : "") + (none ? btn("htoss", ICON.bin, "Throw away", "go") : btn("hok", ICON.ok, verbOf(h.kind), "go", !h.ok));
       return;
     }
     if (!c) {
@@ -256,10 +257,10 @@ export function mount(root, ctx) {
     const ok = line ? pick.cell !== null && c.fits[pick.rot].includes(pick.cell) : c.cells.includes(pick.cell) || c.seats.includes(pick.to);
     if (pick.toss) hint.textContent = "Throw this card away, face down?";
     else if (line && v.blown) hint.textContent = "Your fuse is blown: no lines until it is repaired.";
-    else if (!any) hint.textContent = `${CARDS[c.kind].text} There is no place for it now.`;
+    else if (!any) hint.textContent = noUse(c.kind, c, v.faulty) ?? `${CARDS[c.kind].text} There is no place for it now.`;
     else if (ok) hint.textContent = line ? "It fits. Lay it here?" : c.kind === "look" ? `Look at the ${placeName(pick.cell)}?` : c.kind === "cut" ? "Remove this line?" : `${CARDS[c.kind].name} for ${pick.to === v.me ? "yourself" : nameOf(pick.to)}?`;
     else if (line && pick.cell !== null) hint.textContent = "It doesn't fit this way. Turn it.";
-    else hint.textContent = line ? "Tap a framed square on the map, or drag the card there." : c.kind === "cut" ? "Cable cutter: tap a line on the map." : c.kind === "look" ? "Telescope: tap a corner district." : `${CARDS[c.kind].name}: choose a player, or drag it onto one.`;
+    else hint.textContent = line ? "Tap a framed square on the map, or drag the card there." : c.kind === "cut" ? "Cable cutter: tap a line on the map." : c.kind === "look" ? (lookedAt(c.kind, c, pick.cell) ?? "Telescope: tap a corner district.") : `${CARDS[c.kind].name}: choose a player, or drag it onto one.`;
     el.innerHTML = pick.toss
       ? btn("no", ICON.back, "Keep it") + btn("toss2", ICON.bin, v.myTurn ? "Throw it away" : "Wait for your turn", "go", !v.myTurn)
       : btn("toss", ICON.bin, "Throw away") + (line ? btn("turn", ICON.turn, "Turn") : "") + btn("ok", ICON.ok, v.myTurn ? verbOf(c.kind) : "Wait", "go", !ok || !v.myTurn || (line && v.blown));
@@ -353,6 +354,7 @@ export function mount(root, ctx) {
     const h = held();
     if (what === "back") return void send("back", {});
     if (what === "hturn") return void send("aim", { rot: (h.rot + 1) % 4, cell: h.cell, to: h.to });
+    if (what === "htoss") return void send("toss", { card: h.card });
     if (what === "hok") return void (isLine(h.kind) ? send("lay", { card: h.card, cell: h.cell, rot: h.rot }) : send("play", { card: h.card, cell: h.cell, to: h.to }));
     if (!pick) return;
     if (what === "turn") return turn();

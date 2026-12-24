@@ -6,9 +6,9 @@
 .obd .obd-home { position: absolute; right: 8px; bottom: 8px; width: 46px; padding: 0; font-size: 24px; line-height: 1; background: rgba(28, 36, 40, .9); } .obd-home[hidden] { display: none; }
 .obd-map { position: absolute; inset: 0; height: 100%; display: block; border: 2px solid #38434a; border-radius: 10px; background: #06090b; width: 100%; box-sizing: border-box; }
 .obd-map { touch-action: none; }
-.obd-go { display: flex; flex-wrap: wrap; gap: 8px; } .obd-go:empty { display: none; } .obd-go p { margin: 0; font-size: 15px; color: #c3ccd0; }
+.obd-go { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; } .obd-go:empty { display: none; } .obd-go p { flex: 1 1 0; min-width: 110px; margin: 0; font-size: 15px; line-height: 1.2; color: #c3ccd0; }
 .obd button { min-height: 46px; border-radius: 9px; border: 2px solid #5a666c; background: #1c2428; color: #e2e8ea; font: 700 17px system-ui, sans-serif; padding: 6px 12px; }
-.obd-go button { flex: 1 1 60px; border-color: #ffc45c; color: #ffd48a; font-size: 20px; } .obd-go button small { display: block; font-size: 13px; font-weight: 600; }
+.obd-go button { flex: 1 1 60px; border-color: #ffc45c; color: #ffd48a; font-size: 20px; white-space: nowrap; } .obd-go button small { margin-left: 8px; font-size: 13px; font-weight: 600; }
 .obd-mod { display: flex; align-items: center; gap: 10px; border: 2px solid #38434a; border-radius: 10px; padding: 5px 9px; font-size: 14px; line-height: 1.25; } .obd-mod[hidden] { display: none; } .obd-mod i { width: 40px; height: 56px; flex: none; } .obd-mod i .ob-card { border-width: 1px; } .obd-mod div { flex: 1; } .obd-mod b { font-size: 16px; } .obd-mod.used { opacity: .5; } .obd-mod button.on { background: #6b4a16; border-color: #ffc45c; }
 .obd-hand { display: flex; justify-content: center; gap: 12px; height: min(142px, 24dvh); flex: none; }
 .obd-card { height: 100%; aspect-ratio: .69; touch-action: none; } .obd-card.off { opacity: .35; } .obd-card.sel .ob-card { border-color: #ffc45c; box-shadow: 0 0 0 3px #ffc45c; }
@@ -27,6 +27,7 @@
 @media (max-width: 375px) { .obd-me { gap: 5px; font-size: 13px; } .obd-me .ob-fuel i { width: 6px; } }
 /* Choosing a space: the map takes the room of the cards. */
 .obd.choosing .obd-hand, .obd.choosing .obd-mod { display: none; }
+.obd.choosing .obd-played:not(:has(.push)) i { width: 32px; height: 46px; }
 .obd-swapped { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: #050708e6; } .obd-swapped[hidden] { display: none; } .obd-swapped h2 { margin: 0; font: 700 22px system-ui, sans-serif; color: #ffd48a; text-align: center; }
 .obd-swapped figure > div { display: flex; justify-content: center; gap: 8px; } .obd-swapped.many > div { flex-direction: column; gap: 10px; } .obd-swapped.many > div > i { transform: rotate(90deg); } .obd-swapped.many .gave, .obd-swapped.many .got { width: min(92px, 27vw, 18vh); }
 .obd-swapped > div { display: flex; align-items: center; gap: 14px; } .obd-swapped i { font: 700 34px system-ui, sans-serif; color: #ffc45c; } .obd-swapped figure { margin: 0; text-align: center; font-size: 16px; color: #c4ccd0; } .obd-swapped .gave, .obd-swapped .got { position: relative; width: min(118px, 32vw); aspect-ratio: .69; margin-bottom: 8px; perspective: 600px; }

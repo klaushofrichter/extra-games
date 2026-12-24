@@ -58,7 +58,7 @@ Tap a player's box on the board to choose who begins, or leave it to chance, and
 - **Blown fuse:** choose another player. They can't lay lines until the fuse is repaired.
 - **New fuse:** repairs a blown fuse, your own or somebody else's.
 - **Cable cutter:** takes one line off the board. Everything behind it goes dark until somebody closes the gap. The plant and the districts can't be cut.
-- **Telescope:** choose a corner district. Only you see whether it is the faulty one. Everybody sees where you look. Say what you like about it.
+- **Telescope:** choose a corner district. Only you see whether it is the faulty one. Everybody sees where you look. Say what you like about it. Once a line has reached the faulty district everybody knows it, and the telescope can only be thrown away.
 
 ### Throw a card away
 

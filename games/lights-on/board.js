@@ -6,7 +6,7 @@
 // The board may face any edge: the map stays, pictures and words turn. Reduced motion: everything only fades.
 import { esc, localFrame, playerColor, remainingMs, ROT, seatPlates, svg, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
-import { askOf, binStack, cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, DISTRICTS, drawSteps, facePos, fedSides, H, ICON, isLine, layers, leanOf, maskOf, NEXT, NEXT_MS, pastText, pictureOf, PLANT, placeName, power, rolePos, routePath, starsText, terminalsSVG, W, WATCH_MS, verbOf } from "/games/lights-on/assets/shared.js";
+import { askOf, binStack, cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, DISTRICTS, drawSteps, facePos, fedSides, H, ICON, isLine, layers, leanOf, lookedAt, maskOf, NEXT, NEXT_MS, noUse, pastText, pictureOf, PLANT, placeName, power, rolePos, routePath, starsText, terminalsSVG, W, WATCH_MS, verbOf } from "/games/lights-on/assets/shared.js";
 import { placeOfZone } from "/games/lights-on/assets/astro.js";
 import { nightSky } from "/games/lights-on/assets/skyview.js";
 import { KEY, remember } from "/games/lights-on/assets/portraits.js";
@@ -433,10 +433,11 @@ export function mount(root, ctx) {
     for (const p of seated()) plateOf(p.seat)?.classList.toggle("lo-chosen", h.to === p.seat);
     tools.hidden = !mine || !!drag?.moved || flying;
     if (tools.hidden) return;
-    const ok = loose.discard || h.ok, line = isLine(loose.kind), who = loose.kind === "blow" || loose.kind === "fix";
+    const none = noUse(loose.kind, h, view.faulty); // nothing to do with it: the button throws it away
+    const ok = loose.discard || none || h.ok, line = isLine(loose.kind), who = loose.kind === "blow" || loose.kind === "fix";
     const where = who ? "drop it on a player's box" : loose.kind === "cut" ? "drop it on a line" : "drop it on a corner district";
-    const say = loose.discard ? "Throw it away?" : h.ok ? (line ? "It fits. Lay it here?" : `${CARDS[loose.kind].name}${h.to !== null ? ` for ${nameOf(h.to)}` : ""}: ${askOf(loose.kind)}`) : line ? (over && view.grid[h.cell] === null && h.fits.flat().includes(h.cell) ? "Turn it, then it fits" : "Drag it to a framed square") : `${CARDS[loose.kind].name}: ${where}`;
-    tools.innerHTML = `<p>${esc(say)}</p><div><button type="button" data-do="back">${ICON.back}<span>Take back</span></button>${line ? `<button type="button" data-do="turn">${ICON.turn}<span>Turn</span></button>` : ""}<button type="button" class="go" data-do="ok" ${ok ? "" : "disabled"}>${ICON.ok}<span>${loose.discard ? "Throw away" : verbOf(loose.kind)}</span></button></div>`;
+    const say = loose.discard ? "Throw it away?" : none ? `${none} Throw it away?` : h.ok ? (line ? "It fits. Lay it here?" : `${CARDS[loose.kind].name}${h.to !== null ? ` for ${nameOf(h.to)}` : ""}: ${askOf(loose.kind)}`) : line ? (over && view.grid[h.cell] === null && h.fits.flat().includes(h.cell) ? "Turn it, then it fits" : "Drag it to a framed square") : (lookedAt(loose.kind, h, h.cell) ?? `${CARDS[loose.kind].name}: ${where}`);
+    tools.innerHTML = `<p>${esc(say)}</p><div><button type="button" data-do="back">${ICON.back}<span>Take back</span></button>${line ? `<button type="button" data-do="turn">${ICON.turn}<span>Turn</span></button>` : ""}<button type="button" class="go" data-do="ok" ${ok ? "" : "disabled"}>${none ? ICON.bin : ICON.ok}<span>${loose.discard || none ? "Throw away" : verbOf(loose.kind)}</span></button></div>`;
     // Below the card as its player sees it; above it when there is no room there. Never off the board.
     const at = seatRot(loose.seat), a = (at * Math.PI) / 180, flat = Math.abs(at) === 90;
     const hw = flat ? 62 : 190, hh = flat ? 190 : 62, out = 122;
@@ -576,7 +577,7 @@ export function mount(root, ctx) {
     if (what === "turn") return turn();
     if (what === "back") return void act("back", {});
     const { cell, rot, to } = view.held, card = loose.card;
-    if (loose.discard) return void act("toss", { card });
+    if (loose.discard || noUse(loose.kind, view.held, view.faulty)) return void act("toss", { card });
     act(isLine(loose.kind) ? "lay" : "play", { card, cell, rot, to });
   });
 
