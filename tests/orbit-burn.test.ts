@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { STYLES } from "../games/orbit-burn/ai/agent.ts";
-import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, pathOf, pointsFor, power, PUSH, raceOrder, reach, reachable, reveal, startRace, swapCard, turnOrder, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
+import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, pathOf, pointsFor, power, raceOrder, reach, reachable, reveal, startPush, startRace, swapCard, turnOrder, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, mapOf, MAPS } from "../games/orbit-burn/engine/track.ts";
 import { countOf } from "../games/orbit-burn/assets/maps.js";
 import { SLABS } from "../games/orbit-burn/assets/tracks/slabs.js";
@@ -38,6 +38,10 @@ describe("Orbit Burn's tracks", () => {
   it("walls keep the lanes apart", () => {
     const t = tracks[0], beside = at(t, 3, 0, 1);
     expect(t.spaces[beside].next.map((n) => t.spaces[n].lane)).toEqual([0]);
+    // Only Sidestep gets over: one lane to the side, then the card and one more in the new lane.
+    expect(t.spaces[beside].beside.map((n) => t.spaces[n].lane)).toEqual([1]);
+    const r = put(t, [beside, at(t, 0, 0, 0)]), lanes = (mod?: "sidestep") => new Set(options(t, r, 0, { card: 1, mod }).map((o) => t.spaces[o.to].lane));
+    expect([[...lanes()], lanes("sidestep").has(1)]).toEqual([[0], true]);
   });
 });
 
@@ -181,6 +185,20 @@ describe("Orbit Burn's moves", () => {
     expect(far(6)).toEqual(options(t, r, 0, { card: 2 }).map((o) => o.to));
     expect(far(2)).toEqual(options(t, r, 0, { card: 1 }).map((o) => o.to));
   });
+  it("replenish: whoever used their modifier gets another one when the round is over, but no spare tank for a full ship", () => {
+    const got = new Set<string>();
+    for (let seed = 1; seed <= 80; seed++) for (const on of [true, false]) {
+      const r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0), at(t, 0, 1, 0)], { replenish: on });
+      Object.assign(r.ships[0], { mod: "brake", used: true, fueled: true });
+      Object.assign(r.ships[1], { mod: "shield", used: false });
+      endRound(t, r, rng(seed));
+      expect(r.ships[1]).toMatchObject({ mod: "shield", used: false });
+      expect([r.ships[0].used, r.ships[2].mod]).toEqual([!on, null]);
+      expect(r.ships[0].renewed).toEqual(on ? { from: "brake", n: 1 } : undefined);
+      if (on) got.add(r.ships[0].mod!); else expect(r.ships[0].mod).toBe("brake");
+    }
+    expect([...got].sort()).toEqual(MODS.filter((m) => m !== "brake" && m !== "extra-tank").sort());
+  });
   it("a player's view hides the cards of the others and the order of the own pile", () => {
     const r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0)]);
     r.ships[1].mod = "brake";
@@ -213,11 +231,15 @@ describe("Orbit Burn's races", () => {
     for (const n of [2, 3, 4, 5, 6, 7, 8]) {
       const t = tracks.find((x) => x.ships >= n)!, grid = Array.from({ length: n }, (_, i) => (i * 3 + 1) % n === 0 && n % 3 === 0 ? i : n - 1 - i), r = startRace(t, rules(3, { push: true }), Array(n).fill(null), rng(4), grid);
       const extra = grid.map((ship) => power(r, ship, { card: 3 }) - 3);
-      expect(extra).toEqual(grid.map((_, i) => PUSH[n]?.[n - 1 - i] ?? 0));
+      expect(extra).toEqual(grid.map((_, i) => startPush(t, n)[n - 1 - i] ?? 0));
       expect(extra.some(Boolean)).toBe(n >= 4);
       r.round = 2;
       expect(grid.map((ship) => power(r, ship, { card: 3 }))).toEqual(grid.map(() => 3));
     }
+  });
+  it("the start push is smaller for four and six ships on a larger track than they need", () => {
+    const on = (id: string, n: number) => startPush(tracks.find((x) => x.id === id)!, n);
+    expect([on("broken-moon", 4), on("iron-ring", 4), on("grave-of-titans-ccw", 4), on("iron-ring", 5), on("grave-of-titans", 5), on("iron-ring-ccw", 6), on("grave-of-titans", 6), on("grave-of-titans", 8)]).toEqual([[2, 1], [1], [1], [1, 1], [1, 1], [2, 1, 1], [1, 1], [2, 2, 1, 1, 1]]);
   });
   it("a ship that has refueled may fly into the station again, and through it", () => {
     for (const t of tracks) {

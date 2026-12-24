@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadGame, replaysExactly, start } from "./harness.ts";
+import { startFacts, wasBlocked } from "../games/orbit-burn/assets/parts.js";
 
 const game = await loadGame("orbit-burn");
 const orbit = (n: number, settings: Record<string, unknown> = {}, seed = 1) => { const r = start(game, n, settings, seed); return { ...r, go: () => r.clock.advance() }; };
@@ -131,18 +132,41 @@ describe("Orbit Burn at the table", () => {
     expect(JSON.stringify([rt.boardView(), (rt.view(1) as any).swapped])).not.toContain("gave");
     expect(send(0, "swap", { mod: "computer-reset" })).toBe(false);
   });
+  it("tells everybody the starting conditions, all race", () => {
+    const { rt, go } = orbit(4, { map: "iron-ring", laps: "2", modifiers: "off", thrusters: false }), v = rt.boardView() as any;
+    expect(v.start).toMatchObject({ mods: "off", thrusters: false, swap: false, cards: v.ships[0].cards });
+    expect(v.start.push).toEqual(v.ships.map((_: any, i: number) => (i === v.grid[3] ? 1 : 0)));
+    expect(startFacts(v).slice(0, 4)).toEqual([["Track", "Iron Ring"], ["Direction", "clockwise"], ["Laps", `2, with ${v.start.cards} cards`], ["Refuel", "by the end of lap 1"]]);
+    go();
+    expect((rt.view(1) as any).start).toEqual(v.start);
+  });
+  it("remembers for one round who was blocked, so that board and phone can say why somebody chooses again", () => {
+    const v = { round: 4, past: [{ round: 2, ship: 1, note: "blocked" }, { round: 3, ship: 0, note: "blocked" }, { round: 3, ship: 1, note: "" }] };
+    expect([0, 1].map((i) => wasBlocked(v, i))).toEqual([true, false]);
+  });
+  it("replenish: always one modifier; the phone learns the next one, the others don't", () => {
+    let fresh = 0;
+    const rt = play(4, { laps: "2", replenish: true }, 3, (g: any) => { for (let i = 0; i < 4; i++) { const v = g.view(i); if (v.phase !== "pick" || v.ships[i].place) continue; expect(v.used && v.renewed === null && v.round > 2).toBe(false); fresh = Math.max(fresh, v.renewed?.n ?? 0); expect(g.boardView().ships[i].mod === null || v.used).toBe(true); expect(g.boardView().ships[i].lastMod).toBe(v.renewed?.from ?? null); } });
+    expect(rt.over).toBeTruthy();
+    expect(fresh).toBeGreaterThan(1);
+  });
   it("keeps the points of every race for the winner's announcement", () => {
     const rt = play(4, { laps: "2", races: "3" }, 5), v = rt.boardView() as any;
     expect(v.results.length).toBe(3);
     expect(v.ships.map((x: any) => x.points)).toEqual(v.ships.map((_: any, i: number) => v.results.reduce((a: number, r: number[]) => a + r[i], 0)));
     expect(v.results.at(-1)).toEqual(v.won);
   });
-  it("gives everybody another ship, and lets a player change it at any time", () => {
+  it("gives everybody another ship, and lets a player change it until the first move", () => {
     const { rt } = orbit(8), designs = () => (rt.boardView() as any).ships.map((s: any) => s.design);
     expect(new Set(designs()).size).toBe(8);
     expect(rt.submit(3, { name: "ship", payload: { design: 9 } } as any, "human")).toMatchObject({ ok: true });
     expect(designs()[3]).toBe(9);
     for (const design of [10, -1, 1.5, "x", null]) expect(rt.submit(3, { name: "ship", payload: { design } } as any, "human")).toMatchObject({ ok: false });
+    const { rt: on, go } = orbit(2, { modifiers: "off" }), ship = (design: number) => (on.submit(0, { name: "ship", payload: { design } } as any, "human") as any).ok, change = () => (on.view(0) as any).changeShip;
+    go();
+    expect([change(), ship(3)]).toEqual([true, true]); // the first cards are being chosen
+    for (const seat of [0, 1]) on.submit(seat, { name: "pick", payload: { card: (on.view(seat) as any).playable[0] } } as any, "human");
+    expect([change(), ship(4)]).toEqual([false, false]);
   });
   it("draws the grid by chance: over many games everybody starts everywhere about as often", () => {
     const n = 4, games = 400, count = Array.from({ length: n }, () => Array(n).fill(0));

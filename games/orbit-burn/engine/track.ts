@@ -95,7 +95,8 @@ export function buildTrack(map: TrackMap): Track {
         for (const other of [lane - 1, lane + 1]) {
           if (other < 0 || other >= s.lanes) continue;
           const mid = (j + 0.5) / c, o = ids[si][other];
-          if (!walled(s, lane, other, mid)) sp.beside.push(o[Math.min(o.length - 1, Math.floor(mid * o.length))]);
+          // Also over a wall: only Sidestep goes there (E-261).
+          sp.beside.push(o[Math.min(o.length - 1, Math.floor(mid * o.length))]);
         }
       });
     }

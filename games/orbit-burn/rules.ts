@@ -15,7 +15,7 @@ export interface State {
   phase: "grid" | "fit" | "pick" | "move" | "result" | "over";
   /** The ship's index in the race is the pilot's here. */
   pilots: Pilot[];
-  settings: { map: string; direction: string; laps: number; races: number; mods: "off" | "dealt" | "pick"; thrusters: boolean; swap: boolean };
+  settings: { map: string; direction: string; laps: number; races: number; mods: "off" | "dealt" | "pick"; thrusters: boolean; swap: boolean; replenish?: boolean };
   raceNo: number; map: string; race: Race; grid: number[]; past: Past[];
   /** Before the race, by pilot: is the modifier settled (E-237)? */
   fit: boolean[];
@@ -42,7 +42,7 @@ function newRace(s: State, ctx: Ctx, events: Ev[]): void {
   const mods = s.settings.mods === "dealt" ? shuffle([...MODS], ctx.random).slice(0, n) : s.pilots.map(() => null);
   s.fit = s.pilots.map(() => s.settings.mods === "off");
   s.grid = shuffle(s.pilots.map((_, i) => i), ctx.random);
-  s.race = startRace(t, { laps: s.settings.laps, cards: cardsFor(t, s.settings.laps), thrusters: s.settings.thrusters, order: "leader", dock: "stop", swap: s.settings.swap, push: true }, mods, ctx.random, s.grid);
+  s.race = startRace(t, { laps: s.settings.laps, cards: cardsFor(t, s.settings.laps), thrusters: s.settings.thrusters, order: "leader", dock: "stop", swap: s.settings.swap, replenish: s.settings.mods !== "off" && !!s.settings.replenish, push: true }, mods, ctx.random, s.grid);
   s.phase = "grid"; s.past = []; s.won = [];
   events.push({ name: "grid", data: { race: s.raceNo } });
   ctx.setTimer("go", GRID_MS * n + 2500);
@@ -52,6 +52,8 @@ function newRound(s: State): void {
   s.phase = "pick";
   for (const x of s.race.ships) if (x.place === 0 && !x.hand.length) x.pick = { card: 0 };
 }
+/** Another ship can be taken from the grid on until the first ship of a race moves. */
+const mayChangeShip = (s: State) => s.phase === "grid" || s.phase === "fit" || (s.phase === "pick" && s.race.round === 1);
 const chosen = (s: State) => s.race.ships.every((x) => x.place !== 0 || x.pick);
 
 /** A card given back goes to the others that nobody has; another one of those comes. */
@@ -139,12 +141,15 @@ function publicView(s: State, me = -1) {
   const open = moving >= 0 ? turnChoices(s) : [];
   return {
     phase: s.phase, map: s.map, laps: s.settings.laps, races: s.settings.races, raceNo: s.raceNo, round: s.race.round, grid: s.grid, past: s.past, won: s.won, results: s.results ?? [],
+    changeShip: mayChangeShip(s),
+    /** The starting conditions, the same all race. */
+    start: { cards: s.race.rules.cards, mods: s.settings.mods, thrusters: s.race.rules.thrusters, swap: s.race.rules.swap, replenish: !!s.race.rules.replenish, push: s.pilots.map((_, i) => s.race.push?.[i] ?? 0) },
     moving, targets: moving >= 0 ? open[0].options.map((o) => o.to) : [],
     ships: s.pilots.map((p, i) => {
       const x = s.race.ships[i];
       return {
         seat: p.seat, name: p.name, design: p.design, points: p.points, space: x.space, line: x.line, place: x.place, position: x.place > 0 ? x.place : order.indexOf(i) + 1 ? s.race.finished + order.indexOf(i) + 1 : 0, fueled: x.fueled, gauge: gauge(t, s.race, x),
-        cards: x.hand.length + x.draw.length, picked: !!x.pick, card: s.phase === "move" && x.pick ? x.pick.card : null, mods: s.settings.mods !== "off" && !!x.mod, ready: s.fit[i], mod: x.used ? x.mod : null, push: pushOf(s.race, i), /** Moves before the others in the round to come (Early Ignition). */ first: !!s.race.first?.includes(i),
+        cards: x.hand.length + x.draw.length, picked: !!x.pick, card: s.phase === "move" && x.pick ? x.pick.card : null, mods: s.settings.mods !== "off" && !!x.mod, ready: s.fit[i], mod: x.used ? x.mod : null, /** Replenished: the modifier used before the present one. */ lastMod: x.renewed?.from ?? null, push: pushOf(s.race, i), /** Moves before the others in the round to come (Early Ignition). */ first: !!s.race.first?.includes(i),
       };
     }),
     leaders: s.phase === "pick" ? leaders(t, r) : [],
@@ -159,7 +164,7 @@ function seatView(s: State, seat: number) {
     ...v, me, myTurn: picking || going || fitting, picking, going, fitting, fitMode: s.settings.mods,
     hand: x.hand, playable: picking ? choices(t, s.race, me) : [], pick: x.pick, /** How far my card takes me this round, a modifier and others' Gravity Wells included; and whose they are. */
     flies: s.phase === "move" && x.pick ? power(s.race, me, x.pick) : null, pulledBy: s.phase === "move" ? (s.wells ?? []).filter((w) => w.target === me && !w.held).map((w) => s.pilots[w.ship].name) : [], canTakeBack: s.phase === "pick" && !!x.pick && x.pick.card > 0,
-    mod: x.mod, used: x.used, maySwap: picking && x.maySwap, swapped: s.swaps?.[me] ?? null, usable: picking && !!x.mod && mayUse(t, s.race, me, x.mod),
+    mod: x.mod, used: x.used, renewed: x.renewed ?? null, maySwap: picking && x.maySwap, swapped: s.swaps?.[me] ?? null, usable: picking && !!x.mod && mayUse(t, s.race, me, x.mod),
     turn: going ? turnChoices(s).map((c) => ({ mod: c.pick.mod ?? null, targets: c.options.map((o) => o.to) })) : [],
     // For the AI players: the race as this seat may know it.
     race: { ...viewOf(s.race, me) },
@@ -195,7 +200,7 @@ export default defineGame<State>({
     const s = {
       phase: "grid", raceNo: 1, map: "", grid: [], past: [], won: [], fit: [],
       pilots: ctx.seats.map((x, i) => ({ seat: x.seat, name: x.name, design: designs[i], points: 0, stats: zero() })),
-      settings: { map: String(settings.map), direction: String(settings.direction), laps: Number(settings.laps), races: Number(settings.races), mods: String(settings.modifiers) as State["settings"]["mods"], thrusters: !!settings.thrusters, swap: !!settings.blockedSwap },
+      settings: { map: String(settings.map), direction: String(settings.direction), laps: Number(settings.laps), races: Number(settings.races), mods: String(settings.modifiers) as State["settings"]["mods"], thrusters: !!settings.thrusters, swap: !!settings.blockedSwap, replenish: !!settings.replenish },
     } as unknown as State;
     newRace(s, ctx, []);
     return s;
@@ -205,8 +210,9 @@ export default defineGame<State>({
     const me = old.pilots.findIndex((p) => p.seat === seat), p = (intent.payload ?? {}) as Record<string, unknown>;
     if (me < 0) return { reject: "You are not in this race" };
     const s = structuredClone(old), t = trackOf(s.map), x = s.race.ships[me], events: Ev[] = [];
-    // Quiet: another ship, at any time; it changes nothing but the look.
+    // Quiet: another ship, until a race's first move; it changes nothing but the look.
     if (intent.name === "ship") {
+      if (!mayChangeShip(s)) return { reject: "You choose your ship before the first move" };
       if (!Number.isInteger(p.design) || !SHIPS[p.design as number]) return { reject: "There is no such ship" };
       s.pilots[me].design = p.design as number;
       return { state: s, events };

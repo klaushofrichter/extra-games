@@ -11,6 +11,8 @@ export type Mod = (typeof MODS)[number];
 export const TUNE = { slipstream: 2, slipRange: 2, pull: 1, tow: 1, sidestep: 1, jumpCost: 1, shieldMax: 2 };
 /** The start push by number of ships, for the last ship on the grid, the last but one and so on (E-259). */
 export const PUSH: Record<number, number[]> = { 4: [2, 1], 5: [1, 1], 6: [2, 1, 1], 7: [2, 1, 1, 1], 8: [2, 2, 1, 1, 1] };
+/** The start push on a track: on a larger one than the ships need, a smaller push does for four and for six ships (E-260). */
+export const startPush = (t: Track, ships: number): number[] => (t.ships >= ships + 2 ? ({ 4: [1], 6: [1, 1] } as typeof PUSH)[ships] : undefined) ?? PUSH[ships] ?? [];
 export interface Rules {
   laps: number;
   /** Movement cards per ship. */
@@ -25,6 +27,8 @@ export interface Rules {
   push?: boolean;
   /** House rule: a blocked ship may swap one card, whichever, before it picks again. */
   swap: boolean;
+  /** Option: whoever used their modifier gets another one by chance when the round is over (E-262). */
+  replenish?: boolean;
 }
 export interface Pick { card: number; mod?: Mod; target?: number }
 export interface Ship {
@@ -34,6 +38,8 @@ export interface Ship {
   fueled: boolean;
   hand: number[]; draw: number[]; played: number[];
   mod: Mod | null; used: boolean;
+  /** Replenished: the modifier that the present one replaced, and how many times that happened. */
+  renewed?: { from: Mod; n: number };
   pick: Pick | null;
   /** Was blocked and may swap a card (the house rule). */
   maySwap: boolean;
@@ -67,7 +73,8 @@ export function startRace(t: Track, rules: Rules, mods: (Mod | null)[], random: 
   grid.forEach((ship, i) => (ships[ship].space = t.grid[i]));
   const r: Race = { round: 1, rules, ships, queue: [], dragged: [], behind: [], finished: 0 };
   // The last on the grid moves last, when the good spaces are taken (E-246).
-  if (rules.push && PUSH[grid.length]) { r.push = ships.map(() => 0); PUSH[grid.length].forEach((n, k) => (r.push![grid.at(-1 - k)!] = n)); }
+  const push = rules.push ? startPush(t, grid.length) : [];
+  if (push.length) { r.push = ships.map(() => 0); push.forEach((n, k) => (r.push![grid.at(-1 - k)!] = n)); }
   tidyLeader(t, r, random);
   return r;
 }
@@ -275,6 +282,13 @@ export function endRound(t: Track, r: Race, random: Random): boolean {
   for (const s of r.ships) if (racing(s) && !r.rules.thrusters && !s.hand.length) s.place = -1;
   const left = r.ships.filter(racing);
   if (left.length <= 1) { for (const s of left) s.place = ++r.finished; return true; }
+  if (r.rules.replenish) for (const s of r.ships) if (racing(s) && s.mod && s.used) {
+    // Another one than the one just used, and no spare tank for a ship that needs none.
+    const may = MODS.filter((m) => m !== s.mod && !(m === "extra-tank" && s.fueled));
+    s.renewed = { from: s.mod, n: (s.renewed?.n ?? 0) + 1 };
+    s.mod = may[Math.floor(random() * may.length)];
+    s.used = false;
+  }
   tidyLeader(t, r, random);
   return false;
 }
