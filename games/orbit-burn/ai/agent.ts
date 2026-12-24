@@ -126,5 +126,9 @@ export function swapFirst(_t: Track, r: Race, me: number): number | null {
 export function useFirst(t: Track, r: Race, me: number): { mod: Mod; give: number[] } | null {
   const s = r.ships[me], low = [...s.hand].sort((a, b) => a - b);
   if (s.mod === "reboot" && mayUse(t, r, me, "reboot") && (TUNE.reboot === 1 ? low[0] === 1 : low[1] <= 2)) return { mod: "reboot", give: low.slice(0, TUNE.reboot) };
+  if (s.mod === "computer-reset" && mayUse(t, r, me, s.mod)) {
+    const mean = (a: number[]) => a.reduce((x, c) => x + c, 0) / a.length;
+    if (mean(s.hand) < mean(s.draw) - 1.3) return { mod: s.mod, give: [] };
+  }
   return null;
 }

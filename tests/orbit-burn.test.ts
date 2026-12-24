@@ -160,6 +160,19 @@ describe("Orbit Burn's moves", () => {
     useNow(r, 0, "reboot", rng(3), [s.hand[0]]);
     expect([s.hand.length, all()]).toEqual([3, before]);
   });
+  it("Computer Reset changes the whole hand for others of the pile, and loses no card", () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0)]), s = r.ships[0], all = () => [...s.hand, ...s.draw].sort().join("");
+      s.draw = [6, 6, 6, 6]; s.hand = [1, 1, 2];
+      const before = all();
+      useNow(r, 0, "computer-reset", rng(seed));
+      expect([s.hand, s.draw.length, all(), s.played, s.used]).toEqual([[6, 6, 6], 4, before, [], true]);
+      // A short pile: whatever it has, and the rest from the old cards.
+      s.draw = [5]; s.hand = [1, 1, 2];
+      useNow(r, 0, "computer-reset", rng(seed));
+      expect([s.hand[0], s.hand.length, s.draw.length]).toEqual([5, 3, 1]);
+    }
+  });
   it("a player's view hides the cards of the others and the order of the own pile", () => {
     const r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0)]);
     r.ships[1].mod = "brake";

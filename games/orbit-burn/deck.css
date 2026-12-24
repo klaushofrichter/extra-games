@@ -28,6 +28,7 @@
 /* Choosing a space: the map takes the room of the cards. */
 .obd.choosing .obd-hand, .obd.choosing .obd-mod { display: none; }
 .obd-swapped { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: #050708e6; } .obd-swapped[hidden] { display: none; } .obd-swapped h2 { margin: 0; font: 700 22px system-ui, sans-serif; color: #ffd48a; text-align: center; }
+.obd-swapped figure > div { display: flex; justify-content: center; gap: 8px; } .obd-swapped.many > div { flex-direction: column; gap: 10px; } .obd-swapped.many > div > i { transform: rotate(90deg); } .obd-swapped.many .gave, .obd-swapped.many .got { width: min(92px, 27vw, 18vh); }
 .obd-swapped > div { display: flex; align-items: center; gap: 14px; } .obd-swapped i { font: 700 34px system-ui, sans-serif; color: #ffc45c; } .obd-swapped figure { margin: 0; text-align: center; font-size: 16px; color: #c4ccd0; } .obd-swapped .gave, .obd-swapped .got { position: relative; width: min(118px, 32vw); aspect-ratio: .69; margin-bottom: 8px; perspective: 600px; }
 .obd-swapped .got .ob-card { position: absolute; inset: 0; backface-visibility: hidden; transition: transform .5s; } .obd-swapped .got .move { transform: rotateY(-180deg); } .obd-swapped .got.open .back { transform: rotateY(180deg); } .obd-swapped .got.open .move { transform: none; box-shadow: 0 0 22px #ffc45c99; }
 .obd-mod.drop { border-color: #ffc45c; background: #3a2c14; box-shadow: 0 0 16px #ffc45c88; }

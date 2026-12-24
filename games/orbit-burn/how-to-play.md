@@ -54,7 +54,7 @@ With **Out of cards? Fly on, 1 space a round** on, a ship without cards is not l
 **Modifier cards** come in two ways, for one use in each race:
 
 - *Dealt by chance*: everybody gets another one. If you do not like yours, you may give it back once, before the race, and get another.
-- *Everybody picks one* of the ten. Two players may pick the same.
+- *Everybody picks one* of the eleven. Two players may pick the same.
 
 Only you know yours until you use it. Then the board shows it to everybody. If your ship is blocked, or the modifier finds nothing to work on, you keep it for later; only a Gravity Well is spent as soon as the cards are shown.
 
@@ -86,6 +86,7 @@ You decide when you see where the others have gone. The spaces it opens have a d
 
 - **Extra Tank**: you need not refuel. It opens when you pass the station for the last time.
 - **System Reboot**: throw one card away and draw a new one, before you choose. The card is gone for good.
+- **Computer Reset**: put all cards of your hand back into your pile and draw as many others, before you choose. The pile is shuffled; no card is lost. The new ones are others from the pile, unless too few are left there.
 
 ## Winning and points
 

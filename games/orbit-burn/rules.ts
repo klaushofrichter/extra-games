@@ -21,8 +21,8 @@ export interface State {
   fit: boolean[];
   /** This round's Gravity Wells. */
   wells?: { ship: number; target: number; held: boolean }[];
-  /** Each pilot's last swap: the card given and the card got, for their own phone only; `n` counts them. */
-  swaps?: ({ gave: number; got: number; n: number } | null)[];
+  /** Each pilot's last swap: the cards given and the cards got, for their own phone only; `n` counts them. */
+  swaps?: ({ gave: number[]; got: number[]; n: number } | null)[];
   /** The points of the race that just ended, by pilot. */
   won: number[];
 }
@@ -125,8 +125,8 @@ function endRace(s: State, ctx: Ctx, events: Ev[]): void {
 }
 
 /** After a swap: the log tells everybody that a card was swapped, the pilot's phone which one for which. */
-function swapped(s: State, ship: number, gave: number, mod?: Mod) {
-  (s.swaps ??= s.pilots.map(() => null))[ship] = { gave, got: s.race.ships[ship].hand.at(-1) ?? 0, n: (s.swaps?.[ship]?.n ?? 0) + 1 };
+function swapped(s: State, ship: number, gave: number[], mod?: Mod) {
+  (s.swaps ??= s.pilots.map(() => null))[ship] = { gave, got: s.race.ships[ship].hand.slice(-gave.length), n: (s.swaps?.[ship]?.n ?? 0) + 1 };
   s.past.push({ round: s.race.round, ship, card: 0, ...(mod ? { mod } : {}), note: "swapped" });
   return { state: s, events: [{ name: "swap", data: { ship, mod: mod ?? null } }] };
 }
@@ -252,17 +252,24 @@ export default defineGame<State>({
         return { state: s, events: [{ name: "back", data: { ship: me } }] };
       case "swap":
         if (x.pick) return { reject: "You have chosen already" };
+        if (p.mod === "computer-reset") {
+          if (!mayUse(t, s.race, me, p.mod)) return { reject: "You can't use that modifier now" };
+          const gave = [...x.hand];
+          useNow(s.race, me, p.mod, ctx.random);
+          s.pilots[me].stats.mods++;
+          return swapped(s, me, gave, p.mod);
+        }
         // After being blocked (the house rule), or with System Reboot, which has to be named then.
         if (x.maySwap && p.mod === undefined) {
           if (!x.hand.includes(p.card as number)) return { reject: "You don't have that card" };
           swapCard(s.race, me, p.card as number, ctx.random);
-          return swapped(s, me, p.card as number);
+          return swapped(s, me, [p.card as number]);
         }
         if (!mayUse(t, s.race, me, "reboot")) return { reject: "You can't swap a card now" };
         if (!x.hand.includes(p.card as number)) return { reject: "You don't have that card" };
         useNow(s.race, me, "reboot", ctx.random, [p.card as number]);
         s.pilots[me].stats.mods++;
-        return swapped(s, me, p.card as number, "reboot");
+        return swapped(s, me, [p.card as number], "reboot");
     }
     return { reject: "Unknown move" };
   },
@@ -303,7 +310,7 @@ export default defineGame<State>({
     if (v.picking) {
       const card = swapFirst(t, race, v.me), swap = useFirst(t, race, v.me);
       if (card !== null) return { name: "swap", payload: { card } };
-      if (swap) return { name: "swap", payload: { card: swap.give[0], mod: "reboot" } };
+      if (swap) return { name: "swap", payload: { ...(swap.give.length ? { card: swap.give[0] } : {}), mod: swap.mod } };
       const p = choosePick(t, race, v.me, style, random);
       return { name: "pick", payload: { card: p.card, ...(p.mod ? { mod: p.mod } : {}) } };
     }
@@ -328,7 +335,7 @@ export default defineGame<State>({
     switch (step.intent.name) {
       case "pick": return { text: `chooses a ${p.card}${mod}` };
       case "back": return { text: "takes the card back" };
-      case "swap": return { text: `throws a ${p.card} away and draws a new card` };
+      case "swap": return p.mod === "computer-reset" ? { text: "puts all cards back and draws others" } : { text: `throws a ${p.card} away and draws a new card` };
       case "fit": return { text: p.mod ? `takes ${MOD_INFO[p.mod].name}` : (p as { back?: boolean }).back ? "gives the modifier back and gets another" : "keeps the modifier" };
       case "ship": return { text: `takes the ship ${SHIPS[(p as { design?: number }).design ?? 0]?.name}` };
       case "go": return { text: `moves the ship${mod}` };

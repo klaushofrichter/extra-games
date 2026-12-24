@@ -109,7 +109,7 @@ export function mount(root, ctx) {
     // A modifier has a line of its own: its name, and whom it hit.
     const howLine = (p) => `<div class="ob-how" style="--c:${colour(p.ship)}">${esc(MODS[p.mod].name)}${p.on === undefined ? "" : ` on <b style="--c:${colour(p.on)}">${esc(v.ships[p.on].name)}</b>${p.held ? ": shield holds" : ": −1 space"}`}${p.mod === "early-ignition" ? ": first next round" : ""}</div>`;
     // The newest round first, each under its own heading.
-    const rounds = [...v.past].reverse().map((p, k, all) => `${p.round !== all[k - 1]?.round ? `<h3>Round ${p.round}</h3>` : ""}${row(p.ship, p.note === "swapped" ? "⇄" : p.card || 1, p.note === "swapped" ? "swapped a card" : p.note)}${p.push ? `<div class="ob-how" style="--c:${colour(p.ship)}">Start push: +${p.push}</div>` : ""}${p.mod ? howLine(p) : ""}`);
+    const rounds = [...v.past].reverse().map((p, k, all) => `${p.round !== all[k - 1]?.round ? `<h3>Round ${p.round}</h3>` : ""}${row(p.ship, p.note === "swapped" ? "⇄" : p.card || 1, p.note === "swapped" ? (p.mod === "computer-reset" ? "swapped all cards" : "swapped a card") : p.note)}${p.push ? `<div class="ob-how" style="--c:${colour(p.ship)}">Start push: +${p.push}</div>` : ""}${p.mod ? howLine(p) : ""}`);
     const now = `<div class="ob-say">${esc(text)}</div><div class="ob-facts"><div>Round<b>${v.round}</b></div><div>Lap<b>${lap} <small>of ${v.laps}</small></b></div>${v.races > 1 ? `<div>Race<b>${v.raceNo} <small>of ${v.races}</small></b></div>` : ""}</div>${big !== null && !end ? `<div class="ob-big">${moveHTML(big)}</div>` : ""}${v.phase === "result" ? `<button type="button" data-next>Next race <span></span></button>` : ""}`;
     const past = `${end ? `<h3>Result</h3>${list.join("")}` : ""}${rounds.length ? rounds.join("") : end ? "" : "<h3>Last moves</h3>"}`;
     // The reader's first square is the left or the upper one, whichever side they sit on.
@@ -202,7 +202,7 @@ export function mount(root, ctx) {
       if (p) sling.fly(s.seat, { item: {}, to: { x: p.x + 96 * Math.cos(a), y: p.y + 96 * Math.sin(a), angle: p.rot, scale: 0.69 } }).catch(() => {});
     } else if (e.name === "swap") {
       cue(info, "clack", { times: 2, gap: 0.22, rate: 0.9 });
-      drawWindow(`${next.ships[d.ship].name} swaps a card`);
+      drawWindow(`${next.ships[d.ship].name} swaps ${d.mod === "computer-reset" ? "all cards" : "a card"}`);
       if (d.mod) await played(d.mod, d.ship);
       else await wait(500);
     } else if (e.name === "reveal") {

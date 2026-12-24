@@ -78,13 +78,16 @@ export function mount(root, ctx) {
   let shown = null, hide = 0;
   function showSwap(x) {
     const el = $(".obd-swapped"), still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    el.innerHTML = `<h2>${x.gave === x.got ? `A ${x.gave} for a ${x.got}: the same again` : `A ${x.gave} for a ${x.got}`}</h2><div><figure><div class="gave">${moveHTML(x.gave)}</div><figcaption>You gave</figcaption></figure><i>→</i><figure><div class="got">${backHTML}${moveHTML(x.got)}</div><figcaption>You got</figcaption></figure></div>`;
+    const many = x.gave.length > 1, cards = (name, a) => a.map((c) => `<div class="${name}">${name === "got" ? backHTML : ""}${moveHTML(c)}</div>`).join("");
+    el.classList.toggle("many", many);
+    el.innerHTML = `<h2>${many ? "Your new cards" : `A ${x.gave[0]} for a ${x.got[0]}${x.gave[0] === x.got[0] ? ": the same again" : ""}`}</h2><div><figure><div>${cards("gave", x.gave)}</div><figcaption>You gave</figcaption></figure><i>→</i><figure><div>${cards("got", x.got)}</div><figcaption>You got</figcaption></figure></div>`;
     el.hidden = false;
     clearTimeout(hide);
     hide = setTimeout(() => (el.hidden = true), 3200);
-    if (still) return void el.querySelector(".got").classList.add("open");
-    el.querySelector(".gave").animate([{ transform: "translateY(120%) scale(.8)", opacity: 0 }, { transform: "none", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 0.55 }], { duration: 900, easing: "ease-out", fill: "forwards" });
-    el.querySelector(".got").animate([{ transform: "translateY(-130%) rotate(-14deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 520, delay: 450, easing: "ease-out", fill: "backwards" }).finished.then(() => el.querySelector(".got")?.classList.add("open"), () => {});
+    const got = [...el.querySelectorAll(".got")], open = () => got.forEach((c) => c.classList.add("open"));
+    if (still) return void open();
+    for (const c of el.querySelectorAll(".gave")) c.animate([{ transform: "translateY(120%) scale(.8)", opacity: 0 }, { transform: "none", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 0.55 }], { duration: 900, easing: "ease-out", fill: "forwards" });
+    Promise.all(got.map((c, k) => c.animate([{ transform: "translateY(-130%) rotate(-14deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 520, delay: 450 + 130 * k, easing: "ease-out", fill: "backwards" }).finished)).then(open, () => {});
   }
 
   // ---------- the hangar: which ship to fly ----------
@@ -217,7 +220,7 @@ export function mount(root, ctx) {
     el.hidden = !m || (v.used && v.maySwap); // the room is for the cards then
     if (m) {
       el.className = `obd-mod ${v.used ? "used" : ""} ${v.maySwap ? "small" : ""} ${arm && v.picking && v.usable ? "armed" : ""}`;
-      const button = v.used || !v.picking || !v.usable ? "" : m.when === "pick" ? `<button type="button" data-arm class="${arm ? "on" : ""}">${arm ? "Don't use" : "Use"}</button>` : m.when === "swap" ? `<button type="button" data-swap="reboot" class="${swap === "reboot" ? "on" : ""}">${swap === "reboot" ? "Cancel" : "Swap"}</button>` : "";
+      const button = v.used || !v.picking || !v.usable ? "" : m.when === "pick" ? `<button type="button" data-arm class="${arm ? "on" : ""}">${arm ? "Don't use" : "Use"}</button>` : m.when === "swap" ? `<button type="button" data-swap="reboot" class="${swap === "reboot" ? "on" : ""}">${swap === "reboot" ? "Cancel" : "Swap"}</button>` : m.when === "reset" ? '<button type="button" data-reset>Reset</button>' : "";
       put(el, `<i>${modArt(v.mod)}</i><div><b>${m.name}</b><br>${v.used ? "Used" : arm && v.picking && v.usable ? "Goes with your next card." : esc(m.text)}</div>${button}`);
     }
     if (!sling.busy?.()) {
@@ -244,6 +247,7 @@ export function mount(root, ctx) {
     else if (at("[data-home]")) { eyeKey = ""; render(); }
     else if (at("[data-stay]")) await ctx.send("go", { to: null });
     else if (at("[data-arm]")) { arm = !arm; render(); }
+    else if (at("[data-reset]")) { swap = false; sel = null; await ctx.send("swap", { mod: "computer-reset" }); }
     else if (at("[data-swap]")) { const which = at("[data-swap]").dataset.swap; swap = swap === which ? false : which; sel = null; render(); }
     else if (at("[data-fly]")) await fly(sel);
     else if (at("[data-back]")) await ctx.send("back");
