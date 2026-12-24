@@ -62,18 +62,18 @@ Only you know yours until you use it. Then the board shows it to everybody. If y
 
 Tap *Use* before you fly your card; *Don't use* takes it back.
 
-![Afterburner: card 3, the ship flies 4. Slipstream: card 2 and a ship two spaces ahead, the ship flies 4. Gravity Well: card 3, the ship flies 4 and the leader one space less.](assets/help-further.svg)
+![Afterburner: card 3, the ship flies 4. Slipstream: card 2 and a ship two spaces ahead, the ship flies 4. Gravity Well: card 3, the ship flies 4 and the leader one space less. Hyper Jump: card 4, over a ship two spaces ahead.](assets/help-card.svg)
 
 - **Afterburner**: one space more than your card.
 - **Slipstream**: two spaces more. There must be a ship one or two spaces ahead in your lane when you choose your card; it may be gone when you fly.
 - **Gravity Well**: the leader flies one space less, you fly one more. Not for the leader. A Deflector Shield protects the leader, you still get your space.
 - **Hyper Jump**: jump over one ship in your way. The space it stands on counts, and the space behind it must be free. Often the ships ahead have flown on when it is your turn: with nobody to jump over you fly as usual and **keep the card**.
 
-![Hyper Jump: card 4, over a ship two spaces ahead. Sidestep: to the lane beside, then 4 spaces with card 3. Deflector Shield: blocked with a 5, the ship flies 3.](assets/help-past.svg)
-
 ### On your turn
 
 You decide when you see where the others have gone. The spaces it opens have a dashed edge on your phone.
+
+![Sidestep: to the lane beside, then 4 spaces with card 3. Emergency Brake: the fourth space is taken, the ship flies 3 with card 4. Deflector Shield: blocked with a 5, the ship flies 3.](assets/help-turn.svg)
 
 - **Sidestep**: slip to the lane beside you, if the space there is free, then fly one space more than your card.
 - **Emergency Brake**: one space less than your card.
@@ -81,7 +81,7 @@ You decide when you see where the others have gone. The spaces it opens have a d
 
 ### By itself, or before you choose
 
-![Emergency Brake: the fourth space is taken, the ship flies 3 with card 4. Extra Tank: the ship flies past the station.](assets/help-refuel.svg)
+![Extra Tank: the ship flies past the station.](assets/help-tank.svg)
 
 - **Extra Tank**: you need not refuel. It opens when you pass the station for the last time.
 - **System Reboot**: throw one card away and draw a new one, before you choose. The card is gone for good.
