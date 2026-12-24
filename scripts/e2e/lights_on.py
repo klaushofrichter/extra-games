@@ -600,9 +600,26 @@ def starview(browser, board):
     over = board.evaluate("""() => { const z = (e) => Number(getComputedStyle(e).zIndex) || 0, air = z(document.querySelector('.lo-city .lo-air'));
       return getComputedStyle(document.querySelector('.lo-city')).isolation === 'isolate' && [...document.querySelectorAll('.lo-cell')].every((c) => c.classList.contains('live') === z(c) > air) && [...document.querySelectorAll('.lo-tag')].every((t) => z(t) > air); }""")
     assert over, "it shows only where there is no light, and the cables lie over all squares"
+    # A card dragged below the hand: the strip there lights up, and the phone asks right away (E-267). Kept, then dropped again.
+    for again in (0, 1):
+        x, y = centre(d, ".lod-card" if again else ".lod-slot:last-child .lod-card")
+        d.mouse.move(x, y)
+        d.mouse.down()
+        d.mouse.move(x, y + 20, steps=3)
+        assert d.locator(".lod-bin:not([hidden]):not(.over)").count() == 1, "the place to throw a card away shows while one is dragged"
+        bx, by = centre(d, ".lod-bin")
+        d.mouse.move(bx, by, steps=5)
+        assert d.locator(".lod-bin.over").count() == 1, "it lights up under the card"
+        if not again:
+            keep(d, "phone-throw-drag")
+        d.mouse.up()
+        assert d.locator(".lod-bin:not([hidden])").count() == 0 and "Throw this card away" in d.inner_text(".lod-hint")
+        time.sleep(0.4)  # the card glides back into the hand
+        assert d.locator(".sling-drag").count() == 0 and not d.locator(".deck-toast.show").count()
+        if not again:
+            keep(d, "phone-throw-ask")
+            d.locator("[data-do=no]").click()
     # An AI player is on when the sky opens: it has to wait too.
-    d.locator(".lod-card").first.click()
-    d.locator("[data-do=toss]").click()
     d.locator("[data-do=toss2]").click()
     board.locator("[data-sky=watch]").click()
     wait(lambda: board.locator(".lo-root.lo-watch").count() and d.locator(".lod-watch:not([hidden])").count(), 8, "Starview on the board and the phone")

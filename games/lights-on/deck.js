@@ -18,6 +18,7 @@ export function mount(root, ctx) {
     <p class="lod-hint"></p>
     <div class="lod-hand"></div>
     <div class="lod-act"></div>
+    <div class="lod-bin" hidden>${ICON.bin}<span>Throw away</span></div>
     <div class="lod-watch" hidden>${ICON.star}<h2>Starview</h2><p>The game waits while the board shows the current star constellations. Tap a star or a planet there to learn its name.</p></div>
     <div class="lod-faces" hidden></div>
     <div class="lod-end" hidden></div></div>`;
@@ -45,7 +46,10 @@ export function mount(root, ctx) {
   // ---------- flinging a card to the board ----------
   let down = { x: 0, y: 0 };
   box.addEventListener("pointerdown", (e) => ((down = { x: e.clientX, y: e.clientY }), (dragged = null)));
-  const sling = slingDeck(box, ctx, {
+  /** Under the hand, where a dragged card is thrown away: the strip is there while a card is dragged (E-267). */
+  const binAt = (e) => { const b = $(".lod-bin"); return !b.hidden && e.clientY > b.getBoundingClientRect().top - 10; };
+  let binned = false; // the last card was dropped there: no word then about why it can't be flung
+  const sling = slingDeck(box, Object.create(ctx, { toast: { value: (t) => binned || ctx.toast(t) } }), {
     line: () => $(".lod-hand").getBoundingClientRect().top - 46,
     canSling: (id) => {
       const c = cardOf(Number(id));
@@ -64,19 +68,27 @@ export function mount(root, ctx) {
   let dropped = null, dragged = null;
   box.addEventListener("pointerup", (e) => {
     const el = dragged;
+    const thrown = binned = !!el && binAt(e);
     dragged = null;
     dropped = null;
+    $(".lod-bin").hidden = true;
     if (!el) return;
+    // Under the hand: the card goes back into it, and the phone asks right away.
+    if (thrown) return void ((pick = { id: Number(el.dataset.sling), rot: 0, cell: null, to: null, toss: true }), ctx.vibrate(10), draw());
     const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
     const who = [...box.querySelectorAll(".lod-people:not([hidden]) [data-seat]")].find((b) => { const q = b.getBoundingClientRect(); return [[x, y], [e.clientX, e.clientY]].some(([a, c]) => a > q.left && a < q.right && c > q.top && c < q.bottom); });
     if (who) return void (dropped = { to: Number(who.dataset.seat) });
     const m = $(".lod-map").getBoundingClientRect();
     if (!$(".lod-map").hidden && x > m.left && x < m.right && y > m.top && y < m.bottom) dropped = { x, y };
   }, { capture: true });
+  box.addEventListener("pointercancel", () => ((dragged = null), ($(".lod-bin").hidden = true)), { capture: true });
   box.addEventListener("pointermove", (e) => {
+    if (dragged) return void $(".lod-bin").classList.toggle("over", binAt(e));
     const el = e.buttons || e.pointerType === "touch" ? e.target.closest?.("[data-sling]") : null;
     if (!el || dragged || Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12) return;
     dragged = el;
+    $(".lod-bin").hidden = !!held() || view?.phase !== "playing";
+    $(".lod-bin").classList.toggle("over", binAt(e));
     // A card for a player: their names come up under the finger.
     const c = cardOf(Number(el.dataset.sling));
     if ((c?.kind === "blow" || c?.kind === "fix") && !held()) (pick = { id: c.id, rot: 0, cell: null, to: null, toss: false }), drawPeople();
