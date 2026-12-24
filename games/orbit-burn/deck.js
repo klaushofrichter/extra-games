@@ -44,12 +44,12 @@ export function mount(root, ctx) {
     if (view) render();
   }
   // ---------- a card dropped on Swap: these listeners hear of the finger before the sling's do ----------
-  let over = null, dropped = false, early = false; // early: a tap that chose the card for the next round
+  let over = null, dropped = false, early = false, onShip = false; // onShip: the finger went down on my ship on the map; early: a tap that chose the card for the next round
   const hear = new AbortController();
   /** The strip with a Swap button under the finger, while a card is dragged. */
   const swapAt = (e) => !$(".sling-drag") || !view?.picking ? null : [...box.querySelectorAll(".obd-mod:not([hidden]) [data-swap]")].map((b) => b.closest(".obd-mod")).find((el) => { const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }) ?? null;
   const hover = (el) => { if (over === el) return; over?.classList.remove("drop"); over = el; over?.classList.add("drop"); };
-  box.addEventListener("pointerdown", () => { dropped = early = false; }, { capture: true, signal: hear.signal });
+  box.addEventListener("pointerdown", (e) => { dropped = early = false; onShip = !view?.going && !!e.target.closest?.(".obd-map") && onMine(e); }, { capture: true, signal: hear.signal });
   box.addEventListener("pointermove", (e) => hover(swapAt(e)), { capture: true, signal: hear.signal });
   box.addEventListener("pointercancel", () => hover(null), { capture: true, signal: hear.signal });
   box.addEventListener("pointerup", async (e) => {
@@ -263,7 +263,7 @@ export function mount(root, ctx) {
   function findMe() {
     if (view.ships[view.me]?.place) return ctx.toast("Your ship is not on the track any more");
     ctx.gesture?.({ id: "find" }); // the table lets only the fields of a card pushed off through
-    ctx.toast("Your ship lights up on the board");
+    ctx.vibrate?.(30);
   }
   box.addEventListener("click", async (e) => {
     const at = (s) => e.target.closest?.(s), card = at("[data-sling]");
@@ -285,7 +285,7 @@ export function mount(root, ctx) {
     else if (at("[data-swap]")) { swap = !swap; sel = null; render(); }
     else if (at("[data-fly]")) await fly(sel);
     else if (at("[data-back]")) await ctx.send("back");
-    else if (at(".obd-map") && document.elementsFromPoint(e.clientX, e.clientY).some((x) => mine()?.contains(x))) findMe();
+    else if (onShip && at(".obd-map") && onMine(e)) findMe(); // not when it flew under the finger
     else if (card && ahead(view)) {
       early = true; // no "Wait for the next round" then
       const i = Number(card.dataset.sling);
@@ -301,6 +301,7 @@ export function mount(root, ctx) {
     }
   });
   const mine = () => $(`.ships [data-of="${view.me}"]`);
+  const onMine = (e) => document.elementsFromPoint(e.clientX, e.clientY).some((x) => mine()?.contains(x));
   const letGo = moveByHand($(".obd-map"), $(".turn"), {
     pan,
     turn: () => {
