@@ -5069,3 +5069,5 @@ Records are history: an older record is not edited when a newer one changes it. 
   what is pending and answers an open `whenIdle`; there are no guards against missing elements.
   *Checked:* `copper_pipes_instruments.py` takes the board away in the middle of each animation and lets nothing scheduled run
   after that, then ends three real games during a glide (`--teardown` runs only this); it fails on the board as it was.
+- **E-254 · 2026-12-23 · Klaus** — **Orbit Burn: desktop pictures.** Klaus: "Create a few desktop images for the Orbit game … 3-dimensional pictures", then "we pick 1, 2, 4 as release. We can keep the other two in reserve in the Orbit folder". Three are among games-service's desktop images (its D-460);
+  the others, Grave of Titans, the gas giant and the finish gate, wait in `art/orbit-burn/desktop/`. Made with Higgsfield from `art/orbit-burn/all-ships.webp`, all ships in players' colours on one sheet.
