@@ -17,7 +17,7 @@ export function race(t: Track, rules: Rules, styles: Style[], mods: (Mod | null)
       const c = swapFirst(t, v, i);
       if (c !== null) { swapCard(r, i, c, random); swaps++; v = viewOf(r, i); }
       const u = useFirst(t, v, i);
-      if (u) { useNow(r, i, u.mod, random, u.give); v = viewOf(r, i); }
+      if (u) { useNow(r, i, u, random); v = viewOf(r, i); }
       if (!s.hand.length) dry.add(i);
       s.pick = choosePick(t, v, i, styles[i], random);
     });

@@ -14,7 +14,7 @@ export const MAPS = [
   { id: "grave-of-titans", name: "Grave of Titans", ships: 8, w: 44, line: [[480, 742], [205, 675], [112, 480], [180, 280], [340, 165], [560, 135], [800, 165], [1040, 112], [1330, 118], [1550, 240], [1600, 440], [1545, 645], [1330, 742], [900, 740]], sections: [
     { len: 4, lanes: 4, n: 4, back: { from: 0, to: 3, spaces: 3 } }, { len: 4, lanes: 3, n: 4 }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
     { len: 5, lanes: 3, n: 5, outer: 1, walls: [[1, 0.09, 0.91]] }, { len: 4, lanes: 4, n: 4 }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
-    { len: 5, lanes: 3, n: 5 }, { len: 5, lanes: 3, n: 5, station: { from: 0, to: 4, spaces: 4 } }, { len: 3.6, lanes: 4, n: 3, kind: "start" }] },
+    { len: 5, lanes: 3, n: 5 }, { len: 5, lanes: 4, n: 5, station: { from: 0, to: 4, spaces: 4 } }, { len: 3.6, lanes: 4, n: 3, kind: "start" }] },
 ];
 /**
  * Spaces of a lane. Lanes side by side have the same number, so that a change of lane is always one clear step to the slab

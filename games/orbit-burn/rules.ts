@@ -5,7 +5,7 @@ import { count, defineGame, leastAward, list, mostAward, type GameAward, type St
 import { choosePick, chooseTurn, STYLES, swapFirst, useFirst } from "./ai/agent.ts";
 import { MODS as MOD_INFO } from "./assets/parts.js";
 import { SHIPS } from "./assets/ships.js";
-import { cardsFor, choices, endRound, gauge, leaders, mayUse, MODS, move, occupied, options, pathOf, pointsFor, power, pushOf, raceOrder, reveal, shuffle, startRace, swapCard, turnPicks, useNow, viewOf, type Mod, type Option, type Pick, type Race, type Random } from "./engine/race.ts";
+import { cardsFor, choices, endRound, gauge, leaders, mayUse, MODS, move, occupied, options, pathOf, pointsFor, power, pushOf, raceOrder, reach, reveal, shuffle, startRace, swapCard, turnPicks, useNow, viewOf, type Mod, type Option, type Pick, type Race, type Random } from "./engine/race.ts";
 import { MAPS, trackOf } from "./engine/track.ts";
 
 interface Stats { blocked: number; wasted: number; high: number; low: number; led: number; passed: number; gained: number; stop: number; left: number; wins: number; moves: number; mods: number; station: number }
@@ -70,7 +70,7 @@ export function turnChoices(s: State): { pick: Pick; options: Option[] }[] {
 }
 function fly(s: State, pick: Pick, o: Option | null, events: Ev[]): void {
   const t = trackOf(s.map), r = s.race, ship = r.queue[0], x = r.ships[ship], st = s.pilots[ship].stats, before = raceOrder(t, r).indexOf(ship), from = x.space, was = x.fueled, used = x.used;
-  const path = o ? pathOf(t, occupied(t, r, ship), from, power(r, ship, pick), o) : [], wasted = x.wasted;
+  const path = o ? pathOf(t, occupied(t, r, ship), from, reach(r, ship, pick, o), o) : [], wasted = x.wasted;
   x.pick = pick;
   move(t, r, o);
   const note: Past["note"] = !o ? "blocked" : x.place > 0 ? "finished" : x.place < 0 ? "out" : !was && x.fueled && t.spaces[x.space].station ? "refueled" : "";
@@ -262,17 +262,11 @@ export default defineGame<State>({
           s.pilots[me].stats.mods++;
           return swapped(s, me, gave, p.mod);
         }
-        // After being blocked (the house rule), or with System Reboot, which has to be named then.
-        if (x.maySwap && p.mod === undefined) {
-          if (!x.hand.includes(p.card as number)) return { reject: "You don't have that card" };
-          swapCard(s.race, me, p.card as number, ctx.random);
-          return swapped(s, me, [p.card as number]);
-        }
-        if (!mayUse(t, s.race, me, "reboot")) return { reject: "You can't swap a card now" };
+        // After being blocked (the house rule).
+        if (!x.maySwap || p.mod !== undefined) return { reject: "You can't swap a card now" };
         if (!x.hand.includes(p.card as number)) return { reject: "You don't have that card" };
-        useNow(s.race, me, "reboot", ctx.random, [p.card as number]);
-        s.pilots[me].stats.mods++;
-        return swapped(s, me, [p.card as number], "reboot");
+        swapCard(s.race, me, p.card as number, ctx.random);
+        return swapped(s, me, [p.card as number]);
     }
     return { reject: "Unknown move" };
   },
@@ -313,7 +307,7 @@ export default defineGame<State>({
     if (v.picking) {
       const card = swapFirst(t, race, v.me), swap = useFirst(t, race, v.me);
       if (card !== null) return { name: "swap", payload: { card } };
-      if (swap) return { name: "swap", payload: { ...(swap.give.length ? { card: swap.give[0] } : {}), mod: swap.mod } };
+      if (swap) return { name: "swap", payload: { mod: swap } };
       const p = choosePick(t, race, v.me, style, random);
       return { name: "pick", payload: { card: p.card, ...(p.mod ? { mod: p.mod } : {}) } };
     }
@@ -324,7 +318,7 @@ export default defineGame<State>({
   aiFallback(view) {
     const v = view as SeatView;
     if (!v.myTurn || !("race" in v)) return null;
-    if (v.fitting) return { name: "fit", payload: v.fitMode === "pick" ? { mod: "afterburner" } : { back: false } };
+    if (v.fitting) return { name: "fit", payload: v.fitMode === "pick" ? { mod: "sidestep" } : { back: false } };
     if (v.picking) return { name: "pick", payload: { card: Math.max(...v.playable) } };
     const c = v.turn.find((x) => x.targets.length) ?? v.turn[0];
     return { name: "go", payload: { to: c.targets[0] ?? null, ...(c.mod ? { mod: c.mod } : {}) } };
@@ -338,7 +332,7 @@ export default defineGame<State>({
     switch (step.intent.name) {
       case "pick": return { text: `chooses a ${p.card}${mod}` };
       case "back": return { text: "takes the card back" };
-      case "swap": return p.mod === "computer-reset" ? { text: "puts all cards back and draws others" } : { text: `throws a ${p.card} away and draws a new card` };
+      case "swap": return p.mod === "computer-reset" ? { text: "throws the lowest card away, puts the others back and draws new ones" } : { text: `puts a ${p.card} back and draws a card` };
       case "fit": return { text: p.mod ? `takes ${MOD_INFO[p.mod].name}` : (p as { back?: boolean }).back ? "gives the modifier back and gets another" : "keeps the modifier" };
       case "ship": return { text: `takes the ship ${SHIPS[(p as { design?: number }).design ?? 0]?.name}` };
       case "go": return { text: `moves the ship${mod}` };
