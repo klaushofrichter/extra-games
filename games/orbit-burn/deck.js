@@ -128,8 +128,8 @@ export function mount(root, ctx) {
     if (!me) return "You are watching";
     if (v.phase === "grid") return "The grid is drawn";
     if (v.phase === "fit") return "Waiting for the others";
-    if (v.phase === "result" || v.phase === "over") return me.place === 1 ? "You win the race!" : me.place > 1 ? `You are number ${me.place}${me.line <= v.laps ? ": only you were left on the track" : ""}` : "You are out of the race";
-    if (me.place > 0) return `You are over the line: number ${me.place}`;
+    if (v.phase === "result" || v.phase === "over") return me.place === 1 ? (v.ships.filter((x) => x.place === 1).length > 1 ? "You share the win!" : "You win the race!") : me.place > 1 ? `You are number ${me.place}${me.line <= v.laps ? ": only you were left on the track" : ""}` : "You are out of the race";
+    if (me.place > 0) return `You are over the line: number ${me.place}${v.phase === "move" ? ", with all who follow this round" : ""}`;
     if (me.place < 0) return "You are out of the race";
     if (v.picking) return swap === "blocked" ? "Which card goes back?" : swap ? "Which card do you throw away?" : v.leaders.includes(v.me) ? `You ${v.leaders.length > 1 ? "co-lead" : "lead"}: choose a card (no 6)` : "Choose a card";
     if (v.going) return (v.turn ?? []).some((c) => c.targets.length) ? "Drag your ship, or tap a space" : "Blocked";
@@ -211,9 +211,9 @@ export function mount(root, ctx) {
     const m = v.mod && MODS[v.mod], el = $(".obd-mod:not(.obd-blocked)");
     el.hidden = !m || (v.used && v.maySwap); // the room is for the cards then
     if (m) {
-      el.className = `obd-mod ${v.used ? "used" : ""} ${v.maySwap ? "small" : ""}`;
-      const button = v.used || !v.picking || !v.usable ? "" : m.when === "pick" ? `<button type="button" data-arm class="${arm ? "on" : ""}">${arm ? "In use" : "Use"}</button>` : m.when === "swap" ? `<button type="button" data-swap="reboot" class="${swap === "reboot" ? "on" : ""}">${swap === "reboot" ? "Cancel" : "Swap"}</button>` : "";
-      put(el, `<i>${modArt(v.mod)}</i><div><b>${m.name}</b><br>${v.used ? "Used" : esc(m.text)}</div>${button}`);
+      el.className = `obd-mod ${v.used ? "used" : ""} ${v.maySwap ? "small" : ""} ${arm && v.picking && v.usable ? "armed" : ""}`;
+      const button = v.used || !v.picking || !v.usable ? "" : m.when === "pick" ? `<button type="button" data-arm class="${arm ? "on" : ""}">${arm ? "Don't use" : "Use"}</button>` : m.when === "swap" ? `<button type="button" data-swap="reboot" class="${swap === "reboot" ? "on" : ""}">${swap === "reboot" ? "Cancel" : "Swap"}</button>` : "";
+      put(el, `<i>${modArt(v.mod)}</i><div><b>${m.name}</b><br>${v.used ? "Used" : arm && v.picking && v.usable ? "Goes with your next card." : esc(m.text)}</div>${button}`);
     }
     if (!sling.busy?.()) {
       const chosen = v.pick && !v.picking ? v.hand.indexOf(v.pick.card) : -1;

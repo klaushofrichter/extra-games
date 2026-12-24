@@ -2,7 +2,7 @@
 export const MODS = {
   afterburner: { name: "Afterburner", text: "Fly one space more than your card says.", when: "pick" },
   "gravity-well": { name: "Gravity Well", text: "Take one space from the leader's move and add it to yours.", when: "pick" },
-  "hyper-jump": { name: "Hyper Jump", text: "Jump over one ship on your way. Its space counts.", when: "pick" },
+  "hyper-jump": { name: "Hyper Jump", text: "Jump over one ship in your way; its space counts. Nobody there? You keep the card.", when: "pick" },
   sidestep: { name: "Sidestep", text: "Slip one lane to the side, then fly one space more than your card.", when: "turn" },
   "extra-tank": { name: "Extra Tank", text: "You need not refuel. It opens by itself when you pass the station for the last time.", when: "auto" },
   reboot: { name: "System Reboot", text: "Throw one card away and draw a new one, before you choose.", when: "swap" },

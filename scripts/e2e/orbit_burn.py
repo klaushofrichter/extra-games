@@ -119,6 +119,11 @@ def act(d, board, name, again=1):
         seen["swap"] += 1
         return True
     if seen["mod"] < 3 and d.locator("[data-arm]:not(.on)").count():
+        # Use, take it back, and use it after all.
+        d.locator("[data-arm]").click()
+        assert d.locator(".obd-mod.armed [data-arm]").inner_text() == "Don't use", "the way back is on the button"
+        d.locator("[data-arm]").click()
+        assert d.locator(".obd-mod.armed").count() == 0 and d.locator("[data-arm]").inner_text() == "Use"
         d.locator("[data-arm]").click()
         seen["mod"] += 1
     if seen["sling"] <= seen["tap"]:
