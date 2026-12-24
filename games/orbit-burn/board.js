@@ -203,7 +203,7 @@ export function mount(root, ctx) {
     const names = won.map((x) => `<b style="--c:${colour(x.i)}">${esc(x.s.name)}</b>`), who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
     const place = (s) => 1 + order.filter((x) => x.s.points > s.points).length;
     el.innerHTML = `<div class="ob-parade n${Math.min(4, won.length)}">${won.slice(0, 4).map((x) => `<span style="--c:${colour(x.i)}"><img alt="" src="${shipURL(x.s.design, colour(x.i), 256)}"></span>`).join("")}</div>
-      <div class="ob-honours"><small>After ${view.results.length} races</small><h1 class="${who.replace(/<[^>]*>/g, "").length > 26 ? "small" : ""}">${who} ${won.length > 1 ? "share the win" : "wins"}!</h1>
+      <div class="ob-honours"><small>After ${view.results.length} races</small><h1 class="${won.reduce((n, x) => n + x.s.name.length + 2, 0) > 28 ? "small" : ""}">${who} ${won.length > 1 ? "share the win" : "wins"}!</h1>
       <table><tr><th></th><th></th>${view.results.map((_, k) => `<th title="Race ${k + 1}">${k + 1}</th>`).join("")}<th>Points</th></tr>${order.map(({ s, i }) => `<tr class="${s.points === best ? "won" : ""}" style="--c:${colour(i)}"><td>${place(s)}.</td><td><span>${esc(s.name)}</span></td>${view.results.map((r) => `<td>${r[i]}</td>`).join("")}<td><b>${s.points}</b></td></tr>`).join("")}</table><small>Tap to close</small></div>`;
     el.style.transform = `translate(-50%, -50%) rotate(${info.rotation ?? 0}deg)`;
     el.hidden = false;
