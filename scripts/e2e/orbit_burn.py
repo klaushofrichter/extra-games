@@ -227,6 +227,7 @@ def rounds(board, decks, name, until, secs):
 def part(browser, ships, port, settings):
     """A table with two phones and AI players for the other ships."""
     global T
+    early.clear()  # a card chosen early at the table before says nothing about this one
     base, name, text = f"http://127.0.0.1:{port}", f"{ships}-ships", ""
     T = TableCheck(base, "e2ekey", OUT, "orbit-burn", layout_check(cards=".ob-card"))
     a, shot = T.a, T.shot
