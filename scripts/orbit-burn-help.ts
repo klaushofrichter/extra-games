@@ -29,6 +29,7 @@ export const HELP: Record<string, string> = {
     { name: "Slipstream", card: "2", me: [0, 1], end: [4, 1], moved: [[[2, 1], [6, 1]]], note: "A ship close ahead when you choose: 2 + 2 = 4." },
     { name: "Gravity Well", card: "3", me: [0, 1], end: [4, 1], moved: [[[3, 0], [7, 0]]], note: "The leader played a 5 and flies 4. You fly 3 + 1 = 4." },
     { name: "Hyper Jump", card: "4", me: [0, 1], way: [[0, 1], [1, 1], [3, 1], [4, 1]], hop: 2, ships: [[2, 0], [2, 1]], note: "Over one ship. Its space counts: 1, 2 (the ship), 3, 4." },
+    { name: "Early Ignition", card: "4", me: [1, 1], end: [5, 1], ships: [[2, 0]], note: "A round later: you take the space before the leader moves." },
   ]),
   "help-turn.svg": page([
     { name: "Sidestep", card: "3", me: [0, 1], way: [[0, 1], [0, 0], [4, 0]], ships: [[1, 1], [2, 1]], note: "To the lane beside you first, then 3 + 1 = 4." },

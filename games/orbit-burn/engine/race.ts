@@ -2,7 +2,7 @@
 // at a time in race order. Randomness comes only from the `random` that is passed in.
 import type { Track } from "./track.ts";
 
-export const MODS = ["afterburner", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "reboot", "shield", "slipstream", "brake"] as const;
+export const MODS = ["afterburner", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "reboot", "shield", "slipstream", "brake", "early-ignition"] as const;
 export type Mod = (typeof MODS)[number];
 /** How strong the modifiers are: tuned with scripts/orbit-burn-sim.ts so that none wins much more often than another. */
 export const TUNE = { afterburner: 1, slipstream: 2, slipRange: 2, pull: 1, tow: 1, sidestep: 1, reboot: 1 };
@@ -36,7 +36,7 @@ export interface Ship {
   place: number;
   blocked: number; moves: number; wasted: number;
 }
-export interface Race { round: number; rules: Rules; ships: Ship[]; queue: number[]; dragged: number[]; behind: number[]; finished: number; /** How many were over the line before this round. */ home?: number; /** Each ship's start push. */ push?: number[] }
+export interface Race { round: number; rules: Rules; ships: Ship[]; queue: number[]; dragged: number[]; behind: number[]; finished: number; /** How many were over the line before this round. */ home?: number; /** Moved with Early Ignition this round: they move first in the next one, whatever their position. */ first?: number[]; /** Each ship's start push. */ push?: number[] }
 export type Random = () => number;
 /** Where a move can end. */
 export interface Option { to: number; crossed: boolean; finish: boolean; jumped: boolean; side: number }
@@ -75,6 +75,11 @@ export function raceOrder(t: Track, r: Race): number[] {
     const d = progress(t, r.ships[b]) - progress(t, r.ships[a]);
     return Math.abs(d) > 1e-9 ? d : t.spaces[r.ships[a].space].lane - t.spaces[r.ships[b].space].lane;
   });
+}
+/** Who moves when in a round: the leader first, but before everybody those with Early Ignition, in race order among themselves. */
+export function turnOrder(t: Track, r: Race): number[] {
+  const race = raceOrder(t, r), o = r.rules.order === "leader" ? race : race.reverse(), early = r.first ?? [];
+  return [...o.filter((i) => early.includes(i)), ...o.filter((i) => !early.includes(i))];
 }
 export function leaders(t: Track, r: Race): number[] {
   const o = raceOrder(t, r);
@@ -218,7 +223,8 @@ export function reveal(t: Track, r: Race): void {
     if (s.mod !== "shield" && !r.dragged.includes(target)) r.dragged.push(target); // the shield holds all race
   }
   r.home = r.finished;
-  r.queue = r.rules.order === "leader" ? o : [...o].reverse();
+  r.queue = turnOrder(t, r);
+  delete r.first;
 }
 /** The next ship moves to `option`, or stays put when null (blocked: the card goes back into the hand). */
 export function move(t: Track, r: Race, option: Option | null): void {
@@ -227,6 +233,7 @@ export function move(t: Track, r: Race, option: Option | null): void {
   if (!option) { s.blocked++; s.maySwap = r.rules.swap && s.draw.length > 0; return; }
   const before = s.line * t.lap - t.spaces[s.space].toLine;
   if (p.mod && p.mod !== "gravity-well" && (p.mod !== "hyper-jump" || option.jumped)) s.used = true;
+  if (p.mod === "early-ignition") (r.first ??= []).push(ship);
   if (p.card > 0) {
     s.hand.splice(s.hand.indexOf(p.card), 1);
     s.played.push(p.card);

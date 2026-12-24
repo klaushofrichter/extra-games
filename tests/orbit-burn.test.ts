@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { STYLES } from "../games/orbit-burn/ai/agent.ts";
-import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, pointsFor, power, raceOrder, reachable, reveal, startRace, swapCard, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
+import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, pointsFor, power, raceOrder, reachable, reveal, startRace, swapCard, turnOrder, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, mapOf, MAPS } from "../games/orbit-burn/engine/track.ts";
 import { countOf } from "../games/orbit-burn/assets/maps.js";
 import { SLABS } from "../games/orbit-burn/assets/tracks/slabs.js";
@@ -128,6 +128,31 @@ describe("Orbit Burn's moves", () => {
       expect([power(r, 0, { card: 4 }), power(r, 1, r.ships[1].pick!)]).toEqual([shield ? 4 : 3, 3]);
       expect(r.ships[1].used).toBe(true);
     }
+  });
+  it("Early Ignition: moves first in the next round only, several of them in race order, and the leader stays the leader", () => {
+    const t4 = tracks.find((x) => x.ships >= 6)!, r = startRace(t4, rules(3), Array(4).fill(null), rng(9), [0, 1, 2, 3]), order = raceOrder(t4, r), [a, b, c, d] = order;
+    // As if both had flown with it in the round before.
+    r.first = [d, c];
+    expect(turnOrder(t4, r)).toEqual([c, d, a, b]);
+    r.ships[d].mod = "gravity-well";
+    r.ships.forEach((s, i) => (s.pick = i === d ? { card: s.hand[0], mod: "gravity-well" } : { card: s.hand[0] }));
+    reveal(t4, r);
+    expect([r.queue, r.dragged, r.first]).toEqual([[c, d, a, b], [a], undefined]);
+    // Played: spent by the move, and gone after the round it was for.
+    const n = startRace(t4, rules(3), [null, null, null, "early-ignition"], rng(9), [0, 1, 2, 3]);
+    n.ships.forEach((s, i) => (s.pick = { card: 0, ...(i === 3 ? { mod: "early-ignition" as const } : {}) }));
+    reveal(t4, n);
+    while (n.queue[0] !== 3) move(t4, n, null);
+    move(t4, n, null);
+    expect([n.ships[3].used, n.first]).toEqual([false, undefined]); // blocked: kept
+    while (n.queue.length) move(t4, n, null);
+    n.ships.forEach((s, i) => (s.pick = { card: s.hand[0], ...(i === 3 ? { mod: "early-ignition" as const } : {}) }));
+    reveal(t4, n);
+    while (n.queue.length) { const i = n.queue[0]; move(t4, n, i === 3 ? { to: n.ships[3].space, crossed: false, finish: false, jumped: false, side: -1 } : null); }
+    expect([n.ships[3].used, n.first, turnOrder(t4, n)[0]]).toEqual([true, [3], 3]);
+    n.ships.forEach((s) => (s.pick = { card: s.hand[0] }));
+    reveal(t4, n);
+    expect([n.queue[0], n.first]).toEqual([3, undefined]);
   });
   it("System Reboot swaps one card and keeps the hand at three", () => {
     const r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0)]), s = r.ships[0], all = () => [...s.hand, ...s.draw, ...s.played].sort().join("");

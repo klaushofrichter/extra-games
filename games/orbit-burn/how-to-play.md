@@ -20,7 +20,7 @@ Everybody starts with another ship. Tap your ship on the phone to choose one of 
 
 1. Push one of your cards off the top of the phone, or tap it and then *Fly*. A **modifier** may go with it.
 2. When all have chosen, the cards are shown on the players' boxes.
-3. The ships move in race order: the number in each player's box is their turn. Even half a space ahead counts as ahead, whichever the lane; only exactly level does the inside lane go first. The order of a round is fixed before the first ship moves. If your ship can end on several spaces, they light up: drag it to one, on the board or on the phone, or tap the space. Push the phone's map with a finger to look around.
+3. The ships move in race order: the number in each player's box is their turn, unless a modifier lets somebody move first. Even half a space ahead counts as ahead, whichever the lane; only exactly level does the inside lane go first. The order of a round is fixed before the first ship moves. If your ship can end on several spaces, they light up: drag it to one, on the board or on the phone, or tap the space. Push the phone's map with a finger to look around.
 4. You draw a new card. You always hold three, until your pile is empty.
 
 **The leader may not fly a 6**, also when several ships share the lead.
@@ -54,7 +54,7 @@ With **Out of cards? Fly on, 1 space a round** on, a ship without cards is not l
 **Modifier cards** come in two ways, for one use in each race:
 
 - *Dealt by chance*: everybody gets another one. If you do not like yours, you may give it back once, before the race, and get another.
-- *Everybody picks one* of the nine. Two players may pick the same.
+- *Everybody picks one* of the ten. Two players may pick the same.
 
 Only you know yours until you use it. Then the board shows it to everybody. If your ship is blocked, or the modifier finds nothing to work on, you keep it for later; only a Gravity Well is spent as soon as the cards are shown.
 
@@ -62,12 +62,13 @@ Only you know yours until you use it. Then the board shows it to everybody. If y
 
 Tap *Use* before you fly your card; *Don't use* takes it back.
 
-![Afterburner: card 3, the ship flies 4. Slipstream: card 2 and a ship two spaces ahead, the ship flies 4. Gravity Well: card 3, the ship flies 4 and the leader one space less. Hyper Jump: card 4, over a ship two spaces ahead.](assets/help-card.svg)
+![Afterburner: card 3, the ship flies 4. Slipstream: card 2 and a ship two spaces ahead, the ship flies 4. Gravity Well: card 3, the ship flies 4 and the leader one space less. Hyper Jump: card 4, over a ship two spaces ahead. Early Ignition: a round later the ship flies 4 before the leader moves.](assets/help-card.svg)
 
 - **Afterburner**: one space more than your card.
 - **Slipstream**: two spaces more. There must be a ship one or two spaces ahead in your lane when you choose your card; it may be gone when you fly.
 - **Gravity Well**: the leader flies one space less, you fly one more. Not for the leader. A Deflector Shield protects the leader, you still get your space.
 - **Hyper Jump**: jump over one ship in your way. The space it stands on counts, and the space behind it must be free. Often the ships ahead have flown on when it is your turn: with nobody to jump over you fly as usual and **keep the card**.
+- **Early Ignition**: fly your card as usual, and in the **next round you move first**, whatever your position. If several ships did it, they go first in race order, then all the others. The ships ahead of you have not flown yet then, so look for a free way past them. It helps most in a crowd, like right after the start. Your position does not change: who leads still may not fly a 6, and Gravity Well works on the leader.
 
 ### On your turn
 

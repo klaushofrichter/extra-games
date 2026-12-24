@@ -205,6 +205,11 @@ export function mount(root, ctx) {
       $(".obd-played").hidden = false;
       put($(".obd-played"), `<i class="push">+${me.push}</i><div>Start push: you fly ${me.push} further this round</div>`);
     }
+    // Early Ignition of the round before: first to move in this one.
+    if (!mineIs && me.first && v.phase === "pick") {
+      $(".obd-played").hidden = false;
+      put($(".obd-played"), `<i class="push">1st</i><div>Early Ignition: you move first this round</div>`);
+    }
     if (mineIs) put($(".obd-played"), `<i>${moveHTML(v.pick.card)}</i><div><b>You fly ${v.flies}</b>${[`Your card: ${v.pick.card || 1}`, me.push ? `+${me.push} start push` : "", v.pick.mod ? `with ${MODS[v.pick.mod].name}` : "", v.pulledBy.length ? `−1: ${esc(v.pulledBy.join(", "))}'s Gravity Well` : ""].filter(Boolean).join(" · ")}</div>`);
     $(".obd-blocked").hidden = !v.maySwap;
     $(".obd-blocked button").textContent = swap === "blocked" ? "Cancel" : "Swap";

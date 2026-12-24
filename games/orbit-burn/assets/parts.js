@@ -9,6 +9,7 @@ export const MODS = {
   shield: { name: "Deflector Shield", text: "Gravity Well never works on you. Once, when you are blocked, push on as far as the track is free.", when: "turn" },
   slipstream: { name: "Slipstream", text: "Fly two spaces more, if a ship is one or two spaces ahead in your lane when you choose.", when: "pick" },
   brake: { name: "Emergency Brake", text: "Fly one space less than your card says, on your turn.", when: "turn" },
+  "early-ignition": { name: "Early Ignition", text: "In the next round you move first, whatever your position.", when: "pick" },
 };
 /** What the board says when a modifier is played: `by` played it, `on` is the ship it works on, if another one. */
 export function playedText(mod, by, on, held) {
@@ -22,11 +23,12 @@ export function playedText(mod, by, on, held) {
     shield: `${by} was blocked, and pushes on as far as the track is free.`,
     slipstream: `${by} flies two spaces more, in the wake of the ship ahead.`,
     brake: `${by} flies one space less than the card says.`,
+    "early-ignition": `${by} moves first in the next round, whatever the position.`,
   }[mod];
 }
 /** The pictures in cards.webp, four in a row (scripts/orbit-burn-cards.py). */
-const CARDS = ["move-1", "move-2", "move-3", "move-4", "move-5", "move-6", "back", "afterburner", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "reboot", "shield", "slipstream", "brake"];
-const art = (name) => { const k = Math.max(0, CARDS.indexOf(name)); return `background-position:${((k % 4) * 100) / 3}% ${(Math.floor(k / 4) * 100) / 3}%`; };
+const CARDS = ["move-1", "move-2", "move-3", "move-4", "move-5", "move-6", "back", "afterburner", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "reboot", "shield", "slipstream", "brake", "early-ignition"];
+const art = (name) => { const k = Math.max(0, CARDS.indexOf(name)); return `background-position:${((k % 4) * 100) / 3}% ${(Math.floor(k / 4) * 100) / 4}%`; };
 export const backHTML = `<div class="ob-card back" style="${art("back")}"></div>`;
 export const moveHTML = (n) => `<div class="ob-card move ${n ? "" : "dry"}" style="${art(`move-${n || 1}`)}"><b>${n || 1}</b>${n ? "" : "<span>Thrusters</span>"}</div>`;
 export const modHTML = (m) => `<div class="ob-card mod" style="${art(m)}"><span>${MODS[m]?.name ?? ""}</span></div>`;

@@ -15,6 +15,7 @@
 .ob-face { position: absolute; left: 11px; top: 4px; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(#0c1114 50%, #06090b); z-index: 1; }
 .ob-face::after { content: ""; position: absolute; inset: 0; background: url("assets/board/ring.webp") center / 100% 100%; }
 .ob-face img { width: 70px; height: 70px; margin: 11px; transform: rotate(-32deg); }
+.ob-early { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; width: 100%; box-sizing: border-box; padding: 4px 0; background: #0f3a40; color: #8fe6ee; font: 600 13px/1.1 system-ui, sans-serif; text-align: center; } .ob-early b { display: block; font-size: 21px; font-weight: 800; color: #fff; }
 .ob-place { position: absolute; left: 216px; top: 15px; min-width: 28px; height: 26px; border-radius: 3px; background: var(--seat); color: #0b1013; font: 800 19px/26px system-ui, sans-serif; text-align: center; }
 .ob-low { position: absolute; left: 107px; top: 57px; display: flex; align-items: center; gap: 6px; }
 .ob-slot { position: absolute; top: 13px; width: 52px; height: 74px; } .ob-slot.a { left: 253px; } .ob-slot.b { left: 310px; }
