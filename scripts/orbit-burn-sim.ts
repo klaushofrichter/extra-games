@@ -63,7 +63,8 @@ export function dealt(t: Track, rules: Rules, styles: Style[], n: number, back: 
     const has = pile.splice(0, styles.length);
     has.forEach((m, i) => { if (back(m, i)) { has[i] = pile.splice(Math.floor(random() * pile.length), 1)[0]; pile.push(m); } });
     const x = race(t, rules, styles, has, k * 7919 + 1);
-    x.r.ships.forEach((s, i) => { for (const d of [mods[has[i]], grid[x.grid.indexOf(i)], ships[i]]) { d.n++; if (s.place === 1) d.wins++; d.points += pointsFor(s.place, styles.length); if (s.used) d.used++; } });
+    const shared = x.r.ships.filter((s) => s.place === 1).length; // a shared win is a share of one
+    x.r.ships.forEach((s, i) => { for (const d of [mods[has[i]], grid[x.grid.indexOf(i)], ships[i]]) { d.n++; if (s.place === 1) d.wins += 1 / shared; d.points += pointsFor(s.place, styles.length); if (s.used) d.used++; } });
   }
   return { mods, grid, ships };
 }

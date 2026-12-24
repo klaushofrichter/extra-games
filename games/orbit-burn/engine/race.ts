@@ -36,7 +36,7 @@ export interface Ship {
   place: number;
   blocked: number; moves: number; wasted: number;
 }
-export interface Race { round: number; rules: Rules; ships: Ship[]; queue: number[]; dragged: number[]; behind: number[]; finished: number; /** Each ship's start push. */ push?: number[] }
+export interface Race { round: number; rules: Rules; ships: Ship[]; queue: number[]; dragged: number[]; behind: number[]; finished: number; /** How many were over the line before this round. */ home?: number; /** Each ship's start push. */ push?: number[] }
 export type Random = () => number;
 /** Where a move can end. */
 export interface Option { to: number; crossed: boolean; finish: boolean; jumped: boolean; side: number }
@@ -217,6 +217,7 @@ export function reveal(t: Track, r: Race): void {
     r.ships[i].used = true;
     if (s.mod !== "shield" && !r.dragged.includes(target)) r.dragged.push(target); // the shield holds all race
   }
+  r.home = r.finished;
   r.queue = r.rules.order === "leader" ? o : [...o].reverse();
 }
 /** The next ship moves to `option`, or stays put when null (blocked: the card goes back into the hand). */
@@ -232,7 +233,8 @@ export function move(t: Track, r: Race, option: Option | null): void {
     while (s.draw.length && s.hand.length < 3) s.hand.push(s.draw.pop()!);
   }
   s.moves++;
-  if (option.finish) { s.place = ++r.finished; s.line++; return; }
+  // Everybody who crosses the line in the same round shares the place (E-249).
+  if (option.finish) { r.finished++; s.place = (r.home ?? 0) + 1; s.line++; return; }
   s.space = option.to;
   if (option.crossed) s.line++;
   s.wasted += Math.max(0, power(r, ship, p) - (s.line * t.lap - t.spaces[s.space].toLine - before));

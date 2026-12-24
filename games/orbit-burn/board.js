@@ -91,7 +91,8 @@ export function mount(root, ctx) {
     if (v.phase === "result" || v.phase === "over") {
       // Whoever is left alone on the track gets the last place without crossing the line: say why it is over.
       const alone = v.ships.findIndex((s) => s.place > 0 && s.line <= v.laps);
-      return `${name(v.ships.findIndex((s) => s.place === 1))} wins the race${alone < 0 ? "" : `. Only ${name(alone)} was left on the track`}`;
+      const won = v.ships.flatMap((s, i) => (s.place === 1 ? [name(i)] : []));
+      return `${won.length > 1 ? `${won.slice(0, -1).join(", ")} and ${won.at(-1)} win` : `${won[0] ?? "Nobody"} wins`} the race${alone < 0 ? "" : `. Only ${name(alone)} was left on the track`}`;
     }
     if (v.phase === "pick") { const left = v.ships.filter((s) => s.place === 0 && !s.picked); return left.length === 1 ? `${left[0].name} is choosing a card` : "Choose a card on your phone"; }
     return v.moving >= 0 ? (isAI(v.moving) ? `${name(v.moving)} chooses a space` : v.targets.length ? `${name(v.moving)}: drag your ship to a lit space` : `${name(v.moving)} decides on the phone`) : "The ships move";
