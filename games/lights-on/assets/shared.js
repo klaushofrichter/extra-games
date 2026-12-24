@@ -1,7 +1,7 @@
 // What Lights On's board and phone draw alike (E-210): the painted tiles from the atlas, the cable on top of them, the
 // cards' names and pictures, the townspeople. The pictures come from scripts/lights-on-art.py; each street picture is in
 // the atlas twice, dark and lit, as the same picture, so the lit one can fade in over the dark one.
-import { district, DISTRICTS, isLine, NEXT, PLANT, sides } from "/games/lights-on/assets/grid.js";
+import { CORNERS, district, DISTRICTS, isLine, NEXT, PLANT, sides } from "/games/lights-on/assets/grid.js";
 export * from "/games/lights-on/assets/grid.js";
 
 export const ICON = {
@@ -52,6 +52,13 @@ export const cellLayers = (cell) => (cellPicture(cell) ? layers(cellPicture(cell
 export const verbOf = (kind) => (isLine(kind) ? "Lay it" : CARDS[kind].play);
 /** The same as the board's question: "insert it?", "look here?". */
 export const askOf = (kind) => `${CARDS[kind].ask ?? verbOf(kind).toLowerCase()}?`;
+/** Why an action card has no use at all now, or null when it has one. `at`: where it may go ({ cells, seats }); `faulty`: the faulty district once everybody knows it. */
+export function noUse(kind, at, faulty) {
+  if (isLine(kind) || at.cells.length + at.seats.length) return null;
+  return { look: `Everybody knows the faulty district: ${faulty === null ? "it was found" : `the ${placeName(faulty)}`}.`, fix: "No fuse is blown now.", blow: "Every other fuse is blown already.", cut: "There is no line to cut yet." }[kind];
+}
+/** Why the telescope can't look at this district, or null. */
+export const lookedAt = (kind, at, cell) => (kind === "look" && cell !== null && district(cell) && !at.cells.includes(cell) ? `${placeName(cell)} ${CORNERS.includes(cell) ? "had light already: it works." : "is no corner: it always works."}` : null);
 export const ACTIONS = ["blow", "fix", "cut", "look"];
 export const actionPos = (kind) => `background-position:${((ACTIONS.indexOf(kind) * 100) / 3).toFixed(3)}% 0`;
 /** A portrait in people.webp, 0 to 15 (engine/faces.ts). It says nothing about anybody's role. */

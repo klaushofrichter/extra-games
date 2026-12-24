@@ -204,6 +204,25 @@ describe("Orbit Burn's moves", () => {
     }
     expect([...got].sort()).toEqual(MODS.filter((m) => m !== "brake" && m !== "extra-tank").sort());
   });
+  it("replenish: the spare tank opens as soon as the station is behind, not only at the last chance (E-272)", () => {
+    // Every space from which some card flies past the station or over the line, in the first of four laps, with and without replenish.
+    let past = 0, before = 0;
+    for (const on of [true, false]) for (const x of t.spaces) for (const card of [2, 5]) {
+      const from = t.spaces.indexOf(x), r = put(t, [from, from === 0 ? 1 : 0], { replenish: on, laps: 4 });
+      Object.assign(r.ships[0], { mod: "extra-tank", pick: { card } });
+      for (const o of options(t, r, 0, { card })) {
+        if (o.finish) continue;
+        const q = structuredClone(r);
+        q.queue = [0];
+        move(t, q, o);
+        const s = q.ships[0], went = !t.spaces[o.to].station && t.toStation[from] !== Infinity && (o.crossed || t.toStation[o.to] === Infinity);
+        expect([s.used, s.fueled], `${from} to ${o.to}, ${on}`).toEqual(on && went ? [true, true] : [false, t.spaces[o.to].station]);
+        if (on) went ? past++ : before++;
+      }
+    }
+    expect(past).toBeGreaterThan(5);
+    expect(before).toBeGreaterThan(20);
+  });
   it("a player's view hides the cards of the others and the order of the own pile", () => {
     const r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0)]);
     r.ships[1].mod = "brake";

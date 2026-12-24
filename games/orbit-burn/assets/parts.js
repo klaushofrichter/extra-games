@@ -11,6 +11,8 @@ export const MODS = {
   "early-ignition": { name: "Early Ignition", text: "In the next round you move first, whatever your position.", when: "pick", use: "With your card", more: "Fly your card as usual. In the next round you move first, whatever your position, so nobody has taken your space yet. If several ships did it, they go first in race order. It helps most in a crowd, like right after the start." },
   "computer-reset": { name: "Computer Reset", text: "Draw three other cards. Your lowest old card is out for good, the others go back.", when: "reset", use: "Before you choose a card", more: "Change your whole hand: you draw as many other cards from your pile. Your lowest old card is gone for good, the others go back into the pile. You have one card less for the race then, but better ones." },
 };
+/** With new modifiers for used ones the spare tank opens at the next pass, not at the last (E-272). `replenish`: is that on? */
+export const modInfo = (mod, replenish) => (mod === "extra-tank" && replenish ? { ...MODS[mod], text: "You need not refuel. It opens by itself the next time you fly past the station.", more: "You need not stop at the station at all. The spare tank opens the next time you fly past the station, and when the round is over you get another modifier." } : MODS[mod]);
 /** What the board says when a modifier is played: `by` played it, `on` is the ship it works on, if another one. */
 export function playedText(mod, by, on, held) {
   if (mod === "gravity-well") return held ? `${on}'s Deflector Shield holds: nothing is taken. ${by} still flies one space more.` : `${on} flies one space less, ${by} one space more.`;

@@ -16,6 +16,12 @@ Be over the finish line in an earlier round than the others. Every move is a car
 
 Everybody starts with another ship. Tap your ship on the phone to choose one of ten designs, until the first move of a race; the phone remembers it. During the race the same tap shows you where you are: your ship lights up on the board. All ships fly alike.
 
+## Movement cards
+
+![The six movement cards, 1 to 6: the higher the number, the more fire comes out of the engines](assets/card-moves.webp)
+
+The number is how many spaces your ship flies: exactly that many, never fewer because you like it better there. Your pile holds about as many of each number, and how many cards you get depends on the track and the laps. You hold three of them, and only you see which.
+
 ## A round
 
 1. Push one of your cards off the top of the phone, or tap it and then *Fly*. A **modifier** may go with it. While the ships still move you can already tap the card for the next round, or push it up; *Fly* appears when it begins.
@@ -61,42 +67,45 @@ With **Out of cards? Fly on, 1 space a round** on, a ship without cards is not l
 
 ## Modifiers
 
-**Modifier cards** come in two ways, for one use in each race:
+A modifier is a trick for the race. There are three ways to play, chosen in the settings:
 
-- *Dealt by chance*: everybody gets another one. If you do not like yours, you may give it back once, before the race, and get another.
-- *Everybody picks one* of the nine. Two players may pick the same.
+| Way to play | How it works |
+| --- | --- |
+| **Without** | *Modifier cards* on *None*: the pure race, with movement cards only. Good for the first game. |
+| **One each** | Everybody gets one card for one use in each race. *Dealt by chance*: everybody gets a different one, and if you do not like yours, you may give it back once, before the race. *Everybody picks one* of the nine: two players may pick the same. |
+| **Always one** | As before, and with **Modifier used? Get a new one** on, you never run out: when the round in which you used yours is over, you get another one by chance. It is not the same as the one before, and no Extra Tank once you have refueled. An *Extra Tank* then opens at once when you fly past the station, not only the last time, so you are not stuck with it. The players' boxes on the board show the modifier each of them used last. |
 
 Tap its picture on your phone to read what it does. Only you know yours until you use it. Then the board shows it to everybody. If your ship is blocked, or the modifier finds nothing to work on, you keep it for later; only a Gravity Well is spent as soon as the cards are shown.
 
-With **Modifier used? Get a new one** on, you never run out: when the round in which you used yours is over, you get another one by chance. It is not the same as the one before, and no Extra Tank once you have refueled. The players' boxes on the board show the modifier each of them used last.
+In the drawings your ship is gold, the others are blue, and an outline shows where a ship ends. The number is your movement card.
 
 ### With your movement card
 
 Tap *Use* before you fly your card; *Don't use* takes it back.
 
-![Slipstream: card 2 and a ship two spaces ahead, the ship flies 4. Gravity Well: card 3, the ship flies 4 and the leader one space less. Hyper Jump: card 5, over a ship two spaces ahead, the ship flies 4. Early Ignition: a round later the ship flies 4 before the leader moves.](assets/help-card.svg)
-
-- **Slipstream**: two spaces more. There must be a ship one or two spaces ahead in your lane when you choose your card; it may be gone when you fly.
-- **Gravity Well**: the leader flies one space less, you fly one more. Not for the leader. A Deflector Shield protects the leader, you still get your space.
-- **Hyper Jump**: jump over one ship in your way. The space it stands on counts, the space behind it must be free, and the jump costs one space: with a 5 you land four spaces ahead. So it takes a 3 at least. Often the ships ahead have flown on when it is your turn: with nobody to jump over you fly as usual and **keep the card**.
-- **Early Ignition**: fly your card as usual, and in the **next round you move first**, whatever your position. If several ships did it, they go first in race order, then all the others. The ships ahead of you have not flown yet then, so look for a free way past them. It helps most in a crowd, like right after the start. Your position does not change: who leads still may not fly a 6, and Gravity Well works on the leader.
+| Card | What it does |
+| --- | --- |
+| ![The card Slipstream](assets/card-slipstream.webp) | **Slipstream**: two spaces more. There must be a ship one or two spaces ahead in your lane when you choose your card; it may be gone when you fly. ![Card 2 and a ship two spaces ahead: the ship flies 4](assets/way-slipstream.svg) *A ship close ahead when you choose: 2 + 2 = 4.* |
+| ![The card Gravity Well](assets/card-gravity-well.webp) | **Gravity Well**: the leader flies one space less, you fly one more. Not for the leader. A Deflector Shield protects the leader, you still get your space. ![Card 3: the ship flies 4, and the leader one space less](assets/way-gravity-well.svg) *The leader played a 5 and flies 4. You fly 3 + 1 = 4.* |
+| ![The card Hyper Jump](assets/card-hyper-jump.webp) | **Hyper Jump**: jump over one ship in your way. The space it stands on counts, the space behind it must be free, and the jump costs one space: with a 5 you land four spaces ahead. So it takes a 3 at least. Often the ships ahead have flown on when it is your turn: with nobody to jump over you fly as usual and **keep the card**. ![Card 5, over a ship two spaces ahead: the ship flies 4](assets/way-hyper-jump.svg) *Over one ship. Its space counts, the jump costs one: 5 − 1 = 4.* |
+| ![The card Early Ignition](assets/card-early-ignition.webp) | **Early Ignition**: fly your card as usual, and in the **next round you move first**, whatever your position. If several ships did it, they go first in race order, then all the others. The ships ahead of you have not flown yet then, so look for a free way past them. It helps most in a crowd, like right after the start. Your position does not change: who leads still may not fly a 6, and Gravity Well works on the leader. ![A round later the ship flies 4 before the leader moves](assets/way-early-ignition.svg) *A round later: you take the space before the leader moves.* |
 
 ### On your turn
 
 You decide when you see where the others have gone. The spaces it opens have a dashed edge on your phone.
 
-![Sidestep: to the lane beside, then 4 spaces with card 3. Emergency Brake: the fourth space is taken, the ship flies 3 with card 4. Deflector Shield: blocked with a 5, the ship flies 2.](assets/help-turn.svg)
-
-- **Sidestep**: slip to the lane beside you, if the space there is free, then fly one space more than your card. It is the only way over a red wall.
-- **Emergency Brake**: one space less than your card.
-- **Deflector Shield**: once, when you are blocked, push on by up to two spaces, if there is room. And Gravity Well never works on you, the whole race.
+| Card | What it does |
+| --- | --- |
+| ![The card Sidestep](assets/card-sidestep.webp) | **Sidestep**: slip to the lane beside you, if the space there is free, then fly one space more than your card. It is the only way over a red wall. ![To the lane beside, then 4 spaces with card 3](assets/way-sidestep.svg) *To the lane beside you first, then 3 + 1 = 4.* |
+| ![The card Emergency Brake](assets/card-brake.webp) | **Emergency Brake**: one space less than your card. ![The fourth space is taken: the ship flies 3 with card 4](assets/way-brake.svg) *The 4 is taken: fly one space less, 3.* |
+| ![The card Deflector Shield](assets/card-shield.webp) | **Deflector Shield**: once, when you are blocked, push on by up to two spaces, if there is room. And Gravity Well never works on you, the whole race. ![Blocked with a 5, the ship flies 2](assets/way-shield.svg) *Blocked with a 5? Push on by up to two spaces.* |
 
 ### By itself, or before you choose
 
-![Extra Tank: the ship flies past the station.](assets/help-tank.svg)
-
-- **Extra Tank**: you need not refuel. It opens when you pass the station for the last time.
-- **Computer Reset**: change your whole hand before you choose. You draw as many other cards from your pile; your lowest old card is gone for good, the others go back into the pile, which is shuffled. Old cards come back at once only if too few others are left. You have one card less for the race then, but better ones.
+| Card | What it does |
+| --- | --- |
+| ![The card Extra Tank](assets/card-extra-tank.webp) | **Extra Tank**: you need not refuel. It opens when you pass the station for the last time; with **Modifier used? Get a new one** on, the next time you pass it. ![The ship flies past the station](assets/way-extra-tank.svg) *Fly past the station: you need not refuel.* |
+| ![The card Computer Reset](assets/card-computer-reset.webp) | **Computer Reset**: change your whole hand before you choose. You draw as many other cards from your pile; your lowest old card is gone for good, the others go back into the pile, which is shuffled. Old cards come back at once only if too few others are left. You have one card less for the race then, but better ones. |
 
 ## Winning and points
 
