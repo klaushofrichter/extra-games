@@ -8,7 +8,7 @@ import { moveByHand } from "/games/orbit-burn/assets/drag.js";
 import { LINKS } from "/games/orbit-burn/assets/tracks/links.js";
 import { SLABS } from "/games/orbit-burn/assets/tracks/slabs.js";
 import { MAP_H, MAP_W, shape, trackImage } from "/games/orbit-burn/assets/maps.js";
-import { backHTML, fuelHTML, linksSVG, modArt, modHTML, MODS, moveHTML, trackName, wasBlocked } from "/games/orbit-burn/assets/parts.js";
+import { backHTML, fuelHTML, linksSVG, modArt, modHTML, modInfo, MODS, moveHTML, trackName, wasBlocked } from "/games/orbit-burn/assets/parts.js";
 import { loadShips, shipImage, SHIPS, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
 
 const KEY = "gametable.orbit-burn.ship"; // the ship this phone flew last
@@ -92,10 +92,10 @@ export function mount(root, ctx) {
     exchange(many ? "Your new cards" : `A ${x.gave[0]} for a ${x.got[0]}${x.gave[0] === x.got[0] ? ": the same again" : ""}`, x.gave.map((c) => moveHTML(c)), x.got.map((c) => moveHTML(c)), "You gave", "You got");
   }
   /** Replenished (E-262): the modifier I used goes away, and the next one comes in. */
-  const showMod = (old, now) => exchange("Your new modifier", [modHTML(old)], [modHTML(now)], "", MODS[now].text, "mods");
+  const showMod = (old, now) => exchange("Your new modifier", [modHTML(old)], [modHTML(now)], "", modInfo(now, view.start.replenish).text, "mods");
   /** A tap on my modifier's picture: what it does, at length, with its drawing. */
   function about(mod) {
-    const m = MODS[mod], el = $(".obd-about");
+    const m = MODS[mod] && modInfo(mod, view.start.replenish), el = $(".obd-about");
     if (!m) return;
     el.innerHTML = `<div class="top"><div class="pic">${modArt(mod)}</div><div><h2>${m.name}</h2><b>${m.use}</b></div></div>${ABOUT[mod] ? `<img alt="" src="data:image/svg+xml,${encodeURIComponent(ABOUT[mod])}">` : ""}<p>${m.more}</p><button type="button" class="fly">Close</button>`;
     el.hidden = false;
@@ -145,8 +145,8 @@ export function mount(root, ctx) {
     order ??= Object.keys(MODS).map((k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
     const me = v.ships[v.me], start = `<p class="start">${trackName(v.map)}, ${v.laps} laps. You start as number ${me.position} of ${v.ships.length}${me.push ? ` and fly <b>${me.push} further</b> in the first round` : ""}.</p>`;
     put(el, pick
-      ? `<h2>Pick your modifier</h2>${start}<div class="obd-list">${order.map((k) => `<button type="button" data-like="${k}" aria-pressed="false">${modArt(k)}<span><b>${MODS[k].name}</b>${esc(MODS[k].text)}</span></button>`).join("")}</div><button type="button" class="fly" data-fit="take" disabled></button>`
-      : `<h2>Your modifier</h2>${start}<div class="obd-one" data-about role="button" aria-label="What it does">${modHTML(v.mod)}</div><p><b>${MODS[v.mod].name}</b> ${esc(MODS[v.mod].text)}</p><button type="button" class="fly" data-fit="keep">Keep it</button><button type="button" data-fit="back">Give it back for another one</button>`);
+      ? `<h2>Pick your modifier</h2>${start}<div class="obd-list">${order.map((k) => `<button type="button" data-like="${k}" aria-pressed="false">${modArt(k)}<span><b>${MODS[k].name}</b>${esc(modInfo(k, v.start.replenish).text)}</span></button>`).join("")}</div><button type="button" class="fly" data-fit="take" disabled></button>`
+      : `<h2>Your modifier</h2>${start}<div class="obd-one" data-about role="button" aria-label="What it does">${modHTML(v.mod)}</div><p><b>${MODS[v.mod].name}</b> ${esc(modInfo(v.mod, v.start.replenish).text)}</p><button type="button" class="fly" data-fit="keep">Keep it</button><button type="button" data-fit="back">Give it back for another one</button>`);
     if (!pick) return;
     // Only marks what is chosen: the list drawn anew would jump back to its top.
     for (const b of el.querySelectorAll("[data-like]")) b.setAttribute("aria-pressed", String(b.dataset.like === liked));
@@ -252,7 +252,7 @@ export function mount(root, ctx) {
     const offer = v.maySwap && passed !== `${v.raceNo}:${v.round}`;
     $(".obd-blocked").hidden = !offer;
     $(".obd-blocked [data-swap]").textContent = swap ? "Cancel" : "Swap";
-    const m = v.mod && MODS[v.mod], el = $(".obd-mod:not(.obd-blocked)");
+    const m = v.mod && modInfo(v.mod, v.start.replenish), el = $(".obd-mod:not(.obd-blocked)");
     el.hidden = !m || (v.used && offer); // the room is for the cards then
     if (m) {
       el.className = `obd-mod ${v.used ? "used" : ""} ${offer ? "small" : ""} ${arm && v.picking && v.usable ? "armed" : ""}`;

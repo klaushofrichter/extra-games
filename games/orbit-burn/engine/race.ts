@@ -264,10 +264,13 @@ export function move(t: Track, r: Race, option: Option | null): void {
   s.moves++;
   // Everybody who crosses the line in the same round shares the place (E-249).
   if (option.finish) { r.finished++; s.place = (r.home ?? 0) + 1; s.line++; return; }
+  const ahead = t.toStation[s.space] !== Infinity; // the station still lay ahead in this lap
   s.space = option.to;
   if (option.crossed) s.line++;
   s.wasted += Math.max(0, reach(r, ship, p, option) - (s.line * t.lap - t.spaces[s.space].toLine - before));
   if (t.spaces[s.space].station) s.fueled = true;
+  // Where used modifiers are replaced, the spare tank opens as soon as the station is behind, so that nobody is stuck with it (E-272).
+  if (r.rules.replenish && s.mod === "extra-tank" && !s.used && !t.spaces[s.space].station && ahead && (option.crossed || t.toStation[s.space] === Infinity)) s.used = s.fueled = true;
   // The last chance to refuel is gone: the spare tank opens by itself, any other ship drifts out.
   if (!s.fueled && lastChanceGone(t, r, s)) {
     if (s.mod === "extra-tank" && !s.used) s.used = s.fueled = true;
