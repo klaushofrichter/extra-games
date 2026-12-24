@@ -100,7 +100,16 @@ def act(d, board, name, again=1):
     cards = d.locator(".obd-card[data-sling]:not(.off)")
     if seen["early"] < 3 and d.label not in early and re.search(r"decides$|^The ships move", d.locator(".obd-say").inner_text(timeout=2000)) and cards.count():
         # The others move: a tap chooses the card for the next round, without a word and without a button to fly it.
-        cards.last.click()
+        if seen["early"] % 2:
+            cards.last.click()
+        else:  # pushed up: it slides back and is chosen as well
+            x, y = middle(cards.last)
+            d.mouse.move(x, y)
+            d.mouse.down()
+            for i in range(1, 9):
+                d.mouse.move(x, y - 25 * i)
+                time.sleep(0.02)
+            d.mouse.up()
         early[d.label] = ""  # one tap only: a second one lets the card go
         try:
             early[d.label] = d.locator(".obd-card.sel .move b").inner_text(timeout=2500)

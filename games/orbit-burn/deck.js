@@ -47,16 +47,24 @@ export function mount(root, ctx) {
     if (view) render();
   }
   // ---------- a card dropped on Swap: these listeners hear of the finger before the sling's do ----------
-  let over = null, dropped = false, early = false, onShip = false; // onShip: the finger went down on my ship on the map; early: a tap that chose the card for the next round
+  let over = null, dropped = false, early = false, onShip = false, downY = 0; // onShip: the finger went down on my ship on the map; early: a tap that chose the card for the next round
   const hear = new AbortController();
   /** The strip with a Swap button under the finger, while a card is dragged. */
   const swapAt = (e) => !$(".sling-drag") || !view?.picking ? null : [...box.querySelectorAll(".obd-mod:not([hidden]) [data-swap]")].map((b) => b.closest(".obd-mod")).find((el) => { const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }) ?? null;
   const hover = (el) => { if (over === el) return; over?.classList.remove("drop"); over = el; over?.classList.add("drop"); };
-  box.addEventListener("pointerdown", (e) => { dropped = early = false; onShip = !view?.going && !!e.target.closest?.(".obd-map") && onMine(e); }, { capture: true, signal: hear.signal });
+  box.addEventListener("pointerdown", (e) => { dropped = early = false; downY = e.clientY; onShip = !view?.going && !!e.target.closest?.(".obd-map") && onMine(e); }, { capture: true, signal: hear.signal });
   box.addEventListener("pointermove", (e) => hover(swapAt(e)), { capture: true, signal: hear.signal });
   box.addEventListener("pointercancel", () => hover(null), { capture: true, signal: hear.signal });
   box.addEventListener("pointerup", async (e) => {
-    const el = swapAt(e), card = cardAt($(".sling-drag")?.dataset.sling);
+    const el = swapAt(e), id = $(".sling-drag")?.dataset.sling, card = cardAt(id);
+    // While the ships move, a card pushed up is chosen for the next round, like a tap: it slides back and stays marked.
+    if (card && ahead(view) && downY - e.clientY > 20) {
+      early = dropped = true; // no word about waiting, and the click that may follow is no second tap
+      sel = Number(id);
+      hover(null);
+      setTimeout(settle, 60);
+      return;
+    }
     if (!el || !card) return hover(null);
     dropped = true;
     swap = false;

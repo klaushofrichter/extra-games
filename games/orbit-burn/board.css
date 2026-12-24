@@ -25,7 +25,7 @@
 .ob-square { position: absolute; left: 960px; top: 530px; z-index: 2; box-sizing: border-box; width: 334px; height: 334px; background: linear-gradient(rgba(9, 14, 17, .95), rgba(14, 20, 23, .95)); padding: 36px 38px; display: flex; flex-direction: column; gap: 5px; filter: drop-shadow(0 8px 20px #000a); }
 .ob-square::after { content: ""; position: absolute; inset: 0; border: 45px solid transparent; border-image: url("assets/board/frame.webp") 13.6% / 45px stretch; pointer-events: none; }
 .ob-square::before { content: ""; position: absolute; inset: 28px; background: repeating-linear-gradient(transparent 0 3px, rgba(0, 0, 0, .16) 3px 4px); box-shadow: inset 0 0 34px #000; pointer-events: none; }
-.ob-say { font-size: 25px; line-height: 1.2; font-weight: 700; color: #ffd48a; min-height: 60px; max-height: 92px; overflow: hidden; }
+.ob-say { font-size: 25px; line-height: 1.2; font-weight: 700; color: #ffd48a; min-height: 60px; max-height: 92px; overflow: hidden; } .ob-say.end { font-size: 22px; max-height: 160px; }
 .ob-facts { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: auto; }
 .ob-facts div { font-size: 16px; color: #93a2a8; } .ob-facts b { display: block; font-size: 42px; line-height: 1.05; color: #e8dfc8; } .ob-facts small { font-size: 18px; color: #93a2a8; }
 .ob-square.past { padding: 32px 33px 32px 37px; }

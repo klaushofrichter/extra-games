@@ -18,7 +18,7 @@ Everybody starts with another ship. Tap your ship on the phone to choose one of 
 
 ## A round
 
-1. Push one of your cards off the top of the phone, or tap it and then *Fly*. A **modifier** may go with it. While the ships still move you can already tap the card for the next round; *Fly* appears when it begins.
+1. Push one of your cards off the top of the phone, or tap it and then *Fly*. A **modifier** may go with it. While the ships still move you can already tap the card for the next round, or push it up; *Fly* appears when it begins.
 2. When all have chosen, the cards are shown on the players' boxes.
 3. The ships move in race order: the number in each player's box is their turn, unless a modifier lets somebody move first. Even half a space ahead counts as ahead, whichever the lane; only exactly level does the inside lane go first. The order of a round is fixed before the first ship moves. If your ship can end on several spaces, they light up: drag it to one, on the board or on the phone, or tap the space. Push the phone's map with a finger to look around.
 4. You draw a new card. You always hold three, until your pile is empty.
