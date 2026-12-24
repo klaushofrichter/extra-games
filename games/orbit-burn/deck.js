@@ -17,7 +17,7 @@ export function mount(root, ctx) {
   useStyles("/games/orbit-burn/deck.css");
   root.innerHTML = `<div class="obd"><div class="obd-say"></div><div class="obd-me"></div>
     <div class="obd-chart"><svg class="obd-map" preserveAspectRatio="none"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs><g class="turn"><g class="ground"></g><g class="targets"></g><g class="ships"></g></g></svg><button type="button" class="obd-home" data-home hidden aria-label="Back to your ship">⌖</button><div class="obd-act"></div></div>
-    <div class="obd-played" hidden></div><div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>Swap a card?</b><br>One for another from your pile.</div><button type="button" data-swap></button><button type="button" data-keep>Keep</button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-fit" hidden></div><div class="obd-swapped" hidden></div><div class="obd-hangar" hidden></div></div>`;
+    <div class="obd-played" hidden></div><div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>Swap a card?</b><br>One for another from your pile.</div><button type="button" data-swap></button><button type="button" data-keep>Keep</button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-fit" hidden></div><div class="obd-swapped" hidden></div><div class="obd-hangar" hidden></div><div class="obd-about" hidden></div></div>`;
   const box = root.querySelector(".obd"), $ = (s) => box.querySelector(s);
   let view = null, info = null, map = "", sel = null, arm = false, swap = false, passed = "", busy = false, asked = false, liked = null, dragging = false;
   let eye = null, eyeKey = ""; // what the map shows: { x, y, w, h } with the ship at 0,0 and its heading up; when to look anew
@@ -92,6 +92,14 @@ export function mount(root, ctx) {
   }
   /** Replenished (E-262): the modifier I used goes away, and the next one comes in. */
   const showMod = (old, now) => exchange("Your new modifier", [modHTML(old)], [modHTML(now)], "", MODS[now].text, "mods");
+  /** A tap on my modifier's picture: what it does, at length, with its drawing. */
+  function about(mod) {
+    const m = MODS[mod], el = $(".obd-about");
+    if (!m) return;
+    el.innerHTML = `<div class="top"><div class="pic">${modArt(mod)}</div><div><h2>${m.name}</h2><b>${m.use}</b></div></div>${mod === "computer-reset" ? "" : `<img alt="" src="${ctx.assetUrl(`about/${mod}.svg`)}">`}<p>${m.more}</p><button type="button" class="fly">Close</button>`;
+    el.hidden = false;
+    el.scrollTop = 0;
+  }
   /** Cards that go, on the left, and cards that come in face down and turn over. */
   function exchange(title, gave, got, left, right, kind = "") {
     const el = $(".obd-swapped"), still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -137,7 +145,7 @@ export function mount(root, ctx) {
     const me = v.ships[v.me], start = `<p class="start">${trackName(v.map)}, ${v.laps} laps. You start as number ${me.position} of ${v.ships.length}${me.push ? ` and fly <b>${me.push} further</b> in the first round` : ""}.</p>`;
     put(el, pick
       ? `<h2>Pick your modifier</h2>${start}<div class="obd-list">${order.map((k) => `<button type="button" data-like="${k}" aria-pressed="false">${modArt(k)}<span><b>${MODS[k].name}</b>${esc(MODS[k].text)}</span></button>`).join("")}</div><button type="button" class="fly" data-fit="take" disabled></button>`
-      : `<h2>Your modifier</h2>${start}<div class="obd-one">${modHTML(v.mod)}</div><p><b>${MODS[v.mod].name}</b> ${esc(MODS[v.mod].text)}</p><button type="button" class="fly" data-fit="keep">Keep it</button><button type="button" data-fit="back">Give it back for another one</button>`);
+      : `<h2>Your modifier</h2>${start}<div class="obd-one" data-about role="button" aria-label="What it does">${modHTML(v.mod)}</div><p><b>${MODS[v.mod].name}</b> ${esc(MODS[v.mod].text)}</p><button type="button" class="fly" data-fit="keep">Keep it</button><button type="button" data-fit="back">Give it back for another one</button>`);
     if (!pick) return;
     // Only marks what is chosen: the list drawn anew would jump back to its top.
     for (const b of el.querySelectorAll("[data-like]")) b.setAttribute("aria-pressed", String(b.dataset.like === liked));
@@ -248,7 +256,7 @@ export function mount(root, ctx) {
     if (m) {
       el.className = `obd-mod ${v.used ? "used" : ""} ${offer ? "small" : ""} ${arm && v.picking && v.usable ? "armed" : ""}`;
       const button = v.used || !v.picking || !v.usable ? "" : m.when === "pick" ? `<button type="button" data-arm class="${arm ? "on" : ""}">${arm ? "Don't use" : "Use"}</button>` : m.when === "reset" ? '<button type="button" data-reset>Reset</button>' : "";
-      put(el, `<i>${modArt(v.mod)}</i><div><b>${m.name}</b><br>${v.used ? "Used" : arm && v.picking && v.usable ? "Goes with your next card." : esc(m.text)}</div>${button}`);
+      put(el, `<i data-about role="button" aria-label="What ${m.name} does">${modArt(v.mod)}</i><div><b>${m.name}</b><br>${v.used ? "Used" : arm && v.picking && v.usable ? "Goes with your next card." : esc(m.text)}</div>${button}`);
     }
     if (!sling.busy?.()) {
       const chosen = v.pick && !v.picking ? v.hand.indexOf(v.pick.card) : -1;
@@ -279,6 +287,8 @@ export function mount(root, ctx) {
   box.addEventListener("click", async (e) => {
     const at = (s) => e.target.closest?.(s), card = at("[data-sling]");
     if (dropped) return; // the click that ends a drop is no tap on the card
+    if (at(".obd-about")) return void ($(".obd-about").hidden = true);
+    if (at("[data-about]")) return about(view.mod);
     if (at(".obd-swapped")) return void ($(".obd-swapped").hidden = true);
     const ship = at("[data-ship]")?.dataset.ship;
     const like = at("[data-like]")?.dataset.like, fit = at("[data-fit]")?.dataset.fit;

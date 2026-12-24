@@ -51,6 +51,7 @@ describe("Orbit Burn's pictures of the tracks", () => {
     expect(readFileSync(join(dir, "assets", "rules.svg"), "utf8") === rulesPicture(), "node scripts/orbit-burn-maps.ts").toBe(true);
     expect(readFileSync(join(dir, "assets", "tracks", "links.js"), "utf8") === linksFile(), "node scripts/orbit-burn-links.ts").toBe(true);
     for (const [file, svg] of Object.entries(HELP)) expect(readFileSync(join(dir, "assets", file), "utf8") === svg, "node scripts/orbit-burn-help.ts").toBe(true);
+    for (const m of MODS) if (m !== "computer-reset") expect(existsSync(join(dir, "assets", "about", `${m}.svg`)), m).toBe(true);
     const made = JSON.parse(readFileSync(join(dir, "assets", "tracks", "made.json"), "utf8"));
     expect(made.from, "python3 scripts/orbit-burn-track.py").toBe(createHash("sha256").update(trackData()).digest("hex"));
     for (const t of tracks) expect(SLABS[t.id], t.id).toHaveLength(t.spaces.length);

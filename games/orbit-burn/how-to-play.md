@@ -66,7 +66,7 @@ With **Out of cards? Fly on, 1 space a round** on, a ship without cards is not l
 - *Dealt by chance*: everybody gets another one. If you do not like yours, you may give it back once, before the race, and get another.
 - *Everybody picks one* of the nine. Two players may pick the same.
 
-Only you know yours until you use it. Then the board shows it to everybody. If your ship is blocked, or the modifier finds nothing to work on, you keep it for later; only a Gravity Well is spent as soon as the cards are shown.
+Tap its picture on your phone to read what it does. Only you know yours until you use it. Then the board shows it to everybody. If your ship is blocked, or the modifier finds nothing to work on, you keep it for later; only a Gravity Well is spent as soon as the cards are shown.
 
 With **Modifier used? Get a new one** on, you never run out: when the round in which you used yours is over, you get another one by chance. It is not the same as the one before, and no Extra Tank once you have refueled. The players' boxes on the board show the modifier each of them used last.
 

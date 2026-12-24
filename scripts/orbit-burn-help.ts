@@ -23,20 +23,25 @@ ${(s.moved ?? []).map(([a, b]) => way([a, b], y, BLUE) + ship(b, y, BLUE, true))
 }
 const page = (scenes: Scene[]) => { let y = 0; const parts = scenes.map((s) => { const out = scene(s, y); y += 44 + (s.lanes ?? 2) * ROW + 42; return out; }); return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${y}" width="${W}" height="${y}"><style>text{font-family:system-ui,sans-serif;fill:#e2e8ea}.h{font-size:24px;font-weight:700;fill:#6fd0da}.n{font-size:18px;fill:#c4ccd0}.c{font-size:30px;font-weight:900;text-anchor:middle}</style><rect width="${W}" height="${y}" rx="10" fill="#0a0e11"/>${parts.join("\n")}</svg>\n`; };
 
-export const HELP: Record<string, string> = {
-  "help-card.svg": page([
+const SCENES: Record<string, Scene[]> = {
+  "help-card.svg": [
     { name: "Slipstream", card: "2", me: [0, 1], end: [4, 1], moved: [[[2, 1], [6, 1]]], note: "A ship close ahead when you choose: 2 + 2 = 4." },
     { name: "Gravity Well", card: "3", me: [0, 1], end: [4, 1], moved: [[[3, 0], [7, 0]]], note: "The leader played a 5 and flies 4. You fly 3 + 1 = 4." },
     { name: "Hyper Jump", card: "5", me: [0, 1], way: [[0, 1], [1, 1], [3, 1], [4, 1]], hop: 2, ships: [[2, 0], [2, 1]], note: "Over one ship. Its space counts, the jump costs one: 5 − 1 = 4." },
     { name: "Early Ignition", card: "4", me: [1, 1], end: [5, 1], ships: [[2, 0]], note: "A round later: you take the space before the leader moves." },
-  ]),
-  "help-turn.svg": page([
+  ],
+  "help-turn.svg": [
     { name: "Sidestep", card: "3", me: [0, 1], way: [[0, 1], [0, 0], [4, 0]], ships: [[1, 1], [2, 1]], note: "To the lane beside you first, then 3 + 1 = 4." },
     { name: "Emergency Brake", card: "4", me: [0, 1], end: [3, 1], ships: [[4, 1], [4, 0]], note: "The 4 is taken: fly one space less, 3." },
     { name: "Deflector Shield", card: "5", me: [0, 1], end: [2, 1], ships: [[4, 0], [4, 1]], note: "Blocked with a 5? Push on by up to two spaces." },
-  ]),
-  "help-tank.svg": page([
+  ],
+  "help-tank.svg": [
     { name: "Extra Tank", card: "5", lanes: 2, me: [0, 0], end: [5, 0], station: [2, 3, 4], note: "Fly past the station: you need not refuel." },
-  ]),
+  ],
+};
+/** The rules' three pictures, and each scene alone for the phone's window about a modifier (E-263). */
+export const HELP: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(SCENES).map(([file, scenes]) => [file, page(scenes)])),
+  ...Object.fromEntries(Object.values(SCENES).flat().map((s) => [`about/${{ "Deflector Shield": "shield", "Emergency Brake": "brake" }[s.name] ?? s.name.toLowerCase().replace(" ", "-")}.svg`, page([s])])),
 };
 if (process.argv[1]?.endsWith("orbit-burn-help.ts")) for (const [file, svg] of Object.entries(HELP)) writeFileSync(join(import.meta.dirname, "..", "games", "orbit-burn", "assets", file), svg);
