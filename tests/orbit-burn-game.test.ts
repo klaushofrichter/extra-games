@@ -136,7 +136,7 @@ describe("Orbit Burn at the table", () => {
     const { rt, go } = orbit(4, { map: "iron-ring", laps: "2", modifiers: "off", thrusters: false }), v = rt.boardView() as any;
     expect(v.start).toMatchObject({ mods: "off", thrusters: false, swap: false, cards: v.ships[0].cards });
     expect(v.start.push).toEqual(v.ships.map((_: any, i: number) => (i === v.grid[3] ? 1 : 0)));
-    expect(startFacts(v).slice(0, 3)).toEqual([["Track", "Iron Ring, clockwise"], ["Race", `2 laps, ${v.start.cards} cards each`], ["Refuel", "by the end of lap 1"]]);
+    expect(startFacts(v).slice(0, 4)).toEqual([["Track", "Iron Ring"], ["Direction", "clockwise"], ["Laps", `2, with ${v.start.cards} cards`], ["Refuel", "by the end of lap 1"]]);
     go();
     expect((rt.view(1) as any).start).toEqual(v.start);
   });

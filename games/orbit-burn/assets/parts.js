@@ -26,11 +26,13 @@ export function playedText(mod, by, on, held) {
   }[mod];
 }
 /** The track and which way round it is flown. */
-export const trackName = (id) => `${mapOf(id).name}, ${id.endsWith("-ccw") ? "counterclockwise" : "clockwise"}`;
+const wayRound = (id) => (id.endsWith("-ccw") ? "counterclockwise" : "clockwise");
+export const trackName = (id) => `${mapOf(id).name}, ${wayRound(id)}`;
 /** The starting conditions of a race in lines of [what, how]; `push` is left to the caller, who has names and colours. */
 export const startFacts = (v) => [
-  ["Track", trackName(v.map)],
-  ["Race", `${v.laps} laps, ${v.start.cards} cards each`],
+  ["Track", mapOf(v.map).name],
+  ["Direction", wayRound(v.map)],
+  ["Laps", `${v.laps}, with ${v.start.cards} cards`],
   ["Refuel", `by the end of lap ${v.laps - 1}`],
   ["Modifiers", { off: "none", dealt: "one each, dealt", pick: "one each, own choice" }[v.start.mods]],
   ["Blocked", v.start.swap ? "swap a card" : "keep the card"],
