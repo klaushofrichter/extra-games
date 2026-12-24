@@ -40,9 +40,11 @@ export function mount(root, ctx) {
   function plateText(seat) {
     const i = shipOf(seat), s = view.ships[i];
     if (!s) return "";
+    // The modifier: its back until it is used. Replenished, everybody always has one, so the box shows the last one used.
+    const used = s.mod ?? s.lastMod, back = s.mods && !view.start.replenish;
     const card = s.card ?? faces[i]?.card, face = card !== null && card !== undefined && view.phase === "move";
     return `<div class="ob-face"><img alt="" src="${shipURL(s.design, playerColor(info, seat))}"></div><span class="ob-place">${s.place < 0 ? "–" : s.position || ""}</span><div class="ob-low">${fuelHTML(s.gauge, s.fueled)}</div>
-      <div class="ob-slot a ${face ? (s.card === null ? "done" : "") : s.picked ? "" : "empty"}">${face ? moveHTML(card) : s.picked ? backHTML : ""}${s.first ? `<span class="ob-early">moves <b>1st</b></span>` : s.push && !face && !s.picked ? `<span class="ob-early push">start <b>+${s.push}</b></span>` : ""}</div><div class="ob-slot b ${s.mods ? "" : "empty"}">${s.mods ? (s.mod ? modHTML(s.mod) : backHTML) : ""}</div>`;
+      <div class="ob-slot a ${face ? (s.card === null ? "done" : "") : s.picked ? "" : "empty"}">${face ? moveHTML(card) : s.picked ? backHTML : ""}${s.first ? `<span class="ob-early">moves <b>1st</b></span>` : s.push && !face && !s.picked ? `<span class="ob-early push">start <b>+${s.push}</b></span>` : ""}</div><div class="ob-slot b ${used || back ? "" : "empty"}">${used ? modHTML(used) : back ? backHTML : ""}</div>`;
   }
   const colour = (i) => playerColor(info, view.ships[i].seat);
 

@@ -68,6 +68,8 @@ With **Out of cards? Fly on, 1 space a round** on, a ship without cards is not l
 
 Only you know yours until you use it. Then the board shows it to everybody. If your ship is blocked, or the modifier finds nothing to work on, you keep it for later; only a Gravity Well is spent as soon as the cards are shown.
 
+With **Modifier used? Get a new one** on, you never run out: when the round in which you used yours is over, you get another one by chance. It is not the same as the one before, and no Extra Tank once you have refueled. The players' boxes on the board show the modifier each of them used last.
+
 ### With your movement card
 
 Tap *Use* before you fly your card; *Don't use* takes it back.

@@ -39,6 +39,7 @@
       "labels": { "off": "None", "dealt": "Dealt by chance", "pick": "Everybody picks one" },
       "hints": { "off": "The pure race.", "dealt": "One card each. Whoever does not like theirs may give it back once and gets another.", "pick": "Before the race everybody chooses one of the cards. Two players may have the same." }
     },
+    { "key": "replenish", "type": "bool", "default": false, "label": "Modifier used? Get a new one", "when": { "modifiers": ["dealt", "pick"] } },
     { "key": "blockedSwap", "type": "bool", "default": false, "label": "Blocked? Swap a card" },
     { "key": "thrusters", "type": "bool", "default": true, "label": "Out of cards? Fly on, 1 space a round" }
   ],

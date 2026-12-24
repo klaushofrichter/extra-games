@@ -27,6 +27,8 @@ export interface Rules {
   push?: boolean;
   /** House rule: a blocked ship may swap one card, whichever, before it picks again. */
   swap: boolean;
+  /** Option: whoever used their modifier gets another one by chance when the round is over (E-262). */
+  replenish?: boolean;
 }
 export interface Pick { card: number; mod?: Mod; target?: number }
 export interface Ship {
@@ -36,6 +38,8 @@ export interface Ship {
   fueled: boolean;
   hand: number[]; draw: number[]; played: number[];
   mod: Mod | null; used: boolean;
+  /** Replenished: the modifier that the present one replaced, and how many times that happened. */
+  renewed?: { from: Mod; n: number };
   pick: Pick | null;
   /** Was blocked and may swap a card (the house rule). */
   maySwap: boolean;
@@ -278,6 +282,13 @@ export function endRound(t: Track, r: Race, random: Random): boolean {
   for (const s of r.ships) if (racing(s) && !r.rules.thrusters && !s.hand.length) s.place = -1;
   const left = r.ships.filter(racing);
   if (left.length <= 1) { for (const s of left) s.place = ++r.finished; return true; }
+  if (r.rules.replenish) for (const s of r.ships) if (racing(s) && s.mod && s.used) {
+    // Another one than the one just used, and no spare tank for a ship that needs none.
+    const may = MODS.filter((m) => m !== s.mod && !(m === "extra-tank" && s.fueled));
+    s.renewed = { from: s.mod, n: (s.renewed?.n ?? 0) + 1 };
+    s.mod = may[Math.floor(random() * may.length)];
+    s.used = false;
+  }
   tidyLeader(t, r, random);
   return false;
 }

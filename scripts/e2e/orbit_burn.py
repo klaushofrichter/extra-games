@@ -21,7 +21,7 @@ PORT = int(os.environ.get("PORT", "8113"))
 T = None  # the table of the part that runs
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
 early = {}  # the card a phone chose while the ships still moved
-seen = {"early": 0, "sling": 0, "tap": 0, "phone": 0, "drag": 0, "board": 0, "bdrag": 0, "mod": 0, "swap": 0, "notice": 0}
+seen = {"new": 0, "early": 0, "sling": 0, "tap": 0, "phone": 0, "drag": 0, "board": 0, "bdrag": 0, "mod": 0, "swap": 0, "notice": 0}
 ME = "() => Number(document.querySelector('.obd').dataset.me)"
 
 
@@ -32,6 +32,19 @@ def middle(el):
 
 def act(d, board, name, again=1):
     """Whatever this phone may do now. True if it did something."""
+    if d.locator(".obd-swapped.mods:not([hidden])").count():
+        # Replenished: the used modifier goes, the next one turns over; a tap closes it.
+        d.wait_for_selector(".obd-swapped.mods .got.open", timeout=3000)
+        new = d.locator(".obd-swapped .got .mod span").inner_text()
+        if not seen["new"]:
+            time.sleep(0.7)
+            T.check(d, f"{name} {d.label} new modifier")
+            T.shot(d, f"{name}-replenished-{d.label}")
+        if d.locator(".obd-swapped").is_visible():
+            d.locator(".obd-swapped").click()
+        if new != d.locator(".obd-mod:not(.obd-blocked) b").inner_text():
+            T.problems.append(f"the new modifier {new} is not in the strip")
+        seen["new"] += 1
     if d.locator("[data-stay]").count() and not d.locator(".ob-target").count():
         d.locator("[data-stay]").click()
         return True
@@ -363,7 +376,7 @@ def main():
     only = os.environ.get("ORBIT_SHIPS")
     with sync_playwright() as p:
         browser = p.chromium.launch(**({"executable_path": CHROMIUM} if CHROMIUM else {}))
-        for k, (ships, settings) in enumerate(((8, {"laps": "2", "blockedSwap": True}), (3, {"laps": "2", "direction": "counterclockwise", "blockedSwap": True, "modifiers": "pick"}))):
+        for k, (ships, settings) in enumerate(((8, {"laps": "2", "blockedSwap": True}), (3, {"laps": "2", "direction": "counterclockwise", "blockedSwap": True, "modifiers": "pick", "replenish": True}))):
             if only and int(only) != ships:
                 continue
             text = part(browser, ships, PORT + k, settings)

@@ -144,6 +144,12 @@ describe("Orbit Burn at the table", () => {
     const v = { round: 4, past: [{ round: 2, ship: 1, note: "blocked" }, { round: 3, ship: 0, note: "blocked" }, { round: 3, ship: 1, note: "" }] };
     expect([0, 1].map((i) => wasBlocked(v, i))).toEqual([true, false]);
   });
+  it("replenish: always one modifier; the phone learns the next one, the others don't", () => {
+    let fresh = 0;
+    const rt = play(4, { laps: "2", replenish: true }, 3, (g: any) => { for (let i = 0; i < 4; i++) { const v = g.view(i); if (v.phase !== "pick" || v.ships[i].place) continue; expect(v.used && v.renewed === null && v.round > 2).toBe(false); fresh = Math.max(fresh, v.renewed?.n ?? 0); expect(g.boardView().ships[i].mod === null || v.used).toBe(true); expect(g.boardView().ships[i].lastMod).toBe(v.renewed?.from ?? null); } });
+    expect(rt.over).toBeTruthy();
+    expect(fresh).toBeGreaterThan(1);
+  });
   it("keeps the points of every race for the winner's announcement", () => {
     const rt = play(4, { laps: "2", races: "3" }, 5), v = rt.boardView() as any;
     expect(v.results.length).toBe(3);

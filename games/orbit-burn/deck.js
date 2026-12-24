@@ -74,19 +74,26 @@ export function mount(root, ctx) {
   });
 
   // ---------- a swap: what I gave and what I got, also when it is the same number again ----------
-  let shown = null, hide = 0;
+  let shown = null, renewed = null, hide = 0;
   function showSwap(x) {
+    const many = x.gave.length > 1;
+    exchange(many ? "Your new cards" : `A ${x.gave[0]} for a ${x.got[0]}${x.gave[0] === x.got[0] ? ": the same again" : ""}`, x.gave.map((c) => moveHTML(c)), x.got.map((c) => moveHTML(c)), "You gave", "You got");
+  }
+  /** Replenished (E-262): the modifier I used goes away, and the next one comes in. */
+  const showMod = (old, now) => exchange("Your new modifier", [modHTML(old)], [modHTML(now)], "Used", MODS[now].text, "mods");
+  /** Cards that go, on the left, and cards that come in face down and turn over. */
+  function exchange(title, gave, got, left, right, kind = "") {
     const el = $(".obd-swapped"), still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const many = x.gave.length > 1, cards = (name, a) => a.map((c) => `<div class="${name}">${name === "got" ? backHTML : ""}${moveHTML(c)}</div>`).join("");
-    el.classList.toggle("many", many);
-    el.innerHTML = `<h2>${many ? "Your new cards" : `A ${x.gave[0]} for a ${x.got[0]}${x.gave[0] === x.got[0] ? ": the same again" : ""}`}</h2><div><figure><div>${cards("gave", x.gave)}</div><figcaption>You gave</figcaption></figure><i>→</i><figure><div>${cards("got", x.got)}</div><figcaption>You got</figcaption></figure></div>`;
+    const cards = (name, a) => a.map((c) => `<div class="${name}">${name === "got" ? backHTML : ""}${c}</div>`).join("");
+    el.className = `obd-swapped ${gave.length > 1 ? "many" : ""} ${kind}`;
+    el.innerHTML = `<h2>${title}</h2><div><figure><div>${cards("gave", gave)}</div><figcaption>${left}</figcaption></figure><i>→</i><figure><div>${cards("got", got)}</div><figcaption>${right}</figcaption></figure></div>`;
     el.hidden = false;
     clearTimeout(hide);
     hide = setTimeout(() => (el.hidden = true), 3200);
-    const got = [...el.querySelectorAll(".got")], open = () => got.forEach((c) => c.classList.add("open"));
+    const came = [...el.querySelectorAll(".got")], open = () => came.forEach((c) => c.classList.add("open"));
     if (still) return void open();
-    for (const c of el.querySelectorAll(".gave")) c.animate([{ transform: "translateY(120%) scale(.8)", opacity: 0 }, { transform: "none", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 0.55 }], { duration: 900, easing: "ease-out", fill: "forwards" });
-    Promise.all(got.map((c, k) => c.animate([{ transform: "translateY(-130%) rotate(-14deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 520, delay: 450 + 130 * k, easing: "ease-out", fill: "backwards" }).finished)).then(open, () => {});
+    for (const c of el.querySelectorAll(".gave")) c.animate([...(kind ? [{ transform: "none", opacity: 1 }, { transform: "none", opacity: 1, offset: 0.35 }, { transform: "translateY(-160%) rotate(-24deg) scale(.7)", opacity: 0 }] : [{ transform: "translateY(120%) scale(.8)", opacity: 0 }, { transform: "none", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 0.55 }])], { duration: 900, easing: "ease-out", fill: "forwards" });
+    Promise.all(came.map((c, k) => c.animate([{ transform: "translateY(-130%) rotate(-14deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 520, delay: 450 + 130 * k, easing: "ease-out", fill: "backwards" }).finished)).then(open, () => {});
   }
 
   // ---------- the hangar: which ship to fly ----------
@@ -332,6 +339,9 @@ export function mount(root, ctx) {
       const n = v.swapped?.n ?? 0;
       if (shown !== null && n > shown) showSwap(v.swapped);
       shown = n;
+      const fresh = v.renewed?.n ?? 0;
+      if (renewed !== null && fresh > renewed) showMod(v.renewed.from, v.mod);
+      renewed = fresh;
     },
     destroy() { clearTimeout(hide); hear.abort(); letGo(); sling.destroy(); },
   };
