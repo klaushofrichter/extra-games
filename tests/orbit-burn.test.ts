@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { STYLES } from "../games/orbit-burn/ai/agent.ts";
-import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, pointsFor, power, raceOrder, reachable, reveal, startRace, swapCard, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
+import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, pathOf, pointsFor, power, PUSH, raceOrder, reach, reachable, reveal, startRace, swapCard, turnOrder, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, mapOf, MAPS } from "../games/orbit-burn/engine/track.ts";
 import { countOf } from "../games/orbit-burn/assets/maps.js";
 import { SLABS } from "../games/orbit-burn/assets/tracks/slabs.js";
@@ -129,11 +129,57 @@ describe("Orbit Burn's moves", () => {
       expect(r.ships[1].used).toBe(true);
     }
   });
-  it("System Reboot swaps one card and keeps the hand at three", () => {
-    const r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0)]), s = r.ships[0], all = () => [...s.hand, ...s.draw, ...s.played].sort().join("");
-    const before = all();
-    useNow(r, 0, "reboot", rng(3), [s.hand[0]]);
-    expect([s.hand.length, all()]).toEqual([3, before]);
+  it("Early Ignition: moves first in the next round only, several of them in race order, and the leader stays the leader", () => {
+    const t4 = tracks.find((x) => x.ships >= 6)!, r = startRace(t4, rules(3), Array(4).fill(null), rng(9), [0, 1, 2, 3]), order = raceOrder(t4, r), [a, b, c, d] = order;
+    // As if both had flown with it in the round before.
+    r.first = [d, c];
+    expect(turnOrder(t4, r)).toEqual([c, d, a, b]);
+    r.ships[d].mod = "gravity-well";
+    r.ships.forEach((s, i) => (s.pick = i === d ? { card: s.hand[0], mod: "gravity-well" } : { card: s.hand[0] }));
+    reveal(t4, r);
+    expect([r.queue, r.dragged, r.first]).toEqual([[c, d, a, b], [a], undefined]);
+    // Played: spent by the move, and gone after the round it was for.
+    const n = startRace(t4, rules(3), [null, null, null, "early-ignition"], rng(9), [0, 1, 2, 3]);
+    n.ships.forEach((s, i) => (s.pick = { card: 0, ...(i === 3 ? { mod: "early-ignition" as const } : {}) }));
+    reveal(t4, n);
+    while (n.queue[0] !== 3) move(t4, n, null);
+    move(t4, n, null);
+    expect([n.ships[3].used, n.first]).toEqual([false, undefined]); // blocked: kept
+    while (n.queue.length) move(t4, n, null);
+    n.ships.forEach((s, i) => (s.pick = { card: s.hand[0], ...(i === 3 ? { mod: "early-ignition" as const } : {}) }));
+    reveal(t4, n);
+    while (n.queue.length) { const i = n.queue[0]; move(t4, n, i === 3 ? { to: n.ships[3].space, crossed: false, finish: false, jumped: false, side: -1 } : null); }
+    expect([n.ships[3].used, n.first, turnOrder(t4, n)[0]]).toEqual([true, [3], 3]);
+    n.ships.forEach((s) => (s.pick = { card: s.hand[0] }));
+    reveal(t4, n);
+    expect([n.queue[0], n.first]).toEqual([3, undefined]);
+  });
+  it("Computer Reset changes the whole hand for others of the pile, and throws the lowest old card away", () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0)]), s = r.ships[0], all = () => [...s.hand, ...s.draw, ...s.played].sort().join("");
+      s.draw = [6, 6, 6, 6]; s.hand = [2, 1, 2];
+      const before = all();
+      useNow(r, 0, "computer-reset", rng(seed));
+      expect([s.hand, [...s.draw].sort(), all(), s.played, s.used]).toEqual([[6, 6, 6], [2, 2, 6], before, [1], true]);
+      // A short pile: whatever it has, and the rest from the old cards.
+      Object.assign(s, { draw: [5], hand: [1, 1, 2], played: [] });
+      useNow(r, 0, "computer-reset", rng(seed));
+      expect([s.hand[0], [...s.hand].sort(), s.draw, s.played]).toEqual([5, [1, 2, 5], [], [1]]);
+    }
+  });
+  it("Hyper Jump: the jump costs one space, a move past nobody does not", () => {
+    const before = at(t, 1, 0, 3), r = put(t, [before, at(t, 2, 0, 0)]), go = (card: number) => options(t, r, 0, { card, mod: "hyper-jump" });
+    r.ships[0].fueled = true;
+    expect(go(2)).toEqual([]); // the ship's space and the one behind it are 2, and 1 is the price
+    expect(go(3).map((o) => [o.to, o.jumped])).toEqual([[at(t, 2, 0, 1), true]]);
+    expect([reach(r, 0, { card: 3, mod: "hyper-jump" }, go(3)[0]), pathOf(t, occupied(t, r, 0), before, 2, go(3)[0])]).toEqual([2, [at(t, 2, 0, 1)]]);
+    r.ships[1].space = at(t, 0, 0, 0);
+    expect(go(2).map((o) => o.to)).toEqual(options(t, r, 0, { card: 2 }).map((o) => o.to));
+  });
+  it("Deflector Shield pushes a blocked ship on by up to two spaces", () => {
+    const from = at(t, 1, 0, 0), r = put(t, [from, at(t, 2, 0, 0)]), far = (card: number) => options(t, r, 0, { card, mod: "shield" }).map((o) => o.to);
+    expect(far(6)).toEqual(options(t, r, 0, { card: 2 }).map((o) => o.to));
+    expect(far(2)).toEqual(options(t, r, 0, { card: 1 }).map((o) => o.to));
   });
   it("a player's view hides the cards of the others and the order of the own pile", () => {
     const r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0)]);
@@ -163,11 +209,12 @@ describe("Orbit Burn's races", () => {
     expect([...new Set([...read("games/orbit-burn/board.js").matchAll(/cue\(info, "(\w+)"/g)].map((m) => m[1]))].sort()).toEqual(table.map(([n]) => n).sort());
     expect(existsSync(join(dir, "games/orbit-burn/assets/sounds.mp3"))).toBe(true);
   });
-  it("the start push: from four ships on the last two of the grid fly further, in the first round only", () => {
-    for (const n of [2, 3, 4, 5, 8]) {
+  it("the start push: from four ships on those at the back of the grid fly further, in the first round only", () => {
+    for (const n of [2, 3, 4, 5, 6, 7, 8]) {
       const t = tracks.find((x) => x.ships >= n)!, grid = Array.from({ length: n }, (_, i) => (i * 3 + 1) % n === 0 && n % 3 === 0 ? i : n - 1 - i), r = startRace(t, rules(3, { push: true }), Array(n).fill(null), rng(4), grid);
       const extra = grid.map((ship) => power(r, ship, { card: 3 }) - 3);
-      expect(extra).toEqual(grid.map((_, i) => (n < 4 ? 0 : i === n - 1 ? 2 : i === n - 2 ? 1 : 0)));
+      expect(extra).toEqual(grid.map((_, i) => PUSH[n]?.[n - 1 - i] ?? 0));
+      expect(extra.some(Boolean)).toBe(n >= 4);
       r.round = 2;
       expect(grid.map((ship) => power(r, ship, { card: 3 }))).toEqual(grid.map(() => 3));
     }

@@ -1,6 +1,6 @@
 // The AI players: which card (and modifier) to pick, and where to go with it. They see only what a player sees
 // (`viewOf`): where the ships are and their own cards.
-import { choices, lastChanceGone, leaders, mayUse, occupied, options, progress, raceOrder, reachable, TUNE, turnPicks, type Mod, type Option, type Pick, type Race, type Random, type Ship } from "../engine/race.ts";
+import { choices, lastChanceGone, leaders, mayUse, occupied, options, progress, reachable, turnOrder, turnPicks, type Mod, type Option, type Pick, type Race, type Random, type Ship } from "../engine/race.ts";
 import type { Track } from "../engine/track.ts";
 
 export interface Style {
@@ -24,6 +24,13 @@ export const STYLES: Record<string, Style> = {
   saver: { station: "any", block: 1.2, thrift: 0.7, tries: 6, slip: 0 },
   casual: { station: "any", block: 1.2, thrift: 0.25, tries: 0, slip: 0.15 },
 };
+
+/**
+ * How much better a move must be with a modifier before it is spent, in spaces: at the end of the race, and what is added at
+ * its start (waiting for a better moment is worth more then). Computer Reset: how far the hand is below the pile's average.
+ */
+export const WAIT: Partial<Record<Mod, [end: number, start: number]>> & { other: [number, number] } = { other: [0.6, 2.2], sidestep: [0.6, 2], brake: [0.6, 2], shield: [0.6, 2], "computer-reset": [1.3, 0] };
+const wait = (mod: Mod, frac: number) => { const [end, start] = WAIT[mod] ?? WAIT.other; return end + start * frac; };
 
 const spareTank = (s: Ship) => s.mod === "extra-tank" && !s.used;
 /** Fewest moves to the end of the race, the stop included. */
@@ -64,11 +71,11 @@ export function chooseMove(t: Track, r: Race, me: number, opts: Option[], hand: 
 export function choosePick(t: Track, r: Race, me: number, style: Style, random: Random): Pick {
   const s = r.ships[me], cards = choices(t, r, me);
   if (random() < style.slip) return { card: cards[Math.floor(random() * cards.length)] };
-  const order = raceOrder(t, r), before = (r.rules.order === "leader" ? order : [...order].reverse()), ahead = before.slice(0, before.indexOf(me));
+  const before = turnOrder(t, r), ahead = before.slice(0, before.indexOf(me));
   const lead = leaders(t, r), fueled = s.fueled || spareTank(s), now = toGo(t, r.rules.laps, s.space, s.line, fueled), whole = t.lap * r.rules.laps;
   const points = [...s.hand, ...s.draw].reduce((a, c) => a + c, 0), tight = points - now < 6 ? 0.35 : 0, frac = now / whole;
   const mods: (Mod | undefined)[] = [undefined];
-  if (s.mod && ["afterburner", "hyper-jump", "slipstream", "gravity-well"].includes(s.mod) && mayUse(t, r, me, s.mod)) mods.push(s.mod);
+  if (s.mod && ["hyper-jump", "slipstream", "gravity-well"].includes(s.mod) && mayUse(t, r, me, s.mod)) mods.push(s.mod);
   const plans = cards.flatMap((card) => mods.map((mod) => ({ pick: { card, mod } as Pick, sum: 0 })));
   const tries = Math.max(1, style.tries);
   for (let k = 0; k < tries; k++) {
@@ -99,7 +106,12 @@ export function choosePick(t: Track, r: Race, me: number, style: Style, random: 
   let plain = plans[0], best = plans[0];
   for (const p of plans) { if (!p.pick.mod && p.sum > plain.sum) plain = p; if (p.sum > best.sum) best = p; }
   // A modifier is worth waiting for a good moment, less so towards the end.
-  if (best.pick.mod && (best.sum - plain.sum) / tries < 0.6 + 2.2 * frac) best = plain;
+  if (best.pick.mod && (best.sum - plain.sum) / tries < wait(best.pick.mod, frac)) best = plain;
+  // Early Ignition pays in the crowd: right after the start, or when the field is close together (scripts/orbit-burn-sim.ts).
+  if (!best.pick.mod && mayUse(t, r, me, "early-ignition")) {
+    const others = r.ships.filter((x, i) => i !== me && x.place === 0), close = others.filter((x) => { const d = (progress(t, x) - progress(t, s)) * t.lap; return d >= -3 && d <= 4; }).length;
+    if (close >= Math.min(3, others.length)) return { ...best.pick, mod: "early-ignition" };
+  }
   return best.pick;
 }
 /** My turn: where to go, and whether Sidestep or the brake helps enough. `r` holds my pick. */
@@ -110,7 +122,7 @@ export function chooseTurn(t: Track, r: Race, me: number, style: Style): { pick:
     const option = chooseMove(t, r, me, options(t, r, me, pick), hand, style);
     return { pick, option, v: option ? worth(t, r, me, option, hand, style) : base - 1.5 };
   });
-  return extra && extra.v - plain.v > 0.6 + (2 * -base) / (t.lap * r.rules.laps) ? extra : plain;
+  return extra && extra.v - plain.v > wait(s.mod!, -base / (t.lap * r.rules.laps)) ? extra : plain;
 }
 /** Blocked, with the house rule: which card to swap, if any: the lowest, when the pile is likely to give a better one. */
 export function swapFirst(_t: Track, r: Race, me: number): number | null {
@@ -118,8 +130,11 @@ export function swapFirst(_t: Track, r: Race, me: number): number | null {
   return s.maySwap && low < s.draw.reduce((a, c) => a + c, low) / (s.draw.length + 1) - 0.5 ? low : null;
 }
 /** Modifiers used before picking: other cards for a bad hand. */
-export function useFirst(t: Track, r: Race, me: number): { mod: Mod; give: number[] } | null {
-  const s = r.ships[me], low = [...s.hand].sort((a, b) => a - b);
-  if (s.mod === "reboot" && mayUse(t, r, me, "reboot") && (TUNE.reboot === 1 ? low[0] === 1 : low[1] <= 2)) return { mod: "reboot", give: low.slice(0, TUNE.reboot) };
+export function useFirst(t: Track, r: Race, me: number): Mod | null {
+  const s = r.ships[me];
+  if (s.mod === "computer-reset" && mayUse(t, r, me, s.mod)) {
+    const mean = (a: number[]) => a.reduce((x, c) => x + c, 0) / a.length;
+    if (mean(s.hand) < mean(s.draw) - wait(s.mod, toGo(t, r.rules.laps, s.space, s.line, s.fueled) / (t.lap * r.rules.laps))) return s.mod;
+  }
   return null;
 }

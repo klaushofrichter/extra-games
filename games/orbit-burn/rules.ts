@@ -5,7 +5,7 @@ import { count, defineGame, leastAward, list, mostAward, type GameAward, type St
 import { choosePick, chooseTurn, STYLES, swapFirst, useFirst } from "./ai/agent.ts";
 import { MODS as MOD_INFO } from "./assets/parts.js";
 import { SHIPS } from "./assets/ships.js";
-import { cardsFor, choices, endRound, gauge, leaders, mayUse, MODS, move, occupied, options, pathOf, pointsFor, power, pushOf, raceOrder, reveal, shuffle, startRace, swapCard, turnPicks, useNow, viewOf, type Mod, type Option, type Pick, type Race, type Random } from "./engine/race.ts";
+import { cardsFor, choices, endRound, gauge, leaders, mayUse, MODS, move, occupied, options, pathOf, pointsFor, power, pushOf, raceOrder, reach, reveal, shuffle, startRace, swapCard, turnPicks, useNow, viewOf, type Mod, type Option, type Pick, type Race, type Random } from "./engine/race.ts";
 import { MAPS, trackOf } from "./engine/track.ts";
 
 interface Stats { blocked: number; wasted: number; high: number; low: number; led: number; passed: number; gained: number; stop: number; left: number; wins: number; moves: number; mods: number; station: number }
@@ -21,10 +21,12 @@ export interface State {
   fit: boolean[];
   /** This round's Gravity Wells. */
   wells?: { ship: number; target: number; held: boolean }[];
-  /** Each pilot's last swap: the card given and the card got, for their own phone only; `n` counts them. */
-  swaps?: ({ gave: number; got: number; n: number } | null)[];
+  /** Each pilot's last swap: the cards given and the cards got, for their own phone only; `n` counts them. */
+  swaps?: ({ gave: number[]; got: number[]; n: number } | null)[];
   /** The points of the race that just ended, by pilot. */
   won: number[];
+  /** The points of every race so far, by pilot. */
+  results?: number[][];
 }
 type Ev = { name: string; data?: unknown };
 interface Ctx { random: Random; setTimer(id: string, ms: number): void; clearTimer(id: string): void }
@@ -36,7 +38,7 @@ function pickMap(s: State["settings"], n: number, random: Random): string {
 }
 function newRace(s: State, ctx: Ctx, events: Ev[]): void {
   const n = s.pilots.length, t = trackOf((s.map = pickMap(s.settings, n, ctx.random)));
-  // Dealt, every pilot gets another one: nine cards for eight ships.
+  // Dealt, every pilot gets another one: there are more cards than ships.
   const mods = s.settings.mods === "dealt" ? shuffle([...MODS], ctx.random).slice(0, n) : s.pilots.map(() => null);
   s.fit = s.pilots.map(() => s.settings.mods === "off");
   s.grid = shuffle(s.pilots.map((_, i) => i), ctx.random);
@@ -68,7 +70,7 @@ export function turnChoices(s: State): { pick: Pick; options: Option[] }[] {
 }
 function fly(s: State, pick: Pick, o: Option | null, events: Ev[]): void {
   const t = trackOf(s.map), r = s.race, ship = r.queue[0], x = r.ships[ship], st = s.pilots[ship].stats, before = raceOrder(t, r).indexOf(ship), from = x.space, was = x.fueled, used = x.used;
-  const path = o ? pathOf(t, occupied(t, r, ship), from, power(r, ship, pick), o) : [], wasted = x.wasted;
+  const path = o ? pathOf(t, occupied(t, r, ship), from, reach(r, ship, pick, o), o) : [], wasted = x.wasted;
   x.pick = pick;
   move(t, r, o);
   const note: Past["note"] = !o ? "blocked" : x.place > 0 ? "finished" : x.place < 0 ? "out" : !was && x.fueled && t.spaces[x.space].station ? "refueled" : "";
@@ -100,11 +102,11 @@ function advance(s: State, ctx: Ctx, events: Ev[]): void {
   if (chosen(s)) open(s, ctx, events);
 }
 function open(s: State, ctx: Ctx, events: Ev[]): void {
-  const picks = s.race.ships.map((x) => x.pick);
+  const picks = s.race.ships.map((x) => x.pick), leader = raceOrder(trackOf(s.map), s.race)[0]; // not always the first to move
   reveal(trackOf(s.map), s.race);
   s.phase = "move";
   // Who uses a Gravity Well on whom, and whether a shield holds: the board shows it before anybody moves.
-  const wells = s.race.queue.filter((i) => picks[i]?.mod === "gravity-well").map((ship) => { const target = picks[ship]!.target ?? s.race.queue[0]; return { ship, target, held: !s.race.dragged.includes(target) }; });
+  const wells = s.race.queue.filter((i) => picks[i]?.mod === "gravity-well").map((ship) => { const target = picks[ship]!.target ?? leader; return { ship, target, held: !s.race.dragged.includes(target) }; });
   s.wells = wells;
   events.push({ name: "reveal", data: { picks, order: [...s.race.queue], dragged: [...s.race.dragged], wells } });
   advance(s, ctx, events);
@@ -112,6 +114,7 @@ function open(s: State, ctx: Ctx, events: Ev[]): void {
 function endRace(s: State, ctx: Ctx, events: Ev[]): void {
   const n = s.pilots.length;
   s.won = s.race.ships.map((x) => pointsFor(x.place, n));
+  (s.results ??= []).push(s.won);
   s.race.ships.forEach((x, i) => {
     const p = s.pilots[i];
     p.points += s.won[i];
@@ -125,8 +128,8 @@ function endRace(s: State, ctx: Ctx, events: Ev[]): void {
 }
 
 /** After a swap: the log tells everybody that a card was swapped, the pilot's phone which one for which. */
-function swapped(s: State, ship: number, gave: number, mod?: Mod) {
-  (s.swaps ??= s.pilots.map(() => null))[ship] = { gave, got: s.race.ships[ship].hand.at(-1) ?? 0, n: (s.swaps?.[ship]?.n ?? 0) + 1 };
+function swapped(s: State, ship: number, gave: number[], mod?: Mod) {
+  (s.swaps ??= s.pilots.map(() => null))[ship] = { gave, got: s.race.ships[ship].hand.slice(-gave.length), n: (s.swaps?.[ship]?.n ?? 0) + 1 };
   s.past.push({ round: s.race.round, ship, card: 0, ...(mod ? { mod } : {}), note: "swapped" });
   return { state: s, events: [{ name: "swap", data: { ship, mod: mod ?? null } }] };
 }
@@ -135,13 +138,13 @@ function publicView(s: State, me = -1) {
   const t = trackOf(s.map), r = viewOf(s.race, me), order = raceOrder(t, s.race), moving = s.phase === "move" ? s.race.queue[0] : -1;
   const open = moving >= 0 ? turnChoices(s) : [];
   return {
-    phase: s.phase, map: s.map, laps: s.settings.laps, races: s.settings.races, raceNo: s.raceNo, round: s.race.round, grid: s.grid, past: s.past, won: s.won,
+    phase: s.phase, map: s.map, laps: s.settings.laps, races: s.settings.races, raceNo: s.raceNo, round: s.race.round, grid: s.grid, past: s.past, won: s.won, results: s.results ?? [],
     moving, targets: moving >= 0 ? open[0].options.map((o) => o.to) : [],
     ships: s.pilots.map((p, i) => {
       const x = s.race.ships[i];
       return {
         seat: p.seat, name: p.name, design: p.design, points: p.points, space: x.space, line: x.line, place: x.place, position: x.place > 0 ? x.place : order.indexOf(i) + 1 ? s.race.finished + order.indexOf(i) + 1 : 0, fueled: x.fueled, gauge: gauge(t, s.race, x),
-        cards: x.hand.length + x.draw.length, picked: !!x.pick, card: s.phase === "move" && x.pick ? x.pick.card : null, mods: s.settings.mods !== "off" && !!x.mod, ready: s.fit[i], mod: x.used ? x.mod : null, push: pushOf(s.race, i),
+        cards: x.hand.length + x.draw.length, picked: !!x.pick, card: s.phase === "move" && x.pick ? x.pick.card : null, mods: s.settings.mods !== "off" && !!x.mod, ready: s.fit[i], mod: x.used ? x.mod : null, push: pushOf(s.race, i), /** Moves before the others in the round to come (Early Ignition). */ first: !!s.race.first?.includes(i),
       };
     }),
     leaders: s.phase === "pick" ? leaders(t, r) : [],
@@ -252,17 +255,18 @@ export default defineGame<State>({
         return { state: s, events: [{ name: "back", data: { ship: me } }] };
       case "swap":
         if (x.pick) return { reject: "You have chosen already" };
-        // After being blocked (the house rule), or with System Reboot, which has to be named then.
-        if (x.maySwap && p.mod === undefined) {
-          if (!x.hand.includes(p.card as number)) return { reject: "You don't have that card" };
-          swapCard(s.race, me, p.card as number, ctx.random);
-          return swapped(s, me, p.card as number);
+        if (p.mod === "computer-reset") {
+          if (!mayUse(t, s.race, me, p.mod)) return { reject: "You can't use that modifier now" };
+          const gave = [...x.hand];
+          useNow(s.race, me, p.mod, ctx.random);
+          s.pilots[me].stats.mods++;
+          return swapped(s, me, gave, p.mod);
         }
-        if (!mayUse(t, s.race, me, "reboot")) return { reject: "You can't swap a card now" };
+        // After being blocked (the house rule).
+        if (!x.maySwap || p.mod !== undefined) return { reject: "You can't swap a card now" };
         if (!x.hand.includes(p.card as number)) return { reject: "You don't have that card" };
-        useNow(s.race, me, "reboot", ctx.random, [p.card as number]);
-        s.pilots[me].stats.mods++;
-        return swapped(s, me, p.card as number, "reboot");
+        swapCard(s.race, me, p.card as number, ctx.random);
+        return swapped(s, me, [p.card as number]);
     }
     return { reject: "Unknown move" };
   },
@@ -303,7 +307,7 @@ export default defineGame<State>({
     if (v.picking) {
       const card = swapFirst(t, race, v.me), swap = useFirst(t, race, v.me);
       if (card !== null) return { name: "swap", payload: { card } };
-      if (swap) return { name: "swap", payload: { card: swap.give[0], mod: "reboot" } };
+      if (swap) return { name: "swap", payload: { mod: swap } };
       const p = choosePick(t, race, v.me, style, random);
       return { name: "pick", payload: { card: p.card, ...(p.mod ? { mod: p.mod } : {}) } };
     }
@@ -314,7 +318,7 @@ export default defineGame<State>({
   aiFallback(view) {
     const v = view as SeatView;
     if (!v.myTurn || !("race" in v)) return null;
-    if (v.fitting) return { name: "fit", payload: v.fitMode === "pick" ? { mod: "afterburner" } : { back: false } };
+    if (v.fitting) return { name: "fit", payload: v.fitMode === "pick" ? { mod: "sidestep" } : { back: false } };
     if (v.picking) return { name: "pick", payload: { card: Math.max(...v.playable) } };
     const c = v.turn.find((x) => x.targets.length) ?? v.turn[0];
     return { name: "go", payload: { to: c.targets[0] ?? null, ...(c.mod ? { mod: c.mod } : {}) } };
@@ -328,7 +332,7 @@ export default defineGame<State>({
     switch (step.intent.name) {
       case "pick": return { text: `chooses a ${p.card}${mod}` };
       case "back": return { text: "takes the card back" };
-      case "swap": return { text: `throws a ${p.card} away and draws a new card` };
+      case "swap": return p.mod === "computer-reset" ? { text: "throws the lowest card away, puts the others back and draws new ones" } : { text: `puts a ${p.card} back and draws a card` };
       case "fit": return { text: p.mod ? `takes ${MOD_INFO[p.mod].name}` : (p as { back?: boolean }).back ? "gives the modifier back and gets another" : "keeps the modifier" };
       case "ship": return { text: `takes the ship ${SHIPS[(p as { design?: number }).design ?? 0]?.name}` };
       case "go": return { text: `moves the ship${mod}` };

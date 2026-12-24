@@ -1,31 +1,31 @@
 // What the board and the phone draw alike: the movement cards, the modifier cards and the fuel gauge.
 export const MODS = {
-  afterburner: { name: "Afterburner", text: "Fly one space more than your card says.", when: "pick" },
   "gravity-well": { name: "Gravity Well", text: "Take one space from the leader's move and add it to yours.", when: "pick" },
-  "hyper-jump": { name: "Hyper Jump", text: "Jump over one ship in your way; its space counts. Nobody there? You keep the card.", when: "pick" },
+  "hyper-jump": { name: "Hyper Jump", text: "Jump over one ship in your way; its space counts, and the jump costs one space. Nobody there? You keep the card.", when: "pick" },
   sidestep: { name: "Sidestep", text: "Slip one lane to the side, then fly one space more than your card.", when: "turn" },
   "extra-tank": { name: "Extra Tank", text: "You need not refuel. It opens by itself when you pass the station for the last time.", when: "auto" },
-  reboot: { name: "System Reboot", text: "Throw one card away and draw a new one, before you choose.", when: "swap" },
-  shield: { name: "Deflector Shield", text: "Gravity Well never works on you. Once, when you are blocked, push on as far as the track is free.", when: "turn" },
+  shield: { name: "Deflector Shield", text: "Gravity Well never works on you. Once, when you are blocked, push on by up to two spaces.", when: "turn" },
   slipstream: { name: "Slipstream", text: "Fly two spaces more, if a ship is one or two spaces ahead in your lane when you choose.", when: "pick" },
   brake: { name: "Emergency Brake", text: "Fly one space less than your card says, on your turn.", when: "turn" },
+  "early-ignition": { name: "Early Ignition", text: "In the next round you move first, whatever your position.", when: "pick" },
+  "computer-reset": { name: "Computer Reset", text: "Draw three other cards before you choose. Your lowest old card is out for good, the others go back into your pile.", when: "reset" },
 };
 /** What the board says when a modifier is played: `by` played it, `on` is the ship it works on, if another one. */
 export function playedText(mod, by, on, held) {
   if (mod === "gravity-well") return held ? `${on}'s Deflector Shield holds: nothing is taken. ${by} still flies one space more.` : `${on} flies one space less, ${by} one space more.`;
   return {
-    afterburner: `${by} flies one space more than the card says.`,
-    "hyper-jump": `${by} jumps over a ship on the way.`,
+    "hyper-jump": `${by} jumps over a ship on the way; the jump costs one space.`,
     sidestep: `${by} slips one lane to the side and flies one space more.`,
     "extra-tank": `${by} need not refuel: the spare tank opens.`,
-    reboot: `${by} throws a card away and draws a new one.`,
-    shield: `${by} was blocked, and pushes on as far as the track is free.`,
+    shield: `${by} was blocked, and pushes on by up to two spaces.`,
     slipstream: `${by} flies two spaces more, in the wake of the ship ahead.`,
     brake: `${by} flies one space less than the card says.`,
+    "early-ignition": `${by} moves first in the next round, whatever the position.`,
+    "computer-reset": `${by} throws the lowest card away, puts the others back and draws new ones.`,
   }[mod];
 }
 /** The pictures in cards.webp, four in a row (scripts/orbit-burn-cards.py). */
-const CARDS = ["move-1", "move-2", "move-3", "move-4", "move-5", "move-6", "back", "afterburner", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "reboot", "shield", "slipstream", "brake"];
+const CARDS = ["move-1", "move-2", "move-3", "move-4", "move-5", "move-6", "back", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "shield", "slipstream", "brake", "early-ignition", "computer-reset"];
 const art = (name) => { const k = Math.max(0, CARDS.indexOf(name)); return `background-position:${((k % 4) * 100) / 3}% ${(Math.floor(k / 4) * 100) / 3}%`; };
 export const backHTML = `<div class="ob-card back" style="${art("back")}"></div>`;
 export const moveHTML = (n) => `<div class="ob-card move ${n ? "" : "dry"}" style="${art(`move-${n || 1}`)}"><b>${n || 1}</b>${n ? "" : "<span>Thrusters</span>"}</div>`;

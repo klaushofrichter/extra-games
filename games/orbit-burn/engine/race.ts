@@ -2,10 +2,15 @@
 // at a time in race order. Randomness comes only from the `random` that is passed in.
 import type { Track } from "./track.ts";
 
-export const MODS = ["afterburner", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "reboot", "shield", "slipstream", "brake"] as const;
+export const MODS = ["gravity-well", "hyper-jump", "sidestep", "extra-tank", "shield", "slipstream", "brake", "early-ignition", "computer-reset"] as const;
 export type Mod = (typeof MODS)[number];
-/** How strong the modifiers are: tuned with scripts/orbit-burn-sim.ts so that none wins much more often than another. */
-export const TUNE = { afterburner: 1, slipstream: 2, slipRange: 2, pull: 1, tow: 1, sidestep: 1, reboot: 1 };
+/**
+ * How strong the modifiers are: tuned with scripts/orbit-burn-sim.ts so that none wins much more often than another (E-258).
+ * `jumpCost`: spaces a jump takes off the card; `shieldMax`: how far a blocked ship pushes on.
+ */
+export const TUNE = { slipstream: 2, slipRange: 2, pull: 1, tow: 1, sidestep: 1, jumpCost: 1, shieldMax: 2 };
+/** The start push by number of ships, for the last ship on the grid, the last but one and so on (E-259). */
+export const PUSH: Record<number, number[]> = { 4: [2, 1], 5: [1, 1], 6: [2, 1, 1], 7: [2, 1, 1, 1], 8: [2, 2, 1, 1, 1] };
 export interface Rules {
   laps: number;
   /** Movement cards per ship. */
@@ -16,7 +21,7 @@ export interface Rules {
   order: "leader" | "last";
   /** Refuelling: only by an exact move, or a ship may stop at the station early (and never flies past its last chance). */
   dock: "exact" | "stop";
-  /** The start push: with four ships or more, the last two of the grid fly further in the first round. */
+  /** The start push: with four ships or more, those at the back of the grid fly further in the first round. */
   push?: boolean;
   /** House rule: a blocked ship may swap one card, whichever, before it picks again. */
   swap: boolean;
@@ -36,7 +41,7 @@ export interface Ship {
   place: number;
   blocked: number; moves: number; wasted: number;
 }
-export interface Race { round: number; rules: Rules; ships: Ship[]; queue: number[]; dragged: number[]; behind: number[]; finished: number; /** How many were over the line before this round. */ home?: number; /** Each ship's start push. */ push?: number[] }
+export interface Race { round: number; rules: Rules; ships: Ship[]; queue: number[]; dragged: number[]; behind: number[]; finished: number; /** How many were over the line before this round. */ home?: number; /** Moved with Early Ignition this round: they move first in the next one, whatever their position. */ first?: number[]; /** Each ship's start push. */ push?: number[] }
 export type Random = () => number;
 /** Where a move can end. */
 export interface Option { to: number; crossed: boolean; finish: boolean; jumped: boolean; side: number }
@@ -62,7 +67,7 @@ export function startRace(t: Track, rules: Rules, mods: (Mod | null)[], random: 
   grid.forEach((ship, i) => (ships[ship].space = t.grid[i]));
   const r: Race = { round: 1, rules, ships, queue: [], dragged: [], behind: [], finished: 0 };
   // The last on the grid moves last, when the good spaces are taken (E-246).
-  if (rules.push && grid.length >= 4) { r.push = ships.map(() => 0); r.push[grid.at(-1)!] = 2; r.push[grid.at(-2)!] = 1; }
+  if (rules.push && PUSH[grid.length]) { r.push = ships.map(() => 0); PUSH[grid.length].forEach((n, k) => (r.push![grid.at(-1 - k)!] = n)); }
   tidyLeader(t, r, random);
   return r;
 }
@@ -75,6 +80,11 @@ export function raceOrder(t: Track, r: Race): number[] {
     const d = progress(t, r.ships[b]) - progress(t, r.ships[a]);
     return Math.abs(d) > 1e-9 ? d : t.spaces[r.ships[a].space].lane - t.spaces[r.ships[b].space].lane;
   });
+}
+/** Who moves when in a round: the leader first, but before everybody those with Early Ignition, in race order among themselves. */
+export function turnOrder(t: Track, r: Race): number[] {
+  const race = raceOrder(t, r), o = r.rules.order === "leader" ? race : race.reverse(), early = r.first ?? [];
+  return [...o.filter((i) => early.includes(i)), ...o.filter((i) => !early.includes(i))];
 }
 export function leaders(t: Track, r: Race): number[] {
   const o = raceOrder(t, r);
@@ -95,22 +105,26 @@ export const mayUse = (t: Track, r: Race, ship: number, mod: Mod) => {
       for (let k = 0, at = s.space; k < TUNE.slipRange; k++) { at = t.spaces[at].ahead; if (r.ships.some((o) => racing(o) && o.space === at)) return true; }
       return false;
     }
-    case "reboot": return s.hand.length > 0 && s.draw.length > 0;
+    case "computer-reset": return s.hand.length > 0 && s.draw.length > 0;
     case "extra-tank": return !s.fueled;
     case "shield": return false; // when blocked, see turnPicks; and Gravity Well never works on it
     default: return s.hand.length > 0;
   }
 };
-/** Modifiers that take effect while picking; `give` are the cards handed back. The hand never holds more than 3 cards. */
-export function useNow(r: Race, ship: number, mod: Mod, random: Random, give: number[] = []): void {
+/** Modifiers that take effect while picking. The hand never holds more than 3 cards. */
+export function useNow(r: Race, ship: number, mod: Mod, random: Random): void {
   const s = r.ships[ship];
   s.used = true;
   if (mod === "extra-tank") s.fueled = true;
-  if (mod === "reboot") {
-    // Thrown away for good, and as many drawn from the pile.
-    const back = give.slice(0, TUNE.reboot);
-    for (const c of back) { s.hand.splice(s.hand.indexOf(c), 1); s.played.push(c); }
-    s.hand.push(...s.draw.splice(0, back.length));
+  if (mod === "computer-reset") {
+    // Others first, then the old cards go into the pile, so that none of them comes straight back unless the pile is short.
+    // The lowest of them is thrown away for good: what is left to fly gets better on average.
+    const old = s.hand, n = old.length;
+    s.hand = s.draw.splice(-n);
+    s.played.push(...old.splice(old.indexOf(Math.min(...old)), 1));
+    s.draw.push(...old);
+    shuffle(s.draw, random);
+    while (s.hand.length < n && s.draw.length) s.hand.push(s.draw.pop()!);
   }
 }
 
@@ -177,23 +191,29 @@ export function occupied(t: Track, r: Race, but = -1): Uint8Array {
   r.ships.forEach((s, i) => { if (racing(s) && i !== but) o[s.space] = 1; });
   return o;
 }
-/** How far a ship goes with a pick, all told. */
 /** The start push a ship has now: in the first round only. */
 export const pushOf = (r: Race, ship: number) => (r.round === 1 ? (r.push?.[ship] ?? 0) : 0);
+/** How far a ship goes with a pick, all told. */
 export function power(r: Race, ship: number, p: Pick): number {
-  const more = p.mod === "afterburner" ? TUNE.afterburner : p.mod === "slipstream" ? TUNE.slipstream : p.mod === "sidestep" ? TUNE.sidestep : p.mod === "gravity-well" ? TUNE.tow : p.mod === "brake" ? -1 : 0;
+  const more = p.mod === "slipstream" ? TUNE.slipstream : p.mod === "sidestep" ? TUNE.sidestep : p.mod === "gravity-well" ? TUNE.tow : p.mod === "brake" ? -1 : 0;
   const n = Math.max(1, p.card) + more + pushOf(r, ship);
   return r.dragged.includes(ship) ? Math.max(1, n - TUNE.pull) : n;
 }
+/** How far it goes to an option: a jump takes a space off. */
+export const reach = (r: Race, ship: number, p: Pick, o: Option) => power(r, ship, p) - (o.jumped ? TUNE.jumpCost : 0);
 export function options(t: Track, r: Race, ship: number, p: Pick): Option[] {
   const s = r.ships[ship], taken = occupied(t, r, ship), n = power(r, ship, p), last = s.line === r.rules.laps;
-  // Deflector Shield: a blocked ship pushes on as far as the track is free.
+  // Deflector Shield: a blocked ship pushes on a little, as far as the track is free.
   if (p.mod === "shield") {
-    for (let k = n - 1; k > 0; k--) { const o = options(t, { ...r, dragged: [], ships: r.ships }, ship, { card: k }); if (o.length) return o; }
+    for (let k = Math.min(n - 1, TUNE.shieldMax); k > 0; k--) { const o = options(t, { ...r, dragged: [], ships: r.ships }, ship, { card: k }); if (o.length) return o; }
     return [];
   }
   const dock: Option[] | undefined = r.rules.dock === "stop" && !s.fueled ? [] : undefined;
-  const all = p.mod === "sidestep" ? t.spaces[s.space].beside.filter((b) => !taken[b]).flatMap((b) => reachable(t, taken, b, n, last, false, b, dock)) : reachable(t, taken, s.space, n, last, p.mod === "hyper-jump", -1, dock);
+  const all = p.mod === "sidestep" ? t.spaces[s.space].beside.filter((b) => !taken[b]).flatMap((b) => reachable(t, taken, b, n, last, false, b, dock)) : reachable(t, taken, s.space, n, last, false, -1, dock);
+  if (p.mod === "hyper-jump") {
+    const early: Option[] | undefined = dock && [];
+    all.push(...[...reachable(t, taken, s.space, n - TUNE.jumpCost, last, true, -1, early), ...(early ?? [])].filter((o) => o.jumped));
+  }
   if (!dock) return all;
   const out = [...dock, ...all];
   return s.mod === "extra-tank" && !s.used ? out : out.filter((o) => t.spaces[o.to].station || !lastChanceGone(t, r, { ...s, space: o.to, line: s.line + (o.crossed ? 1 : 0) }));
@@ -218,7 +238,8 @@ export function reveal(t: Track, r: Race): void {
     if (s.mod !== "shield" && !r.dragged.includes(target)) r.dragged.push(target); // the shield holds all race
   }
   r.home = r.finished;
-  r.queue = r.rules.order === "leader" ? o : [...o].reverse();
+  r.queue = turnOrder(t, r);
+  delete r.first;
 }
 /** The next ship moves to `option`, or stays put when null (blocked: the card goes back into the hand). */
 export function move(t: Track, r: Race, option: Option | null): void {
@@ -227,6 +248,7 @@ export function move(t: Track, r: Race, option: Option | null): void {
   if (!option) { s.blocked++; s.maySwap = r.rules.swap && s.draw.length > 0; return; }
   const before = s.line * t.lap - t.spaces[s.space].toLine;
   if (p.mod && p.mod !== "gravity-well" && (p.mod !== "hyper-jump" || option.jumped)) s.used = true;
+  if (p.mod === "early-ignition") (r.first ??= []).push(ship);
   if (p.card > 0) {
     s.hand.splice(s.hand.indexOf(p.card), 1);
     s.played.push(p.card);
@@ -237,7 +259,7 @@ export function move(t: Track, r: Race, option: Option | null): void {
   if (option.finish) { r.finished++; s.place = (r.home ?? 0) + 1; s.line++; return; }
   s.space = option.to;
   if (option.crossed) s.line++;
-  s.wasted += Math.max(0, power(r, ship, p) - (s.line * t.lap - t.spaces[s.space].toLine - before));
+  s.wasted += Math.max(0, reach(r, ship, p, option) - (s.line * t.lap - t.spaces[s.space].toLine - before));
   if (t.spaces[s.space].station) s.fueled = true;
   // The last chance to refuel is gone: the spare tank opens by itself, any other ship drifts out.
   if (!s.fueled && lastChanceGone(t, r, s)) {

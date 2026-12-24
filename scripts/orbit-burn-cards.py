@@ -8,13 +8,13 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC, OUT = os.path.join(ROOT, "art", "orbit-burn", "cards"), os.path.join(ROOT, "games", "orbit-burn", "assets", "cards.webp")
-# In the order of CARDS in assets/parts.js, four in a row.
-CARDS = ["move-1", "move-2", "move-3", "move-4", "move-5", "move-6", "back", "afterburner", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "reboot", "shield", "slipstream", "brake"]
+# In the order of CARDS in assets/parts.js, four in a row. Afterburner and System Reboot left the game (E-258); their pictures stay in art/.
+CARDS = ["move-1", "move-2", "move-3", "move-4", "move-5", "move-6", "back", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "shield", "slipstream", "brake", "early-ignition", "computer-reset"]
 # Closer to the subject: how much, and where its middle is.
-ZOOM = {"back": (1.08, 0.5, 0.5), "afterburner": (1.12, 0.54, 0.44), "gravity-well": (1.12, 0.5, 0.42), "hyper-jump": (1.15, 0.48, 0.4), "sidestep": (1.1, 0.5, 0.42), "slipstream": (1.1, 0.52, 0.4)}
+ZOOM = {"back": (1.08, 0.5, 0.5), "gravity-well": (1.12, 0.5, 0.42), "hyper-jump": (1.15, 0.48, 0.4), "sidestep": (1.1, 0.5, 0.42), "slipstream": (1.1, 0.52, 0.4), "early-ignition": (1.08, 0.5, 0.42), "computer-reset": (1.02, 0.5, 0.4)}
 W, H = 264, 383
 
-sheet = Image.new("RGB", (W * 4, H * 4))
+sheet = Image.new("RGB", (W * 4, H * -(-len(CARDS) // 4)))
 for k, name in enumerate(CARDS):
     im = Image.open(os.path.join(SRC, f"{name}.webp")).convert("RGB")
     z, cx, cy = ZOOM.get(name, (1, 0.5, 0.46))

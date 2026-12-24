@@ -1,1 +1,1 @@
-export const MODS: Record<string, { name: string; text: string; when: "pick" | "turn" | "swap" | "auto" }>;
+export const MODS: Record<string, { name: string; text: string; when: "pick" | "turn" | "reset" | "auto" }>;

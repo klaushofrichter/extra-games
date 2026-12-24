@@ -17,7 +17,7 @@ export function mount(root, ctx) {
   useStyles("/games/orbit-burn/deck.css");
   root.innerHTML = `<div class="obd"><div class="obd-say"></div><div class="obd-me"></div>
     <div class="obd-chart"><svg class="obd-map" preserveAspectRatio="none"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs><g class="turn"><g class="ground"></g><g class="targets"></g><g class="ships"></g></g></svg><button type="button" class="obd-home" data-home hidden aria-label="Back to your ship">⌖</button><div class="obd-act"></div></div>
-    <div class="obd-played" hidden></div><div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>You were blocked</b><br>Drag a card here or tap Swap, and draw another.</div><button type="button" data-swap="blocked"></button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-fit" hidden></div><div class="obd-swapped" hidden></div><div class="obd-hangar" hidden></div></div>`;
+    <div class="obd-played" hidden></div><div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>You were blocked</b><br>Drag a card here or tap Swap, and draw another.</div><button type="button" data-swap></button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-fit" hidden></div><div class="obd-swapped" hidden></div><div class="obd-hangar" hidden></div></div>`;
   const box = root.querySelector(".obd"), $ = (s) => box.querySelector(s);
   let view = null, info = null, map = "", sel = null, arm = false, swap = false, busy = false, asked = false, liked = null, dragging = false;
   let eye = null, eyeKey = ""; // what the map shows: { x, y, w, h } with the ship at 0,0 and its heading up; when to look anew
@@ -56,10 +56,9 @@ export function mount(root, ctx) {
     const el = swapAt(e), card = cardAt($(".sling-drag")?.dataset.sling);
     if (!el || !card) return hover(null);
     dropped = true;
-    const reboot = el.querySelector("[data-swap]").dataset.swap === "reboot";
     swap = false;
     setTimeout(() => hover(null), 250);
-    await ctx.send("swap", { card, ...(reboot ? { mod: "reboot" } : {}) });
+    await ctx.send("swap", { card });
     setTimeout(settle, 60);
   }, { capture: true, signal: hear.signal });
   // A card that may not be flown may still be swapped: then it goes back without the reason.
@@ -78,13 +77,16 @@ export function mount(root, ctx) {
   let shown = null, hide = 0;
   function showSwap(x) {
     const el = $(".obd-swapped"), still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    el.innerHTML = `<h2>${x.gave === x.got ? `A ${x.gave} for a ${x.got}: the same again` : `A ${x.gave} for a ${x.got}`}</h2><div><figure><div class="gave">${moveHTML(x.gave)}</div><figcaption>You gave</figcaption></figure><i>→</i><figure><div class="got">${backHTML}${moveHTML(x.got)}</div><figcaption>You got</figcaption></figure></div>`;
+    const many = x.gave.length > 1, cards = (name, a) => a.map((c) => `<div class="${name}">${name === "got" ? backHTML : ""}${moveHTML(c)}</div>`).join("");
+    el.classList.toggle("many", many);
+    el.innerHTML = `<h2>${many ? "Your new cards" : `A ${x.gave[0]} for a ${x.got[0]}${x.gave[0] === x.got[0] ? ": the same again" : ""}`}</h2><div><figure><div>${cards("gave", x.gave)}</div><figcaption>You gave</figcaption></figure><i>→</i><figure><div>${cards("got", x.got)}</div><figcaption>You got</figcaption></figure></div>`;
     el.hidden = false;
     clearTimeout(hide);
     hide = setTimeout(() => (el.hidden = true), 3200);
-    if (still) return void el.querySelector(".got").classList.add("open");
-    el.querySelector(".gave").animate([{ transform: "translateY(120%) scale(.8)", opacity: 0 }, { transform: "none", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 0.55 }], { duration: 900, easing: "ease-out", fill: "forwards" });
-    el.querySelector(".got").animate([{ transform: "translateY(-130%) rotate(-14deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 520, delay: 450, easing: "ease-out", fill: "backwards" }).finished.then(() => el.querySelector(".got")?.classList.add("open"), () => {});
+    const got = [...el.querySelectorAll(".got")], open = () => got.forEach((c) => c.classList.add("open"));
+    if (still) return void open();
+    for (const c of el.querySelectorAll(".gave")) c.animate([{ transform: "translateY(120%) scale(.8)", opacity: 0 }, { transform: "none", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 0.55 }], { duration: 900, easing: "ease-out", fill: "forwards" });
+    Promise.all(got.map((c, k) => c.animate([{ transform: "translateY(-130%) rotate(-14deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 520, delay: 450 + 130 * k, easing: "ease-out", fill: "backwards" }).finished)).then(open, () => {});
   }
 
   // ---------- the hangar: which ship to fly ----------
@@ -128,6 +130,10 @@ export function mount(root, ctx) {
     if (!me) return "You are watching";
     if (v.phase === "grid") return "The grid is drawn";
     if (v.phase === "fit") return "Waiting for the others";
+    if (v.phase === "over" && v.races > 1) {
+      const best = Math.max(...v.ships.map((x) => x.points)), won = v.ships.filter((x) => x.points === best);
+      return `${me.points < best ? `${won.map((x) => x.name).join(" and ")} ${won.length > 1 ? "win" : "wins"}` : won.length > 1 ? "You share the win" : "You win"} after ${v.races} races. You have ${me.points} points`;
+    }
     if (v.phase === "result" || v.phase === "over") return me.place === 1 ? (v.ships.filter((x) => x.place === 1).length > 1 ? "You share the win!" : "You win the race!") : me.place > 1 ? `You are number ${me.place}${me.line <= v.laps ? ": only you were left on the track" : ""}` : "You are out of the race";
     if (me.place > 0) return `You are over the line: number ${me.place}${v.phase === "move" ? ", with all who follow this round" : ""}`;
     if (me.place < 0) return "You are out of the race";
@@ -200,19 +206,24 @@ export function mount(root, ctx) {
     const mineIs = v.flies != null && !me.place;
     $(".obd-played").hidden = !mineIs;
     $(".obd-played").style.setProperty("--c", playerColor(info, me.seat));
-    // Before that, in the first round: the push of the last two on the grid.
+    // Before that, in the first round: the push of those at the back of the grid.
     if (!mineIs && me.push && v.picking) {
       $(".obd-played").hidden = false;
       put($(".obd-played"), `<i class="push">+${me.push}</i><div>Start push: you fly ${me.push} further this round</div>`);
     }
-    if (mineIs) put($(".obd-played"), `<i>${moveHTML(v.pick.card)}</i><div><b>You fly ${v.flies}</b>${[`Your card: ${v.pick.card || 1}`, me.push ? `+${me.push} start push` : "", v.pick.mod ? `with ${MODS[v.pick.mod].name}` : "", v.pulledBy.length ? `−1: ${esc(v.pulledBy.join(", "))}'s Gravity Well` : ""].filter(Boolean).join(" · ")}</div>`);
+    // Early Ignition of the round before: first to move in this one.
+    if (!mineIs && me.first && v.phase === "pick") {
+      $(".obd-played").hidden = false;
+      put($(".obd-played"), `<i class="push">1st</i><div>Early Ignition: you move first this round</div>`);
+    }
+    if (mineIs) put($(".obd-played"), `<i>${moveHTML(v.pick.card)}</i><div><b>You fly ${v.flies}</b>${[`Your card: ${v.pick.card || 1}`, me.push ? `+${me.push} start push` : "", v.pick.mod ? `with ${MODS[v.pick.mod].name}${v.pick.mod === "hyper-jump" ? " (a jump costs 1)" : ""}` : "", v.pulledBy.length ? `−1: ${esc(v.pulledBy.join(", "))}'s Gravity Well` : ""].filter(Boolean).join(" · ")}</div>`);
     $(".obd-blocked").hidden = !v.maySwap;
-    $(".obd-blocked button").textContent = swap === "blocked" ? "Cancel" : "Swap";
+    $(".obd-blocked button").textContent = swap ? "Cancel" : "Swap";
     const m = v.mod && MODS[v.mod], el = $(".obd-mod:not(.obd-blocked)");
     el.hidden = !m || (v.used && v.maySwap); // the room is for the cards then
     if (m) {
       el.className = `obd-mod ${v.used ? "used" : ""} ${v.maySwap ? "small" : ""} ${arm && v.picking && v.usable ? "armed" : ""}`;
-      const button = v.used || !v.picking || !v.usable ? "" : m.when === "pick" ? `<button type="button" data-arm class="${arm ? "on" : ""}">${arm ? "Don't use" : "Use"}</button>` : m.when === "swap" ? `<button type="button" data-swap="reboot" class="${swap === "reboot" ? "on" : ""}">${swap === "reboot" ? "Cancel" : "Swap"}</button>` : "";
+      const button = v.used || !v.picking || !v.usable ? "" : m.when === "pick" ? `<button type="button" data-arm class="${arm ? "on" : ""}">${arm ? "Don't use" : "Use"}</button>` : m.when === "reset" ? '<button type="button" data-reset>Reset</button>' : "";
       put(el, `<i>${modArt(v.mod)}</i><div><b>${m.name}</b><br>${v.used ? "Used" : arm && v.picking && v.usable ? "Goes with your next card." : esc(m.text)}</div>${button}`);
     }
     if (!sling.busy?.()) {
@@ -239,12 +250,13 @@ export function mount(root, ctx) {
     else if (at("[data-home]")) { eyeKey = ""; render(); }
     else if (at("[data-stay]")) await ctx.send("go", { to: null });
     else if (at("[data-arm]")) { arm = !arm; render(); }
-    else if (at("[data-swap]")) { const which = at("[data-swap]").dataset.swap; swap = swap === which ? false : which; sel = null; render(); }
+    else if (at("[data-reset]")) { swap = false; sel = null; await ctx.send("swap", { mod: "computer-reset" }); }
+    else if (at("[data-swap]")) { swap = !swap; sel = null; render(); }
     else if (at("[data-fly]")) await fly(sel);
     else if (at("[data-back]")) await ctx.send("back");
     else if (card && view.picking) {
       const i = Number(card.dataset.sling);
-      if (swap) { const mod = swap === "reboot" ? { mod: "reboot" } : {}; swap = false; await ctx.send("swap", { card: cardAt(i), ...mod }); return; }
+      if (swap) { swap = false; await ctx.send("swap", { card: cardAt(i) }); return; }
       if (!view.playable.includes(cardAt(i))) return ctx.toast("The leader may not fly a 6");
       sel = sel === i ? null : i;
       render();

@@ -235,7 +235,7 @@ def part(browser, ships, port, settings):
                 time.sleep(0.5)
                 shot(board, f"{name}-lines")
                 shot(decks[0], f"{name}-lines-phone")
-        # The start push: from four ships on, the last two on the grid are told so on the phone, and the cards stay whole.
+        # The start push: from four ships on, those at the back of the grid are told so on the phone, and the cards stay whole.
         for d in decks:
             if d.locator(".obd-played .push").count():
                 assert ships >= 4, "no start push with three ships"

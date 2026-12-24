@@ -1,7 +1,7 @@
 {
   "id": "orbit-burn",
   "name": "Orbit Burn",
-  "version": "2026.12.23.5",
+  "version": "2026.12.24.1",
   "sdk": "^0.1",
   "description": "A race of worn-out ships around a dead world, for 2 to 8 pilots. Everybody chooses a movement card in secret, then the ships move one after another, the leader first. Block, slip through the narrows, refuel once, and do not run out of cards.",
   "players": { "min": 2, "max": 8 },
@@ -37,7 +37,7 @@
     {
       "key": "modifiers", "type": "enum", "values": ["off", "dealt", "pick"], "default": "dealt", "label": "Modifier cards",
       "labels": { "off": "None", "dealt": "Dealt by chance", "pick": "Everybody picks one" },
-      "hints": { "off": "The pure race.", "dealt": "One card each. Whoever does not like theirs may give it back once and gets another.", "pick": "Before the race everybody chooses one of nine cards. Two players may have the same." }
+      "hints": { "off": "The pure race.", "dealt": "One card each. Whoever does not like theirs may give it back once and gets another.", "pick": "Before the race everybody chooses one of the cards. Two players may have the same." }
     },
     { "key": "blockedSwap", "type": "bool", "default": false, "label": "Blocked? Swap a card" },
     { "key": "thrusters", "type": "bool", "default": true, "label": "Out of cards? Fly on, 1 space a round" }
