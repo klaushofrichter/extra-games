@@ -93,7 +93,7 @@ def act(d, board, name, again=1):
         if not seen["swap"]:
             T.check(d, f"{name} {d.label} blocked")
             T.shot(d, f"{name}-blocked-{d.label}")
-        if seen["swap"] == 2:
+        if seen["swap"] == 1:
             # Or no swap at all: the offer goes, and the hand stays.
             had = d.locator(".obd-hand .move b").all_inner_texts()
             d.locator("[data-keep]").click()
