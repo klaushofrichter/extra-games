@@ -105,7 +105,7 @@ describe("as a bundle", () => {
   it("packs, unpacks and loads on a table exactly as the console and the table host do", async () => {
     const tar = githubTarball("klaushofrichter/extra-games", "abc1234", await repoFiles());
     const packed = packRepoTarball(tar, "klaushofrichter/extra-games", "main");
-    expect(packed.games.map((g) => g.id)).toContain("liars-dice");
+    expect(packed.games.map((g) => g.id)).toContain("chess");
     const b = decodeBundle(packed.payload, packed.hash);
     const dir = await mkdtemp(join(tmpdir(), "extra-bundle-"));
     try {
@@ -116,7 +116,7 @@ describe("as a bundle", () => {
       await writeFile(join(dir, "package.json"), '{"type":"module"}');
       const games = await loadGames(join(dir, "games"), { repo: "klaushofrichter/extra-games@main", commit: "abc1234", hash: packed.hash });
       expect([...games.keys()].sort()).toEqual(packed.games.map((g) => g.id).sort());
-      expect(typeof games.get("liars-dice")!.def.setup).toBe("function");
+      expect(typeof games.get("chess")!.def.setup).toBe("function");
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
