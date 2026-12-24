@@ -1,4 +1,5 @@
 // What the board and the phone draw alike: the movement cards, the modifier cards and the fuel gauge.
+import { mapOf } from "./maps.js";
 export const MODS = {
   "gravity-well": { name: "Gravity Well", text: "Take one space from the leader's move and add it to yours.", when: "pick" },
   "hyper-jump": { name: "Hyper Jump", text: "Jump over one ship in your way; its space counts, and the jump costs one space. Nobody there? You keep the card.", when: "pick" },
@@ -24,6 +25,17 @@ export function playedText(mod, by, on, held) {
     "computer-reset": `${by} throws the lowest card away, puts the others back and draws new ones.`,
   }[mod];
 }
+/** The track and which way round it is flown. */
+export const trackName = (id) => `${mapOf(id).name}, ${id.endsWith("-ccw") ? "counterclockwise" : "clockwise"}`;
+/** The starting conditions of a race in lines of [what, how]; `push` is left to the caller, who has names and colours. */
+export const startFacts = (v) => [
+  ["Track", trackName(v.map)],
+  ["Race", `${v.laps} laps, ${v.start.cards} cards each`],
+  ["Refuel", `by the end of lap ${v.laps - 1}`],
+  ["Modifiers", { off: "none", dealt: "one each, dealt", pick: "one each, own choice" }[v.start.mods]],
+  ["Blocked", v.start.swap ? "swap a card" : "keep the card"],
+  ["No cards", v.start.thrusters ? "1 space a round" : "out of the race"],
+];
 /** The pictures in cards.webp, four in a row (scripts/orbit-burn-cards.py). */
 const CARDS = ["move-1", "move-2", "move-3", "move-4", "move-5", "move-6", "back", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "shield", "slipstream", "brake", "early-ignition", "computer-reset"];
 const art = (name) => { const k = Math.max(0, CARDS.indexOf(name)); return `background-position:${((k % 4) * 100) / 3}% ${(Math.floor(k / 4) * 100) / 3}%`; };

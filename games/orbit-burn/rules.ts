@@ -139,6 +139,8 @@ function publicView(s: State, me = -1) {
   const open = moving >= 0 ? turnChoices(s) : [];
   return {
     phase: s.phase, map: s.map, laps: s.settings.laps, races: s.settings.races, raceNo: s.raceNo, round: s.race.round, grid: s.grid, past: s.past, won: s.won, results: s.results ?? [],
+    /** The starting conditions, the same all race. */
+    start: { cards: s.race.rules.cards, mods: s.settings.mods, thrusters: s.race.rules.thrusters, swap: s.race.rules.swap, push: s.pilots.map((_, i) => s.race.push?.[i] ?? 0) },
     moving, targets: moving >= 0 ? open[0].options.map((o) => o.to) : [],
     ships: s.pilots.map((p, i) => {
       const x = s.race.ships[i];

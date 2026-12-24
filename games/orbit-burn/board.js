@@ -7,7 +7,7 @@ import { moveByHand } from "/games/orbit-burn/assets/drag.js";
 import { LINKS } from "/games/orbit-burn/assets/tracks/links.js";
 import { SLABS } from "/games/orbit-burn/assets/tracks/slabs.js";
 import { shape, trackImage } from "/games/orbit-burn/assets/maps.js";
-import { backHTML, fuelHTML, linksSVG, modHTML, MODS, moveHTML, playedText } from "/games/orbit-burn/assets/parts.js";
+import { backHTML, fuelHTML, linksSVG, modHTML, MODS, moveHTML, playedText, startFacts } from "/games/orbit-burn/assets/parts.js";
 import { cue, loadSounds } from "/games/orbit-burn/assets/sounds.js";
 import { loadShips, shipImage, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
 
@@ -42,7 +42,7 @@ export function mount(root, ctx) {
     if (!s) return "";
     const card = s.card ?? faces[i]?.card, face = card !== null && card !== undefined && view.phase === "move";
     return `<div class="ob-face"><img alt="" src="${shipURL(s.design, playerColor(info, seat))}"></div><span class="ob-place">${s.place < 0 ? "–" : s.position || ""}</span><div class="ob-low">${fuelHTML(s.gauge, s.fueled)}</div>
-      <div class="ob-slot a ${face ? (s.card === null ? "done" : "") : s.picked ? "" : "empty"}">${face ? moveHTML(card) : s.picked ? backHTML : ""}${s.first ? `<span class="ob-early">moves <b>1st</b></span>` : ""}</div><div class="ob-slot b ${s.mods ? "" : "empty"}">${s.mods ? (s.mod ? modHTML(s.mod) : backHTML) : ""}</div>`;
+      <div class="ob-slot a ${face ? (s.card === null ? "done" : "") : s.picked ? "" : "empty"}">${face ? moveHTML(card) : s.picked ? backHTML : ""}${s.first ? `<span class="ob-early">moves <b>1st</b></span>` : s.push && !face && !s.picked ? `<span class="ob-early push">start <b>+${s.push}</b></span>` : ""}</div><div class="ob-slot b ${s.mods ? "" : "empty"}">${s.mods ? (s.mod ? modHTML(s.mod) : backHTML) : ""}</div>`;
   }
   const colour = (i) => playerColor(info, view.ships[i].seat);
 
@@ -112,8 +112,11 @@ export function mount(root, ctx) {
     const howLine = (p) => `<div class="ob-how" style="--c:${colour(p.ship)}">${esc(MODS[p.mod].name)}${p.on === undefined ? "" : ` on <b style="--c:${colour(p.on)}">${esc(v.ships[p.on].name)}</b>${p.held ? ": shield holds" : ": −1 space"}`}${p.mod === "early-ignition" ? ": first next round" : ""}</div>`;
     // The newest round first, each under its own heading.
     const rounds = [...v.past].reverse().map((p, k, all) => `${p.round !== all[k - 1]?.round ? `<h3>Round ${p.round}</h3>` : ""}${row(p.ship, p.note === "swapped" ? "⇄" : p.card || 1, p.note === "swapped" ? (p.mod === "computer-reset" ? "swapped all cards" : "swapped a card") : p.note)}${p.push ? `<div class="ob-how" style="--c:${colour(p.ship)}">Start push: +${p.push}</div>` : ""}${p.mod ? howLine(p) : ""}`);
+    // The starting conditions: all there is before the first move, and at the end of the list from then on.
+    const pushed = v.start.push.map((n, i) => ({ n, i })).filter((x) => x.n).sort((a, b) => v.grid.indexOf(a.i) - v.grid.indexOf(b.i));
+    const start = `<h3>Starting conditions</h3><dl class="ob-start">${startFacts(v).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}<dt>Start push</dt><dd>${pushed.map(({ n, i }) => `<span style="--c:${colour(i)}">${esc(v.ships[i].name)} <b>+${n}</b></span>`).join("") || "none"}</dd></dl>`;
     const now = `<div class="ob-say">${esc(text)}</div><div class="ob-facts"><div>Round<b>${v.round}</b></div><div>Lap<b>${lap} <small>of ${v.laps}</small></b></div>${v.races > 1 ? `<div>Race<b>${v.raceNo} <small>of ${v.races}</small></b></div>` : ""}</div>${big !== null && !end ? `<div class="ob-big">${moveHTML(big)}</div>` : ""}${v.phase === "result" ? `<button type="button" data-next>Next race <span></span></button>` : ""}${series(v) && winShown ? `<button type="button" data-win>Show the winner</button>` : ""}`;
-    const past = `${end ? `<h3>Result</h3>${list.join("")}` : ""}${rounds.length ? rounds.join("") : end ? "" : "<h3>Last moves</h3>"}`;
+    const past = `${end ? `<h3>Result</h3>${list.join("")}` : ""}${rounds.join("")}${start}`;
     // The reader's first square is the left or the upper one, whichever side they sit on.
     [[$(".ob-square.now"), now, first], [$(".ob-square.past"), past, -first]].forEach(([el, markup, side], k) => {
       const into = k ? $(".ob-list") : el;
