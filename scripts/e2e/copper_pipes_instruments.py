@@ -10,7 +10,12 @@ teams show two layers of colour and the team letter. Then real games of AI playe
 against the seat plates' points, lamps dark for fronts that are out, the thermometer against the status box's pile), and
 the screenshots for Klaus.
 
-  python3 scripts/e2e/copper_pipes_instruments.py out/
+Then the board's end at any moment (E-253): the made-up board is destroyed and its root emptied, as the platform does
+it, while each of its animations runs (the glide, a fitting turning into place, steam on its way, a puff, the light
+show, the pressure gauge); nothing it had scheduled may run after that, and whenIdle answers. Then real games of AI
+players are ended in the middle of a glide.
+
+  python3 scripts/e2e/copper_pipes_instruments.py out/       (--teardown: only the board's end)
 """
 import os, re, sys, time
 
@@ -338,6 +343,86 @@ def leaders_and_ranking(page):
     assert any(l["cut"] for l in rk["lines"]) and all(l["h"] <= 32 for l in rk["lines"]), rk["lines"]
 
 
+# Notes every timer and frame the game's board.js schedules that still runs once window.__closed is set.
+PROBE = """() => {
+  window.__late = []; window.__closed = false;
+  const wrap = (name) => { const real = window[name].bind(window);
+    window[name] = (fn, ...a) => { const at = new Error().stack.split('\\n').filter((l) => l.includes('/copper-pipes/board.js')).map((l) => l.trim());
+      return real(at.length ? (...x) => { if (window.__closed) window.__late.push(name + ' ' + at.join(' < ')); fn(...x); } : fn, ...a); }; };
+  wrap('setTimeout'); wrap('requestAnimationFrame');
+}"""
+
+# Starts one of the board's animations on the made-up board; `ms` later the board goes, as the platform's closeGame does it.
+END_DURING = """async ([what, ms]) => {
+  const v = structuredClone(window.__galView), info = { ...window.__galInfo }, a = v.order[0], events = [];
+  if (what === 'glide') v.scores[a] = v.sideScores[a] = v.fronts[a].len = 40;
+  if (what === 'move') {
+    const from = v.fronts[a], path = [[from.cell, from.side, (from.side + 3) % 6]];
+    v.board[from.cell] = { id: 3, rot: 3, seat: a };
+    v.fronts[a] = { ...from, status: 'vented', len: 1, trail: path };
+    events.push({ name: 'placed', data: { seat: a, cell: from.cell, id: 3, rot: 3, auto: false } }, { name: 'flowed', data: { moves: [{ seat: a, path, end: 'vented' }] } });
+  }
+  if (what === 'draw') { v.moveNo = 0; v.starter = { pick: null, draw: { seat: a, seed: 7, random: true } }; events.push({ name: 'started', data: {} }); }
+  if (what === 'gauge') { v.turnMs = 7000; info.now = info.receivedAt = Date.now(); info.timers = { turn: info.now + 4500 }; }
+  window.__closed = false; window.__late.length = 0;
+  window.__gal.update(v, events, info);
+  let idle = false;
+  window.__gal.whenIdle().then(() => (idle = true));
+  await new Promise((r) => setTimeout(r, ms));
+  const root = document.querySelector('#cp-gallery');
+  const seen = { glide: root.querySelector('.cpi-num').textContent !== '40', move: !!root.querySelector('.cp-tiles > g'), puff: !!root.querySelector('.cp-puff'),
+    steam: !!root.querySelector('.cp-front.moving'), draw: !!root.querySelector('.cp-lit'), gauge: !!root.querySelector('.cp-gauge.shown') };
+  window.__gal.destroy();
+  root.innerHTML = '';
+  window.__closed = true;
+  window.__gal = null;
+  await new Promise((r) => setTimeout(r, 1800));
+  window.__closed = false;
+  return { seen, idle, late: [...new Set(window.__late)] };
+}"""
+
+
+def teardown(page):
+    """The board goes while something is still pending (E-253)."""
+    page.evaluate(PROBE)
+    for what, ms, shows in [("glide", 150, "glide"), ("move", 100, "move"), ("move", 700, "steam"), ("move", 1100, "puff"), ("draw", 600, "draw"), ("gauge", 300, "gauge")]:
+        page.evaluate(GALLERY, [4, False, 0, "scoring", [12, 9, 15, 4], [], 20, None])
+        before = len(errors)
+        r = page.evaluate(END_DURING, [what, ms])
+        where = f"the board gone {ms} ms into the {what}"
+        assert r["seen"][shows], f"{where}: the {shows} was not on: {r['seen']}"
+        assert len(errors) == before, f"{where}: {errors[before:]}"
+        assert not r["late"], f"{where}: still ran: {r['late']}"
+        assert r["idle"], f"{where}: whenIdle never answered"
+    page.evaluate("document.querySelector('#cp-gallery')?.remove()")
+    print("the board gone in the middle of each animation: nothing ran on")
+
+
+def end_during_glide(browser, games=3):
+    """Real games of two AI players, each ended while a tube glides to its new value (E-253)."""
+    board = browser.new_context(viewport={"width": 1920, "height": 1080}).new_page()
+    watch(board, "ended board")
+    board.goto(T.base + "/board/")
+    board.wait_for_selector("button.tile")
+    T.a("POST", "/layout", {"seats": 2})
+    for _ in range(2):
+        T.a("POST", "/ai", {})
+    before = len(errors)
+    for _ in range(games):
+        T.start_game(board, "copper-pipes", [])
+        board.wait_for_function("""() => [...document.querySelectorAll('.cp-root .cpi-tube')].some((t) => t.dataset.value !== '0' && t.querySelector('.cpi-num').textContent !== t.dataset.value)""", timeout=60000)
+        T.a("POST", "/game/end")
+        time.sleep(1.0)
+        if T.a("GET", "/state")["phase"] != "lobby":
+            T.a("POST", "/game/close")
+        board.wait_for_selector("button.tile", timeout=20000)
+        assert len(errors) == before, f"a game ended during a glide: {errors[before:]}"
+    print(f"{games} games ended in the middle of a glide: no error")
+    board.close()
+    for p in T.a("GET", "/state")["players"]:
+        T.a("DELETE", f"/players/{p['id']}")
+
+
 def plates(board):
     """Each seat plate's name and the points it shows, and whether its front is out."""
     return board.evaluate("""() => [...document.querySelectorAll('.cp-root .kit-plate')].map((p) => ({
@@ -423,8 +508,14 @@ def main():
             watch(page, "gallery")
             page.goto(BASE + "/board/")
             page.wait_for_selector("button.tile")
-            gallery(page)
+            if "--teardown" not in sys.argv:
+                gallery(page)
+            teardown(page)
             page.close()
+            end_during_glide(browser)
+            if "--teardown" in sys.argv:
+                browser.close()
+                return print("ok: nothing runs on once the board has gone")
 
             # Eight AI players mid-game: the tubes against the plates; the thermometer against the status box.
             board = real_game(browser, 8, {}, 20, "8")

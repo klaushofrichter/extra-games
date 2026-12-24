@@ -94,6 +94,29 @@ export function mount(root, ctx) {
   let anims = 0; // animations running (whenIdle waits for them)
   const hidden = new Set(); // seats whose front is travelling: drawn by the animation, not the fronts layer
   const queue = []; // moves waiting to be shown, one after another
+  // Everything the board does later goes through these two, so that destroy() can cancel it (E-253): the platform empties
+  // the root right after, and a step that ran then would look for elements that are gone.
+  const timers = new Set(), frames = new Set();
+  function later(fn, ms) {
+    if (gone) return;
+    const id = setTimeout(() => {
+      timers.delete(id);
+      fn();
+    }, ms);
+    timers.add(id);
+  }
+  function nextFrame(fn) {
+    if (gone) return 0;
+    const id = requestAnimationFrame((now) => {
+      frames.delete(id);
+      fn(now);
+    });
+    frames.add(id);
+    return id;
+  }
+  /** A pause in an animation; when the board goes, the rest of the animation never runs. */
+  const wait = (ms) => new Promise((r) => later(r, ms));
+  const idlers = new Set(); // whenIdle promises still open: destroy() answers them
   const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const color = (seat) => playerColor(info, seat);
 
@@ -263,7 +286,6 @@ export function mount(root, ctx) {
       for (const st of fast ? steps.slice(-1) : steps) {
         const wait_ = st.at - (performance.now() - t0);
         if (wait_ > 0) await wait(wait_);
-        if (gone) return;
         for (const p of box.querySelectorAll(".kit-plates > .kit-plate.cp-lit")) p.classList.remove("cp-lit", "cp-chosen");
         const plate = plateOf(st.seat);
         plate?.classList.add("cp-lit");
@@ -278,7 +300,7 @@ export function mount(root, ctx) {
       drawing = false;
       anims--;
       for (const p of box.querySelectorAll(".kit-plates > .kit-plate.cp-lit")) p.classList.remove("cp-lit");
-      if (!gone && view) draw(); // the plate on turn lights up now (it waited for the show)
+      draw(); // the plate on turn lights up now (it waited for the show)
     }
   }
 
@@ -355,7 +377,7 @@ export function mount(root, ctx) {
     copy.classList.add("cp-gauge", "burst");
     copy.hidden = false;
     box.appendChild(copy);
-    setTimeout(() => copy.remove(), 1000);
+    later(() => copy.remove(), 1000);
     g.hidden = true;
     g.classList.remove("shown", "shake");
     stopHiss?.();
@@ -378,7 +400,6 @@ export function mount(root, ctx) {
   }
   function tickGauge() {
     gaugeFrame = 0;
-    if (gone || !view) return;
     const g = $(".cp-gauge");
     const v = view;
     const on = v.turnMs > 0 && v.phase === "playing";
@@ -399,7 +420,7 @@ export function mount(root, ctx) {
     const at = info?.seatPositions?.[v.turn];
     if (left === null || !plate || !at) {
       g.hidden = true;
-      if (on) gaugeFrame = requestAnimationFrame(tickGauge);
+      if (on) gaugeFrame = nextFrame(tickGauge);
       return;
     }
     const used = Math.min(1, Math.max(0, 1 - left / v.turnMs));
@@ -433,10 +454,10 @@ export function mount(root, ctx) {
       gaugeBurst = key;
       burstGauge(g);
     }
-    gaugeFrame = requestAnimationFrame(tickGauge);
+    gaugeFrame = nextFrame(tickGauge);
   }
   function gauge() {
-    if (!gaugeFrame && view?.turnMs > 0) gaugeFrame = requestAnimationFrame(tickGauge);
+    if (!gaugeFrame && view?.turnMs > 0) gaugeFrame = nextFrame(tickGauge);
     if (!(view?.turnMs > 0)) $(".cp-gauge").hidden = true;
   }
 
@@ -575,11 +596,11 @@ export function mount(root, ctx) {
   }
   function stepInstr(now) {
     if (!tw) return;
-    const k = gone ? 1 : Math.min(1, (now - tw.t0) / TWEEN_MS), e = ease(k);
+    const k = Math.min(1, (now - tw.t0) / TWEEN_MS), e = ease(k);
     const a = tw.from, b = tw.to;
     cur = { vals: b.vals.map((v, i) => (a.vals[i] ?? 0) + (v - (a.vals[i] ?? 0)) * e), max: a.max + (b.max - a.max) * e, pile: a.pile + (b.pile - a.pile) * e };
     applyInstr(cur);
-    if (k < 1) requestAnimationFrame(stepInstr);
+    if (k < 1) nextFrame(stepInstr);
     else {
       cur = b;
       tw = null;
@@ -590,14 +611,14 @@ export function mount(root, ctx) {
     const same = cur && cur.max === target.max && cur.pile === target.pile && cur.vals.length === target.vals.length && cur.vals.every((v, i) => v === target.vals[i]);
     if (tw && tw.to.max === target.max && tw.to.pile === target.pile && tw.to.vals.every((v, i) => v === target.vals[i])) return;
     if (same && !tw) return;
-    if (!cur || reduced() || gone) {
+    if (!cur || reduced()) {
       if (tw) (tw = null), anims--;
       cur = target;
       return applyInstr(cur);
     }
     if (!tw) {
       anims++;
-      requestAnimationFrame(stepInstr);
+      nextFrame(stepInstr);
     }
     tw = { from: { ...cur, vals: [...cur.vals] }, to: target, t0: performance.now() };
   }
@@ -663,7 +684,6 @@ export function mount(root, ctx) {
   }
 
   // ---------- animating a move ----------
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   function el(tag, attrs, parent = $(".cp-fx")) {
     const e = document.createElementNS(NS, tag);
     for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
@@ -682,7 +702,7 @@ export function mount(root, ctx) {
       c.style.setProperty("--dy", `${(Math.sin(a) * (kind === "burst" ? 50 : 36)).toFixed(0)}px`);
     }
     if (kind === "burst") el("path", { d: "M0 -28L7 -8L27 -10L11 3L18 23L0 11L-18 23L-11 3L-27 -10L-7 -8Z", class: "cp-star" }, g);
-    setTimeout(() => g.remove(), 1500);
+    later(() => g.remove(), 1500);
   }
 
   /** One front along its new pipes: its trail grows behind a glowing puff of steam. */
@@ -699,17 +719,17 @@ export function mount(root, ctx) {
     const t0 = performance.now();
     return new Promise((resolve) => {
       const frame = (now) => {
-        const k = gone ? 1 : Math.min(1, (now - t0) / dur);
+        const k = Math.min(1, (now - t0) / dur);
         const at = path.getPointAtLength(len * k);
         dot.setAttribute("transform", `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`);
         path.style.strokeDashoffset = `${(len * (1 - k)).toFixed(1)}`;
-        if (k < 1) requestAnimationFrame(frame);
+        if (k < 1) nextFrame(frame);
         else {
           dot.remove();
           resolve();
         }
       };
-      requestAnimationFrame(frame);
+      nextFrame(frame);
     });
   }
 
@@ -756,14 +776,14 @@ export function mount(root, ctx) {
     playing = true;
     anims++;
     try {
-      while (queue.length && !gone) await show(queue.shift());
+      while (queue.length) await show(queue.shift());
     } catch {
       // A drawing problem never holds the game: the view is drawn whole below.
     } finally {
       anims--;
       playing = false;
       hidden.clear();
-      if (view && !gone) {
+      if (view) {
         renderTrails();
         renderFronts();
         renderWin();
@@ -816,7 +836,12 @@ export function mount(root, ctx) {
     // platform asks the board before an AI player moves, so only the table's pace changes; the rules, simulations
     // (no board) and people's times are untouched.
     whenIdle: () =>
-      new Promise((resolve) => {
+      new Promise((done) => {
+        const resolve = () => {
+          idlers.delete(resolve);
+          done();
+        };
+        idlers.add(resolve);
         const t0 = Date.now();
         let idleAt = 0;
         const aiOnTurn = () => view?.phase === "playing" && info?.players?.find((p) => p.seat === view.turn)?.kind === "ai";
@@ -826,14 +851,19 @@ export function mount(root, ctx) {
             idleAt ||= Date.now();
             if (!aiOnTurn() || Date.now() - idleAt >= aiThinkMs(view.moveNo, view.turn)) return resolve();
           } else idleAt = 0;
-          setTimeout(check, 40);
+          later(check, 40);
         };
         check();
       }),
     destroy() {
       gone = true;
       queue.length = 0;
-      cancelAnimationFrame(gaugeFrame);
+      // Nothing pending runs on in the emptied root (E-253): the instruments' glide did, and threw.
+      for (const id of timers) clearTimeout(id);
+      for (const id of frames) cancelAnimationFrame(id);
+      timers.clear();
+      frames.clear();
+      for (const resolve of [...idlers]) resolve();
       // A rising hiss would otherwise play on to its end (up to 2 s) after the board has gone (E-115).
       stopHiss?.();
       document.body.style.removeProperty("--cp-button");

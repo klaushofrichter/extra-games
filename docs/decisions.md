@@ -5061,5 +5061,13 @@ Records are history: an older record is not edited when a newer one changes it. 
   solution"), with small drawings made by `scripts/orbit-burn-help.ts`; one picture for each way to use them.
 - **E-252 · 2026-12-23 · Klaus** — **Orbit Burn: Iron Ring stays wide after the start.** Klaus: "you begin immediately narrow from 4 lanes to 2, so there will be congestion … maybe we should change the maps to narrow later". It goes from four lanes to four, then three with a wall, then the narrows (it was 4, 2, 3 with a wall, 1). With six ships and the start push the places on the grid win 18/15/15/16/19/17 %
   of the races (a shared win counts as a share) instead of 26/21/18/13/11/11; with three lanes after the start it was 20/19/19/13/15/14.
-- **E-253 · 2026-12-23 · Klaus** — **Orbit Burn: desktop pictures.** Klaus: "Create a few desktop images for the Orbit game … 3-dimensional pictures", then "we pick 1, 2, 4 as release. We can keep the other two in reserve in the Orbit folder". Three are among games-service's desktop images (its D-460);
+- **E-253 · 2026-12-23 · Claude** — **Copper Pipes: when the board goes, everything it had pending is cancelled.** A game ended or
+  closed while a tube of the instruments (E-107) glided to its new value raised "Cannot read properties of null (reading
+  'querySelectorAll')" on the board, once in CI: `destroy()` stopped only the gauge's frame, and the glide's next frame jumped to
+  its end and drew it in a root the platform had already emptied. The steps of a move, the steam, the light show and the puffs
+  ran on as well, mostly unseen. All timers and frames of the board now go through two functions, and `destroy()` cancels
+  what is pending and answers an open `whenIdle`; there are no guards against missing elements.
+  *Checked:* `copper_pipes_instruments.py` takes the board away in the middle of each animation and lets nothing scheduled run
+  after that, then ends three real games during a glide (`--teardown` runs only this); it fails on the board as it was.
+- **E-254 · 2026-12-23 · Klaus** — **Orbit Burn: desktop pictures.** Klaus: "Create a few desktop images for the Orbit game … 3-dimensional pictures", then "we pick 1, 2, 4 as release. We can keep the other two in reserve in the Orbit folder". Three are among games-service's desktop images (its D-460);
   the others, Grave of Titans, the gas giant and the finish gate, wait in `art/orbit-burn/desktop/`. Made with Higgsfield from `art/orbit-burn/all-ships.webp`, all ships in players' colours on one sheet.
