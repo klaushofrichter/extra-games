@@ -18,7 +18,7 @@ Everybody starts with another ship. Tap your ship on the phone to choose one of 
 
 ## A round
 
-1. Push one of your cards off the top of the phone, or tap it and then *Fly*. A **modifier** may go with it. While the ships still move you can already tap the card for the next round; *Fly* appears when it begins.
+1. Push one of your cards off the top of the phone, or tap it and then *Fly*. A **modifier** may go with it. While the ships still move you can already tap the card for the next round, or push it up; *Fly* appears when it begins.
 2. When all have chosen, the cards are shown on the players' boxes.
 3. The ships move in race order: the number in each player's box is their turn, unless a modifier lets somebody move first. Even half a space ahead counts as ahead, whichever the lane; only exactly level does the inside lane go first. The order of a round is fixed before the first ship moves. If your ship can end on several spaces, they light up: drag it to one, on the board or on the phone, or tap the space. Push the phone's map with a finger to look around.
 4. You draw a new card. You always hold three, until your pile is empty.
@@ -66,7 +66,7 @@ With **Out of cards? Fly on, 1 space a round** on, a ship without cards is not l
 - *Dealt by chance*: everybody gets another one. If you do not like yours, you may give it back once, before the race, and get another.
 - *Everybody picks one* of the nine. Two players may pick the same.
 
-Only you know yours until you use it. Then the board shows it to everybody. If your ship is blocked, or the modifier finds nothing to work on, you keep it for later; only a Gravity Well is spent as soon as the cards are shown.
+Tap its picture on your phone to read what it does. Only you know yours until you use it. Then the board shows it to everybody. If your ship is blocked, or the modifier finds nothing to work on, you keep it for later; only a Gravity Well is spent as soon as the cards are shown.
 
 With **Modifier used? Get a new one** on, you never run out: when the round in which you used yours is over, you get another one by chance. It is not the same as the one before, and no Extra Tank once you have refueled. The players' boxes on the board show the modifier each of them used last.
 
@@ -108,7 +108,7 @@ The round is always played to its end. **Everybody who crosses the line in the s
 | 7 | 8, 6, 5, 4, 3, 2, 1 |
 | 8 | 10, 8, 6, 5, 4, 3, 2, 1 |
 
-The race ends when only one ship is left on the track; it takes the last place. With several **Races** the points add up, and after the last one the board announces who won them all together. *Show the winner* beside the round shows it again.
+The race ends when only one ship is left on the track; it takes the last place. With several **Races** the points add up, and after the last one the board announces who won them all together. *Show the winner* on the board shows it again.
 
 ## Settings
 

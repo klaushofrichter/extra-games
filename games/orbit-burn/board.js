@@ -117,7 +117,7 @@ export function mount(root, ctx) {
     // The starting conditions: all there is before the first move, and at the end of the list from then on.
     const pushed = v.start.push.map((n, i) => ({ n, i })).filter((x) => x.n).sort((a, b) => v.grid.indexOf(a.i) - v.grid.indexOf(b.i));
     const start = `<h3>Starting conditions</h3><dl class="ob-start">${startFacts(v).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl><div class="ob-pushes"><em>Start push${pushed.length ? "" : ": none"}</em>${pushed.map(({ n, i }) => `<span style="--c:${colour(i)}"><u>${esc(v.ships[i].name.replace(" (AI)", ""))}</u><b>+${n}</b></span>`).join("")}</div>`;
-    const now = `<div class="ob-say">${esc(text)}</div><div class="ob-facts"><div>Round<b>${v.round}</b></div><div>Lap<b>${lap} <small>of ${v.laps}</small></b></div>${v.races > 1 ? `<div>Race<b>${v.raceNo} <small>of ${v.races}</small></b></div>` : ""}</div>${big !== null && !end ? `<div class="ob-big">${moveHTML(big)}</div>` : ""}${v.phase === "result" ? `<button type="button" data-next>Next race <span></span></button>` : ""}${series(v) && winShown ? `<button type="button" data-win>Show the winner</button>` : ""}`;
+    const now = `<div class="ob-say${end ? " end" : ""}">${esc(text)}</div><div class="ob-facts">${end ? "" : `<div>Round<b>${v.round}</b></div><div>Lap<b>${lap} <small>of ${v.laps}</small></b></div>`}${v.races > 1 ? `<div>Race<b>${v.raceNo} <small>of ${v.races}</small></b></div>` : ""}</div>${big !== null && !end ? `<div class="ob-big">${moveHTML(big)}</div>` : ""}${v.phase === "result" ? `<button type="button" data-next>Next race <span></span></button>` : ""}${series(v) && winShown ? `<button type="button" data-win>Show the winner</button>` : ""}`;
     const past = `${end ? `<h3>Result</h3>${list.join("")}` : ""}${rounds.join("")}${start}`;
     // The reader's first square is the left or the upper one, whichever side they sit on.
     [[$(".ob-square.now"), now, first], [$(".ob-square.past"), past, -first]].forEach(([el, markup, side], k) => {
@@ -202,15 +202,17 @@ export function mount(root, ctx) {
     const el = $(".ob-win"), best = Math.max(...view.ships.map((s) => s.points)), order = view.ships.map((s, i) => ({ s, i })).sort((a, b) => b.s.points - a.s.points), won = order.filter((x) => x.s.points === best);
     const names = won.map((x) => `<b style="--c:${colour(x.i)}">${esc(x.s.name)}</b>`), who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
     const place = (s) => 1 + order.filter((x) => x.s.points > s.points).length;
-    el.innerHTML = `<small>After ${view.results.length} races</small><h1 class="${won.length > 2 ? "small" : ""}">${who} ${won.length > 1 ? "share the win" : "wins"}!</h1><div class="ob-parade">${won.slice(0, 4).map((x) => `<img alt="" src="${shipURL(x.s.design, colour(x.i))}">`).join("")}</div>
-      <table><tr><th></th><th></th>${view.results.map((_, k) => `<th>Race ${k + 1}</th>`).join("")}<th>Points</th></tr>${order.map(({ s, i }) => `<tr class="${s.points === best ? "won" : ""}" style="--c:${colour(i)}"><td>${place(s)}.</td><td><span>${esc(s.name)}</span></td>${view.results.map((r) => `<td>${r[i]}</td>`).join("")}<td><b>${s.points}</b></td></tr>`).join("")}</table><small>Tap to close</small>`;
+    el.innerHTML = `<div class="ob-parade n${Math.min(4, won.length)}">${won.slice(0, 4).map((x) => `<span style="--c:${colour(x.i)}"><img alt="" src="${shipURL(x.s.design, colour(x.i), 256)}"></span>`).join("")}</div>
+      <div class="ob-honours"><small>After ${view.results.length} races</small><h1 class="${won.reduce((n, x) => n + x.s.name.length + 2, 0) > 28 ? "small" : ""}">${who} ${won.length > 1 ? "share the win" : "wins"}!</h1>
+      <table><tr><th></th><th></th>${view.results.map((_, k) => `<th title="Race ${k + 1}">${k + 1}</th>`).join("")}<th>Points</th></tr>${order.map(({ s, i }) => `<tr class="${s.points === best ? "won" : ""}" style="--c:${colour(i)}"><td>${place(s)}.</td><td><span>${esc(s.name)}</span></td>${view.results.map((r) => `<td>${r[i]}</td>`).join("")}<td><b>${s.points}</b></td></tr>`).join("")}</table><small>Tap to close</small></div>`;
     el.style.transform = `translate(-50%, -50%) rotate(${info.rotation ?? 0}deg)`;
     el.hidden = false;
     cue(info, "win");
     cue(info, "flyby");
     if (!reduced()) {
       el.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.04, offset: 0.7 }, { opacity: 1, scale: 1 }], { duration: 700, easing: "cubic-bezier(.2,.8,.3,1)" });
-      el.querySelectorAll(".ob-parade img").forEach((img, k) => img.animate([{ transform: "translateX(-420px) rotate(0deg) scale(.5)", opacity: 0 }, { transform: "translateX(14px) rotate(0deg) scale(1.12)", opacity: 1, offset: 0.75 }, { transform: "none", opacity: 1 }], { duration: 1500, delay: 250 + 220 * k, easing: "cubic-bezier(.15,.7,.3,1)", fill: "backwards" }));
+// Out of the far end of the gate, towards us.
+      el.querySelectorAll(".ob-parade span").forEach((x, k) => x.animate([{ transform: "scale(.04)", opacity: 0 }, { transform: "scale(.3)", opacity: 1, offset: 0.35 }, { transform: "scale(1.16)", opacity: 1, offset: 0.8 }, { transform: "none", opacity: 1 }], { duration: 1700, delay: 350 + 260 * k, easing: "cubic-bezier(.3,.1,.3,1)", fill: "backwards" }));
     }
     winTimer = setTimeout(hideWin, WIN_MS);
     if (!winShown) { winShown = true; drawWindow(); }

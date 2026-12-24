@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { STYLES } from "../games/orbit-burn/ai/agent.ts";
-import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, pathOf, pointsFor, power, raceOrder, reach, reachable, reveal, startPush, startRace, swapCard, turnOrder, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
+import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, pathOf, pointsFor, power, raceOrder, reach, reachable, reveal, startPush, startRace, swapCard, turnOrder, turnPicks, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, mapOf, MAPS } from "../games/orbit-burn/engine/track.ts";
 import { countOf } from "../games/orbit-burn/assets/maps.js";
 import { SLABS } from "../games/orbit-burn/assets/tracks/slabs.js";
@@ -51,6 +51,7 @@ describe("Orbit Burn's pictures of the tracks", () => {
     expect(readFileSync(join(dir, "assets", "rules.svg"), "utf8") === rulesPicture(), "node scripts/orbit-burn-maps.ts").toBe(true);
     expect(readFileSync(join(dir, "assets", "tracks", "links.js"), "utf8") === linksFile(), "node scripts/orbit-burn-links.ts").toBe(true);
     for (const [file, svg] of Object.entries(HELP)) expect(readFileSync(join(dir, "assets", file), "utf8") === svg, "node scripts/orbit-burn-help.ts").toBe(true);
+    for (const m of MODS) if (m !== "computer-reset") expect(HELP["about.js"], m).toContain(`"${m}": "<svg`);
     const made = JSON.parse(readFileSync(join(dir, "assets", "tracks", "made.json"), "utf8"));
     expect(made.from, "python3 scripts/orbit-burn-track.py").toBe(createHash("sha256").update(trackData()).digest("hex"));
     for (const t of tracks) expect(SLABS[t.id], t.id).toHaveLength(t.spaces.length);
@@ -179,6 +180,10 @@ describe("Orbit Burn's moves", () => {
     expect([reach(r, 0, { card: 3, mod: "hyper-jump" }, go(3)[0]), pathOf(t, occupied(t, r, 0), before, 2, go(3)[0])]).toEqual([2, [at(t, 2, 0, 1)]]);
     r.ships[1].space = at(t, 0, 0, 0);
     expect(go(2).map((o) => o.to)).toEqual(options(t, r, 0, { card: 2 }).map((o) => o.to));
+  });
+  it("Sidestep is offered with every card, a 1 as well; the brake not with a 1", () => {
+    const r = put(t, [at(t, 1, 0, 1), at(t, 0, 0, 0)]), offered = (mod: "sidestep" | "brake", card: number) => { Object.assign(r.ships[0], { mod, pick: { card } }); return turnPicks(t, r, 0).some((p) => p.mod === mod); };
+    expect([offered("sidestep", 1), offered("sidestep", 3), offered("brake", 1), offered("brake", 2)]).toEqual([true, true, false, true]);
   });
   it("Deflector Shield pushes a blocked ship on by up to two spaces", () => {
     const from = at(t, 1, 0, 0), r = put(t, [from, at(t, 2, 0, 0)]), far = (card: number) => options(t, r, 0, { card, mod: "shield" }).map((o) => o.to);
