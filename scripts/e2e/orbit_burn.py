@@ -93,6 +93,14 @@ def act(d, board, name, again=1):
         if not seen["swap"]:
             T.check(d, f"{name} {d.label} blocked")
             T.shot(d, f"{name}-blocked-{d.label}")
+        if seen["swap"] == 2:
+            # Or no swap at all: the offer goes, and the hand stays.
+            had = d.locator(".obd-hand .move b").all_inner_texts()
+            d.locator("[data-keep]").click()
+            wait(lambda: not d.locator(".obd-blocked:not([hidden])").count(), 5, "the offer to go")
+            assert d.locator(".obd-hand .move b").all_inner_texts() == had and not d.locator(".obd-swapped:not([hidden])").count()
+            seen["swap"] += 1
+            return True
         if seen["swap"] % 2 == 0:
             # Dragged onto the strip, even a 6 the leader may not fly.
             (x, y), (tx, ty) = middle(d.locator(".obd-card[data-sling]").last), middle(d.locator(".obd-blocked"))
@@ -104,7 +112,7 @@ def act(d, board, name, again=1):
             assert d.locator(".obd-blocked.drop").count() == 1, "the strip lights up under the card"
             d.mouse.up()
         else:
-            d.locator(".obd-blocked button").click()
+            d.locator(".obd-blocked [data-swap]").click()
             d.locator(".obd-card[data-sling]").last.click()
         wait(lambda: not d.locator(".obd-blocked:not([hidden])").count(), 5, "the swap")
         d.wait_for_selector(".obd-swapped:not([hidden]) .got.open", timeout=4000)

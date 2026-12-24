@@ -17,9 +17,9 @@ export function mount(root, ctx) {
   useStyles("/games/orbit-burn/deck.css");
   root.innerHTML = `<div class="obd"><div class="obd-say"></div><div class="obd-me"></div>
     <div class="obd-chart"><svg class="obd-map" preserveAspectRatio="none"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs><g class="turn"><g class="ground"></g><g class="targets"></g><g class="ships"></g></g></svg><button type="button" class="obd-home" data-home hidden aria-label="Back to your ship">⌖</button><div class="obd-act"></div></div>
-    <div class="obd-played" hidden></div><div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>You were blocked</b><br>Drag a card here or tap Swap, and draw another.</div><button type="button" data-swap></button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-fit" hidden></div><div class="obd-swapped" hidden></div><div class="obd-hangar" hidden></div></div>`;
+    <div class="obd-played" hidden></div><div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>You were blocked</b><br>You may swap one card for another from your pile.</div><button type="button" data-swap></button><button type="button" data-keep>Keep all</button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-fit" hidden></div><div class="obd-swapped" hidden></div><div class="obd-hangar" hidden></div></div>`;
   const box = root.querySelector(".obd"), $ = (s) => box.querySelector(s);
-  let view = null, info = null, map = "", sel = null, arm = false, swap = false, busy = false, asked = false, liked = null, dragging = false;
+  let view = null, info = null, map = "", sel = null, arm = false, swap = false, passed = "", busy = false, asked = false, liked = null, dragging = false;
   let eye = null, eyeKey = ""; // what the map shows: { x, y, w, h } with the ship at 0,0 and its heading up; when to look anew
 
   /** Writes only what changed: a button or card drawn anew under a finger would lose its tap. */
@@ -218,12 +218,14 @@ export function mount(root, ctx) {
       put($(".obd-played"), `<i class="push">1st</i><div>Early Ignition: you move first this round</div>`);
     }
     if (mineIs) put($(".obd-played"), `<i>${moveHTML(v.pick.card)}</i><div><b>You fly ${v.flies}</b>${[`Your card: ${v.pick.card || 1}`, me.push ? `+${me.push} start push` : "", v.pick.mod ? `with ${MODS[v.pick.mod].name}${v.pick.mod === "hyper-jump" ? " (a jump costs 1)" : ""}` : "", v.pulledBy.length ? `−1: ${esc(v.pulledBy.join(", "))}'s Gravity Well` : ""].filter(Boolean).join(" · ")}</div>`);
-    $(".obd-blocked").hidden = !v.maySwap;
-    $(".obd-blocked button").textContent = swap ? "Cancel" : "Swap";
+    // After being blocked: a card may be swapped, until I say that I keep them all.
+    const offer = v.maySwap && passed !== `${v.raceNo}:${v.round}`;
+    $(".obd-blocked").hidden = !offer;
+    $(".obd-blocked [data-swap]").textContent = swap ? "Cancel" : "Swap";
     const m = v.mod && MODS[v.mod], el = $(".obd-mod:not(.obd-blocked)");
-    el.hidden = !m || (v.used && v.maySwap); // the room is for the cards then
+    el.hidden = !m || (v.used && offer); // the room is for the cards then
     if (m) {
-      el.className = `obd-mod ${v.used ? "used" : ""} ${v.maySwap ? "small" : ""} ${arm && v.picking && v.usable ? "armed" : ""}`;
+      el.className = `obd-mod ${v.used ? "used" : ""} ${offer ? "small" : ""} ${arm && v.picking && v.usable ? "armed" : ""}`;
       const button = v.used || !v.picking || !v.usable ? "" : m.when === "pick" ? `<button type="button" data-arm class="${arm ? "on" : ""}">${arm ? "Don't use" : "Use"}</button>` : m.when === "reset" ? '<button type="button" data-reset>Reset</button>' : "";
       put(el, `<i>${modArt(v.mod)}</i><div><b>${m.name}</b><br>${v.used ? "Used" : arm && v.picking && v.usable ? "Goes with your next card." : esc(m.text)}</div>${button}`);
     }
@@ -252,6 +254,7 @@ export function mount(root, ctx) {
     else if (at("[data-stay]")) await ctx.send("go", { to: null });
     else if (at("[data-arm]")) { arm = !arm; render(); }
     else if (at("[data-reset]")) { swap = false; sel = null; await ctx.send("swap", { mod: "computer-reset" }); }
+    else if (at("[data-keep]")) { passed = `${view.raceNo}:${view.round}`; swap = false; sel = null; render(); }
     else if (at("[data-swap]")) { swap = !swap; sel = null; render(); }
     else if (at("[data-fly]")) await fly(sel);
     else if (at("[data-back]")) await ctx.send("back");

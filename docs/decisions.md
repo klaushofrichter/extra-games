@@ -5092,3 +5092,4 @@ Records are history: an older record is not edited when a newer one changes it. 
   laps, cards, refueling, modifiers, house rules and who gets which push before the first move, and keeps the list below the last moves; the players' boxes show their push in the first round, and the phone says place and push while the modifier is chosen.
 - **E-261 · 2026-12-24 · Klaus** — **Orbit Burn: comments from a game with four players.** After a blocked round the board only said "Klaus is choosing a card"; Klaus: "I would like to clarify Klaus is choosing a card because of blocking". It now says "Klaus was blocked and is choosing a card again", names the blocked ones while several still choose, and the phone says "You were
   blocked: choose again".
+  "There should also be an option not to exchange a card when I was blocked": it was enough to fly a card, but nothing said so. The offer has *Keep all* beside *Swap*, which puts it away.
