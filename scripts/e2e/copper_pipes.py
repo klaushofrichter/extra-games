@@ -709,9 +709,9 @@ def main():
             wait(lambda: not board.locator(".cp-root").count(), 20, "Copper Pipes' board gone")
             a("POST", "/game/close")  # from the results back to the games, as the lobby's close does
             board.wait_for_selector("button.tile", timeout=20000)
-            T.start_game(board, "liars-dice", decks)
+            T.start_game(board, "skat", decks)
             board.wait_for_selector("#game-layer > *", timeout=20000)
-            wait(lambda: a("GET", "/state")["phase"] == "active", 20, "Liar's Dice running")
+            wait(lambda: a("GET", "/state")["phase"] == "active", 20, "Skat running")
             time.sleep(1.5)
             assert board.locator("[data-copper-pipes]").count() == 0, "Copper Pipes' board still in the page"
             after = board.evaluate(BUTTON_STYLE)
