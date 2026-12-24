@@ -2,7 +2,7 @@
 // at a time in race order. Randomness comes only from the `random` that is passed in.
 import type { Track } from "./track.ts";
 
-export const MODS = ["afterburner", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "reboot", "shield", "slipstream", "brake", "early-ignition"] as const;
+export const MODS = ["afterburner", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "reboot", "shield", "slipstream", "brake", "early-ignition", "computer-reset"] as const;
 export type Mod = (typeof MODS)[number];
 /** How strong the modifiers are: tuned with scripts/orbit-burn-sim.ts so that none wins much more often than another. */
 export const TUNE = { afterburner: 1, slipstream: 2, slipRange: 2, pull: 1, tow: 1, sidestep: 1, reboot: 1 };
@@ -100,7 +100,7 @@ export const mayUse = (t: Track, r: Race, ship: number, mod: Mod) => {
       for (let k = 0, at = s.space; k < TUNE.slipRange; k++) { at = t.spaces[at].ahead; if (r.ships.some((o) => racing(o) && o.space === at)) return true; }
       return false;
     }
-    case "reboot": return s.hand.length > 0 && s.draw.length > 0;
+    case "reboot": case "computer-reset": return s.hand.length > 0 && s.draw.length > 0;
     case "extra-tank": return !s.fueled;
     case "shield": return false; // when blocked, see turnPicks; and Gravity Well never works on it
     default: return s.hand.length > 0;
@@ -111,6 +111,14 @@ export function useNow(r: Race, ship: number, mod: Mod, random: Random, give: nu
   const s = r.ships[ship];
   s.used = true;
   if (mod === "extra-tank") s.fueled = true;
+  if (mod === "computer-reset") {
+    // Others first, then the old cards go into the pile, so that none of them comes straight back unless the pile is short.
+    const old = s.hand, n = old.length;
+    s.hand = s.draw.splice(-n);
+    s.draw.push(...old);
+    shuffle(s.draw, random);
+    while (s.hand.length < n) s.hand.push(s.draw.pop()!);
+  }
   if (mod === "reboot") {
     // Thrown away for good, and as many drawn from the pile.
     const back = give.slice(0, TUNE.reboot);

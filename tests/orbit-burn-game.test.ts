@@ -68,13 +68,13 @@ describe("Orbit Burn at the table", () => {
       const before = [...(rt.view(0) as any).hand];
       expect(rt.submit(0, { name: "swap", payload: { card: before[0] } } as any, "human")).toMatchObject({ ok: true });
       const mine = rt.view(0) as any, x = mine.swapped;
-      expect(x).toMatchObject({ gave: before[0], n: 1 });
-      expect([...mine.hand].sort()).toEqual([before[1], before[2], x.got].sort());
+      expect(x).toMatchObject({ gave: [before[0]], n: 1 });
+      expect([...mine.hand].sort()).toEqual([before[1], before[2], x.got[0]].sort());
       expect(mine.past.at(-1)).toEqual({ round: 1, ship: 0, card: 0, note: "swapped" });
       expect((rt.view(1) as any).swapped).toBeNull();
       expect(JSON.stringify(rt.boardView())).not.toContain("gave");
       seen++;
-      if (x.gave === x.got) same++;
+      if (x.gave[0] === x.got[0]) same++;
     }
     expect(seen).toBe(60);
     expect(same).toBeGreaterThan(0);
@@ -116,6 +116,26 @@ describe("Orbit Burn at the table", () => {
       });
     }
     expect(seen).toBeGreaterThan(5);
+  });
+  it("Computer Reset: once, before choosing; only the own phone learns the cards", () => {
+    const { rt, go } = orbit(2, { modifiers: "pick" }), send = (seat: number, name: string, payload: unknown) => rt.submit(seat, { name, payload } as any, "human").ok;
+    go();
+    send(0, "fit", { mod: "computer-reset" }); send(1, "fit", { mod: "brake" });
+    const before = [...(rt.view(0) as any).hand];
+    expect(send(1, "swap", { mod: "computer-reset" })).toBe(false);
+    expect(send(0, "swap", { mod: "computer-reset" })).toBe(true);
+    const mine = rt.view(0) as any;
+    expect(mine.swapped).toEqual({ gave: before, got: mine.hand, n: 1 });
+    expect(mine).toMatchObject({ picking: true, used: true, usable: false });
+    expect(mine.past.at(-1)).toEqual({ round: 1, ship: 0, card: 0, mod: "computer-reset", note: "swapped" });
+    expect(JSON.stringify([rt.boardView(), (rt.view(1) as any).swapped])).not.toContain("gave");
+    expect(send(0, "swap", { mod: "computer-reset" })).toBe(false);
+  });
+  it("keeps the points of every race for the winner's announcement", () => {
+    const rt = play(4, { laps: "2", races: "3" }, 5), v = rt.boardView() as any;
+    expect(v.results.length).toBe(3);
+    expect(v.ships.map((x: any) => x.points)).toEqual(v.ships.map((_: any, i: number) => v.results.reduce((a: number, r: number[]) => a + r[i], 0)));
+    expect(v.results.at(-1)).toEqual(v.won);
   });
   it("gives everybody another ship, and lets a player change it at any time", () => {
     const { rt } = orbit(8), designs = () => (rt.boardView() as any).ships.map((s: any) => s.design);

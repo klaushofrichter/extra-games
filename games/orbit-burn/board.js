@@ -15,6 +15,8 @@ const X0 = 100, Y0 = 116, STEP = 210;
 /** A card on its way to the middle; how long the spaces an AI player may choose from stay lit; and a single space. */
 /** How long the board shows a modifier that is played, unless somebody taps it away. */
 const PLAYED_MS = 5000;
+/** The last race's result can be read this long before the winner of all races is announced, and how long that stays. */
+const RESULT_MS = 4000, WIN_MS = 25000;
 const CARD_MS = 480, LIT_MS = 750, ONE_MS = 380;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const nth = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
@@ -23,7 +25,7 @@ export function mount(root, ctx) {
   useStyles("/games/orbit-burn/assets/shared.css");
   useStyles("/games/orbit-burn/board.css");
   root.innerHTML = `<div class="ob-root" data-orbit-burn><div class="ob-sky"></div><svg class="ob-map" viewBox="0 0 1920 1080"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs>
-    <g class="ob-field" transform="translate(${X0} ${Y0})"><g class="ob-ground"></g><g class="ob-targets"></g><g class="ob-ships"></g><g class="ob-pull"></g></g></svg><div class="ob-square now"></div><div class="ob-square past"><div class="ob-list"></div></div><div class="ob-square ob-notice" hidden></div></div>`;
+    <g class="ob-field" transform="translate(${X0} ${Y0})"><g class="ob-ground"></g><g class="ob-targets"></g><g class="ob-ships"></g><g class="ob-pull"></g></g></svg><div class="ob-square now"></div><div class="ob-square past"><div class="ob-list"></div></div><div class="ob-square ob-notice" hidden></div><div class="ob-win" hidden></div></div>`;
   const box = root.querySelector(".ob-root"), $ = (s) => box.querySelector(s);
   let view = null, info = null, map = "", gone = false, running = false, said = ["", ""], words = null, big = null, turnShown = "", said2 = "", ticking = null;
   const queue = [], waiters = [], ships = new Map();
@@ -109,8 +111,8 @@ export function mount(root, ctx) {
     // A modifier has a line of its own: its name, and whom it hit.
     const howLine = (p) => `<div class="ob-how" style="--c:${colour(p.ship)}">${esc(MODS[p.mod].name)}${p.on === undefined ? "" : ` on <b style="--c:${colour(p.on)}">${esc(v.ships[p.on].name)}</b>${p.held ? ": shield holds" : ": −1 space"}`}${p.mod === "early-ignition" ? ": first next round" : ""}</div>`;
     // The newest round first, each under its own heading.
-    const rounds = [...v.past].reverse().map((p, k, all) => `${p.round !== all[k - 1]?.round ? `<h3>Round ${p.round}</h3>` : ""}${row(p.ship, p.note === "swapped" ? "⇄" : p.card || 1, p.note === "swapped" ? "swapped a card" : p.note)}${p.push ? `<div class="ob-how" style="--c:${colour(p.ship)}">Start push: +${p.push}</div>` : ""}${p.mod ? howLine(p) : ""}`);
-    const now = `<div class="ob-say">${esc(text)}</div><div class="ob-facts"><div>Round<b>${v.round}</b></div><div>Lap<b>${lap} <small>of ${v.laps}</small></b></div>${v.races > 1 ? `<div>Race<b>${v.raceNo} <small>of ${v.races}</small></b></div>` : ""}</div>${big !== null && !end ? `<div class="ob-big">${moveHTML(big)}</div>` : ""}${v.phase === "result" ? `<button type="button" data-next>Next race <span></span></button>` : ""}`;
+    const rounds = [...v.past].reverse().map((p, k, all) => `${p.round !== all[k - 1]?.round ? `<h3>Round ${p.round}</h3>` : ""}${row(p.ship, p.note === "swapped" ? "⇄" : p.card || 1, p.note === "swapped" ? (p.mod === "computer-reset" ? "swapped all cards" : "swapped a card") : p.note)}${p.push ? `<div class="ob-how" style="--c:${colour(p.ship)}">Start push: +${p.push}</div>` : ""}${p.mod ? howLine(p) : ""}`);
+    const now = `<div class="ob-say">${esc(text)}</div><div class="ob-facts"><div>Round<b>${v.round}</b></div><div>Lap<b>${lap} <small>of ${v.laps}</small></b></div>${v.races > 1 ? `<div>Race<b>${v.raceNo} <small>of ${v.races}</small></b></div>` : ""}</div>${big !== null && !end ? `<div class="ob-big">${moveHTML(big)}</div>` : ""}${v.phase === "result" ? `<button type="button" data-next>Next race <span></span></button>` : ""}${series(v) && winShown ? `<button type="button" data-win>Show the winner</button>` : ""}`;
     const past = `${end ? `<h3>Result</h3>${list.join("")}` : ""}${rounds.length ? rounds.join("") : end ? "" : "<h3>Last moves</h3>"}`;
     // The reader's first square is the left or the upper one, whichever side they sit on.
     [[$(".ob-square.now"), now, first], [$(".ob-square.past"), past, -first]].forEach(([el, markup, side], k) => {
@@ -185,6 +187,31 @@ export function mount(root, ctx) {
     drawTargets();
   }
 
+  // ---------- the winner of several races ----------
+  let winShown = false, winTimer = 0;
+  const series = (v) => v.phase === "over" && v.races > 1;
+  /** Over both squares: who won all the races together, and everybody's points race by race. Closes at a tap; the button beside the round shows it again. */
+  function showWin() {
+    clearTimeout(winTimer);
+    if (gone || !view || !series(view)) return;
+    const el = $(".ob-win"), best = Math.max(...view.ships.map((s) => s.points)), order = view.ships.map((s, i) => ({ s, i })).sort((a, b) => b.s.points - a.s.points), won = order.filter((x) => x.s.points === best);
+    const names = won.map((x) => `<b style="--c:${colour(x.i)}">${esc(x.s.name)}</b>`), who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+    const place = (s) => 1 + order.filter((x) => x.s.points > s.points).length;
+    el.innerHTML = `<small>After ${view.results.length} races</small><h1 class="${won.length > 2 ? "small" : ""}">${who} ${won.length > 1 ? "share the win" : "wins"}!</h1><div class="ob-parade">${won.slice(0, 4).map((x) => `<img alt="" src="${shipURL(x.s.design, colour(x.i))}">`).join("")}</div>
+      <table><tr><th></th><th></th>${view.results.map((_, k) => `<th>Race ${k + 1}</th>`).join("")}<th>Points</th></tr>${order.map(({ s, i }) => `<tr class="${s.points === best ? "won" : ""}" style="--c:${colour(i)}"><td>${place(s)}.</td><td><span>${esc(s.name)}</span></td>${view.results.map((r) => `<td>${r[i]}</td>`).join("")}<td><b>${s.points}</b></td></tr>`).join("")}</table><small>Tap to close</small>`;
+    el.style.transform = `translate(-50%, -50%) rotate(${info.rotation ?? 0}deg)`;
+    el.hidden = false;
+    cue(info, "win");
+    cue(info, "flyby");
+    if (!reduced()) {
+      el.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.04, offset: 0.7 }, { opacity: 1, scale: 1 }], { duration: 700, easing: "cubic-bezier(.2,.8,.3,1)" });
+      el.querySelectorAll(".ob-parade img").forEach((img, k) => img.animate([{ transform: "translateX(-420px) rotate(0deg) scale(.5)", opacity: 0 }, { transform: "translateX(14px) rotate(0deg) scale(1.12)", opacity: 1, offset: 0.75 }, { transform: "none", opacity: 1 }], { duration: 1500, delay: 250 + 220 * k, easing: "cubic-bezier(.15,.7,.3,1)", fill: "backwards" }));
+    }
+    winTimer = setTimeout(hideWin, WIN_MS);
+    if (!winShown) { winShown = true; drawWindow(); }
+  }
+  function hideWin() { clearTimeout(winTimer); $(".ob-win").hidden = true; }
+
   // ---------- what happened ----------
   async function show(e, next) {
     const d = e.data ?? {};
@@ -202,7 +229,7 @@ export function mount(root, ctx) {
       if (p) sling.fly(s.seat, { item: {}, to: { x: p.x + 96 * Math.cos(a), y: p.y + 96 * Math.sin(a), angle: p.rot, scale: 0.69 } }).catch(() => {});
     } else if (e.name === "swap") {
       cue(info, "clack", { times: 2, gap: 0.22, rate: 0.9 });
-      drawWindow(`${next.ships[d.ship].name} swaps a card`);
+      drawWindow(`${next.ships[d.ship].name} swaps ${d.mod === "computer-reset" ? "all cards" : "a card"}`);
       if (d.mod) await played(d.mod, d.ship);
       else await wait(500);
     } else if (e.name === "reveal") {
@@ -268,11 +295,14 @@ export function mount(root, ctx) {
       if (v.phase === "move" && v.moving >= 0 && isAI(v.moving)) await wait(LIT_MS);
     }
     running = false;
+    if (!gone && series(view) && !winShown && $(".ob-win").hidden) { clearTimeout(winTimer); winTimer = setTimeout(showWin, RESULT_MS); }
     waiters.splice(0).forEach((f) => f());
   }
   box.addEventListener("click", (e) => {
     if (e.target.closest?.("[data-next]")) ctx.skipTimer("next");
     if (e.target.closest?.(".ob-notice")) tapped?.();
+    if (e.target.closest?.("[data-win]")) showWin();
+    if (e.target.closest?.(".ob-win")) hideWin();
   });
   touchScroll($(".ob-list"));
   const lit = (to) => box.querySelectorAll(".ob-target").forEach((g) => g.classList.toggle("on", Number(g.dataset.to) === to));
@@ -305,7 +335,7 @@ export function mount(root, ctx) {
       const turned = view && info?.rotation !== i.rotation;
       info = i;
       sling.info?.(i);
-      if (turned) { drawWindow(words); drawTargets(); }
+      if (turned) { $(".ob-win").style.transform = `translate(-50%, -50%) rotate(${i.rotation ?? 0}deg)`; drawWindow(words); drawTargets(); }
       if (view) drawMap();
       if (!view) { view = v; if (!events.some((e) => e.name === "grid")) draw(); }
       else if (!events.length && !running && !queue.length) { view = v; draw(); return; }
@@ -316,6 +346,6 @@ export function mount(root, ctx) {
     settings: ({ info: now, setPrefs }) => [{ type: "toggle", developer: true, label: "Lines between the spaces", value: !!now?.prefs?.lines, hint: "Shows where each space leads, on the board and the phones. Every line is one space, straight on or to another lane.", onChange: (on) => setPrefs({ lines: on }) }],
     gesture: (seat, data) => sling.gesture(seat, data),
     whenIdle: () => (running || queue.length ? new Promise((r) => waiters.push(r)) : Promise.resolve()),
-    destroy() { gone = true; tapped?.(); clearInterval(ticking); letGo(); sling.destroy(); waiters.splice(0).forEach((f) => f()); },
+    destroy() { gone = true; tapped?.(); clearInterval(ticking); clearTimeout(winTimer); letGo(); sling.destroy(); waiters.splice(0).forEach((f) => f()); },
   };
 }
