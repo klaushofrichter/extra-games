@@ -217,7 +217,11 @@ def fling_action(board, d):
         board.wait_for_selector(".lo-tools:not([hidden])", timeout=8000)
         time.sleep(0.4)
         spot = ".kit-plate.lo-target" if kind in ("blow", "fix") else ".lo-marks i.now"
-        if not board.locator(spot).count():  # nowhere to play it: into the bin, and back to the hand
+        if not board.locator(spot).count():  # nowhere to play it: both say why (E-270); into the bin, and back to the hand
+            assert board.inner_text(".lo-tools p").endswith(". Throw it away?") and d.inner_text(".lod-hint").endswith(". Throw it away?"), (board.inner_text(".lo-tools p"), d.inner_text(".lod-hint"))
+            assert board.locator(".lo-tools [data-do=ok]:not([disabled])").inner_text().strip() == "Throw away" == d.locator("[data-do=htoss]").inner_text().strip()
+            keep(board, f"board-{kind}-no-use")
+            keep(d, f"phone-{kind}-no-use")
             drag(board, centre(board, ".lo-loose"), centre(board, ".lo-pile"))
             wait(lambda: "Throw it away?" in board.inner_text(".lo-tools"), 5, "the bin asks first")
             board.locator(".lo-tools [data-do=back]").click()
