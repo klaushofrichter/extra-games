@@ -8,7 +8,7 @@ export const MAPS = [
     { len: 3.6, lanes: 3, n: 4, outer: 1, walls: [[1, 0.09, 0.91]] }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
     { len: 5.4, lanes: 2, n: 5, station: { from: 1, to: 4, spaces: 3 } }, { len: 3.2, lanes: 4, n: 3, kind: "start" }] },
   { id: "iron-ring", name: "Iron Ring", ships: 6, w: 50, line: [[470, 733], [190, 650], [120, 420], [225, 200], [480, 125], [760, 157], [1040, 116], [1360, 130], [1580, 270], [1595, 520], [1430, 700], [960, 730]], sections: [
-    { len: 4, lanes: 2, n: 4, back: { from: 0, to: 3, spaces: 3 } }, { len: 4, lanes: 3, n: 4, outer: 1, walls: [[2, 0.09, 0.91]] }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
+    { len: 4, lanes: 4, n: 4, back: { from: 0, to: 3, spaces: 3 } }, { len: 4, lanes: 3, n: 4, outer: 1, walls: [[2, 0.09, 0.91]] }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
     { len: 4, lanes: 3, n: 4 }, { len: 2, lanes: 1, n: 2, kind: "narrow" }, { len: 3, lanes: 2, n: 3 },
     { len: 6, lanes: 3, n: 6, station: { from: 2, to: 5, spaces: 3 } }, { len: 3.4, lanes: 4, n: 3, kind: "start" }] },
   { id: "grave-of-titans", name: "Grave of Titans", ships: 8, w: 44, line: [[480, 742], [205, 675], [112, 480], [180, 280], [340, 165], [560, 135], [800, 165], [1040, 112], [1330, 118], [1550, 240], [1600, 440], [1545, 645], [1330, 742], [900, 740]], sections: [
