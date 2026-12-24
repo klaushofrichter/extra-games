@@ -38,6 +38,10 @@ describe("Orbit Burn's tracks", () => {
   it("walls keep the lanes apart", () => {
     const t = tracks[0], beside = at(t, 3, 0, 1);
     expect(t.spaces[beside].next.map((n) => t.spaces[n].lane)).toEqual([0]);
+    // Only Sidestep gets over: one lane to the side, then the card and one more in the new lane.
+    expect(t.spaces[beside].beside.map((n) => t.spaces[n].lane)).toEqual([1]);
+    const r = put(t, [beside, at(t, 0, 0, 0)]), lanes = (mod?: "sidestep") => new Set(options(t, r, 0, { card: 1, mod }).map((o) => t.spaces[o.to].lane));
+    expect([[...lanes()], lanes("sidestep").has(1)]).toEqual([[0], true]);
   });
 });
 

@@ -40,7 +40,7 @@ On a larger track than you need the push is smaller: with 4 ships on Iron Ring o
 ## Flying
 
 - Go straight on, or change by one lane diagonally ahead.
-- Red walls between lanes cannot be crossed.
+- Red walls between lanes cannot be crossed, except with the modifier *Sidestep*.
 - In the narrows there is one lane only: a good place to be in the way.
 - Lanes side by side have the same number of spaces. Only where a red wall parts them is the outside one space longer: choose your side before the wall begins.
 - A change of lane is one space, like a move straight on.
@@ -85,7 +85,7 @@ You decide when you see where the others have gone. The spaces it opens have a d
 
 ![Sidestep: to the lane beside, then 4 spaces with card 3. Emergency Brake: the fourth space is taken, the ship flies 3 with card 4. Deflector Shield: blocked with a 5, the ship flies 2.](assets/help-turn.svg)
 
-- **Sidestep**: slip to the lane beside you, if the space there is free, then fly one space more than your card.
+- **Sidestep**: slip to the lane beside you, if the space there is free, then fly one space more than your card. It is the only way over a red wall.
 - **Emergency Brake**: one space less than your card.
 - **Deflector Shield**: once, when you are blocked, push on by up to two spaces, if there is room. And Gravity Well never works on you, the whole race.
 

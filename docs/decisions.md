@@ -5095,3 +5095,4 @@ Records are history: an older record is not edited when a newer one changes it. 
   "There should also be an option not to exchange a card when I was blocked": it was enough to fly a card, but nothing said so. The offer has *Keep* beside *Swap*, which puts it away.
   "I don't think you should be able to change your ship during the flight … when you tap your own ship on the phone, the ship position should highlight on the board": another ship can be taken until the first move of a race (this changes E-231); after that a tap on the ship, in the row at the top or on the phone's map, lets rings close in on it on the board for three seconds
   (a live gesture: no rules run, nothing is logged).
+  "If there's a wall, can I jump the wall? I think yes" (Sidestep): it could not; now it is the only way over a red wall. In 13,500 simulated races its share of the wins goes from 101 to 105 (100 = fair), the other modifiers stay where they were.

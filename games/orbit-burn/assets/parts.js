@@ -3,7 +3,7 @@ import { mapOf } from "./maps.js";
 export const MODS = {
   "gravity-well": { name: "Gravity Well", text: "Take one space from the leader's move and add it to yours.", when: "pick" },
   "hyper-jump": { name: "Hyper Jump", text: "Jump over one ship in your way; its space counts, and the jump costs one space. Nobody there? You keep the card.", when: "pick" },
-  sidestep: { name: "Sidestep", text: "Slip one lane to the side, then fly one space more than your card.", when: "turn" },
+  sidestep: { name: "Sidestep", text: "Slip one lane to the side, even over a wall, then fly one space more than your card.", when: "turn" },
   "extra-tank": { name: "Extra Tank", text: "You need not refuel. It opens by itself when you pass the station for the last time.", when: "auto" },
   shield: { name: "Deflector Shield", text: "Gravity Well never works on you. Once, when you are blocked, push on by up to two spaces.", when: "turn" },
   slipstream: { name: "Slipstream", text: "Fly two spaces more, if a ship is one or two spaces ahead in your lane when you choose.", when: "pick" },
