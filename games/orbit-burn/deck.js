@@ -4,9 +4,10 @@
 import { esc, playerColor, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
 import { moveByHand } from "/games/orbit-burn/assets/drag.js";
+import { LINKS } from "/games/orbit-burn/assets/tracks/links.js";
 import { SLABS } from "/games/orbit-burn/assets/tracks/slabs.js";
 import { MAP_H, MAP_W, shape, trackImage } from "/games/orbit-burn/assets/maps.js";
-import { backHTML, fuelHTML, modArt, modHTML, MODS, moveHTML } from "/games/orbit-burn/assets/parts.js";
+import { backHTML, fuelHTML, linksSVG, modArt, modHTML, MODS, moveHTML } from "/games/orbit-burn/assets/parts.js";
 import { loadShips, shipImage, SHIPS, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
 
 const KEY = "gametable.orbit-burn.ship"; // the ship this phone flew last
@@ -127,8 +128,8 @@ export function mount(root, ctx) {
     if (!me) return "You are watching";
     if (v.phase === "grid") return "The grid is drawn";
     if (v.phase === "fit") return "Waiting for the others";
-    if (v.phase === "result" || v.phase === "over") return me.place === 1 ? "You win the race!" : me.place > 1 ? `You are number ${me.place}${me.line <= v.laps ? ": only you were left on the track" : ""}` : "You are out of the race";
-    if (me.place > 0) return `You are over the line: number ${me.place}`;
+    if (v.phase === "result" || v.phase === "over") return me.place === 1 ? (v.ships.filter((x) => x.place === 1).length > 1 ? "You share the win!" : "You win the race!") : me.place > 1 ? `You are number ${me.place}${me.line <= v.laps ? ": only you were left on the track" : ""}` : "You are out of the race";
+    if (me.place > 0) return `You are over the line: number ${me.place}${v.phase === "move" ? ", with all who follow this round" : ""}`;
     if (me.place < 0) return "You are out of the race";
     if (v.picking) return swap === "blocked" ? "Which card goes back?" : swap ? "Which card do you throw away?" : v.leaders.includes(v.me) ? `You ${v.leaders.length > 1 ? "co-lead" : "lead"}: choose a card (no 6)` : "Choose a card";
     if (v.going) return (v.turn ?? []).some((c) => c.targets.length) ? "Drag your ship, or tap a space" : "Blocked";
@@ -172,7 +173,8 @@ export function mount(root, ctx) {
   }
   function drawMap() {
     const v = view, me = v.ships[v.me] ?? v.ships[0], s = shape(v.map), here = s.spaces[me.space];
-    if (map !== v.map) { map = v.map; $(".ground").innerHTML = trackImage(ctx.assetUrl(`tracks/${map}.webp`)); }
+    const lines = !!info.prefs?.lines, key = `${v.map}${lines}`;
+    if (map !== key) { map = key; $(".ground").innerHTML = trackImage(ctx.assetUrl(`tracks/${v.map}.webp`)) + (lines ? linksSVG(LINKS[v.map], s.spaces) : ""); }
     $(".turn").setAttribute("transform", `rotate(${-90 - here.angle}) translate(${-here.x} ${-here.y})`);
     $(".ships").innerHTML = v.ships.map((x, i) => (x.place ? "" : `<g data-of="${i}" transform="translate(${s.spaces[x.space].x} ${s.spaces[x.space].y}) rotate(${s.spaces[x.space].angle})">${shipImage(x.design, playerColor(info, x.seat), shipSize(x.design, s.w))}</g>`)).join("");
     // Your card's spaces, and with a dashed edge those that a modifier opens.
@@ -198,15 +200,20 @@ export function mount(root, ctx) {
     const mineIs = v.flies != null && !me.place;
     $(".obd-played").hidden = !mineIs;
     $(".obd-played").style.setProperty("--c", playerColor(info, me.seat));
-    if (mineIs) put($(".obd-played"), `<i>${moveHTML(v.pick.card)}</i><div><b>You fly ${v.flies}</b>${[`Your card: ${v.pick.card || 1}`, v.pick.mod ? `with ${MODS[v.pick.mod].name}` : "", v.pulledBy.length ? `−1: ${esc(v.pulledBy.join(", "))}'s Gravity Well` : ""].filter(Boolean).join(" · ")}</div>`);
+    // Before that, in the first round: the push of the last two on the grid.
+    if (!mineIs && me.push && v.picking) {
+      $(".obd-played").hidden = false;
+      put($(".obd-played"), `<i class="push">+${me.push}</i><div>Start push: you fly ${me.push} further this round</div>`);
+    }
+    if (mineIs) put($(".obd-played"), `<i>${moveHTML(v.pick.card)}</i><div><b>You fly ${v.flies}</b>${[`Your card: ${v.pick.card || 1}`, me.push ? `+${me.push} start push` : "", v.pick.mod ? `with ${MODS[v.pick.mod].name}` : "", v.pulledBy.length ? `−1: ${esc(v.pulledBy.join(", "))}'s Gravity Well` : ""].filter(Boolean).join(" · ")}</div>`);
     $(".obd-blocked").hidden = !v.maySwap;
     $(".obd-blocked button").textContent = swap === "blocked" ? "Cancel" : "Swap";
     const m = v.mod && MODS[v.mod], el = $(".obd-mod:not(.obd-blocked)");
     el.hidden = !m || (v.used && v.maySwap); // the room is for the cards then
     if (m) {
-      el.className = `obd-mod ${v.used ? "used" : ""} ${v.maySwap ? "small" : ""}`;
-      const button = v.used || !v.picking || !v.usable ? "" : m.when === "pick" ? `<button type="button" data-arm class="${arm ? "on" : ""}">${arm ? "In use" : "Use"}</button>` : m.when === "swap" ? `<button type="button" data-swap="reboot" class="${swap === "reboot" ? "on" : ""}">${swap === "reboot" ? "Cancel" : "Swap"}</button>` : "";
-      put(el, `<i>${modArt(v.mod)}</i><div><b>${m.name}</b><br>${v.used ? "Used" : esc(m.text)}</div>${button}`);
+      el.className = `obd-mod ${v.used ? "used" : ""} ${v.maySwap ? "small" : ""} ${arm && v.picking && v.usable ? "armed" : ""}`;
+      const button = v.used || !v.picking || !v.usable ? "" : m.when === "pick" ? `<button type="button" data-arm class="${arm ? "on" : ""}">${arm ? "Don't use" : "Use"}</button>` : m.when === "swap" ? `<button type="button" data-swap="reboot" class="${swap === "reboot" ? "on" : ""}">${swap === "reboot" ? "Cancel" : "Swap"}</button>` : "";
+      put(el, `<i>${modArt(v.mod)}</i><div><b>${m.name}</b><br>${v.used ? "Used" : arm && v.picking && v.usable ? "Goes with your next card." : esc(m.text)}</div>${button}`);
     }
     if (!sling.busy?.()) {
       const chosen = v.pick && !v.picking ? v.hand.indexOf(v.pick.card) : -1;
@@ -216,7 +223,7 @@ export function mount(root, ctx) {
       clearTimeout(settling);
       settling = setTimeout(settle, 60);
     }
-    put($(".obd-act"), v.picking && sel !== null && cardAt(sel) && !swap ? `<button type="button" class="fly" data-fly>Fly ${cardAt(sel)}${arm ? ` with ${m.name}` : ""}</button>` : v.canTakeBack ? `<button type="button" data-back>Take the ${v.pick.card} back</button>` : "");
+    put($(".obd-act"), v.picking && sel !== null && cardAt(sel) && !swap ? `<button type="button" class="fly" data-fly>Fly ${cardAt(sel)}${me.push ? ` + ${me.push}` : ""}${arm ? ` with ${m.name}` : ""}</button>` : v.canTakeBack ? `<button type="button" data-back>Take the ${v.pick.card} back</button>` : "");
   }
   box.addEventListener("click", async (e) => {
     const at = (s) => e.target.closest?.(s), card = at("[data-sling]");

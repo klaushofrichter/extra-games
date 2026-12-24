@@ -3,14 +3,17 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { STYLES } from "../games/orbit-burn/ai/agent.ts";
-import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, power, raceOrder, reachable, reveal, startRace, swapCard, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
+import { cardsFor, choices, deck, endRound, gauge, move, MODS, occupied, options, pointsFor, power, raceOrder, reachable, reveal, startRace, swapCard, useNow, viewOf, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, mapOf, MAPS } from "../games/orbit-burn/engine/track.ts";
+import { countOf } from "../games/orbit-burn/assets/maps.js";
 import { SLABS } from "../games/orbit-burn/assets/tracks/slabs.js";
+import { HELP } from "../scripts/orbit-burn-help.ts";
+import { linksFile, look } from "../scripts/orbit-burn-links.ts";
 import { rulesPicture } from "../scripts/orbit-burn-maps.ts";
 import { trackData } from "../scripts/orbit-burn-track-data.ts";
 import { race, rng } from "../scripts/orbit-burn-sim.ts";
 
-const tracks = MAPS.flatMap((m) => [m, mapOf(`${m.id}-ccw`)]).map(buildTrack);
+const tracks = MAPS.flatMap((m) => [m, mapOf(`${m.id}-ccw`)]).map((m) => buildTrack(m));
 const rules = (laps = 3, more: Partial<Rules> = {}): Rules => ({ laps, cards: 24, thrusters: true, order: "leader", dock: "stop", swap: false, ...more });
 const at = (t: (typeof tracks)[0], section: number, lane: number, j: number) => t.spaces.findIndex((s, i) => s.section === section && s.lane === lane && t.spaces.slice(0, i).filter((x) => x.section === section && x.lane === lane).length === j);
 /** A race with the ships put on given spaces, in lap 1. */
@@ -42,6 +45,8 @@ describe("Orbit Burn's pictures of the tracks", () => {
   it("are drawn from the tracks as they are, and say the right lap (node scripts/orbit-burn-maps.ts)", () => {
     const dir = join(import.meta.dirname, "..", "games", "orbit-burn"), manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
     expect(readFileSync(join(dir, "assets", "rules.svg"), "utf8") === rulesPicture(), "node scripts/orbit-burn-maps.ts").toBe(true);
+    expect(readFileSync(join(dir, "assets", "tracks", "links.js"), "utf8") === linksFile(), "node scripts/orbit-burn-links.ts").toBe(true);
+    for (const [file, svg] of Object.entries(HELP)) expect(readFileSync(join(dir, "assets", file), "utf8") === svg, "node scripts/orbit-burn-help.ts").toBe(true);
     const made = JSON.parse(readFileSync(join(dir, "assets", "tracks", "made.json"), "utf8"));
     expect(made.from, "python3 scripts/orbit-burn-track.py").toBe(createHash("sha256").update(trackData()).digest("hex"));
     for (const t of tracks) expect(SLABS[t.id], t.id).toHaveLength(t.spaces.length);
@@ -146,7 +151,8 @@ describe("Orbit Burn's races", () => {
       const go = () => race(t, rules(laps, { cards: cardsFor(t, laps, 0.05) }), mods.map(() => STYLES.steady), mods, seed);
       const { r } = go();
       expect(r.round).toBeLessThan(120);
-      expect(r.ships.map((s) => s.place).sort((a, b) => a - b)).toEqual(r.ships.map((_, i) => i + 1));
+      // Everybody has a place; ships of the same round share one, and the next comes after all of them.
+      for (const s of r.ships) expect(s.place).toBe(1 + r.ships.filter((x) => x.place < s.place).length);
       if (seed < 3) expect(go().r).toEqual(r);
     }
   });
@@ -156,6 +162,15 @@ describe("Orbit Burn's races", () => {
     expect(table).toEqual([...read("scripts/orbit-burn-sounds.sh").matchAll(/^cue (\w+) [\d.]+ ([\d.]+)/gm)].map((m) => [m[1], Number(m[2])]));
     expect([...new Set([...read("games/orbit-burn/board.js").matchAll(/cue\(info, "(\w+)"/g)].map((m) => m[1]))].sort()).toEqual(table.map(([n]) => n).sort());
     expect(existsSync(join(dir, "games/orbit-burn/assets/sounds.mp3"))).toBe(true);
+  });
+  it("the start push: from four ships on the last two of the grid fly further, in the first round only", () => {
+    for (const n of [2, 3, 4, 5, 8]) {
+      const t = tracks.find((x) => x.ships >= n)!, grid = Array.from({ length: n }, (_, i) => (i * 3 + 1) % n === 0 && n % 3 === 0 ? i : n - 1 - i), r = startRace(t, rules(3, { push: true }), Array(n).fill(null), rng(4), grid);
+      const extra = grid.map((ship) => power(r, ship, { card: 3 }) - 3);
+      expect(extra).toEqual(grid.map((_, i) => (n < 4 ? 0 : i === n - 1 ? 2 : i === n - 2 ? 1 : 0)));
+      r.round = 2;
+      expect(grid.map((ship) => power(r, ship, { card: 3 }))).toEqual(grid.map(() => 3));
+    }
   });
   it("a ship that has refueled may fly into the station again, and through it", () => {
     for (const t of tracks) {
@@ -167,6 +182,39 @@ describe("Orbit Burn's races", () => {
       expect(r.ships[0]).toMatchObject({ place: 0, fueled: true, space: first });
       expect(options(t, r, 0, { card: 5 }).some((x) => !t.spaces[x.to].station)).toBe(true);
     }
+  });
+  it("one step looks like one step: every connection agrees with the painted picture, and lanes side by side match", () => {
+    for (const t of tracks) {
+      const see = look(t.id);
+      t.spaces.forEach((a, i) => {
+        if (a.station) return;
+        for (const j of a.next) {
+          const b = t.spaces[j], v = see(i, j), what = `${t.id} ${i} → ${j}`;
+          if (b.station) continue; // the way in has its own lights
+          expect(v.turn, `${what} goes sideways`).toBeLessThan(48);
+          expect(v.length / see(i, a.ahead).length, `${what} looks like two steps`).toBeLessThan(1.4);
+          expect(v.over, `${what} leads over another slab`).toBeLessThan(32);
+          expect(v.wall, `${what} runs into a wall`).toBeGreaterThan(12);
+        }
+      });
+    }
+    // The same number of spaces in lanes side by side, or a wall between them.
+    for (const m of MAPS) for (const s of m.sections) for (let lane = 1; lane < s.lanes; lane++) if (!(s.walls ?? []).some(([b]) => b === lane)) expect(countOf(s, lane), m.id).toBe(countOf(s, lane - 1));
+  });
+  it("who crosses the line in the same round shares the place, whoever moves first; the next one comes after them", () => {
+    const t = tracks[0], home = t.spaces.flatMap((s, i) => (s.last ? [i] : [])), r = put(t, [home[0], home[1], home[2], at(t, 0, 0, 0)]);
+    r.ships.forEach((s, i) => Object.assign(s, { line: i < 3 ? 3 : 2, fueled: true, hand: [2, 3, 4], draw: [2, 3], pick: { card: 2 } }));
+    const turn = (ships: number[]) => { ships.forEach((i) => (r.ships[i].pick = { card: 2 })); reveal(t, r); while (r.queue.length) { const i = r.queue[0], o = options(t, r, i, r.ships[i].pick!); move(t, r, o.find((x) => x.finish) ?? o[0]); } };
+    r.ships[2].space = at(t, 5, 0, 0); // a round behind the first two
+    turn([0, 1, 2, 3]);
+    expect(r.ships.map((s) => s.place)).toEqual([1, 1, 0, 0]);
+    expect(endRound(t, r, rng(1))).toBe(false);
+    r.ships[2].space = home[2];
+    turn([2, 3]);
+    expect(r.ships.map((s) => s.place)).toEqual([1, 1, 3, 0]);
+    expect(endRound(t, r, rng(1))).toBe(true); // the one left alone
+    expect(r.ships.map((s) => s.place)).toEqual([1, 1, 3, 4]);
+    expect(r.ships.map((s) => pointsFor(s.place, 4))).toEqual([6, 6, 3, 2]);
   });
   it("without the thrusters a ship without cards is out", () => {
     const t = tracks[0], r = put(t, [at(t, 1, 0, 0), at(t, 0, 0, 0), at(t, 0, 1, 0)], { thrusters: false });

@@ -2,7 +2,7 @@
 .obd { position: relative; height: calc(100dvh - 96px); min-height: 440px; user-select: none; -webkit-user-select: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 12px; box-sizing: border-box; overflow: hidden; background: #0a0e11; color: #e2e8ea; font-family: system-ui, sans-serif; }
 .obd-say { font-size: 19px; font-weight: 700; color: #ffd48a; min-height: 25px; }
 .obd-me { display: flex; align-items: center; gap: 7px; font-size: 14px; color: #aeb9bd; } .obd-me b { font-size: 20px; color: var(--c); } .obd-me .ob-fuel i { height: 18px; width: 8px; } .obd-me span { white-space: nowrap; } .obd-me .obd-left { margin-left: auto; white-space: nowrap; }
-.obd-chart { position: relative; flex: 1 1 0; min-height: 120px; }
+.obd-chart { position: relative; flex: 1 1 0; min-height: 100px; }
 .obd .obd-home { position: absolute; right: 8px; bottom: 8px; width: 46px; padding: 0; font-size: 24px; line-height: 1; background: rgba(28, 36, 40, .9); } .obd-home[hidden] { display: none; }
 .obd-map { position: absolute; inset: 0; height: 100%; display: block; border: 2px solid #38434a; border-radius: 10px; background: #06090b; width: 100%; box-sizing: border-box; }
 .obd-map { touch-action: none; }
@@ -33,3 +33,5 @@
 .obd-mod.drop { border-color: #ffc45c; background: #3a2c14; box-shadow: 0 0 16px #ffc45c88; }
 .obd-mod.small i { height: 40px; } .obd-mod.small div { height: 1.35em; overflow: hidden; }
 .obd-played { flex: none; display: flex; align-items: center; gap: 12px; border: 2px solid var(--c, #ffc45c); border-radius: 10px; padding: 4px 10px 4px 5px; background: #10181c; font-size: 14px; line-height: 1.3; color: #c4ccd0; } .obd-played[hidden] { display: none; } .obd-played i { width: 42px; height: 60px; flex: none; } .obd-played i .ob-card { border-width: 1px; } .obd-played b { display: block; font-size: 20px; color: #fff; }
+.obd-played .push { display: grid; place-items: center; width: 34px; height: 26px; font: 900 18px system-ui, sans-serif; color: #ffd48a; background: #2a1f0c; border-radius: 6px; } .obd-played:has(.push) { padding: 3px 8px 3px 4px; gap: 9px; font-size: 14px; line-height: 1.15; white-space: nowrap; } 
+.obd-mod.armed { border-color: #ffc45c; background: #2a1f0c; box-shadow: inset 0 0 0 1px #ffc45c; }

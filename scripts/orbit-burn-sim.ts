@@ -63,13 +63,14 @@ export function dealt(t: Track, rules: Rules, styles: Style[], n: number, back: 
     const has = pile.splice(0, styles.length);
     has.forEach((m, i) => { if (back(m, i)) { has[i] = pile.splice(Math.floor(random() * pile.length), 1)[0]; pile.push(m); } });
     const x = race(t, rules, styles, has, k * 7919 + 1);
-    x.r.ships.forEach((s, i) => { for (const d of [mods[has[i]], grid[x.grid.indexOf(i)], ships[i]]) { d.n++; if (s.place === 1) d.wins++; d.points += pointsFor(s.place, styles.length); if (s.used) d.used++; } });
+    const shared = x.r.ships.filter((s) => s.place === 1).length; // a shared win is a share of one
+    x.r.ships.forEach((s, i) => { for (const d of [mods[has[i]], grid[x.grid.indexOf(i)], ships[i]]) { d.n++; if (s.place === 1) d.wins += 1 / shared; d.points += pointsFor(s.place, styles.length); if (s.used) d.used++; } });
   }
   return { mods, grid, ships };
 }
 if (process.argv[1]?.endsWith("orbit-burn-sim.ts")) {
-  const tracks = MAPS.flatMap((m) => [m, mapOf(`${m.id}-ccw`)]).map(buildTrack).filter((_, i) => !process.argv[4] || i === Number(process.argv[4])), only = process.argv[3] ?? "all";
-  const base = (t: Track, laps = 3, spare = 0.15): Rules => ({ laps, cards: cardsFor(t, laps, spare), thrusters: true, order: "leader", dock: "stop", swap: false });
+  const tracks = MAPS.flatMap((m) => [m, mapOf(`${m.id}-ccw`)]).map((m) => buildTrack(m)).filter((_, i) => !process.argv[4] || i === Number(process.argv[4])), only = process.argv[3] ?? "all";
+  const base = (t: Track, laps = 3, spare = 0.15): Rules => ({ laps, cards: cardsFor(t, laps, spare), thrusters: true, order: "leader", dock: "stop", swap: false, push: true });
   if (only === "all" || only === "maps") {
     console.log("Maps, by laps");
     console.table(tracks.flatMap((t) => [2, 3, 4].map((laps) => ({ map: t.id, lap: t.lap, detour: t.detour, laps, cards: base(t, laps).cards, ...summary(t, base(t, laps), N) }))));

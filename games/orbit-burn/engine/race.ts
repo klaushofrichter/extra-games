@@ -16,6 +16,8 @@ export interface Rules {
   order: "leader" | "last";
   /** Refuelling: only by an exact move, or a ship may stop at the station early (and never flies past its last chance). */
   dock: "exact" | "stop";
+  /** The start push: with four ships or more, the last two of the grid fly further in the first round. */
+  push?: boolean;
   /** House rule: a blocked ship may swap one card, whichever, before it picks again. */
   swap: boolean;
 }
@@ -34,7 +36,7 @@ export interface Ship {
   place: number;
   blocked: number; moves: number; wasted: number;
 }
-export interface Race { round: number; rules: Rules; ships: Ship[]; queue: number[]; dragged: number[]; behind: number[]; finished: number }
+export interface Race { round: number; rules: Rules; ships: Ship[]; queue: number[]; dragged: number[]; behind: number[]; finished: number; /** How many were over the line before this round. */ home?: number; /** Each ship's start push. */ push?: number[] }
 export type Random = () => number;
 /** Where a move can end. */
 export interface Option { to: number; crossed: boolean; finish: boolean; jumped: boolean; side: number }
@@ -59,6 +61,8 @@ export function startRace(t: Track, rules: Rules, mods: (Mod | null)[], random: 
   });
   grid.forEach((ship, i) => (ships[ship].space = t.grid[i]));
   const r: Race = { round: 1, rules, ships, queue: [], dragged: [], behind: [], finished: 0 };
+  // The last on the grid moves last, when the good spaces are taken (E-246).
+  if (rules.push && grid.length >= 4) { r.push = ships.map(() => 0); r.push[grid.at(-1)!] = 2; r.push[grid.at(-2)!] = 1; }
   tidyLeader(t, r, random);
   return r;
 }
@@ -174,9 +178,11 @@ export function occupied(t: Track, r: Race, but = -1): Uint8Array {
   return o;
 }
 /** How far a ship goes with a pick, all told. */
+/** The start push a ship has now: in the first round only. */
+export const pushOf = (r: Race, ship: number) => (r.round === 1 ? (r.push?.[ship] ?? 0) : 0);
 export function power(r: Race, ship: number, p: Pick): number {
   const more = p.mod === "afterburner" ? TUNE.afterburner : p.mod === "slipstream" ? TUNE.slipstream : p.mod === "sidestep" ? TUNE.sidestep : p.mod === "gravity-well" ? TUNE.tow : p.mod === "brake" ? -1 : 0;
-  const n = Math.max(1, p.card) + more;
+  const n = Math.max(1, p.card) + more + pushOf(r, ship);
   return r.dragged.includes(ship) ? Math.max(1, n - TUNE.pull) : n;
 }
 export function options(t: Track, r: Race, ship: number, p: Pick): Option[] {
@@ -211,6 +217,7 @@ export function reveal(t: Track, r: Race): void {
     r.ships[i].used = true;
     if (s.mod !== "shield" && !r.dragged.includes(target)) r.dragged.push(target); // the shield holds all race
   }
+  r.home = r.finished;
   r.queue = r.rules.order === "leader" ? o : [...o].reverse();
 }
 /** The next ship moves to `option`, or stays put when null (blocked: the card goes back into the hand). */
@@ -226,7 +233,8 @@ export function move(t: Track, r: Race, option: Option | null): void {
     while (s.draw.length && s.hand.length < 3) s.hand.push(s.draw.pop()!);
   }
   s.moves++;
-  if (option.finish) { s.place = ++r.finished; s.line++; return; }
+  // Everybody who crosses the line in the same round shares the place (E-249).
+  if (option.finish) { r.finished++; s.place = (r.home ?? 0) + 1; s.line++; return; }
   s.space = option.to;
   if (option.crossed) s.line++;
   s.wasted += Math.max(0, power(r, ship, p) - (s.line * t.lap - t.spaces[s.space].toLine - before));

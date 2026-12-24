@@ -1,6 +1,6 @@
 # Orbit Burn
 
-Be the first ship over the finish line. Every move is a card, every space holds one ship, and everybody has to refuel once.
+Be over the finish line in an earlier round than the others. Every move is a card, every space holds one ship, and everybody has to refuel once.
 
 ## In short
 
@@ -25,12 +25,15 @@ Everybody starts with another ship. Tap your ship on the phone to choose one of 
 
 **The leader may not fly a 6**, also when several ships share the lead.
 
+**Start push**: with four ships or more, the last two of the grid fly further in the first round, whatever their card: the last ship two spaces, the last but one a single space. They move when the good spaces are taken.
+
 ## Flying
 
 - Go straight on, or change by one lane diagonally ahead.
 - Red walls between lanes cannot be crossed.
 - In the narrows there is one lane only: a good place to be in the way.
-- Outside lanes are longer than inside lanes.
+- Lanes side by side have the same number of spaces. Only where a red wall parts them is the outside one space longer: choose your side before the wall begins.
+- A change of lane is one space, like a move straight on.
 
 ## Refueling
 
@@ -53,21 +56,39 @@ With **Out of cards? Fly on, 1 space a round** on, a ship without cards is not l
 - *Dealt by chance*: everybody gets another one. If you do not like yours, you may give it back once, before the race, and get another.
 - *Everybody picks one* of the nine. Two players may pick the same.
 
-Only you know yours until you use it.
+Only you know yours until you use it. Then the board shows it to everybody. If your ship is blocked, or the modifier finds nothing to work on, you keep it for later; only a Gravity Well is spent as soon as the cards are shown.
 
-| Modifier | What it does |
-| --- | --- |
-| Afterburner | One space more than your card. |
-| Gravity Well | One space from the leader's move is added to yours. |
-| Hyper Jump | Jump over one ship. Its space counts. |
-| Sidestep | One lane to the side, then your card and one space more. On your turn. |
-| Slipstream | Two spaces more, if a ship is one or two spaces ahead in your lane when you choose. |
-| Emergency Brake | One space less than your card. On your turn. |
-| Deflector Shield | Gravity Well never works on you. Once, when you are blocked, push on as far as you can. |
-| Extra Tank | You need not refuel. It works by itself. |
-| System Reboot | Throw a card away and draw a new one, before you choose. |
+### With your movement card
 
-## Points
+Tap *Use* before you fly your card; *Don't use* takes it back.
+
+![Afterburner: card 3, the ship flies 4. Slipstream: card 2 and a ship two spaces ahead, the ship flies 4. Gravity Well: card 3, the ship flies 4 and the leader one space less. Hyper Jump: card 4, over a ship two spaces ahead.](assets/help-card.svg)
+
+- **Afterburner**: one space more than your card.
+- **Slipstream**: two spaces more. There must be a ship one or two spaces ahead in your lane when you choose your card; it may be gone when you fly.
+- **Gravity Well**: the leader flies one space less, you fly one more. Not for the leader. A Deflector Shield protects the leader, you still get your space.
+- **Hyper Jump**: jump over one ship in your way. The space it stands on counts, and the space behind it must be free. Often the ships ahead have flown on when it is your turn: with nobody to jump over you fly as usual and **keep the card**.
+
+### On your turn
+
+You decide when you see where the others have gone. The spaces it opens have a dashed edge on your phone.
+
+![Sidestep: to the lane beside, then 4 spaces with card 3. Emergency Brake: the fourth space is taken, the ship flies 3 with card 4. Deflector Shield: blocked with a 5, the ship flies 3.](assets/help-turn.svg)
+
+- **Sidestep**: slip to the lane beside you, if the space there is free, then fly one space more than your card.
+- **Emergency Brake**: one space less than your card.
+- **Deflector Shield**: once, when you are blocked, fly as far as there is room. And Gravity Well never works on you, the whole race.
+
+### By itself, or before you choose
+
+![Extra Tank: the ship flies past the station.](assets/help-tank.svg)
+
+- **Extra Tank**: you need not refuel. It opens when you pass the station for the last time.
+- **System Reboot**: throw one card away and draw a new one, before you choose. The card is gone for good.
+
+## Winning and points
+
+The round is always played to its end. **Everybody who crosses the line in the same round shares the place**, and each of them gets its full points; the next ones take the places after them. So a race can have several winners.
 
 | Players | Points from first to last |
 | --- | --- |
@@ -89,6 +110,10 @@ The race ends when only one ship is left on the track; it takes the last place. 
 
 You were the only one left. Everybody else had finished or was out, so the last place was yours and there was nothing left to race for. The board and your phone say so.
 
+### Two of us crossed the line in the same round. Who won?
+
+Both. It does not matter who moved first in that round: you share the place, and each gets its full points. Over several races the points add up.
+
 ### Does a second visit to the station cost me the race?
 
 No. Once you have refueled, the station is a lane like any other: fly into it or through it, as often as you like. It is one space longer than the inside lane.
@@ -96,6 +121,10 @@ No. Once you have refueled, the station is a lane like any other: fly into it or
 ### Who moves first when two ships are side by side?
 
 Whoever is ahead, even by half a space, whichever the lane. Only when both are exactly level does the inside lane go first. The number in your box is your turn in the round.
+
+### Why does my ship fly further than my card in the first round?
+
+You are one of the last two on the grid and get the *start push*: two spaces for the last ship, one for the last but one. There is none with two or three ships, where the start is fair without it.
 
 ### The space was free when I chose my card. Why was I blocked?
 
@@ -108,6 +137,10 @@ You stay where you are and keep the card. With *Blocked? Swap a card* you may al
 ### Why may I not fly a 6?
 
 You lead, alone or together with others. At the start everybody in the front row leads.
+
+### I played Hyper Jump and there was no ship to jump over. Is it gone?
+
+No. You fly as usual and keep the card.
 
 ### Whom does Gravity Well work on?
 

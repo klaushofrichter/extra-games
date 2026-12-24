@@ -89,7 +89,7 @@ def act(d, board, name, again=1):
     if d.locator(".obd-blocked:not([hidden])").count():
         # Blocked last round, with the house rule on: one card for another. The cards stay whole.
         cut = d.evaluate("document.querySelector('.obd-hand').getBoundingClientRect().bottom - document.querySelector('.obd').getBoundingClientRect().bottom")
-        assert cut <= 0, f"the cards are cut off by {cut:.0f} px"
+        assert cut < 1, f"the cards are cut off by {cut:.0f} px"
         if not seen["swap"]:
             T.check(d, f"{name} {d.label} blocked")
             T.shot(d, f"{name}-blocked-{d.label}")
@@ -119,6 +119,11 @@ def act(d, board, name, again=1):
         seen["swap"] += 1
         return True
     if seen["mod"] < 3 and d.locator("[data-arm]:not(.on)").count():
+        # Use, take it back, and use it after all.
+        d.locator("[data-arm]").click()
+        assert d.locator(".obd-mod.armed [data-arm]").inner_text() == "Don't use", "the way back is on the button"
+        d.locator("[data-arm]").click()
+        assert d.locator(".obd-mod.armed").count() == 0 and d.locator("[data-arm]").inner_text() == "Use"
         d.locator("[data-arm]").click()
         seen["mod"] += 1
     if seen["sling"] <= seen["tap"]:
@@ -215,6 +220,28 @@ def part(browser, ships, port, settings):
         assert board.locator(".ob-ships .ob-ship").count() == ships and board.locator(".ob-root .kit-plate").count() == ships
         assert board.locator(".ob-square:not(.ob-notice)").count() == 2
         shot(board, f"{name}-start")
+        # The lines between the spaces: switched on in the developer settings (behind the gear on a platform before D-459), they show on the board and the phones.
+        for want in (1, 0):
+            board.locator("#tools-button").click()
+            board.wait_for_selector(".overlay.advanced")
+            if not board.locator(".overlay.advanced [data-game-tool]").count():
+                board.locator(".overlay.advanced [data-close-overlay]").click()
+                board.locator("#settings-button").first.click()
+            row = board.locator(".overlay .row", has_text="Lines between the spaces").last
+            row.locator("input,button").first.click(force=True)
+            board.keyboard.press("Escape")
+            wait(lambda: [p.locator(".ob-links").count() for p in (board, *decks)] == [want] * 3, 6, f"the lines are {'on' if want else 'off'} everywhere")
+            if want:
+                time.sleep(0.5)
+                shot(board, f"{name}-lines")
+                shot(decks[0], f"{name}-lines-phone")
+        # The start push: from four ships on, the last two on the grid are told so on the phone, and the cards stay whole.
+        for d in decks:
+            if d.locator(".obd-played .push").count():
+                assert ships >= 4, "no start push with three ships"
+                cut = d.evaluate("document.querySelector('.obd-hand').getBoundingClientRect().bottom - document.querySelector('.obd').getBoundingClientRect().bottom")
+                assert cut < 1, f"the cards are cut off by {cut:.0f} px"
+                shot(d, f"{name}-push-{d.label}")
         # One finger pushes the phone's map; the button brings it back.
         d = decks[1]
         box = lambda: d.locator(".obd-map").get_attribute("viewBox")

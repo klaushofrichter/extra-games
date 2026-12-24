@@ -5,12 +5,12 @@ import { count, defineGame, leastAward, list, mostAward, type GameAward, type St
 import { choosePick, chooseTurn, STYLES, swapFirst, useFirst } from "./ai/agent.ts";
 import { MODS as MOD_INFO } from "./assets/parts.js";
 import { SHIPS } from "./assets/ships.js";
-import { cardsFor, choices, endRound, gauge, leaders, mayUse, MODS, move, occupied, options, pathOf, pointsFor, power, raceOrder, reveal, shuffle, startRace, swapCard, turnPicks, useNow, viewOf, type Mod, type Option, type Pick, type Race, type Random } from "./engine/race.ts";
+import { cardsFor, choices, endRound, gauge, leaders, mayUse, MODS, move, occupied, options, pathOf, pointsFor, power, pushOf, raceOrder, reveal, shuffle, startRace, swapCard, turnPicks, useNow, viewOf, type Mod, type Option, type Pick, type Race, type Random } from "./engine/race.ts";
 import { MAPS, trackOf } from "./engine/track.ts";
 
 interface Stats { blocked: number; wasted: number; high: number; low: number; led: number; passed: number; gained: number; stop: number; left: number; wins: number; moves: number; mods: number; station: number }
 interface Pilot { seat: number; name: string; /** The ship's design. */ design: number; points: number; stats: Stats }
-interface Past { round: number; ship: number; card: number; mod?: Mod; /** The ship a modifier works on, if another one, and whether its shield holds. */ on?: number; held?: boolean; note: "" | "blocked" | "refueled" | "finished" | "out" | "swapped" }
+interface Past { round: number; ship: number; card: number; mod?: Mod; /** The ship a modifier works on, if another one, and whether its shield holds. */ on?: number; held?: boolean; /** The start push, when it had one. */ push?: number; note: "" | "blocked" | "refueled" | "finished" | "out" | "swapped" }
 export interface State {
   phase: "grid" | "fit" | "pick" | "move" | "result" | "over";
   /** The ship's index in the race is the pilot's here. */
@@ -40,7 +40,7 @@ function newRace(s: State, ctx: Ctx, events: Ev[]): void {
   const mods = s.settings.mods === "dealt" ? shuffle([...MODS], ctx.random).slice(0, n) : s.pilots.map(() => null);
   s.fit = s.pilots.map(() => s.settings.mods === "off");
   s.grid = shuffle(s.pilots.map((_, i) => i), ctx.random);
-  s.race = startRace(t, { laps: s.settings.laps, cards: cardsFor(t, s.settings.laps), thrusters: s.settings.thrusters, order: "leader", dock: "stop", swap: s.settings.swap }, mods, ctx.random, s.grid);
+  s.race = startRace(t, { laps: s.settings.laps, cards: cardsFor(t, s.settings.laps), thrusters: s.settings.thrusters, order: "leader", dock: "stop", swap: s.settings.swap, push: true }, mods, ctx.random, s.grid);
   s.phase = "grid"; s.past = []; s.won = [];
   events.push({ name: "grid", data: { race: s.raceNo } });
   ctx.setTimer("go", GRID_MS * n + 2500);
@@ -74,7 +74,7 @@ function fly(s: State, pick: Pick, o: Option | null, events: Ev[]): void {
   const note: Past["note"] = !o ? "blocked" : x.place > 0 ? "finished" : x.place < 0 ? "out" : !was && x.fueled && t.spaces[x.space].station ? "refueled" : "";
   // The spare tank is never picked: it opens by itself.
   const mod = pick.mod && (x.used || pick.mod === "gravity-well") ? pick.mod : x.used && !used && x.mod === "extra-tank" ? x.mod : undefined;
-  const well = mod === "gravity-well" ? s.wells?.find((w) => w.ship === ship) : undefined, at = well ? { on: well.target, held: well.held } : {};
+  const well = mod === "gravity-well" ? s.wells?.find((w) => w.ship === ship) : undefined, push = o ? pushOf(r, ship) : 0, at = { ...(well ? { on: well.target, held: well.held } : {}), ...(push ? { push } : {}) };
   s.past.push({ round: r.round, ship, card: pick.card, ...(mod ? { mod } : {}), ...at, note });
   s.past = s.past.slice(-160); // twenty rounds with eight ships
   if (!o) st.blocked++;
@@ -141,7 +141,7 @@ function publicView(s: State, me = -1) {
       const x = s.race.ships[i];
       return {
         seat: p.seat, name: p.name, design: p.design, points: p.points, space: x.space, line: x.line, place: x.place, position: x.place > 0 ? x.place : order.indexOf(i) + 1 ? s.race.finished + order.indexOf(i) + 1 : 0, fueled: x.fueled, gauge: gauge(t, s.race, x),
-        cards: x.hand.length + x.draw.length, picked: !!x.pick, card: s.phase === "move" && x.pick ? x.pick.card : null, mods: s.settings.mods !== "off" && !!x.mod, ready: s.fit[i], mod: x.used ? x.mod : null,
+        cards: x.hand.length + x.draw.length, picked: !!x.pick, card: s.phase === "move" && x.pick ? x.pick.card : null, mods: s.settings.mods !== "off" && !!x.mod, ready: s.fit[i], mod: x.used ? x.mod : null, push: pushOf(s.race, i),
       };
     }),
     leaders: s.phase === "pick" ? leaders(t, r) : [],

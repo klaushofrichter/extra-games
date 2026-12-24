@@ -4,20 +4,23 @@
 export const MAP_W = 1720, MAP_H = 848;
 export const MAPS = [
   { id: "broken-moon", name: "Broken Moon", ships: 4, w: 56, line: [[560, 712], [250, 660], [135, 430], [260, 185], [600, 118], [900, 146], [1200, 112], [1490, 210], [1585, 440], [1460, 670], [960, 715]], sections: [
-    { len: 3.2, lanes: 2, n: 3, outer: 1 }, { len: 4, lanes: 2, n: 4, outer: 2, back: { from: 0, to: 3, spaces: 3 } }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
-    { len: 3.6, lanes: 3, n: 4, outer: 1, walls: [[1, 0.3, 0.8]] }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
-    { len: 5.4, lanes: 2, n: 5, outer: 2, station: { from: 1, to: 4, spaces: 3 } }, { len: 3.2, lanes: 4, n: 3, kind: "start" }] },
+    { len: 3.2, lanes: 2, n: 3 }, { len: 4, lanes: 2, n: 4, back: { from: 0, to: 3, spaces: 3 } }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
+    { len: 3.6, lanes: 3, n: 4, outer: 1, walls: [[1, 0.09, 0.91]] }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
+    { len: 5.4, lanes: 2, n: 5, station: { from: 1, to: 4, spaces: 3 } }, { len: 3.2, lanes: 4, n: 3, kind: "start" }] },
   { id: "iron-ring", name: "Iron Ring", ships: 6, w: 50, line: [[470, 733], [190, 650], [120, 420], [225, 200], [480, 125], [760, 157], [1040, 116], [1360, 130], [1580, 270], [1595, 520], [1430, 700], [960, 730]], sections: [
-    { len: 4, lanes: 2, n: 4, outer: 1, back: { from: 0, to: 3, spaces: 3 } }, { len: 4, lanes: 3, n: 4, outer: 2, walls: [[2, 0.2, 0.75]] }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
-    { len: 4, lanes: 3, n: 4, outer: 1 }, { len: 2, lanes: 1, n: 2, kind: "narrow" }, { len: 3, lanes: 2, n: 3, outer: 1 },
-    { len: 6, lanes: 3, n: 6, outer: 3, station: { from: 2, to: 5, spaces: 3 } }, { len: 3.4, lanes: 4, n: 3, kind: "start" }] },
+    { len: 4, lanes: 4, n: 4, back: { from: 0, to: 3, spaces: 3 } }, { len: 4, lanes: 3, n: 4, outer: 1, walls: [[2, 0.09, 0.91]] }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
+    { len: 4, lanes: 3, n: 4 }, { len: 2, lanes: 1, n: 2, kind: "narrow" }, { len: 3, lanes: 2, n: 3 },
+    { len: 6, lanes: 3, n: 6, station: { from: 2, to: 5, spaces: 3 } }, { len: 3.4, lanes: 4, n: 3, kind: "start" }] },
   { id: "grave-of-titans", name: "Grave of Titans", ships: 8, w: 44, line: [[480, 742], [205, 675], [112, 480], [180, 280], [340, 165], [560, 135], [800, 165], [1040, 112], [1330, 118], [1550, 240], [1600, 440], [1545, 645], [1330, 742], [900, 740]], sections: [
-    { len: 4, lanes: 4, n: 4, outer: 1, back: { from: 0, to: 3, spaces: 3 } }, { len: 4, lanes: 3, n: 4, outer: 1 }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
-    { len: 5, lanes: 3, n: 5, outer: 2, walls: [[1, 0.25, 0.7]] }, { len: 4, lanes: 4, n: 4, outer: 1 }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
-    { len: 5, lanes: 3, n: 5, outer: 2 }, { len: 5, lanes: 3, n: 5, outer: 2, station: { from: 0, to: 4, spaces: 4 } }, { len: 3.6, lanes: 4, n: 3, kind: "start" }] },
+    { len: 4, lanes: 4, n: 4, back: { from: 0, to: 3, spaces: 3 } }, { len: 4, lanes: 3, n: 4 }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
+    { len: 5, lanes: 3, n: 5, outer: 1, walls: [[1, 0.09, 0.91]] }, { len: 4, lanes: 4, n: 4 }, { len: 2, lanes: 1, n: 2, kind: "narrow" },
+    { len: 5, lanes: 3, n: 5 }, { len: 5, lanes: 3, n: 5, station: { from: 0, to: 4, spaces: 4 } }, { len: 3.6, lanes: 4, n: 3, kind: "start" }] },
 ];
-/** Spaces of a lane: the outside lanes of a bend have more. */
-export const countOf = (s, lane) => s.n + Math.floor(((s.outer ?? 0) * lane) / Math.max(1, s.lanes - 1));
+/**
+ * Spaces of a lane. Lanes side by side have the same number, so that a change of lane is always one clear step to the slab
+ * diagonally ahead; only where a wall parts two lanes have the outside ones more, `outer` for each wall (Klaus, E-248).
+ */
+export const countOf = (s, lane) => s.n + (s.outer ?? 0) * (s.walls ?? []).filter(([b]) => lane >= b).length;
 
 /**
  * A map by its id. "<id>-ccw" is the same track the other way round: the sections come in the opposite order, the grid

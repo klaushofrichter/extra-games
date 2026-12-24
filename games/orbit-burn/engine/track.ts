@@ -81,8 +81,9 @@ export function buildTrack(map: TrackMap): Track {
           sp.next.push(row[j + 1]);
           for (const other of [lane - 1, lane + 1]) {
             if (other < 0 || other >= s.lanes) continue;
-            const end = (j + 1) / c, to = ids[si][other][Math.round(end * ids[si][other].length)];
-            if (to !== undefined && !walled(s, lane, other, end)) sp.next.push(to);
+            // The space diagonally ahead. Lanes side by side have the same number; where they don't, a wall parts them (E-248).
+            const o = ids[si][other];
+            if (o.length === c && !walled(s, lane, other, (j + 1) / c)) sp.next.push(o[j + 1]);
           }
         } else {
           // The next section: the lanes that lie in front, or the nearest one.
