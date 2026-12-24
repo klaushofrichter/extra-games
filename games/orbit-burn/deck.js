@@ -29,9 +29,12 @@ export function mount(root, ctx) {
     const card = cardAt(id);
     if (!card || busy) return false;
     busy = true;
+    const was = sel;
+    sel = null; // now, not with the answer: the next card may be chosen before that comes
     const r = await ctx.send("pick", { card, ...(arm && view.usable && MODS[view.mod].when === "pick" ? { mod: view.mod } : {}) });
     busy = false;
-    if (r?.ok) { arm = false; sel = null; }
+    if (r?.ok) arm = false;
+    else sel ??= was;
     return !!r?.ok;
   }
   /** A pushed card is hidden by the sling: once it is out, the hand is drawn anew even if it reads the same. */

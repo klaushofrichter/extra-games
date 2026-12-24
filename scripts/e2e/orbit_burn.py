@@ -101,9 +101,12 @@ def act(d, board, name, again=1):
     if seen["early"] < 3 and d.label not in early and re.search(r"decides$|^The ships move", d.locator(".obd-say").inner_text(timeout=2000)) and cards.count():
         # The others move: a tap chooses the card for the next round, without a word and without a button to fly it.
         cards.last.click()
-        time.sleep(0.35)
-        if d.locator(".obd-card.sel").count():
-            early[d.label] = d.locator(".obd-card.sel .move b").inner_text()
+        early[d.label] = ""  # one tap only: a second one lets the card go
+        try:
+            early[d.label] = d.locator(".obd-card.sel .move b").inner_text(timeout=2500)
+        except Exception:
+            pass  # the last ship finished meanwhile, or the round began
+        else:
             if "Wait" in d.locator(".deck-toast").inner_text():
                 T.problems.append("a card chosen early is told to wait")
         return False
