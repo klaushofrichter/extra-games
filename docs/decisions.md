@@ -5103,3 +5103,4 @@ Records are history: an older record is not edited when a newer one changes it. 
 - **E-263 · 2026-12-24 · Klaus** — **Orbit Burn: the next card is chosen by a push as well.** Klaus: "When pre-selecting the move card on the phone, I also want to use drag and drop, not only tap". While the ships move, a card pushed up slides back and stays chosen; *Fly* appears when the round begins. The result on the board
   ("… Only Ida was left on the track") is no longer cut off after three lines.
   "On the icon itself only, I want to tap it and then a window comes up and explains what it actually does": a tap on the modifier's picture, in the strip or before the race, opens a window with a longer text, when it is used, and its drawing from the rules alone (`assets/about/`, made by `scripts/orbit-burn-help.ts`).
+  Sidestep is also offered with a 1 (it was held back like the Emergency Brake, by mistake).
