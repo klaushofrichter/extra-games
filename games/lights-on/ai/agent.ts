@@ -3,7 +3,7 @@
 // lights nearest and remembers who made things worse; stargazers do the most harm they can, from the first move: playing it
 // safe loses (E-215). `easy` sees less: it slips now and then, suspects nobody, and its stargazers are bold only towards dawn.
 // `hard` (E-229) also counts dead lines that one new line would wake, plans for the cheapest set of places that is enough, and
-// watches who blows and mends whose fuse. Its stargazers cut where the gap is hardest to mend and only once a place goes dark, blow
+// watches who blows and mends whose fuse, and builds a way round when no line brings a light nearer (E-268). Its stargazers cut where the gap is hardest to mend and only once a place goes dark, blow
 // the fuse of whoever helps the city most, and where there are three of them they begin in disguise.
 import { CELLS, CORNERS, DISTRICTS, district, isLine, maskOf, misfit, NEXT, power, sides, turnsOf, type Line } from "../assets/grid.js";
 import type { SeatView } from "../engine/game.ts";
@@ -22,6 +22,9 @@ const CARRIERS = ["straight", "corner", "tee", "cross"] as const;
  * when a stargazer cuts even if no place goes dark. The others are values of a move or shares of suspicion.
  */
 const HARD = { disguise: 0.08, lateCut: 0.8, far: 0.7, goal: 3, goalFar: 0.88, look: 0.7, mendOther: 0.9, trusted: 0.1, blow: 0.12 };
+
+/** A way round (E-268): what a line costs whose kind this player does not hold, while there are cards to draw and after; one held costs 1. */
+const SCARCE = 2, GONE = 4;
 
 /** Empty squares each unlit district still needs, from the live lines' open ends. */
 function distances(mask: number[], live: Uint8Array): Record<number, number> {
@@ -64,6 +67,47 @@ function cheapest(lights: number, live: Uint8Array, need: Record<number, number>
   let ways = [{ lights: 0, lines: 0 }];
   for (const d of DISTRICTS) if (d.cell !== faulty) ways = ways.flatMap((w) => [w, { lights: w.lights + d.lights, lines: w.lines + (live[d.cell] ? 0 : need[d.cell]) }]);
   return Math.min(99, ...ways.filter((w) => w.lights >= lights).map((w) => w.lines));
+}
+
+/** The ways a carrying line can lie: its sides and its kind. */
+const LAID = CARRIERS.flatMap((kind) => turnsOf(kind).map((rot) => ({ kind, m: sides(kind, rot) })));
+/**
+ * What each unlit district still needs, bends and all: along the way every square takes a line that turns or goes straight on
+ * there and matches the lines beside it. `price` says how dear a kind is, so a way of corners counts for who holds corners (E-268).
+ */
+function ways(mask: number[], live: Uint8Array, price: Record<(typeof CARRIERS)[number], number>): Record<number, number> {
+  // A state is an empty square and the side by which the power comes in.
+  const best = new Float64Array(CELLS * 16).fill(99), need: Record<number, number> = {}, open: [cost: number, cell: number, side: number][] = [];
+  for (const d of DISTRICTS) if (!live[d.cell]) need[d.cell] = 99;
+  const passed = new Float64Array(CELLS).fill(99);
+  /** The power leaves a square towards a neighbour: into a district, on through a line that lies there, or to an empty square. */
+  const on = (cost: number, j: number, its: number) => {
+    if (district(j)) return void (j in need && cost < need[j] && (need[j] = cost));
+    if (mask[j]) {
+      if (!(mask[j] & its) || cost >= passed[j]) return;
+      passed[j] = cost;
+      for (const [k, mine, theirs] of NEXT[j]) if (mask[j] & mine) on(cost, k, theirs);
+    } else if (cost < best[j * 16 + its]) (best[j * 16 + its] = cost), open.push([cost, j, its]);
+  };
+  for (let c = 0; c < CELLS; c++) if (live[c] && mask[c]) for (const [j, mine, its] of NEXT[c]) if (mask[c] & mine && !live[j]) on(0, j, its);
+  while (open.length) {
+    let at = 0;
+    for (let i = 1; i < open.length; i++) if (open[i][0] < open[at][0]) at = i;
+    const [cost, c, side] = open[at];
+    open[at] = open[open.length - 1];
+    open.pop();
+    if (cost > best[c * 16 + side]) continue;
+    let must = side, never = 0;
+    for (const [j, mine, its] of NEXT[c]) if (mask[j]) mask[j] & its ? (must |= mine) : (never |= mine);
+    if (never & must) continue;
+    for (const [j, mine, its] of NEXT[c]) {
+      if (mine === side || never & mine) continue;
+      let dear = 99;
+      for (const l of LAID) if ((l.m & (must | mine)) === (must | mine) && !(l.m & never)) dear = Math.min(dear, price[l.kind]);
+      if (dear < 99) on(cost + dear, j, its);
+    }
+  }
+  return need;
 }
 
 /** The faulty district as far as this player can tell, or -1. */
@@ -148,6 +192,26 @@ export function decide(v: SeatView, random: () => number, options: AiOptions = {
     }
   }
 
+  /** Nothing brings a light nearer by the shortest way: a line that starts or goes on with a way round, for the kinds in this hand. */
+  function detour(instead: Intent | null): Intent | null {
+    const price = Object.fromEntries(CARRIERS.map((k) => [k, v.hand.some((c) => c.kind === k) ? 1 : v.hand.length < RULES.hand ? GONE : SCARCE])) as Record<(typeof CARRIERS)[number], number>;
+    const plan = () => { const { live } = power(mask); return cheapest(v.need, live, ways(mask, live, price), faulty); };
+    const shorter = (kind: Line["kind"], cell: number, rot: number) => { mask[cell] = sides(kind, rot); const p = plan(); mask[cell] = 0; return p; };
+    let least = plan() - 0.01, way: Intent | null = null;
+    if (instead) {
+      const { card, cell, rot } = instead.payload as { card: number; cell: number; rot: number };
+      if (shorter(v.hand.find((c) => c.id === card)!.kind as Line["kind"], cell, rot) < least) return null; // it does
+    }
+    for (const kind of CARRIERS) {
+      const c = v.hand.find((x) => x.kind === kind);
+      if (c?.fits) for (const rot of turnsOf(kind)) for (const cell of c.fits[rot]) {
+        const p = shorter(kind, cell, rot);
+        if (p < least) (least = p), (way = { name: "lay", payload: { card: c.id, cell, rot } });
+      }
+    }
+    return way;
+  }
+
   let best: Intent | null = null;
   if (star) {
     const bold = easy ? 0.1 + dawn * 1.4 : Infinity;
@@ -157,6 +221,8 @@ export function decide(v: SeatView, random: () => number, options: AiOptions = {
   } else {
     const top = moves.sort((a, b) => b.value - a.value)[0];
     if (top && top.value >= 0.02) best = top.intent;
+    // Without new cards the hands decide: then a line that shortens a way round is better than one that shortens none.
+    if (hard && !v.blown && (!best || (best.name === "lay" && v.hand.length < RULES.hand))) best = detour(best) ?? best;
   }
   return best ?? toss(v, star);
 }

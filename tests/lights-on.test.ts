@@ -13,6 +13,8 @@ import { onAim, onBack, onFling, onLay, onPlay, onSeat, onToss, publicView, seat
 import { playGame } from "../scripts/lights-on-game-sim.ts";
 import { GAMES_DIR, loadGame, playOut, replaysExactly, start as table } from "./harness.ts";
 import { begun as start } from "./lights-on-kit.ts";
+import * as way from "../games/lights-on/assets/grid.js";
+import { decide as wayDecide } from "../games/lights-on/ai/agent.ts";
 
 const game = await loadGame("lights-on");
 const clock = { now: () => 0, setTimer() {}, clearTimer() {} };
@@ -663,3 +665,39 @@ describe("the game's files", () => {
     for (const text of [rules, design]) for (const f of [(t: any) => t.crew, (t: any) => t.stars, (t: any) => t.lights, (t: any) => t.cards]) expect(text).toContain(`| ${row(f)} |`);
   });
 });
+
+describe("Lights On's AI players find a way round (E-268)", () => {
+  // Klaus's game of 24 Dec 2026: 7 of 8 lights, three straight lines short of the Theatre, and the crew held six corners, just enough
+  // for a zigzag to the Station. They threw them all away.
+  const rows: Record<string, string> = { "1,0": "UD", "2,0": "UR", "2,1": "LR", "2,2": "LD", "3,1": "LR", "3,2": "URDL", "3,3": "URDL", "3,4": "URDL", "3,6": "LRD", "4,1": "RD", "4,2": "URDL", "4,5": "UR", "5,1": "UD", "5,2": "URD", "6,1": "UL", "6,2": "UD" };
+  const city = () => {
+    const grid: ({ kind: string; rot: number } | null)[] = Array(77).fill(null);
+    for (const [at, open] of Object.entries(rows)) {
+      const m = [...open].reduce((a, d) => a | { U: 1, R: 2, D: 4, L: 8 }[d]!, 0), [y, x] = at.split(",").map(Number);
+      grid[y * 11 + x] = ["straight", "corner", "tee", "cross"].flatMap((kind) => [0, 1, 2, 3].map((rot) => ({ kind, rot }))).find((l) => way.sides(l.kind as never, l.rot) === m)!;
+    }
+    return grid;
+  };
+  const ask = (grid: ReturnType<typeof city>, kinds: string[], level: string, more = {}) => {
+    const mask = way.maskOf(grid as never), live = way.power(mask).live;
+    const hand = kinds.map((kind, id) => ({ id, kind, fits: way.isLine(kind) ? way.fits(mask, live, kind as never) : null, cells: [], seats: [] }));
+    return wayDecide({ me: 0, myTurn: true, role: "crew", faulty: null, known: {}, proven: [0, 66], fav: 33, grid, hand, blown: false, order: [0, 1, 2, 3, 4, 5], past: [], left: 21, total: 57, need: 8, roles: { stars: 2 }, ...more } as never, () => 0.5, { level })!;
+  };
+  for (const level of ["hard"])
+    it(`${level}: six corners in the crew's hands reach the Station`, () => {
+      const grid = city();
+      for (let k = 0; k < 6; k++) {
+        const m = ask(grid, ["corner", "dead"], level) as { name: string; payload: { cell: number; rot: number } };
+        expect(m.name, `corner ${k + 1}`).toBe("lay");
+        grid[m.payload.cell] = { kind: "corner", rot: m.payload.rot };
+      }
+      const { live } = way.power(way.maskOf(grid as never));
+      expect(way.DISTRICTS.filter((d) => live[d.cell]).reduce((a, d) => a + d.lights, 0)).toBeGreaterThanOrEqual(8);
+    });
+  it("the straight way comes first for who holds a straight line, and a dead end is still thrown away", () => {
+    expect(ask(city(), ["corner", "straight"], "hard")).toMatchObject({ name: "lay", payload: { card: 1, cell: 3 * 11 + 7 } });
+    expect(ask(city(), ["dead"], "hard").name).toBe("toss");
+    expect(ask(city(), ["corner"], "hard", { blown: true }).name).toBe("toss");
+  });
+});
+

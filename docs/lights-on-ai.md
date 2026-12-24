@@ -48,7 +48,7 @@ All read only their seat's view (`games/lights-on/ai/agent.ts`).
 - **Easy** slips now and then, suspects nobody, and as a stargazer is bold only towards dawn.
 - **Normal** lays what brings the lights nearest, remembers who made things worse, and as a stargazer does the most harm it can from the first move.
 - **Hard**, as crew, also counts the dead lines that one new line would wake, plans for the cheapest set of places that gives enough lights, looks for the
-  faulty district sooner, and watches who blows and who mends a fuse. As a stargazer it cuts where the gap is hardest to mend and only once a
+  faulty district sooner, and watches who blows and who mends a fuse. Since E-268 (after this study) it also builds a way round when no line brings a light nearer. As a stargazer it cuts where the gap is hardest to mend and only once a
   place goes dark (or dawn is near), and blows the fuse of whoever helps the city most. With three stargazers they begin in disguise and throw the
   city's best cards away, face down.
 
