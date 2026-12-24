@@ -122,7 +122,7 @@ export function chooseTurn(t: Track, r: Race, me: number, style: Style): { pick:
   if (hand.includes(card)) hand.splice(hand.indexOf(card), 1);
   const [plain, extra] = turnPicks(t, r, me).map((pick) => {
     const option = chooseMove(t, r, me, options(t, r, me, pick), hand, style);
-    return { pick, option, v: option ? worth(t, r, me, option, hand, style) : base - 1.5 };
+    return { pick, option, v: option && option.to !== s.space ? worth(t, r, me, option, hand, style) : base - 1.5 }; // standing still is no better than being blocked
   });
   return extra && extra.v - plain.v > wait(r, s.mod!, -base / (t.lap * r.rules.laps)) ? extra : plain;
 }

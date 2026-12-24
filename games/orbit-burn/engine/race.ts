@@ -204,7 +204,7 @@ export const pushOf = (r: Race, ship: number) => (r.round === 1 ? (r.push?.[ship
 export function power(r: Race, ship: number, p: Pick): number {
   const more = p.mod === "slipstream" ? TUNE.slipstream : p.mod === "sidestep" ? TUNE.sidestep : p.mod === "gravity-well" ? TUNE.tow : p.mod === "brake" ? -1 : 0;
   const n = Math.max(1, p.card) + more + pushOf(r, ship);
-  return r.dragged.includes(ship) ? Math.max(1, n - TUNE.pull) : n;
+  return r.dragged.includes(ship) && n > 0 ? Math.max(1, n - TUNE.pull) : n; // 0: a 1 with the brake on, the ship stands still (E-275)
 }
 /** How far it goes to an option: a jump takes a space off. */
 export const reach = (r: Race, ship: number, p: Pick, o: Option) => power(r, ship, p) - (o.jumped ? TUNE.jumpCost : 0);
@@ -230,7 +230,7 @@ export function options(t: Track, r: Race, ship: number, p: Pick): Option[] {
 export const turnPicks = (t: Track, r: Race, ship: number): Pick[] => {
   const s = r.ships[ship], p = s.pick!;
   const may = s.mod === "sidestep" || s.mod === "brake" || (s.mod === "shield" && !options(t, r, ship, p).length);
-  return !p.mod && p.card > (s.mod === "sidestep" ? 0 : 1) && may && !s.used ? [p, { ...p, mod: s.mod! }] : [p];
+  return !p.mod && p.card > (s.mod === "shield" ? 1 : 0) && may && !s.used ? [p, { ...p, mod: s.mod! }] : [p];
 };
 /** All have picked: reveal, and set who moves when. */
 export function reveal(t: Track, r: Race): void {

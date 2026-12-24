@@ -183,7 +183,22 @@ describe("Orbit Burn's moves", () => {
   });
   it("Sidestep is offered with every card, a 1 as well; the brake not with a 1", () => {
     const r = put(t, [at(t, 1, 0, 1), at(t, 0, 0, 0)]), offered = (mod: "sidestep" | "brake", card: number) => { Object.assign(r.ships[0], { mod, pick: { card } }); return turnPicks(t, r, 0).some((p) => p.mod === mod); };
-    expect([offered("sidestep", 1), offered("sidestep", 3), offered("brake", 1), offered("brake", 2)]).toEqual([true, true, false, true]);
+    expect([offered("sidestep", 1), offered("sidestep", 3), offered("brake", 1), offered("brake", 2)]).toEqual([true, true, true, true]);
+  });
+  it("Emergency Brake with a 1: the ship stands still, and card and brake are spent (E-275)", () => {
+    const from = at(t, 1, 0, 0), r = put(t, [from, at(t, 0, 0, 0)]);
+    for (const dragged of [[], [0]]) {
+      const q = structuredClone(r);
+      Object.assign(q.ships[0], { mod: "brake", hand: [1, 4, 5], pick: { card: 1 } });
+      Object.assign(q, { queue: [0], dragged });
+      const [plain, brake] = turnPicks(t, q, 0), o = options(t, q, 0, brake);
+      expect([plain.mod, brake.mod, o.map((x) => x.to)]).toEqual([undefined, "brake", [from]]);
+      expect(options(t, q, 0, plain).every((x) => x.to !== from)).toBe(true);
+      q.ships[0].pick = brake;
+      move(t, q, o[0]);
+      expect(q.ships[0]).toMatchObject({ space: from, used: true, blocked: 0, played: [1], wasted: 0 });
+      expect(q.ships[0].hand).not.toContain(1);
+    }
   });
   it("Deflector Shield pushes a blocked ship on by up to two spaces", () => {
     const from = at(t, 1, 0, 0), r = put(t, [from, at(t, 2, 0, 0)]), far = (card: number) => options(t, r, 0, { card, mod: "shield" }).map((o) => o.to);

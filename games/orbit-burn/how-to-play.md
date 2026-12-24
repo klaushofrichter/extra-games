@@ -97,7 +97,7 @@ You decide when you see where the others have gone. The spaces it opens have a d
 | Card | What it does |
 | --- | --- |
 | ![The card Sidestep](assets/card-sidestep.webp) | **Sidestep**: slip to the lane beside you, if the space there is free, then fly one space more than your card. It is the only way over a red wall. ![To the lane beside, then 4 spaces with card 3](assets/way-sidestep.svg) *To the lane beside you first, then 3 + 1 = 4.* |
-| ![The card Emergency Brake](assets/card-brake.webp) | **Emergency Brake**: one space less than your card. ![The fourth space is taken: the ship flies 3 with card 4](assets/way-brake.svg) *The 4 is taken: fly one space less, 3.* |
+| ![The card Emergency Brake](assets/card-brake.webp) | **Emergency Brake**: one space less than your card. With a 1 you stand still. ![The fourth space is taken: the ship flies 3 with card 4](assets/way-brake.svg) *The 4 is taken: fly one space less, 3.* |
 | ![The card Deflector Shield](assets/card-shield.webp) | **Deflector Shield**: once, when you are blocked, push on by up to two spaces, if there is room. And Gravity Well never works on you, the whole race. ![Blocked with a 5, the ship flies 2](assets/way-shield.svg) *Blocked with a 5? Push on by up to two spaces.* |
 
 ### By itself, or before you choose
@@ -162,6 +162,10 @@ You stay where you are and keep the card. With *Blocked? Swap a card* you may al
 ### Why may I not fly a 6?
 
 You lead, alone or together with others. At the start everybody in the front row leads.
+
+### Emergency Brake with a 1: do I stand still?
+
+Yes. Tap *Stand still* on your phone: your ship stays where it is, and nobody gets past you in the narrows. The 1 and the brake are both spent. Or fly your one space and keep the brake for later.
 
 ### I played Hyper Jump and there was no ship to jump over. Is it gone?
 
