@@ -1,7 +1,7 @@
 {
   "id": "orbit-burn",
   "name": "Orbit Burn",
-  "version": "2026.12.23.3",
+  "version": "2026.12.23.5",
   "sdk": "^0.1",
   "description": "A race of worn-out ships around a dead world, for 2 to 8 pilots. Everybody chooses a movement card in secret, then the ships move one after another, the leader first. Block, slip through the narrows, refuel once, and do not run out of cards.",
   "players": { "min": 2, "max": 8 },
