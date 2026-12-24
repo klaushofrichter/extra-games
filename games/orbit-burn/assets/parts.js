@@ -2,7 +2,7 @@
 export const MODS = {
   afterburner: { name: "Afterburner", text: "Fly one space more than your card says.", when: "pick" },
   "gravity-well": { name: "Gravity Well", text: "Take one space from the leader's move and add it to yours.", when: "pick" },
-  "hyper-jump": { name: "Hyper Jump", text: "Jump over one ship on your way. Its space counts.", when: "pick" },
+  "hyper-jump": { name: "Hyper Jump", text: "Jump over one ship in your way; its space counts. Nobody there? You keep the card.", when: "pick" },
   sidestep: { name: "Sidestep", text: "Slip one lane to the side, then fly one space more than your card.", when: "turn" },
   "extra-tank": { name: "Extra Tank", text: "You need not refuel. It opens by itself when you pass the station for the last time.", when: "auto" },
   reboot: { name: "System Reboot", text: "Throw one card away and draw a new one, before you choose.", when: "swap" },
@@ -10,6 +10,20 @@ export const MODS = {
   slipstream: { name: "Slipstream", text: "Fly two spaces more, if a ship is one or two spaces ahead in your lane when you choose.", when: "pick" },
   brake: { name: "Emergency Brake", text: "Fly one space less than your card says, on your turn.", when: "turn" },
 };
+/** What the board says when a modifier is played: `by` played it, `on` is the ship it works on, if another one. */
+export function playedText(mod, by, on, held) {
+  if (mod === "gravity-well") return held ? `${on}'s Deflector Shield holds: nothing is taken. ${by} still flies one space more.` : `${on} flies one space less, ${by} one space more.`;
+  return {
+    afterburner: `${by} flies one space more than the card says.`,
+    "hyper-jump": `${by} jumps over a ship on the way.`,
+    sidestep: `${by} slips one lane to the side and flies one space more.`,
+    "extra-tank": `${by} need not refuel: the spare tank opens.`,
+    reboot: `${by} throws a card away and draws a new one.`,
+    shield: `${by} was blocked, and pushes on as far as the track is free.`,
+    slipstream: `${by} flies two spaces more, in the wake of the ship ahead.`,
+    brake: `${by} flies one space less than the card says.`,
+  }[mod];
+}
 /** The pictures in cards.webp, four in a row (scripts/orbit-burn-cards.py). */
 const CARDS = ["move-1", "move-2", "move-3", "move-4", "move-5", "move-6", "back", "afterburner", "gravity-well", "hyper-jump", "sidestep", "extra-tank", "reboot", "shield", "slipstream", "brake"];
 const art = (name) => { const k = Math.max(0, CARDS.indexOf(name)); return `background-position:${((k % 4) * 100) / 3}% ${(Math.floor(k / 4) * 100) / 3}%`; };
@@ -18,5 +32,10 @@ export const moveHTML = (n) => `<div class="ob-card move ${n ? "" : "dry"}" styl
 export const modHTML = (m) => `<div class="ob-card mod" style="${art(m)}"><span>${MODS[m]?.name ?? ""}</span></div>`;
 /** A modifier's picture without its name. */
 export const modArt = (m) => `<div class="ob-card" style="${art(m)}"></div>`;
+/** Lines from the middle of every space to those it leads to: each line is one space. */
+export function linksSVG(next, spaces) {
+  const at = (i) => `${Math.round(spaces[i].x)} ${Math.round(spaces[i].y)}`;
+  return `<g class="ob-links"><path d="${next.map((to, i) => to.map((j) => `M${at(i)}L${at(j)}`).join("")).join("")}"/>${spaces.map((p) => `<circle cx="${Math.round(p.x)}" cy="${Math.round(p.y)}" r="5"/>`).join("")}</g>`;
+}
 export const pumpSVG = '<svg class="ob-pump" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v18M2 22h15M7 6h5v5H7zM15 12h2v5a2 2 0 0 0 4 0V8l-4-4"/></svg>';
 export const fuelHTML = (g, done) => `<div class="ob-fuel${g < 0.25 ? " low" : ""}" title="Fuel">${Array.from({ length: 10 }, (_, i) => `<i class="${i < Math.ceil(g * 10 - 0.001) ? "on" : ""}"></i>`).join("")}</div><div class="ob-tank ${done ? "done" : ""}" title="${done ? "Refueled" : "Not refueled yet"}">${pumpSVG}</div>`;
