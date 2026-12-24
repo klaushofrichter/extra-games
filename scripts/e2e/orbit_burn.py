@@ -290,7 +290,7 @@ def part(browser, ships, port, settings):
         # The starting conditions, on the board before the first move: a push for as many as the rules say.
         facts = board.locator(".ob-list .ob-start").inner_text()
         assert "Laps" in facts and "clockwise" in facts, facts
-        assert board.locator(".ob-pushes span").count() == {3: 0, 8: 5}[ships], facts
+        assert board.locator(".ob-pushes span").count() == {3: 0, 8: 4}[ships], facts
         assert board.locator(".ob-list").evaluate("e => e.scrollHeight - e.clientHeight") <= 0, "the starting conditions fit without scrolling"
         shot(board, f"{name}-start")
         # The lines between the spaces: switched on in the developer settings (behind the gear on a platform before D-459), they show on the board and the phones.

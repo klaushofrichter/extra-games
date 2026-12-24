@@ -263,7 +263,7 @@ describe("Orbit Burn's races", () => {
   });
   it("the start push is smaller for four and six ships on a larger track than they need", () => {
     const on = (id: string, n: number) => startPush(tracks.find((x) => x.id === id)!, n);
-    expect([on("broken-moon", 4), on("iron-ring", 4), on("grave-of-titans-ccw", 4), on("iron-ring", 5), on("grave-of-titans", 5), on("iron-ring-ccw", 6), on("grave-of-titans", 6), on("grave-of-titans", 8)]).toEqual([[2, 1], [1], [1], [1, 1], [1, 1], [2, 1, 1], [1, 1], [2, 2, 1, 1, 1]]);
+    expect([on("broken-moon", 4), on("iron-ring", 4), on("grave-of-titans-ccw", 4), on("iron-ring", 5), on("grave-of-titans", 5), on("iron-ring-ccw", 6), on("grave-of-titans", 6), on("grave-of-titans", 8)]).toEqual([[2, 1], [1], [1], [1, 1], [1, 1], [2, 1, 1], [1, 1], [3, 2, 2, 1]]);
   });
   it("a ship that has refueled may fly into the station again, and through it", () => {
     for (const t of tracks) {

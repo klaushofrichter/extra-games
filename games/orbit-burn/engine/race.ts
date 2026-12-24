@@ -9,8 +9,8 @@ export type Mod = (typeof MODS)[number];
  * `jumpCost`: spaces a jump takes off the card; `shieldMax`: how far a blocked ship pushes on.
  */
 export const TUNE = { slipstream: 2, slipRange: 2, pull: 1, tow: 1, sidestep: 1, jumpCost: 1, shieldMax: 2 };
-/** The start push by number of ships, for the last ship on the grid, the last but one and so on (E-259). */
-export const PUSH: Record<number, number[]> = { 4: [2, 1], 5: [1, 1], 6: [2, 1, 1], 7: [2, 1, 1, 1], 8: [2, 2, 1, 1, 1] };
+/** The start push by number of ships, for the last ship on the grid, the last but one and so on (E-259, E-274). */
+export const PUSH: Record<number, number[]> = { 4: [2, 1], 5: [1, 1], 6: [2, 1, 1], 7: [2, 1, 1], 8: [3, 2, 2, 1] };
 /** The start push on a track: on a larger one than the ships need, a smaller push does for four and for six ships (E-260). */
 export const startPush = (t: Track, ships: number): number[] => (t.ships >= ships + 2 ? ({ 4: [1], 6: [1, 1] } as typeof PUSH)[ships] : undefined) ?? PUSH[ships] ?? [];
 export interface Rules {

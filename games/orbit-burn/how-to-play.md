@@ -33,13 +33,13 @@ The number is how many spaces your ship flies: exactly that many, never fewer be
 
 **Start push**: with four ships or more, those at the back of the grid fly further in the first round, whatever their card. They move when the good spaces are taken. Before the first move the board lists the **starting conditions**: track and direction, laps, cards, modifiers and who gets a push. They stay below the last moves. Your phone tells you your own place and push.
 
-| Ships | Last on the grid | 2nd last | 3rd last | 4th last | 5th last |
-| --- | --- | --- | --- | --- | --- |
-| 4 | +2 | +1 | | | |
-| 5 | +1 | +1 | | | |
-| 6 | +2 | +1 | +1 | | |
-| 7 | +2 | +1 | +1 | +1 | |
-| 8 | +2 | +2 | +1 | +1 | +1 |
+| Ships | Last on the grid | 2nd last | 3rd last | 4th last |
+| --- | --- | --- | --- | --- |
+| 4 | +2 | +1 | | |
+| 5 | +1 | +1 | | |
+| 6 | +2 | +1 | +1 | |
+| 7 | +2 | +1 | +1 | |
+| 8 | +3 | +2 | +2 | +1 |
 
 On a larger track than you need the push is smaller: with 4 ships on Iron Ring or Grave of Titans +1 for the last ship only, with 6 ships on Grave of Titans +1 for each of the last two.
 
@@ -149,7 +149,7 @@ Whoever is ahead, even by half a space, whichever the lane. Only when both are e
 
 ### Why does my ship fly further than my card in the first round?
 
-You are at the back of the grid and get the *start push* of one or two spaces. There is none with two or three ships, where the start is fair without it.
+You are at the back of the grid and get the *start push* of one to three spaces. There is none with two or three ships, where the start is fair without it.
 
 ### The space was free when I chose my card. Why was I blocked?
 
