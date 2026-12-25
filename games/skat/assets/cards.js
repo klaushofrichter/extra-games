@@ -1,15 +1,16 @@
 // Skat's cards for the board and the phones (E-056): image files in assets/cards/ (see its README for sources and
 // licences). Three looks, all prefs of the board's settings (info.prefs), never rules: the card design (Berlin or
-// English pattern), the suit colours (classic, or the tournament's four colours) and the back.
+// English pattern, or Classic), the suit colours (classic, or the tournament's four colours) and the back.
 
 /**
  * Card designs. English: all 32 faces from the English pattern (SVG). Berlin: its own twelve court cards (B, D, K;
- * images) with the English number cards and aces. A design's faces live in cards/<design>/ and, for the tournament's
+ * images) with the English number cards and aces. Classic: all 32 faces as images, as in Hold'em (E-276). A design's faces live in cards/<design>/ and, for the tournament's
  * spades and diamonds, cards/<design>-tournament/ (a bundle allows six levels of folders, so not one deeper).
  */
 export const DESIGNS = {
   berlin: { label: "Berlin pattern", ready: true, courts: "webp" },
   english: { label: "English pattern", ready: true },
+  classic: { label: "Classic, ivory", ready: true, faces: "webp" },
 };
 export const DEFAULT_DESIGN = "berlin";
 export const COLOURS = {
@@ -47,10 +48,10 @@ export function look(prefs) {
 /** The face's file for a card in a look. */
 export function faceUrl(card, prefs) {
   const { design, colours } = look(prefs);
-  const court = "JQK".includes(card[1]) && DESIGNS[design].courts;
-  const folder = court ? design : "english";
-  const four = colours === "tournament" && (card[0] === "s" || card[0] === "d" || court) ? "-tournament" : "";
-  return `/games/skat/assets/cards/${folder}${four}/${FILE_SUIT[card[0]]}-${FILE_RANK[card[1]]}.${court || "svg"}`;
+  const own = DESIGNS[design].faces || ("JQK".includes(card[1]) && DESIGNS[design].courts);
+  const folder = own ? design : "english";
+  const four = colours === "tournament" && (card[0] === "s" || card[0] === "d" || (own && !DESIGNS[design].faces)) ? "-tournament" : "";
+  return `/games/skat/assets/cards/${folder}${four}/${FILE_SUIT[card[0]]}-${FILE_RANK[card[1]]}.${own || "svg"}`;
 }
 
 /** A card's face, w × h pixels; anything but a real card is drawn as the back. */

@@ -41,10 +41,18 @@
   the repository's licence.
 - The Berlin design uses the English pattern's number cards and aces (above) with these courts.
 
+## Classic (`classic/`, `classic-tournament/`)
+
+- All 32 faces of Hold'em's *Classic* cards (games-service, D-468) in Skat's shape, written by
+  `scripts/skat-classic-cards.py`. The jacks, queens and kings were made for Game Table in 2026 with Higgsfield image
+  generation from text descriptions; pips, indices and frames are drawn by the game. Released with this repository
+  under its licence (MIT).
+
 ## Another design
 
 A design is a folder beside `english/` named after it, with its faces under the same file names (`club-jack.svg` …,
-or images: `DESIGNS[...].courts` names the courts' file type when a design brings only its court cards), and
+or images: `DESIGNS[...].courts` names the courts' file type when a design brings only its court cards,
+`faces` when it brings all 32 as images), and
 `<design>-tournament/` for its four-colour faces. Add it to `DESIGNS` in `assets/cards.js`, and the board's *Card design*
 setting offers it. A bundle allows six levels of folders, so the variants are not one folder deeper.
 

@@ -1115,6 +1115,12 @@ def main():
                 wait(lambda: all("/cards/berlin" not in s for s in d.evaluate("() => [...document.querySelectorAll('.skd-card img')].map(i => i.getAttribute('src'))")), 10, f"{d.label}: English faces")
             shot(board, "board-looks")
             shot(decks[0], "deck-looks-Klaus")
+            # The classic design brings all 32 faces (E-276).
+            a("POST", "/game/prefs", {"prefs": {"design": "classic", "colours": "classic", "back": "classic"}})
+            for d in decks:
+                wait(lambda: (lambda s: bool(s) and all("/cards/classic/" in x for x in s))(d.evaluate("() => [...document.querySelectorAll('.skd-card img')].filter(i => i.complete && i.naturalWidth).map(i => i.getAttribute('src'))")), 10, f"{d.label}: classic faces")
+            shot(board, "board-classic")
+            shot(decks[0], "deck-classic-Klaus")
 
             # A game of one hand, to its end (E-070): the last hand's result shows like every other, its button reads
             # "Final result after 1 hand", and only that leads to the final list.

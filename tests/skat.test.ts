@@ -7,7 +7,7 @@ import { agentFor, bidLimit, nullRisk, plans } from "../games/skat/ai/agent.ts";
 import { HOLD_MS, RESUME_MIN_MS, dealCards, handsFor, type State } from "../games/skat/rules.ts";
 import { BID_VALUES, cardPoints, deck, legalCards, matadors, seegerFabian, settle, trickWinner, type Card, type Contract } from "../games/skat/skat.ts";
 // @ts-ignore: a plain browser module of the game, with no types
-import { BID_VALUES as PHONE_BIDS, cardBack, cardFace, faceUrl, finalInfo, isCard, sortHand } from "../games/skat/assets/cards.js";
+import { DESIGNS, BID_VALUES as PHONE_BIDS, cardBack, cardFace, faceUrl, finalInfo, isCard, sortHand } from "../games/skat/assets/cards.js";
 import { GAMES_DIR, loadGame, playOut as playAll, replaysExactly, start as startGame, type Game } from "./harness.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -66,11 +66,13 @@ describe("the cards and the bid values", () => {
     expect(faceUrl("sQ", { design: "english", colours: "tournament" })).toBe("/games/skat/assets/cards/english-tournament/spade-queen.svg");
     expect(faceUrl("hT", { colours: "tournament" })).toBe("/games/skat/assets/cards/english/heart-10.svg");
     expect(faceUrl("cA", { design: "nonsense" })).toBe("/games/skat/assets/cards/english/club-ace.svg");
+    expect(faceUrl("cJ", { design: "classic", colours: "tournament" })).toBe("/games/skat/assets/cards/classic/club-jack.webp");
+    expect(faceUrl("s7", { design: "classic", colours: "tournament" })).toBe("/games/skat/assets/cards/classic-tournament/spade-7.webp");
     expect(cardBack(64, 96, {})).toContain("/backs/classic.webp");
     expect(cardBack(64, 96, { back: "skylar" })).toContain("/backs/skylar.webp");
     expect(cardBack(64, 96, { back: '"><x' })).toContain("/backs/classic.webp");
     // Every file a look can name exists.
-    for (const design of ["berlin", "english"]) for (const colours of ["classic", "tournament"]) for (const c of deck()) expect(existsSync(join(GAMES_DIR, "skat", faceUrl(c, { design, colours }).replace("/games/skat/", "")))).toBe(true);
+    for (const design of Object.keys(DESIGNS)) for (const colours of ["classic", "tournament"]) for (const c of deck()) expect(existsSync(join(GAMES_DIR, "skat", faceUrl(c, { design, colours }).replace("/games/skat/", "")))).toBe(true);
     // Anything but a real card (a gesture's item, games-service D-202) is drawn as the back.
     for (const bad of ['"><img src=x onerror=alert(1)>', "zz", null, "cJx"]) expect(cardFace(bad, 64, 96)).toBe(cardBack(64, 96));
   });

@@ -61,7 +61,7 @@ The list shows every hand; after the last one the highest total wins. Tournament
 | Show the card points | off | A learning aid: the board's panel counts the declarer's and the defenders' card points as tricks are taken. |
 | Bid hint on the phone | off | A learning aid: a **Hint** button on your phone suggests a bid for your cards and explains it. |
 
-On the board's settings: **Card design** (Berlin pattern, with Bube, Dame and König marked B, D, K; or English pattern, J, Q, K), **Suit colours** (classic, or the tournament's four colours: spades green, diamonds orange) and **Card back** (classic, or Skylar Technology). They change only the look. The board can face any of its four edges with the arrows in its corners: the cards keep facing their players, and the words on the board turn to the edge it faces.
+On the board's settings: **Card design** (Berlin pattern, with Bube, Dame and König marked B, D, K; English pattern, J, Q, K; or Classic, ivory cards with painted figures, J, Q, K), **Suit colours** (classic, or the tournament's four colours: spades green, diamonds orange) and **Card back** (classic, or Skylar Technology). They change only the look. The board can face any of its four edges with the arrows in its corners: the cards keep facing their players, and the words on the board turn to the edge it faces.
 
 ## Learning aids
 
