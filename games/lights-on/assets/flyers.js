@@ -16,10 +16,10 @@ export const SANTA = { w: 290, h: 95, ms: 11500, waves: 2.5, sway: 13 };
 
 /** How often each comes instead of a shooting star, the rarest last. */
 export const CHANCES = [["comet", 1 / 15], ["pearls", 1 / 50], ["sputnik", 1 / 70], ["ufo", 1 / 120]];
-/** Santa Claus flies in December only: seldom, but on the 24th a third as often as the shooting stars. `now`: the board's own day. */
+/** Santa Claus flies in December only: seldom, but on the 24th and 25th a third as often as the shooting stars. `now`: the board's own day. */
 export function santaChance(now = new Date()) {
   if (now.getMonth() !== 11) return 0;
-  return now.getDate() === 24 ? (1 - CHANCES.reduce((a, [, p]) => a + p, 0)) / 4 : 1 / 90;
+  return [24, 25].includes(now.getDate()) ? (1 - CHANCES.reduce((a, [, p]) => a + p, 0)) / 4 : 1 / 90;
 }
 /** What the next one is, from a number between 0 and 1. */
 export function nextFlyer(random, now = new Date()) {

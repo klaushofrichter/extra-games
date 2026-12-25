@@ -646,17 +646,19 @@ describe("the game's files", () => {
     expect(Object.keys(p).sort()).toEqual(calledOn(new Date(2026, 6, 1)).sort());
     expect(readFileSync(join(dir, "how-to-play.md"), "utf8")).not.toMatch(/comet|saucer|ufo|sputnik|satellite|santa|christmas/i);
   });
-  it("Santa Claus: only in December, 1 in 90, and on the 24th a third as often as the shooting stars (E-226)", () => {
+  it("Santa Claus: only in December, 1 in 90, and on the 24th and 25th a third as often as the shooting stars (E-226, E-280)", () => {
     const share = (now: Date) => {
       const n = 100_000, seen: Record<string, number> = {};
       for (let i = 0; i < n; i++) seen[nextFlyer(i / n, now)] = (seen[nextFlyer(i / n, now)] ?? 0) + 1;
       return { santa: (seen.santa ?? 0) / n, meteor: seen.meteor / n, comet: seen.comet / n };
     };
     for (const now of [new Date(2026, 10, 30, 23, 59), new Date(2027, 0, 1), new Date(2026, 6, 24)]) expect([santaChance(now), share(now).santa, calledOn(now).includes("santa")]).toEqual([0, 0, false]);
-    for (const now of [new Date(2026, 11, 1), new Date(2026, 11, 23, 23, 59), new Date(2026, 11, 25), new Date(2026, 11, 31, 23, 59)]) expect(share(now).santa).toBeCloseTo(1 / 90, 3);
-    const eve = share(new Date(2026, 11, 24, 18));
-    expect(eve.santa / eve.meteor).toBeCloseTo(1 / 3, 2);
-    expect(eve.comet).toBeCloseTo(1 / 15, 3);
+    for (const now of [new Date(2026, 11, 1), new Date(2026, 11, 23, 23, 59), new Date(2026, 11, 26), new Date(2026, 11, 31, 23, 59)]) expect(share(now).santa).toBeCloseTo(1 / 90, 3);
+    for (const day of [new Date(2026, 11, 24, 18), new Date(2026, 11, 25), new Date(2026, 11, 25, 23, 59)]) {
+      const eve = share(day);
+      expect(eve.santa / eve.meteor).toBeCloseTo(1 / 3, 2);
+      expect(eve.comet).toBeCloseTo(1 / 15, 3);
+    }
     expect(calledOn(new Date(2026, 11, 24))).toEqual(CALLED);
   });
   it("the rules for players and the design give the table's numbers", () => {
