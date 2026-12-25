@@ -98,7 +98,7 @@ export function mount(root, ctx) {
       const won = v.ships.flatMap((s, i) => (s.place === 1 ? [name(i)] : []));
       return `${won.length > 1 ? `${won.slice(0, -1).join(", ")} and ${won.at(-1)} win` : `${won[0] ?? "Nobody"} wins`} the race${alone < 0 ? "" : `. Only ${name(alone)} was left on the track`}`;
     }
-    if (v.phase === "pick") { const left = v.ships.filter((s) => s.place === 0 && !s.picked), stuck = left.filter((s) => wasBlocked(v, v.ships.indexOf(s))).map((s) => s.name); return left.length === 1 ? (stuck.length ? `${stuck[0]} was blocked and is choosing a card again` : `${left[0].name} is choosing a card`) : `Choose a card on your phone${stuck.length ? `. Blocked: ${stuck.join(", ")}` : ""}`; }
+    if (v.phase === "pick") { const left = v.ships.filter((s) => s.place === 0 && !s.picked), stuck = left.filter((s) => wasBlocked(v, v.ships.indexOf(s))).map((s) => s.name); return left.length === 1 ? (stuck.length ? `${stuck[0]} was blocked and is choosing another move` : `${left[0].name} is choosing a move`) : `Choose your move on your phone${stuck.length ? `. Blocked: ${stuck.join(", ")}` : ""}`; }
     return v.moving >= 0 ? (isAI(v.moving) ? `${name(v.moving)} chooses a space` : v.targets.length ? `${name(v.moving)}: drag your ship to a lit space` : `${name(v.moving)} decides on the phone`) : "The ships move";
   }
   function drawWindow(text) {
@@ -113,7 +113,7 @@ export function mount(root, ctx) {
     // A modifier has a line of its own: its name, and whom it hit.
     const howLine = (p) => `<div class="ob-how" style="--c:${colour(p.ship)}">${esc(MODS[p.mod].name)}${p.on === undefined ? "" : ` on <b style="--c:${colour(p.on)}">${esc(v.ships[p.on].name)}</b>${p.held ? ": shield holds" : ": −1 space"}`}${p.mod === "early-ignition" ? ": first next round" : ""}</div>`;
     // The newest round first, each under its own heading.
-    const rounds = [...v.past].reverse().map((p, k, all) => `${p.round !== all[k - 1]?.round ? `<h3>Round ${p.round}</h3>` : ""}${row(p.ship, p.note === "swapped" ? "⇄" : p.card || 1, p.note === "swapped" ? (p.mod === "computer-reset" ? "swapped all cards" : "swapped a card") : p.note)}${p.push ? `<div class="ob-how" style="--c:${colour(p.ship)}">Start push: +${p.push}</div>` : ""}${p.mod ? howLine(p) : ""}`);
+    const rounds = [...v.past].reverse().map((p, k, all) => `${p.round !== all[k - 1]?.round ? `<h3>Round ${p.round}</h3>` : ""}${row(p.ship, p.note === "swapped" ? "⇄" : p.card || 1, p.note === "swapped" ? (p.mod === "computer-reset" ? "swapped all moves" : "swapped a move") : p.note)}${p.push ? `<div class="ob-how" style="--c:${colour(p.ship)}">Start push: +${p.push}</div>` : ""}${p.mod ? howLine(p) : ""}`);
     // The starting conditions: all there is before the first move, and at the end of the list from then on.
     const pushed = v.start.push.map((n, i) => ({ n, i })).filter((x) => x.n).sort((a, b) => v.grid.indexOf(a.i) - v.grid.indexOf(b.i));
     const start = `<h3>Starting conditions</h3><dl class="ob-start">${startFacts(v).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl><div class="ob-pushes"><em>Start push${pushed.length ? "" : ": none"}</em>${pushed.map(({ n, i }) => `<span style="--c:${colour(i)}"><u>${esc(v.ships[i].name.replace(" (AI)", ""))}</u><b>+${n}</b></span>`).join("")}</div>`;
@@ -251,7 +251,7 @@ export function mount(root, ctx) {
       if (p) sling.fly(s.seat, { item: {}, to: { x: p.x + 96 * Math.cos(a), y: p.y + 96 * Math.sin(a), angle: p.rot, scale: 0.69 } }).catch(() => {});
     } else if (e.name === "swap") {
       cue(info, "clack", { times: 2, gap: 0.22, rate: 0.9 });
-      drawWindow(`${next.ships[d.ship].name} swaps ${d.mod === "computer-reset" ? "all cards" : "a card"}`);
+      drawWindow(`${next.ships[d.ship].name} swaps ${d.mod === "computer-reset" ? "all movement cards" : "a movement card"}`);
       if (d.mod) await played(d.mod, d.ship);
       else await wait(500);
     } else if (e.name === "reveal") {
@@ -330,9 +330,11 @@ export function mount(root, ctx) {
   const lit = (to) => box.querySelectorAll(".ob-target").forEach((g) => g.classList.toggle("on", Number(g.dataset.to) === to));
   const letGo = moveByHand($(".ob-map"), $(".ob-field"), {
     turn: () => {
-      if (!view || running || view.phase !== "move" || view.moving < 0 || !view.targets.length || !(info.controlSeats ?? []).includes(view.ships[view.moving].seat)) return null;
+      if (!view || running || view.phase !== "move" || view.moving < 0 || !(info.controlSeats ?? []).includes(view.ships[view.moving].seat)) return null;
       const s = shape(view.map);
-      return { ship: shipEl(view.moving).pose, lane: s.w, targets: view.targets.map((to) => ({ to, x: s.spaces[to].x, y: s.spaces[to].y })) };
+      const place = (to) => ({ to, x: s.spaces[to].x, y: s.spaces[to].y }), taken = view.ships.map((x) => x.space);
+      // The board keeps a modifier secret, so it lights only what the card alone reaches. The ship may be dragged further: the rules know.
+      return { ship: shipEl(view.moving).pose, lane: s.w, targets: view.targets.map(place), others: s.spaces.map((_, to) => to).filter((to) => !view.targets.includes(to) && !taken.includes(to)).map(place) };
     },
     follow: (p, target) => {
       if (view.moving < 0) return;
@@ -343,7 +345,9 @@ export function mount(root, ctx) {
     drop: async (target, dragged) => {
       const i = view.moving, el = shipEl(i), home = el.pose;
       if (dragged) { el.put = true; el.pose = pose(target.to); el.style.transform = css(el.pose); }
-      const r = await ctx.act(view.ships[i].seat, "go", { to: target.to });
+      let r = await ctx.act(view.ships[i].seat, "go", { to: target.to });
+      // Not there, but let go near a lit space: that one was meant.
+      if (!r?.ok && target.lit && view.moving === i) { el.pose = pose(target.lit.to); el.style.transform = css(el.pose); r = await ctx.act(view.ships[i].seat, "go", { to: target.lit.to }); }
       if (!r?.ok && el.put) { el.put = false; el.pose = home; el.style.transform = css(home); }
     },
   });

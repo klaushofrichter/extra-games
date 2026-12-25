@@ -59,7 +59,7 @@ The station lies in a side lane of its own, beside the inside lane. Stop on one 
 
 ## Blocked
 
-With **Blocked? Swap a card** on, a blocked ship gets a small consolation: before the next round's choice you may put one card, whichever you like, back into your pile. The pile is shuffled and you draw a card. With bad luck it is the same one. You need not: tap *Keep*, or just fly a card.
+With **Blocked? Swap a movement card** on, a blocked ship gets a small consolation: before the next round's choice you may put one movement card, whichever you like, back into your pile. The pile is shuffled and you draw a card. With bad luck it is the same one. You need not: tap *Keep*, or just fly a card.
 
 ## Out of cards
 
@@ -72,10 +72,10 @@ A modifier is a trick for the race. There are three ways to play, chosen in the 
 | Way to play | How it works |
 | --- | --- |
 | **Without** | *Modifier cards* on *None*: the pure race, with movement cards only. Good for the first game. |
-| **One each** | Everybody gets one card for one use in each race. *Dealt by chance*: everybody gets a different one, and if you do not like yours, you may give it back once, before the race. *Everybody picks one* of the nine: two players may pick the same. |
-| **Always one** | As before, and with **Modifier used? Get a new one** on, you never run out: when the round in which you used yours is over, you get another one by chance. It is not the same as the one before, and no Extra Tank once you have refueled. An *Extra Tank* then opens at once when you fly past the station, not only the last time, so you are not stuck with it. The players' boxes on the board show the modifier each of them used last. |
+| **One each** | *Modifier used? Get a new one* off: everybody gets one card for one use in each race. *Dealt by chance*: everybody gets a different one, and if you do not like yours, you may give it back once, before the race. *Everybody picks one* of the nine: two players may pick the same. |
+| **Always one** | How a new game is set up: **Modifier used? Get a new one** is on, and you never run out. You get your first one in the same way; when the round in which you used yours is over, you get another one by chance. It is not the same as the one before, and no Extra Tank once you have refueled. An *Extra Tank* then opens at once when you fly past the station, not only the last time, so you are not stuck with it. The players' boxes on the board show the modifier each of them used last. |
 
-Tap its picture on your phone to read what it does. Only you know yours until you use it. Then the board shows it to everybody. If your ship is blocked, or the modifier finds nothing to work on, you keep it for later; only a Gravity Well is spent as soon as the cards are shown.
+Tap its picture on your phone to read what it does. Only you know yours until you use it. Then the board shows it to everybody. Until then the board does not light the spaces that only your modifier reaches, but you may drag your ship there. If your ship is blocked, or the modifier finds nothing to work on, you keep it for later; only a Gravity Well is spent as soon as the cards are shown.
 
 In the drawings your ship is gold, the others are blue, and an outline shows where a ship ends. The number is your movement card.
 
@@ -157,7 +157,7 @@ All ships ahead of you move before you do, and one of them took your space or yo
 
 ### What happens when I am blocked?
 
-You stay where you are and keep the card. With *Blocked? Swap a card* you may also change one card before the next round.
+You stay where you are and keep the movement card. With *Blocked? Swap a movement card* you may also change one movement card before the next round.
 
 ### Why may I not fly a 6?
 
@@ -173,7 +173,11 @@ No. You fly as usual, the full number of your card, and keep the modifier.
 
 ### Whom does Gravity Well work on?
 
-The ship in the lead when the cards are shown. It flies one space less, and the ship that played the card one more. A *Deflector Shield* protects the leader; the other ship still gets its extra space.
+The ship in the lead when the cards are shown. It flies one space less, and the ship that played the card one more. A *Deflector Shield* protects the leader; the other ship still gets its extra space. If two ships lead side by side, it works on the one on the inside lane.
+
+### Can two players use Gravity Well in the same round?
+
+Yes. The leader still loses only one space in all, not one for each card, and always flies at least one. Everybody who played it flies one space more, and their cards are used up.
 
 ### What if I run out of cards?
 

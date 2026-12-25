@@ -18,7 +18,7 @@ export function mount(root, ctx) {
   useStyles("/games/orbit-burn/deck.css");
   root.innerHTML = `<div class="obd"><div class="obd-say"></div><div class="obd-me"></div>
     <div class="obd-chart"><svg class="obd-map" preserveAspectRatio="none"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs><g class="turn"><g class="ground"></g><g class="targets"></g><g class="ships"></g></g></svg><button type="button" class="obd-home" data-home hidden aria-label="Back to your ship">⌖</button><div class="obd-act"></div></div>
-    <div class="obd-played" hidden></div><div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>Swap a card?</b><br>One for another from your pile.</div><button type="button" data-swap></button><button type="button" data-keep>Keep</button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-fit" hidden></div><div class="obd-swapped" hidden></div><div class="obd-hangar" hidden></div><div class="obd-about" hidden></div></div>`;
+    <div class="obd-played" hidden></div><div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>Swap a movement card?</b><br>One for another from your pile.</div><button type="button" data-swap></button><button type="button" data-keep>Keep</button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-fit" hidden></div><div class="obd-swapped" hidden></div><div class="obd-hangar" hidden></div><div class="obd-about" hidden></div></div>`;
   const box = root.querySelector(".obd"), $ = (s) => box.querySelector(s);
   let view = null, info = null, map = "", sel = null, arm = false, swap = false, passed = "", busy = false, asked = false, liked = null, dragging = false;
   let eye = null, eyeKey = ""; // what the map shows: { x, y, w, h } with the ship at 0,0 and its heading up; when to look anew
@@ -76,7 +76,7 @@ export function mount(root, ctx) {
   // A card that may not be flown may still be swapped: then it goes back without the reason.
   const quiet = Object.create(ctx, { toast: { value: (text) => (dropped || early ? undefined : ctx.toast(text)) } });
   const sling = slingDeck(box, quiet, {
-    canSling: (id) => (!view?.picking ? "Wait for the next round" : swap ? "Tap the card to swap" : !view.playable.includes(cardAt(id)) ? "The leader may not fly a 6" : true),
+    canSling: (id) => (!view?.picking ? "Wait for the next round" : swap ? "Tap the movement card to swap" : !view.playable.includes(cardAt(id)) ? "The leader may not fly a 6" : true),
     onSling: async (id) => {
       const ok = await fly(id);
       setTimeout(settle, 60);
@@ -89,7 +89,7 @@ export function mount(root, ctx) {
   let shown = null, renewed = null, hide = 0;
   function showSwap(x) {
     const many = x.gave.length > 1;
-    exchange(many ? "Your new cards" : `A ${x.gave[0]} for a ${x.got[0]}${x.gave[0] === x.got[0] ? ": the same again" : ""}`, x.gave.map((c) => moveHTML(c)), x.got.map((c) => moveHTML(c)), "You gave", "You got");
+    exchange(many ? "Your new movement cards" : `A ${x.gave[0]} for a ${x.got[0]}${x.gave[0] === x.got[0] ? ": the same again" : ""}`, x.gave.map((c) => moveHTML(c)), x.got.map((c) => moveHTML(c)), "You gave", "You got");
   }
   /** Replenished (E-262): the modifier I used goes away, and the next one comes in. */
   const showMod = (old, now) => exchange("Your new modifier", [modHTML(old)], [modHTML(now)], "", modInfo(now, view.start.replenish).text, "mods");
@@ -146,7 +146,7 @@ export function mount(root, ctx) {
     const me = v.ships[v.me], start = `<p class="start">${trackName(v.map)}, ${v.laps} laps. You start as number ${me.position} of ${v.ships.length}${me.push ? ` and fly <b>${me.push} further</b> in the first round` : ""}.</p>`;
     put(el, pick
       ? `<h2>Pick your modifier</h2>${start}<div class="obd-list">${order.map((k) => `<button type="button" data-like="${k}" aria-pressed="false">${modArt(k)}<span><b>${MODS[k].name}</b>${esc(modInfo(k, v.start.replenish).text)}</span></button>`).join("")}</div><button type="button" class="fly" data-fit="take" disabled></button>`
-      : `<h2>Your modifier</h2>${start}<div class="obd-one" data-about role="button" aria-label="What it does">${modHTML(v.mod)}</div><p><b>${MODS[v.mod].name}</b> ${esc(modInfo(v.mod, v.start.replenish).text)}</p><button type="button" class="fly" data-fit="keep">Keep it</button><button type="button" data-fit="back">Give it back for another one</button>`);
+      : `<div class="obd-room"><h2>Your modifier</h2>${start}<div class="obd-one" data-about role="button" aria-label="What it does">${modHTML(v.mod)}</div><p><b>${MODS[v.mod].name}</b> ${esc(modInfo(v.mod, v.start.replenish).text)}</p></div><button type="button" class="fly" data-fit="keep">Keep it</button><button type="button" data-fit="back">Give it back for another one</button>`);
     if (!pick) return;
     // Only marks what is chosen: the list drawn anew would jump back to its top.
     for (const b of el.querySelectorAll("[data-like]")) b.setAttribute("aria-pressed", String(b.dataset.like === liked));
@@ -168,7 +168,7 @@ export function mount(root, ctx) {
     if (v.phase === "over") return me.place === 1 ? (v.ships.filter((x) => x.place === 1).length > 1 ? "You share the win!" : "You win the race!") : me.place > 1 ? `You are number ${me.place}${me.line <= v.laps ? ": only you were left on the track" : ""}` : "You are out of the race";
     if (me.place > 0) return `You are over the line: number ${me.place}${v.phase === "move" ? ", with all who follow this round" : ""}`;
     if (me.place < 0) return "You are out of the race";
-    if (v.picking) return swap ? "Which card goes back?" : v.leaders.includes(v.me) ? `You ${v.leaders.length > 1 ? "co-lead" : "lead"}: choose a card (no 6)` : wasBlocked(v, v.me) ? "You were blocked: choose again" : "Choose a card";
+    if (v.picking) return swap ? "Which movement card goes back?" : v.leaders.includes(v.me) ? `You ${v.leaders.length > 1 ? "co-lead" : "lead"}: choose your move (no 6)` : wasBlocked(v, v.me) ? "You were blocked: choose again" : "Choose your move";
     if (v.going) return goalsOf(v).length ? "Drag your ship, or tap a space" : "Blocked";
     if (v.phase === "pick") return "Waiting for the others";
     return v.moving >= 0 ? `${v.ships[v.moving].name} decides` : "The ships move";
@@ -247,7 +247,7 @@ export function mount(root, ctx) {
       $(".obd-played").hidden = false;
       put($(".obd-played"), `<i class="push">1st</i><div>Early Ignition: you move first this round</div>`);
     }
-    if (mineIs) put($(".obd-played"), `<i>${moveHTML(v.pick.card)}</i><div><b>You fly ${v.flies}</b>${[`Your card: ${v.pick.card || 1}`, me.push ? `+${me.push} start push` : "", v.pick.mod ? `with ${MODS[v.pick.mod].name}${v.pick.mod === "hyper-jump" ? " (a jump costs 1)" : ""}` : "", v.pulledBy.length ? `−1: ${esc(v.pulledBy.join(", "))}'s Gravity Well` : ""].filter(Boolean).join(" · ")}</div>`);
+    if (mineIs) put($(".obd-played"), `<i>${moveHTML(v.pick.card)}</i><div><b>You fly ${v.flies}</b>${[`Your move: ${v.pick.card || 1}`, me.push ? `+${me.push} start push` : "", v.pick.mod ? `with ${MODS[v.pick.mod].name}${v.pick.mod === "hyper-jump" ? " (a jump costs 1)" : ""}` : "", v.pulledBy.length ? `−1: ${esc(v.pulledBy.join(", "))}'s Gravity Well` : ""].filter(Boolean).join(" · ")}</div>`);
     // After being blocked: a card may be swapped, until I say that I keep them all.
     const offer = v.maySwap && passed !== `${v.raceNo}:${v.round}`;
     $(".obd-blocked").hidden = !offer;

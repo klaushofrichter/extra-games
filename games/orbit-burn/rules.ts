@@ -219,8 +219,8 @@ export default defineGame<State>({
     }
     if (intent.name === "go") {
       if (s.phase !== "move" || s.race.queue[0] !== me) return { reject: "It is not your ship's turn" };
-      // Without a modifier named (from the board): as it was chosen with the card.
-      const all = turnChoices(s), choice = p.mod === undefined ? all[0] : all.find((c) => (c.pick.mod ?? null) === p.mod);
+      // Without a modifier named (from the board): as it was chosen with the card, or, to a space only the modifier reaches, with it.
+      const all = turnChoices(s), choice = p.mod === undefined ? all.find((c) => c.options.some((o) => o.to === p.to)) ?? all[0] : all.find((c) => (c.pick.mod ?? null) === p.mod);
       if (!choice) return { reject: "You can't do that now" };
       const o = choice.options.find((c) => c.to === p.to);
       // Staying put is only for a ship that is blocked and saves its modifier.
@@ -338,7 +338,7 @@ export default defineGame<State>({
     switch (step.intent.name) {
       case "pick": return { text: `chooses a ${p.card}${mod}` };
       case "back": return { text: "takes the card back" };
-      case "swap": return p.mod === "computer-reset" ? { text: "throws the lowest card away, puts the others back and draws new ones" } : { text: `puts a ${p.card} back and draws a card` };
+      case "swap": return p.mod === "computer-reset" ? { text: "throws the lowest movement card away, puts the others back and draws new ones" } : { text: `puts a ${p.card} back and draws another movement card` };
       case "fit": return { text: p.mod ? `takes ${MOD_INFO[p.mod].name}` : (p as { back?: boolean }).back ? "gives the modifier back and gets another" : "keeps the modifier" };
       case "ship": return { text: `takes the ship ${SHIPS[(p as { design?: number }).design ?? 0]?.name}` };
       case "go": return { text: `moves the ship${mod}` };
