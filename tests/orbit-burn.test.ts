@@ -134,6 +134,17 @@ describe("Orbit Burn's moves", () => {
       expect(r.ships[1].used).toBe(true);
     }
   });
+  it("two Gravity Wells in a round take one space in all, never the last one, and both ships fly further", () => {
+    for (const card of [1, 2, 5]) {
+      const r = startRace(t, rules(3), Array(3).fill(null), rng(9), [0, 1, 2]), [a, b, c] = raceOrder(t, r);
+      delete r.push;
+      r.ships[a].pick = { card };
+      for (const i of [b, c]) (r.ships[i].mod = "gravity-well"), (r.ships[i].pick = { card: 2, mod: "gravity-well" });
+      reveal(t, r);
+      expect([a, b, c].map((i) => power(r, i, r.ships[i].pick!))).toEqual([Math.max(1, card - 1), 3, 3]);
+      expect([b, c].map((i) => r.ships[i].used)).toEqual([true, true]);
+    }
+  });
   it("Early Ignition: moves first in the next round only, several of them in race order, and the leader stays the leader", () => {
     const t4 = tracks.find((x) => x.ships >= 6)!, r = startRace(t4, rules(3), Array(4).fill(null), rng(9), [0, 1, 2, 3]), order = raceOrder(t4, r), [a, b, c, d] = order;
     // As if both had flown with it in the round before.

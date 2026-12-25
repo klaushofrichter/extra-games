@@ -2,7 +2,8 @@
 // phone's map can also be pushed around with the finger.
 /**
  * `svg` hears the finger, `group` holds the track (its units are the track's). `turn()` gives what may be moved now:
- * { ship: {x, y}, lane, targets: [{ x, y, … }] } or null. `follow(p | null, target)` shows the ship under the finger
+ * { ship: {x, y}, lane, targets: [{ x, y, … }], others? } or null. `others` are spaces that are not lit: a ship may be dragged there,
+ * and the rules say whether it can go (`target.other`: true, with `lit`, the lit space it would go to otherwise). `follow(p | null, target)` shows the ship under the finger
  * and the space it would go to (null: back to its place); `drop(target, dragged)` moves it. With `pan(dx, dy)` (pixels) a
  * finger beside the ship pushes the map, and a ship held at the map's edge takes the map along. Returns a function that
  * undoes it all.
@@ -14,6 +15,8 @@ export function moveByHand(svg, group, { turn, follow, drop, pan }) {
   const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   /** The lit space nearest to the finger, if it is near enough. */
   const nearest = (t, p) => { const best = t.targets.reduce((b, x) => (!b || far(x, p) < far(b, p) ? x : b), null); return best && far(best, p) < t.lane * 1.7 ? best : null; };
+  /** Where a dragged ship would go: the space under it, lit or not. */
+  const under = (t, p) => { const lit = nearest(t, p), best = nearest({ ...t, targets: [...t.targets, ...(t.others ?? [])] }, p); return best && !t.targets.includes(best) ? { ...best, other: true, lit } : lit; };
   const carry = () => { const p = at(held.last); follow(p, nearest(held.t, p)); };
   /** A ship held at the edge: the map comes along, frame by frame. */
   const edge = () => {
@@ -53,7 +56,7 @@ export function moveByHand(svg, group, { turn, follow, drop, pan }) {
     const h = held, p = at(e);
     held = null;
     // The turn may have gone meanwhile (a board and a phone can both move the ship).
-    const target = e.type === "pointerup" && h.t && !h.pushed && turn() ? nearest(h.t, p) : null;
+    const target = e.type === "pointerup" && h.t && !h.pushed && turn() ? (h.dragged ? under(h.t, p) : nearest(h.t, p)) : null;
     if (h.dragged && !target) follow(null, null);
     if (target) drop(target, h.dragged);
   };

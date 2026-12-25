@@ -30,7 +30,8 @@
 .ob-facts div { font-size: 16px; color: #93a2a8; } .ob-facts b { display: block; font-size: 42px; line-height: 1.05; color: #e8dfc8; } .ob-facts small { font-size: 18px; color: #93a2a8; }
 .ob-square.past { padding: 32px 33px 32px 37px; }
 .ob-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding: 6px 4px 6px 0; }
-.ob-list.scrolls { padding-right: 34px; }
+/* The thick bar stands close to the frame, clear of the numbers. */
+.ob-list.scrolls { padding-right: 46px; margin-right: -7px; }
 .ob-list h3 { margin: 0; font-size: 15px; font-weight: 700; color: #ffd48a; border-bottom: 1px solid #4a555b; padding-bottom: 2px; flex: none; } .ob-move + h3 { margin-top: 9px; }
 .ob-move { flex: none; display: flex; gap: 8px; align-items: baseline; border-left: 6px solid var(--c); padding-left: 8px; font-size: 18px; line-height: 1.35; white-space: nowrap; overflow: hidden; } .ob-square em { font-style: normal; color: #d8a24a; font-size: 15px; overflow: hidden; text-overflow: ellipsis; } .ob-list b { margin-left: auto; }
 .ob-square button { margin-top: 8px; font: 700 18px system-ui, sans-serif; min-height: 44px; border-radius: 8px; border: 2px solid #a8803c; background: #2a241a; color: #ffd48a; }

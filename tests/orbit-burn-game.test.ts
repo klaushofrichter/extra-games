@@ -35,6 +35,23 @@ describe("Orbit Burn at the table", () => {
     expect(end.table.rows).toHaveLength(n);
     expect(end.text).toMatch(/win/);
   });
+  it("flies with a modifier when the ship is dragged on the board to a space only that reaches, and the board never says so before", () => {
+    const used = new Set<string>();
+    for (let seed = 1; seed < 12 && used.size < 3; seed++) play(4, { laps: "2" }, seed, (rt) => {
+      const s = rt.state as any, ship = s.phase === "move" ? s.race.queue[0] : -1;
+      if (ship < 0) return;
+      const board = rt.boardView() as any, [plain, extra] = (rt.view(s.pilots[ship].seat) as any).turn, to = extra?.targets.find((x: number) => !plain.targets.includes(x));
+      expect(board.targets).toEqual(plain.targets);
+      if (to === undefined || used.has(extra.mod)) return;
+      expect(JSON.stringify(board)).not.toContain(`"mod":"${extra.mod}","position`);
+      used.add(extra.mod);
+      expect(rt.submit(s.pilots[ship].seat, { name: "go", payload: { to: 9999 } } as any, "human")).toMatchObject({ ok: false });
+      expect(rt.submit(s.pilots[ship].seat, { name: "go", payload: { to } } as any, "human")).toMatchObject({ ok: true });
+      const now = rt.state as any;
+      expect(now.past.some((x: any) => x.ship === ship && x.mod === extra.mod) || now.phase !== "move").toBe(true);
+    });
+    expect([...used].sort()).toEqual(["brake", "shield", "sidestep"]);
+  });
   it("hides cards, choices and unused modifiers from the others and the board", () => {
     play(4, { laps: "2" }, 5, (rt) => {
       const s = rt.state as any, board = rt.boardView() as any;
@@ -83,7 +100,7 @@ describe("Orbit Burn at the table", () => {
   it("tells the board every modifier that is played, by whom, and a Gravity Well before anybody moves, with its target", () => {
     let wells = 0, held = 0, tanks = 0;
     for (let seed = 1; seed <= 25; seed++) {
-      const rt = play(6, { laps: "2" }, seed), end = rt.state as any, events = rt.log.flatMap((x: any) => x.events ?? []), mods = end.race.ships.map((x: any) => x.mod);
+      const rt = play(6, { laps: "2", replenish: false }, seed), end = rt.state as any, events = rt.log.flatMap((x: any) => x.events ?? []), mods = end.race.ships.map((x: any) => x.mod);
       for (const e of events.filter((x: any) => x.name === "reveal")) for (const w of e.data.wells) {
         expect(w.target).not.toBe(w.ship);
         expect(e.data.picks[w.ship].mod).toBe("gravity-well");
@@ -107,7 +124,7 @@ describe("Orbit Burn at the table", () => {
   it("lets whoever flew with Early Ignition move first in the next round, and tells everybody before they choose", () => {
     let seen = 0;
     for (let seed = 1; seed <= 25; seed++) {
-      const events = play(6, { laps: "2" }, seed).log.flatMap((x: any) => x.events ?? []);
+      const events = play(6, { laps: "2", replenish: false }, seed).log.flatMap((x: any) => x.events ?? []);
       events.forEach((e: any, i: number) => {
         if (e.name !== "move" || e.data.mod !== "early-ignition") return;
         const next = events.slice(i).find((x: any) => x.name === "reveal" || x.name === "race");

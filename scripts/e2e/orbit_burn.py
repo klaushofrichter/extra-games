@@ -21,7 +21,7 @@ PORT = int(os.environ.get("PORT", "8113"))
 T = None  # the table of the part that runs
 CHROMIUM = os.environ.get("CHROMIUM_PATH")
 early = {}  # the card a phone chose while the ships still moved
-seen = {"new": 0, "early": 0, "sling": 0, "tap": 0, "phone": 0, "drag": 0, "board": 0, "bdrag": 0, "mod": 0, "swap": 0, "notice": 0}
+seen = {"new": 0, "early": 0, "sling": 0, "tap": 0, "phone": 0, "drag": 0, "board": 0, "bdrag": 0, "mod": 0, "swap": 0, "notice": 0, "secret": 0}
 ME = "() => Number(document.querySelector('.obd').dataset.me)"
 
 
@@ -54,6 +54,22 @@ def act(d, board, name, again=1):
             T.shot(d, f"{name}-choice-{d.label}")
         # In turn: a tap and a drag on the phone, a tap and a drag on the board.
         way = min(("phone", "drag", "board", "bdrag"), key=lambda k: seen[k])
+        if d.locator(".ob-target.mod").count() and seen["secret"] < 2:
+            # Only a modifier reaches it: the board does not light it, but the ship may be dragged there.
+            to, view = int(d.locator(".ob-target.mod").first.get_attribute("data-to")), T.a("GET", "/game/board")["view"]
+            wait(lambda: board.locator(".ob-say").inner_text().startswith((f"{d.label}: drag", f"{d.label} decides")), 20, f"the board to come to {d.label}'s turn")
+            time.sleep(0.4)
+            assert to not in view["targets"] and not board.locator(f'.ob-target[data-to="{to}"]').count(), "the board gives the modifier away"
+            goal = board.evaluate("""async ([map, to]) => { const { shape } = await import('/games/orbit-burn/assets/maps.js'), s = shape(map).spaces[to], p = new DOMPoint(s.x, s.y).matrixTransform(document.querySelector('.ob-field').getScreenCTM()); return [p.x, p.y]; }""", [view["map"], to])
+            me = d.evaluate(ME)
+            ship = middle(board.locator(f'.ob-ships [data-of="{me}"]'))
+            board.mouse.move(*ship)
+            board.mouse.down()
+            board.mouse.move(*goal, steps=8)
+            board.mouse.up()
+            wait(lambda: not d.locator(".ob-target").count(), 5, "the ship to go with its modifier from the board")
+            seen["secret"] += 1
+            return True
         if way in ("board", "bdrag"):
             # The board may still show the move before. Blocked but for a modifier, which is the player's secret, only the
             # phone shows the choice.
@@ -270,6 +286,17 @@ def part(browser, ships, port, settings):
                 assert d.locator(".obd-list").evaluate("e => e.scrollTop") > 60, "the list keeps its place when a card is tapped"
                 assert d.locator("[data-like][aria-pressed=true]").count() == 1 and d.locator("[data-fit=take]").is_enabled()
             T.check(d, f"{name} {d.label} modifier")
+            if d.locator(".obd-room").count():
+                # The buttons stay below the card and its words, on the smallest phone too; what has no room there scrolls.
+                was = d.viewport_size
+                d.set_viewport_size({"width": 340, "height": 540})
+                room = d.evaluate("""() => { const e = document.querySelector('.obd-room'), end = () => e.querySelector('p:last-child').getBoundingClientRect().bottom, r = e.getBoundingClientRect(), b = [...document.querySelectorAll('.obd-fit > button')].map((x) => x.getBoundingClientRect());
+                  e.scrollTop = 1e4; const out = [r.bottom, end(), ...b.flatMap((x) => [x.top, x.bottom])]; return [out, document.querySelector('.obd').getBoundingClientRect().bottom, e.scrollTop]; }""")
+                assert room[0][1] <= room[0][0] + 1, room
+                assert room[0][0] <= room[0][2] and room[0][3] <= room[0][4] and room[0][5] <= room[1] and room[2] > 0, room
+                shot(d, f"{name}-fit-small-{d.label}")
+                d.evaluate("document.querySelector('.obd-room').scrollTop = 0")
+                d.set_viewport_size(was)
             if d.locator(".obd-one[data-about]").count():
                 # A tap on the card's picture explains it.
                 d.locator(".obd-one").click()
