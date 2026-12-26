@@ -58,7 +58,7 @@
 .mjs-music-hint { position: absolute; left: 24px; bottom: 20px; padding: 6px 14px; border-radius: 10px; background: rgba(8,22,15,.55);
   color: #f3ead2; font: 500 17px system-ui, sans-serif; opacity: .75; cursor: pointer; }
 .mjs-music-hint[hidden] { display: none; }
-.mjs-note.won { background: #ffd23f; color: #1b1407; font-size: 34px; }
+.mjs-note.won { padding: 18px 34px; font-size: 34px; color: var(--mjw-gold); }
 
 /* ---------- four players ---------- */
 .mjb-wall, .mjb-seats, .mjb-boxes { position: absolute; left: 960px; top: 540px; width: 0; height: 0; }
@@ -129,29 +129,81 @@
   display: flex; align-items: flex-start; justify-content: center; padding-top: 8px; color: #ffe8a8; font: 700 18px system-ui, sans-serif; }
 .mjb-box.hot > div { border-style: solid; border-color: #ffd23f; background: rgba(255,210,63,.2); box-shadow: 0 0 24px rgba(255,210,63,.6); }
 .mjb-drag { position: absolute; left: 0; top: 0; width: 48px; height: 64px; z-index: 60; pointer-events: none; filter: drop-shadow(0 10px 14px rgba(0,0,0,.55)); }
-.mjb-panel { position: absolute; left: 960px; top: 540px; z-index: 50; min-width: 600px; max-width: 1040px; padding: 20px 28px; border-radius: 22px;
-  background: linear-gradient(#10291d, #0a1d14); color: #f3ead2; font: 500 18px system-ui, sans-serif;
-  box-shadow: 0 0 0 2px rgba(232,198,106,.6), 0 14px 50px rgba(0,0,0,.65); }
-.mjb-panel .eyebrow { font: 700 13px system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #c9b37a; }
-.mjb-panel h2 { margin: 4px 0 14px; font-size: 28px; color: #ffd23f; }
-.mjb-hand { display: flex; gap: 2px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.05); }
+.mjb-panel { position: absolute; left: 960px; top: 540px; z-index: 50; box-sizing: border-box; min-width: 660px; max-width: 1070px; padding: 20px 28px; border-radius: 22px;
+  font: 500 18px system-ui, sans-serif; }
+.mjb-panel .eyebrow { font: 700 13px system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--mjw-soft); }
+.mjb-panel h2 { margin: 4px 0 14px; font-size: 28px; color: var(--mjw-gold); }
+.mjb-hand { display: flex; gap: 2px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; padding: 12px; border-radius: 14px; background: var(--mjw-tray); }
 .mjb-hand .mjb-meld { margin-right: 8px; }
 .mjb-gap { width: 14px; }
 .mjb-items { list-style: none; margin: 6px 0; padding: 0; columns: 2; column-gap: 34px; }
-.mjb-items li { display: flex; justify-content: space-between; gap: 14px; padding: 3px 0; border-bottom: 1px dotted rgba(255,255,255,.15); break-inside: avoid; }
-.mjb-sum { margin: 8px 0 4px; font-size: 21px; color: #ffd23f; }
+.mjb-items li { display: flex; justify-content: space-between; gap: 14px; padding: 3px 0; border-bottom: 1px dotted var(--mjw-rule); break-inside: avoid; }
+.mjb-sum { margin: 8px 0 4px; font-size: 21px; color: var(--mjw-gold); }
 .mjb-scores { width: 100%; margin-top: 10px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.mjb-scores th { padding: 2px 8px; font-size: 13px; text-align: right; color: #c9b37a; font-weight: 600; }
-.mjb-scores td { padding: 5px 8px; border-top: 1px solid rgba(255,255,255,.12); text-align: right; }
+.mjb-scores th { padding: 2px 8px; font-size: 13px; text-align: right; color: var(--mjw-soft); font-weight: 600; }
+.mjb-scores td { padding: 5px 8px; border-top: 1px solid var(--mjw-rule); text-align: right; }
 .mjb-scores td:nth-child(2), .mjb-scores th:nth-child(2) { text-align: left; }
 .mjb-scores .place { width: 34px; text-align: center; font-size: 22px; }
-.mjb-scores tr.winner td { color: #ffe08a; font-weight: 700; }
-.mjb-scores .up { color: #7fe08a; } .mjb-scores .down { color: #ff8a80; }
+.mjb-scores tr.winner td { color: var(--mjw-gold); font-weight: 700; }
+.mjb-scores .up { color: var(--mjw-up); } .mjb-scores .down { color: var(--mjw-down); }
 .mjb-panel.final .mjb-scores td { font-size: 22px; padding: 8px; }
 .mjb-next { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
-.mjb-go { min-height: 52px; padding: 0 26px; border-radius: 12px; border: 0; background: #e8c66a; color: #1b1407; font: 800 20px system-ui, sans-serif; }
-.mjb-final { margin-top: 14px; font-size: 24px; font-weight: 800; text-align: center; color: #ffd23f; }
+.mjb-go { min-height: 52px; padding: 0 26px; border-radius: 12px; border: 0; background: var(--mjw-go); color: var(--mjw-go-fg); font: 800 20px system-ui, sans-serif; }
+.mjb-final { margin-top: 14px; font-size: 24px; font-weight: 800; text-align: center; color: var(--mjw-gold); }
 .mjb-icon { font-size: 30px; }
+
+/* ---------- the winning panel in the style of the background shown (E-282) ---------- */
+/* The four-player result (a win, a draw, the final standings) and the solo game's "Cleared!" are made of the table they
+   lie on: the background's own picture, seen a shade darker or paler so the words read, in its frame and ornament. By
+   the root's data-background, as the Lobby button (E-187), so a change from the gear or a phone restyles an open panel.
+   --mjw-*: the text, its quieter and its gold tone, the rules between lines, the tray under the tiles, the changes in
+   points, and the Next hand button. */
+.mj-root { --mjw-fg: #f3ead2; --mjw-soft: #d3bd84; --mjw-gold: #ffd65a; --mjw-rule: rgba(255,240,205,.2); --mjw-tray: rgba(0,0,0,.24);
+  --mjw-up: #8fe89a; --mjw-down: #ffa196; --mjw-go: #e8c66a; --mjw-go-fg: #1b1407; }
+.mj-root :is(.mjb-panel, .mjs-note.won) { color: var(--mjw-fg); }
+.mj-root .mjs-note.won { color: var(--mjw-gold); }
+.mj-root .mjb-panel h2, .mj-root .mjb-final, .mj-root .mjs-note.won { font-family: Georgia, "Noto Serif TC", "Songti SC", serif; }
+/* Jade felt: the felt with its clouds, in the table's carved rosewood frame. */
+.mj-root[data-background="jade"] :is(.mjb-panel, .mjs-note.won) { border-radius: 8px;
+  border: 24px solid #3b1a12; border-image: url("assets/bg/jade.webp") 46 / 24px / 0 stretch;
+  background: linear-gradient(rgba(4,30,19,.5), rgba(3,24,15,.66)), url("assets/bg/jade.webp") center / 1920px auto padding-box, #14563a;
+  box-shadow: 0 16px 50px rgba(0,0,0,.65); }
+/* Lantern night: the blue silk, a glowing red edge, plum blossom in two corners. */
+.mj-root[data-background="lantern"] :is(.mjb-panel, .mjs-note.won) { --mjw-soft: #e2b9a4; --mjw-gold: #ffcf8a; --mjw-go: #c43a30; --mjw-go-fg: #fff1e0; --mjw-tray: rgba(4,9,24,.4);
+  border: 2px solid #c43a30;
+  background: url("assets/lobby/plum.webp") right -14px top -8px / 150px auto no-repeat,
+    linear-gradient(rgba(20,32,66,.72), rgba(12,20,44,.82)), url("assets/bg/lantern.webp") center / 1920px auto, #16233f;
+  box-shadow: inset 0 0 0 5px rgba(12,20,44,.8), inset 0 0 0 6px rgba(255,190,150,.3), 0 0 44px rgba(226,74,50,.45), 0 16px 50px rgba(0,0,0,.65); }
+.mj-root[data-background="lantern"] .mjb-panel h2 { padding-right: 130px; }
+.mj-root[data-background="lantern"] .mjs-note.won { padding-right: 150px; }
+/* Bamboo mat: a paler piece of the weave bound in cane, leaves at the corner, dark green letters. */
+.mj-root[data-background="bamboo"] :is(.mjb-panel, .mjs-note.won) { --mjw-fg: #2d2a17; --mjw-soft: #6a5722; --mjw-gold: #2f5a1c; --mjw-rule: rgba(90,66,24,.32); --mjw-tray: rgba(110,82,34,.2);
+  --mjw-up: #2b6a1f; --mjw-down: #a02c1c; --mjw-go: #3f6b2a; --mjw-go-fg: #fbf5df; border-radius: 12px;
+  border: 7px solid #9c7a3c;
+  background: url("assets/lobby/bamboo.webp") right 12px top 10px / auto 92px no-repeat padding-box,
+    linear-gradient(rgba(250,241,214,.84), rgba(245,233,200,.86)) padding-box, url("assets/bg/bamboo.webp") center / 1920px auto padding-box,
+    linear-gradient(135deg, #b99550, #8a6a30 45%, #c2a05c 60%, #7e5f2a) border-box;
+  box-shadow: inset 0 0 0 1px rgba(90,66,24,.5), 0 0 0 1px rgba(70,50,20,.55), 0 14px 40px rgba(50,34,8,.55); }
+.mj-root[data-background="bamboo"] .mjb-panel h2 { padding-right: 90px; }
+.mj-root[data-background="bamboo"] .mjs-note.won { padding-right: 104px; background-size: auto 62px, auto, 1920px auto, auto; }
+/* Red lacquer: the lacquer in the table's gold dragon border. */
+.mj-root[data-background="lacquer"] :is(.mjb-panel, .mjs-note.won) { --mjw-soft: #e3b866; --mjw-gold: #ffd873; --mjw-rule: rgba(233,200,110,.3); --mjw-tray: rgba(30,2,2,.36); --mjw-down: #ffb3a4; --mjw-up: #b9e88f;
+  border-radius: 4px; border: 58px solid #560c0a; padding: 6px 14px;
+  border-image: url("assets/bg/lacquer.webp") 152 144 142 / 58px / 0 round stretch;
+  background: linear-gradient(rgba(74,8,7,.5), rgba(60,6,5,.6)), url("assets/bg/lacquer.webp") center / 1920px auto padding-box, #6e1310;
+  box-shadow: 0 16px 50px rgba(0,0,0,.7); }
+/* The solo note is too low for the dragons: the lacquer in a double gold rule. */
+.mj-root[data-background="lacquer"] .mjs-note.won { padding: 18px 34px; border: 2px solid #d9b257; border-image: none;
+  box-shadow: inset 0 0 0 5px rgba(74,8,7,.9), inset 0 0 0 6px rgba(217,178,87,.6), 0 14px 40px rgba(0,0,0,.6); }
+/* Ink mountains: a sheet of the paper with the mountains at its foot, black ink, a red seal's colour for the button. */
+.mj-root[data-background="ink"] :is(.mjb-panel, .mjs-note.won) { --mjw-fg: #23221f; --mjw-soft: #6b6558; --mjw-gold: #16150f; --mjw-rule: rgba(40,36,28,.24); --mjw-tray: rgba(70,66,56,.13);
+  --mjw-up: #2c6330; --mjw-down: #a3271b; --mjw-go: #a3271b; --mjw-go-fg: #fbf3e2; border-radius: 3px;
+  background: linear-gradient(rgba(247,241,226,.8), rgba(247,241,226,.62)), url("assets/bg/ink.webp") center bottom / 100% auto no-repeat, #f3ecda;
+  box-shadow: inset 0 0 0 10px rgba(247,241,226,.9), inset 0 0 0 11px rgba(40,36,28,.55), 0 0 0 1px rgba(40,36,28,.35), 0 14px 44px rgba(40,30,16,.5); }
+/* Plain: frosted glass on the green, as its Lobby button. */
+.mj-root[data-background="plain"] :is(.mjb-panel, .mjs-note.won) { --mjw-soft: #b9d3c4; border: 1px solid rgba(255,255,255,.28);
+  background: rgba(9,40,28,.93); box-shadow: 0 14px 50px rgba(0,0,0,.55); }
+.mj-root[data-background="plain"] :is(.mjb-panel h2, .mjb-final, .mjs-note.won) { font-family: system-ui, sans-serif; }
 
 /* ---------- the seat plates and the platform's buttons in the board's style (E-179) ---------- */
 /* The plates are the platform's (seatPlates in the game's own layer): a carved rosewood plaque with a gold inlay
