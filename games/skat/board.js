@@ -54,6 +54,7 @@ function scatter(card, hand) {
 }
 
 export function mount(root, ctx) {
+  useStyles("/shared/cards.css");
   useStyles("/games/skat/board.css");
   root.innerHTML = `<div class="sk-root">
     <div class="sk-layer sk-stacks"></div>
@@ -482,7 +483,7 @@ export function settings({ info, setPrefs }) {
       type: "choice",
       label: "Card design",
       value: l.design,
-      options: Object.entries(DESIGNS).filter(([, d]) => d.ready).map(([value, d]) => ({ value, label: d.label })),
+      options: Object.entries(DESIGNS).map(([value, d]) => ({ value, label: d.label })),
       onChange: (v) => setPrefs({ design: v }),
     },
     { type: "choice", label: "Suit colours", value: l.colours, options: Object.entries(COLOURS).map(([value, c]) => ({ value, label: c.label, hint: c.hint })), onChange: (v) => setPrefs({ colours: v }) },

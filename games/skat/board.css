@@ -12,9 +12,8 @@
 .sk-trick .sk-at > .sk-card, .sk-mid .sk-at > div { filter: drop-shadow(0 8px 14px rgba(0,0,0,.5)); }
 .sk-trick .sk-at > .sk-card { position: absolute; left: 0; top: 0; }
 /* A card: the art in a rounded frame. */
-.sk-card { border-radius: 7px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
-.sk-card img, .sk-card svg { display: block; pointer-events: none; user-select: none; }
-.sk-back { background: transparent; box-shadow: none; }
+/* The cards are the platform library's (E-281); .sk-card is their place. */
+.sk-card .gtc { pointer-events: none; user-select: none; }
 /* Tricks won, beside the plates. */
 .sk-stack > div { filter: drop-shadow(0 3px 5px rgba(0,0,0,.4)); }
 /* The count of tricks: large, between the middle and the top of the pile, clear of the back's medallion (E-063). */
