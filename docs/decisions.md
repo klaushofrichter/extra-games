@@ -5138,4 +5138,4 @@ Records are history: an older record is not edited when a newer one changes it. 
 - **E-281 · 2026-12-26 · Klaus** — **Skat plays with the platform's card library** (games-service D-469, D-481). Klaus: "it should use the library now", with the same card faces as before, "just limited amount": the Berlin and the English pattern, both backs, and the suit colours classic or tournament. What a table has chosen stays.
   - The cards look a little different, as the library draws them: larger signs in the corners, a larger ace, round corners, the figures in a somewhat smaller frame.
   - Skat's own pictures (4.2 MB) and `scripts/skat-cards.py` are gone. The unmerged plan of a third design with 32 pictures of its own is superseded: Hold'em's Classic is in the library and would be one word here.
-  - Skat needs a table with games-service 2026.12.25.1 or newer now, and 2026.12.26.x for the tournament's colours.
+  - Skat needs a table with games-service 2026.12.25.1 or newer now, and 2026.12.26.1 for the tournament's colours.
