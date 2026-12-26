@@ -8,9 +8,8 @@
 .skd-trick { flex: none; display: flex; gap: 3px; }
 .skd-open { margin-top: 3px; }
 .skd-chip { display: inline-block; padding: 0 5px; border-radius: 5px; background: #f7f3e8; font-weight: 800; font-size: .95em; line-height: 1.35; }
-.sk-card { border-radius: 5px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
-.sk-card img, .sk-card svg { display: block; pointer-events: none; }
-.sk-back { background: transparent; box-shadow: none; }
+/* The cards are the platform library's (E-281); .sk-card is their place. */
+.sk-card .gtc { pointer-events: none; }
 .sk-sym { font-family: Georgia, serif; text-shadow: 0 0 2px #fff, 0 0 3px #fff; }
 /* The release line under the status (games-service D-193): let go of a card above it to play it. */
 .skd-line { position: relative; flex: none; height: 22px; margin-top: -2px; border-top: 2px dashed rgba(255,255,255,.12); text-align: center; color: rgba(255,255,255,.5); font-size: .8em; }
@@ -33,7 +32,6 @@
 /* The hand takes the rest of the screen; deck.js lays the cards out in it (E-063). */
 .skd-hand { position: relative; flex: 1 1 0; min-height: 0; }
 .skd-card { position: absolute; touch-action: none; transition: transform .15s, left .25s, top .25s; filter: drop-shadow(0 3px 6px rgba(0,0,0,.45)); }
-.skd-card .sk-card { border-radius: 7px; }
 .skd-card.ok { transform: translateY(-10px); filter: drop-shadow(0 0 8px rgba(255,209,102,.9)); }
 .skd-card.no { filter: brightness(.5) saturate(.5) drop-shadow(0 3px 6px rgba(0,0,0,.45)); }
 .skd-card.sel { transform: translateY(-10px); filter: drop-shadow(0 0 4px rgba(229,72,77,1)) drop-shadow(0 0 10px rgba(229,72,77,.95)); }

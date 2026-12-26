@@ -1016,7 +1016,8 @@ def main():
             k.evaluate("""() => new MutationObserver(() => {
                 const t = document.querySelector('.ned-main')?.textContent ?? '';
                 if (t.includes('The last round') && !window.__ending) window.__ending = Date.now();
-                if (document.querySelector('.ned-main .ned-big') && /\\bwins?\\b/.test(document.querySelector('.ned-main .ned-big').textContent) && !window.__result) window.__result = Date.now();
+                // The platform's card with the result: it comes once the board has shown the end (games-service D-461).
+                if (!window.__result && [...document.querySelectorAll('.card .display')].some((e) => /\\bwins?\\b/.test(e.textContent))) window.__result = Date.now();
             }).observe(document.body, { subtree: true, childList: true, characterData: true })""")
             board.evaluate("() => new MutationObserver(() => { if (document.querySelector('.ne-win') && !window.__win) window.__win = Date.now(); }).observe(document.body, { subtree: true, childList: true })")
             for _ in range(400):
@@ -1065,6 +1066,7 @@ def main():
             board.locator(".ne-win").click()
             assert r5["end"], "the End of game card in the last round"
             assert r5.get("kinds"), "a kind heading while the rounds were carried out (E-143)"
+            wait(lambda: k.evaluate("window.__result"), 30, "the result on the phone")
             ending, result, win = k.evaluate("window.__ending"), k.evaluate("window.__result"), board.evaluate("window.__win")
             print("ending, results, announcement (ms):", ending, result, win)
             assert ending and result and win and ending < result, "the phones waited for the board's last round (E-137)"

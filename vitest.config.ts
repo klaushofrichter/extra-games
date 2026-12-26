@@ -5,7 +5,9 @@ const sdk = (f: string) => fileURLToPath(new URL(`./.games-service/packages/sdk/
 
 export default defineConfig({
   // The same mapping the table host makes for `@game-table/sdk` (games-service D-097).
-  resolve: { alias: [{ find: /^@game-table\/sdk\/cards$/, replacement: sdk("cards.ts") }, { find: /^@game-table\/sdk$/, replacement: sdk("index.ts") }] },
+  resolve: { alias: [{ find: /^@game-table\/sdk\/cards$/, replacement: sdk("cards.ts") }, { find: /^@game-table\/sdk$/, replacement: sdk("index.ts") },
+    // What boards and phones load from the platform, for the modules of a game that use it (the card library, E-281).
+    { find: /^\/shared\//, replacement: fileURLToPath(new URL("./.games-service/apps/table-host/public/shared/", import.meta.url)) }] },
   server: { fs: { allow: ["."] } },
   test: {
     include: ["tests/**/*.test.ts"],

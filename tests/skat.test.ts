@@ -7,9 +7,8 @@ import { agentFor, bidLimit, nullRisk, plans } from "../games/skat/ai/agent.ts";
 import { HOLD_MS, RESUME_MIN_MS, dealCards, handsFor, type State } from "../games/skat/rules.ts";
 import { BID_VALUES, cardPoints, deck, legalCards, matadors, seegerFabian, settle, trickWinner, type Card, type Contract } from "../games/skat/skat.ts";
 // @ts-ignore: a plain browser module of the game, with no types
-import { BID_VALUES as PHONE_BIDS, cardBack, cardFace, faceUrl, finalInfo, isCard, sortHand } from "../games/skat/assets/cards.js";
+import { BID_VALUES as PHONE_BIDS, DESIGNS, cardBack, cardFace, finalInfo, isCard, sortHand } from "../games/skat/assets/cards.js";
 import { GAMES_DIR, loadGame, playOut as playAll, replaysExactly, start as startGame, type Game } from "./harness.ts";
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 let game: Game;
@@ -55,24 +54,27 @@ describe("the cards and the bid values", () => {
     expect(PHONE_BIDS).toEqual(list);
   });
 
-  it("draws every face from its file: Berlin courts by default, English number cards and aces; colours and backs", () => {
-    for (const c of deck()) {
-      expect(cardFace(c, 64, 96)).toMatch(/src="\/games\/skat\/assets\/cards\/(berlin|english)\//);
-      expect(isCard(c)).toBe(true);
+  it("draws its cards with the platform's library: two designs, the tournament's colours, two backs (E-281)", () => {
+    for (const design of ["berlin", "english"]) for (const colours of ["classic", "tournament"]) {
+      const drawn = deck().map((c) => cardFace(c, 64, 96, { design, colours }));
+      expect(new Set(drawn).size).toBe(32);
+      for (const m of drawn) {
+        expect(m).toContain(`gtc-${design} `);
+        expect(m).toContain("width:64px;height:96px;--w:64px");
+        expect(m).toContain("--ratio:1.5");
+        expect(/ four"/.test(m)).toBe(colours === "tournament");
+      }
     }
-    expect(faceUrl("cJ", {})).toBe("/games/skat/assets/cards/berlin/club-jack.webp");
-    expect(faceUrl("c7", {})).toBe("/games/skat/assets/cards/english/club-7.svg");
-    expect(faceUrl("sQ", { colours: "tournament" })).toBe("/games/skat/assets/cards/berlin-tournament/spade-queen.webp");
-    expect(faceUrl("sQ", { design: "english", colours: "tournament" })).toBe("/games/skat/assets/cards/english-tournament/spade-queen.svg");
-    expect(faceUrl("hT", { colours: "tournament" })).toBe("/games/skat/assets/cards/english/heart-10.svg");
-    expect(faceUrl("cA", { design: "nonsense" })).toBe("/games/skat/assets/cards/english/club-ace.svg");
-    expect(cardBack(64, 96, {})).toContain("/backs/classic.webp");
+    expect(cardFace("cJ", 64, 96, {})).toMatch(/gtc-berlin s-c" role="img" aria-label="jack of clubs"/);
+    expect(cardFace("hT", 64, 96, { design: "nonsense" })).toMatch(/gtc-berlin s-h" role="img" aria-label="10 of hearts"/);
+    expect(Object.keys(DESIGNS)).toEqual(["berlin", "english"]);
+    // The names tables have kept for the backs.
+    expect(cardBack(64, 96, {})).toContain("/backs/lattice.webp");
+    expect(cardBack(64, 96, { back: "classic" })).toContain("/backs/lattice.webp");
     expect(cardBack(64, 96, { back: "skylar" })).toContain("/backs/skylar.webp");
-    expect(cardBack(64, 96, { back: '"><x' })).toContain("/backs/classic.webp");
-    // Every file a look can name exists.
-    for (const design of ["berlin", "english"]) for (const colours of ["classic", "tournament"]) for (const c of deck()) expect(existsSync(join(GAMES_DIR, "skat", faceUrl(c, { design, colours }).replace("/games/skat/", "")))).toBe(true);
+    expect(cardBack(64, 96, { back: '"><x' })).toContain("/backs/lattice.webp");
     // Anything but a real card (a gesture's item, games-service D-202) is drawn as the back.
-    for (const bad of ['"><img src=x onerror=alert(1)>', "zz", null, "cJx"]) expect(cardFace(bad, 64, 96)).toBe(cardBack(64, 96));
+    for (const bad of ['"><img src=x onerror=alert(1)>', "zz", null, "cJx", "Jc"]) expect(cardFace(bad, 64, 96)).toBe(cardBack(64, 96));
   });
 
   it("sorts a hand: jacks first while bidding, trumps first in a game, Null by suit", () => {

@@ -89,7 +89,9 @@ def sling(d, el):
     sling_off(d, el, ".skd", XS)
 
 
-EDGE_BACK = "() => [...document.querySelectorAll('.sling-layer .sling-item img')].filter((i) => i.closest('.sling-item').style.visibility !== 'hidden').map((i) => i.getAttribute('src'))"
+# What a card of the platform's library shows (E-281): the picture on its back, or its design and its name.
+CARD = "((e) => e.classList.contains('back') ? getComputedStyle(e).getPropertyValue('--art') : `${e.className} ${e.getAttribute('aria-label')}`)"
+EDGE_BACK = "() => [...document.querySelectorAll('.sling-layer .sling-item .gtc')].filter((i) => i.closest('.sling-item').style.visibility !== 'hidden').map(" + CARD + ")"
 
 
 # Continuity (E-063): the last place of every card's flight on the board, and where the board draws it the frame after
@@ -100,12 +102,12 @@ LANDINGS = """() => {
   const rect = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
   const loop = () => {
     for (const f of document.querySelectorAll('.sling-flight')) {
-      const c = f.querySelector('.sk-card'), i = c?.querySelector('img');
-      if (c) flying.set(f, { src: i?.getAttribute('src') ?? '', r: rect(c), t: performance.now() });
+      const c = f.querySelector('.sk-card'), i = c?.querySelector('.gtc');
+      if (c) flying.set(f, { src: i?.outerHTML ?? '', r: rect(c), t: performance.now() });
     }
     for (const [f, v] of flying) if (!f.isConnected) {
       flying.delete(f);
-      const here = [...document.querySelectorAll('.sk-trick .sk-card')].find((c) => c.querySelector('img')?.getAttribute('src') === v.src);
+      const here = [...document.querySelectorAll('.sk-trick .sk-card')].find((c) => c.querySelector('.gtc')?.outerHTML === v.src);
       if (here) window.skLandings.push({ src: v.src, flight: v.r, drawn: rect(here) });
     }
     requestAnimationFrame(loop);
@@ -126,11 +128,11 @@ def sling_held(d, el, board):
     for i in range(1, 16):
         d.mouse.move(x + 6 * i / 15, y + (top - b["height"] * 0.35 - y) * i / 15)
         time.sleep(0.015)
-    wait(lambda: any("/backs/classic.webp" in s for s in board.evaluate(EDGE_BACK)), 5, "the held card's back at the player's edge")
+    wait(lambda: any("/backs/lattice.webp" in s for s in board.evaluate(EDGE_BACK)), 5, "the held card's back at the player's edge")
     shot(board, "board-edge-back-classic")
     for back in ["skylar", "classic"]:
         a("POST", "/game/prefs", {"prefs": {"back": back}})
-        wait(lambda: (lambda srcs: srcs and all(f"/backs/{back}.webp" in s for s in srcs))(board.evaluate(EDGE_BACK)), 5, f"the held card shows the {back} back")
+        wait(lambda: (lambda srcs: srcs and all(f"/backs/{'lattice' if back == 'classic' else back}.webp" in s for s in srcs))(board.evaluate(EDGE_BACK)), 5, f"the held card shows the {back} back")
         if back == "skylar":
             shot(board, "board-edge-back-skylar")
     for i in range(1, 8):
@@ -756,7 +758,7 @@ def take_turn(d, board, bidder):
         wait(lambda: d.locator(".skd-card").count() < n, 5, f"{d.label}: the slung card {cid} was not played")
         if not seen["landed"]:
             # The card comes onto the board and lies in the trick (or has gone with a finished trick).
-            wait(lambda: board.locator(f'.sk-trick img[src*="/cards/"]').count() > 0, 5, "the card in the trick on the board")
+            wait(lambda: board.locator(".sk-trick .gtc[role=img]").count() > 0, 5, "the card in the trick on the board")
             shot(board, "board-trick")
             seen["landed"] = True
         return True
@@ -985,7 +987,7 @@ def main():
             assert board.locator(".sk-root .kit-plate").count() == 3, "three seat plates"
             assert board.locator(".sk-mid .sk-back").count() == 2, "the skat face down"
             assert board.locator(".sk-info").inner_text().startswith("Hand 1 of 12"), board.locator(".sk-info").inner_text()
-            assert board.locator(".sk-trick img").count() == 0, "a card on the board before anyone played"
+            assert board.locator(".sk-trick .gtc").count() == 0, "a card on the board before anyone played"
 
             T.rules_sheet(decks[1], "Skat", 6, shot="rules")
             # The learning aids (E-068): the bid hint on each phone in the first bidding, and the hand's size unchanged.
@@ -997,10 +999,12 @@ def main():
 
             for d in decks:
                 assert d.locator(".skd-card").count() in (0, 10), f"{d.label} shows {d.locator('.skd-card').count()} cards"
-            # The phone of the player dealt in holds ten faces whose images load.
+            # The phone of the player dealt in holds ten faces.
             for d in decks:
                 if d.locator(".skd-card").count():
-                    wait(lambda: d.evaluate("[...document.querySelectorAll('.skd-card img')].every(i => i.complete && i.naturalWidth > 0)"), 10, f"{d.label}: card images")
+                    assert d.locator(".skd-card .gtc-berlin[role=img]").count() == 10, f"{d.label}: ten faces of the Berlin pattern"
+                    shape = d.evaluate("() => [...document.querySelectorAll('.skd-card')].map((e) => { const a = e.querySelector('.sk-card'), b = e.querySelector('.gtc'); return [a.offsetWidth - b.offsetWidth, a.offsetHeight - b.offsetHeight]; })")
+                    assert all(abs(x) <= 1 and abs(y) <= 1 for x, y in shape), f"{d.label}: the faces fill their places: {shape}"
                     shot(d, f"deck-start-{d.label}")
                     hand_check(d, 10, "ten cards")
 
@@ -1103,16 +1107,16 @@ def main():
             # The default look: the classic back.
             assert seen["three"], "never saw a full trick on the turned board"
             wait(lambda: board.locator(".sk-panel:not([hidden])").count() or True, 1)
-            imgs = lambda: board.evaluate("() => [...document.querySelectorAll('.sk-root img')].map(i => i.getAttribute('src'))")
-            assert any("/backs/classic.webp" in s for s in imgs()), "the classic back on the board"
+            cards = lambda p, root: p.evaluate("(q) => [...document.querySelectorAll(q)].map(" + CARD + ")", f"{root} .gtc")
+            assert any("/backs/lattice.webp" in s for s in cards(board, ".sk-root")), "the classic back on the board"
             # The looks are prefs of the board's settings, which the phones read too.
             a("POST", "/game/prefs", {"prefs": {"design": "english", "colours": "tournament", "back": "skylar"}})
-            wait(lambda: any("/backs/skylar.webp" in s for s in imgs()), 10, "the other back on the board")
+            wait(lambda: any("/backs/skylar.webp" in s for s in cards(board, ".sk-root")), 10, "the other back on the board")
             time.sleep(0.5)
-            berlin = board.evaluate("() => [...document.querySelectorAll('.sk-root img')].filter(i => i.getAttribute('src').includes('/cards/berlin')).map(i => i.closest('[class]').parentElement.className + ' ' + i.getAttribute('src'))")
+            berlin = [s for s in cards(board, ".sk-root") if "gtc-berlin" in s]
             assert not berlin, f"Berlin faces after choosing the English pattern: {berlin}"
             for d in decks:
-                wait(lambda: all("/cards/berlin" not in s for s in d.evaluate("() => [...document.querySelectorAll('.skd-card img')].map(i => i.getAttribute('src'))")), 10, f"{d.label}: English faces")
+                wait(lambda: all("gtc-english" in s and "four" in s for s in cards(d, ".skd-card")), 10, f"{d.label}: English faces in tournament colours")
             shot(board, "board-looks")
             shot(decks[0], "deck-looks-Klaus")
 
