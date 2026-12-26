@@ -357,7 +357,7 @@ def with_phones(browser, board):
     k.locator(".lod-lid").click()
     for d in decks:
         T.check(d, f"{d.label} at the start")
-    T.rules_sheet(decks[1], "Lights On", 4)  # latitude and longitude are listed too, though they do not apply
+    T.rules_sheet(decks[1], "Lights On", 2)  # not latitude and longitude: they apply to a place of one's own only (games-service D-449)
     # Another portrait (E-213): sixteen to choose from, those of others taken; the board shows the choice.
     pictures = lambda: board.locator(".kit-plate .lo-facepic").evaluate_all("(l) => l.map((e) => e.style.backgroundPosition)")
     was = pictures()
@@ -888,7 +888,7 @@ def main():
             quiet.wait_for_selector("button.tile")
             ai_game(quiet, 4, 99, "board-4", ("south",))
             quiet.locator("#stats-button").wait_for(timeout=30000)
-            assert "Awards and Results" in quiet.inner_text("#stats-button")
+            assert "Awards & Results" in quiet.inner_text("#stats-button")
             assert missing == [], missing
             browser.close()
         assert T.problems == [], "\n".join(T.problems)
