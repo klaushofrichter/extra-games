@@ -47,16 +47,16 @@
   to { box-shadow: 0 0 0 7px #7fe0ff, 0 0 0 9px rgba(10,40,60,.7), 0 0 28px 9px rgba(127,224,255,.85); } }
 /* the solo status (E-185), centred on the board's far side (E-191: board-solo.js places and turns it) */
 .mjs-status { position: absolute; left: 960px; top: 40px; display: flex; gap: 28px; padding: 8px 18px; border-radius: 12px; white-space: nowrap;
-  background: rgba(8,22,15,.78); color: #f3ead2; font: 600 22px system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.3);
+  font: 600 22px system-ui, sans-serif;
   transform: translate(-50%, -50%); transform-origin: 50% 50%; }
 .mjs-status[hidden], .mjs-status > [hidden] { display: none; }
 /* No win possible any more (E-197): said in the bar in place of the free pairs, in a warm amber */
-.mjs-status .noway { color: #ffc46b; }
+.mjs-status .noway { color: var(--mjq-warn); }
 .mjs-note { position: absolute; left: 960px; bottom: 170px; max-width: 900px; padding: 14px 26px; border-radius: 14px;
-  background: rgba(10,25,18,.85); color: #fff; font: 600 26px system-ui, sans-serif; text-align: center; transform-origin: 50% 0; }
+  font: 600 26px system-ui, sans-serif; text-align: center; text-wrap: balance; transform-origin: 50% 0; }
 /* the music's note when the board's audio waits for a first touch (E-189): small and quiet, bottom left */
-.mjs-music-hint { position: absolute; left: 24px; bottom: 20px; padding: 6px 14px; border-radius: 10px; background: rgba(8,22,15,.55);
-  color: #f3ead2; font: 500 17px system-ui, sans-serif; opacity: .75; cursor: pointer; }
+.mjs-music-hint { position: absolute; left: 24px; bottom: 20px; padding: 6px 14px; border-radius: 10px;
+  font: 500 17px system-ui, sans-serif; opacity: .8; cursor: pointer; }
 .mjs-music-hint[hidden] { display: none; }
 .mjs-note.won { padding: 18px 34px; font-size: 34px; color: var(--mjw-gold); }
 
@@ -204,6 +204,24 @@
 .mj-root[data-background="plain"] :is(.mjb-panel, .mjs-note.won) { --mjw-soft: #b9d3c4; border: 1px solid rgba(255,255,255,.28);
   background: rgba(9,40,28,.93); box-shadow: 0 14px 50px rgba(0,0,0,.55); }
 .mj-root[data-background="plain"] :is(.mjb-panel h2, .mjb-final, .mjs-note.won) { font-family: system-ui, sans-serif; }
+
+/* The solo game's other notes, its status bar and the music's note (E-283): the same material without the frame, so
+   "Cleared!" still stands out. --mjq-*: the text, "No win possible" in the bar, the edge. */
+.mj-root { --mjq-fg: #f3ead2; --mjq-warn: #ffc46b; --mjq-line: rgba(255,255,255,.2); }
+.mj-root :is(.mjs-note:not(.won), .mjs-status, .mjs-music-hint) { color: var(--mjq-fg); border: 1px solid var(--mjq-line);
+  background: rgba(8,30,20,.86); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.mj-root[data-background="jade"] :is(.mjs-note:not(.won), .mjs-status, .mjs-music-hint) { --mjq-line: rgba(201,164,92,.6); border-radius: 6px;
+  background: linear-gradient(rgba(4,30,19,.6), rgba(3,24,15,.72)), url("assets/bg/jade.webp") center / 1920px auto, #14563a;
+  box-shadow: 0 0 0 3px #3b1a12, 0 5px 16px rgba(0,0,0,.45); }
+.mj-root[data-background="lantern"] :is(.mjs-note:not(.won), .mjs-status, .mjs-music-hint) { --mjq-fg: #f4ddc9; --mjq-warn: #ffc07a; --mjq-line: rgba(214,78,62,.75);
+  background: linear-gradient(rgba(20,32,66,.8), rgba(12,20,44,.88)), #16233f; box-shadow: 0 0 16px rgba(226,74,50,.22), 0 4px 14px rgba(0,0,0,.4); }
+.mj-root[data-background="bamboo"] :is(.mjs-note:not(.won), .mjs-status, .mjs-music-hint) { --mjq-fg: #2e4620; --mjq-warn: #9a3412; --mjq-line: #9c7a3c; border-width: 2px; border-radius: 8px;
+  background: linear-gradient(rgba(250,241,214,.86), rgba(245,233,200,.88)), url("assets/bg/bamboo.webp") center / 1920px auto; box-shadow: 0 4px 12px rgba(70,50,20,.4); }
+.mj-root[data-background="lacquer"] :is(.mjs-note:not(.won), .mjs-status, .mjs-music-hint) { --mjq-fg: #f0d9a0; --mjq-warn: #ffc46b; --mjq-line: rgba(217,178,87,.7); border-radius: 4px;
+  background: linear-gradient(180deg, #5c0e0b, #460907); }
+.mj-root[data-background="ink"] :is(.mjs-note:not(.won), .mjs-status, .mjs-music-hint) { --mjq-fg: #23221f; --mjq-warn: #a3271b; --mjq-line: rgba(40,36,28,.5); border-radius: 3px;
+  background: rgba(247,241,226,.94); box-shadow: 0 4px 12px rgba(40,30,16,.3); }
+.mj-root[data-background="plain"] :is(.mjs-note:not(.won), .mjs-status, .mjs-music-hint) { --mjq-fg: #e4eee8; --mjq-line: rgba(255,255,255,.25); background: rgba(9,40,28,.88); }
 
 /* ---------- the seat plates and the platform's buttons in the board's style (E-179) ---------- */
 /* The plates are the platform's (seatPlates in the game's own layer): a carved rosewood plaque with a gold inlay
