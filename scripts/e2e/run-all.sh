@@ -12,16 +12,21 @@ mkdir -p "$OUT"
 [ -d .games-service ] || { echo "run scripts/games-service.sh first" >&2; exit 1; }
 GAMES=" ${E2E_GAMES:-all} "
 SHARD=${E2E_SHARD:-}
+# The game a check is for: the folder in games/ whose name begins the check's name (nebula_express_maps: nebula-express).
+game_of() {
+  local name=${1//_/-}
+  until [ -d "games/$name" ]; do
+    [[ "$name" == *-* ]] || { echo "shards.txt: no game in games/ for the check $1" >&2; return 1; }
+    name=${name%-*}
+  done
+  echo "$name"
+}
 status=0
 rows=()
 while read -r check shard _; do
   [[ -z "$check" || "$check" == \#* ]] && continue
   [[ -z "$SHARD" || "$shard" == "$SHARD" ]] || continue
-  game=${check%_seats}
-  game=${game%_instruments}
-  game=${game%_maps}
-  game=${game%_stars}
-  game=${game//_/-}
+  game=$(game_of "$check")
   [[ "$GAMES" == " all " || "$GAMES" == *" $game "* ]] || continue
   script=scripts/e2e/$check.py
   echo "== $script"
