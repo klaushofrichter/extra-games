@@ -695,7 +695,7 @@ def main():
             board.wait_for_selector("#stats-button:not([hidden])", timeout=20000)
             themed = board.evaluate(BUTTON_STYLE)
             assert "button.webp" in themed["borderImage"], f"the brass button: {themed}"
-            assert themed["text"].startswith("Awards and Results"), themed
+            assert themed["text"].startswith("Awards & Results"), themed
             bb = board.locator("#stats-button").bounding_box()
             shot(board, "button-themed")
             board.screenshot(path=os.path.join(OUT, "copper-pipes-button-themed-close.png"), clip={"x": bb["x"] - 30, "y": bb["y"] - 30, "width": bb["width"] + 60, "height": bb["height"] + 60})

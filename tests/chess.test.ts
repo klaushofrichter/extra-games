@@ -201,9 +201,9 @@ describe("clocks", () => {
     g.line("e2e4");
     expect(g.s().clock!.left).toEqual([177_000, 180_000]);
     g.clock.t = 12_000;
-    g.rt.pause("cloud");
+    g.rt.pause("player");
     g.clock.t = 600_000; // ten minutes away: nobody's clock runs
-    g.rt.resume("cloud");
+    g.rt.resume("player");
     g.clock.t = 601_000;
     g.line("e7e5");
     expect(g.s().clock!.left).toEqual([177_000, 174_000]); // 7 s + 1 s thinking, +2 s
