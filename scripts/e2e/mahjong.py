@@ -23,6 +23,7 @@ Four players (Hong Kong rules, One hand), phase 2 (E-170):
     panel's Decline.
   - E-187: the Lobby button in the style of the background shown, a look of its own on each (Random's drawn one too),
     its ornament loaded; a close-up of it on every background.
+  - E-282: the result panel in the style of each background: made of its picture, inside the board (a shot of each).
   - E-189: the solo game's music: set on the phone (a style and a volume), the board's audio graph playing it (after a
     tap on its note, when the board's audio waits for one), volume 0 stopping it, the deal's end stopping it, and the
     next game on the same table starting with the kept choice.
@@ -1171,6 +1172,29 @@ def lobby_look(board, shot=None):
     return json.dumps(look, sort_keys=True)
 
 
+def panel_looks(board, T):
+    """The result panel in the style of the background shown (E-282): a look of its own on each, its pictures fetched,
+    and the panel inside the board."""
+    root = board.locator(".mj-root")
+    shown = root.get_attribute("data-background")
+    seen = {}
+    for b in BACKGROUNDS:
+        root.evaluate("(e, b) => (e.dataset.background = b)", b)
+        look = board.locator(".mjb-panel").evaluate("""(e) => { const s = getComputedStyle(e), h = getComputedStyle(e.querySelector('h2'));
+          return { image: s.backgroundImage, frame: s.borderImageSource, border: s.borderTopColor + s.borderTopWidth, color: s.backgroundColor, fg: s.color, head: h.color }; }""")
+        for u in re.findall(r'url\("?([^")]+)', look["image"] + look["frame"]):
+            assert board.evaluate("(u) => fetch(u).then((r) => r.ok)", u), f"{b}: the panel's picture {u}"
+        if b in PICTURES:
+            assert f"bg/{b}.webp" in look["image"], f"{b}: the panel is not made of its background: {look['image']}"
+        box = board.locator(".mjb-panel").bounding_box()
+        assert box["x"] >= 0 and box["y"] >= 0 and box["x"] + box["width"] <= 1920 and box["y"] + box["height"] <= 1080, f"{b}: the panel {box}"
+        board.wait_for_timeout(150)
+        T.shot(board, f"board-panel-{b}")
+        seen[b] = json.dumps(look, sort_keys=True)
+    assert len(set(seen.values())) == len(BACKGROUNDS), f"two backgrounds share a panel: {seen}"
+    root.evaluate("(e, b) => (e.dataset.background = b)", shown)
+
+
 def claim_time(board, T):
     """The time to claim changes during the game in the board's gear (E-178): the gear shows the table's new time."""
     gear_pick(board, "Time to claim a discard", "8 seconds")
@@ -1476,6 +1500,7 @@ def four(browser):
         time.sleep(0.8)
         T.shot(board, "board-final")
         seen["panel"] = seen["panel"] or board.locator(".mjb-panel:not([hidden])").count() > 0
+        panel_looks(board, T)
         st = T.a("GET", "/state")
         assert st["phase"] == "finished", f"the game did not finish (phase {st['phase']})"
         assert seen["drew"] > 0 and seen["discarded"] > 0, seen
