@@ -58,6 +58,10 @@ describe("the winning panel follows the background (E-282)", () => {
     expect(looks.size).toBe(BACKGROUNDS.length);
   });
 
+  it("so do the solo game's other notes and its status bar (E-283)", () => {
+    for (const { id } of BACKGROUNDS as { id: string }[]) expect(css, id).toContain(`.mj-root[data-background="${id}"] :is(.mjs-note:not(.won), .mjs-status, .mjs-music-hint) {`);
+  });
+
   it("the pictures it uses are the background's own", () => {
     for (const m of css.matchAll(/data-background="(\w+)"\] :is\(\.mjb-panel, \.mjs-note\.won\) \{([^}]*)\}/g))
       for (const u of m[2].matchAll(/url\("assets\/bg\/(\w+)\.webp"\)/g)) expect(u[1]).toBe(m[1]);
