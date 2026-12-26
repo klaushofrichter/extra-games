@@ -37,6 +37,7 @@ const BESIDE_BOARD = (() => {
 const ROLE = { forehand: "Forehand", middlehand: "Middlehand", rearhand: "Rearhand", out: "You deal and sit out" };
 
 export function mount(root, ctx) {
+  useStyles("/shared/cards.css");
   useStyles("/games/skat/deck.css");
   root.innerHTML = `<div class="skd-page"><div class="skd">
     <div class="card skd-status"><div class="eyebrow skd-top"></div><button type="button" class="skd-hintbtn" data-h="toggle" hidden><span>Hint</span></button>
