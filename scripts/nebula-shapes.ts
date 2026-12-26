@@ -98,24 +98,26 @@ function contour(f: Float64Array, nx: number, ny: number, x0: number, y0: number
   return loops;
 }
 
-/** Ramer–Douglas–Peucker on a closed loop. */
+/** Douglas–Peucker on an open line. */
+function simplifyOpen(pts: P[], tol: number): P[] {
+  if (pts.length < 3) return pts;
+  let far = 0, fd = -1;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const d = segDist(pts[i], pts[0], pts[pts.length - 1]);
+    if (d > fd) (fd = d), (far = i);
+  }
+  if (fd <= tol) return [pts[0], pts[pts.length - 1]];
+  return [...simplifyOpen(pts.slice(0, far + 1), tol).slice(0, -1), ...simplifyOpen(pts.slice(far), tol)];
+}
+
+/** The same on a closed loop. */
 function simplify(loop: P[], tol: number): P[] {
-  const rdp = (pts: P[]): P[] => {
-    if (pts.length < 3) return pts;
-    let far = 0, fd = -1;
-    for (let i = 1; i < pts.length - 1; i++) {
-      const d = segDist(pts[i], pts[0], pts[pts.length - 1]);
-      if (d > fd) (fd = d), (far = i);
-    }
-    if (fd <= tol) return [pts[0], pts[pts.length - 1]];
-    return [...rdp(pts.slice(0, far + 1)).slice(0, -1), ...rdp(pts.slice(far))];
-  };
   let far = 0, fd = -1;
   loop.forEach((p, i) => {
     const d = Math.hypot(p.x - loop[0].x, p.y - loop[0].y);
     if (d > fd) (fd = d), (far = i);
   });
-  const a = rdp(loop.slice(0, far + 1)), b = rdp([...loop.slice(far), loop[0]]);
+  const a = simplifyOpen(loop.slice(0, far + 1), tol), b = simplifyOpen([...loop.slice(far), loop[0]], tol);
   return [...a.slice(0, -1), ...b.slice(0, -1)];
 }
 
@@ -128,61 +130,6 @@ export interface ClusterShape {
   inner: number[][];
   /** the soft edge's width, px */
   fade: number;
-}
-
-/** The outline of cluster `k` of a map with these stars. */
-export function clusterShape(stars: { x: number; y: number; k: number }[], k: number): ClusterShape {
-  const { step, R, RL, k: K, k2, MARGIN, CLEAR, simplify: tol } = SHAPE;
-  const own = stars.filter((s) => s.k === k), other = stars.filter((s) => s.k !== k);
-  const dOtherAt = (p: P) => Math.min(Infinity, ...other.map((s) => Math.hypot(p.x - s.x, p.y - s.y)));
-  const dOwnAt = (p: P) => Math.min(...own.map((s) => Math.hypot(p.x - s.x, p.y - s.y)));
-  // A ribbon only where the margin from the other clusters leaves room for it along its whole length (a ribbon cut
-  // half-way would leave a stub pointing nowhere).
-  const tree = mst(own)
-    .map(([i, j]) => [own[i], own[j]] as [P, P])
-    .filter(([a, b]) => Array.from({ length: 21 }, (_, n) => ({ x: a.x + ((b.x - a.x) * n) / 20, y: a.y + ((b.y - a.y) * n) / 20 })).every((p) => (dOwnAt(p) - dOtherAt(p) + MARGIN) / 2 < -RL && dOtherAt(p) > CLEAR + RL));
-  const pad = R + 3 * step;
-  const x0 = Math.floor((Math.min(...own.map((s) => s.x)) - pad) / step) * step, y0 = Math.floor((Math.min(...own.map((s) => s.y)) - pad) / step) * step;
-  const nx = Math.ceil((Math.max(...own.map((s) => s.x)) + pad - x0) / step) + 1, ny = Math.ceil((Math.max(...own.map((s) => s.y)) + pad - y0) / step) + 1;
-  const f = new Float64Array(nx * ny);
-  let deepest = 0;
-  for (let j = 0; j < ny; j++)
-    for (let i = 0; i < nx; i++) {
-      const p = { x: x0 + i * step, y: y0 + j * step };
-      let o = Infinity, dOwn = Infinity;
-      for (const s of own) {
-        const d = Math.hypot(p.x - s.x, p.y - s.y);
-        dOwn = Math.min(dOwn, d);
-        o = o === Infinity ? d - R : smin(o, d - R, K);
-      }
-      for (const [a, b] of tree) o = smin(o, segDist(p, a, b) - RL, K);
-      let dOther = Infinity;
-      for (const s of other) dOther = Math.min(dOther, Math.hypot(p.x - s.x, p.y - s.y));
-      let v = o;
-      if (dOther < Infinity) v = smax(smax(v, (dOwn - dOther + MARGIN) / 2, k2), CLEAR - dOther, k2);
-      // The grid's rim is outside, so every loop closes.
-      if (i === 0 || j === 0 || i === nx - 1 || j === ny - 1) v = Math.max(v, 1);
-      f[j * nx + i] = v;
-      deepest = Math.max(deepest, -v);
-    }
-  const fade = Math.round(Math.max(12, Math.min(26, deepest * 0.25)));
-  // Kept: outer loops round one of the cluster's stars, and holes round another cluster's star (a gap among the
-  // cluster's own stars is filled).
-  const holds = (l: P[], p: P) => {
-    let inside = false;
-    for (let i = 0, j = l.length - 1; i < l.length; j = i++)
-      if (l[i].y > p.y !== l[j].y > p.y && p.x < ((l[j].x - l[i].x) * (p.y - l[i].y)) / (l[j].y - l[i].y) + l[i].x) inside = !inside;
-    return inside;
-  };
-  const flat = (loops: P[][], minArea: number, inset: boolean) => {
-    // Outer loops turn the way the largest one turns; holes the other way.
-    const sign = Math.sign(area(loops.reduce((a, b) => (Math.abs(area(b)) > Math.abs(area(a)) ? b : a), loops[0] ?? [])));
-    const outer = (l: P[]) => Math.sign(area(l)) === sign;
-    return loops
-      .filter((l) => Math.abs(area(l)) >= minArea && (outer(l) ? inset || own.some((s) => holds(l, s)) : other.some((s) => holds(l, s))))
-      .map((l) => simplify(l, tol).flatMap((p) => [Math.round(p.x), Math.round(p.y)]));
-  };
-  return { out: flat(contour(f, nx, ny, x0, y0, step, 0), 300, false), inner: flat(contour(f, nx, ny, x0, y0, step, -fade), 120, true), fade };
 }
 
 // ---------- E-201: joined, fitted outlines (a trial on the Trefoil Galaxy) ----------
@@ -226,18 +173,6 @@ function parts(f: Float64Array, nx: number, ny: number) {
   return lab;
 }
 
-/** Douglas–Peucker on an open line. */
-function simplifyOpen(pts: P[], tol: number): P[] {
-  if (pts.length < 3) return pts;
-  let far = 0, fd = -1;
-  for (let i = 1; i < pts.length - 1; i++) {
-    const d = segDist(pts[i], pts[0], pts[pts.length - 1]);
-    if (d > fd) (fd = d), (far = i);
-  }
-  if (fd <= tol) return [pts[0], pts[pts.length - 1]];
-  return [...simplifyOpen(pts.slice(0, far + 1), tol).slice(0, -1), ...simplifyOpen(pts.slice(far), tol)];
-}
-
 /** Long straight runs split every FIT.run px: a Catmull-Rom curve through very uneven points overshoots at the corners. */
 function even(loop: P[]): P[] {
   return loop.flatMap((p, i) => {
@@ -253,7 +188,7 @@ export function fittedShapes(stars: { x: number; y: number; k: number }[]): Clus
   const K_ = Math.max(...stars.map((s) => s.k)) + 1;
   const clusters = Array.from({ length: K_ }, (_, k) => ({ own: stars.filter((s) => s.k === k), other: stars.filter((s) => s.k !== k) }));
   const dist = (p: P, ss: P[]) => Math.min(Infinity, ...ss.map((s) => Math.hypot(p.x - s.x, p.y - s.y)));
-  // 1. Today's outline as a field (clusterShape's), its kept ribbons, and the distances to own and other stars.
+  // 1. The plain outline as a field, its kept ribbons, and the distances to own and other stars.
   const base = clusters.map(({ own, other }) => {
     const tree = mst(own)
       .map(([i, j]) => [own[i], own[j]] as [P, P])

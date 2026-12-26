@@ -46,3 +46,20 @@ describe("the Lobby button follows the background (E-187)", () => {
       for (const sel of m[1].split(/,(?![^(]*\))/)) expect(sel.trim(), sel).toMatch(/^body:has\(\.mj-root\[data-mahjong\]/);
   });
 });
+
+describe("the winning panel follows the background (E-282)", () => {
+  it("every background has a panel of its own, for the four-player result and the solo note alike", () => {
+    const looks = new Set<string>();
+    for (const { id } of BACKGROUNDS as { id: string }[]) {
+      const at = css.indexOf(`.mj-root[data-background="${id}"] :is(.mjb-panel, .mjs-note.won) {`);
+      expect(at, `a panel for the ${id} background`).toBeGreaterThan(-1);
+      looks.add(css.slice(css.indexOf("{", at) + 1, css.indexOf("}", at)));
+    }
+    expect(looks.size).toBe(BACKGROUNDS.length);
+  });
+
+  it("the pictures it uses are the background's own", () => {
+    for (const m of css.matchAll(/data-background="(\w+)"\] :is\(\.mjb-panel, \.mjs-note\.won\) \{([^}]*)\}/g))
+      for (const u of m[2].matchAll(/url\("assets\/bg\/(\w+)\.webp"\)/g)) expect(u[1]).toBe(m[1]);
+  });
+});
