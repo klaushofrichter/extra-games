@@ -23,7 +23,9 @@
     "sim:lights-on-levels": "node scripts/lights-on-levels.ts",
     "sim:orbit-burn": "node scripts/orbit-burn-sim.ts",
     "sim:mahjong": "node scripts/mahjong-sim.ts",
-    "mahjong:art": "node scripts/mahjong-art.ts"
+    "mahjong:art": "node scripts/mahjong-art.ts",
+    "sim:leeward": "node scripts/leeward-run.ts balance.ts",
+    "sim:leeward-fair": "node scripts/leeward-run.ts fairness.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -1,0 +1,77 @@
+// What reaches a table: the game's files load, only served places are asked for, and the drawings are complete.
+import { readdirSync, readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import { ATLAS } from "../games/leeward/assets/atlas.js";
+import { visitor } from "../games/leeward/assets/life.js";
+import { anchors, holdings, place, ways } from "../games/leeward/assets/shape.js";
+import { complete } from "../games/leeward/assets/finale.js";
+import { regions } from "../games/leeward/engine/map.ts";
+import { TILES } from "../games/leeward/engine/tiles.ts";
+import { testHost } from "../.games-service/tests/helpers.ts";
+import { grow } from "../scripts/leeward-grow.ts";
+import { GAMES_DIR } from "./harness.ts";
+
+const dir = new URL("../games/leeward/", import.meta.url), read = (f: string) => readFileSync(new URL(f, dir), "utf8");
+it("a table serves everything the board and the phones ask for", async () => {
+  const t = await testHost({ gamesDir: GAMES_DIR });
+  try {
+    const files = new Set(["board.js", "deck.js", "how-to-play.md", "assets/turn.webp", "assets/cover.webp", "assets/atlas.webp", "assets/sand.webp", "assets/green.webp", "assets/chart.webp", "assets/teak.webp", ...[...TILES.keys()].filter((id) => !id.startsWith("any-")).map((id) => `assets/tiles/${id}.webp`), ...readdirSync(new URL("assets/sounds/", dir)).map((f) => `assets/sounds/${f}`)]);
+    for (const f of ["board.js", "deck.js", ...readdirSync(new URL("assets/", dir)).filter((x) => x.endsWith(".js")).map((x) => `assets/${x}`)]) {
+      const at = f.startsWith("assets/") ? "assets/" : "";
+      for (const m of read(f).matchAll(/(?:from |useStyles\()"(\.\/|\/games\/leeward\/)([^"]+)"/g)) files.add(m[1] === "./" ? at + m[2]! : m[2]!);
+    }
+    for (const f of files) expect((await fetch(`${t.base}/games/leeward/${f}`)).status, f).toBe(200);
+    expect(files.size).toBeGreaterThan(9);
+  } finally {
+    await t.close();
+  }
+});
+it("every part of a tile has a spot for a flag inside it", () => {
+  for (const [id, tile] of [...TILES].filter(([k]) => !k.startsWith("any-"))) {
+    const spots = anchors(id);
+    tile.parts.forEach((_, i) => { for (const v of spots[i]!) expect(v > 5 && v < 115, `${id} ${i}`).toBe(true); });
+  }
+});
+it("the pictures join and finish the same places as the rules", () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const { map } = grow(seed, "typical"), seen = holdings(map), names = new Map<string, number>();
+    regions(map).forEach((r, n) => {
+      for (const p of r.parts) {
+        const h = seen.get(p.tile)![p.part]!;
+        expect(h.open, `${p.tile} ${p.part}`).toBe(r.open > 0);
+        expect(names.get(h.id) ?? n).toBe(n);
+        names.set(h.id, n);
+      }
+    });
+  }
+});
+it("at the end the sea is complete: every place is filled and every side matches", () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const { map } = grow(seed, "typical");
+    const fill = complete(map, 3.3), all = new Map([...map, ...fill].map((t) => [`${t.x},${t.y}`, t]));
+    for (const t of map) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (Math.hypot(dx, dy) < 3.3) expect(all.has(`${t.x + dx},${t.y + dy}`)).toBe(true);
+    expect(fill.filter((t) => TILES.get(t.id)!.parts.some((p) => p.kind === "town")).length / fill.length).toBeLessThan(0.35); // mostly sea
+    expect(complete(map, 3.3)).toEqual(fill);
+    const side = (t: { id: string; turn: number }, s: number) => TILES.get(t.id)!.parts.find((p) => p.slots.includes(((3 * s + 1 - 3 * t.turn) % 12 + 12) % 12))!.kind;
+    for (const t of all.values()) for (const [s, dx, dy] of [[1, 1, 0], [2, 0, 1]] as const) { const n = all.get(`${t.x + dx},${t.y + dy}`); if (n) expect(side(t, s), `${t.x},${t.y}`).toBe(side(n, s + 2 === 4 ? 0 : 3)); else expect(side(t, s)).toBe("meadow"); }
+    for (const [, parts] of holdings([...all.values()])) expect(parts.length).toBeGreaterThan(0);
+  }
+});
+it("bridges and the current go on from tile to tile", () => {
+  const { map } = grow(3, "typical"), ends = new Map<string, number>();
+  const half = (v: number) => Math.round(v * 2) / 2;
+  for (const t of map) ways(t.id).lines.forEach((l: number[][] | null, i: number) => {
+    if (!l) return;
+    for (const p of TILES.get(t.id)!.parts[i]!.slots.length > 1 ? [l[0]!, l.at(-1)!] : [l[0]!]) { const [x, y] = place(t, p as [number, number]); ends.set(`${half(x!)},${half(y!)}`, (ends.get(`${half(x!)},${half(y!)}`) ?? 0) + 1); }
+  });
+  const here = new Set(map.map((t) => `${t.x},${t.y}`));
+  for (const [k, n] of ends) { const [x, y] = k.split(",").map(Number) as [number, number], both = Number.isInteger(x) ? here.has(`${x},${y - 0.5}`) && here.has(`${x},${y + 0.5}`) : here.has(`${x - 0.5},${y}`) && here.has(`${x + 0.5},${y}`); expect(n, k).toBe(both ? 2 : 1); }
+});
+
+it("always has a picture for the sea's next visitor, never the same one twice running", () => {
+  for (const last of [undefined, "dolphin", "whale", "turtle", "manta", "shark"])
+    for (let roll = 0; roll < 1; roll += 0.01) {
+      expect(ATLAS, `after ${last}`).toHaveProperty(visitor(last, roll));
+      expect(visitor(last, roll)).not.toBe(last);
+    }
+});

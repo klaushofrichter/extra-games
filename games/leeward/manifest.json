@@ -1,0 +1,118 @@
+{
+  "id": "leeward",
+  "name": "Leeward",
+  "version": "2026.12.27.6",
+  "sdk": "^0.1",
+  "description": "Chart a warm sea tile by tile and plant your flags on its islands, bridges, lighthouses and fishing grounds. The map grows wherever you take it.",
+  "players": {
+    "min": 2,
+    "max": 5
+  },
+  "turnModel": "sequential",
+  "seatLayouts": [2, 4, 6],
+  "edges": ["north", "south", "east", "west"],
+  "facing": "any",
+  "lobbyButton": "top-right",
+  "dynamicPlayers": false,
+  "settings": [
+    {
+      "key": "land",
+      "type": "enum",
+      "values": ["short", "full"],
+      "default": "full",
+      "label": "Size of the sea",
+      "labels": {
+        "short": "Short: 36 tiles",
+        "full": "Full: 72 tiles"
+      }
+    },
+    {
+      "key": "river",
+      "type": "bool",
+      "default": true,
+      "label": "Begin with the current (12 more tiles)"
+    },
+    {
+      "key": "openTile",
+      "type": "bool",
+      "default": true,
+      "label": "A tile lies open to swap with"
+    },
+    {
+      "key": "turnSeconds",
+      "type": "int",
+      "min": 0,
+      "max": 180,
+      "step": 15,
+      "default": 0,
+      "label": "Seconds per turn (0 = no limit)"
+    }
+  ],
+  "ai": {
+    "supported": true,
+    "options": [
+      {
+        "key": "level",
+        "type": "enum",
+        "values": ["easy", "clever"],
+        "default": "clever",
+        "label": "Strength",
+        "labels": {
+          "easy": "Easy",
+          "clever": "Clever"
+        },
+        "hints": {
+          "easy": "Looks at its own points only, and not very closely.",
+          "clever": "Weighs every place, what it may still bring, and what it leaves the others."
+        }
+      },
+      {
+        "key": "style",
+        "type": "enum",
+        "values": ["balanced", "islander", "builder", "keeper", "fisher", "rival"],
+        "default": "balanced",
+        "random": true,
+        "label": "Style",
+        "labels": {
+          "balanced": "Balanced",
+          "islander": "Islander",
+          "builder": "Bridge builder",
+          "keeper": "Lighthouse keeper",
+          "fisher": "Fisher",
+          "rival": "Rival"
+        },
+        "hints": {
+          "balanced": "Takes what pays best.",
+          "islander": "Likes islands, the larger the better.",
+          "builder": "Likes long bridges.",
+          "keeper": "Likes lighthouses with a view.",
+          "fisher": "Likes fishing grounds, which pay at the end.",
+          "rival": "Likes to spoil what the others have."
+        }
+      }
+    ]
+  },
+  "simulation": {
+    "supported": true,
+    "headless": true
+  },
+  "boardIntents": ["aim", "swap", "lay", "lift", "plant", "recall", "pass", "pick", "spin"],
+  "quietIntents": ["aim", "spin"],
+  "skipTimers": ["start"],
+  "viewer": {
+    "columns": [
+      {
+        "key": "tile",
+        "label": "Tile"
+      },
+      {
+        "key": "banner",
+        "label": "Banner"
+      },
+      {
+        "key": "points",
+        "label": "Points"
+      }
+    ]
+  }
+}
