@@ -46,7 +46,7 @@
 .cq-lines em { display: block; font-style: normal; color: #f3ead2; }
 .cq-bar > span { align-self: center; padding: 0 8px 0 12px; font-size: 21px; }
 .cq-bar > span b { color: #ffe08a; }
-.cq-choosing .kit-plate { pointer-events: auto; cursor: pointer; }
+.cq-boxes .kit-plate { pointer-events: auto; cursor: pointer; } /* a tap: who begins, later whose flags */
 .cq-choosing .kit-plate:not(.active) { animation: cq-choose 1.6s ease-in-out infinite; }
 @keyframes cq-choose { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--seat) 45%, transparent); } }
 .cq-first { color: #ffe08a; font-weight: 700; }

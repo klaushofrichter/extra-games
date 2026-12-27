@@ -21,8 +21,9 @@ def main():
             br = p.chromium.launch(args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
             board = br.new_page(viewport={"width": 1280, "height": 720})
             watch(board, "board")
-            # The map's own hand on the living layers, to call a visitor and to be too slow.
-            board.route("**/assets/life.js*", lambda r: r.fulfill(response=(x := r.fetch()), body=x.text().replace("  const me = {\n    /** The map changed", "  window.sea = { call: (w) => !!me.call(w), guest: () => visit?.what ?? null, pair: () => !!wayOf('sub', waters(), Math.random), spot: () => visit?.spot, over: () => { visit.from = -99; }, tile: () => map.findIndex((t) => t.x === Math.round(visit.spot[0]) && t.y === Math.round(visit.spot[1])), water: () => map.filter((t) => waterOnly(TILES.get(t.id))).map((t) => [t.x, t.y]), away: () => { visit = null; }, frames: () => count, slow: () => { let n = 0; const t = setInterval(() => { if (++n % 4 === 0) return void requestAnimationFrame(() => {}); const end = performance.now() + 450; while (performance.now() < end); }, 0); setTimeout(() => clearInterval(t), 20000); } };\n  const me = {\n    /** The map changed")))
+            # The map's own hand on the living layers, to call a visitor and to be too slow: only then may it give way, however busy
+            # this computer is.
+            board.route("**/assets/life.js*", lambda r: r.fulfill(response=(x := r.fetch()), body=x.text().replace("function set(l) {", "function set(l) { if (level === l - 1 && !window.maySlow) { slow = watched = 0; return; }").replace("  const me = {\n    /** The map changed", "  window.sea = { call: (w) => !!me.call(w), guest: () => visit?.what ?? null, pair: () => !!wayOf('sub', waters(), Math.random), spot: () => visit?.spot, over: () => { visit.from = -99; }, tile: () => map.findIndex((t) => t.x === Math.round(visit.spot[0]) && t.y === Math.round(visit.spot[1])), water: () => map.filter((t) => waterOnly(TILES.get(t.id))).map((t) => [t.x, t.y]), away: () => { visit = null; }, frames: () => count, slow: () => { window.maySlow = true; let n = 0; const t = setInterval(() => { if (++n % 4 === 0) return void requestAnimationFrame(() => {}); const end = performance.now() + 450; while (performance.now() < end); }, 0); setTimeout(() => clearInterval(t), 20000); } };\n  const me = {\n    /** The map changed")))
             board.goto(BASE + "/board/")
             a("POST", "/developer", {"allowNoLocalPlayer": True})
             a("POST", "/layout", {"seats": 4})
@@ -93,6 +94,17 @@ def main():
             assert board.evaluate("sea.guest()") not in ("sub", "kraken", "nessie", "pirates", "lizard", "saucer"), "a guest after a swipe the other way"  # (a dolphin may come by)
             board.evaluate("sea.away()")
             assert board.locator(".cq-sea").count() == 1, "the sea is gone"
+            # A tap on a player's box at the edge lights up their flags as one in the list does; another tap ends it, and so do 10 s.
+            lit = lambda: board.locator(".cq-house.shown").count()
+            for way in ("again", "alone"):
+                def tapped():
+                    if not lit():
+                        board.locator(".kit-plate").first.click()
+                    return lit() == 1
+                wait(tapped, 10, "a player's flags")  # (the next tile ends it, too)
+                if way == "again":
+                    board.locator(".cq-house.shown").click()
+                wait(lambda: lit() == 0, 1 if way == "again" else 12, f"the flags to go ({way})")
             # The magnifier: there once the map no longer fits at its largest; the tiles at their largest and the small map; and back.
             wide, large = lambda: board.evaluate("document.querySelector('.cq-tile').getBoundingClientRect().width"), 150 * 1280 / 1920
             glass = board.locator(".cq-spin [data-near]:not([hidden])").first

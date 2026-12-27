@@ -113,7 +113,7 @@ The arrows in the table’s corners turn the panels and the writing to another s
 
 The large number on the board counts the tiles still to come, and below it stands the round: in a round everybody lays one tile. The **Story** tells who planted a flag where, and who got points and what for, the newest first, with a line between the rounds and before the last count. Slide it with a finger, and tap a line: the place lights up, with the flags that stood there. On your phone only you see it.
 
-The buttons beside your tile keep clear of the map where they can. If they still hide something, drag them aside. Tap a player in the list of points, on the board or on your phone, to see their flags and what each is worth now; on the phone tap a flag on the small map to look there. When the game is over, it shows where all their points came from.
+The buttons beside your tile keep clear of the map where they can. If they still hide something, drag them aside. Tap a player in the list of points, on the board or on your phone, or their name box at the edge of the board, to see their flags and what each is worth now; on the board that goes by itself after a while; on the phone tap a flag on the small map to look there. When the game is over, it shows where all their points came from.
 
 ## Settings
 
