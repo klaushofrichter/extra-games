@@ -1,5 +1,5 @@
-.cq-board { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; margin: -540px 0 0 -960px; transform: rotate(var(--turn, 0deg)); font-family: var(--text, system-ui, sans-serif); color: #f3ead2; }
-.cq-board.cq-side { width: 1080px; height: 1920px; margin: -960px 0 0 -540px; }
+.cq-board, .cq-upper { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; margin: -540px 0 0 -960px; transform: rotate(var(--turn, 0deg)); font-family: var(--text, system-ui, sans-serif); color: #f3ead2; }
+.cq-board.cq-side, .cq-upper.cq-side { width: 1080px; height: 1920px; margin: -960px 0 0 -540px; }
 .cq-map { position: absolute !important; left: 210px; top: 124px; width: 1500px; height: 832px; }
 /* The same piece of the table, whichever edge the panels face. */
 .cq-side .cq-map { left: 124px; top: 210px; width: 832px; height: 1500px; }
@@ -137,3 +137,22 @@ body:has(.cq-back) .of-game .stats-table :is(td, th):first-child { padding-left:
 /* The table's corner arrows, which turn the board, are pale on the chart: here they are of wood, too (docs/platform-overrides.md). */
 body:has(.cq-back) #corners .corner { opacity: 0.9; background: linear-gradient(rgba(28, 17, 9, 0.4), rgba(20, 12, 6, 0.6)), url(/games/leeward/assets/teak.webp) 0 0 / 200px 200px; border: 2px solid #c9a066; color: #ffe9bd; }
 body:has(.cq-back) #corners .corner.on { border-color: #ffe08a; color: #ffe08a; box-shadow: 0 0 0 3px rgba(255, 224, 138, 0.35); }
+/* Over the players' boxes: what a tapped tile tells. */
+.cq-upper { z-index: 7; pointer-events: none; }
+.cq-upper > * { pointer-events: auto; }
+/* (The panel stays as high as it was: a player's box begins right below it.) */
+.cq-board:not(.cq-side) .cq-hand { padding-bottom: 7px; }
+.cq-board:not(.cq-side) .cq-tilebox { width: 110px; height: 110px; margin: 5px auto 6px; }
+.cq-board:not(.cq-side) .cq-rest { margin-top: 6px; height: 6px; }
+.cq-round { margin-top: 4px; text-align: center; font-size: 14px; line-height: 16px; color: #e2d8bc; white-space: nowrap; }
+.cq-round:empty { display: none; }
+.cq-bar button b.cq-own { box-shadow: 0 0 0 3px var(--c), 0 0 0 4px #1b1407; }
+.cq-hand, .cq-houses { touch-action: none; }
+/* The story: a line between the rounds, a stronger one before the last count. */
+.cq-lines h4 { display: flex; align-items: center; gap: 7px; margin: 7px 2px 4px 0; font: 600 13px/1.2 var(--text, system-ui, sans-serif); color: #cdbd97; white-space: nowrap; }
+.cq-lines h4::before, .cq-lines h4::after { content: ""; flex: 1; height: 1px; background: rgba(255, 236, 178, 0.35); }
+.cq-lines h4.cq-count-last { margin: 9px 2px 6px 0; color: #ffe08a; font-weight: 700; font-size: 14px; }
+.cq-lines h4.cq-count-last::before, .cq-lines h4.cq-count-last::after { height: 2px; background: #c9a066; }
+.cq-lines .cq-sums { display: grid; gap: 1px; margin: 0 4px 7px; font-size: 14px; }
+.cq-sums span { display: flex; justify-content: space-between; color: var(--c); }
+.cq-side .cq-round { grid-column: 1; margin-top: 2px; }

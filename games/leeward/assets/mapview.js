@@ -8,7 +8,7 @@ import { pictures } from "./paint.js";
 import { anchors, place, tileUrl, warp } from "./shape.js";
 import { studio } from "./studio.js";
 import { carry } from "./carry.js";
-import { complete } from "./finale.js";
+import { complete, landOf, rimOf } from "./finale.js";
 import { bounds, RIM } from "./fit.js";
 import { TILES } from "./tiles.js";
 
@@ -197,7 +197,7 @@ export function mapView(host, o) {
     if (e.button > 0 || drag || held || mini.contains(e.target)) return;
     moved = false;
     // A letter for a banner lies on the tile just laid: a tap means the letter, a drag the tile.
-    const what = e.target.closest(".cq-aim") ? "aim" : e.target.closest(".cq-last, .cq-mark") ? "last" : "", thing = what && o.onGrab?.(what, tilesEl.querySelector(".cq-last"));
+    const what = e.target.closest(".cq-aim") ? "aim" : e.target.closest(".cq-last, .cq-mark:not(.cq-mark-home)") ? "last" : "", thing = what && o.onGrab?.(what, tilesEl.querySelector(".cq-last"));
     if (thing) return carry(e, side, thing);
     drag = { id: e.pointerId, px: e.clientX, py: e.clientY, x: goal.x, y: goal.y, frame: localFrame(host), seen: [] };
   });
@@ -240,16 +240,18 @@ export function mapView(host, o) {
   host.addEventListener("click", (e) => {
     if (held || e.target.closest(".cq-place, .cq-aim, .cq-mark, .cq-mini")) return;
     const r = host.getBoundingClientRect(), p = localFrame(host)(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2), [x, y] = side.under(p), t = map.find((q) => q.x === Math.round(x) && q.y === Math.round(y));
-    t ? o.onTile?.(t.x, t.y, [x, y]) : o.onTile?.(null);
+    t || added(Math.round(x), Math.round(y)) ? o.onTile?.(Math.round(x), Math.round(y), [x, y]) : o.onTile?.(null);
   });
 
   // ---------- the small map ----------
-  let miniBox = null;
+  let miniBox = null, picked = null;
+  /** Only the flags of this player and what they hold, on a larger small map; null: as always. @param {{ seat: number, color: string, tiles: Set<string> } | null} p */
+  function pick(p) { if (p === picked) return; picked = p; mini.classList.toggle("cq-mini-big", !!p); if (map.length) { drawMini(); paintMini(host.clientWidth, host.clientHeight); } }
   function drawMini() {
     const w = land.x1 - land.x0 + 3, h = land.y1 - land.y0 + 3, n = Math.max(w, h), cx = (land.x0 + land.x1) / 2, cy = (land.y0 + land.y1) / 2;
     miniBox = { n, cx, cy };
     const tint = (t) => { const p = TILES.get(t.id).parts, has = (k) => p.some((q) => q.kind === k); return TILES.get(t.id).tower ? "#e8604c" : has("town") ? "#6fae4e" : has("road") ? "#c9995f" : has("river") ? "#1d5f8c" : "#46a9bd"; };
-    mini.innerHTML = `<svg viewBox="${-n / 2} ${-n / 2} ${n} ${n}" role="button" aria-label="Small map: tap to look there"><g class="cq-mini-land"><g transform="translate(${-cx} ${-cy})">${map.map((t) => `<rect x="${t.x - 0.46}" y="${t.y - 0.46}" width=".92" height=".92" rx=".1" fill="${tint(t)}"/>`).join("")}${[...banners.values()].filter((b) => !b.gone).map((b) => `<circle cx="${b.x}" cy="${b.y}" r=".3" fill="${esc(b.color)}" stroke="#14100a" stroke-width=".09"/>`).join("")}<rect class="cq-mini-look" rx=".2"/></g></g></svg>`;
+    mini.innerHTML = `<svg viewBox="${-n / 2} ${-n / 2} ${n} ${n}" role="button" aria-label="Small map: tap to look there"><g class="cq-mini-land"><g transform="translate(${-cx} ${-cy})">${map.map((t) => `<rect x="${t.x - 0.46}" y="${t.y - 0.46}" width=".92" height=".92" rx=".1" fill="${picked?.tiles.has(key(t.x, t.y)) ? esc(picked.color) : tint(t)}"${picked ? ` opacity="${picked.tiles.has(key(t.x, t.y)) ? 0.6 : 0.35}"` : ""}/>`).join("")}${[...banners.values()].filter((b) => !b.gone && (!picked || b.seat === picked.seat)).map((b) => `<circle${picked ? ' class="cq-mini-flag"' : ""} cx="${b.x}" cy="${b.y}" r="${picked ? 0.46 : 0.3}" fill="${esc(b.color)}" stroke="#14100a" stroke-width="${picked ? 0.18 : 0.09}"/>`).join("")}<rect class="cq-mini-look" rx=".2"/></g></g></svg>`;
   }
   function paintMini(w, h) {
     const show = wantMini && !fits();
@@ -264,8 +266,14 @@ export function mapView(host, o) {
     const svg = mini.querySelector("svg"), g = svg.querySelector(".cq-mini-land > g"), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(g.getScreenCTM().inverse());
     goal.x = p.x; goal.y = p.y;
     go();
+    return [p.x, p.y];
   };
-  mini.addEventListener("pointerdown", (e) => { e.stopPropagation(); mini.setPointerCapture?.(e.pointerId); jump(e); });
+  mini.addEventListener("pointerdown", (e) => { e.stopPropagation(); mini.setPointerCapture?.(e.pointerId);
+    const [x, y] = jump(e);
+    // One of the flags shown: there, and what it holds.
+    const far = (b) => Math.hypot(b.x - x, b.y - y), b = picked && [...banners.values()].filter((q) => !q.gone && q.seat === picked.seat).sort((p, q) => far(p) - far(q))[0];
+    if (b && far(b) < 1.3) { goal.x = b.x; goal.y = b.y; go(); rest().then(() => o.onTile?.(...xy(b.tile), [b.x, b.y])); }
+  });
   mini.addEventListener("pointermove", (e) => e.buttons && jump(e));
 
   // ---------- what lies on the land ----------
@@ -324,13 +332,14 @@ export function mapView(host, o) {
       const k = `${b.seat}|${b.tile}|${b.part}`;
       stand.add(k);
       const color = o.color(b.seat), had = banners.get(k);
-      if (had && !had.gone) { if (had.color !== color) { had.color = color; had.el.innerHTML = banner(color); } continue; }
+      if (had && !had.gone) { if (had.color !== color) { had.color = color; had.el.innerHTML = banner(color); had.el.style.setProperty("--c", color); } continue; }
       had?.el.remove();
       const el = div("cq-banner", bannersEl), [x, y] = spotOf(v.map, b.tile, b.part);
       el.innerHTML = banner(color);
+      if (b.part === "tower") { el.classList.add("cq-keeper"); el.style.setProperty("--c", color); }
       at(el, x, y);
       if (fresh && !still()) el.classList.add("cq-raise");
-      banners.set(k, { el, x, y, color });
+      banners.set(k, { el, x, y, color, seat: b.seat, tile: b.tile });
     }
     for (const [k, b] of banners) {
       if (stand.has(k) || b.gone) continue;
@@ -394,7 +403,14 @@ export function mapView(host, o) {
   function send() { const all = [...map, ...filled]; live?.setMap(all); crew?.send({ map: all, from: [goal.x, goal.y] }); }
   /** The end, once: the sea grows over the holes and round the land, and open water spreads beyond, farther than the window
    *  shows however it is turned; after `wait` ms. */
-  function finale(wait = 0) {
+  let closing = { of: "", tiles: [], land: null };
+  /** What closes the land at the end (finale.js), and how far all of it reaches then. */
+  function close(quarter) {
+    if (closing.of !== laidNow) { const tiles = complete(map, 3.3, rimOf(map, quarter)); closing = { of: laidNow, tiles, land: landOf(map, tiles) }; }
+    return closing.land;
+  }
+  const added = (x, y) => filled.some((t) => t.x === x && t.y === y);
+  function finale(wait = 0, quarter = 0) {
     if (growing) return;
     growing = setTimeout(() => {
       if (scene?.plain) return;
@@ -403,7 +419,8 @@ export function mapView(host, o) {
       at(farEl, open.x, open.y);
       farEl.style.setProperty("--far", `${(open.far + 30) * UNIT}px`);
       farEl.classList.add("cq-open");
-      const more = complete(map, 3.3);
+      close(quarter);
+      const more = closing.tiles;
       filled = more;
       for (const t of more) { const k = key(t.x, t.y), e = div("cq-tile cq-fill", tilesEl); at(e, t.x, t.y); tiles.set(k, e); arrived.set(k, true); }
       send();
@@ -412,6 +429,7 @@ export function mapView(host, o) {
   /**
    * Shows places again: their tiles glow, the flags that stood there rise, and their points stand beside them.
    * @param {{ seat: number, tiles?: string[], flags?: { seat: number, tile: string, part: number | "tower" }[], tile?: string, points?: number }[]} list  lines of the story; empty: nothing
+   *   (each, per: tiles, and what to write on each of them)
    * @param {{ ms?: number, follow?: boolean, points?: boolean }} how  ms: how long (0: until the next call); follow: go there if it doesn't show
    */
   function tell(list, { ms = 4200, follow = true, points: worth = false } = {}) {
@@ -440,6 +458,8 @@ export function mapView(host, o) {
         el.style.setProperty("--c", o.color(p.seat)); el.style.setProperty("--row", String(row));
         at(el, x, y);
       }
+      // What each tile adds, so that nobody has to count.
+      for (const k of p.each ?? []) { const el = div("cq-worth cq-each", toldEl); el.textContent = p.per; el.style.setProperty("--c", o.color(p.seat)); at(el, ...xy(k)); }
     }
     host.classList.toggle("cq-telling", list.length > 0);
     if (follow && list.length === 1 && !fits()) {
@@ -452,7 +472,9 @@ export function mapView(host, o) {
     if (list.length && ms) telling = setTimeout(() => tell([]), ms);
   }
   /** Letters on the parts of the tile just laid where a banner may go. */
-  function marks(list) {
+  function marks(all) {
+    // Those on lighthouses with a flag to take back stand under the flag, in the player's colour.
+    const list = all.filter((m) => !m.home), homes = all.filter((m) => m.home);
     const at = list.map((m) => spotOf(map, m.tile, m.part)), apart = 0.31 * Math.max(1, 26 / (38 * Math.exp(goal.z)));
     // On small tiles they make room for each other, towards the tile's rim, so that its picture still shows.
     if (list.length > 2) list.forEach((m, i) => { const [x, y] = xy(m.tile), dx = at[i][0] - x, dy = at[i][1] - y, d = Math.hypot(dx, dy); if (d > 0.12) { at[i][0] = x + (dx / d) * 0.42; at[i][1] = y + (dy / d) * 0.42; } });
@@ -462,7 +484,7 @@ export function mapView(host, o) {
       const [ux, uy] = d > 0.01 ? [dx / d, dy / d] : [1, 0], k = (apart - d) / 2;
       a[0] -= ux * k; a[1] -= uy * k; b[0] += ux * k; b[1] += uy * k;
     }
-    const html = list.map((m, i) => { const [x, y] = at[i]; return `<button type="button" class="cq-mark" data-mark="${m.part}" style="left:${x * UNIT}px;top:${y * UNIT}px">${m.letter}</button>`; }).join("");
+    const html = list.map((m, i) => { const [x, y] = at[i]; return `<button type="button" class="cq-mark" data-mark="${m.part}" style="left:${x * UNIT}px;top:${y * UNIT}px">${m.letter}</button>`; }).join("") + homes.map((m) => { const [x, y] = spotOf(map, m.tile, "tower"); return `<button type="button" class="cq-mark cq-mark-home" data-home="${m.tile}" style="left:${x * UNIT}px;top:${y * UNIT}px;--c:${esc(m.color)}">${m.letter}</button>`; }).join("");
     if (marksEl.dataset.html !== html) { marksEl.innerHTML = html; marksEl.dataset.html = html; }
   }
   /** Points rising over a tile. */
@@ -474,6 +496,7 @@ export function mapView(host, o) {
     at(e, x, y);
     setTimeout(() => e.remove(), delay + 1900);
   }
+  const rest = () => (frame ? new Promise((ok) => waiting.push(ok)) : Promise.resolve());
   const watch = new ResizeObserver(() => placed && go(true));
   watch.observe(host);
 
@@ -503,14 +526,14 @@ export function mapView(host, o) {
       goal.x = x; goal.y = y;
       go();
     },
-    setScene, finale, life: () => live,
+    setScene, finale, close, added, pick, life: () => live,
     /** A finger moves the land or carries the tile. */
     busy: () => !!drag || held,
     held: () => held,
     carry: (e, thing) => !held && carry(e, side, thing),
     /** Where x, y is in the window now, in px; `aimed`: where it will be once the camera rests. */
     onScreen: onView,
-    rest: () => (frame ? new Promise((ok) => waiting.push(ok)) : Promise.resolve()),
+    rest,
     destroy() { cancelAnimationFrame(frame); clearTimeout(growing); clearTimeout(telling); mini.remove(); over.remove(); crew?.close(); live?.destroy(); crew = live = null; watch.disconnect(); for (const f of waiting) f(); },
   };
 }

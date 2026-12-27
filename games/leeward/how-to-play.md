@@ -78,7 +78,7 @@ Tap a player’s box on the board, or leave it to chance, and tap **Start**.
 
 1. The board and your phone show your tile and every place where it fits.
 2. Drag the tile to a place, on the board or on your phone, or tap the place. It snaps in, and you can still drag it elsewhere; on the board you may also put it down anywhere and take it up again, or back into its box. Tap it to turn it, if it fits in more than one way; tap it twice quickly to lay it. If there is only one place for it, it lies there already. **Lay it** makes it part of the sea.
-3. Letters on the tile show where a flag may go: on any part of the tile that nobody holds yet, however far it reaches over other tiles. The buttons say how large each place is and what it is worth so far. Tap a letter, or its button, or **No flag**. Until then you can still take the tile up again: drag it, or tap **Move it again**.
+3. Letters on the tile show where a flag may go: on any part of the tile that nobody holds yet, however far it reaches over other tiles. The buttons say how large each place is and what it is worth so far. Tap a letter, or its button, or **No flag**. A long press only shows what the place is; letting go does nothing. Until then you can still take the tile up again: drag it, or tap **Move it again**.
 
 One tile lies open beside the pile. On your turn you may take it instead of yours: tap **⇄**, drag it onto your own tile, or drag it straight to a place on the map. The tile you leave then lies open for the next player. (*A tile lies open to swap with* turns this off.)
 
@@ -93,7 +93,7 @@ You have six flags. With *Begin with the current*, the current is laid first, fr
 | **Lighthouse** | sees two tiles each way along its row and column | 2 for each of the eight tiles: 16 |
 | **Fishing ground** | at the end | 2 for each lighthouse and each shoal in it |
 
-A flag on a lighthouse can stay there for long. Instead of planting, you may take one back early: **Take flag back** pays 2 points for each tile the lighthouse sees now, and you have the flag for a later turn. Left there, it pays the same at the end, with whatever tiles have come by then. So it is worth it when you run out of flags, or when the lighthouse won’t see much more.
+A flag on a lighthouse can stay there for long. After any tile you lay, you may cash it in instead of planting: **Cash in lighthouse** pays 2 points for each tile it sees now, and the flag comes back for a later turn. Its letter stands at the lighthouse. Only lighthouses can be cashed in, one a turn. Left there, it pays the same at the end, with whatever tiles have come by then. So it is worth it when you run out of flags, or when the lighthouse won’t see much more.
 
 A finished island fills with huts, and a finished bridge gets its ropes and lanterns.
 
@@ -107,13 +107,13 @@ When the last tile lies, flags still standing pay for what is there: islands 1 a
 
 ## Finding your way
 
-Tap a tile that is laid, on the board or on your phone: a sign tells what is on it, how large it is, what it is worth and whose flags are there, and the place lights up. It goes by itself, or at a tap.
+Tap a tile that is laid, on the board or on your phone: a sign tells what is on it, how large it is, what it is worth and whose flags are there, and the place lights up. It goes by itself, or at a tap. The land that grows round the sea after the last tile belongs to nobody and counts for nobody.
 
 The arrows in the table’s corners turn the panels and the writing to another side of the table; the map stays as it lies. The sea shrinks by itself so that all of it shows, with every place where it may grow. The two round arrows on the board turn the map by a quarter, for the board and the phones: a long sea has larger tiles when it lies along the board. When it grows too large, move it with a finger; the small map shows where you are, and a tap on it takes you there. On the phone, up is away from you, as at the table.
 
-The large number on the board counts the tiles still to come. The **Story** tells who planted a flag where, and who got points and what for, the newest first. Slide it with a finger, and tap a line: the place lights up, with the flags that stood there. On your phone only you see it.
+The large number on the board counts the tiles still to come, and below it stands the round: in a round everybody lays one tile. The **Story** tells who planted a flag where, and who got points and what for, the newest first, with a line between the rounds and before the last count. Slide it with a finger, and tap a line: the place lights up, with the flags that stood there. On your phone only you see it.
 
-The buttons beside your tile keep clear of the map where they can. If they still hide something, drag them aside. When the game is over, tap a player in the list of points to see where all their points came from.
+The buttons beside your tile keep clear of the map where they can. If they still hide something, drag them aside. Tap a player in the list of points, on the board or on your phone, to see their flags and what each is worth now; on the phone tap a flag on the small map to look there. When the game is over, it shows where all their points came from.
 
 ## Settings
 

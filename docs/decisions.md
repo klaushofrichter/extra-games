@@ -5152,3 +5152,11 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Measured* (AI players): islands 30 to 35% of the points, bridges 24 to 28%, lighthouses 17 to 25%, fishing grounds 18 to 21%; the turn order is fair within the error at 2, 3 and 5 players, with four the last one has perhaps two points more; three or four players is best, six would leave 13 tiles each (`docs/leeward-players.md`). Every player lays equally many tiles.
   - *AI players* at two strengths and in six styles that lean but don't win more. Fourteen awards.
   - *Pictures and sounds* were generated for this game with Higgsfield; the tiles' pictures are painted by the game itself (`scripts/leeward-tile-pictures.py`, `leeward-rules-pictures.py`).
+- **E-285 · 2026-12-27 · Klaus** — **Leeward after the first game on the real table.** Klaus played with four AI players and asked for:
+  - *Lighthouses:* "Take flag back" raised questions three times. It is **Cash in lighthouse** now, with the next letters after those for planting, on the buttons and at the lighthouses, in the player's colour. A held lighthouse wears a ring in that colour, as its flag looked as if it stood on the island beside it. With nothing to plant, the button says *Go on*.
+  - *A long press* on such a button only shows the place, for a lighthouse with "+2" on each tile it sees; letting go does nothing.
+  - *A tap on a name* in the points shows that player's flags and what each holds, on the phone only there, on a larger small map where a flag can be tapped. The phone ranks the players as the board does.
+  - *Rounds:* the board and the phones count them, and the story has a line between them, a stronger one before the last count, and what everybody got there.
+  - *The end:* the land that is added round the map ran out of the board ("it's now bigger than the screen"). It stays nearer now, and the picture is fitted with it. A tap on such a tile says that it is uncharted and counts for nobody.
+  - *The sign* of a tapped tile keeps clear of the players' boxes and panels, and lies over them where it can't.
+  - *More that lives:* nine kinds of birds, two of them in a V, nine kinds of fish in the shoals, jellyfish, an octopus and more, no more often than before; two very rare guests on charted water only, at the end anywhere. They are not mentioned in the rules or on the website.
