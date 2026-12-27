@@ -1,6 +1,8 @@
 // What reaches a table: the game's files load, only served places are asked for, and the drawings are complete.
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { ATLAS } from "../games/leeward/assets/atlas.js";
+import { visitor } from "../games/leeward/assets/life.js";
 import { anchors, holdings, place, ways } from "../games/leeward/assets/shape.js";
 import { complete } from "../games/leeward/assets/finale.js";
 import { regions } from "../games/leeward/engine/map.ts";
@@ -64,4 +66,12 @@ it("bridges and the current go on from tile to tile", () => {
   });
   const here = new Set(map.map((t) => `${t.x},${t.y}`));
   for (const [k, n] of ends) { const [x, y] = k.split(",").map(Number) as [number, number], both = Number.isInteger(x) ? here.has(`${x},${y - 0.5}`) && here.has(`${x},${y + 0.5}`) : here.has(`${x - 0.5},${y}`) && here.has(`${x + 0.5},${y}`); expect(n, k).toBe(both ? 2 : 1); }
+});
+
+it("always has a picture for the sea's next visitor, never the same one twice running", () => {
+  for (const last of [undefined, "dolphin", "whale", "turtle", "manta", "shark"])
+    for (let roll = 0; roll < 1; roll += 0.01) {
+      expect(ATLAS, `after ${last}`).toHaveProperty(visitor(last, roll));
+      expect(visitor(last, roll)).not.toBe(last);
+    }
 });

@@ -8,6 +8,8 @@ import { fbm, noise, place, warp, ways } from "./shape.js";
 import { TILES } from "./tiles.js";
 
 const SPAN = 48, FINE = 32; // the sea's data: 48 × 48 tiles, coming round again, 32 × 32 spots each
+// Who comes next: never the same twice running, dolphins twice as likely as the others.
+export function visitor(last, roll) { const all = ["dolphin", "whale", "turtle", "manta", "dolphin", "shark"].filter((w) => w !== last); return all[Math.floor(roll * all.length)]; }
 const HEAD = `#version 300 es
 precision highp float;`;
 const VIEW = `uniform vec2 view; uniform vec3 cam; uniform float angle, time;
@@ -227,7 +229,7 @@ export function life(under, over, o) {
   function depth(x, y) { const d = coast.get(`${Math.round(x)},${Math.round(y)}`); if (!d) return null; const i = Math.min(FINE - 1, Math.floor((x + 0.5 - Math.floor(x + 0.5)) * FINE)), j = Math.min(FINE - 1, Math.floor((y + 0.5 - Math.floor(y + 0.5)) * FINE)); return (d[4 * (j * FINE + i)] / 127 - 128 / 127) * FAR; }
   function visitors(t, low, top) {
     if (!visit && t > next) {
-      const what = ["dolphin", "whale", "turtle", "manta", "dolphin", "shark"].filter((w) => w !== last)[Math.floor(Math.random() * 5)];
+      const what = visitor(last, Math.random());
       const spot = openWater(what === "whale" ? 0.5 : 0.7, what === "whale" ? 0.24 : 0.13);
       next = t + (spot ? 80 + Math.random() * 110 : 12);
       if (spot) { visit = { what, spot, from: t, for: what === "whale" ? 10 : what === "dolphin" ? 5.4 : 11 }; last = what; o.onSight?.(what); }
