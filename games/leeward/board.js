@@ -200,13 +200,15 @@ export function mount(root, ctx) {
     if (view.phase !== "over") land.pick({ seat, color: playerColor(info, seat), tiles: new Set(list.flatMap((p) => p.tiles)) });
   });
 
-  // ---------- a swipe across the table, for those who know ----------
-  for (const [from, to, what] of [[".cq-hand", ".cq-houses", "sub"], [".cq-houses", ".cq-hand", "kraken"]]) $(from).addEventListener("pointerdown", (e) => {
+  // ---------- a swipe across the table, for those who know: the large guests in turn (Klaus) ----------
+  // It may end a little beside the panel, or on a tile that lies over it.
+  $(".cq-hand").addEventListener("pointerdown", (e) => {
     if (e.button > 0 || e.target.closest(".cq-tilebox, .cq-other, .cq-again")) return;
     const began = Date.now(), up = (ev) => {
       if (ev.pointerId !== e.pointerId) return;
       window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
-      if (ev.type === "pointerup" && Date.now() - began < 4000 && document.elementFromPoint(ev.clientX, ev.clientY)?.closest(to)) land.life()?.call(what);
+      const r = $(".cq-houses").getBoundingClientRect(), { clientX: x, clientY: y } = ev;
+      if (ev.type === "pointerup" && Date.now() - began < 8000 && x > r.left - 40 && x < r.right + 40 && y > r.top - 40 && y < r.bottom + 40) land.life()?.surprise();
     };
     for (const n of ["pointerup", "pointercancel"]) window.addEventListener(n, up, { signal: off.signal });
   });

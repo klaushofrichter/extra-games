@@ -3,7 +3,7 @@
 // follow the map's camera. It watches how fast the screen keeps up and does less when it doesn't; without WebGL there is
 // no life, and the painter paints the water instead.
 import { ATLAS, SHEET } from "./atlas.js";
-import { flock, fly, stays, swim, visitor } from "./guests.js";
+import { flight, flock, fly, stays, SURPRISES, swim, visitor, wayOf, waterOnly } from "./guests.js";
 import { FAR, sheet } from "./paint.js";
 import { fbm, noise, place, warp, ways } from "./shape.js";
 import { TILES } from "./tiles.js";
@@ -208,7 +208,7 @@ export function life(under, over, o) {
   const lights = () => [...plans].filter(([, p]) => p.light).map(([k, p]) => ({ x: p.light[0], y: p.light[1], since: born.get(k) ?? 0 }));
 
   // ---------- who comes by (guests.js) ----------
-  let visit = null, next = now() + 60, birds = null, nextBirds = now() + 45, last = "", lastFlock = null;
+  let visit = null, called = false, turn = 0, flags = new Set(), next = now() + 60, birds = null, nextBirds = now() + 45, last = "", lastFlock = null;
   const tileAt = (x, y) => map.find((t) => Math.round(x) === t.x && Math.round(y) === t.y);
   /** Whether x, y lies in open water, `room` tiles clear of any coast, bridge and lighthouse. */
   function free(x, y, room) {
@@ -216,51 +216,60 @@ export function life(under, over, o) {
     return map.every((t) => Math.abs(t.x - x) >= 1.6 || Math.abs(t.y - y) >= 1.6 || ((!TILES.get(t.id).tower || Math.hypot(t.x - x, t.y - y) > room + 0.2) && ways(t.id).lines.every((l, i) => !l || TILES.get(t.id).parts[i].kind !== "road" || l.every((q) => { const p = warp(place(t, q)); return Math.hypot(p[0] - x, p[1] - y) > room; }))));
   }
   /** A stretch of open water: [x, y, heading], or null. */
-  function openWater(length, room, good = () => true, tries = 40) {
-    for (let i = 0; i < tries && map.length; i++) {
+  function openWater(length, room) {
+    for (let i = 0; i < 40 && map.length; i++) {
       const t = map[Math.floor(Math.random() * map.length)], x = t.x + Math.random() - 0.5, y = t.y + Math.random() - 0.5, h = Math.random() * 6.283;
-      if (good(t, x, y, h) && [-0.5, -0.25, 0, 0.25, 0.5].every((k) => free(x + Math.cos(h) * length * k, y + Math.sin(h) * length * k, room))) return [x, y, h];
+      if ([-0.5, -0.25, 0, 0.25, 0.5].every((k) => free(x + Math.cos(h) * length * k, y + Math.sin(h) * length * k, room))) return [x, y, h];
     }
     return null;
   }
-  /** Where a large guest comes up: on charted water only, rather at the rim than between the islands; once the game is over
-   *  anywhere on the open sea (Klaus). `any`: rather in a narrower place than not at all. */
-  function outside(what, any) {
-    const c = o.camera(), long = what === "sub" ? 0.9 : 0.6, room = 0.34, far = what === "sub" ? 0.5 + 0.5 / long : 0.5; // (how far its bow gets)
-    if (sea.goal) {
-      const W = (over.clientWidth / c.size) * 0.37, H = (over.clientHeight / c.size) * 0.31, r = (-c.angle * Math.PI) / 180;
-      for (let i = 0; i < 160; i++) {
-        const a = (Math.random() * 2 - 1) * W, b = (Math.random() * 2 - 1) * H, x = c.x + a * Math.cos(r) - b * Math.sin(r), y = c.y + a * Math.sin(r) + b * Math.cos(r), h = Math.random() * 6.283;
-        if ([-0.5, 0, 0.5, far].every((k) => { const u = x + Math.cos(h) * long * k, v = y + Math.sin(h) * long * k, t = tileAt(u, v); return t ? free(u, v, room) : map.every((q) => Math.hypot(q.x - u, q.y - v) > 0.8); })) return [x, y, h];
-      }
-    }
-const bow = (x, y, h, r) => free(x + Math.cos(h) * long * far, y + Math.sin(h) * long * far, r), rim = (r) => (t, x, y, h) => bow(x, y, h, r) && [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([dx, dy]) => !tileAt(t.x + dx, t.y + dy));
-    return openWater(long, 0.26, rim(0.24), 400) ?? (any ? openWater(long, 0.2, (t, x, y, h) => bow(x, y, h, 0.16), 400) ?? openWater(long * 0.8, 0.15, undefined, 400) ?? openWater(0.3, 0.1, undefined, 400) : null);
+  /** Whether a whole tile is on the screen. */
+  function seen(t) {
+    const c = o.camera(), r = (c.angle * Math.PI) / 180, C = Math.cos(r), S = Math.sin(r), far = (Math.abs(C) + Math.abs(S)) / 2, x = t.x - c.x, y = t.y - c.y;
+    return Math.abs(x * C - y * S) + far <= over.clientWidth / c.size / 2 && Math.abs(x * S + y * C) + far <= over.clientHeight / c.size / 2;
+  }
+  const any1 = (list) => list[Math.floor(Math.random() * list.length)] ?? null;
+  /** Places for the two large guests: the tiles on the screen that are water only, and once the game is over the open sea
+   *  between and beyond them, too. `less`: how much better another place would be (a flag, fish, the spring or the whirlpool). */
+  function waters() {
+    const all = map.flatMap((t, i) => (waterOnly(TILES.get(t.id)) && seen(t) ? [{ x: t.x, y: t.y, less: (flags.has(i) ? 4 : 0) + (plans.get(`${t.x},${t.y}`)?.fish.length ? 2 : 0) + (t.id === "spring" || t.id === "lake" ? 1 : 0) }] : []));
+    if (!sea.goal) return all;
+    const c = o.camera(), laid = new Set(map.map((t) => `${t.x},${t.y}`)), far = Math.ceil(Math.hypot(over.clientWidth, over.clientHeight) / 2 / c.size);
+    for (let y = Math.round(c.y) - far; y <= c.y + far; y++) for (let x = Math.round(c.x) - far; x <= c.x + far; x++) if (!laid.has(`${x},${y}`) && Math.hypot(x - sea.x, y - sea.y) < sea.r - 1 && seen({ x, y })) all.push({ x, y, less: 0 });
+    return all;
   }
   const coast = new Map();
   function depth(x, y) { const d = coast.get(`${Math.round(x)},${Math.round(y)}`); if (!d) return null; const i = Math.min(FINE - 1, Math.floor((x + 0.5 - Math.floor(x + 0.5)) * FINE)), j = Math.min(FINE - 1, Math.floor((y + 0.5 - Math.floor(y + 0.5)) * FINE)); return (d[4 * (j * FINE + i)] / 127 - 128 / 127) * FAR; }
   function come(what, spot) { visit = { what, spot, from: now() }; last = what; o.onSight?.(what); }
   function visitors(t, low, top, guest) {
     if (!o.calm && !visit && t > next) {
-      const rare = Math.random() < 0.02 && (Math.random() < 0.5 ? "sub" : "kraken"), far = rare && outside(rare, false);
+      const rare = Math.random() < 0.02 && (Math.random() < 0.5 ? "sub" : "kraken"), far = rare && wayOf(rare, waters(), Math.random);
       const what = far ? rare : visitor(last, Math.random()), spot = far || openWater(what === "whale" || what === "octopus" ? 0.5 : 0.7, what === "whale" ? 0.24 : 0.13);
       next = t + (spot ? 80 + Math.random() * 110 : 12);
       if (spot) come(what, spot);
     }
     if (visit) {
       const s = t - visit.from;
-      if (s >= stays(visit.what)) visit = null; else swim(put, visit.what === "sub" || visit.what === "kraken" ? guest : low, top, visit.what, s, visit.spot, t);
+      if (s >= stays(visit.what)) { visit = null; if (called) { called = false; me.surprise(); } } else swim(put, SURPRISES.includes(visit.what) ? guest : low, top, visit.what, s, visit.spot, t);
     }
     if (!o.calm && !birds && t > nextBirds && map.length) flyOver(flock(lastFlock, Math.random()));
     if (birds) {
-      const along = -birds.reach + (t - birds.from) * birds.kind.pace;
-      if (along > birds.reach + 1) { birds = null; nextBirds = t + 70 + Math.random() * 90; }
-      else fly(put, top, birds, along, t);
+      const along = birds.first + (t - birds.from) * birds.kind.pace;
+      if (along > birds.last) { birds = null; nextBirds = t + 70 + Math.random() * 90; }
+      else fly(put, top, birds, along, t, clear);
     }
   }
+  /** How well x, y is seen in the air, from 0 to 1: over the tiles and a little way into the mist round them (Klaus), and
+   *  over the open sea once the game is over. */
+  function clear(x, y) {
+    let d = sea.goal ? Math.max(0, Math.hypot(x - sea.x, y - sea.y) - sea.r + 1) : 9;
+    for (const t of map) d = Math.min(d, Math.hypot(Math.max(0, Math.abs(x - t.x) - 0.5), Math.max(0, Math.abs(y - t.y) - 0.5)));
+    return Math.min(1, Math.max(0, (1.05 - d) / 0.8));
+  }
   function flyOver(kind) {
-    const c = o.camera(), [least, most] = kind.n;
-    birds = { kind, from: now(), h: Math.random() * 6.283, reach: Math.hypot(over.clientWidth, over.clientHeight) / c.size / 2 + 0.5, x: c.x + (Math.random() - 0.5) * 3, y: c.y + (Math.random() - 0.5) * 2, n: least + Math.floor(Math.random() * (most - least + 1)) };
+    const c = o.camera(), [least, most] = kind.n, h = Math.random() * 6.283, on = map.filter(seen), over1 = any1(on.length ? on : map);
+    if (!over1) return;
+    birds = { kind, from: now(), h, x: over1.x, y: over1.y, n: least + Math.floor(Math.random() * (most - least + 1)), ...flight(kind, over1, h, clear, Math.hypot(over.clientWidth, over.clientHeight) / c.size / 2 + Math.hypot(over1.x - c.x, over1.y - c.y) + 0.5) };
     lastFlock = kind;
     o.onSight?.(kind.bird);
   }
@@ -357,7 +366,7 @@ const bow = (x, y, h, r) => free(x + Math.cos(h) * long * far, y + Math.sin(h) *
   frame = requestAnimationFrame(loop);
 
   function destroy() { gone = true; cancelAnimationFrame(frame); for (const gl of [A, B]) gl.getExtension("WEBGL_lose_context")?.loseContext(); bye(); }
-  return {
+  const me = {
     /** The map changed: only laid tiles have water. */
     setMap(m) {
       map = m;
@@ -383,13 +392,23 @@ const bow = (x, y, h, r) => free(x + Math.cos(h) * long * far, y + Math.sin(h) *
     /** How bright the mist is, from 0 (dusk) to 1. */
     setTone(k) { tone = k; },
     draw, destroy, level: () => level, frames: () => count,
-/** A guest now, whatever the clock says; false if there is no water for it, or one of the large ones is here. */
+    /** A guest now, whatever the clock says; false if there is no water for it, or one of the large ones is here. */
     call(what) {
-      if (visit?.what === "sub" || visit?.what === "kraken") return false;
-      const large = what === "sub" || what === "kraken", s = large ? outside(what, true) : openWater(0.6, 0.13);
-      if (s) come(what, s);
-      return !!s;
+      if (SURPRISES.includes(visit?.what)) return false;
+      const way = SURPRISES.includes(what) ? wayOf(what, waters(), Math.random) : openWater(0.6, 0.13);
+      if (way) come(what, way);
+      return !!way;
     },
+    /** The next of the large ones, in turn (Klaus); who has no place now is passed over. While one is here the next waits
+     *  until it has gone. */
+    surprise() {
+      if (SURPRISES.includes(visit?.what)) { called = true; return false; }
+      for (let i = 0; i < SURPRISES.length; i++) if (me.call(SURPRISES[turn++ % SURPRISES.length])) return true;
+      return false;
+    },
+    /** The tiles (their places in the map) where a flag stands. */
+    setFlags(list) { flags = new Set(list); },
     flyOver,
   };
+  return me;
 }

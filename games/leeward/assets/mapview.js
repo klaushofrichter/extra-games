@@ -67,6 +67,7 @@ export function mapView(host, o) {
         live = life(waterEl, lifeEl, { atlas, sharp: s.sharp ?? 1, calm: s.calm, camera: () => ({ x: cam.x, y: cam.y, size: size(), angle: cam.a }), onFail: () => { tooSlow = true; scene = live = null; setScene(s); }, onSlow: o.onSlow, onSight: o.onSight });
         alive = !!live;
         live?.setTone(tone);
+        live?.setFlags([...banners.values()].filter((b) => !b.gone).map((b) => b.tile));
         if (open) live?.spread(open.x, open.y, open.far, 0.5);
       } catch { /* without the pictures the tiles stay as they were in the hand */ }
     }
@@ -327,6 +328,7 @@ export function mapView(host, o) {
     } else { aimEl.hidden = true; aimId = null; }
     aim = v.aim;
 
+    live?.setFlags(v.banners.map((b) => b.tile));
     const stand = new Set();
     for (const b of v.banners) {
       const k = `${b.seat}|${b.tile}|${b.part}`;

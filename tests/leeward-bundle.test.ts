@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { ATLAS } from "../games/leeward/assets/atlas.js";
-import { flock, FLOCKS, SWIMMERS, visitor } from "../games/leeward/assets/guests.js";
+import { flight, flock, FLOCKS, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
 import { anchors, holdings, place, ways } from "../games/leeward/assets/shape.js";
 import { complete, landOf, rimOf } from "../games/leeward/assets/finale.js";
 import { whole } from "../games/leeward/assets/fit.js";
@@ -93,5 +93,33 @@ it("shows the whole picture at the end: every island and bridge inside the room 
       expect((quarter ? w : h) * size, `${seed}`).toBeLessThanOrEqual(room.height);
       expect(size).toBeGreaterThan(30);
     }
+  }
+});
+
+it("the large guests stay on tiles that are water only, the submarine straight from one to the next (E-286)", () => {
+  // ("any-…": what grows round the land at the end, finale.js)
+  expect([...TILES.values()].filter((t) => waterOnly(t) && !t.id.startsWith("any-")).map((t) => t.id).sort()).toEqual(["lake", "orchard", "reach", "reach-orchard", "river-bend", "spring"]);
+  const rolls = [0, 0.3, 0.6, 0.99], at = (x: number, y: number, less = 0) => ({ x, y, less });
+  for (const r of rolls) {
+    // Diagonal places are no way; of two ways the one without flags and fish.
+    expect(wayOf("sub", [at(0, 0), at(1, 1), at(4, 0)], () => r)).toBeNull();
+    const [x, y, h] = wayOf("sub", [at(0, 0, 4), at(0, 1), at(5, 5), at(6, 5)], () => r)!;
+    expect(y).toBe(5);
+    expect(Math.round(x + Math.cos(h))).toBe(x === 5 ? 6 : 5);
+    expect(wayOf("kraken", [at(0, 0, 2), at(3, 3)], () => r)!.slice(0, 2)).toEqual([3, 3]);
+  }
+  expect(wayOf("kraken", [], () => 0)).toBeNull();
+  // With the current every map has a way, from its first twelve tiles on.
+  for (let seed = 1; seed <= 30; seed++) expect(wayOf("sub", grow(seed, "typical").map.slice(0, 12).filter((t) => waterOnly(TILES.get(t.id)!)).map((t) => at(t.x, t.y)), () => 0), `map ${seed}`).not.toBeNull();
+});
+
+it("the birds come out of the mist before the land and are gone soon after it (E-286)", () => {
+  const clear = (x: number, y: number) => (Math.hypot(x, y) < 2 ? 1 : 0);
+  for (const kind of FLOCKS) {
+    const { first, last } = flight(kind, { x: 0, y: 0 }, 0.7, clear, 9);
+    expect(first).toBeGreaterThan(-2.6);
+    expect(first).toBeLessThan(-2);
+    expect(last).toBeGreaterThan(2);
+    expect(last, kind.bird).toBeLessThan(5); // (a long row has its last bird some way behind)
   }
 });

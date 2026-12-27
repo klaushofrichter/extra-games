@@ -60,9 +60,22 @@ export function swim(put, low, top, what, s, spot, t) {
 }
 
 const bubbles = (put, low, x, y, s, from, to, wide, many = 10) => { for (let i = 0; i < many; i++) { const g = ((s - from) * 0.9 + i * 0.37) % 1, a = i * 2.4; if (s > from && s < to) put(low, i % 3 ? "puff" : "ring", x + Math.cos(a) * wide * (0.3 + 0.7 * ((i * 0.61) % 1)), y + Math.sin(a) * wide * (0.3 + 0.7 * ((i * 0.61) % 1)), 0.03 + g * 0.07, 0, { alpha: 0.75 * (1 - g) }); } };
-/** First only a periscope, which has a good look round; then the whole ship, for a short way. (Our own, after the old novel.) */
+/** Whether a tile shows nothing but water, shoals included: no island, bridge or lighthouse. */
+export const waterOnly = (tile) => !tile.tower && tile.parts.every((p) => p.kind === "meadow" || p.kind === "river");
+/** The large ones, in the order in which a swipe calls them. Another one goes here. */
+export const SURPRISES = ["sub", "kraken"];
+/** Where a large one comes up, [x, y, heading], or null: the submarine goes from a place of water straight to the one beside
+ *  it, the kraken stays on one (Klaus); on the best there are. @param {{ x: number, y: number, less: number }[]} places */
+export function wayOf(what, places, random) {
+  const ways = what !== "sub"
+    ? places.map((p) => ({ less: p.less, way: [p.x, p.y, random() * 6.283] }))
+    : places.flatMap((p) => places.filter((q) => Math.abs(q.x - p.x) + Math.abs(q.y - p.y) === 1).map((q) => ({ less: p.less + q.less, way: [p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x)] })));
+  const least = Math.min(...ways.map((w) => w.less)), best = ways.filter((w) => w.less === least);
+  return best[Math.floor(random() * best.length)]?.way ?? null;
+}
+/** First only a periscope, which has a good look round; then the whole ship, straight to the middle of the next tile, so that it stays on two. (Our own, after the old novel.) */
 function submarine(put, low, s, [x, y, h], t) {
-  const cx = Math.cos(h), sy = Math.sin(h), go = 0.5 * ease((s - 9) / 12), u = x + cx * go, v = y + sy * go;
+  const cx = Math.cos(h), sy = Math.sin(h), go = ease((s - 9) / 12), u = x + cx * go, v = y + sy * go;
   const eye = swell(s, 0.6, 1.5, 6.6, 7.4), look = h + 1.5 * swell(s, 1.8, 2.6, 3.3, 4.1) - 1.4 * swell(s, 4, 4.8, 5.4, 6.2);
   if (eye > 0) {
     for (const k of [0, 0.5]) { const g = (s * 0.5 + k) % 1; put(low, "ring", x, y, 0.08 + g * 0.2, 0, { alpha: 0.5 * eye * (1 - g) }); }
@@ -120,13 +133,21 @@ export function post(way, i, size) {
   if (way === "pair") return [-i * size * 0.35, i * size * 1.15];
   return [-i * size * 1.25, (i % 2 ? 0.9 : 0) * i * size];
 }
+/** From where to where a flock flies over `at`: from just before its first bird comes out of the mist until its last has gone
+ *  into it again, no farther than `reach`. */
+export function flight({ bird, size, n: [, most], way }, at, h, clear, reach) {
+  const on = [], tail = -Math.min(...Array.from({ length: most }, (_, i) => post(way, i, size)[0]));
+  for (let q = -reach; q <= reach; q += 0.1) if (clear(at.x + Math.cos(h) * q, at.y + Math.sin(h) * q) > 0) on.push(q);
+  return { first: (on[0] ?? 0) - 0.3, last: (on.at(-1) ?? 0) + tail + 0.6 };
+}
 /** The birds on their way. @param {{ kind: Flock, n: number, x: number, y: number, h: number }} b @param {number} along  how far they are on it */
-export function fly(put, top, b, along, t) {
+export function fly(put, top, b, along, t, clear = () => 1) {
   const { kind: { bird, size, flap, way } } = b, cx = Math.cos(b.h), sy = Math.sin(b.h);
   for (let i = 0; i < b.n; i++) {
     const [back, off] = post(way, i, size), loose = way === "wedge" ? 0.03 : 0.16, q = along + back + Math.sin(t * 0.8 + i * 1.7) * loose * 0.2, side = off + Math.sin(t * 0.5 + i) * loose;
     // Wings beat for a while, then they glide.
     const beat = Math.sin(t * 0.55 + i * 0.7) > -0.35 || flap > 6 ? Math.sin(t * flap + i * (way === "wedge" ? 0.5 : 2)) ** 2 : 1;
-    put(top, bird, b.x + cx * q - sy * side, b.y + sy * q + cx * side, size, b.h + Math.cos(t * 0.5 + i) * loose * 0.6, { wide: 0.8 + 0.2 * beat });
+    const u = b.x + cx * q - sy * side, v = b.y + sy * q + cx * side, alpha = clear(u, v);
+    if (alpha > 0) put(top, bird, u, v, size, b.h + Math.cos(t * 0.5 + i) * loose * 0.6, { wide: 0.8 + 0.2 * beat, alpha });
   }
 }
