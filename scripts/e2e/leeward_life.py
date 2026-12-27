@@ -102,6 +102,14 @@ def main():
             assert board.evaluate("sea.guest()") not in ("sub", "kraken", "nessie", "pirates", "lizard", "saucer"), "a guest after a swipe the other way"  # (a dolphin may come by)
             board.evaluate("sea.away()")
             assert board.locator(".cq-sea").count() == 1, "the sea is gone"
+            # A tap on the tile in hand, at the upper left, says what it is; another one, and that is gone.
+            for _ in range(8):  # (the AI players change it, and a turn ends the sign)
+                board.locator(".cq-tilebox").click()
+                if board.locator(".cq-sign:not(.cq-gone) .cq-often").count():
+                    break
+            sign = board.locator(".cq-sign:not(.cq-gone)")
+            assert "of these" in sign.inner_text(), "no words about the tile in hand"
+            board.screenshot(path=f"{OUT}/hand-sign.png")
             # A tap on a player's box at the edge lights up their flags as one in the list does; another tap ends it, and so do 10 s.
             lit = lambda: board.locator(".cq-house.shown").count()
             for way in ("again", "alone"):

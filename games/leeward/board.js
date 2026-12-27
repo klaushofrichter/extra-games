@@ -63,12 +63,11 @@ export function mount(root, ctx) {
     tap = setTimeout(() => { tap = 0; if (mine() && view.aim && p.turns.length > 1) act("aim", { ...view.aim, turn: p.turns[(p.turns.indexOf(view.aim.turn) + 1) % p.turns.length] }); }, 300);
   }
   /** The players' boxes, the panels and the buttons, as the board's side sees them: what is told or asked never lies on them. */
-  function clear() {
-    const f = localFrame(box), m = box.getBoundingClientRect(), cx = m.left + m.width / 2, cy = m.top + m.height / 2;
-    return [...root.querySelectorAll(".kit-plate, .cq-panel, .cq-spin, .cq-mini:not([hidden])")].map((e) => {
+  function clear() { return [...root.querySelectorAll(".kit-plate, .cq-panel, .cq-spin, .cq-mini:not([hidden])")].map(lies).filter((r) => r.x1 > r.x0); }
+  function lies(e) {
+      const f = localFrame(box), m = box.getBoundingClientRect(), cx = m.left + m.width / 2, cy = m.top + m.height / 2;
       const r = e.getBoundingClientRect(), a = f(r.left - cx, r.top - cy), b = f(r.right - cx, r.bottom - cy), X = box.clientWidth / 2, Y = box.clientHeight / 2;
       return { x0: X + Math.min(a.x, b.x), y0: Y + Math.min(a.y, b.y), x1: X + Math.max(a.x, b.x), y1: Y + Math.max(a.y, b.y) };
-    }).filter((r) => r.x1 > r.x0);
   }
   // The sign stands in a layer of its own, over the players' boxes: where it finds no other place it hides them for a moment (Klaus).
   const sign = tileSign(upper, { clear, onClose: unmark, view: () => view, land, color: (seat) => playerColor(info, seat), place: (x, y) => { const p = land.onScreen(x, y); return { x: mapEl.offsetLeft + p.x, y: mapEl.offsetTop + p.y, size: p.size }; }, room: () => ({ x0: mapEl.offsetLeft + 6, y0: mapEl.offsetTop + 6, x1: mapEl.offsetLeft + mapEl.clientWidth - 6, y1: mapEl.offsetTop + mapEl.clientHeight - 6 }) });
@@ -94,6 +93,12 @@ export function mount(root, ctx) {
   }
   const dim = () => { $(".cq-tilebox").classList.toggle("cq-laid", view.phase !== "lay" || !!view.aim || !!loose); land.hideAim(!!loose); };
   $(".cq-tilebox").addEventListener("pointerdown", (e) => { const t = e.button ? null : grab("hand", e.target); if (t) land.carry(e, t); });
+  // A tap on it says what it is; a finger that moves takes it.
+  $(".cq-tilebox").addEventListener("click", () => {
+    if (!handTile || land.held() || view.phase === "over") return;
+    const r = lies($(".cq-tilebox"));
+    sign.hand(handTile, { x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, size: r.x1 - r.x0 });
+  });
 
   $(".cq-other").addEventListener("pointerdown", (e) => {
     const t = e.button || land.held() ? null : otherOf({ now: () => ({ view, mine: mine() }), act, home: $(".cq-other"), hand: $(".cq-tilebox"), turn: mod4(-seenTurn()), offer: land.offer });

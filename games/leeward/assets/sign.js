@@ -2,6 +2,7 @@
 // It goes by itself after some seconds, or at a tap.
 import { esc } from "/shared/board-kit.js";
 import { ATLAS, SHEET } from "./atlas.js";
+import { often, partsOf } from "./about.js";
 import { spotFor } from "./bar.js";
 import { spotOf } from "./mapview.js";
 
@@ -27,6 +28,7 @@ export const GUESTS = {
 };
 /** A guest's sign comes softly and goes softly, and stands between for as long as it takes to read it (Klaus). */
 const FADE_MS = 1000, TELL_MS = FADE_MS + 8000;
+const HAND_MS = 8000;
 /** A picture of the sheet, in a square of `px`. */
 function picture(name, px) {
   const [x, y, w, h] = ATLAS[name], k = px / Math.max(w, h);
@@ -73,6 +75,19 @@ export function tileSign(layer, { view, land, color, place, room, clear = () => 
     const best = spotFor(w, h, me, [...all, ...told, ...told, ...told].filter(seen), [], r, clear()) ?? { x: (r.x0 + r.x1) / 2, y: r.y1 - h / 2 };
     el.style.left = `${best.x - w / 2}px`; el.style.top = `${best.y - h / 2}px`;
   }
+  /** What the tile in hand is; `me`: where it lies in the layer, { x, y, size } (Klaus). `over`: rather over the map than
+   *  over what lies beside it, on a phone. */
+  function hand(id, me, over = false) {
+    if (open === `hand:${id}`) return close();
+    close();
+    el = document.createElement("div");
+    el.className = "cq-sign"; open = `hand:${id}`;
+    el.innerHTML = `${partsOf(id).map((p) => `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[p.kind]}</svg><span><b>${p.what}</b><small>${p.text}</small></span></p>`).join("")}<p class="cq-often"><em>${often(id)}</em></p>`;
+    layer.appendChild(el);
+    el.addEventListener("click", () => close());
+    put(over ? { map: [] } : view(), me, []);
+    stay(HAND_MS);
+  }
   /** Who the guest is, and where: { what, places }. */
   function tell({ what, places }) {
     if (open === what) return close();
@@ -110,5 +125,5 @@ export function tileSign(layer, { view, land, color, place, room, clear = () => 
     put(v, place(x, y), [...(lines[0]?.glow.tiles ?? [])].map((k) => place(...k.split(",").map(Number))));
     stay();
   }
-  return { show, tell, close, open: () => open, guest: () => open in GUESTS };
+  return { show, tell, hand, close, open: () => open, guest: () => open in GUESTS };
 }

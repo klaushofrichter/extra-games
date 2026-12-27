@@ -1,0 +1,28 @@
+// What a tile is that nobody has laid yet, in words: for the sign of the tile in hand.
+import { TILES } from "./tiles.js";
+
+const NUMBER = ["no", "one", "two", "three", "four"];
+const sides = (part) => part.slots.length / 3;
+
+/** Its places, each as { kind, what, text }, islands first. */
+export function partsOf(id) {
+  const t = TILES.get(id), all = (kind) => t.parts.filter((p) => p.kind === kind), out = [];
+  const towns = all("town"), roads = all("road"), waters = all("meadow"), shoals = waters.filter((p) => p.orchard).length;
+  if (towns.length) {
+    const market = towns.some((p) => p.market) ? " A market in it: 2 points more when the island is finished." : "";
+    out.push(towns.length > 1
+      ? { kind: "town", what: "Two islands", text: `They don't touch: each is a place of its own, and pays 2 points a tile once it is finished.${market}` }
+      : { kind: "town", what: "An island", text: `${sides(towns[0]) === 4 ? "It reaches all four sides of the tile." : `It reaches ${NUMBER[sides(towns[0])]} side${sides(towns[0]) > 1 ? "s" : ""} of the tile.`} 2 points a tile once it is finished.${market}` });
+  }
+  if (roads.length > 1) out.push({ kind: "road", what: `A landing where ${NUMBER[roads.length]} bridges meet`, text: "Each way from it is a bridge of its own, and pays 1 point a tile once it has both its ends." });
+  else if (roads.length) {
+    const [a, b] = roads[0].slots;
+    out.push({ kind: "road", what: b === undefined ? "The end of a bridge" : "A bridge", text: `${b === undefined ? "" : (b - a) % 6 === 0 ? "It leads straight on. " : "It bends. "}1 point a tile once it has both its ends.` });
+  }
+  if (t.tower) out.push({ kind: "tower", what: "A lighthouse", text: "2 points for every tile it sees, up, down, left and right, two each way: 16 at best." });
+  if (all("river").length) out.push(id === "spring" ? { kind: "river", what: "The spring", text: "The current begins here. Nobody can hold it." } : id === "lake" ? { kind: "river", what: "The whirlpool", text: "The current ends here. Nobody can hold it." } : { kind: "river", what: "The current", text: "Nobody can hold it, but it parts the water." });
+  if (waters.length) out.push({ kind: "meadow", what: waters.length > 1 ? `${NUMBER[waters.length][0].toUpperCase()}${NUMBER[waters.length].slice(1)} fishing grounds` : "A fishing ground", text: shoals ? "With a shoal of fish: 2 points at the end for whoever holds the water it is in." : waters.length > 1 ? "They pay at the end, for the lighthouses and shoals in each." : "It pays at the end, for the lighthouses and shoals in it." });
+  return out;
+}
+/** How often it comes. */
+export const often = (id) => { const n = TILES.get(id).count; return n > 1 ? `There are ${n} of these in a full game.` : "There is only one of these."; };
