@@ -4,7 +4,7 @@ Study of 27 Dec 2026 (E-284), with AI players by the game's real rules; each see
 current, and a tile that lies open. `scripts/leeward-fairness.ts` (all players clever) and `scripts/leeward-balance.ts` (one clever player among
 easy ones) measure it again.
 
-![The study at a glance](../website/pictures/players.webp)
+![The study at a glance](leeward-players.webp)
 
 **In short.** Three or four is best. Two is a long duel that the better player usually wins. Five is lively. Six is fair, but leaves
 too few turns and too much to the last count, so the game stops at five.
