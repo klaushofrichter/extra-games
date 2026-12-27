@@ -187,6 +187,12 @@ describe("the game", () => {
       const s = rt.state as State, there = new Set(s.map.map((t) => `${t.x},${t.y}`));
       expect(log.every((p) => p.flags.length && p.tiles.includes(p.tile) && p.tiles.every((t) => there.has(t)))).toBe(true);
       expect(log.filter((p) => p.points === undefined).length).toBe(houses.reduce((a, h) => a + h.planted, 0));
+      // The rounds go up one by one, and what comes after the last tile is marked as the last count.
+      const rounds = log.map((p) => p.round), end = log.findIndex((p) => p.end), all = (s.map.length - 1) / houses.length;
+      expect(rounds).toEqual([...rounds].sort((a, b) => a - b));
+      expect([rounds[0]! >= 1, rounds.at(-1)]).toEqual([true, Math.ceil(all)]);
+      expect(end).toBeGreaterThan(0);
+      expect(log.slice(end).every((p) => p.end && p.points !== undefined) && log.slice(0, end).every((p) => !p.end)).toBe(true);
     }
   });
   it("lays the tile for a player out of time, and goes on", () => {

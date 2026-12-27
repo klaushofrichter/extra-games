@@ -11,6 +11,7 @@ const ICON = {
   road: `<path d="M2 9h20M2 15h20" stroke="#8a5f33" stroke-width="2"/><path d="M5 7v10M9 7v10M13 7v10M17 7v10M21 7v10" stroke="#d9ac6b" stroke-width="2.6"/>`,
   tower: `<path d="M9 20l1.4-12h3.2L15 20z" fill="#f1e6d2"/><path d="M9.7 13h4.6l.4 3.4H9.3z" fill="#d8503f"/><circle cx="12" cy="6" r="2.4" fill="#ffd76a"/><path d="M15 5l6-2v5zM9 5L3 3v5z" fill="#ffd76a" opacity=".6"/>`,
   meadow: `<path d="M3 12c3-5 10-5 14 0-4 5-11 5-14 0z" fill="#ffb24a"/><path d="M16 12l5-4v8z" fill="#ffb24a"/><circle cx="7" cy="11" r="1.1" fill="#24160a"/>`,
+  new: `<circle cx="12" cy="12" r="8.6" fill="none" stroke="#e8cf93" stroke-width="2" stroke-dasharray="3.4 3"/><path d="M9.4 9.6c.3-3.4 5.4-3 5 .1-.3 1.8-2.4 1.9-2.4 3.8M12 16.4v.4" stroke="#e8cf93" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
   river: `<path d="M2 8c4-4 6 4 10 0s6 4 10 0M2 15c4-4 6 4 10 0s6 4 10 0" stroke="#58b6df" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
 };
 
@@ -34,9 +35,9 @@ export function linesOf(view, tile, at) {
 
 /**
  * @param {HTMLElement} layer  what it stands in
- * @param {{ view: () => object, land: object, color: (seat: number) => string, place: (x: number, y: number) => { x: number, y: number, size: number }, room: () => { x0: number, y0: number, x1: number, y1: number } }} o  place: a tile's middle in the layer; room: where the sign may stand
+ * @param {{ view: () => object, land: object, color: (seat: number) => string, place: (x: number, y: number) => { x: number, y: number, size: number }, room: () => { x0: number, y0: number, x1: number, y1: number } }} o  place: a tile's middle in the layer; room: where the sign may stand; clear: what it must not lie on
  */
-export function tileSign(layer, { view, land, color, place, room }) {
+export function tileSign(layer, { view, land, color, place, room, clear = () => [], onClose }) {
   let el = null, timer = 0, open = "";
   function close(soft = true) {
     if (!el) return;
@@ -44,6 +45,7 @@ export function tileSign(layer, { view, land, color, place, room }) {
     clearTimeout(timer);
     el = null; open = "";
     land.tell([]);
+    onClose?.();
     e.classList.add("cq-gone");
     setTimeout(() => e.remove(), soft ? 320 : 0);
   }
@@ -52,12 +54,12 @@ export function tileSign(layer, { view, land, color, place, room }) {
     const v = view(), tile = `${x},${y}`;
     if (open === tile) return close();
     close();
-    const lines = linesOf(v, tile, at), t = v.map.find((q) => q.x === x && q.y === y);
-    if (!t) return;
-    const river = /^(spring|reach|river|bridge|lake)/.test(t.id);
+    const known = v.map.some((q) => q.x === x && q.y === y), lines = known ? linesOf(v, tile, at) : [], t = v.map.find((q) => q.x === x && q.y === y);
+    if (!t && !land.added(x, y)) return;
+    const river = /^(spring|reach|river|bridge|lake)/.test(t?.id);
     el = document.createElement("div");
     el.className = "cq-sign"; open = tile;
-    el.innerHTML = lines.map((l, i) => `<button type="button" data-n="${i}"${i ? "" : ' class="on"'}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[l.kind]}</svg><span><b>${l.what}</b><small>${l.facts}</small><em>${l.who.map((w) => `<i style="--c:${esc(color(w.seat))}">${esc(w.text)}</i>`).join("") || l.none}</em></span></button>`).join("") + (river ? `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.river}</svg><span><b>The current</b><small>Nobody can hold it</small></span></p>` : "");
+    el.innerHTML = lines.map((l, i) => `<button type="button" data-n="${i}"${i ? "" : ' class="on"'}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[l.kind]}</svg><span><b>${l.what}</b><small>${l.facts}</small><em>${l.who.map((w) => `<i style="--c:${esc(color(w.seat))}">${esc(w.text)}</i>`).join("") || l.none}</em></span></button>`).join("") + (t ? "" : `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.new}</svg><span><b>Uncharted</b><small>Nobody laid this. The sea grew on here after the last tile, and it counts for nobody.</small></span></p>`) + (river ? `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.river}</svg><span><b>The current</b><small>Nobody can hold it</small></span></p>` : "");
     layer.appendChild(el);
     const light = (i) => { if (lines[i]) land.tell([lines[i].glow], { ms: SIGN_MS, follow: false }); };
     light(0);
@@ -71,7 +73,7 @@ export function tileSign(layer, { view, land, color, place, room }) {
     // Near the tile, where it hides as little as it can of the land, and least of all what it tells about.
     const w = el.offsetWidth, h = el.offsetHeight, r = room(), lit = new Set(lines[0]?.glow.tiles), at2 = (k) => place(...k.split(",").map(Number)), me = place(x, y);
     const all = v.map.map((q) => at2(`${q.x},${q.y}`)), told = [...lit].map(at2), seen = (q) => q.x > r.x0 && q.x < r.x1 && q.y > r.y0 && q.y < r.y1;
-    const best = spotFor(w, h, me, [...all, ...told, ...told, ...told].filter(seen), [], r) ?? { x: (r.x0 + r.x1) / 2, y: r.y1 - h / 2 };
+    const best = spotFor(w, h, me, [...all, ...told, ...told, ...told].filter(seen), [], r, clear()) ?? { x: (r.x0 + r.x1) / 2, y: r.y1 - h / 2 };
     el.style.left = `${best.x - w / 2}px`; el.style.top = `${best.y - h / 2}px`;
     stay();
   }

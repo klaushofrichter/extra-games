@@ -1,0 +1,132 @@
+// Who comes by on the living sea (life.js): what swims, what flies over, and two guests hardly anybody gets to see. All
+// draw with put(list, picture, x, y, size, turn, …): `low` lies in the water under the bridges and the mist, `top` flies
+// over everything.
+
+// ---------- in the water: rare, so that each is a surprise (Klaus) ----------
+export const SWIMMERS = ["dolphin", "whale", "turtle", "manta", "dolphin", "shark", "jelly", "octopus", "puffer", "lionfish", "eagle", "flying"];
+/** Who comes next: never the same twice running, dolphins twice as likely as the others. */
+export function visitor(last, roll) { const all = SWIMMERS.filter((w) => w !== last); return all[Math.floor(roll * all.length)]; }
+/** How long each stays, in seconds. */
+export const stays = (what) => ({ whale: 10, dolphin: 5.4, flying: 5.2, jelly: 17, octopus: 13, sub: 23, kraken: 19 })[what] ?? 11;
+const DEEP = [0.1, 0.48, 0.6], SIZE = { whale: 0.52, shark: 0.24, puffer: 0.15, lionfish: 0.18, eagle: 0.26 };
+const mix = (a, b, k) => a + (b - a) * k, ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+/** 0 before a, 1 between b and c, 0 again after d. */
+const swell = (t, a, b, c, d) => ease((t - a) / (b - a)) * (1 - ease((t - c) / (d - c)));
+
+function splash(put, low, u, v, g, size) {
+  put(low, "ring", u, v, size + g * 0.42, 0, { alpha: 0.8 * (1 - g / 0.45) });
+  put(low, "puff", u, v, size * 2, 0, { alpha: 0.7 * (1 - g / 0.45) });
+}
+/** Out of the water and in again, one after another: dolphins, flying fish. */
+function leap(put, low, top, what, s, [x, y, h], { many, apart, beat, size, wide }) {
+  const cx = Math.cos(h), sy = Math.sin(h);
+  for (let i = 0; i < many; i++) {
+    const q = (s - i * apart) / beat, n = Math.floor(q), f = q - n, along = -0.42 + 0.3 * Math.min(2.99, Math.max(0, q)) + i * 0.02, side = (i - (many - 1) / 2) * wide;
+    if (q < 0 || n > 2) continue;
+    const u = x + cx * along - sy * side, v = y + sy * along + cx * side, up = Math.sin(Math.PI * f), air = f > 0.14 && f < 0.86;
+    for (const [g, at] of [[f - 0.14, 0.14], [f - 0.86, 0.86]]) if (g > 0 && g < 0.45) { const back = (f - at) * 0.3; splash(put, low, u - cx * back, v - sy * back, g, 0.06 * (size / 0.2)); }
+    put(air ? top : low, what, u, v, size * (0.86 + 0.3 * up), h, { alpha: air ? 1 : 0.45, dye: air ? null : [0.1, 0.5, 0.62] });
+  }
+}
+/** The guest in the water, `s` seconds after it came. @param {[number, number, number]} spot  where, and which way */
+export function swim(put, low, top, what, s, spot, t) {
+  const [x, y, h] = spot, p = s / stays(what), cx = Math.cos(h), sy = Math.sin(h), deep = Math.sin(Math.PI * Math.min(1, p)) ** 0.6;
+  if (what === "dolphin") return leap(put, low, top, what, s, spot, { many: 3, apart: 0.55, beat: 1.45, size: 0.2, wide: 0.11 });
+  if (what === "flying") return leap(put, low, top, what, s, spot, { many: 6, apart: 0.24, beat: 1.25, size: 0.13, wide: 0.075 });
+  if (what === "sub") return submarine(put, low, s, spot, t);
+  if (what === "kraken") return kraken(put, low, s, spot, t);
+  if (what === "jelly") {
+    // Four of them drift along; each closes its bell and glides on a little.
+    for (let i = 0; i < 4; i++) {
+      const beat = s * 0.62 + i * 0.27, k = beat % 1, go = (Math.floor(beat) + 1 - (1 - k) ** 2.2) * 0.034 - 0.2, side = (i - 1.5) * 0.13 + Math.sin(s * 0.5 + i * 2) * 0.02, back = (i % 2) * 0.12;
+      const u = x + cx * (go - back) - sy * side, v = y + sy * (go - back) + cx * side, wide = 1 - 0.24 * Math.sin(Math.PI * Math.min(1, k * 2.2));
+      put(low, "jelly", u, v, 0.2 + (i % 3) * 0.02, h + Math.sin(s * 0.7 + i) * 0.16, { alpha: 0.86 * Math.min(1, deep * 1.2), wide });
+    }
+    return;
+  }
+  if (what === "octopus") {
+    // By fits and starts, its arms trailing; it goes pale and dark.
+    const beat = s * 0.55, k = beat % 1, go = (Math.floor(beat) + 1 - (1 - k) ** 3) * 0.085 - 0.3;
+    return void put(low, "octopus", x + cx * go, y + sy * go, 0.34 * (1 + 0.05 * Math.sin(s * 2)), h + Math.sin(s * 0.8) * 0.14, { alpha: 0.92 * deep, wide: 1 - 0.3 * Math.sin(Math.PI * Math.min(1, k * 1.8)), dye: p < 0.12 || p > 0.88 ? DEEP : null });
+  }
+  const run = what === "whale" ? 0.34 : what === "puffer" || what === "lionfish" ? 0.4 : 0.75, u = x + cx * run * (p - 0.5), v = y + sy * run * (p - 0.5), turn = h + Math.sin(t * 1.4) * 0.07;
+  const near = what === "whale" || what === "puffer" || what === "lionfish"; // swims so high that its colours show
+  // A pufferfish blows itself up once, for a while.
+  const size = (SIZE[what] ?? 0.2) * (what === "puffer" ? 1 + 0.55 * swell(s, 4, 4.7, 7, 8.4) : 1);
+  put(low, what, u, v, size, turn, { alpha: deep * (near ? 0.95 : 0.72), dye: near && p > 0.25 && p < 0.75 ? null : DEEP });
+  if (what !== "whale") return;
+  for (let i = 0; i < 9; i++) { const g = (s - 3 - i * 0.07) / 1.7; if (g > 0 && g < 1) put(top, "puff", u + cx * 0.13 + (0.03 + g * 0.2) * Math.cos(i * 2.4) * 0.6 + g * 0.1, v + sy * 0.13 + (0.03 + g * 0.2) * Math.sin(i * 2.4) * 0.6 - g * 0.04, 0.05 + g * 0.15, 0, { alpha: 0.85 * (1 - g) }); }
+  for (const at of [2.2, 7.4]) { const g = (s - at) / 1.8; if (g > 0 && g < 1) put(low, "ring", u, v, 0.3 + g * 0.55, 0, { alpha: 0.5 * (1 - g) }); }
+}
+
+const bubbles = (put, low, x, y, s, from, to, wide, many = 10) => { for (let i = 0; i < many; i++) { const g = ((s - from) * 0.9 + i * 0.37) % 1, a = i * 2.4; if (s > from && s < to) put(low, i % 3 ? "puff" : "ring", x + Math.cos(a) * wide * (0.3 + 0.7 * ((i * 0.61) % 1)), y + Math.sin(a) * wide * (0.3 + 0.7 * ((i * 0.61) % 1)), 0.03 + g * 0.07, 0, { alpha: 0.75 * (1 - g) }); } };
+/** First only a periscope, which has a good look round; then the whole ship, for a short way. (Our own, after the old novel.) */
+function submarine(put, low, s, [x, y, h], t) {
+  const cx = Math.cos(h), sy = Math.sin(h), go = 0.5 * ease((s - 9) / 12), u = x + cx * go, v = y + sy * go;
+  const eye = swell(s, 0.6, 1.5, 6.6, 7.4), look = h + 1.5 * swell(s, 1.8, 2.6, 3.3, 4.1) - 1.4 * swell(s, 4, 4.8, 5.4, 6.2);
+  if (eye > 0) {
+    for (const k of [0, 0.5]) { const g = (s * 0.5 + k) % 1; put(low, "ring", x, y, 0.08 + g * 0.2, 0, { alpha: 0.5 * eye * (1 - g) }); }
+    put(low, "scope", x, y, 0.15 * (0.7 + 0.3 * eye), look, { alpha: eye });
+  }
+  bubbles(put, low, x, y, s, 7.4, 10.8, 0.26, 16);
+  const up = swell(s, 8.4, 11, 18, 21.4);
+  if (up <= 0) return;
+  // The wake, then the ship over it.
+  for (let i = 0; i < 9; i++) { const g = (s * 0.7 + i / 9) % 1; for (const side of [-1, 1]) put(low, "puff", u - cx * (0.4 + g * 0.34) - sy * side * (0.03 + g * 0.1), v - sy * (0.4 + g * 0.34) + cx * side * (0.03 + g * 0.1), 0.05 + g * 0.07, 0, { alpha: 0.55 * (1 - g) * swell(s, 10.5, 12, 18, 19.5) }); }
+  put(low, "sub", u, v, mix(0.88, 0.98, up), h + Math.sin(t * 0.7) * 0.012, { alpha: up, dye: up < 0.8 ? [0.08, 0.36, 0.48] : null });
+  bubbles(put, low, u, v, s, 18.6, 22, 0.3, 16);
+}
+/** A shadow, arms that feel about, and then all of it: never larger than a tile (Klaus). */
+function kraken(put, low, s, [x, y, h], t) {
+  const dark = swell(s, 0, 2.4, 8, 9.4), up = swell(s, 8, 10, 14.4, 17);
+  if (dark > 0) put(low, "kraken", x, y, mix(0.6, 0.78, ease(s / 6)), h + Math.sin(t * 0.4) * 0.12, { alpha: 0.42 * dark, dye: [0.02, 0.2, 0.3] });
+  for (let i = 0; i < 6; i++) {
+    const a = h + i * 1.047 + 0.35, on = swell(s, 2.4 + i * 0.5, 3.4 + i * 0.5, 8, 9 + (i % 3) * 0.2), r = 0.27, u = x + Math.cos(a) * r, v = y + Math.sin(a) * r;
+    if (on <= 0) continue;
+    const g = (s - 2.4 - i * 0.5) / 1.4;
+    if (g > 0 && g < 1) put(low, "ring", u, v, 0.1 + g * 0.24, 0, { alpha: 0.7 * (1 - g) });
+    put(low, "arm", u, v, 0.27 * (0.45 + 0.55 * on), a + Math.sin(t * 1.5 + i * 1.9) * 0.38, { alpha: on, wide: 1 + 0.12 * Math.sin(t * 2.1 + i) });
+  }
+  bubbles(put, low, x, y, s, 7.6, 10, 0.34, 18);
+  if (up > 0) put(low, "kraken", x, y, mix(0.78, 0.92, up) * (1 + 0.018 * Math.sin(t * 2)), h + Math.sin(t * 0.6) * 0.09, { alpha: up, dye: up < 0.75 ? [0.05, 0.3, 0.42] : null });
+  bubbles(put, low, x, y, s, 14.8, 18, 0.36, 18);
+}
+
+// ---------- in the air ----------
+/** @typedef {{ bird: string, n: [number, number], size: number, pace: number, flap: number, way: "row" | "pair" | "wedge", often: number }} Flock */
+/** @type {Flock[]}  n: how many, from and to; flap: beats a second, few for those that glide; wedge: in a V, like geese */
+export const FLOCKS = [
+  { bird: "gull", n: [1, 3], size: 0.26, pace: 0.75, flap: 5, way: "row", often: 5 },
+  { bird: "tern", n: [2, 4], size: 0.2, pace: 0.95, flap: 8, way: "row", often: 2 },
+  { bird: "pelican", n: [1, 1], size: 0.34, pace: 0.6, flap: 2, way: "row", often: 2 },
+  { bird: "pelican", n: [5, 7], size: 0.3, pace: 0.62, flap: 2.4, way: "wedge", often: 1 },
+  { bird: "ibis", n: [7, 9], size: 0.25, pace: 0.68, flap: 4.5, way: "wedge", often: 2 },
+  { bird: "frigate", n: [1, 1], size: 0.38, pace: 0.5, flap: 0.8, way: "row", often: 1 },
+  { bird: "macaw", n: [2, 2], size: 0.25, pace: 0.85, flap: 7, way: "pair", often: 2 },
+  { bird: "parrot", n: [3, 5], size: 0.2, pace: 0.9, flap: 9, way: "row", often: 2 },
+  { bird: "tropic", n: [2, 2], size: 0.26, pace: 0.8, flap: 6, way: "pair", often: 1 },
+  { bird: "heron", n: [1, 1], size: 0.34, pace: 0.5, flap: 2.6, way: "row", often: 1 },
+  { bird: "booby", n: [2, 3], size: 0.28, pace: 0.85, flap: 3.5, way: "row", often: 1 },
+];
+/** Which birds come next, not the same twice running. */
+export function flock(last, roll) {
+  const all = FLOCKS.filter((f) => f !== last);
+  let z = roll * all.reduce((s, f) => s + f.often, 0);
+  return all.find((f) => (z -= f.often) < 0) ?? all[0];
+}
+/** Where the i-th bird of n flies, behind the first and beside its way. */
+export function post(way, i, size) {
+  if (way === "wedge") { const rank = Math.ceil(i / 2); return [-rank * size * 0.95, (i % 2 ? 1 : -1) * rank * size * 0.85]; }
+  if (way === "pair") return [-i * size * 0.35, i * size * 1.15];
+  return [-i * size * 1.25, (i % 2 ? 0.9 : 0) * i * size];
+}
+/** The birds on their way. @param {{ kind: Flock, n: number, x: number, y: number, h: number }} b @param {number} along  how far they are on it */
+export function fly(put, top, b, along, t) {
+  const { kind: { bird, size, flap, way } } = b, cx = Math.cos(b.h), sy = Math.sin(b.h);
+  for (let i = 0; i < b.n; i++) {
+    const [back, off] = post(way, i, size), loose = way === "wedge" ? 0.03 : 0.16, q = along + back + Math.sin(t * 0.8 + i * 1.7) * loose * 0.2, side = off + Math.sin(t * 0.5 + i) * loose;
+    // Wings beat for a while, then they glide.
+    const beat = Math.sin(t * 0.55 + i * 0.7) > -0.35 || flap > 6 ? Math.sin(t * flap + i * (way === "wedge" ? 0.5 : 2)) ** 2 : 1;
+    put(top, bird, b.x + cx * q - sy * side, b.y + sy * q + cx * side, size, b.h + Math.cos(t * 0.5 + i) * loose * 0.6, { wide: 0.8 + 0.2 * beat });
+  }
+}

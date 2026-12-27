@@ -13,7 +13,7 @@ export interface House { seat: number; name: string; left: number; score: number
 /** What the awards at the end look at. */
 export interface Feats { turn: number; island: number; bridge: number; shared: number; snug: number; far: number; late: number; idle: number; outdone: number }
 /** A line of the story: whose it is, the place it is about, and the flags that stood there. */
-export interface Told { seat: number; points?: number; source?: Source; tile: string; why: string; tiles: string[]; flags: Banner[] }
+export interface Told { seat: number; points?: number; source?: Source; tile: string; why: string; tiles: string[]; flags: Banner[]; /** In which round, from 1; end: paid at the last count. */ round: number; end?: true }
 /** Where a flag may go, with how large the place is now and what it would pay if the sea were charted now. */
 export interface Offer extends Choice { tiles: string[]; now: number }
 /** A place on the map, for whoever asks what a tile is: what it pays if the sea were charted now, and whose flags are there. */
@@ -67,6 +67,8 @@ function pileOf(tiles: Tile[], random: () => number): string[] {
   return a;
 }
 const fitting = (s: State, id: string) => (s.onRiver ? riverSpots(s.map, id) : spots(s.map, id));
+/** The round of the tile laid last, and of how many: everybody lays as many tiles. One tile lies there from the start. */
+const roundOf = (s: State) => Math.max(1, Math.ceil((s.map.length - 1) / s.houses.length));
 const land = (s: State): Land => ({ map: s.map, banners: s.banners });
 
 function pay(s: State, paid: Paid[], events: GameEvent[], end = false) {
@@ -81,7 +83,7 @@ function pay(s: State, paid: Paid[], events: GameEvent[], end = false) {
     if (p.shared) f.shared += p.points;
     if (p.source === "joined") f.outdone += p.back;
     if (end) { f.late += p.points; if (!p.points) f.idle += p.back; }
-    s.log.push({ seat: p.seat, points: p.points, source: p.source, tile: p.tile, why: p.why, tiles: p.tiles, flags: p.flags });
+    s.log.push({ seat: p.seat, points: p.points, source: p.source, tile: p.tile, why: p.why, tiles: p.tiles, flags: p.flags, round: roundOf(s), ...(end ? { end: true as const } : {}) });
   }
   if (paid.length) events.push({ name: "paid", data: { paid } });
 }
@@ -165,7 +167,7 @@ function plant(s: State, part: number | "tower", ctx: GameContext, events: GameE
   h.planted++;
   s.banners.push({ seat: h.seat, tile, part });
   const c = s.choices.find((x) => x.part === part)!;
-  s.log.push({ seat: h.seat, tile, why: TOLD[c.kind]!, tiles: c.tiles, flags: [{ seat: h.seat, tile, part }] });
+  s.log.push({ seat: h.seat, tile, why: TOLD[c.kind]!, tiles: c.tiles, flags: [{ seat: h.seat, tile, part }], round: roundOf(s) });
   events.push({ name: "planted", data: { seat: h.seat, tile, part } });
   finish(s, ctx, events);
 }
@@ -235,6 +237,8 @@ function open(s: State) {
     homes: s.recalls.map((tile) => ({ tile, now: towerWorth(seen(s, tile)), tiles: inSight(s.map, ...(tile.split(",").map(Number) as [number, number])) })),
     known: known(s), ends: endsTurn(s),
     houses: s.houses, pile: s.pile.length + s.river.length + (s.other ? 1 : 0), onRiver: s.onRiver, moves: s.moves, log: s.log,
+    /** The round being played: a new one begins when everybody has laid a tile. */
+    round: Math.max(1, Math.ceil((s.map.length - (lays ? 0 : 1)) / s.houses.length)), rounds: Math.ceil((s.total - 1) / s.houses.length),
   };
 }
 export type View = ReturnType<typeof open> & { myTurn: boolean; seat: number };

@@ -75,3 +75,14 @@
 .cq-sign small { display: block; font-size: 0.88em; color: #eadcb8; }
 .cq-sign em { display: flex; flex-wrap: wrap; gap: 0 10px; font-style: normal; font-size: 0.88em; color: #cdbd97; }
 .cq-sign em i { font-style: normal; font-weight: 700; color: var(--c); }
+/* A lighthouse with a flag on it wears a ring in the player's colour, so that nobody takes the flag for one on the beach beside it. */
+.cq-keeper::before { content: ""; position: absolute; left: 14px; top: 54px; width: 58px; height: 58px; margin: -32px 0 0 -32px; border: 3px solid var(--c); border-radius: 50%; box-shadow: 0 0 0 2px rgba(20, 14, 6, 0.65), inset 0 0 0 1px rgba(20, 14, 6, 0.5); }
+.cq-keeper.cq-home::before { opacity: 0; }
+/* The letter of a lighthouse that can be cashed in: beside its flag, ringed in the player's colour. */
+.cq-mark-home { border-color: var(--c); box-shadow: 0 0 0 2px #1b1407, 0 3px 8px rgba(0, 0, 0, 0.5); transform: rotate(var(--up)) scale(var(--bm)) translate(36px, 24px); }
+.cq-worth.cq-each { transform: rotate(var(--up)) scale(var(--b)) translate(-50%, -50%); font-size: 21px; line-height: 25px; }
+/* A player's flags on the small map: larger, so that a finger can choose one. */
+.cq-mini.cq-mini-big { width: min(230px, 58%); height: auto; aspect-ratio: 1; transition: width 0.25s ease-out; }
+.cq-mini-flag { animation: cq-mini-flag 1.3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes cq-mini-flag { 50% { transform: scale(1.28); } }
+@media (prefers-reduced-motion: reduce) { .cq-mini-flag { animation: none; } }
