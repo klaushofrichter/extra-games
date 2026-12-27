@@ -241,7 +241,7 @@ export function mapView(host, o) {
   host.addEventListener("click", (e) => {
     if (held || e.target.closest(".cq-place, .cq-aim, .cq-mark, .cq-mini")) return;
     const r = host.getBoundingClientRect(), p = localFrame(host)(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2), [x, y] = side.under(p), t = map.find((q) => q.x === Math.round(x) && q.y === Math.round(y));
-    t || added(Math.round(x), Math.round(y)) ? o.onTile?.(Math.round(x), Math.round(y), [x, y]) : o.onTile?.(null);
+    t || added(Math.round(x), Math.round(y)) ? o.onTile?.(Math.round(x), Math.round(y), [x, y]) : o.onTile?.(null, null, [x, y]);
   });
 
   // ---------- the small map ----------

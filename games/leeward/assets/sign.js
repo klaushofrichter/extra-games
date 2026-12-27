@@ -1,6 +1,7 @@
 // What a laid tile is: a small sign beside it, after a tap. Each place on it has a line, and its tiles light up on the map.
 // It goes by itself after some seconds, or at a tap.
 import { esc } from "/shared/board-kit.js";
+import { ATLAS, SHEET } from "./atlas.js";
 import { spotFor } from "./bar.js";
 import { spotOf } from "./mapview.js";
 
@@ -15,6 +16,21 @@ const ICON = {
   river: `<path d="M2 8c4-4 6 4 10 0s6 4 10 0M2 15c4-4 6 4 10 0s6 4 10 0" stroke="#58b6df" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
 };
 
+/** Who the large guests of the living sea are (guests.js), for whoever taps on one (Klaus). */
+export const GUESTS = {
+  sub: ["The Nautilus", "Captain Nemo’s submarine, from the novel by Jules Verne. First it has a good look round, then it sails on."],
+  kraken: ["The kraken", "The giant of the old sailors’ tales, with arms that could pull down a ship. This one only wants to see who is playing."],
+  nessie: ["Nessie", "The monster of Loch Ness in Scotland, seen by many and never proved. It seems to be on holiday in warmer water."],
+  pirates: ["A pirate ship", "It comes out of the fog, fires a salute, and is gone before anybody can ask about the treasure."],
+  lizard: ["The great sea lizard", "A giant cousin of the marine iguanas, which really do dive for their food. It comes up for one roar, then it sleeps on."],
+  saucer: ["A flying saucer", "Its base lies on the bottom of the sea, and it starts through the whirlpool. Where it flies, nobody knows."],
+};
+const TELL_MS = 9000;
+/** A picture of the sheet, in a square of `px`. */
+function picture(name, px) {
+  const [x, y, w, h] = ATLAS[name], k = px / Math.max(w, h);
+  return `<i class="cq-guest" style="width:${px}px;height:${px}px"><i style="width:${w * k}px;height:${h * k}px;background:url(/games/leeward/assets/atlas.webp) ${-x * k}px ${-y * k}px / ${SHEET[0] * k}px ${SHEET[1] * k}px no-repeat"></i></i>`;
+}
 /** The lines for a tile, the place nearest to where it was tapped first. */
 export function linesOf(view, tile, at) {
   const far = (p) => Math.min(...p.parts.filter((q) => q.tile === tile).map((q) => { const [x, y] = spotOf(view.map, tile, q.part); return Math.hypot(x - at[0], y - at[1]); }));
@@ -49,7 +65,26 @@ export function tileSign(layer, { view, land, color, place, room, clear = () => 
     e.classList.add("cq-gone");
     setTimeout(() => e.remove(), soft ? 320 : 0);
   }
-  function stay() { clearTimeout(timer); timer = setTimeout(close, SIGN_MS); }
+  function stay(ms = SIGN_MS) { clearTimeout(timer); timer = setTimeout(close, ms); }
+  /** Near `me`, where it hides as little as it can of the land, and least of all what it tells about. */
+  function put(v, me, told) {
+    const w = el.offsetWidth, h = el.offsetHeight, r = room(), all = v.map.map((q) => place(q.x, q.y)), seen = (q) => q.x > r.x0 && q.x < r.x1 && q.y > r.y0 && q.y < r.y1;
+    const best = spotFor(w, h, me, [...all, ...told, ...told, ...told].filter(seen), [], r, clear()) ?? { x: (r.x0 + r.x1) / 2, y: r.y1 - h / 2 };
+    el.style.left = `${best.x - w / 2}px`; el.style.top = `${best.y - h / 2}px`;
+  }
+  /** Who the guest is, and where: { what, places }. */
+  function tell({ what, places }) {
+    if (open === what) return close();
+    close();
+    const [name, text] = GUESTS[what], told = places.map(([x, y]) => place(x, y));
+    el = document.createElement("div");
+    el.className = "cq-sign"; open = what;
+    el.innerHTML = `<p>${picture(what, 76)}<span><b>${name}</b><small>${text}</small><em>Only a visitor: it changes nothing in the game.</em></span></p>`;
+    layer.appendChild(el);
+    el.addEventListener("click", () => close());
+    put(view(), told[0], told);
+    stay(TELL_MS);
+  }
   function show(x, y, at) {
     const v = view(), tile = `${x},${y}`;
     if (open === tile) return close();
@@ -70,12 +105,8 @@ export function tileSign(layer, { view, land, color, place, room, clear = () => 
       for (const q of el.querySelectorAll("button")) q.classList.toggle("on", q === b);
       light(i); stay();
     });
-    // Near the tile, where it hides as little as it can of the land, and least of all what it tells about.
-    const w = el.offsetWidth, h = el.offsetHeight, r = room(), lit = new Set(lines[0]?.glow.tiles), at2 = (k) => place(...k.split(",").map(Number)), me = place(x, y);
-    const all = v.map.map((q) => at2(`${q.x},${q.y}`)), told = [...lit].map(at2), seen = (q) => q.x > r.x0 && q.x < r.x1 && q.y > r.y0 && q.y < r.y1;
-    const best = spotFor(w, h, me, [...all, ...told, ...told, ...told].filter(seen), [], r, clear()) ?? { x: (r.x0 + r.x1) / 2, y: r.y1 - h / 2 };
-    el.style.left = `${best.x - w / 2}px`; el.style.top = `${best.y - h / 2}px`;
+    put(v, place(x, y), [...(lines[0]?.glow.tiles ?? [])].map((k) => place(...k.split(",").map(Number))));
     stay();
   }
-  return { show, close, open: () => open };
+  return { show, tell, close, open: () => open, guest: () => open in GUESTS };
 }

@@ -70,6 +70,13 @@ export const waterOnly = (tile) => !tile.tower && tile.parts.every((p) => p.kind
 export const SURPRISES = ["sub", "kraken", "nessie", "pirates", "lizard", "saucer"];
 /** Those that need one place only; the saucer comes out of the whirlpool where there is one. */
 const ALONE = ["kraken", "saucer"];
+/** The places a large one is on, `s` seconds after it came: one, or two beside each other; none before it can be seen, and
+ *  none for the saucer once it is off. */
+export function placesOf(what, s, [x, y, h]) {
+  if (s < 0.8 || s > stays(what) - 0.6 || (what === "saucer" && s > 15.4)) return [];
+  const here = [Math.round(x), Math.round(y)];
+  return ALONE.includes(what) ? [here] : [here, [Math.round(x + Math.cos(h)), Math.round(y + Math.sin(h))]];
+}
 /** Where a large one comes up, [x, y, heading], or null: the kraken stays on one place of water, the others go from one
  *  straight to the one beside it (Klaus); on the best there are. @param {{ x: number, y: number, less: number, pool?: [number, number] }[]} places */
 export function wayOf(what, places, random) {
