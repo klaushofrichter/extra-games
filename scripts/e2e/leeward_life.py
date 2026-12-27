@@ -35,7 +35,7 @@ def main():
             print("a visitor:", any(board.evaluate("sea.call('whale')") for _ in range(10)), "frames", board.evaluate("sea.frames()"))
             time.sleep(2)
             board.screenshot(path=f"{OUT}/life.png")
-            # The three that come in turn at a swipe across the table, from the pile to the points. With a finger, wherever on
+            # Those that come in turn at a swipe across the table, from the pile to the points. With a finger, wherever on
             # the panels it begins and ends, a name and the waiting tile, too.
             touch = board.context.new_cdp_session(board)
             def finger(*way):
@@ -46,7 +46,7 @@ def main():
                 touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
             at = lambda q, k=0.5: (lambda r: (r["x"] + r["width"] / 2, r["y"] + r["height"] * k))(board.locator(q).first.bounding_box())
             wait(lambda: board.evaluate("sea.pair()"), 60, "two tiles of water side by side")
-            for a_, b_, what in ((at(".cq-hand", 0.95), at(".cq-houses", 0.93), "sub"), (at(".cq-count"), at(".cq-house"), "kraken"), (at(".cq-hand", 0.95), at(".cq-house"), "nessie"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "sub")):
+            for a_, b_, what in ((at(".cq-hand", 0.95), at(".cq-houses", 0.93), "sub"), (at(".cq-count"), at(".cq-house"), "kraken"), (at(".cq-hand", 0.95), at(".cq-house"), "nessie"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "pirates"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "lizard"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "sub")):
                 board.evaluate("sea.away()")
                 finger(a_, b_)
                 board.wait_for_timeout(200)
@@ -73,7 +73,7 @@ def main():
               for (let i = 0; i < 5; i++) l.draw(); const { FLOCKS, SWIMMERS, stays, swim, fly } = await import('/games/leeward/assets/guests.js'), { ATLAS } = await import('/games/leeward/assets/atlas.js');
               // Every guest and every flock, at every moment: known pictures and proper numbers only.
               const put = (list, name, ...n) => { const k = n.pop(); if (!ATLAS[name] || [...n, k?.alpha ?? 1, k?.wide ?? 1].some((v) => !Number.isFinite(v)) || (k?.alpha ?? 1) < 0) bad.push(`${name} ${n} ${JSON.stringify(k)}`); };
-              for (const w of [...SWIMMERS, 'sub', 'kraken', 'nessie']) for (let s = 0; s < stays(w); s += 0.09) swim(put, [], [], w, s, [0, 0, 1], s + 50);
+              for (const w of [...SWIMMERS, 'sub', 'kraken', 'nessie', 'pirates', 'lizard']) for (let s = 0; s < stays(w); s += 0.09) swim(put, [], [], w, s, [0, 0, 1], s + 50);
               for (const kind of FLOCKS) for (let t = 0; t < 9; t += 0.2) fly(put, [], { kind, n: kind.n[1], x: 0, y: 0, h: 1 }, t, t); if (!bad.length) l.destroy(); box.remove(); return bad; }""")
             assert not bad, f"the living sea broke: {bad}"
             board.evaluate("sea.slow()")

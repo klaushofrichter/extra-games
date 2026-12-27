@@ -7,7 +7,7 @@ export const SWIMMERS = ["dolphin", "whale", "turtle", "manta", "dolphin", "shar
 /** Who comes next: never the same twice running, dolphins twice as likely as the others. */
 export function visitor(last, roll) { const all = SWIMMERS.filter((w) => w !== last); return all[Math.floor(roll * all.length)]; }
 /** How long each stays, in seconds. */
-export const stays = (what) => ({ whale: 10, dolphin: 5.4, flying: 5.2, jelly: 17, octopus: 13, sub: 23, kraken: 19, nessie: 22 })[what] ?? 11;
+export const stays = (what) => ({ whale: 10, dolphin: 5.4, flying: 5.2, jelly: 17, octopus: 13, sub: 23, kraken: 19, nessie: 22, pirates: 24, lizard: 21 })[what] ?? 11;
 const DEEP = [0.1, 0.48, 0.6], SIZE = { whale: 0.52, shark: 0.24, puffer: 0.15, lionfish: 0.18, eagle: 0.26 };
 const mix = (a, b, k) => a + (b - a) * k, ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 /** 0 before a, 1 between b and c, 0 again after d. */
@@ -36,6 +36,8 @@ export function swim(put, low, top, what, s, spot, t) {
   if (what === "sub") return submarine(put, low, s, spot, t);
   if (what === "kraken") return kraken(put, low, s, spot, t);
   if (what === "nessie") return nessie(put, low, s, spot, t);
+  if (what === "pirates") return pirates(put, low, s, spot, t);
+  if (what === "lizard") return lizard(put, low, s, spot, t);
   if (what === "jelly") {
     // Four of them drift along; each closes its bell and glides on a little.
     for (let i = 0; i < 4; i++) {
@@ -64,7 +66,7 @@ const bubbles = (put, low, x, y, s, from, to, wide, many = 10) => { for (let i =
 /** Whether a tile shows nothing but water, shoals included: no island, bridge or lighthouse. */
 export const waterOnly = (tile) => !tile.tower && tile.parts.every((p) => p.kind === "meadow" || p.kind === "river");
 /** The large ones, in the order in which a swipe calls them. Another one goes here. */
-export const SURPRISES = ["sub", "kraken", "nessie"];
+export const SURPRISES = ["sub", "kraken", "nessie", "pirates", "lizard"];
 /** Where a large one comes up, [x, y, heading], or null: the kraken stays on one place of water, the others go from one
  *  straight to the one beside it (Klaus); on the best there are. @param {{ x: number, y: number, less: number }[]} places */
 export function wayOf(what, places, random) {
@@ -124,6 +126,40 @@ function nessie(put, low, s, [x, y, h], t) {
   const look = 0.3 * swell(s, 5.6, 6.2, 6.6, 7.1) - 0.3 * swell(s, 6.9, 7.4, 7.9, 8.5), [u, v] = at(0.29, 0.03);
   for (let i = 0; i < 6; i++) { const g = (s * 0.8 + i / 6) % 1, side = i % 2 ? 1 : -1, q = at(0.45 + g * 0.4, 0); put(low, "puff", q[0] - sy * side * (0.06 + g * 0.14), q[1] + cx * side * (0.06 + g * 0.14), 0.05 + g * 0.08, 0, { alpha: 0.5 * (1 - g) * up * swell(s, 7.5, 9, 17, 18) }); }
   put(low, "nessie", u, v, 0.64 * mix(0.86, 1, up), h + look + Math.sin(t * 0.9) * 0.05, { alpha: up, dye: up < 0.8 ? [0.06, 0.34, 0.42] : null, wide: 1.25 });
+}
+/** A bank of fog that rolls in, stays and goes: it hides who comes out of it and who goes into it. */
+function fogBank(put, low, x, y, on, t) {
+  if (on > 0) for (let i = 0; i < 46; i++) { const a = i * 2.4 + t * (i % 2 ? 0.06 : -0.05), r = 0.4 * Math.sqrt((i + 0.5) / 46) * mix(1.2, 1, on) * (1 + 0.12 * Math.sin(i * 5.3 + t * 0.4)); put(low, "puff", x + Math.cos(a) * r, y + Math.sin(a) * r, 0.36 + 0.14 * Math.sin(i * 3.7), 0, { alpha: 0.42 * on, dye: i % 3 ? null : [0.8, 0.88, 0.94] }); }
+}
+/** Pirates: their ship comes out of a bank of fog, fires a salute to both sides and is gone in the next one. */
+function pirates(put, low, s, [x, y, h], t) {
+  const cx = Math.cos(h), sy = Math.sin(h), go = ease((s - 3.5) / 17), u = x + cx * go, v = y + sy * go, on = swell(s, 2.6, 6.2, 18, 21);
+  const turn = h + Math.sin(t * 0.8) * 0.025;
+  if (on > 0) {
+    for (let i = 0; i < 10; i++) { const g = (s * 0.6 + i / 10) % 1; for (const side of [-1, 1]) { const b = 0.36 + g * 0.3 * Math.min(1, go * 4), w = 0.05 + g * 0.1; put(low, "puff", u - cx * b - sy * side * w, v - sy * b + cx * side * w, 0.05 + g * 0.07, 0, { alpha: 0.5 * (1 - g) * on * swell(s, 5, 7, 18, 20) }); } }
+    put(low, "pirates", u, v, 0.9, turn, { alpha: on });
+  }
+  // The salute: three guns a side, one after the other; a flash, and smoke that drifts away.
+  for (let i = 0; i < 3; i++) for (const side of [-1, 1]) {
+    const g = s - 11 - i * 0.28 - (side > 0 ? 1.4 : 0);
+    if (g <= 0 || g > 2.6) continue;
+    const along = 0.16 - i * 0.15, off = 0.17 + 0.16 * (1 - Math.exp(-g * 2.4)), p = x + cx * (ease((s - g - 3.5) / 17) + along) - sy * side * off, q = y + sy * (ease((s - g - 3.5) / 17) + along) + cx * side * off;
+    if (g < 0.16) put(low, "puff", p, q, 0.17, 0, { alpha: 1, dye: [1, 0.62, 0.12] });
+    for (let k = 0; k < 3; k++) put(low, "puff", p + 0.03 * Math.cos(k * 2.1) * (1 + g), q + 0.03 * Math.sin(k * 2.1) * (1 + g), 0.1 + g * 0.09, 0, { alpha: 0.75 * (1 - g / 2.6) });
+  }
+  fogBank(put, low, x, y, swell(s, 0, 2.6, 6, 9.5), t);
+  fogBank(put, low, x + cx, y + sy, swell(s, 14, 17.5, 21, 24), t);
+}
+/** Our own giant of the deep, a sea lizard: long only a dark shape whose crest cuts the water, then all of it, for one roar. */
+function lizard(put, low, s, [x, y, h], t) {
+  const cx = Math.cos(h), sy = Math.sin(h), go = 0.86 * ease(s / 20) + 0.07, u = x + cx * go, v = y + sy * go;
+  const deep = swell(s, 0.2, 2.6, 17, 20.6), up = swell(s, 8, 9.8, 14, 16), turn = h + Math.sin(t * 2.2) * 0.05;
+  for (let i = 0; i < 10; i++) { const g = (s * 0.7 + i / 10) % 1; for (const side of [-1, 1]) put(low, "puff", u + cx * (0.24 - g * 0.6) - sy * side * (0.02 + g * 0.17), v + sy * (0.24 - g * 0.6) + cx * side * (0.02 + g * 0.17), 0.04 + g * 0.08, 0, { alpha: 0.5 * (1 - g) * deep }); }
+  put(low, "lizard", u, v, mix(0.86, 0.96, up), turn, { alpha: mix(0.6, 1, up) * deep, dye: up < 0.7 ? [0.03, 0.22, 0.32] : null });
+  bubbles(put, low, u, v, s, 7.4, 10, 0.32, 16);
+  // The roar: rings run ahead of it.
+  for (let i = 0; i < 3; i++) { const g = (s - 11 - i * 0.35) / 1.5; if (g > 0 && g < 1) put(low, "ring", u + cx * 0.42, v + sy * 0.42, 0.08 + g * 0.5, 0, { alpha: 0.7 * (1 - g) }); }
+  bubbles(put, low, u, v, s, 14.4, 17, 0.32, 16);
 }
 
 // ---------- in the air ----------

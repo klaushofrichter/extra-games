@@ -79,7 +79,7 @@ it("always has a picture for the sea's next visitor, never the same one twice ru
 
 it("has a picture for every bird and every guest, and no flock twice running", () => {
   for (const f of FLOCKS) expect(ATLAS).toHaveProperty(f.bird);
-  for (const w of [...SWIMMERS, "sub", "scope", "kraken", "arm", "nessie", "hump"]) expect(ATLAS).toHaveProperty(w);
+  for (const w of [...SWIMMERS, "sub", "scope", "kraken", "arm", "nessie", "hump", "pirates", "lizard"]) expect(ATLAS).toHaveProperty(w);
   for (const last of [null, ...FLOCKS]) for (let roll = 0; roll < 1; roll += 0.03) expect(flock(last, roll)).not.toBe(last);
 });
 
