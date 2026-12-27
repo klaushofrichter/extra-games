@@ -22,7 +22,7 @@ def main():
             board = br.new_page(viewport={"width": 1280, "height": 720})
             watch(board, "board")
             # The map's own hand on the living layers, to call a visitor and to be too slow.
-            board.route("**/assets/life.js*", lambda r: r.fulfill(response=(x := r.fetch()), body=x.text().replace("  const me = {\n    /** The map changed", "  window.sea = { call: (w) => !!me.call(w), guest: () => visit?.what ?? null, pair: () => !!wayOf('sub', waters(), Math.random), spot: () => visit?.spot, over: () => { visit.from = -99; }, water: () => map.filter((t) => waterOnly(TILES.get(t.id))).map((t) => [t.x, t.y]), away: () => { visit = null; }, frames: () => count, slow: () => { let n = 0; const t = setInterval(() => { if (++n % 4 === 0) return void requestAnimationFrame(() => {}); const end = performance.now() + 450; while (performance.now() < end); }, 0); setTimeout(() => clearInterval(t), 20000); } };\n  const me = {\n    /** The map changed")))
+            board.route("**/assets/life.js*", lambda r: r.fulfill(response=(x := r.fetch()), body=x.text().replace("  const me = {\n    /** The map changed", "  window.sea = { call: (w) => !!me.call(w), guest: () => visit?.what ?? null, pair: () => !!wayOf('sub', waters(), Math.random), spot: () => visit?.spot, over: () => { visit.from = -99; }, tile: () => map.findIndex((t) => t.x === Math.round(visit.spot[0]) && t.y === Math.round(visit.spot[1])), water: () => map.filter((t) => waterOnly(TILES.get(t.id))).map((t) => [t.x, t.y]), away: () => { visit = null; }, frames: () => count, slow: () => { let n = 0; const t = setInterval(() => { if (++n % 4 === 0) return void requestAnimationFrame(() => {}); const end = performance.now() + 450; while (performance.now() < end); }, 0); setTimeout(() => clearInterval(t), 20000); } };\n  const me = {\n    /** The map changed")))
             board.goto(BASE + "/board/")
             a("POST", "/developer", {"allowNoLocalPlayer": True})
             a("POST", "/layout", {"seats": 4})
@@ -63,7 +63,10 @@ def main():
                 board.evaluate("sea.away()")
                 assert board.evaluate("(w) => sea.call(w)", what), f"no place for the {what}"
                 board.wait_for_timeout(1000)
-                for x, y in board.evaluate("[...document.querySelectorAll('.cq-tile')].map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })"):
+                tried = []
+                # (its own tile first: they are in the map's order. It doesn't wait for a slow computer.)
+                for x, y in board.evaluate("(() => { const all = [...document.querySelectorAll('.cq-tile')], k = sea.tile(); return [...all.slice(k, k + 1), ...all].map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); })()"):
+                    tried.append((x, y))
                     board.mouse.click(x, y)
                     board.wait_for_timeout(40)
                     told = "(() => { const e = document.querySelector('.cq-sign:not(.cq-gone)'); if (!e) return null; const r = e.getBoundingClientRect(); return [e.innerText, r.x + r.width / 2, r.y + r.height / 2]; })()"
@@ -72,6 +75,7 @@ def main():
                         board.wait_for_timeout(400)
                         board.screenshot(path=f"{OUT}/guest-{what}.png")
                         board.mouse.click(*board.evaluate(told)[1:])
+                        print(f"{name}: found at tap {len(tried)}")
                         wait(lambda: name not in (board.evaluate(told) or [""])[0], 3, "the guest's sign to go")
                         return
                 raise AssertionError(f"no tile tells of {name}")
