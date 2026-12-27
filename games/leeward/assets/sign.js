@@ -25,7 +25,8 @@ export const GUESTS = {
   lizard: ["The great sea lizard", "A giant cousin of the marine iguanas, which really do dive for their food. It comes up for one roar, then it sleeps on."],
   saucer: ["A flying saucer", "Its base lies on the bottom of the sea, and it starts through the whirlpool. Where it flies, nobody knows."],
 };
-const TELL_MS = 9000;
+/** A guest's sign comes softly and goes softly, and stands between for as long as it takes to read it (Klaus). */
+const FADE_MS = 1000, TELL_MS = FADE_MS + 8000;
 /** A picture of the sheet, in a square of `px`. */
 function picture(name, px) {
   const [x, y, w, h] = ATLAS[name], k = px / Math.max(w, h);
@@ -63,7 +64,7 @@ export function tileSign(layer, { view, land, color, place, room, clear = () => 
     land.tell([]);
     onClose?.();
     e.classList.add("cq-gone");
-    setTimeout(() => e.remove(), soft ? 320 : 0);
+    setTimeout(() => e.remove(), !soft ? 0 : e.classList.contains("cq-soft") ? FADE_MS + 40 : 320);
   }
   function stay(ms = SIGN_MS) { clearTimeout(timer); timer = setTimeout(close, ms); }
   /** Near `me`, where it hides as little as it can of the land, and least of all what it tells about. */
@@ -78,7 +79,8 @@ export function tileSign(layer, { view, land, color, place, room, clear = () => 
     close();
     const [name, text] = GUESTS[what], told = places.map(([x, y]) => place(x, y));
     el = document.createElement("div");
-    el.className = "cq-sign"; open = what;
+    el.className = "cq-sign cq-soft"; open = what;
+    el.style.setProperty("--fade", `${FADE_MS}ms`);
     el.innerHTML = `<p>${picture(what, 76)}<span><b>${name}</b><small>${text}</small><em>Only a visitor: it changes nothing in the game.</em></span></p>`;
     layer.appendChild(el);
     el.addEventListener("click", () => close());

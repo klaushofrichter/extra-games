@@ -73,11 +73,19 @@ def main():
                     told = "(() => { const e = document.querySelector('.cq-sign:not(.cq-gone)'); if (!e) return null; const r = e.getBoundingClientRect(); return [e.innerText, r.x + r.width / 2, r.y + r.height / 2]; })()"
                     sign = board.evaluate(told)
                     if sign and name in sign[0]:
-                        board.wait_for_timeout(400)
+                        # It comes softly, within a second, and goes the same way.
+                        clear = lambda: float(board.evaluate("(() => { const e = document.querySelector('.cq-soft'); return e ? getComputedStyle(e).opacity : 0; })()"))
+                        early = clear()
+                        wait(lambda: clear() == 1, 4, "the guest's sign to be there")
+                        assert early < 0.9, f"the guest's sign came at once: {early}"
                         board.screenshot(path=f"{OUT}/guest-{what}.png")
                         board.mouse.click(*board.evaluate(told)[1:])
                         print(f"{name}: found at tap {len(tried)}")
                         wait(lambda: name not in (board.evaluate(told) or [""])[0], 3, "the guest's sign to go")
+                        board.wait_for_timeout(150)
+                        going = clear()
+                        assert 0 < going <= 1, f"the guest's sign went at once: {going}"
+                        wait(lambda: board.locator(".cq-soft").count() == 0, 4, "the guest's sign to be gone")
                         return
                 raise AssertionError(f"no tile tells of {name}")
             named("sub", "The Nautilus")
