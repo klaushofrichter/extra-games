@@ -7,7 +7,7 @@ export const SWIMMERS = ["dolphin", "whale", "turtle", "manta", "dolphin", "shar
 /** Who comes next: never the same twice running, dolphins twice as likely as the others. */
 export function visitor(last, roll) { const all = SWIMMERS.filter((w) => w !== last); return all[Math.floor(roll * all.length)]; }
 /** How long each stays, in seconds. */
-export const stays = (what) => ({ whale: 10, dolphin: 5.4, flying: 5.2, jelly: 17, octopus: 13, sub: 23, kraken: 19, nessie: 22, pirates: 24, lizard: 21, saucer: 19.4 })[what] ?? 11;
+export const stays = (what) => ({ whale: 10, dolphin: 5.4, flying: 5.2, jelly: 17, octopus: 13, sub: 25.4, kraken: 19, nessie: 22, pirates: 24, lizard: 21, saucer: 19.4 })[what] ?? 11;
 const DEEP = [0.1, 0.48, 0.6], SIZE = { whale: 0.52, shark: 0.24, puffer: 0.15, lionfish: 0.18, eagle: 0.26 };
 const mix = (a, b, k) => a + (b - a) * k, ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 /** 0 before a, 1 between b and c, 0 again after d. */
@@ -81,19 +81,22 @@ export function wayOf(what, places, random) {
 }
 /** First only a periscope, which has a good look round; then the whole ship, straight to the middle of the next tile, so that it stays on two. (Our own, after the old novel.) */
 function submarine(put, low, s, [x, y, h], t) {
-  const cx = Math.cos(h), sy = Math.sin(h), go = ease((s - 9) / 12), u = x + cx * go, v = y + sy * go;
-  const eye = swell(s, 0.6, 1.5, 6.6, 7.4), look = h + 1.5 * swell(s, 1.8, 2.6, 3.3, 4.1) - 1.4 * swell(s, 4, 4.8, 5.4, 6.2);
+  const cx = Math.cos(h), sy = Math.sin(h), go = ease((s - 11.4) / 12), u = x + cx * go, v = y + sy * go;
+  const eye = swell(s, 0.6, 1.5, 9, 9.8), look = h + 1.35 * swell(s, 2.1, 3.7, 4.1, 5.6) - 1.35 * swell(s, 5.4, 6.8, 7.2, 8.6);
   if (eye > 0) {
     for (const k of [0, 0.5]) { const g = (s * 0.5 + k) % 1; put(low, "ring", x, y, 0.08 + g * 0.2, 0, { alpha: 0.5 * eye * (1 - g) }); }
+    // Its light goes where it looks, like a small lighthouse's (Klaus).
+    const lit = swell(s, 1.2, 1.9, 8.7, 9.4);
+    for (const [far, wide, bright] of [[0.95, 1.2, 0.6], [0.6, 0.8, 0.6]]) put(low, "beam", x + Math.cos(look) * (far / 2 + 0.03), y + Math.sin(look) * (far / 2 + 0.03), far, look, { alpha: bright * lit, wide, dye: [1, 0.95, 0.7] });
     put(low, "scope", x, y, 0.15 * (0.7 + 0.3 * eye), look, { alpha: eye });
   }
-  bubbles(put, low, x, y, s, 7.4, 10.8, 0.26, 16);
-  const up = swell(s, 8.4, 11, 18, 21.4);
+  bubbles(put, low, x, y, s, 9.8, 13.2, 0.26, 16);
+  const up = swell(s, 10.8, 13.4, 20.4, 23.8);
   if (up <= 0) return;
   // The wake, then the ship over it.
-  for (let i = 0; i < 9; i++) { const g = (s * 0.7 + i / 9) % 1; for (const side of [-1, 1]) put(low, "puff", u - cx * (0.4 + g * 0.34) - sy * side * (0.03 + g * 0.1), v - sy * (0.4 + g * 0.34) + cx * side * (0.03 + g * 0.1), 0.05 + g * 0.07, 0, { alpha: 0.55 * (1 - g) * swell(s, 10.5, 12, 18, 19.5) }); }
+  for (let i = 0; i < 9; i++) { const g = (s * 0.7 + i / 9) % 1; for (const side of [-1, 1]) put(low, "puff", u - cx * (0.4 + g * 0.34) - sy * side * (0.03 + g * 0.1), v - sy * (0.4 + g * 0.34) + cx * side * (0.03 + g * 0.1), 0.05 + g * 0.07, 0, { alpha: 0.55 * (1 - g) * swell(s, 12.9, 14.4, 20.4, 21.9) }); }
   put(low, "sub", u, v, mix(0.88, 0.98, up), h + Math.sin(t * 0.7) * 0.012, { alpha: up, dye: up < 0.8 ? [0.08, 0.36, 0.48] : null });
-  bubbles(put, low, u, v, s, 18.6, 22, 0.3, 16);
+  bubbles(put, low, u, v, s, 21, 24.4, 0.3, 16);
 }
 /** A shadow, arms that feel about, and then all of it: never larger than a tile (Klaus). */
 function kraken(put, low, s, [x, y, h], t) {
