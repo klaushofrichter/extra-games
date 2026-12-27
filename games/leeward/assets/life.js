@@ -229,7 +229,7 @@ export function life(under, over, o) {
     return Math.abs(x * C - y * S) + far <= over.clientWidth / c.size / 2 && Math.abs(x * S + y * C) + far <= over.clientHeight / c.size / 2;
   }
   const any1 = (list) => list[Math.floor(Math.random() * list.length)] ?? null;
-  /** Places for the two large guests: the tiles on the screen that are water only, and once the game is over the open sea
+  /** Places for the large guests: the tiles on the screen that are water only, and once the game is over the open sea
    *  between and beyond them, too. `less`: how much better another place would be (a flag, fish, the spring or the whirlpool). */
   function waters() {
     const all = map.flatMap((t, i) => (waterOnly(TILES.get(t.id)) && seen(t) ? [{ x: t.x, y: t.y, less: (flags.has(i) ? 4 : 0) + (plans.get(`${t.x},${t.y}`)?.fish.length ? 2 : 0) + (t.id === "spring" || t.id === "lake" ? 1 : 0) }] : []));
@@ -243,7 +243,7 @@ export function life(under, over, o) {
   function come(what, spot) { visit = { what, spot, from: now() }; last = what; o.onSight?.(what); }
   function visitors(t, low, top, guest) {
     if (!o.calm && !visit && t > next) {
-      const rare = Math.random() < 0.02 && (Math.random() < 0.5 ? "sub" : "kraken"), far = rare && wayOf(rare, waters(), Math.random);
+      const rare = Math.random() < 0.02 && any1(SURPRISES), far = rare && wayOf(rare, waters(), Math.random);
       const what = far ? rare : visitor(last, Math.random()), spot = far || openWater(what === "whale" || what === "octopus" ? 0.5 : 0.7, what === "whale" ? 0.24 : 0.13);
       next = t + (spot ? 80 + Math.random() * 110 : 12);
       if (spot) come(what, spot);

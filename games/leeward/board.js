@@ -38,7 +38,7 @@ export function mount(root, ctx) {
     layer: box,
     hand: $(".cq-tilebox"),
     onGrab: grab,
-    onSight: (what) => { if (what === "whale") cue(info, "whale", 2.6); if (what === "dolphin") cue(info, "dolphin", 0.3); if (what === "gull") gulls(1.5); if (what === "sub") { cue(info, "gurgle", 0.6); cue(info, "gurgle", 7.6); cue(info, "conch", 11.5); } if (what === "kraken") { cue(info, "gurgle", 2.4); cue(info, "gurgle", 8); cue(info, "whale", 9.5); } if (what === "flying") cue(info, "splash3", 0.5); },
+    onSight: (what) => { if (what === "whale") cue(info, "whale", 2.6); if (what === "dolphin") cue(info, "dolphin", 0.3); if (what === "gull") gulls(1.5); if (what === "sub") { cue(info, "gurgle", 0.6); cue(info, "gurgle", 7.6); cue(info, "conch", 11.5); } if (what === "kraken") { cue(info, "gurgle", 2.4); cue(info, "gurgle", 8); cue(info, "whale", 9.5); } if (what === "nessie") { cue(info, "gurgle", 1); cue(info, "gurgle", 4.4); cue(info, "whale", 6.4); } if (what === "flying") cue(info, "splash3", 0.5); },
     onHold(on) { if (!on && view) lie(); drawBar(); },
     onPlace(x, y) {
       if (!mine() || view.phase !== "lay") return;

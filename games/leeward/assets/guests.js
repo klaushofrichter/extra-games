@@ -7,7 +7,7 @@ export const SWIMMERS = ["dolphin", "whale", "turtle", "manta", "dolphin", "shar
 /** Who comes next: never the same twice running, dolphins twice as likely as the others. */
 export function visitor(last, roll) { const all = SWIMMERS.filter((w) => w !== last); return all[Math.floor(roll * all.length)]; }
 /** How long each stays, in seconds. */
-export const stays = (what) => ({ whale: 10, dolphin: 5.4, flying: 5.2, jelly: 17, octopus: 13, sub: 23, kraken: 19 })[what] ?? 11;
+export const stays = (what) => ({ whale: 10, dolphin: 5.4, flying: 5.2, jelly: 17, octopus: 13, sub: 23, kraken: 19, nessie: 22 })[what] ?? 11;
 const DEEP = [0.1, 0.48, 0.6], SIZE = { whale: 0.52, shark: 0.24, puffer: 0.15, lionfish: 0.18, eagle: 0.26 };
 const mix = (a, b, k) => a + (b - a) * k, ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 /** 0 before a, 1 between b and c, 0 again after d. */
@@ -35,6 +35,7 @@ export function swim(put, low, top, what, s, spot, t) {
   if (what === "flying") return leap(put, low, top, what, s, spot, { many: 6, apart: 0.24, beat: 1.25, size: 0.13, wide: 0.075 });
   if (what === "sub") return submarine(put, low, s, spot, t);
   if (what === "kraken") return kraken(put, low, s, spot, t);
+  if (what === "nessie") return nessie(put, low, s, spot, t);
   if (what === "jelly") {
     // Four of them drift along; each closes its bell and glides on a little.
     for (let i = 0; i < 4; i++) {
@@ -63,11 +64,11 @@ const bubbles = (put, low, x, y, s, from, to, wide, many = 10) => { for (let i =
 /** Whether a tile shows nothing but water, shoals included: no island, bridge or lighthouse. */
 export const waterOnly = (tile) => !tile.tower && tile.parts.every((p) => p.kind === "meadow" || p.kind === "river");
 /** The large ones, in the order in which a swipe calls them. Another one goes here. */
-export const SURPRISES = ["sub", "kraken"];
-/** Where a large one comes up, [x, y, heading], or null: the submarine goes from a place of water straight to the one beside
- *  it, the kraken stays on one (Klaus); on the best there are. @param {{ x: number, y: number, less: number }[]} places */
+export const SURPRISES = ["sub", "kraken", "nessie"];
+/** Where a large one comes up, [x, y, heading], or null: the kraken stays on one place of water, the others go from one
+ *  straight to the one beside it (Klaus); on the best there are. @param {{ x: number, y: number, less: number }[]} places */
 export function wayOf(what, places, random) {
-  const ways = what !== "sub"
+  const ways = what === "kraken"
     ? places.map((p) => ({ less: p.less, way: [p.x, p.y, random() * 6.283] }))
     : places.flatMap((p) => places.filter((q) => Math.abs(q.x - p.x) + Math.abs(q.y - p.y) === 1).map((q) => ({ less: p.less + q.less, way: [p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x)] })));
   const least = Math.min(...ways.map((w) => w.less)), best = ways.filter((w) => w.less === least);
@@ -103,6 +104,26 @@ function kraken(put, low, s, [x, y, h], t) {
   bubbles(put, low, x, y, s, 7.6, 10, 0.34, 18);
   if (up > 0) put(low, "kraken", x, y, mix(0.78, 0.92, up) * (1 + 0.018 * Math.sin(t * 2)), h + Math.sin(t * 0.6) * 0.09, { alpha: up, dye: up < 0.75 ? [0.05, 0.3, 0.42] : null });
   bubbles(put, low, x, y, s, 14.8, 18, 0.36, 18);
+}
+/** The monster from a far, cold lake: first one hump, then three, then a long neck that looks round; it swims to the next
+ *  tile, and hump after hump goes under. */
+function nessie(put, low, s, [x, y, h], t) {
+  const cx = Math.cos(h), sy = Math.sin(h), go = ease((s - 7.5) / 11), nose = 0.88 + 0.58 * go; // (long: from end to end of two tiles, on its way included)
+  const at = (back, sway) => { const q = nose - back, side = Math.sin(t * 1.3 - back * 7) * sway; return [x + cx * q - sy * side, y + sy * q + cx * side]; };
+  bubbles(put, low, ...at(0.76, 0), s, 0, 2.6, 0.24, 10);
+  // The last hump first in the drawing, so that each lies over the one behind it.
+  for (const [i, back, size] of [[2, 1.21, 0.24], [1, 1, 0.33], [0, 0.73, 0.4]]) {
+    const on = swell(s, 1 + i * 0.9, 2 + i * 0.9, 18 + i * 0.7, 19 + i * 0.7), wave = 0.5 + 0.5 * Math.sin(t * 2.1 - i * 1.5), [u, v] = at(back, 0.045);
+    if (on <= 0) continue;
+    const g = (s * 0.55 + i * 0.37) % 1;
+    put(low, "ring", u, v, size * (0.8 + g * 0.7), 0, { alpha: 0.4 * on * (1 - g) });
+    put(low, "hump", u, v, size * (0.86 + 0.16 * wave), h + Math.cos(t * 1.3 - back * 7) * 0.1, { wide: 1.35 + 0.25 * wave, alpha: on * (0.8 + 0.2 * wave), dye: on < 0.8 ? [0.06, 0.34, 0.42] : null });
+  }
+  const up = swell(s, 4.2, 5.8, 17, 18.4);
+  if (up <= 0) return;
+  const look = 0.3 * swell(s, 5.6, 6.2, 6.6, 7.1) - 0.3 * swell(s, 6.9, 7.4, 7.9, 8.5), [u, v] = at(0.29, 0.03);
+  for (let i = 0; i < 6; i++) { const g = (s * 0.8 + i / 6) % 1, side = i % 2 ? 1 : -1, q = at(0.45 + g * 0.4, 0); put(low, "puff", q[0] - sy * side * (0.06 + g * 0.14), q[1] + cx * side * (0.06 + g * 0.14), 0.05 + g * 0.08, 0, { alpha: 0.5 * (1 - g) * up * swell(s, 7.5, 9, 17, 18) }); }
+  put(low, "nessie", u, v, 0.64 * mix(0.86, 1, up), h + look + Math.sin(t * 0.9) * 0.05, { alpha: up, dye: up < 0.8 ? [0.06, 0.34, 0.42] : null, wide: 1.25 });
 }
 
 // ---------- in the air ----------

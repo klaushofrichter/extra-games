@@ -1,7 +1,7 @@
 """Packs the generated pictures (scripts/art/*.png, not in the repository) into assets/atlas.webp and assets/atlas.js.
 
   python3 scripts/leeward-atlas.py <folder with plants.png huts.png things.png sea.png sand.jpg green.jpg chart.jpg teak.jpg cover.jpg>
-  python3 scripts/leeward-atlas.py <folder with birds.png fish.png boat.png scope.png kraken.png arm.png> more   # only adds these below what is there
+  python3 scripts/leeward-atlas.py <folder with birds.png fish.png boat.png scope.png kraken.png arm.png nessie.png hump.png> more   # only adds these below what is there
 """
 import json, os, sys
 from PIL import Image
@@ -21,6 +21,8 @@ MORE = {
     "scope.png": (1, 1, 48, ["scope"]),
     "kraken.png": (1, 1, 210, ["kraken"]),
     "arm.png": (1, 1, 120, ["arm"]),
+    "nessie.png": (1, 1, 190, ["nessie"]),
+    "hump.png": (1, 1, 96, ["hump"]),
 }
 BIG = {"whale": 210, "canoe": 130, "dolphin": 120, "clown": 84, "tang": 84, "angel": 84, "puffer": 84, "jelly": 112}
 HIGH = 1280
