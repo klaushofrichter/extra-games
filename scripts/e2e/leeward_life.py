@@ -1,7 +1,8 @@
 """Browser check for the living sea on the board: with WebGL (drawn by the processor here), AI players lay some tiles.
 
   - the water, the wind and the animals are drawn, frame after frame, and the tiles' pictures come;
-  - a visitor comes up when it is called;
+  - a visitor comes up when it is called; a tap on a large one says who it is;
+  - the magnifier shows the tiles at their largest, and the whole map again;
   - when the computer is too slow the painter takes over: every tile then has its water painted, and the game goes on.
 
   python3 scripts/e2e/leeward_life.py out/
@@ -21,7 +22,7 @@ def main():
             board = br.new_page(viewport={"width": 1280, "height": 720})
             watch(board, "board")
             # The map's own hand on the living layers, to call a visitor and to be too slow.
-            board.route("**/assets/life.js*", lambda r: r.fulfill(response=(x := r.fetch()), body=x.text().replace("  const me = {\n    /** The map changed", "  window.sea = { call: (w) => !!me.call(w), guest: () => visit?.what ?? null, pair: () => !!wayOf('sub', waters(), Math.random), spot: () => visit?.spot, over: () => { visit.from = -99; }, water: () => map.filter((t) => waterOnly(TILES.get(t.id))).map((t) => [t.x, t.y]), away: () => { visit = null; }, frames: () => count, slow: () => { let n = 0; const t = setInterval(() => { if (++n % 4 === 0) return void requestAnimationFrame(() => {}); const end = performance.now() + 450; while (performance.now() < end); }, 0); setTimeout(() => clearInterval(t), 20000); } };\n  const me = {\n    /** The map changed")))
+            board.route("**/assets/life.js*", lambda r: r.fulfill(response=(x := r.fetch()), body=x.text().replace("  const me = {\n    /** The map changed", "  window.sea = { call: (w) => !!me.call(w), guest: () => visit?.what ?? null, pair: () => !!wayOf('sub', waters(), Math.random), spot: () => visit?.spot, over: () => { visit.from = -99; }, tile: () => map.findIndex((t) => t.x === Math.round(visit.spot[0]) && t.y === Math.round(visit.spot[1])), water: () => map.filter((t) => waterOnly(TILES.get(t.id))).map((t) => [t.x, t.y]), away: () => { visit = null; }, frames: () => count, slow: () => { let n = 0; const t = setInterval(() => { if (++n % 4 === 0) return void requestAnimationFrame(() => {}); const end = performance.now() + 450; while (performance.now() < end); }, 0); setTimeout(() => clearInterval(t), 20000); } };\n  const me = {\n    /** The map changed")))
             board.goto(BASE + "/board/")
             a("POST", "/developer", {"allowNoLocalPlayer": True})
             a("POST", "/layout", {"seats": 4})
@@ -57,6 +58,30 @@ def main():
                     assert any(math.hypot(x - u, y - v) < 0.4 for u, v in water), f"the place of the saucer: {x, y}"
                     continue
                 assert [x, y] in water and (what == "kraken" or ([round(x + math.cos(h)), round(y + math.sin(h))] in water and abs(math.sin(2 * h)) < 1e-6)), f"the place of the {what}: {x, y, h}"
+            # A tap on its tile says who it is; a second one, or a tap on the sign, and that is gone.
+            def named(what, name):
+                board.evaluate("sea.away()")
+                assert board.evaluate("(w) => sea.call(w)", what), f"no place for the {what}"
+                board.wait_for_timeout(1000)
+                tried = []
+                # (its own tile first: they are in the map's order. It doesn't wait for a slow computer.)
+                for x, y in board.evaluate("(() => { const all = [...document.querySelectorAll('.cq-tile')], k = sea.tile(); return [...all.slice(k, k + 1), ...all].map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); })()"):
+                    tried.append((x, y))
+                    board.mouse.click(x, y)
+                    board.wait_for_timeout(40)
+                    told = "(() => { const e = document.querySelector('.cq-sign:not(.cq-gone)'); if (!e) return null; const r = e.getBoundingClientRect(); return [e.innerText, r.x + r.width / 2, r.y + r.height / 2]; })()"
+                    sign = board.evaluate(told)
+                    if sign and name in sign[0]:
+                        board.wait_for_timeout(400)
+                        board.screenshot(path=f"{OUT}/guest-{what}.png")
+                        board.mouse.click(*board.evaluate(told)[1:])
+                        print(f"{name}: found at tap {len(tried)}")
+                        wait(lambda: name not in (board.evaluate(told) or [""])[0], 3, "the guest's sign to go")
+                        return
+                raise AssertionError(f"no tile tells of {name}")
+            named("sub", "The Nautilus")
+            named("saucer", "A flying saucer")
+            board.evaluate("sea.away(); sea.call('sub')")
             # Called while one is here: the next comes as soon as that one has gone. The other way nothing comes.
             finger(at(".cq-hand", 0.95), at(".cq-houses", 0.93))
             assert board.evaluate("sea.guest()") == "sub"
@@ -65,9 +90,24 @@ def main():
             board.evaluate("sea.away()")
             finger(at(".cq-houses", 0.93), at(".cq-hand", 0.95))
             board.wait_for_timeout(200)
-            assert board.evaluate("sea.guest()") is None, "a guest after a swipe the other way"
+            assert board.evaluate("sea.guest()") not in ("sub", "kraken", "nessie", "pirates", "lizard", "saucer"), "a guest after a swipe the other way"  # (a dolphin may come by)
             board.evaluate("sea.away()")
             assert board.locator(".cq-sea").count() == 1, "the sea is gone"
+            # The magnifier: there once the map no longer fits at its largest; the tiles at their largest and the small map; and back.
+            wide, large = lambda: board.evaluate("document.querySelector('.cq-tile').getBoundingClientRect().width"), 150 * 1280 / 1920
+            glass = board.locator(".cq-spin [data-near]:not([hidden])").first
+            wait(lambda: glass.count(), 60, "the magnifier")
+            fits = wide()
+            assert fits < large - 5 and board.locator(".cq-mini").is_hidden(), f"tiles of {fits} px with a magnifier"
+            glass.click()
+            wait(lambda: abs(wide() - large) < 2, 5, "the tiles at their largest")
+            assert board.locator(".cq-mini").is_visible(), "no small map"
+            board.wait_for_timeout(500)
+            board.screenshot(path=f"{OUT}/near.png")
+            glass.click()
+            wait(lambda: wide() < large - 5 and board.locator(".cq-mini").is_hidden(), 5, "the whole map again")
+            board.wait_for_timeout(500)
+            board.screenshot(path=f"{OUT}/fits.png")
             # Wherever the sea goes, up and left of the start, too, the fish of every place are drawn.
             bad = board.evaluate("""async () => { const { life } = await import('/games/leeward/assets/life.js'), { pictures } = await import('/games/leeward/assets/paint.js'), { atlas } = await pictures(), box = document.createElement('div'), bad = [];
               box.style.cssText = 'position:absolute;width:300px;height:200px'; document.body.append(box); const l = life(box, box, { atlas, camera: () => ({ x: 0, y: 0, size: 60, angle: 0 }), onFail: (e) => bad.push(e) }), map = [];

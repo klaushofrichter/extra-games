@@ -6,7 +6,7 @@ import { barPlace, spotFor } from "./assets/bar.js";
 import { otherOf, tileOf } from "./assets/carry.js";
 import { tileSign } from "./assets/sign.js";
 import { celebrate, SHOW, winnersOf } from "./assets/winner.js";
-import { bounds, fit, whole } from "./assets/fit.js";
+import { BOARD_STEPS, bounds, fit, whole } from "./assets/fit.js";
 import { flagsOf, longPress, passWord, placeOf, plantButtons, plantMarks, ranked, story } from "./assets/told.js";
 import { beach, cue, loadSounds } from "./assets/sounds.js";
 
@@ -19,7 +19,7 @@ export function mount(root, ctx) {
   root.insertAdjacentHTML("beforeend", `<div class="cq-back"></div><div class="cq-board"><div class="cq-map"></div>
     <section class="cq-panel cq-hand"><div class="cq-who"></div><button type="button" class="cq-again" hidden>See the winner again</button><div class="cq-tilebox"></div><div class="cq-pile"><button type="button" class="cq-other" hidden></button><div class="cq-count"><b></b><span></span></div></div><i class="cq-rest"></i><div class="cq-round"></div><div class="cq-clock"></div></section>
     <section class="cq-panel cq-houses"></section>
-    ${["west", "east"].map((s) => `<div class="cq-spin cq-${s}"><button type="button" data-spin="-1" aria-label="Turn the map to the left">⟲</button><button type="button" data-spin="1" aria-label="Turn the map to the right">⟳</button></div>`).join("")}
+    ${["west", "east"].map((s) => `<div class="cq-spin cq-${s}"><button type="button" data-spin="-1" aria-label="Turn the map to the left">⟲</button><button type="button" data-spin="1" aria-label="Turn the map to the right">⟳</button><button type="button" data-near hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.2"/><path d="M14.8 14.8 21 21M7 10h6"/><path class="cq-plus" d="M10 7v6"/></svg></button></div>`).join("")}
     <section class="cq-panel cq-log"><h3>Story</h3><div class="cq-lines"></div></section>
     <div class="cq-bar" hidden></div></div><div class="cq-upper"></div>`);
   const upper = root.lastElementChild, box = upper.previousElementSibling, back = box.previousElementSibling, $ = (s) => box.querySelector(s), mapEl = $(".cq-map"), bar = $(".cq-bar");
@@ -38,7 +38,7 @@ export function mount(root, ctx) {
     layer: box,
     hand: $(".cq-tilebox"),
     onGrab: grab,
-    onSight: (what) => { if (what === "whale") cue(info, "whale", 2.6); if (what === "dolphin") cue(info, "dolphin", 0.3); if (what === "gull") gulls(1.5); if (what === "sub") { cue(info, "gurgle", 0.6); cue(info, "gurgle", 7.6); cue(info, "conch", 11.5); } if (what === "kraken") { cue(info, "gurgle", 2.4); cue(info, "gurgle", 8); cue(info, "whale", 9.5); } if (what === "nessie") { cue(info, "gurgle", 1); cue(info, "gurgle", 4.4); cue(info, "whale", 6.4); } if (what === "pirates") { cue(info, "wave", 1); for (const at of [11, 11.28, 11.56, 12.4, 12.68, 12.96]) cue(info, "cannon", at); } if (what === "lizard") { cue(info, "wave", 1); cue(info, "gurgle", 7.4); cue(info, "whale", 10.8); cue(info, "splash3", 14.6); } if (what === "saucer") { cue(info, "saucer"); cue(info, "gurgle", 0.8); cue(info, "gurgle", 3.4); cue(info, "splash2", 6); } if (what === "flying") cue(info, "splash3", 0.5); },
+    onSight: (what) => { if (what === "whale") cue(info, "whale", 2.6); if (what === "dolphin") cue(info, "dolphin", 0.3); if (what === "gull") gulls(1.5); if (what === "sub") { cue(info, "gurgle", 0.6); cue(info, "gurgle", 10); cue(info, "conch", 13.9); } if (what === "kraken") { cue(info, "gurgle", 2.4); cue(info, "gurgle", 8); cue(info, "whale", 9.5); } if (what === "nessie") { cue(info, "gurgle", 1); cue(info, "gurgle", 4.4); cue(info, "whale", 6.4); } if (what === "pirates") { cue(info, "wave", 1); for (const at of [11, 11.28, 11.56, 12.4, 12.68, 12.96]) cue(info, "cannon", at); } if (what === "lizard") { cue(info, "wave", 1); cue(info, "gurgle", 7.4); cue(info, "whale", 10.8); cue(info, "splash3", 14.6); } if (what === "saucer") { cue(info, "countdown"); cue(info, "saucer", 2.4); cue(info, "launch", 8.4); cue(info, "splash2", 8.6); } if (what === "flying") cue(info, "splash3", 0.5); },
     onHold(on) { if (!on && view) lie(); drawBar(); },
     onPlace(x, y) {
       if (!mine() || view.phase !== "lay") return;
@@ -48,7 +48,8 @@ export function mount(root, ctx) {
       if (here) return tapped(p);
       act("aim", { x, y, turn: p.turns.includes(view.aim?.turn) ? view.aim.turn : p.turns[0] });
     },
-    onTile: (x, y, at) => (x === null || view?.phase === "start" ? sign.close() : sign.show(x, y, at)),
+    // (a large guest of the sea says who it is; else the tile)
+    onTile: (x, y, at) => (at && land.life()?.guestAt(...at) ? sign.tell(land.life().guestAt(...at)) : x === null || view?.phase === "start" ? sign.close() : sign.show(x, y, at)),
   });
   // A tap on the tile being tried turns it, two quick ones lay it as it lies (Klaus). Where that would end the turn without a
   // choice to take it back, only the button does, and shows itself.
@@ -213,6 +214,14 @@ export function mount(root, ctx) {
     for (const n of ["pointerup", "pointercancel"]) window.addEventListener(n, up, { signal: off.signal });
   });
 
+  // ---------- the magnifier: the largest tiles, and back to what fits ----------
+  root.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-near]") || !view || land.held()) return;
+    near = !near;
+    sign.close(); lie(true); drawBar();
+    if (near && view.aim) land.look({ x: view.aim.x, y: view.aim.y });
+  }, { signal: off.signal });
+
   // ---------- the winner ----------
   const PARTY = 4200; // after the sea has grown
   function cheer() {
@@ -289,9 +298,15 @@ export function mount(root, ctx) {
   }
 
   /** Where the map lies: as large as it fits, in the middle, or scrolled to the newest tile. `to`: go to the middle again. */
+  let near = false; // the tiles at their largest, whatever fits (Klaus)
   function lie(to = false, instant = false) {
     const v = view, r = room(), over = v.phase === "over", b = over ? land.close(v.quarter) : bounds(v.map), // at the end every island and bridge shows whole, the added ones too
-       q = over ? { size: whole(b, r, quarter()), scroll: false } : fit(b, r, quarter()), at = v.map.at(-1);
+       auto = over ? { size: whole(b, r, quarter()), scroll: false } : fit(b, r, quarter()), at = v.map.at(-1);
+    // The magnifier is there while the map isn't at its largest by itself.
+    const can = !over && auto.size < BOARD_STEPS[0];
+    near &&= can;
+    for (const e of root.querySelectorAll("[data-near]")) { e.hidden = !can; e.classList.toggle("on", near); e.setAttribute("aria-label", near ? "The whole map" : "Look closer"); }
+    const q = near ? { size: BOARD_STEPS[0], scroll: true } : auto;
     const goal = { size: q.size, angle: seenTurn() * 90, mini: q.scroll };
     if (!q.scroll) Object.assign(goal, { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 });
     else if (to) Object.assign(goal, { x: at.x, y: at.y });
@@ -315,7 +330,7 @@ export function mount(root, ctx) {
       if (was && was.turn !== v.turn) stand.free();
       for (const e of [box, upper]) { e.style.setProperty("--turn", `${i.rotation}deg`); e.classList.toggle("cq-side", Math.abs(i.rotation) === 90); }
       const fresh = events.length > 0;
-      if (was && (was.map.length !== v.map.length || was.phase !== v.phase)) { sign.close(); if (shown !== null) { unmark(); land.tell([]); } }
+      if (was && (was.map.length !== v.map.length || was.phase !== v.phase)) { if (!sign.guest()) sign.close(); if (shown !== null) { unmark(); land.tell([]); } }
       land.show(v, { mine: mine(), fresh });
       // The panels face another edge: the map stays as it lies on the table, and so does the tile in hand on its panel.
       if (turned) { sign.close(false); land.look({ angle: seenTurn() * 90 }, true); stand.gone(); }
