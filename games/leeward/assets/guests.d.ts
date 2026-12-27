@@ -3,3 +3,7 @@ export const FLOCKS: Flock[];
 export function flock(last: Flock | null, roll: number): Flock;
 export function visitor(last: string | undefined, roll: number): string;
 export const SWIMMERS: string[];
+export const SURPRISES: string[];
+export function waterOnly(tile: { tower?: boolean; parts: { kind: string }[] }): boolean;
+export function wayOf(what: string, places: { x: number; y: number; less: number }[], random: () => number): [number, number, number] | null;
+export function flight(kind: Flock, at: { x: number; y: number }, h: number, clear: (x: number, y: number) => number, reach: number): { first: number; last: number };

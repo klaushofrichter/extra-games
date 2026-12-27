@@ -38,7 +38,7 @@ export function mount(root, ctx) {
     layer: box,
     hand: $(".cq-tilebox"),
     onGrab: grab,
-    onSight: (what) => { if (what === "whale") cue(info, "whale", 2.6); if (what === "dolphin") cue(info, "dolphin", 0.3); if (what === "gull") gulls(1.5); if (what === "sub") { cue(info, "gurgle", 0.6); cue(info, "gurgle", 7.6); cue(info, "conch", 11.5); } if (what === "kraken") { cue(info, "gurgle", 2.4); cue(info, "gurgle", 8); cue(info, "whale", 9.5); } if (what === "flying") cue(info, "splash3", 0.5); },
+    onSight: (what) => { if (what === "whale") cue(info, "whale", 2.6); if (what === "dolphin") cue(info, "dolphin", 0.3); if (what === "gull") gulls(1.5); if (what === "sub") { cue(info, "gurgle", 0.6); cue(info, "gurgle", 7.6); cue(info, "conch", 11.5); } if (what === "kraken") { cue(info, "gurgle", 2.4); cue(info, "gurgle", 8); cue(info, "whale", 9.5); } if (what === "nessie") { cue(info, "gurgle", 1); cue(info, "gurgle", 4.4); cue(info, "whale", 6.4); } if (what === "pirates") { cue(info, "wave", 1); for (const at of [11, 11.28, 11.56, 12.4, 12.68, 12.96]) cue(info, "cannon", at); } if (what === "lizard") { cue(info, "wave", 1); cue(info, "gurgle", 7.4); cue(info, "whale", 10.8); cue(info, "splash3", 14.6); } if (what === "flying") cue(info, "splash3", 0.5); },
     onHold(on) { if (!on && view) lie(); drawBar(); },
     onPlace(x, y) {
       if (!mine() || view.phase !== "lay") return;
@@ -200,13 +200,15 @@ export function mount(root, ctx) {
     if (view.phase !== "over") land.pick({ seat, color: playerColor(info, seat), tiles: new Set(list.flatMap((p) => p.tiles)) });
   });
 
-  // ---------- a swipe across the table, for those who know ----------
-  for (const [from, to, what] of [[".cq-hand", ".cq-houses", "sub"], [".cq-houses", ".cq-hand", "kraken"]]) $(from).addEventListener("pointerdown", (e) => {
+  // ---------- a swipe across the table, for those who know: the large guests in turn (Klaus) ----------
+  // It may end a little beside the panel, or on a tile that lies over it.
+  $(".cq-hand").addEventListener("pointerdown", (e) => {
     if (e.button > 0 || e.target.closest(".cq-tilebox, .cq-other, .cq-again")) return;
     const began = Date.now(), up = (ev) => {
       if (ev.pointerId !== e.pointerId) return;
       window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
-      if (ev.type === "pointerup" && Date.now() - began < 4000 && document.elementFromPoint(ev.clientX, ev.clientY)?.closest(to)) land.life()?.call(what);
+      const r = $(".cq-houses").getBoundingClientRect(), { clientX: x, clientY: y } = ev;
+      if (ev.type === "pointerup" && Date.now() - began < 8000 && x > r.left - 40 && x < r.right + 40 && y > r.top - 40 && y < r.bottom + 40) land.life()?.surprise();
     };
     for (const n of ["pointerup", "pointercancel"]) window.addEventListener(n, up, { signal: off.signal });
   });

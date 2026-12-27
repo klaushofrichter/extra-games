@@ -7,7 +7,7 @@ export const SWIMMERS = ["dolphin", "whale", "turtle", "manta", "dolphin", "shar
 /** Who comes next: never the same twice running, dolphins twice as likely as the others. */
 export function visitor(last, roll) { const all = SWIMMERS.filter((w) => w !== last); return all[Math.floor(roll * all.length)]; }
 /** How long each stays, in seconds. */
-export const stays = (what) => ({ whale: 10, dolphin: 5.4, flying: 5.2, jelly: 17, octopus: 13, sub: 23, kraken: 19 })[what] ?? 11;
+export const stays = (what) => ({ whale: 10, dolphin: 5.4, flying: 5.2, jelly: 17, octopus: 13, sub: 23, kraken: 19, nessie: 22, pirates: 24, lizard: 21 })[what] ?? 11;
 const DEEP = [0.1, 0.48, 0.6], SIZE = { whale: 0.52, shark: 0.24, puffer: 0.15, lionfish: 0.18, eagle: 0.26 };
 const mix = (a, b, k) => a + (b - a) * k, ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 /** 0 before a, 1 between b and c, 0 again after d. */
@@ -35,6 +35,9 @@ export function swim(put, low, top, what, s, spot, t) {
   if (what === "flying") return leap(put, low, top, what, s, spot, { many: 6, apart: 0.24, beat: 1.25, size: 0.13, wide: 0.075 });
   if (what === "sub") return submarine(put, low, s, spot, t);
   if (what === "kraken") return kraken(put, low, s, spot, t);
+  if (what === "nessie") return nessie(put, low, s, spot, t);
+  if (what === "pirates") return pirates(put, low, s, spot, t);
+  if (what === "lizard") return lizard(put, low, s, spot, t);
   if (what === "jelly") {
     // Four of them drift along; each closes its bell and glides on a little.
     for (let i = 0; i < 4; i++) {
@@ -60,9 +63,22 @@ export function swim(put, low, top, what, s, spot, t) {
 }
 
 const bubbles = (put, low, x, y, s, from, to, wide, many = 10) => { for (let i = 0; i < many; i++) { const g = ((s - from) * 0.9 + i * 0.37) % 1, a = i * 2.4; if (s > from && s < to) put(low, i % 3 ? "puff" : "ring", x + Math.cos(a) * wide * (0.3 + 0.7 * ((i * 0.61) % 1)), y + Math.sin(a) * wide * (0.3 + 0.7 * ((i * 0.61) % 1)), 0.03 + g * 0.07, 0, { alpha: 0.75 * (1 - g) }); } };
-/** First only a periscope, which has a good look round; then the whole ship, for a short way. (Our own, after the old novel.) */
+/** Whether a tile shows nothing but water, shoals included: no island, bridge or lighthouse. */
+export const waterOnly = (tile) => !tile.tower && tile.parts.every((p) => p.kind === "meadow" || p.kind === "river");
+/** The large ones, in the order in which a swipe calls them. Another one goes here. */
+export const SURPRISES = ["sub", "kraken", "nessie", "pirates", "lizard"];
+/** Where a large one comes up, [x, y, heading], or null: the kraken stays on one place of water, the others go from one
+ *  straight to the one beside it (Klaus); on the best there are. @param {{ x: number, y: number, less: number }[]} places */
+export function wayOf(what, places, random) {
+  const ways = what === "kraken"
+    ? places.map((p) => ({ less: p.less, way: [p.x, p.y, random() * 6.283] }))
+    : places.flatMap((p) => places.filter((q) => Math.abs(q.x - p.x) + Math.abs(q.y - p.y) === 1).map((q) => ({ less: p.less + q.less, way: [p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x)] })));
+  const least = Math.min(...ways.map((w) => w.less)), best = ways.filter((w) => w.less === least);
+  return best[Math.floor(random() * best.length)]?.way ?? null;
+}
+/** First only a periscope, which has a good look round; then the whole ship, straight to the middle of the next tile, so that it stays on two. (Our own, after the old novel.) */
 function submarine(put, low, s, [x, y, h], t) {
-  const cx = Math.cos(h), sy = Math.sin(h), go = 0.5 * ease((s - 9) / 12), u = x + cx * go, v = y + sy * go;
+  const cx = Math.cos(h), sy = Math.sin(h), go = ease((s - 9) / 12), u = x + cx * go, v = y + sy * go;
   const eye = swell(s, 0.6, 1.5, 6.6, 7.4), look = h + 1.5 * swell(s, 1.8, 2.6, 3.3, 4.1) - 1.4 * swell(s, 4, 4.8, 5.4, 6.2);
   if (eye > 0) {
     for (const k of [0, 0.5]) { const g = (s * 0.5 + k) % 1; put(low, "ring", x, y, 0.08 + g * 0.2, 0, { alpha: 0.5 * eye * (1 - g) }); }
@@ -90,6 +106,60 @@ function kraken(put, low, s, [x, y, h], t) {
   bubbles(put, low, x, y, s, 7.6, 10, 0.34, 18);
   if (up > 0) put(low, "kraken", x, y, mix(0.78, 0.92, up) * (1 + 0.018 * Math.sin(t * 2)), h + Math.sin(t * 0.6) * 0.09, { alpha: up, dye: up < 0.75 ? [0.05, 0.3, 0.42] : null });
   bubbles(put, low, x, y, s, 14.8, 18, 0.36, 18);
+}
+/** The monster from a far, cold lake: first one hump, then three, then a long neck that looks round; it swims to the next
+ *  tile, and hump after hump goes under. */
+function nessie(put, low, s, [x, y, h], t) {
+  const cx = Math.cos(h), sy = Math.sin(h), go = ease((s - 7.5) / 11), nose = 0.88 + 0.58 * go; // (long: from end to end of two tiles, on its way included)
+  const at = (back, sway) => { const q = nose - back, side = Math.sin(t * 1.3 - back * 7) * sway; return [x + cx * q - sy * side, y + sy * q + cx * side]; };
+  bubbles(put, low, ...at(0.76, 0), s, 0, 2.6, 0.24, 10);
+  // The last hump first in the drawing, so that each lies over the one behind it.
+  for (const [i, back, size] of [[2, 1.21, 0.24], [1, 1, 0.33], [0, 0.73, 0.4]]) {
+    const on = swell(s, 1 + i * 0.9, 2 + i * 0.9, 18 + i * 0.7, 19 + i * 0.7), wave = 0.5 + 0.5 * Math.sin(t * 2.1 - i * 1.5), [u, v] = at(back, 0.045);
+    if (on <= 0) continue;
+    const g = (s * 0.55 + i * 0.37) % 1;
+    put(low, "ring", u, v, size * (0.8 + g * 0.7), 0, { alpha: 0.4 * on * (1 - g) });
+    put(low, "hump", u, v, size * (0.86 + 0.16 * wave), h + Math.cos(t * 1.3 - back * 7) * 0.1, { wide: 1.35 + 0.25 * wave, alpha: on * (0.8 + 0.2 * wave), dye: on < 0.8 ? [0.06, 0.34, 0.42] : null });
+  }
+  const up = swell(s, 4.2, 5.8, 17, 18.4);
+  if (up <= 0) return;
+  const look = 0.3 * swell(s, 5.6, 6.2, 6.6, 7.1) - 0.3 * swell(s, 6.9, 7.4, 7.9, 8.5), [u, v] = at(0.29, 0.03);
+  for (let i = 0; i < 6; i++) { const g = (s * 0.8 + i / 6) % 1, side = i % 2 ? 1 : -1, q = at(0.45 + g * 0.4, 0); put(low, "puff", q[0] - sy * side * (0.06 + g * 0.14), q[1] + cx * side * (0.06 + g * 0.14), 0.05 + g * 0.08, 0, { alpha: 0.5 * (1 - g) * up * swell(s, 7.5, 9, 17, 18) }); }
+  put(low, "nessie", u, v, 0.64 * mix(0.86, 1, up), h + look + Math.sin(t * 0.9) * 0.05, { alpha: up, dye: up < 0.8 ? [0.06, 0.34, 0.42] : null, wide: 1.25 });
+}
+/** A bank of fog that rolls in, stays and goes: it hides who comes out of it and who goes into it. */
+function fogBank(put, low, x, y, on, t) {
+  if (on > 0) for (let i = 0; i < 46; i++) { const a = i * 2.4 + t * (i % 2 ? 0.06 : -0.05), r = 0.4 * Math.sqrt((i + 0.5) / 46) * mix(1.2, 1, on) * (1 + 0.12 * Math.sin(i * 5.3 + t * 0.4)); put(low, "puff", x + Math.cos(a) * r, y + Math.sin(a) * r, 0.36 + 0.14 * Math.sin(i * 3.7), 0, { alpha: 0.42 * on, dye: i % 3 ? null : [0.8, 0.88, 0.94] }); }
+}
+/** Pirates: their ship comes out of a bank of fog, fires a salute to both sides and is gone in the next one. */
+function pirates(put, low, s, [x, y, h], t) {
+  const cx = Math.cos(h), sy = Math.sin(h), go = ease((s - 3.5) / 17), u = x + cx * go, v = y + sy * go, on = swell(s, 2.6, 6.2, 18, 21);
+  const turn = h + Math.sin(t * 0.8) * 0.025;
+  if (on > 0) {
+    for (let i = 0; i < 10; i++) { const g = (s * 0.6 + i / 10) % 1; for (const side of [-1, 1]) { const b = 0.36 + g * 0.3 * Math.min(1, go * 4), w = 0.05 + g * 0.1; put(low, "puff", u - cx * b - sy * side * w, v - sy * b + cx * side * w, 0.05 + g * 0.07, 0, { alpha: 0.5 * (1 - g) * on * swell(s, 5, 7, 18, 20) }); } }
+    put(low, "pirates", u, v, 0.9, turn, { alpha: on });
+  }
+  // The salute: three guns a side, one after the other; a flash, and smoke that drifts away.
+  for (let i = 0; i < 3; i++) for (const side of [-1, 1]) {
+    const g = s - 11 - i * 0.28 - (side > 0 ? 1.4 : 0);
+    if (g <= 0 || g > 2.6) continue;
+    const along = 0.16 - i * 0.15, off = 0.17 + 0.16 * (1 - Math.exp(-g * 2.4)), p = x + cx * (ease((s - g - 3.5) / 17) + along) - sy * side * off, q = y + sy * (ease((s - g - 3.5) / 17) + along) + cx * side * off;
+    if (g < 0.16) put(low, "puff", p, q, 0.17, 0, { alpha: 1, dye: [1, 0.62, 0.12] });
+    for (let k = 0; k < 3; k++) put(low, "puff", p + 0.03 * Math.cos(k * 2.1) * (1 + g), q + 0.03 * Math.sin(k * 2.1) * (1 + g), 0.1 + g * 0.09, 0, { alpha: 0.75 * (1 - g / 2.6) });
+  }
+  fogBank(put, low, x, y, swell(s, 0, 2.6, 6, 9.5), t);
+  fogBank(put, low, x + cx, y + sy, swell(s, 14, 17.5, 21, 24), t);
+}
+/** Our own giant of the deep, a sea lizard: long only a dark shape whose crest cuts the water, then all of it, for one roar. */
+function lizard(put, low, s, [x, y, h], t) {
+  const cx = Math.cos(h), sy = Math.sin(h), go = 0.86 * ease(s / 20) + 0.07, u = x + cx * go, v = y + sy * go;
+  const deep = swell(s, 0.2, 2.6, 17, 20.6), up = swell(s, 8, 9.8, 14, 16), turn = h + Math.sin(t * 2.2) * 0.05;
+  for (let i = 0; i < 10; i++) { const g = (s * 0.7 + i / 10) % 1; for (const side of [-1, 1]) put(low, "puff", u + cx * (0.24 - g * 0.6) - sy * side * (0.02 + g * 0.17), v + sy * (0.24 - g * 0.6) + cx * side * (0.02 + g * 0.17), 0.04 + g * 0.08, 0, { alpha: 0.5 * (1 - g) * deep }); }
+  put(low, "lizard", u, v, mix(0.86, 0.96, up), turn, { alpha: mix(0.6, 1, up) * deep, dye: up < 0.7 ? [0.03, 0.22, 0.32] : null });
+  bubbles(put, low, u, v, s, 7.4, 10, 0.32, 16);
+  // The roar: rings run ahead of it.
+  for (let i = 0; i < 3; i++) { const g = (s - 11 - i * 0.35) / 1.5; if (g > 0 && g < 1) put(low, "ring", u + cx * 0.42, v + sy * 0.42, 0.08 + g * 0.5, 0, { alpha: 0.7 * (1 - g) }); }
+  bubbles(put, low, u, v, s, 14.4, 17, 0.32, 16);
 }
 
 // ---------- in the air ----------
@@ -120,13 +190,21 @@ export function post(way, i, size) {
   if (way === "pair") return [-i * size * 0.35, i * size * 1.15];
   return [-i * size * 1.25, (i % 2 ? 0.9 : 0) * i * size];
 }
+/** From where to where a flock flies over `at`: from just before its first bird comes out of the mist until its last has gone
+ *  into it again, no farther than `reach`. */
+export function flight({ bird, size, n: [, most], way }, at, h, clear, reach) {
+  const on = [], tail = -Math.min(...Array.from({ length: most }, (_, i) => post(way, i, size)[0]));
+  for (let q = -reach; q <= reach; q += 0.1) if (clear(at.x + Math.cos(h) * q, at.y + Math.sin(h) * q) > 0) on.push(q);
+  return { first: (on[0] ?? 0) - 0.3, last: (on.at(-1) ?? 0) + tail + 0.6 };
+}
 /** The birds on their way. @param {{ kind: Flock, n: number, x: number, y: number, h: number }} b @param {number} along  how far they are on it */
-export function fly(put, top, b, along, t) {
+export function fly(put, top, b, along, t, clear = () => 1) {
   const { kind: { bird, size, flap, way } } = b, cx = Math.cos(b.h), sy = Math.sin(b.h);
   for (let i = 0; i < b.n; i++) {
     const [back, off] = post(way, i, size), loose = way === "wedge" ? 0.03 : 0.16, q = along + back + Math.sin(t * 0.8 + i * 1.7) * loose * 0.2, side = off + Math.sin(t * 0.5 + i) * loose;
     // Wings beat for a while, then they glide.
     const beat = Math.sin(t * 0.55 + i * 0.7) > -0.35 || flap > 6 ? Math.sin(t * flap + i * (way === "wedge" ? 0.5 : 2)) ** 2 : 1;
-    put(top, bird, b.x + cx * q - sy * side, b.y + sy * q + cx * side, size, b.h + Math.cos(t * 0.5 + i) * loose * 0.6, { wide: 0.8 + 0.2 * beat });
+    const u = b.x + cx * q - sy * side, v = b.y + sy * q + cx * side, alpha = clear(u, v);
+    if (alpha > 0) put(top, bird, u, v, size, b.h + Math.cos(t * 0.5 + i) * loose * 0.6, { wide: 0.8 + 0.2 * beat, alpha });
   }
 }
