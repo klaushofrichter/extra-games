@@ -18,14 +18,26 @@ function sides(id, turn) {
 const OPEN = define("mmmm");
 const LIKE = { [OPEN]: 13, orchard: 3.2, [define("rmmm")]: 0.3, hamlet: 8, elbow: 2, twins: 2, corner: 4, "corner-orchard": 1.5, "corner-market": 0.8, bay: 1.2, span: 0.8, "great-market": 0.5, way: 1.2, "way-orchard": 0.8, bend: 1.2, "bend-orchard": 0.8, "town-gate": 3, "town-road": 0.6 };
 
+/** How far land may be added on each side, so that the whole picture still fits the board: one tile above and below, more to the
+ *  sides, where there is room. `quarter`: how the map lies. */
+export function rimOf(map, quarter) {
+  const xs = map.map((t) => t.x), ys = map.map((t) => t.y), [w, h] = quarter % 2 ? [1, 3] : [3, 1];
+  return { x0: Math.min(...xs) - w, y0: Math.min(...ys) - h, x1: Math.max(...xs) + w, y1: Math.max(...ys) + h };
+}
+/** The outermost tiles with something on them, the added ones too: an island or a bridge has to show whole. */
+export function landOf(map, fill) {
+  const all = [...map, ...fill.filter((t) => t.id !== OPEN)], xs = all.map((t) => t.x), ys = all.map((t) => t.y);
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
 /**
  * @param {{ x: number, y: number, id: string, turn: number }[]} map
  * @param {number} reach  how far from the land places are filled, in tiles; what lies beyond is open water
+ * @param {{ x0: number, y0: number, x1: number, y1: number }} [rim]  and no farther than this
  * @returns the tiles for every empty place there, from the land outwards
  */
-export function complete(map, reach) {
+export function complete(map, reach, rim) {
   const near = new Set(), r = Math.ceil(reach);
-  for (const t of map) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.hypot(dx, dy) <= reach) near.add(at(t.x + dx, t.y + dy));
+  for (const t of map) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.hypot(dx, dy) <= reach && (!rim || (t.x + dx >= rim.x0 && t.x + dx <= rim.x1 && t.y + dy >= rim.y0 && t.y + dy <= rim.y1))) near.add(at(t.x + dx, t.y + dy));
   const by = new Map(map.map((t) => [at(t.x, t.y), t])), out = [], seed = map.length * 7 + map.reduce((s, t) => (s * 31 + t.x * 5 + t.y * 3 + t.turn) % 997, 7);
   const queue = map.flatMap((t) => STEP.map(([dx, dy]) => [t.x + dx, t.y + dy])), all = Object.keys(LIKE).flatMap((id) => [0, 1, 2, 3].map((turn) => ({ id, turn, s: sides(id, turn) })));
   for (let i = 0; i < queue.length; i++) {

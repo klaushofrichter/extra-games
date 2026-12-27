@@ -2,9 +2,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { ATLAS } from "../games/leeward/assets/atlas.js";
-import { visitor } from "../games/leeward/assets/life.js";
+import { flock, FLOCKS, SWIMMERS, visitor } from "../games/leeward/assets/guests.js";
 import { anchors, holdings, place, ways } from "../games/leeward/assets/shape.js";
-import { complete } from "../games/leeward/assets/finale.js";
+import { complete, landOf, rimOf } from "../games/leeward/assets/finale.js";
+import { whole } from "../games/leeward/assets/fit.js";
 import { regions } from "../games/leeward/engine/map.ts";
 import { TILES } from "../games/leeward/engine/tiles.ts";
 import { testHost } from "../.games-service/tests/helpers.ts";
@@ -74,4 +75,23 @@ it("always has a picture for the sea's next visitor, never the same one twice ru
       expect(ATLAS, `after ${last}`).toHaveProperty(visitor(last, roll));
       expect(visitor(last, roll)).not.toBe(last);
     }
+});
+
+it("has a picture for every bird and every guest, and no flock twice running", () => {
+  for (const f of FLOCKS) expect(ATLAS).toHaveProperty(f.bird);
+  for (const w of [...SWIMMERS, "sub", "scope", "kraken", "arm"]) expect(ATLAS).toHaveProperty(w);
+  for (const last of [null, ...FLOCKS]) for (let roll = 0; roll < 1; roll += 0.03) expect(flock(last, roll)).not.toBe(last);
+});
+
+it("shows the whole picture at the end: every island and bridge inside the room between the panels", () => {
+  const room = { width: 1500, height: 832 };
+  for (let seed = 1; seed <= 12; seed++) {
+    const map = grow(seed, "typical").map.map((t) => ({ ...t }));
+    for (const quarter of [0, 1]) {
+      const fill = complete(map, 3.3, rimOf(map, quarter)), b = landOf(map, fill), size = whole(b, room, quarter), [w, h] = [b.x1 - b.x0 + 1, b.y1 - b.y0 + 1];
+      expect((quarter ? h : w) * size, `${seed}`).toBeLessThanOrEqual(room.width);
+      expect((quarter ? w : h) * size, `${seed}`).toBeLessThanOrEqual(room.height);
+      expect(size).toBeGreaterThan(30);
+    }
+  }
 });

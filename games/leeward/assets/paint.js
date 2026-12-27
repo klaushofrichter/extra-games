@@ -6,6 +6,8 @@ import { ATLAS } from "./atlas.js";
 import { anchors, fbm, holdings, meets, noise, place, warp, ways } from "./shape.js";
 import { TILES } from "./tiles.js";
 
+/** The kinds of fish in a shoal: most of them, and a few others among them. Bright ones, so that a shoal is seen from afar. */
+const SHOALS = [["fish0", "fish1"], ["fish1", "fish0"], ["fish0", "fish3"], ["clown", "clown"], ["tang", "fish1"], ["angel", "fish1"], ["parrotfish", "fish1"], ["fish1", "fish2"], ["clown", "tang"], ["needle", "angel"]];
 const url = (f) => `/games/leeward/assets/${f}`;
 const load = async (f) => {
   if (typeof document === "undefined") { const r = await fetch(url(f)); if (!r.ok) throw new Error(f); return createImageBitmap(await r.blob()); }
@@ -196,11 +198,11 @@ export function painter(art, { res = 192, detail = 96, alive = false, edges = tr
     let xx = 0, yy = 0, xy = 0;
     for (const [u, v] of room) { xx += (u - m[0]) ** 2; yy += (v - m[1]) ** 2; xy += (u - m[0]) * (v - m[1]); }
     const long = Math.hypot(xx - yy, 2 * xy) / (xx + yy), way = (long > 0.12 ? Math.atan2(2 * xy, xx - yy) / 2 : roll() * 6.28) + (roll() < 0.5 ? Math.PI : 0), bend = (roll() - 0.5) * 1.6;
-    const cx = Math.cos(way), sy = Math.sin(way), out = [], [most, some] = [[0, 1], [1, 0], [0, 3], [1, 2]][Math.floor(roll() * 4)];
+    const cx = Math.cos(way), sy = Math.sin(way), out = [], [most, some] = SHOALS[Math.floor(roll() * SHOALS.length)];
     for (let i = 0; i < 260 && out.length < 11; i++) {
       const [u, v] = room[Math.floor(roll() * room.length)], along = (u - m[0]) * cx + (v - m[1]) * sy, side = -(u - m[0]) * sy + (v - m[1]) * cx;
       if (Math.abs(side - bend * along * along) > 0.21 || out.some((p) => { const dx = p[0] - u, dy = p[1] - v, a = dx * cx + dy * sy, b = -dx * sy + dy * cx; return (a / 0.17) ** 2 + (b / 0.092) ** 2 < 1; })) continue;
-      out.push([u, v, `fish${out.length % 4 === 3 ? some : most}`, 0.15 + roll() * 0.035, way + bend * along * 1.2 + (roll() - 0.5) * 0.25]);
+      out.push([u, v, out.length % 4 === 3 ? some : most, 0.15 + roll() * 0.035, way + bend * along * 1.2 + (roll() - 0.5) * 0.25]);
     }
     return out;
   }

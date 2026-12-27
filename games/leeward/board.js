@@ -1,5 +1,5 @@
 // Leeward's board: the growing map in the middle, the tile to lay and the pile on the left, the houses' points on the right.
-import { esc, playerColor, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
+import { esc, localFrame, playerColor, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
 import { banner, FLIGHT, mapView } from "./assets/mapview.js";
 import { tileUrl } from "./assets/shape.js";
 import { barPlace, spotFor } from "./assets/bar.js";
@@ -7,13 +7,9 @@ import { otherOf, tileOf } from "./assets/carry.js";
 import { tileSign } from "./assets/sign.js";
 import { celebrate, SHOW, winnersOf } from "./assets/winner.js";
 import { bounds, fit, whole } from "./assets/fit.js";
+import { flagsOf, longPress, passWord, placeOf, plantButtons, plantMarks, ranked, story } from "./assets/told.js";
 import { beach, cue, loadSounds } from "./assets/sounds.js";
 
-const KIND = { town: "Island", road: "Bridge", meadow: "Fishing", tower: "Lighthouse" };
-const LETTERS = "ABCDEFGHI";
-/** What a place is worth so far, to tell two fishing grounds apart. */
-const homeWorth = (h) => `Lighthouse · ${h.tiles.length - 1} ${h.tiles.length === 2 ? "tile" : "tiles"} · ${h.now} points`;
-const worthNow = (c) => `${c.tiles.length} ${c.tiles.length === 1 ? "tile" : "tiles"} · ${c.now} ${c.now === 1 ? "point" : "points"}`;
 const TILT = 7; // degrees
 const OUT = 24; // px
 
@@ -21,12 +17,12 @@ export function mount(root, ctx) {
   useStyles("/games/leeward/assets/map.css");
   useStyles("/games/leeward/board.css");
   root.insertAdjacentHTML("beforeend", `<div class="cq-back"></div><div class="cq-board"><div class="cq-map"></div>
-    <section class="cq-panel cq-hand"><div class="cq-who"></div><button type="button" class="cq-again" hidden>See the winner again</button><div class="cq-tilebox"></div><div class="cq-pile"><button type="button" class="cq-other" hidden></button><div class="cq-count"><b></b><span></span></div></div><i class="cq-rest"></i><div class="cq-clock"></div></section>
+    <section class="cq-panel cq-hand"><div class="cq-who"></div><button type="button" class="cq-again" hidden>See the winner again</button><div class="cq-tilebox"></div><div class="cq-pile"><button type="button" class="cq-other" hidden></button><div class="cq-count"><b></b><span></span></div></div><i class="cq-rest"></i><div class="cq-round"></div><div class="cq-clock"></div></section>
     <section class="cq-panel cq-houses"></section>
     ${["west", "east"].map((s) => `<div class="cq-spin cq-${s}"><button type="button" data-spin="-1" aria-label="Turn the map to the left">⟲</button><button type="button" data-spin="1" aria-label="Turn the map to the right">⟳</button></div>`).join("")}
     <section class="cq-panel cq-log"><h3>Story</h3><div class="cq-lines"></div></section>
-    <div class="cq-bar" hidden></div></div>`);
-  const back = root.lastElementChild.previousElementSibling, box = root.lastElementChild, $ = (s) => box.querySelector(s), mapEl = $(".cq-map"), bar = $(".cq-bar");
+    <div class="cq-bar" hidden></div></div><div class="cq-upper"></div>`);
+  const upper = root.lastElementChild, box = upper.previousElementSibling, back = box.previousElementSibling, $ = (s) => box.querySelector(s), mapEl = $(".cq-map"), bar = $(".cq-bar");
   const off = new AbortController(); // takes the listeners outside the board's own elements off again
   let view = null, info = null, handTurn = 0, handTile = null, until = 0, first = true, own = null, light = null, loose = null, party = null, shown = null;
   const mine = () => !!view && info.controlSeats.includes(view.turn);
@@ -42,7 +38,7 @@ export function mount(root, ctx) {
     layer: box,
     hand: $(".cq-tilebox"),
     onGrab: grab,
-    onSight: (what) => { if (what === "whale") cue(info, "whale", 2.6); if (what === "dolphin") cue(info, "dolphin", 0.3); if (what === "gull") gulls(1.5); },
+    onSight: (what) => { if (what === "whale") cue(info, "whale", 2.6); if (what === "dolphin") cue(info, "dolphin", 0.3); if (what === "gull") gulls(1.5); if (what === "sub") { cue(info, "gurgle", 0.6); cue(info, "gurgle", 7.6); cue(info, "conch", 11.5); } if (what === "kraken") { cue(info, "gurgle", 2.4); cue(info, "gurgle", 8); cue(info, "whale", 9.5); } if (what === "flying") cue(info, "splash3", 0.5); },
     onHold(on) { if (!on && view) lie(); drawBar(); },
     onPlace(x, y) {
       if (!mine() || view.phase !== "lay") return;
@@ -65,7 +61,16 @@ export function mount(root, ctx) {
     }
     tap = setTimeout(() => { tap = 0; if (mine() && view.aim && p.turns.length > 1) act("aim", { ...view.aim, turn: p.turns[(p.turns.indexOf(view.aim.turn) + 1) % p.turns.length] }); }, 300);
   }
-  const sign = tileSign(box, { view: () => view, land, color: (seat) => playerColor(info, seat), place: (x, y) => { const p = land.onScreen(x, y); return { x: mapEl.offsetLeft + p.x, y: mapEl.offsetTop + p.y, size: p.size }; }, room: () => ({ x0: mapEl.offsetLeft + 6, y0: mapEl.offsetTop + 6, x1: mapEl.offsetLeft + mapEl.clientWidth - 6, y1: mapEl.offsetTop + mapEl.clientHeight - 6 }) });
+  /** The players' boxes, the panels and the buttons, as the board's side sees them: what is told or asked never lies on them. */
+  function clear() {
+    const f = localFrame(box), m = box.getBoundingClientRect(), cx = m.left + m.width / 2, cy = m.top + m.height / 2;
+    return [...root.querySelectorAll(".kit-plate, .cq-panel, .cq-spin, .cq-mini:not([hidden])")].map((e) => {
+      const r = e.getBoundingClientRect(), a = f(r.left - cx, r.top - cy), b = f(r.right - cx, r.bottom - cy), X = box.clientWidth / 2, Y = box.clientHeight / 2;
+      return { x0: X + Math.min(a.x, b.x), y0: Y + Math.min(a.y, b.y), x1: X + Math.max(a.x, b.x), y1: Y + Math.max(a.y, b.y) };
+    }).filter((r) => r.x1 > r.x0);
+  }
+  // The sign stands in a layer of its own, over the players' boxes: where it finds no other place it hides them for a moment (Klaus).
+  const sign = tileSign(upper, { clear, onClose: unmark, view: () => view, land, color: (seat) => playerColor(info, seat), place: (x, y) => { const p = land.onScreen(x, y); return { x: mapEl.offsetLeft + p.x, y: mapEl.offsetTop + p.y, size: p.size }; }, room: () => ({ x0: mapEl.offsetLeft + 6, y0: mapEl.offsetTop + 6, x1: mapEl.offsetLeft + mapEl.clientWidth - 6, y1: mapEl.offsetTop + mapEl.clientHeight - 6 }) });
   function grab(what, el) {
     return tileOf(what, el, { now: () => ({ view, mine: mine() }), act: (name, payload) => mine() && act(name, payload), home: $(".cq-tilebox"), box: $(".cq-hand"), lies: () => handTurn * 90 + TILT, tilt: TILT, turn: mod4((loose?.turn ?? handTurn) - seenTurn()), began: clear, stay });
   }
@@ -170,28 +175,40 @@ export function mount(root, ctx) {
   // A tap shows the place on the map, with the flags that stood there.
   $(".cq-lines").addEventListener("click", (e) => { const l = e.target.closest("[data-line]"); if (l) { sign.close(); unmark(); land.tell([view.log[Number(l.dataset.line)]]); } });
   function drawLog() {
-    const el = $(".cq-lines"), name = (seat) => esc(view.houses.find((h) => h.seat === seat).name);
-    const html = view.log.map((p, n) => {
-      const c = playerColor(info, p.seat);
-      if (p.points === undefined) return `<button type="button" class="cq-planted" data-line="${n}" style="--c:${c}">${banner(c)}<span><strong>${name(p.seat)}</strong> ${esc(p.why)}</span></button>`;
+    const el = $(".cq-lines"), html = story(view, (seat) => playerColor(info, seat), (p, name) => {
+      if (p.points === undefined) return `${banner(playerColor(info, p.seat))}<span><strong>${name}</strong> ${esc(p.why)}</span>`;
       const [what, why] = esc(p.why).split(": ");
-      return `<button type="button" data-line="${n}" style="--c:${c}"><b>+${p.points}</b> <strong>${name(p.seat)}</strong><span><em>${what}</em> ${why}</span></button>`;
-    }).reverse().join("") || `<p>Flags, points and what they were for are told here.</p>`;
+      return `<b>+${p.points}</b> <strong>${name}</strong><span><em>${what}</em> ${why}</span>`;
+    }) || `<p>Flags, points and what they were for are told here.</p>`;
     if (el.dataset.html === html) return;
     el.innerHTML = html; el.dataset.html = html; el.scrollTop = 0;
     touchScroll(el);
   }
-  // At the end a tap on a player shows where all of their points came from, until the next tap.
-  function unmark() { shown = null; for (const e of box.querySelectorAll(".cq-house.shown")) e.classList.remove("shown"); }
+  // A tap on a player shows their flags and what each holds now, at the end where all of their points came from; until the next
+  // tap, or the next tile (Klaus).
+  function unmark() { shown = null; land.pick(null); for (const e of box.querySelectorAll(".cq-house.shown")) e.classList.remove("shown"); }
   $(".cq-houses").addEventListener("click", (e) => {
     const row = e.target.closest("[data-seat]");
-    if (!row || view?.phase !== "over") return;
+    if (!row || !view || view.phase === "start") return;
     const seat = Number(row.dataset.seat), again = shown === seat;
-    unmark();
+    sign.close(); unmark();
     if (again) return land.tell([]);
+    const list = flagsOf(view, seat);
     shown = seat;
     row.classList.add("shown");
-    land.tell(view.log.filter((p) => p.seat === seat && p.points), { ms: 0, points: true });
+    land.tell(list, { ms: 0, points: true });
+    if (view.phase !== "over") land.pick({ seat, color: playerColor(info, seat), tiles: new Set(list.flatMap((p) => p.tiles)) });
+  });
+
+  // ---------- a swipe across the table, for those who know ----------
+  for (const [from, to, what] of [[".cq-hand", ".cq-houses", "sub"], [".cq-houses", ".cq-hand", "kraken"]]) $(from).addEventListener("pointerdown", (e) => {
+    if (e.button > 0 || e.target.closest(".cq-tilebox, .cq-other, .cq-again")) return;
+    const began = Date.now(), up = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+      if (ev.type === "pointerup" && Date.now() - began < 4000 && document.elementFromPoint(ev.clientX, ev.clientY)?.closest(to)) land.life()?.call(what);
+    };
+    for (const n of ["pointerup", "pointercancel"]) window.addEventListener(n, up, { signal: off.signal });
   });
 
   // ---------- the winner ----------
@@ -223,12 +240,14 @@ export function mount(root, ctx) {
     if (d.part !== undefined) act("plant", { part: d.part === "tower" ? "tower" : Number(d.part) });
     if (d.recall) act("recall", { tile: d.recall });
   });
+  // A long press only shows what a button or a letter is about (Klaus).
+  for (const e of [bar, land.marksEl]) longPress(e, (d) => (view?.phase === "plant" && mine() ? placeOf(view, d) : null), (p, ms) => land.tell([p], { ms, points: true, follow: true }), off.signal);
   // While a finger rests on a choice, the place it is about glows.
   let hinted = false;
-  const hint = (e) => { const b = e.target.closest("[data-part], [data-recall]"), c = b && (b.dataset.recall ? view?.homes.find((h) => h.tile === b.dataset.recall) : view?.choices.find((x) => String(x.part) === b.dataset.part)); hinted = !!c; land.tell(c?.tiles ? [{ seat: view.turn, tile: c.tiles[0], tiles: c.tiles }] : [], { ms: 2500, follow: false }); };
-  bar.addEventListener("pointerover", (e) => e.target.closest("[data-part], [data-recall]") && hint(e));
+  const hint = (e) => { const p = view?.phase === "plant" && placeOf(view, e.target.closest("button").dataset); hinted = !!p; land.tell(p ? [p] : [], { ms: 2500, follow: false, points: true }); };
+  bar.addEventListener("pointerover", (e) => e.pointerType === "mouse" && e.target.closest("[data-part], [data-recall]") && hint(e));
   bar.addEventListener("pointerleave", () => view?.phase === "plant" && land.tell([]));
-  land.marksEl.addEventListener("click", (e) => { const m = e.target.closest("[data-mark]"); if (m && mine()) act("plant", { part: m.dataset.mark === "tower" ? "tower" : Number(m.dataset.mark) }); });
+  land.marksEl.addEventListener("click", (e) => { const m = e.target.closest("[data-mark], [data-home]"); if (!m || !mine()) return; m.dataset.home ? act("recall", { tile: m.dataset.home }) : act("plant", { part: m.dataset.mark === "tower" ? "tower" : Number(m.dataset.mark) }); });
 
   // ---------- the buttons, near the tile they are about (assets/bar.js) ----------
   const stand = barPlace(bar, box);
@@ -240,7 +259,7 @@ export function mount(root, ctx) {
     const key = [t.x, t.y, l.tiles.length, l.flags.length, Math.round(l.size), Math.round(l.angle), ...(land.busy() ? [] : [Math.round(l.x * 4), Math.round(l.y * 4)])].join();
     stand.follow({ x: ox + p.x, y: oy + p.y }, key, (w, h) => {
       const at = (x, y) => { const q = land.onScreen(x, y, true); return { x: ox + q.x, y: oy + q.y, size: q.size }; }, me = at(t.x, t.y);
-      const room = { x0: ox + 6, y0: oy + 6, x1: ox + mapEl.clientWidth - 6, y1: oy + mapEl.clientHeight - 6 }, spot = spotFor(w, h, me, l.tiles.map((q) => at(q.x, q.y)), l.flags.map((f) => at(f.x, f.y)), room);
+      const room = { x0: ox + 6, y0: oy + 6, x1: ox + mapEl.clientWidth - 6, y1: oy + mapEl.clientHeight - 6 }, spot = spotFor(w, h, me, l.tiles.map((q) => at(q.x, q.y)), l.flags.map((f) => at(f.x, f.y)), room, clear());
       return spot ? { x: spot.x - me.x, y: spot.y - me.y } : { x: 0, y: me.size / 2 + 16 + h / 2 };
     });
   }
@@ -255,7 +274,7 @@ export function mount(root, ctx) {
       const p = view.places.find((q) => q.x === view.aim.x && q.y === view.aim.y);
       html = `${p?.turns.length > 1 ? `<button data-do="turn">⟳ Turn</button>` : ""}<button class="primary" data-do="lay">Lay it here</button>`;
     } else if (mine() && view.phase === "plant") {
-      html = `${view.choices.map((c, i) => `<button data-part="${c.part}"><b>${LETTERS[i]}</b><span>${KIND[c.kind]}<small>${worthNow(c)}</small></span></button>`).join("")}${view.homes.map((h) => `<button data-recall="${h.tile}"><span>Take flag back<small>${homeWorth(h)}</small></span></button>`).join("")}<button data-do="pass">No flag</button><button data-do="lift">↺ Move the tile</button>`;
+      html = `${plantButtons(view, playerColor(info, view.turn))}<button data-do="pass">${passWord(view)}</button><button data-do="lift">↺ Move the tile</button>`;
     }
     if (bar.dataset.html !== html) { bar.innerHTML = html; bar.dataset.html = html; }
     bar.hidden = !html;
@@ -263,13 +282,14 @@ export function mount(root, ctx) {
     mapEl.classList.toggle("cq-ask-aim", !!html && view.phase === "lay");
     mapEl.classList.toggle("cq-ask-last", !!html && view.phase === "plant");
     if (!html) { stand.gone(); if (hinted) { hinted = false; land.tell([]); } }
-    land.marks(view.phase === "plant" && mine() && html ? view.choices.map((c, i) => ({ part: c.part, letter: LETTERS[i], tile: `${view.map.at(-1).x},${view.map.at(-1).y}` })) : []);
+    land.marks(view.phase === "plant" && mine() && html ? plantMarks(view, playerColor(info, view.turn)) : []);
     placeBar();
   }
 
   /** Where the map lies: as large as it fits, in the middle, or scrolled to the newest tile. `to`: go to the middle again. */
   function lie(to = false, instant = false) {
-    const v = view, r = room(), b = bounds(v.map), over = v.phase === "over", q = over ? { size: whole(b, r, quarter()), scroll: false } : fit(b, r, quarter()), at = v.map.at(-1);
+    const v = view, r = room(), over = v.phase === "over", b = over ? land.close(v.quarter) : bounds(v.map), // at the end every island and bridge shows whole, the added ones too
+       q = over ? { size: whole(b, r, quarter()), scroll: false } : fit(b, r, quarter()), at = v.map.at(-1);
     const goal = { size: q.size, angle: seenTurn() * 90, mini: q.scroll };
     if (!q.scroll) Object.assign(goal, { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 });
     else if (to) Object.assign(goal, { x: at.x, y: at.y });
@@ -278,7 +298,7 @@ export function mount(root, ctx) {
     mapEl.classList.toggle("cq-scrolls", q.scroll);
     // At the end the land lies in the middle of the whole board, and the sea grows over the rest.
     mapEl.classList.toggle("cq-finale", over);
-    if (over) land.finale(instant ? 300 : 1800);
+    if (over) land.finale(instant ? 300 : 1800, v.quarter);
   }
   /** The tile in hand, a little askew: something to take. The map turns without it; taken, it goes to the map as it lies here. */
   function lean() { $(".cq-tilebox").style.setProperty("--turn", `${handTurn * 90 + (mine() && view.phase === "lay" ? TILT : 0)}deg`); }
@@ -291,10 +311,9 @@ export function mount(root, ctx) {
       const was = view, turned = info && info.rotation !== i.rotation;
       view = v; info = i;
       if (was && was.turn !== v.turn) stand.free();
-      box.style.setProperty("--turn", `${i.rotation}deg`);
-      box.classList.toggle("cq-side", Math.abs(i.rotation) === 90);
+      for (const e of [box, upper]) { e.style.setProperty("--turn", `${i.rotation}deg`); e.classList.toggle("cq-side", Math.abs(i.rotation) === 90); }
       const fresh = events.length > 0;
-      if (was && (was.map.length !== v.map.length || was.phase !== v.phase)) sign.close();
+      if (was && (was.map.length !== v.map.length || was.phase !== v.phase)) { sign.close(); if (shown !== null) { unmark(); land.tell([]); } }
       land.show(v, { mine: mine(), fresh });
       // The panels face another edge: the map stays as it lies on the table, and so does the tile in hand on its panel.
       if (turned) { sign.close(false); land.look({ angle: seenTurn() * 90 }, true); stand.gone(); }
@@ -323,7 +342,7 @@ export function mount(root, ctx) {
       // The tile in hand.
       const c = v.turn >= 0 ? playerColor(i, v.turn) : "#d6a94a";
       $(".cq-hand").style.setProperty("--c", c);
-      $(".cq-who").innerHTML = v.phase === "over" ? "The sea is charted" : v.phase === "start" ? "A new sea" : `<b>${esc(v.turnName)}</b> ${v.phase === "lay" ? "lays a tile" : "may plant a flag"}`;
+      $(".cq-who").innerHTML = v.phase === "over" ? "The sea is charted" : v.phase === "start" ? "A new sea" : `<b>${esc(v.turnName)}</b> ${v.phase === "lay" ? "lays a tile" : v.choices.length ? "may plant a flag" : "may cash in"}`;
       if (v.tile !== handTile) { handTile = v.tile; handTurn = 0; $(".cq-tilebox").innerHTML = v.tile ? `<img src="${tileUrl(v.tile)}" alt="The tile to lay" draggable="false">` : ""; }
       if (v.aim && !(was?.aim && was.aim.turn === v.aim.turn && was.tile === v.tile)) handTurn += (mod4(v.aim.turn + seenTurn() - handTurn) + 2) % 4 - 2;
       lean();
@@ -333,12 +352,13 @@ export function mount(root, ctx) {
       const count = $(".cq-count b"), left = String(v.pile);
       if (count.textContent !== left) { count.textContent = left; if (was) count.animate([{ transform: "scale(1.25)", color: "#ffe08a" }, {}], { duration: 420, easing: "ease-out" }); }
       $(".cq-count span").textContent = `${v.pile === 1 ? "tile" : "tiles"} left`;
+      $(".cq-round").textContent = v.phase === "lay" || v.phase === "plant" ? `Round ${v.round} of ${v.rounds}` : "";
       $(".cq-rest").style.setProperty("--p", v.pile / v.total);
       const other = $(".cq-other");
       other.hidden = !v.other;
       if (v.other && other.dataset.tile !== v.other) { other.dataset.tile = v.other; other.innerHTML = `<img src="${tileUrl(v.other)}" alt="" draggable="false"><span>⇄</span>`; other.setAttribute("aria-label", "Take the open tile instead"); }
       other.disabled = !(mine() && v.phase === "lay" && v.otherPlaces.length);
-      const rows = [...v.houses].sort((a, b) => b.score - a.score).map((h) => `<div class="cq-house${h.seat === v.turn ? " on" : ""}${h.seat === shown ? " shown" : ""}" data-seat="${h.seat}" style="--c:${playerColor(i, h.seat)}"><span class="cq-name">${esc(h.name)}</span><b>${h.score}</b><span class="cq-left" aria-label="${h.left} flags in hand">${banner(playerColor(i, h.seat)).repeat(h.left)}</span></div>`).join("");
+      const rows = ranked(v).map((h) => `<div class="cq-house${h.seat === v.turn ? " on" : ""}${h.seat === shown ? " shown" : ""}" data-seat="${h.seat}" style="--c:${playerColor(i, h.seat)}"><span class="cq-name">${esc(h.name)}</span><b>${h.score}</b><span class="cq-left" aria-label="${h.left} flags in hand">${banner(playerColor(i, h.seat)).repeat(h.left)}</span></div>`).join("");
       if ($(".cq-houses").dataset.html !== rows) { $(".cq-houses").innerHTML = rows; $(".cq-houses").dataset.html = rows; }
       drawBar();
       const begins = events.find((e) => e.name === "begins")?.data;
@@ -363,6 +383,6 @@ export function mount(root, ctx) {
       const ms = until - Date.now();
       if (ms > 0) await new Promise((ok) => { const t = setTimeout(ok, ms); early = () => { early = null; clearTimeout(t); setTimeout(ok, 500); }; });
     },
-    destroy() { off.abort(); party?.stop(); sign.close(false); clearTimeout(tap); clearInterval(clock); root.classList.remove("cq-choosing"); timers.forEach(clearTimeout); land.destroy(); waves.stop(); clearInterval(calls); back.remove(); box.remove(); },
+    destroy() { off.abort(); party?.stop(); sign.close(false); clearTimeout(tap); clearInterval(clock); root.classList.remove("cq-choosing"); timers.forEach(clearTimeout); land.destroy(); waves.stop(); clearInterval(calls); back.remove(); box.remove(); upper.remove(); },
   };
 }

@@ -1,6 +1,7 @@
 """Packs the generated pictures (scripts/art/*.png, not in the repository) into assets/atlas.webp and assets/atlas.js.
 
   python3 scripts/leeward-atlas.py <folder with plants.png huts.png things.png sea.png sand.jpg green.jpg chart.jpg teak.jpg cover.jpg>
+  python3 scripts/leeward-atlas.py <folder with birds.png fish.png boat.png scope.png kraken.png arm.png> more   # only adds these below what is there
 """
 import json, os, sys
 from PIL import Image
@@ -12,18 +13,52 @@ SHEETS = {
     "sea.png": (4, 4, 104, "fish0 fish1 fish2 fish3 fish4 fish5 turtle manta dolphin whale shark gull canoe boat dugout raft".split()),
     "things.png": (3, 3, 176, "light0 light1 market0 market1 jetty coral0 coral1 rocks fire".split()),
 }
-BIG = {"whale": 210, "canoe": 130, "dolphin": 120}
+# What came later (birds, more kinds of fish, a rare guest): packed below the rest, which stays as it is.
+MORE = {
+    "birds.png": (3, 3, 104, "pelican tern frigate ibis macaw parrot tropic heron booby".split()),
+    "fish.png": (4, 3, 104, "clown parrotfish tang puffer needle angel flying lionfish - octopus jelly eagle".split()),
+    "boat.png": (1, 1, 320, ["sub"]),
+    "scope.png": (1, 1, 48, ["scope"]),
+    "kraken.png": (1, 1, 210, ["kraken"]),
+    "arm.png": (1, 1, 120, ["arm"]),
+}
+BIG = {"whale": 210, "canoe": 130, "dolphin": 120, "clown": 84, "tang": 84, "angel": 84, "puffer": 84, "jelly": 112}
+HIGH = 1280
+HEAD = "// Written by scripts/leeward-atlas.py: the size of atlas.webp, and where each picture lies in it (x, y, width, height).\nexport const SHEET = [1024, 1280];\nexport const ATLAS = "
+ADD = len(sys.argv) > 2
+if ADD:
+    SHEETS = MORE
 items = []
 for f, (cols, rows, size, names) in SHEETS.items():
     img = Image.open(os.path.join(SRC, f)).convert("RGBA")
     w, h = img.width // cols, img.height // rows
     for i, name in enumerate(names):
+        if name == "-":
+            continue
         x, y = (i % cols) * w, (i // cols) * h
         cell = img.crop((x, y, x + w, y + h))
         box = cell.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()
         cell = cell.crop(box)
         k = BIG.get(name, size) / max(cell.size)
         items.append((name, cell.resize((max(1, round(cell.width * k)), max(1, round(cell.height * k))), Image.LANCZOS)))
+if ADD:
+    js = open(os.path.join(OUT, "atlas.js")).read()
+    at = {k: v for k, v in json.loads(js[js.index("{"):js.index("};") + 1]).items() if k not in {n for *_, ns in MORE.values() for n in ns}}
+    sheet, old = Image.new("RGBA", (1024, HIGH)), Image.open(os.path.join(OUT, "atlas.webp")).convert("RGBA")
+    sheet.paste(old, (0, 0))
+    x, y, row = max(b[0] + b[2] for b in at.values() if b[1] == max(q[1] for q in at.values())) + 6, max(q[1] for q in at.values()), 0  # goes on in the last row
+    sheet.paste((0, 0, 0, 0), (x - 2, y, 1024, HIGH))
+    sheet.paste((0, 0, 0, 0), (0, y + 46, 1024, HIGH))
+    for name, i in sorted(items, key=lambda a: -a[1].height):
+        if x + i.width + 2 > 1024:
+            x, y, row = 2, y + row + 4, 0
+        assert y + i.height <= HIGH, name
+        at[name] = [x, y, i.width, i.height]
+        sheet.paste(i, (x, y))
+        x, row = x + i.width + 4, max(row, i.height)
+    sheet.save(os.path.join(OUT, "atlas.webp"), quality=90, method=6)
+    open(os.path.join(OUT, "atlas.js"), "w").write(HEAD + json.dumps(at) + ";\n")
+    sys.exit()
 # Soft shapes for foam, spray and light.
 def soft(w, h, f):
     i = Image.new("RGBA", (w, h))
@@ -39,14 +74,14 @@ for name, i in items:
         x, y, row = 2, y + row + 4, 0
     at[name] = [x, y, i.width, i.height]
     x, row = x + i.width + 4, max(row, i.height)
-H = 1024
+H = HIGH
 assert y + row <= H, y + row
 sheet = Image.new("RGBA", (W, H))
 for name, i in items:
     sheet.paste(i, at[name][:2])
 sheet.save(os.path.join(OUT, "atlas.webp"), quality=86, method=6)
 with open(os.path.join(OUT, "atlas.js"), "w") as f:
-    f.write("// Written by scripts/leeward-atlas.py: where each picture lies in atlas.webp (x, y, width, height), 1024 px square.\nexport const ATLAS = " + json.dumps(at) + ";\n")
+    f.write(HEAD + json.dumps(at) + ";\n")
 for name, size, q in (("sand.jpg", (384, 384), 93), ("green.jpg", (512, 512), 78), ("chart.jpg", (1600, 893), 72), ("teak.jpg", (512, 512), 70), ("cover.jpg", (1280, 720), 78)):
     i = Image.open(os.path.join(SRC, name)).convert("RGB")
     if name == "cover.jpg":

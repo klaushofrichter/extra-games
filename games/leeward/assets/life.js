@@ -2,14 +2,13 @@
 // and then dolphins or a whale, and the lighthouses' beams. Two WebGL layers, one under the tiles and one over them, which
 // follow the map's camera. It watches how fast the screen keeps up and does less when it doesn't; without WebGL there is
 // no life, and the painter paints the water instead.
-import { ATLAS } from "./atlas.js";
+import { ATLAS, SHEET } from "./atlas.js";
+import { flock, fly, stays, swim, visitor } from "./guests.js";
 import { FAR, sheet } from "./paint.js";
 import { fbm, noise, place, warp, ways } from "./shape.js";
 import { TILES } from "./tiles.js";
 
 const SPAN = 48, FINE = 32; // the sea's data: 48 × 48 tiles, coming round again, 32 × 32 spots each
-// Who comes next: never the same twice running, dolphins twice as likely as the others.
-export function visitor(last, roll) { const all = ["dolphin", "whale", "turtle", "manta", "dolphin", "shark"].filter((w) => w !== last); return all[Math.floor(roll * all.length)]; }
 const HEAD = `#version 300 es
 precision highp float;`;
 const VIEW = `uniform vec2 view; uniform vec3 cam; uniform float angle, time;
@@ -99,7 +98,7 @@ void main() {
   p += where.xy + shade * (.6 + .4 * grow) - cam.xy;
   float C = cos(angle), S = sin(angle);
   p = vec2(p.x * C - p.y * S, p.x * S + p.y * C) * cam.z / view * 2.;
-  gl_Position = vec4(p.x, -p.y, 0., 1.); uv = (box.xy + corner * box.zw) / 1024.; dye = tint;
+  gl_Position = vec4(p.x, -p.y, 0., 1.); uv = (box.xy + corner * box.zw) / vec2(${SHEET[0]}., ${SHEET[1]}.); dye = tint;
 }`;
 const SHOW = `${HEAD}
 in vec2 uv; in vec4 dye; out vec4 color; uniform sampler2D atlas; uniform vec2 shade;
@@ -208,62 +207,62 @@ export function life(under, over, o) {
   const swarms = () => [...plans].flatMap(([k, p]) => p.fish.map((q, i) => ({ q, i, since: born.get(k) ?? 0 })));
   const lights = () => [...plans].filter(([, p]) => p.light).map(([k, p]) => ({ x: p.light[0], y: p.light[1], since: born.get(k) ?? 0 }));
 
-  // ---------- visitors: dolphins, a whale, gulls, a turtle; rare, so that each is a surprise (Klaus) ----------
-  let visit = null, next = now() + 60, birds = null, nextBirds = now() + 45, last = "";
-  /** A stretch of open water, without a coast, a bridge or a lighthouse near: [x, y, heading], or null. */
-  function openWater(length, room) {
-    const near = (x, y) => map.filter((t) => Math.abs(t.x - x) < 1.6 && Math.abs(t.y - y) < 1.6);
-    const free = (x, y) => {
-      if (!map.some((t) => Math.round(x) === t.x && Math.round(y) === t.y)) return false;
-      const e = -(depth(x, y) ?? 1);
-      if (e < room) return false;
-      return near(x, y).every((t) => (!TILES.get(t.id).tower || Math.hypot(t.x - x, t.y - y) > room + 0.2) && ways(t.id).lines.every((l, i) => !l || TILES.get(t.id).parts[i].kind !== "road" || l.every((q) => { const p = warp(place(t, q)); return Math.hypot(p[0] - x, p[1] - y) > room; })));
-    };
-    for (let i = 0; i < 40 && map.length; i++) {
+  // ---------- who comes by (guests.js) ----------
+  let visit = null, next = now() + 60, birds = null, nextBirds = now() + 45, last = "", lastFlock = null;
+  const tileAt = (x, y) => map.find((t) => Math.round(x) === t.x && Math.round(y) === t.y);
+  /** Whether x, y lies in open water, `room` tiles clear of any coast, bridge and lighthouse. */
+  function free(x, y, room) {
+    if (!tileAt(x, y) || -(depth(x, y) ?? 1) < room) return false;
+    return map.every((t) => Math.abs(t.x - x) >= 1.6 || Math.abs(t.y - y) >= 1.6 || ((!TILES.get(t.id).tower || Math.hypot(t.x - x, t.y - y) > room + 0.2) && ways(t.id).lines.every((l, i) => !l || TILES.get(t.id).parts[i].kind !== "road" || l.every((q) => { const p = warp(place(t, q)); return Math.hypot(p[0] - x, p[1] - y) > room; }))));
+  }
+  /** A stretch of open water: [x, y, heading], or null. */
+  function openWater(length, room, good = () => true, tries = 40) {
+    for (let i = 0; i < tries && map.length; i++) {
       const t = map[Math.floor(Math.random() * map.length)], x = t.x + Math.random() - 0.5, y = t.y + Math.random() - 0.5, h = Math.random() * 6.283;
-      if ([-0.5, -0.25, 0, 0.25, 0.5].every((k) => free(x + Math.cos(h) * length * k, y + Math.sin(h) * length * k))) return [x, y, h];
+      if (good(t, x, y, h) && [-0.5, -0.25, 0, 0.25, 0.5].every((k) => free(x + Math.cos(h) * length * k, y + Math.sin(h) * length * k, room))) return [x, y, h];
     }
     return null;
   }
-  const coast = new Map();
-  function depth(x, y) { const d = coast.get(`${Math.round(x)},${Math.round(y)}`); if (!d) return null; const i = Math.min(FINE - 1, Math.floor((x + 0.5 - Math.floor(x + 0.5)) * FINE)), j = Math.min(FINE - 1, Math.floor((y + 0.5 - Math.floor(y + 0.5)) * FINE)); return (d[4 * (j * FINE + i)] / 127 - 128 / 127) * FAR; }
-  function visitors(t, low, top) {
-    if (!visit && t > next) {
-      const what = visitor(last, Math.random());
-      const spot = openWater(what === "whale" ? 0.5 : 0.7, what === "whale" ? 0.24 : 0.13);
-      next = t + (spot ? 80 + Math.random() * 110 : 12);
-      if (spot) { visit = { what, spot, from: t, for: what === "whale" ? 10 : what === "dolphin" ? 5.4 : 11 }; last = what; o.onSight?.(what); }
-    }
-    if (visit) {
-      const { what, spot: [x, y, h], from } = visit, p = (t - from) / visit.for, cx = Math.cos(h), sy = Math.sin(h);
-      if (p >= 1) visit = null;
-      else if (what === "dolphin") {
-        for (let i = 0; i < 3; i++) {
-          const q = (t - from - i * 0.55) / 1.45, n = Math.floor(q), f = q - n, along = -0.42 + 0.3 * Math.min(2.99, Math.max(0, q)) + i * 0.02, side = (i - 1) * 0.11;
-          if (q < 0 || n > 2) continue;
-          const u = x + cx * along - sy * side, v = y + sy * along + cx * side, up = Math.sin(Math.PI * f), air = f > 0.14 && f < 0.86;
-          for (const [g, at] of [[f - 0.14, 0.14], [f - 0.86, 0.86]]) if (g > 0 && g < 0.45) { const back = (f - at) * 0.3; put(low, "ring", u - cx * back, v - sy * back, 0.06 + g * 0.42, 0, { alpha: 0.8 * (1 - g / 0.45) }); put(low, "puff", u - cx * back, v - sy * back, 0.12, 0, { alpha: 0.7 * (1 - g / 0.45) }); }
-          put(air ? top : low, "dolphin", u, v, 0.2 * (0.86 + 0.3 * up), h, { alpha: air ? 1 : 0.45, dye: air ? null : [0.1, 0.5, 0.62] });
-        }
-      } else {
-        const deep = Math.sin(Math.PI * p) ** 0.6, run = what === "whale" ? 0.34 : 0.75, u = x + cx * run * (p - 0.5), v = y + sy * run * (p - 0.5), turn = h + Math.sin(t * 1.4) * 0.07;
-        put(low, what, u, v, what === "whale" ? 0.52 : what === "shark" ? 0.24 : 0.2, turn, { alpha: deep * (what === "whale" ? 0.95 : 0.72), dye: what === "whale" && p > 0.25 && p < 0.75 ? null : [0.1, 0.48, 0.6] });
-        if (what === "whale") {
-          for (let i = 0; i < 9; i++) { const g = (t - from - 3 - i * 0.07) / 1.7; if (g > 0 && g < 1) put(top, "puff", u + cx * 0.13 + (0.03 + g * 0.2) * Math.cos(i * 2.4) * 0.6 + g * 0.1, v + sy * 0.13 + (0.03 + g * 0.2) * Math.sin(i * 2.4) * 0.6 - g * 0.04, 0.05 + g * 0.15, 0, { alpha: 0.85 * (1 - g) }); }
-          for (const at of [2.2, 7.4]) { const g = (t - from - at) / 1.8; if (g > 0 && g < 1) put(low, "ring", u, v, 0.3 + g * 0.55, 0, { alpha: 0.5 * (1 - g) }); }
-        }
+  /** Where a large guest comes up: on charted water only, rather at the rim than between the islands; once the game is over
+   *  anywhere on the open sea (Klaus). `any`: rather in a narrower place than not at all. */
+  function outside(what, any) {
+    const c = o.camera(), long = what === "sub" ? 0.9 : 0.6, room = 0.34, far = what === "sub" ? 0.5 + 0.5 / long : 0.5; // (how far its bow gets)
+    if (sea.goal) {
+      const W = (over.clientWidth / c.size) * 0.37, H = (over.clientHeight / c.size) * 0.31, r = (-c.angle * Math.PI) / 180;
+      for (let i = 0; i < 160; i++) {
+        const a = (Math.random() * 2 - 1) * W, b = (Math.random() * 2 - 1) * H, x = c.x + a * Math.cos(r) - b * Math.sin(r), y = c.y + a * Math.sin(r) + b * Math.cos(r), h = Math.random() * 6.283;
+        if ([-0.5, 0, 0.5, far].every((k) => { const u = x + Math.cos(h) * long * k, v = y + Math.sin(h) * long * k, t = tileAt(u, v); return t ? free(u, v, room) : map.every((q) => Math.hypot(q.x - u, q.y - v) > 0.8); })) return [x, y, h];
       }
     }
-    if (!birds && t > nextBirds && map.length) {
-      const c = o.camera(), h = Math.random() * 6.283, reach = Math.hypot(over.clientWidth, over.clientHeight) / c.size / 2 + 0.5;
-      birds = { from: t, h, reach, x: c.x + (Math.random() - 0.5) * 3, y: c.y + (Math.random() - 0.5) * 2, n: 1 + Math.floor(Math.random() * 2.4) };
-      o.onSight?.("gull");
+const bow = (x, y, h, r) => free(x + Math.cos(h) * long * far, y + Math.sin(h) * long * far, r), rim = (r) => (t, x, y, h) => bow(x, y, h, r) && [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([dx, dy]) => !tileAt(t.x + dx, t.y + dy));
+    return openWater(long, 0.26, rim(0.24), 400) ?? (any ? openWater(long, 0.2, (t, x, y, h) => bow(x, y, h, 0.16), 400) ?? openWater(long * 0.8, 0.15, undefined, 400) ?? openWater(0.3, 0.1, undefined, 400) : null);
+  }
+  const coast = new Map();
+  function depth(x, y) { const d = coast.get(`${Math.round(x)},${Math.round(y)}`); if (!d) return null; const i = Math.min(FINE - 1, Math.floor((x + 0.5 - Math.floor(x + 0.5)) * FINE)), j = Math.min(FINE - 1, Math.floor((y + 0.5 - Math.floor(y + 0.5)) * FINE)); return (d[4 * (j * FINE + i)] / 127 - 128 / 127) * FAR; }
+  function come(what, spot) { visit = { what, spot, from: now() }; last = what; o.onSight?.(what); }
+  function visitors(t, low, top, guest) {
+    if (!o.calm && !visit && t > next) {
+      const rare = Math.random() < 0.02 && (Math.random() < 0.5 ? "sub" : "kraken"), far = rare && outside(rare, false);
+      const what = far ? rare : visitor(last, Math.random()), spot = far || openWater(what === "whale" || what === "octopus" ? 0.5 : 0.7, what === "whale" ? 0.24 : 0.13);
+      next = t + (spot ? 80 + Math.random() * 110 : 12);
+      if (spot) come(what, spot);
     }
+    if (visit) {
+      const s = t - visit.from;
+      if (s >= stays(visit.what)) visit = null; else swim(put, visit.what === "sub" || visit.what === "kraken" ? guest : low, top, visit.what, s, visit.spot, t);
+    }
+    if (!o.calm && !birds && t > nextBirds && map.length) flyOver(flock(lastFlock, Math.random()));
     if (birds) {
-      const along = -birds.reach + (t - birds.from) * 0.75;
-      if (along > birds.reach) { birds = null; nextBirds = t + 70 + Math.random() * 90; }
-      else for (let i = 0; i < birds.n; i++) { const q = along - i * 0.32, side = Math.sin(t * 0.5 + i) * 0.16 + (i % 2 ? 0.24 : 0) * i; put(top, "gull", birds.x + Math.cos(birds.h) * q - Math.sin(birds.h) * side, birds.y + Math.sin(birds.h) * q + Math.cos(birds.h) * side, 0.26, birds.h + Math.cos(t * 0.5 + i) * 0.1, { wide: 0.86 + 0.14 * Math.sin(t * 5 + i * 2) ** 2 }); }
+      const along = -birds.reach + (t - birds.from) * birds.kind.pace;
+      if (along > birds.reach + 1) { birds = null; nextBirds = t + 70 + Math.random() * 90; }
+      else fly(put, top, birds, along, t);
     }
+  }
+  function flyOver(kind) {
+    const c = o.camera(), [least, most] = kind.n;
+    birds = { kind, from: now(), h: Math.random() * 6.283, reach: Math.hypot(over.clientWidth, over.clientHeight) / c.size / 2 + 0.5, x: c.x + (Math.random() - 0.5) * 3, y: c.y + (Math.random() - 0.5) * 2, n: least + Math.floor(Math.random() * (most - least + 1)) };
+    lastFlock = kind;
+    o.onSight?.(kind.bird);
   }
   let schools = [], lamps = [];
 
@@ -309,17 +308,17 @@ export function life(under, over, o) {
     A.viewport(0, 0, a.width, a.height); A.clearColor(0, 0, 0, 0); A.clear(A.COLOR_BUFFER_BIT);
     A.useProgram(water.p); common(A, water.u, t); A.drawArrays(A.TRIANGLE_STRIP, 0, 4);
 
-    const low = [], top = [], glow = [];
+    const low = [], top = [], glow = [], guest = [];
     // Each fish swims a stretch, dives, and comes up again behind: the swarm goes on and stays where it is.
     for (const { q: [x, y, name, size, h], i, since } of schools) {
       const p = (((t * (0.085 + (i % 3) * 0.012) + i * 0.37 + x * 0.61) % 1) + 1) % 1, go = (p - 0.5) * 0.17, side = Math.sin(t * 0.9 + i * 2.1) * 0.012;
       put(low, name, x + Math.cos(h) * go - Math.sin(h) * side, y + Math.sin(h) * go + Math.cos(h) * side, size, h + Math.sin(t * 5 + i * 2) * 0.1, { since, alpha: 0.96 * Math.min(1, 7 * p, 7 * (1 - p)) });
     }
-    if (!o.calm) visitors(t, low, top);
+    if (!o.calm || visit) visitors(t, low, top, guest);
     for (const s of lamps) for (const k of [0, Math.PI]) { const q = t * 0.42 + s.x + k; put(glow, "beam", s.x + Math.cos(q) * 0.52, s.y + Math.sin(q) * 0.52, 0.98, q, { since: s.since, alpha: 0.75, dye: [1, 0.93, 0.62] }); }
     B.viewport(0, 0, b.width, b.height); B.clearColor(0, 0, 0, 0); B.clear(B.COLOR_BUFFER_BIT);
     B.useProgram(sprites.p); common(B, sprites.u, t); B.bindVertexArray(vaoSprite);
-    const [boats, plants] = still, parts = [low, boats, plants, glow, top], all = parts.reduce((n, l) => n + l.length, 0);
+    const [boats, plants] = still, parts = [low, boats, plants, glow, top, guest], all = parts.reduce((n, l) => n + l.length, 0);
     if (numbers.length < all) numbers = new Float32Array(all * 1.5);
     let n = 0; const from = parts.map((l) => { const f = n; numbers.set(l, n); n += l.length; return [f / NUMBERS, l.length / NUMBERS]; });
     B.bindBuffer(B.ARRAY_BUFFER, store); B.bufferData(B.ARRAY_BUFFER, numbers.subarray(0, all), B.DYNAMIC_DRAW);
@@ -330,6 +329,7 @@ export function life(under, over, o) {
     if (blow(t)) { B.useProgram(mist.p); common(B, mist.u, t); B.bindVertexArray(vaoMist); B.drawArrays(B.TRIANGLE_STRIP, 0, 4); }
     if (!o.calm) { B.useProgram(clouds.p); common(B, clouds.u, t); B.bindVertexArray(vaoFull); B.drawArrays(B.TRIANGLE_STRIP, 0, 4); }
     B.useProgram(sprites.p); B.bindVertexArray(vaoSprite);
+    some(from[5]); // over the mist, or nobody would see them at the rim
     some(from[4], 0.09, 0.11); some(from[4]);
     count++;
   }
@@ -383,7 +383,13 @@ export function life(under, over, o) {
     /** How bright the mist is, from 0 (dusk) to 1. */
     setTone(k) { tone = k; },
     draw, destroy, level: () => level, frames: () => count,
-    /** For trying things out: a visitor now. */
-    call(what) { const s = openWater(0.6, 0.13); if (s) visit = { what, spot: s, from: now(), for: what === "whale" ? 10 : 5.4 }; return s; },
+/** A guest now, whatever the clock says; false if there is no water for it, or one of the large ones is here. */
+    call(what) {
+      if (visit?.what === "sub" || visit?.what === "kraken") return false;
+      const large = what === "sub" || what === "kraken", s = large ? outside(what, true) : openWater(0.6, 0.13);
+      if (s) come(what, s);
+      return !!s;
+    },
+    flyOver,
   };
 }

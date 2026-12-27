@@ -60,3 +60,11 @@
 .cqd { touch-action: manipulation; }
 .cqd-houses .shown { background: color-mix(in srgb, var(--c) 34%, transparent); box-shadow: 0 0 0 2px var(--c); }
 .cqd .cqd-map { background: linear-gradient(rgba(96, 68, 34, 0.4), rgba(72, 50, 26, 0.52)), url(/games/leeward/assets/chart.webp) 30% 60% / 900px; --mist: 0.86; }
+.cqd-count small { display: block; font-size: 0.66em; color: var(--ink-soft, #cfc5a8); white-space: nowrap; }
+.cqd-bar b.cq-own { box-shadow: 0 0 0 3px var(--c), 0 0 0 4px #1b1407; }
+.cqd-log h4 { display: flex; align-items: center; gap: 8px; margin: 9px 0 6px; font-size: 0.8em; font-weight: 600; color: var(--ink-soft, #cfc5a8); white-space: nowrap; }
+.cqd-log h4::before, .cqd-log h4::after { content: ""; flex: 1; height: 1px; background: rgba(255, 236, 178, 0.3); }
+.cqd-log h4.cq-count-last { color: #ffe08a; font-size: 0.88em; }
+.cqd-log h4.cq-count-last::before, .cqd-log h4.cq-count-last::after { height: 2px; background: #c9a066; }
+.cqd-log .cq-sums { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 8px; font-size: 0.86em; }
+.cq-sums span { color: var(--c); }
