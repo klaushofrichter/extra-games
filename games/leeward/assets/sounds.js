@@ -2,7 +2,7 @@
 // kit's playSound, so the table's sound setting applies. Waves and wind are a loop the table can turn off.
 import { audio, ping, playSound } from "/shared/board-kit.js";
 
-export const GAINS = { splash1: 0.8, splash2: 0.8, splash3: 0.8, wave: 0.7, gurgle: 0.6, drip: 0.45, knock: 0.7, flag: 0.7, conch: 0.45, whale: 0.55, dolphin: 0.5, gull1: 0.4, gull2: 0.4, gull3: 0.35, chime: 0.6, marimba: 0.6 };
+export const GAINS = { splash1: 0.8, splash2: 0.8, splash3: 0.8, wave: 0.7, gurgle: 0.6, cannon: 0.45, drip: 0.45, knock: 0.7, flag: 0.7, conch: 0.45, whale: 0.55, dolphin: 0.5, gull1: 0.4, gull2: 0.4, gull3: 0.35, chime: 0.6, marimba: 0.6 };
 const BEACH = 0.32;
 const buffers = new Map();
 let loading = null;

@@ -6,7 +6,7 @@
 
   python3 scripts/e2e/leeward_life.py out/
 """
-import os, sys, time
+import math, os, sys, time
 
 from leeward import BASE, KEY, OUT, PORT, ROOT, a  # noqa: E402
 from playwright.sync_api import sync_playwright
@@ -21,7 +21,7 @@ def main():
             board = br.new_page(viewport={"width": 1280, "height": 720})
             watch(board, "board")
             # The map's own hand on the living layers, to call a visitor and to be too slow.
-            board.route("**/assets/life.js*", lambda r: r.fulfill(response=(x := r.fetch()), body=x.text().replace("  return {\n    /** The map changed", "  window.sea = { call: (w) => !!me.call(w), guest: () => visit?.what ?? null, away: () => { visit = null; }, frames: () => count, slow: () => { let n = 0; const t = setInterval(() => { if (++n % 4 === 0) return void requestAnimationFrame(() => {}); const end = performance.now() + 450; while (performance.now() < end); }, 0); setTimeout(() => clearInterval(t), 20000); } };\n  const me = {\n    /** The map changed").replace("    flyOver,\n  };", "    flyOver,\n  };\n  return me;")))
+            board.route("**/assets/life.js*", lambda r: r.fulfill(response=(x := r.fetch()), body=x.text().replace("  const me = {\n    /** The map changed", "  window.sea = { call: (w) => !!me.call(w), guest: () => visit?.what ?? null, pair: () => !!wayOf('sub', waters(), Math.random), spot: () => visit?.spot, over: () => { visit.from = -99; }, water: () => map.filter((t) => waterOnly(TILES.get(t.id))).map((t) => [t.x, t.y]), away: () => { visit = null; }, frames: () => count, slow: () => { let n = 0; const t = setInterval(() => { if (++n % 4 === 0) return void requestAnimationFrame(() => {}); const end = performance.now() + 450; while (performance.now() < end); }, 0); setTimeout(() => clearInterval(t), 20000); } };\n  const me = {\n    /** The map changed")))
             board.goto(BASE + "/board/")
             a("POST", "/developer", {"allowNoLocalPlayer": True})
             a("POST", "/layout", {"seats": 4})
@@ -35,14 +35,34 @@ def main():
             print("a visitor:", any(board.evaluate("sea.call('whale')") for _ in range(10)), "frames", board.evaluate("sea.frames()"))
             time.sleep(2)
             board.screenshot(path=f"{OUT}/life.png")
-            # The two that come at a swipe across the table: from the pile to the points, and back.
-            mid = lambda q: (lambda r: (r["x"] + r["width"] / 2, r["y"] + r["height"] - 12))(board.locator(q).bounding_box())
-            for a_, b_, what in ((".cq-hand", ".cq-houses", "sub"), (".cq-houses", ".cq-hand", "kraken")):
+            # Those that come in turn at a swipe across the table, from the pile to the points. With a finger, wherever on
+            # the panels it begins and ends, a name and the waiting tile, too.
+            touch = board.context.new_cdp_session(board)
+            def finger(*way):
+                pts = [(way[0][0] + (way[1][0] - way[0][0]) * i / 8, way[0][1] + (way[1][1] - way[0][1]) * i / 8) for i in range(9)]
+                for i, (x, y) in enumerate(pts):
+                    touch.send("Input.dispatchTouchEvent", {"type": "touchStart" if i == 0 else "touchMove", "touchPoints": [{"x": x, "y": y}]})
+                    board.wait_for_timeout(20)
+                touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+            at = lambda q, k=0.5: (lambda r: (r["x"] + r["width"] / 2, r["y"] + r["height"] * k))(board.locator(q).first.bounding_box())
+            wait(lambda: board.evaluate("sea.pair()"), 60, "two tiles of water side by side")
+            for a_, b_, what in ((at(".cq-hand", 0.95), at(".cq-houses", 0.93), "sub"), (at(".cq-count"), at(".cq-house"), "kraken"), (at(".cq-hand", 0.95), at(".cq-house"), "nessie"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "pirates"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "lizard"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "sub")):
                 board.evaluate("sea.away()")
-                (x, y), (u, v) = mid(a_), mid(b_)
-                board.mouse.move(x, y); board.mouse.down(); board.mouse.move((x + u) / 2, (y + v) / 2, steps=4); board.mouse.move(u, v, steps=4); board.mouse.up()
+                finger(a_, b_)
                 board.wait_for_timeout(200)
-                assert board.evaluate("sea.guest()") == what, f"no {what} after the swipe: {board.evaluate('sea.guest()')}"
+                assert board.evaluate("sea.guest()") == what, f"no {what} after the swipe {a_} {b_}: {board.evaluate('sea.guest()')}"
+                # On tiles that are water only: the kraken in the middle of one, the others straight on to the next.
+                (x, y, h), water = board.evaluate("sea.spot()"), board.evaluate("sea.water()")
+                assert [x, y] in water and (what == "kraken" or ([round(x + math.cos(h)), round(y + math.sin(h))] in water and abs(math.sin(2 * h)) < 1e-6)), f"the place of the {what}: {x, y, h}"
+            # Called while one is here: the next comes as soon as that one has gone. The other way nothing comes.
+            finger(at(".cq-hand", 0.95), at(".cq-houses", 0.93))
+            assert board.evaluate("sea.guest()") == "sub"
+            board.evaluate("sea.over()")
+            wait(lambda: board.evaluate("sea.guest()") == "kraken", 5, "the kraken after the submarine")
+            board.evaluate("sea.away()")
+            finger(at(".cq-houses", 0.93), at(".cq-hand", 0.95))
+            board.wait_for_timeout(200)
+            assert board.evaluate("sea.guest()") is None, "a guest after a swipe the other way"
             board.evaluate("sea.away()")
             assert board.locator(".cq-sea").count() == 1, "the sea is gone"
             # Wherever the sea goes, up and left of the start, too, the fish of every place are drawn.
@@ -53,7 +73,7 @@ def main():
               for (let i = 0; i < 5; i++) l.draw(); const { FLOCKS, SWIMMERS, stays, swim, fly } = await import('/games/leeward/assets/guests.js'), { ATLAS } = await import('/games/leeward/assets/atlas.js');
               // Every guest and every flock, at every moment: known pictures and proper numbers only.
               const put = (list, name, ...n) => { const k = n.pop(); if (!ATLAS[name] || [...n, k?.alpha ?? 1, k?.wide ?? 1].some((v) => !Number.isFinite(v)) || (k?.alpha ?? 1) < 0) bad.push(`${name} ${n} ${JSON.stringify(k)}`); };
-              for (const w of [...SWIMMERS, 'sub', 'kraken']) for (let s = 0; s < stays(w); s += 0.09) swim(put, [], [], w, s, [0, 0, 1], s + 50);
+              for (const w of [...SWIMMERS, 'sub', 'kraken', 'nessie', 'pirates', 'lizard']) for (let s = 0; s < stays(w); s += 0.09) swim(put, [], [], w, s, [0, 0, 1], s + 50);
               for (const kind of FLOCKS) for (let t = 0; t < 9; t += 0.2) fly(put, [], { kind, n: kind.n[1], x: 0, y: 0, h: 1 }, t, t); if (!bad.length) l.destroy(); box.remove(); return bad; }""")
             assert not bad, f"the living sea broke: {bad}"
             board.evaluate("sea.slow()")
