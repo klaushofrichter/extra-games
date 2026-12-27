@@ -106,12 +106,12 @@ def moves(p):
         pull(board, middle(board.locator(".cq-tilebox")), place)
         board.locator(".cq-bar [data-do=lay]").wait_for()
         board.wait_for_timeout(900)
-        assert board.evaluate(OVER) == 0, "the buttons hide a tile though there is room"
+        wait(lambda: board.evaluate(OVER) == 0, 6, "a place where the buttons hide no tile")  # (they glide there)
         board.click(".cq-bar [data-do=lay]")
         board.wait_for_timeout(700)
         if board.locator(".cq-bar [data-do=lift]").count():
             break
-    assert board.evaluate(OVER) == 0, "the flags' buttons hide a tile though there is room"
+    wait(lambda: board.evaluate(OVER) == 0, 6, "a place where the flags' buttons hide no tile")  # (they glide there)
     board.screenshot(path=f"{OUT}/flags.png")
     pull(board, middle(board.locator(".cq-last")), free)
     board.wait_for_timeout(2500)
