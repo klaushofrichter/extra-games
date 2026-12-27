@@ -1,0 +1,79 @@
+// What a laid tile is: a small sign beside it, after a tap. Each place on it has a line, and its tiles light up on the map.
+// It goes by itself after some seconds, or at a tap.
+import { esc } from "/shared/board-kit.js";
+import { spotFor } from "./bar.js";
+import { spotOf } from "./mapview.js";
+
+export const SIGN_MS = 5500;
+const n = (k, one, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+const ICON = {
+  town: `<path d="M3 17c4-6 14-6 18 0z" fill="#e8cf93"/><path d="M12 15V8M12 8c-3-3-6-1-7 1M12 8c3-3 6-1 7 1M12 8c-1-3-3-4-5-4M12 8c1-3 3-4 5-4" stroke="#7fc25a" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+  road: `<path d="M2 9h20M2 15h20" stroke="#8a5f33" stroke-width="2"/><path d="M5 7v10M9 7v10M13 7v10M17 7v10M21 7v10" stroke="#d9ac6b" stroke-width="2.6"/>`,
+  tower: `<path d="M9 20l1.4-12h3.2L15 20z" fill="#f1e6d2"/><path d="M9.7 13h4.6l.4 3.4H9.3z" fill="#d8503f"/><circle cx="12" cy="6" r="2.4" fill="#ffd76a"/><path d="M15 5l6-2v5zM9 5L3 3v5z" fill="#ffd76a" opacity=".6"/>`,
+  meadow: `<path d="M3 12c3-5 10-5 14 0-4 5-11 5-14 0z" fill="#ffb24a"/><path d="M16 12l5-4v8z" fill="#ffb24a"/><circle cx="7" cy="11" r="1.1" fill="#24160a"/>`,
+  river: `<path d="M2 8c4-4 6 4 10 0s6 4 10 0M2 15c4-4 6 4 10 0s6 4 10 0" stroke="#58b6df" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+};
+
+/** The lines for a tile, the place nearest to where it was tapped first. */
+export function linesOf(view, tile, at) {
+  const far = (p) => Math.min(...p.parts.filter((q) => q.tile === tile).map((q) => { const [x, y] = spotOf(view.map, tile, q.part); return Math.hypot(x - at[0], y - at[1]); }));
+  const name = (seat) => view.houses.find((h) => h.seat === seat)?.name ?? "";
+  const out = view.known.filter((p) => p.parts.some((q) => q.tile === tile)).sort((a, b) => far(a) - far(b)).map((p) => {
+    const size = n(p.kind === "tower" ? p.tiles.length - 1 : p.tiles.length, "tile"), points = n(p.now, "point"), over = view.phase === "over";
+    const what = { town: "Island", road: "Bridge", meadow: "Fishing ground", tower: "Lighthouse" }[p.kind];
+    const facts = p.kind === "tower" ? [`sees ${size}`, points]
+      : p.kind === "meadow" ? [size, [p.lights && n(p.lights, "lighthouse"), p.shoals && n(p.shoals, "shoal of fish", "shoals of fish")].filter(Boolean).join(", ") || "no lighthouse and no fish", points]
+      : [size, p.markets ? n(p.markets, "market") : "", p.open ? "not finished" : "finished", points].filter(Boolean);
+    // What has paid has no flags any more: the story knows whose they were.
+    const paid = view.log.filter((l) => l.points !== undefined && l.source === p.kind && l.tiles.length === p.tiles.length && l.tiles.every((t) => p.tiles.includes(t)));
+    const who = p.flags.length ? p.flags.map((f) => ({ seat: f.seat, text: `${name(f.seat)}: ${n(f.n, "flag")}` })) : paid.map((l) => ({ seat: l.seat, text: `${name(l.seat)} got ${n(l.points, "point")}` }));
+    return { kind: p.kind, what, facts: facts.join(" · "), who, none: over || !p.open ? "Nobody held it" : "No flag", glow: { seat: p.flags[0]?.seat ?? paid[0]?.seat ?? -1, tile, tiles: p.tiles, flags: paid.flatMap((l) => l.flags) } };
+  });
+  return out;
+}
+
+/**
+ * @param {HTMLElement} layer  what it stands in
+ * @param {{ view: () => object, land: object, color: (seat: number) => string, place: (x: number, y: number) => { x: number, y: number, size: number }, room: () => { x0: number, y0: number, x1: number, y1: number } }} o  place: a tile's middle in the layer; room: where the sign may stand
+ */
+export function tileSign(layer, { view, land, color, place, room }) {
+  let el = null, timer = 0, open = "";
+  function close(soft = true) {
+    if (!el) return;
+    const e = el;
+    clearTimeout(timer);
+    el = null; open = "";
+    land.tell([]);
+    e.classList.add("cq-gone");
+    setTimeout(() => e.remove(), soft ? 320 : 0);
+  }
+  function stay() { clearTimeout(timer); timer = setTimeout(close, SIGN_MS); }
+  function show(x, y, at) {
+    const v = view(), tile = `${x},${y}`;
+    if (open === tile) return close();
+    close();
+    const lines = linesOf(v, tile, at), t = v.map.find((q) => q.x === x && q.y === y);
+    if (!t) return;
+    const river = /^(spring|reach|river|bridge|lake)/.test(t.id);
+    el = document.createElement("div");
+    el.className = "cq-sign"; open = tile;
+    el.innerHTML = lines.map((l, i) => `<button type="button" data-n="${i}"${i ? "" : ' class="on"'}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[l.kind]}</svg><span><b>${l.what}</b><small>${l.facts}</small><em>${l.who.map((w) => `<i style="--c:${esc(color(w.seat))}">${esc(w.text)}</i>`).join("") || l.none}</em></span></button>`).join("") + (river ? `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.river}</svg><span><b>The current</b><small>Nobody can hold it</small></span></p>` : "");
+    layer.appendChild(el);
+    const light = (i) => { if (lines[i]) land.tell([lines[i].glow], { ms: SIGN_MS, follow: false }); };
+    light(0);
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-n]"), i = b && Number(b.dataset.n);
+      // Another line lights up its place; the lit one, or anywhere else, and the sign goes.
+      if (!b || b.classList.contains("on")) return close();
+      for (const q of el.querySelectorAll("button")) q.classList.toggle("on", q === b);
+      light(i); stay();
+    });
+    // Near the tile, where it hides as little as it can of the land, and least of all what it tells about.
+    const w = el.offsetWidth, h = el.offsetHeight, r = room(), lit = new Set(lines[0]?.glow.tiles), at2 = (k) => place(...k.split(",").map(Number)), me = place(x, y);
+    const all = v.map.map((q) => at2(`${q.x},${q.y}`)), told = [...lit].map(at2), seen = (q) => q.x > r.x0 && q.x < r.x1 && q.y > r.y0 && q.y < r.y1;
+    const best = spotFor(w, h, me, [...all, ...told, ...told, ...told].filter(seen), [], r) ?? { x: (r.x0 + r.x1) / 2, y: r.y1 - h / 2 };
+    el.style.left = `${best.x - w / 2}px`; el.style.top = `${best.y - h / 2}px`;
+    stay();
+  }
+  return { show, close, open: () => open };
+}

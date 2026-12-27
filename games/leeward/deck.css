@@ -1,0 +1,62 @@
+.cqd { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cqd-top { display: flex; align-items: center; gap: 12px; min-height: 64px; }
+.cqd-tile { width: 64px; height: 64px; flex: none; }
+.cqd-tile img { width: 100%; height: 100%; border-radius: 5px; transform: rotate(var(--turn, 0deg)); transition: transform 0.28s cubic-bezier(0.3, 0.8, 0.3, 1), opacity 0.3s; }
+.cqd-dim img { opacity: 0.25; }
+.cqd-say { flex: 1; min-width: 0; }
+.cqd-who { font-family: var(--display, serif); font-size: 1.12em; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
+.cqd-sub { color: var(--ink-soft, #cfc5a8); font-size: 0.88em; min-height: 1.3em; }
+.cqd-grip { cursor: grab; touch-action: none; }
+.cqd-end { flex: none; text-align: right; }
+.cqd-count { color: var(--ink-soft, #cfc5a8); font-size: 0.88em; white-space: nowrap; }
+.cqd-count b { color: var(--ink, #f3ead2); font-size: 1.5em; font-variant-numeric: tabular-nums; }
+.cqd-clock { font-weight: 700; font-size: 1.2em; }
+.cqd-map { height: min(46vh, 420px); min-height: 210px; border-radius: 14px; background: linear-gradient(rgba(140, 104, 52, 0.25), rgba(120, 84, 38, 0.38)), url(/games/leeward/assets/chart.webp) 30% 60% / 900px; box-shadow: inset 0 0 0 1px rgba(255, 236, 178, 0.2); }
+.cqd-bar { display: flex; flex-wrap: wrap; gap: 8px; min-height: 52px; }
+.cqd-bar button { flex: 1 1 auto; min-height: 52px; padding: 0 12px; }
+.cqd-bar.cqd-lay { display: grid; grid-template-columns: 48px 48px minmax(0, 1fr) minmax(0, 1.3fr); }
+.cqd-bar.cqd-lay button { padding: 0 4px; }
+.cqd-bar small { display: block; font-size: 0.72em; font-weight: 500; opacity: 0.78; }
+.cqd-bar:not(.cqd-lay) button { display: flex; align-items: center; justify-content: center; gap: 2px; line-height: 1.15; text-align: left; }
+.cqd-bar b { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #ffe08a; color: #1b1407; margin-right: 6px; }
+.cqd-houses { display: flex; flex-wrap: wrap; gap: 6px; }
+.cqd-houses > div { flex: 1 1 28%; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 9px; border-left: 4px solid var(--c); background: rgba(255, 255, 255, 0.05); font-size: 0.86em; }
+.cqd-houses .on { background: rgba(255, 224, 138, 0.16); }
+.cqd-houses span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cqd-houses i { font-style: normal; display: flex; align-items: center; gap: 2px; color: var(--ink-soft, #cfc5a8); }
+.cqd-houses svg { width: 11px; height: 15px; }
+.cqd-log > button { display: block; width: 100%; min-height: 40px; margin: 0 0 5px; padding: 6px 8px; border: 0; border-left: 4px solid var(--c); border-radius: 4px; background: rgba(255, 255, 255, 0.05); color: inherit; font: inherit; font-size: 0.86em; text-align: left; white-space: normal; }
+.cqd-log svg { width: 13px; height: 18px; vertical-align: -4px; }
+.cqd-log b { color: #ffe08a; }
+.cqd-log span { color: var(--ink-soft, #cfc5a8); }
+.cqd[data-tall="low"] .cqd-map { height: min(34vh, 300px); min-height: 170px; }
+.cqd[data-tall="high"] .cqd-map { height: min(62vh, 560px); }
+.cqd[data-hand="left"] .cqd-bar.cqd-lay { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 48px 48px; }
+.cqd[data-hand="left"] .cqd-lay [data-do="lay"] { order: -2; } .cqd[data-hand="left"] .cqd-lay [data-do="turn"] { order: -1; }
+.cqd-other { position: relative; flex: none; width: 50px; min-height: 50px; height: 50px; padding: 0; border: 2px solid rgba(255, 236, 178, 0.35); border-radius: 7px; overflow: hidden; background: none; touch-action: none; }
+.cqd-other[hidden] { display: none; }
+.cqd-other img { width: 100%; height: 100%; display: block; }
+.cqd-other span { position: absolute; right: 1px; bottom: 1px; width: 20px; height: 20px; border-radius: 50%; background: #ffe08a; color: #1b1407; font: 700 14px/20px system-ui, sans-serif; }
+.cqd-other:disabled { opacity: 0.4; }
+.cqd-foot { display: flex; gap: 6px; align-items: center; }
+.cqd-foot .cqd-houses { flex: 1; min-width: 0; }
+.cqd-gear { flex: none; width: 44px; min-height: 44px; padding: 0; font-size: 20px; }
+.cqd-set { position: absolute; inset: 72px 0 auto; z-index: 40; padding: 14px; border-radius: 16px; background: #10262e; border: 1px solid rgba(255, 224, 138, 0.45); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6); }
+.cqd-set[hidden], .cqd-log[hidden] { display: none; }
+.cqd-set h3 { margin: 0 0 8px; }
+.cqd-row { display: grid; gap: 6px; margin: 0 0 12px; }
+.cqd-row small { display: block; color: var(--ink-soft, #cfc5a8); }
+.cqd-row > div { display: flex; gap: 6px; }
+.cqd-row button { flex: 1; min-height: 44px; padding: 0 4px; font-size: 0.92em; }
+.cqd-row button[aria-pressed="true"] { background: #ffe08a; color: #1b1407; font-weight: 700; }
+.cqd-set > .primary { width: 100%; min-height: 48px; }
+.cqd .cq-place { border-color: rgba(92, 62, 28, 0.42); }
+.cqd .cq-mine .cq-place { border-color: #0b6f80; background: rgba(18, 140, 155, 0.2); }
+/* The player's own tile is the lit one; the open one beside it is only an offer. */
+.cqd-tile.cqd-grip:not(.cqd-dim) img { box-shadow: 0 0 0 3px #ffe08a; }
+.cqd-tile.cq-meet { outline: 3px solid #ffe08a; outline-offset: 6px; border-radius: 6px; }
+.cqd-other.cq-lent img { opacity: 0.25; }
+.cqd, .cqd * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+.cqd { touch-action: manipulation; }
+.cqd-houses .shown { background: color-mix(in srgb, var(--c) 34%, transparent); box-shadow: 0 0 0 2px var(--c); }
+.cqd .cqd-map { background: linear-gradient(rgba(96, 68, 34, 0.4), rgba(72, 50, 26, 0.52)), url(/games/leeward/assets/chart.webp) 30% 60% / 900px; --mist: 0.86; }

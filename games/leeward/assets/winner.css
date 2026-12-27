@@ -1,0 +1,20 @@
+.cqw { position: absolute; inset: 0; z-index: 60; overflow: hidden; display: grid; place-items: center; cursor: pointer; }
+.cqw-shade { position: absolute; inset: 0; background: radial-gradient(closest-side, rgba(4, 24, 36, 0.35), rgba(4, 18, 28, 0.72)); animation: cqw-in 0.8s ease-out both; }
+.cqw-rays { position: absolute; left: 50%; top: 50%; width: 2300px; height: 2300px; margin: -1150px 0 0 -1150px; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 226, 140, 0.3) 0 7deg, transparent 9deg 18deg); -webkit-mask: radial-gradient(closest-side, #000 12%, transparent 72%); mask: radial-gradient(closest-side, #000 12%, transparent 72%); animation: cqw-rays 24s linear infinite, cqw-in 1.4s 0.5s ease-out both; }
+.cqw-sign { position: relative; min-width: 620px; max-width: 1000px; padding: 34px 64px 30px; text-align: center; border-radius: 22px; border: 5px solid #c9a066; background: radial-gradient(circle at 22px 22px, #f3d48a 0 7px, #6b4a22 8px 9px, transparent 10px), radial-gradient(circle at calc(100% - 22px) 22px, #f3d48a 0 7px, #6b4a22 8px 9px, transparent 10px), radial-gradient(circle at 22px calc(100% - 22px), #f3d48a 0 7px, #6b4a22 8px 9px, transparent 10px), radial-gradient(circle at calc(100% - 22px) calc(100% - 22px), #f3d48a 0 7px, #6b4a22 8px 9px, transparent 10px), linear-gradient(rgba(40, 25, 13, 0.35), rgba(24, 14, 7, 0.6)), url(/games/leeward/assets/teak.webp) 0 0 / 420px 420px; box-shadow: 0 0 0 2px #3d2713, 0 30px 70px rgba(0, 0, 0, 0.6), 0 0 120px rgba(255, 214, 110, 0.35); transform-origin: 50% -140px; animation: cqw-sign 1.5s cubic-bezier(0.3, 1.1, 0.4, 1) both; }
+.cqw-rope { position: absolute; left: 90px; right: 90px; bottom: 100%; height: 900px; border: solid #c4a06a; border-width: 0 9px; opacity: 0.95; }
+.cqw-sign h2 { margin: 0 0 14px; font: 600 38px/1.1 var(--display, Georgia, serif); letter-spacing: 0.05em; color: #ffe08a; }
+.cqw-who { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 46px; }
+.cqw-who > div { display: grid; justify-items: center; gap: 4px; animation: cqw-rise 0.9s calc(0.9s + var(--n) * 0.35s) cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.cqw-who svg { width: 118px; height: 160px; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.5)); transform-origin: 30% 92%; animation: cqw-wave 1.7s ease-in-out infinite alternate; }
+.cqw-who b { font: 700 58px/1.1 var(--display, Georgia, serif); color: #fff6df; max-width: 860px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-bottom: 6px solid var(--c); padding: 0 10px 4px; }
+.cqw-who > div:nth-child(n + 2):last-child b, .cqw-who > div:first-child:not(:last-child) b, .cqw-who > div:not(:first-child) b { font-size: 46px; max-width: 420px; }
+.cqw-sign p { margin: 18px 0 0; font-size: 30px; color: #f3e6c4; }
+.cqw-sign p strong { font-size: 46px; color: #ffe08a; font-variant-numeric: tabular-nums; }
+.cqw-out { opacity: 0; transition: opacity 0.55s; pointer-events: none; }
+.cqw-still *, .cqw-still { animation: none !important; }
+@keyframes cqw-in { from { opacity: 0; } }
+@keyframes cqw-rays { to { transform: rotate(360deg); } }
+@keyframes cqw-sign { 0% { transform: translateY(-900px) rotate(3deg); } 55% { transform: translateY(18px) rotate(-1.6deg); } 78% { transform: translateY(-6px) rotate(0.8deg); } 100% { transform: none; } }
+@keyframes cqw-rise { from { opacity: 0; transform: translateY(70px) scale(0.6); } }
+@keyframes cqw-wave { from { transform: rotate(-4deg) skewY(-2deg); } to { transform: rotate(4deg) skewY(3deg); } }

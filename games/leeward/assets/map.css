@@ -1,0 +1,77 @@
+/* The map: shared by the board and the phones. */
+.cq-window { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.cq-flags { position: absolute; overflow: hidden; pointer-events: none; z-index: 21; }
+.cq-ground, .cq-world, .cq-flagworld { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.cq-water, .cq-above { position: absolute; inset: 0; pointer-events: none; }
+.cq-water canvas, .cq-above canvas { width: 100%; height: 100%; display: block; }
+.cq-moving .cq-ground, .cq-moving .cq-world, .cq-moving ~ .cq-flags .cq-flagworld { will-change: transform; }
+.cq-tile, .cq-place, .cq-aim, .cq-aim img { position: absolute; width: 150px; height: 150px; box-sizing: border-box; }
+.cq-tile { margin: -75px 0 0 -75px; }
+.cq-tile > * { position: absolute; left: -1px; top: -1px; width: 152px; height: 152px; } /* a little over the rim: no seams between them */
+.cq-tile.cq-drop { animation: cq-drop 0.55s cubic-bezier(0.25, 0.8, 0.35, 1) both; }
+.cq-tile.cq-set { animation: cq-set 0.35s ease-out both; }
+.cq-tile.cq-last { box-shadow: 0 0 0 3px #ffe08a; z-index: 1; }
+@keyframes cq-drop { from { transform: scale(1.5); opacity: 0; } 60% { opacity: 1; } to { transform: none; } }
+@keyframes cq-set { from { transform: scale(1.08); } to { transform: none; } }
+.cq-place { margin: -75px 0 0 -75px; border: 3px dashed rgba(255, 236, 178, 0.32); border-radius: 12px; transform: scale(0.9); }
+.cq-mine .cq-place { border-color: rgba(255, 224, 138, 0.95); background: rgba(255, 224, 138, 0.13); cursor: pointer; }
+.cq-aim { width: 0; height: 0; z-index: 2; transition: left 0.28s cubic-bezier(0.3, 0.8, 0.3, 1), top 0.28s cubic-bezier(0.3, 0.8, 0.3, 1); cursor: pointer; }
+.cq-aim img { left: -75px; top: -75px; border-radius: 6px; transform: rotate(var(--turn)) scale(1.05); transition: transform 0.28s cubic-bezier(0.3, 0.8, 0.3, 1); box-shadow: 0 0 0 4px #ffe08a, 0 14px 26px rgba(0, 0, 0, 0.55); }
+.cq-aim.cq-now, .cq-aim.cq-now img { transition: none; }
+.cq-aim[hidden] { display: none; }
+.cq-banner { position: absolute; width: 44px; height: 60px; margin: -54px 0 0 -14px; transform-origin: 14px 54px; transform: rotate(var(--up)) scale(var(--b)); pointer-events: none; }
+.cq-banner svg { width: 100%; height: 100%; display: block; }
+.cq-raise svg { animation: cq-raise 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.cq-home svg { animation: cq-home 1s 0.1s ease-in both; }
+@keyframes cq-raise { from { transform: translateY(-46px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes cq-home { 35% { transform: translateY(-10px) scale(1.12); opacity: 1; } to { transform: translateY(-64px) scale(0.8); opacity: 0; } }
+.cq-mark { position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; padding: 0; border-radius: 50%; border: 3px solid #1b1407; background: #ffe08a; color: #1b1407; font: 800 21px/1 system-ui, sans-serif; transform: rotate(var(--up)) scale(var(--bm)); z-index: 3; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5); min-height: 0; }
+.cq-points { position: absolute; margin: -34px 0 0 -70px; width: 140px; text-align: center; font: 800 58px/1 system-ui, sans-serif; color: var(--c); -webkit-text-stroke: 7px #14100a; paint-order: stroke fill; pointer-events: none; animation: cq-points 1.8s ease-out both; }
+@keyframes cq-points { from { transform: rotate(var(--up)) scale(var(--b)) translateY(26px); opacity: 0; } 18% { opacity: 1; } 75% { opacity: 1; } to { transform: rotate(var(--up)) scale(var(--b)) translateY(-54px); opacity: 0; } }
+.cq-mini { position: absolute; right: 8px; top: 8px; width: 104px; height: 104px; border-radius: 12px; background: rgba(12, 22, 19, 0.86); border: 2px solid rgba(255, 236, 178, 0.55); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); z-index: 22; touch-action: none; cursor: pointer; }
+.cq-mini[hidden] { display: none; }
+.cq-mini svg { width: 100%; height: 100%; display: block; border-radius: 10px; }
+.cq-mini-look { fill: rgba(255, 255, 255, 0.14); stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+@media (prefers-reduced-motion: reduce) { .cq-tile, .cq-banner svg, .cq-aim, .cq-aim img { animation: none !important; transition: none !important; } }
+/* The tile a finger carries, over everything. */
+.cq-carried { position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 6px; z-index: 20; pointer-events: none; box-shadow: 0 0 0 4px #ffe08a, 0 24px 40px rgba(0, 0, 0, 0.6); }
+.cq-mark::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; } /* larger for a finger than for the eye */
+.cq-held .cq-aim, .cq-held .cq-mark, .cq-loosely .cq-aim { opacity: 0; }
+.cq-away img { opacity: 0.18 !important; }
+.cq-carried.cq-loose { pointer-events: auto; cursor: grab; touch-action: none; z-index: 8; box-shadow: 0 0 0 3px rgba(255, 224, 138, 0.8), 0 14px 26px rgba(0, 0, 0, 0.55); }
+.cq-tile.cq-shown { animation: cq-shown 1.8s ease-out; z-index: 4; }
+@keyframes cq-shown { 0%, 50% { box-shadow: 0 0 0 14px rgba(255, 224, 138, 0.95); } 25%, 75% { box-shadow: 0 0 0 5px rgba(255, 224, 138, 0.6); } }
+.cq-fill { pointer-events: none; }
+/* Mist that stands still: on the phones, and on a board where nothing moves. */
+.cq-puff { position: absolute; width: 270px; height: 270px; margin: -135px 0 0 -135px; pointer-events: none; transform: rotate(var(--spin)); transition: opacity 0.9s; background: radial-gradient(closest-side at 44% 46%, rgba(250, 253, 255, 0.8), rgba(232, 241, 245, 0.55) 48%, rgba(225, 236, 240, 0) 100%), radial-gradient(closest-side at 66% 60%, rgba(205, 222, 229, 0.6), rgba(205, 222, 229, 0) 80%); }
+.cq-puff.cq-gone { opacity: 0 !important; transform: rotate(var(--spin)) scale(1.5); transition: opacity 1.2s, transform 1.2s; }
+
+/* The tile that waits for its player breathes: the buttons about it may stand elsewhere. */
+.cq-ask-aim .cq-aim img { animation: cq-breathe 1.5s ease-in-out infinite; }
+.cq-ask-last .cq-tile.cq-last { animation: cq-breathe-laid 1.5s ease-in-out infinite; z-index: 3; }
+@keyframes cq-breathe { 50% { box-shadow: 0 0 0 7px #ffe9a8, 0 0 24px 10px rgba(255, 224, 138, 0.5); } }
+@keyframes cq-breathe-laid { 50% { box-shadow: 0 0 0 7px #ffe9a8, 0 0 24px 10px rgba(255, 224, 138, 0.5); } }
+/* A place told about: its outline in the player's colour, the flags that stood there, its points. */
+.cq-glows i { position: absolute; width: 151px; height: 151px; margin: -75.5px 0 0 -75.5px; box-sizing: border-box; border: 0 solid var(--c); background: color-mix(in srgb, var(--c) var(--deep, 26%), transparent); animation: cq-glow 0.5s ease-out both; pointer-events: none; }
+@keyframes cq-glow { from { opacity: 0; } }
+.cq-ghost svg { animation: cq-raise 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both; filter: drop-shadow(0 0 7px #fff); }
+.cq-worth { position: absolute; transform: rotate(var(--up)) scale(var(--b)) translate(-50%, calc(4px + 34px * var(--row, 0))); transform-origin: 0 0; padding: 1px 8px; border-radius: 9px; background: rgba(16, 11, 6, 0.86); color: var(--c); font: 800 26px/30px system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+/* The open water at the end, where it is painted: it spreads from the land. */
+.cq-far { position: absolute; width: 0; height: 0; }
+.cq-far::before { content: ""; position: absolute; left: calc(var(--far, 0px) * -1); top: calc(var(--far, 0px) * -1); width: calc(var(--far, 0px) * 2); height: calc(var(--far, 0px) * 2); border-radius: 50%; background: #1b759d; transform: scale(0); opacity: 0; }
+.cq-far.cq-open::before { transform: none; opacity: 1; transition: transform 3s cubic-bezier(0.3, 0.2, 0.4, 1), opacity 0.6s; }
+.cq-puff { filter: brightness(var(--mist, 1)); }
+/* No menu for a picture, no selecting and no zoom by a double tap while playing. */
+.cq-window, .cq-window * { -webkit-touch-callout: none; -webkit-user-drag: none; }
+@media (prefers-reduced-motion: reduce) { .cq-sign, .cq-ask-aim .cq-aim img, .cq-ask-last .cq-tile.cq-last, .cq-glows i, .cq-ghost svg { animation: none !important; } .cq-far.cq-open::before { transition: none; } }
+/* What a laid tile is (assets/sign.js). */
+.cq-sign { position: absolute; z-index: 30; width: max-content; max-width: min(400px, calc(100% - 16px)); box-sizing: border-box; display: grid; gap: 4px; padding: 8px; border-radius: 14px; border: 2px solid #c9a066; background: linear-gradient(rgba(28, 17, 9, 0.72), rgba(20, 12, 6, 0.84)), url(/games/leeward/assets/teak.webp) 0 0 / 260px 260px; box-shadow: 0 0 0 1px #3d2713, 0 12px 30px rgba(10, 6, 2, 0.6); color: #f6ecd2; cursor: pointer; animation: cq-sign 0.22s ease-out both; }
+@keyframes cq-sign { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
+.cq-sign.cq-gone { opacity: 0; transform: translateY(6px) scale(0.97); transition: opacity 0.28s ease-in, transform 0.28s ease-in; pointer-events: none; }
+.cq-sign button, .cq-sign p { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0; padding: 5px 10px 5px 6px; border: 0; border-radius: 9px; background: none; color: inherit; font: 17px/1.25 var(--text, system-ui, sans-serif); text-align: left; white-space: normal; box-shadow: none; }
+.cq-sign button.on { background: rgba(255, 224, 138, 0.16); }
+.cq-sign svg { flex: none; width: 34px; height: 34px; }
+.cq-sign b { color: #ffe08a; }
+.cq-sign small { display: block; font-size: 0.88em; color: #eadcb8; }
+.cq-sign em { display: flex; flex-wrap: wrap; gap: 0 10px; font-style: normal; font-size: 0.88em; color: #cdbd97; }
+.cq-sign em i { font-style: normal; font-weight: 700; color: var(--c); }

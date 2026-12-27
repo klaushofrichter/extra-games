@@ -15,3 +15,8 @@ nebula_express_maps 3    #  new (E-153), about 240
 nebula_express_stars 3   #  new (E-195), about 200 locally
 lights_on          1     #  new (E-210), about 750 locally since E-214
 orbit_burn         3     #  new (E-230), about 170 locally
+leeward            2     #  new (E-284), about 110 locally
+leeward_late_game  2     #  new (E-284), about 100 locally
+leeward_moves      2     #  new (E-284), about 110 locally
+leeward_four_ways  2     #  new (E-284), about 45 locally
+leeward_life       3     #  new (E-284), about 40 locally
