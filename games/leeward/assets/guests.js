@@ -7,7 +7,7 @@ export const SWIMMERS = ["dolphin", "whale", "turtle", "manta", "dolphin", "shar
 /** Who comes next: never the same twice running, dolphins twice as likely as the others. */
 export function visitor(last, roll) { const all = SWIMMERS.filter((w) => w !== last); return all[Math.floor(roll * all.length)]; }
 /** How long each stays, in seconds. */
-export const stays = (what) => ({ whale: 10, dolphin: 5.4, flying: 5.2, jelly: 17, octopus: 13, sub: 23, kraken: 19, nessie: 22, pirates: 24, lizard: 21 })[what] ?? 11;
+export const stays = (what) => ({ whale: 10, dolphin: 5.4, flying: 5.2, jelly: 17, octopus: 13, sub: 23, kraken: 19, nessie: 22, pirates: 24, lizard: 21, saucer: 17 })[what] ?? 11;
 const DEEP = [0.1, 0.48, 0.6], SIZE = { whale: 0.52, shark: 0.24, puffer: 0.15, lionfish: 0.18, eagle: 0.26 };
 const mix = (a, b, k) => a + (b - a) * k, ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 /** 0 before a, 1 between b and c, 0 again after d. */
@@ -29,7 +29,7 @@ function leap(put, low, top, what, s, [x, y, h], { many, apart, beat, size, wide
   }
 }
 /** The guest in the water, `s` seconds after it came. @param {[number, number, number]} spot  where, and which way */
-export function swim(put, low, top, what, s, spot, t) {
+export function swim(put, low, top, what, s, spot, t, clear = () => 1) {
   const [x, y, h] = spot, p = s / stays(what), cx = Math.cos(h), sy = Math.sin(h), deep = Math.sin(Math.PI * Math.min(1, p)) ** 0.6;
   if (what === "dolphin") return leap(put, low, top, what, s, spot, { many: 3, apart: 0.55, beat: 1.45, size: 0.2, wide: 0.11 });
   if (what === "flying") return leap(put, low, top, what, s, spot, { many: 6, apart: 0.24, beat: 1.25, size: 0.13, wide: 0.075 });
@@ -38,6 +38,7 @@ export function swim(put, low, top, what, s, spot, t) {
   if (what === "nessie") return nessie(put, low, s, spot, t);
   if (what === "pirates") return pirates(put, low, s, spot, t);
   if (what === "lizard") return lizard(put, low, s, spot, t);
+  if (what === "saucer") return saucer(put, low, top, s, spot, t, clear);
   if (what === "jelly") {
     // Four of them drift along; each closes its bell and glides on a little.
     for (let i = 0; i < 4; i++) {
@@ -66,12 +67,14 @@ const bubbles = (put, low, x, y, s, from, to, wide, many = 10) => { for (let i =
 /** Whether a tile shows nothing but water, shoals included: no island, bridge or lighthouse. */
 export const waterOnly = (tile) => !tile.tower && tile.parts.every((p) => p.kind === "meadow" || p.kind === "river");
 /** The large ones, in the order in which a swipe calls them. Another one goes here. */
-export const SURPRISES = ["sub", "kraken", "nessie", "pirates", "lizard"];
+export const SURPRISES = ["sub", "kraken", "nessie", "pirates", "lizard", "saucer"];
+/** Those that need one place only; the saucer comes out of the whirlpool where there is one. */
+const ALONE = ["kraken", "saucer"];
 /** Where a large one comes up, [x, y, heading], or null: the kraken stays on one place of water, the others go from one
- *  straight to the one beside it (Klaus); on the best there are. @param {{ x: number, y: number, less: number }[]} places */
+ *  straight to the one beside it (Klaus); on the best there are. @param {{ x: number, y: number, less: number, pool?: [number, number] }[]} places */
 export function wayOf(what, places, random) {
-  const ways = what === "kraken"
-    ? places.map((p) => ({ less: p.less, way: [p.x, p.y, random() * 6.283] }))
+  const ways = ALONE.includes(what)
+    ? places.map((p) => ({ less: what === "saucer" && p.pool ? -1 : p.less, way: [...((what === "saucer" && p.pool) || [p.x, p.y]), random() * 6.283] }))
     : places.flatMap((p) => places.filter((q) => Math.abs(q.x - p.x) + Math.abs(q.y - p.y) === 1).map((q) => ({ less: p.less + q.less, way: [p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x)] })));
   const least = Math.min(...ways.map((w) => w.less)), best = ways.filter((w) => w.less === least);
   return best[Math.floor(random() * best.length)]?.way ?? null;
@@ -160,6 +163,27 @@ function lizard(put, low, s, [x, y, h], t) {
   // The roar: rings run ahead of it.
   for (let i = 0; i < 3; i++) { const g = (s - 11 - i * 0.35) / 1.5; if (g > 0 && g < 1) put(low, "ring", u + cx * 0.42, v + sy * 0.42, 0.08 + g * 0.5, 0, { alpha: 0.7 * (1 - g) }); }
   bubbles(put, low, u, v, s, 14.4, 17, 0.32, 16);
+}
+/** A saucer from the bottom of the sea (our own, after the serials of the sixties): the whirlpool opens, it rises out of it,
+ *  hangs in the air for a moment, and is off into the mist. In time with its music (sounds/saucer.mp3): the band comes in at 6 s,
+ *  its last beat is at 13 s. */
+function saucer(put, low, top, s, [x, y, h], t, clear) {
+  const pool = swell(s, 0, 4.6, 9.4, 12.2);
+  if (pool > 0) {
+    put(low, "whirl", x, y, 0.92 * mix(0.3, 1, pool), -(s * 1.6 + 0.16 * s * s), { alpha: Math.min(1, pool * 1.3) });
+    for (let i = 0; i < 14; i++) { const g = (s * 0.5 + i / 14) % 1, a = i * 2.4 - g * 3 - s * 1.4, r = 0.46 * (1 - g * 0.75); put(low, "puff", x + Math.cos(a) * r, y + Math.sin(a) * r, 0.05 + 0.03 * g, 0, { alpha: 0.6 * pool * Math.sin(Math.PI * g) }); }
+  }
+  const up = ease((s - 5.6) / 2.8);
+  if (up <= 0) return;
+  // Slowly out of the water, then away, faster and faster.
+  const away = Math.max(0, s - 13), far = 0.5 * away ** 2.6, hang = up * (away ? 0 : 1), u = x + Math.cos(h) * far + 0.012 * Math.sin(t * 1.7) * hang, v = y + Math.sin(h) * far + 0.012 * Math.cos(t * 1.3) * hang, size = mix(0.34, 0.8, up) * (1 + 0.02 * Math.sin(t * 2.4)), seen = Math.min(1, up * 2.2) * clear(u, v);
+  if (seen <= 0) return;
+  const over = up > 0.55 ? top : low, turn = s * 0.5 + 0.7 * ease((s - 11.6) / 3) * (s - 11.6);
+  if (away) for (let i = 1; i < 7; i++) { const back = Math.min(far, i * 0.11 * Math.min(3, away * 1.6)); put(top, "puff", u - Math.cos(h) * back, v - Math.sin(h) * back, size * (0.62 - i * 0.07), 0, { alpha: 0.4 * seen * (1 - i / 7), dye: [0.5, 1, 0.9] }); }
+  put(over, "saucer", u, v, size, turn, { alpha: seen, wide: 1 - 0.16 * Math.min(1, away), dye: up < 0.6 ? [0.1, 0.42, 0.5] : null });
+  // Lamps run round its rim; water drips from it at first.
+  for (let i = 0; i < 12; i++) { const a = turn + (i / 12) * 6.283, on = 0.5 + 0.5 * Math.sin(t * 7 - i * 1.05); if (up > 0.6 && !away) put(over, "puff", u + Math.cos(a) * size * 0.3, v + Math.sin(a) * size * 0.3, 0.085, 0, { alpha: 0.8 * on ** 3 * seen, dye: [1, 0.7, 0.2] }); }
+  for (let i = 0; i < 9; i++) { const g = ((s - 6) * 0.8 + i / 9) % 1, a = i * 2.4; if (s > 6 && s < 10.6) put(low, "ring", x + Math.cos(a) * 0.3, y + Math.sin(a) * 0.3, 0.04 + g * 0.12, 0, { alpha: 0.7 * (1 - g) }); }
 }
 
 // ---------- in the air ----------
