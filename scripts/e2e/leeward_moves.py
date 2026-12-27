@@ -106,12 +106,12 @@ def moves(p):
         pull(board, middle(board.locator(".cq-tilebox")), place)
         board.locator(".cq-bar [data-do=lay]").wait_for()
         board.wait_for_timeout(900)
-        assert board.evaluate(OVER) == 0, "the buttons hide a tile though there is room"
+        wait(lambda: board.evaluate(OVER) == 0, 6, "a place where the buttons hide no tile")  # (they glide there)
         board.click(".cq-bar [data-do=lay]")
         board.wait_for_timeout(700)
         if board.locator(".cq-bar [data-do=lift]").count():
             break
-    assert board.evaluate(OVER) == 0, "the flags' buttons hide a tile though there is room"
+    wait(lambda: board.evaluate(OVER) == 0, 6, "a place where the flags' buttons hide no tile")  # (they glide there)
     board.screenshot(path=f"{OUT}/flags.png")
     pull(board, middle(board.locator(".cq-last")), free)
     board.wait_for_timeout(2500)
@@ -187,7 +187,11 @@ def moves(p):
     print("a tile says:", sign.inner_text().replace("\n", " | "))
     sign.click(position={"x": 12, "y": 12})
     wait(lambda: board.locator(".cq-sign").count() == 0, 2, "the sign to go at a tap")
-    phone.locator(".cqd-map .cq-tile").first.click(force=True)
+    # (a tile the phone's map shows now: it looks where the last tile lies, so the first one may be out of sight)
+    seen = phone.evaluate("""() => { const m = document.querySelector('.cqd-map').getBoundingClientRect(); for (const e of document.querySelectorAll('.cqd-map .cq-tile')) { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+      if (x > m.left + 20 && x < m.right - 20 && y > m.top + 20 && y < Math.min(m.bottom, innerHeight) - 20 && document.elementFromPoint(x, y)?.closest('.cqd-map')) return [x, y]; } return null; }""")
+    assert seen, "no laid tile in sight on the phone"
+    phone.mouse.click(*seen)
     phone.locator(".cq-sign").wait_for()
     phone.wait_for_timeout(500)
     phone.screenshot(path=f"{OUT}/phone-sign.png")

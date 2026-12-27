@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { ATLAS } from "../games/leeward/assets/atlas.js";
-import { flight, flock, FLOCKS, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
+import { flight, flock, FLOCKS, placesOf, stays, SURPRISES, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
 import { anchors, holdings, place, ways } from "../games/leeward/assets/shape.js";
 import { complete, landOf, rimOf } from "../games/leeward/assets/finale.js";
 import { whole } from "../games/leeward/assets/fit.js";
@@ -124,5 +124,18 @@ it("the birds come out of the mist before the land and are gone soon after it (E
     expect(first).toBeLessThan(-2);
     expect(last).toBeGreaterThan(2);
     expect(last, kind.bird).toBeLessThan(5); // (a long row has its last bird some way behind)
+  }
+});
+
+it("a tap finds the large guests on one place or two, and each has a sign (E-292)", () => {
+  expect(placesOf("sub", 5, [2, 3, Math.PI / 2])).toEqual([[2, 3], [2, 4]]);
+  expect(placesOf("kraken", 5, [2, 3, 1])).toEqual([[2, 3]]);
+  expect(placesOf("saucer", 5, [2.1, 2.9, 1])).toEqual([[2, 3]]);
+  expect(placesOf("saucer", 16, [2, 3, 1])).toEqual([]); // (it is off)
+  const signs = readFileSync(new URL("../games/leeward/assets/sign.js", import.meta.url), "utf8");
+  for (const w of SURPRISES) {
+    expect(placesOf(w, 0, [0, 0, 0]), w).toEqual([]);
+    expect(placesOf(w, stays(w), [0, 0, 0]), w).toEqual([]);
+    expect(signs, w).toMatch(new RegExp(`^  ${w}: \\["[^"]{4,}", "[^"]{60,160}"\\],$`, "m"));
   }
 });

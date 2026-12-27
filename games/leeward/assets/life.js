@@ -3,7 +3,7 @@
 // follow the map's camera. It watches how fast the screen keeps up and does less when it doesn't; without WebGL there is
 // no life, and the painter paints the water instead.
 import { ATLAS, SHEET } from "./atlas.js";
-import { flight, flock, fly, stays, SURPRISES, swim, visitor, wayOf, waterOnly } from "./guests.js";
+import { flight, flock, fly, placesOf, stays, SURPRISES, swim, visitor, wayOf, waterOnly } from "./guests.js";
 import { FAR, sheet } from "./paint.js";
 import { fbm, noise, place, warp, ways } from "./shape.js";
 import { TILES } from "./tiles.js";
@@ -405,6 +405,11 @@ export function life(under, over, o) {
       if (SURPRISES.includes(visit?.what)) { called = true; return false; }
       for (let i = 0; i < SURPRISES.length; i++) if (me.call(SURPRISES[turn++ % SURPRISES.length])) return true;
       return false;
+    },
+    /** The large one that is on the place x, y now, with all its places; or null. */
+    guestAt(x, y) {
+      const on = SURPRISES.includes(visit?.what) ? placesOf(visit.what, now() - visit.from, visit.spot) : [];
+      return on.some(([u, v]) => u === Math.round(x) && v === Math.round(y)) ? { what: visit.what, places: on } : null;
     },
     /** The tiles (their places in the map) where a flag stands. */
     setFlags(list) { flags = new Set(list); },

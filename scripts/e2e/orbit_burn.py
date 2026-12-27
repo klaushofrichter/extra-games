@@ -85,8 +85,10 @@ def act(d, board, name, again=1):
             goal = middle(page.locator(".ob-target path").last)
             ship = middle(page.locator(f'.obd-map [data-of="{d.evaluate(ME)}"]') if page is d else page.locator(f'.ob-ships [data-of="{d.evaluate(ME)}"]'))
             if way == "drag":
+                # (it gets its room when the choice begins, and fonts differ by a pixel or two between computers)
+                tall = lambda: d.locator(".obd-map").bounding_box()["height"]
+                wait(lambda: tall() > 244, 3, "the map to have its room while a space is chosen")
                 m = d.locator(".obd-map").bounding_box()
-                assert m["height"] > 250, f"the map is only {m['height']:.0f} px high while a space is chosen"
                 if not (m["x"] < ship[0] < m["x"] + m["width"] and m["y"] < ship[1] < m["y"] + m["height"]):
                     way = "phone"  # a long way round a bend: the ship is out of the picture, the space is tapped
             if way in ("drag", "bdrag"):
