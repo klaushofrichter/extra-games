@@ -232,7 +232,7 @@ export function life(under, over, o) {
   /** Places for the large guests: the tiles on the screen that are water only, and once the game is over the open sea
    *  between and beyond them, too. `less`: how much better another place would be (a flag, fish, the spring or the whirlpool). */
   function waters() {
-    const all = map.flatMap((t, i) => (waterOnly(TILES.get(t.id)) && seen(t) ? [{ x: t.x, y: t.y, less: (flags.has(i) ? 4 : 0) + (plans.get(`${t.x},${t.y}`)?.fish.length ? 2 : 0) + (t.id === "spring" || t.id === "lake" ? 1 : 0) }] : []));
+    const all = map.flatMap((t, i) => (waterOnly(TILES.get(t.id)) && seen(t) ? [{ x: t.x, y: t.y, less: (flags.has(i) ? 4 : 0) + (plans.get(`${t.x},${t.y}`)?.fish.length ? 2 : 0) + (t.id === "spring" || t.id === "lake" ? 1 : 0), ...(t.id === "lake" ? { pool: warp([t.x, t.y]) } : {}) }] : []));
     if (!sea.goal) return all;
     const c = o.camera(), laid = new Set(map.map((t) => `${t.x},${t.y}`)), far = Math.ceil(Math.hypot(over.clientWidth, over.clientHeight) / 2 / c.size);
     for (let y = Math.round(c.y) - far; y <= c.y + far; y++) for (let x = Math.round(c.x) - far; x <= c.x + far; x++) if (!laid.has(`${x},${y}`) && Math.hypot(x - sea.x, y - sea.y) < sea.r - 1 && seen({ x, y })) all.push({ x, y, less: 0 });
@@ -250,7 +250,7 @@ export function life(under, over, o) {
     }
     if (visit) {
       const s = t - visit.from;
-      if (s >= stays(visit.what)) { visit = null; if (called) { called = false; me.surprise(); } } else swim(put, SURPRISES.includes(visit.what) ? guest : low, top, visit.what, s, visit.spot, t);
+      if (s >= stays(visit.what)) { visit = null; if (called) { called = false; me.surprise(); } } else swim(put, SURPRISES.includes(visit.what) ? guest : low, top, visit.what, s, visit.spot, t, clear);
     }
     if (!o.calm && !birds && t > nextBirds && map.length) flyOver(flock(lastFlock, Math.random()));
     if (birds) {

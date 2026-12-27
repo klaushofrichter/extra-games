@@ -79,7 +79,7 @@ it("always has a picture for the sea's next visitor, never the same one twice ru
 
 it("has a picture for every bird and every guest, and no flock twice running", () => {
   for (const f of FLOCKS) expect(ATLAS).toHaveProperty(f.bird);
-  for (const w of [...SWIMMERS, "sub", "scope", "kraken", "arm", "nessie", "hump", "pirates", "lizard"]) expect(ATLAS).toHaveProperty(w);
+  for (const w of [...SWIMMERS, "sub", "scope", "kraken", "arm", "nessie", "hump", "pirates", "lizard", "saucer", "whirl"]) expect(ATLAS).toHaveProperty(w);
   for (const last of [null, ...FLOCKS]) for (let roll = 0; roll < 1; roll += 0.03) expect(flock(last, roll)).not.toBe(last);
 });
 
@@ -109,6 +109,9 @@ it("the large guests stay on tiles that are water only, the submarine straight f
     expect(wayOf("kraken", [at(0, 0, 2), at(3, 3)], () => r)!.slice(0, 2)).toEqual([3, 3]);
   }
   expect(wayOf("kraken", [], () => 0)).toBeNull();
+  // The saucer rises from the whirlpool, else from any of them.
+  expect(wayOf("saucer", [at(0, 0), { ...at(3, 3, 5), pool: [3.1, 2.9] }], () => 0)!.slice(0, 2)).toEqual([3.1, 2.9]);
+  expect(wayOf("saucer", [at(0, 0)], () => 0)!.slice(0, 2)).toEqual([0, 0]);
   // With the current every map has a way, from its first twelve tiles on.
   for (let seed = 1; seed <= 30; seed++) expect(wayOf("sub", grow(seed, "typical").map.slice(0, 12).filter((t) => waterOnly(TILES.get(t.id)!)).map((t) => at(t.x, t.y)), () => 0), `map ${seed}`).not.toBeNull();
 });

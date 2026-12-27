@@ -46,13 +46,16 @@ def main():
                 touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
             at = lambda q, k=0.5: (lambda r: (r["x"] + r["width"] / 2, r["y"] + r["height"] * k))(board.locator(q).first.bounding_box())
             wait(lambda: board.evaluate("sea.pair()"), 60, "two tiles of water side by side")
-            for a_, b_, what in ((at(".cq-hand", 0.95), at(".cq-houses", 0.93), "sub"), (at(".cq-count"), at(".cq-house"), "kraken"), (at(".cq-hand", 0.95), at(".cq-house"), "nessie"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "pirates"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "lizard"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "sub")):
+            for a_, b_, what in ((at(".cq-hand", 0.95), at(".cq-houses", 0.93), "sub"), (at(".cq-count"), at(".cq-house"), "kraken"), (at(".cq-hand", 0.95), at(".cq-house"), "nessie"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "pirates"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "lizard"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "saucer"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "sub")):
                 board.evaluate("sea.away()")
                 finger(a_, b_)
                 board.wait_for_timeout(200)
                 assert board.evaluate("sea.guest()") == what, f"no {what} after the swipe {a_} {b_}: {board.evaluate('sea.guest()')}"
                 # On tiles that are water only: the kraken in the middle of one, the others straight on to the next.
                 (x, y, h), water = board.evaluate("sea.spot()"), board.evaluate("sea.water()")
+                if what == "saucer":  # (from the whirlpool, whose middle is not quite its tile's)
+                    assert any(math.hypot(x - u, y - v) < 0.4 for u, v in water), f"the place of the saucer: {x, y}"
+                    continue
                 assert [x, y] in water and (what == "kraken" or ([round(x + math.cos(h)), round(y + math.sin(h))] in water and abs(math.sin(2 * h)) < 1e-6)), f"the place of the {what}: {x, y, h}"
             # Called while one is here: the next comes as soon as that one has gone. The other way nothing comes.
             finger(at(".cq-hand", 0.95), at(".cq-houses", 0.93))
@@ -73,7 +76,7 @@ def main():
               for (let i = 0; i < 5; i++) l.draw(); const { FLOCKS, SWIMMERS, stays, swim, fly } = await import('/games/leeward/assets/guests.js'), { ATLAS } = await import('/games/leeward/assets/atlas.js');
               // Every guest and every flock, at every moment: known pictures and proper numbers only.
               const put = (list, name, ...n) => { const k = n.pop(); if (!ATLAS[name] || [...n, k?.alpha ?? 1, k?.wide ?? 1].some((v) => !Number.isFinite(v)) || (k?.alpha ?? 1) < 0) bad.push(`${name} ${n} ${JSON.stringify(k)}`); };
-              for (const w of [...SWIMMERS, 'sub', 'kraken', 'nessie', 'pirates', 'lizard']) for (let s = 0; s < stays(w); s += 0.09) swim(put, [], [], w, s, [0, 0, 1], s + 50);
+              for (const w of [...SWIMMERS, 'sub', 'kraken', 'nessie', 'pirates', 'lizard', 'saucer']) for (let s = 0; s < stays(w); s += 0.09) swim(put, [], [], w, s, [0, 0, 1], s + 50);
               for (const kind of FLOCKS) for (let t = 0; t < 9; t += 0.2) fly(put, [], { kind, n: kind.n[1], x: 0, y: 0, h: 1 }, t, t); if (!bad.length) l.destroy(); box.remove(); return bad; }""")
             assert not bad, f"the living sea broke: {bad}"
             board.evaluate("sea.slow()")
