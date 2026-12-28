@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { choose, type Level } from "../games/leeward/ai/agent.ts";
+import { RIVER } from "../games/leeward/engine/tiles.ts";
 import { choices, lastCount, lay, settle, type Banner, type Land } from "../games/leeward/engine/land.ts";
 import { regions, sight, type Placed } from "../games/leeward/engine/map.ts";
 import { BANNERS, type State } from "../games/leeward/rules.ts";
@@ -65,16 +66,13 @@ describe("holdings that grow together", () => {
 
 describe("fishing grounds that are one", () => {
   const offers = (map: Land["map"], id: string, x: number, y: number, turn: number) => { const r = lay({ map, banners: [] }, id, { x, y, turn }); return choices(r.land, r.all); };
-  it("the current between two islands leaves one on each side; round the spring they are the same (E-309)", () => {
-    expect(offers([tile(0, -1, "reach")], "river-towns", 0, 0, 0).map((c) => c.kind)).toEqual(["town", "town", "meadow", "meadow"]);
+  it("the current is water and parts nothing; a bridge across it does (E-309)", () => {
+    for (const t of RIVER) expect(t.parts.filter((p) => p.kind === "meadow").length, t.id).toBe(t.id === "bridge" ? 2 : 1);
     expect(offers([tile(0, -1, "spring")], "river-towns", 0, 0, 0).map((c) => c.kind)).toEqual(["town", "town", "meadow"]);
+    expect(offers([tile(0, -1, "spring")], "bridge", 0, 0, 0).map((c) => c.kind)).toEqual(["road", "meadow", "meadow"]);
   });
-  it("no tile of the current offers a place twice", () => {
-    for (const id of ["reach", "bridge", "river-towns", "river-bend"]) {
-      const map = [tile(0, -1, "spring")], r = lay({ map, banners: [] }, id, { x: 0, y: 0, turn: id === "river-bend" ? 2 : 0 });
-      const places = choices(r.land, r.all).map((c) => r.all.findIndex((x) => x.parts.some((q) => q.tile === "0,0" && q.part === c.part)));
-      expect(new Set(places).size).toBe(places.length);
-    }
+  it("water that meets again round a bridge's end is one place", () => {
+    expect(offers([tile(0, -1, "tower-road")], "way", 0, 0, 0).map((c) => c.kind)).toEqual(["road", "meadow"]);
   });
 });
 

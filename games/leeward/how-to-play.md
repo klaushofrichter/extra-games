@@ -56,13 +56,13 @@ A swarm of bright fish; on the board you see them swim. You can’t hold a shoal
 
 ![One, two and three fishing grounds on a tile, marked with letters](assets/rules/fishing.webp)
 
-The open water itself. Bridges, islands and the current part it, so one tile can have several: here **A**, **B** and **C** are different fishing grounds, unless they meet again round the end of a bridge. A flag here stays until the end of the game.
+The open water itself. Bridges and islands part it (the current does not), so one tile can have several: here **A**, **B** and **C** are different fishing grounds, unless they meet again round the end of a bridge. A flag here stays until the end of the game.
 
 ### The current
 
 ![The spring, two stretches of the current, and the whirlpool](assets/rules/current.webp)
 
-A darker stream through the sea, from its spring to the whirlpool. It is laid first and shows the way. Nobody can hold it, but it parts the fishing grounds on its two sides.
+A darker stream through the sea, from its spring to the whirlpool. It is laid first and shows the way. Nobody can hold it, and it is water like the rest: the fishing ground goes on across it.
 
 ### All of them
 
@@ -103,7 +103,7 @@ A tile can join two places that different players hold. The player with more fla
 
 ## The end
 
-When the last tile lies, flags still standing pay for what is there: islands 1 a tile and 1 for each market, bridges 1 a tile, lighthouses 2 for each tile they see, and the fishing grounds. A fishing ground’s size counts for nothing: bridges and the current part it, so mind what lies on your side. Then the awards are given, from the longest bridge to the emptiest nets.
+When the last tile lies, flags still standing pay for what is there: islands 1 a tile and 1 for each market, bridges 1 a tile, lighthouses 2 for each tile they see, and the fishing grounds. A fishing ground’s size counts for nothing: bridges and islands part it, so mind what lies on your side. Then the awards are given, from the longest bridge to the emptiest nets.
 
 ## Finding your way
 
