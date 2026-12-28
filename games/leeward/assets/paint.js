@@ -189,7 +189,7 @@ export function painter(art, { res = 192, detail = 96, alive = false, edges = tr
     const off = (u, v, d) => lines.every((p) => Math.hypot(p[0] - u, p[1] - v) > d);
     for (let b = -0.4; b <= 0.4; b += 0.04) for (let a = -0.4; a <= 0.4; a += 0.04) {
       const u = t.x + a, v = t.y + b, n = Math.ceil(Math.hypot(u - q[0], v - q[1]) / 0.05);
-      // On this side of the bridges and the current, clear of the beach.
+      // On this side of the bridges, clear of the current and of the beach.
       if (s(u, v) < -0.13 && off(u, v, 0.13) && Array.from({ length: n }, (_, i) => off(q[0] + ((u - q[0]) * i) / n, q[1] + ((v - q[1]) * i) / n, 0.06)).every(Boolean)) room.push([u, v]);
     }
     if (!room.length) return [];

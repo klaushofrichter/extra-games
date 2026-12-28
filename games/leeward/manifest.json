@@ -1,7 +1,7 @@
 {
   "id": "leeward",
   "name": "Leeward",
-  "version": "2026.12.28.5",
+  "version": "2026.12.28.6",
   "sdk": "^0.1",
   "description": "Chart a warm sea tile by tile and plant your flags on its islands, bridges, lighthouses and fishing grounds. The map grows wherever you take it.",
   "players": {
@@ -119,6 +119,6 @@
     "wide": "assets/lobby/wide.webp",
     "square": "assets/lobby/square.webp",
     "card": "assets/lobby/card.webp",
-    "tagline": "Lay islands, build bridges, and plant your flag before the others do."
+    "tagline": "Lay islands, build bridges, and be first with your flag."
   }
 }

@@ -78,6 +78,7 @@ export function anchors(id) {
     for (let x = 14; x <= S - 14; x += 4)
       for (let y = 14; y <= S - 14; y += 4) {
         if (id === "lake" && Math.hypot(x - C, (y - C - 4) * 1.15) < 36) continue;
+        if (id === "reach-orchard" && x < C) continue; // its fish swim east of the current, as on its picture
         const here = towns[i] ? inside([x, y], towns[i].area) : !towns.some((t) => t && inside([x, y], t.area));
         if (!here) continue;
         if (!towns[i]) {
