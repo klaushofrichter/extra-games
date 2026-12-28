@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { choose, type Level } from "../games/leeward/ai/agent.ts";
+import { RIVER } from "../games/leeward/engine/tiles.ts";
 import { choices, lastCount, lay, settle, type Banner, type Land } from "../games/leeward/engine/land.ts";
 import { regions, sight, type Placed } from "../games/leeward/engine/map.ts";
 import { BANNERS, type State } from "../games/leeward/rules.ts";
@@ -60,6 +61,18 @@ describe("holdings that grow together", () => {
     expect(r.paid).toEqual([]);
     expect(lastCount(r.land).map((p) => [p.seat, p.points])).toEqual([[0, 6], [1, 6]]);
     expect(choices(r.land, r.all)).toEqual([{ part: "tower", kind: "tower" }]); // the meadow is held, the new tower is free
+  });
+});
+
+describe("fishing grounds that are one", () => {
+  const offers = (map: Land["map"], id: string, x: number, y: number, turn: number) => { const r = lay({ map, banners: [] }, id, { x, y, turn }); return choices(r.land, r.all); };
+  it("the current is water and parts nothing; a bridge across it does (E-309)", () => {
+    for (const t of RIVER) expect(t.parts.filter((p) => p.kind === "meadow").length, t.id).toBe(t.id === "bridge" ? 2 : 1);
+    expect(offers([tile(0, -1, "spring")], "river-towns", 0, 0, 0).map((c) => c.kind)).toEqual(["town", "town", "meadow"]);
+    expect(offers([tile(0, -1, "spring")], "bridge", 0, 0, 0).map((c) => c.kind)).toEqual(["road", "meadow", "meadow"]);
+  });
+  it("water that meets again round a bridge's end is one place", () => {
+    expect(offers([tile(0, -1, "tower-road")], "way", 0, 0, 0).map((c) => c.kind)).toEqual(["road", "meadow"]);
   });
 });
 
