@@ -42,6 +42,7 @@ export function mount(root, ctx) {
   const tell = async (name, payload) => { await ahead.settled(); return ctx.send(name, typeof payload === "function" ? payload() : payload); };
   const aim = (p, turn) => tell("aim", { x: p.x, y: p.y, turn });
   const land = mapView($(".cqd-map"), {
+    calm: true,
     color: (seat) => playerColor(info, seat),
     layer: root.firstElementChild,
     free: true,

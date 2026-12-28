@@ -7,6 +7,7 @@ import { life } from "./life.js";
 import { pictures } from "./paint.js";
 import { anchors, place, tileUrl, warp } from "./shape.js";
 import { studio } from "./studio.js";
+import { clouds, sheets } from "./flat.js";
 import { carry } from "./carry.js";
 import { complete, landOf, rimOf } from "./finale.js";
 import { bounds, RIM } from "./fit.js";
@@ -32,7 +33,7 @@ export const banner = (color) => `<svg viewBox="0 0 40 54" aria-hidden="true"><e
 /**
  * @param {HTMLElement} host   the window onto the map; it clips
  * @param {{ onPlace?: (x: number, y: number) => void, color: (seat: number) => string, onLook?: () => void, miniHost?: HTMLElement }} o  miniHost: where the small map stands, if not on
- *   the map; free: see clampGoal; hand: from where a tile flies that nobody was seen trying; layer: what a carried tile moves over; onGrab(what, element): what a finger on the tile being tried ("aim") or
+ *   the map; free: see clampGoal; hand: from where a tile flies that nobody was seen trying; layer: what a carried tile moves over; calm: pictures and mist change at once, without a fade (the phones); onGrab(what, element): what a finger on the tile being tried ("aim") or
  *   just laid ("last") would carry, or null; onHold(on): a tile is being carried, or no longer
  */
 export function mapView(host, o) {
@@ -58,7 +59,7 @@ export function mapView(host, o) {
     scene = s;
     crew?.close(); live?.destroy(); live = crew = null;
     if (s.plain) drift(phaseNow);
-    if (s.plain) return void tiles.forEach((e, k) => { const t = map.find((q) => key(q.x, q.y) === k); if (e.querySelector("canvas")) e.replaceChildren(handPicture(t)); });
+    if (s.plain) return void byHand((e) => e.querySelector("canvas") || e.matches(".cq-flat"));
     let alive = false;
     if (s.life) {
       try {
@@ -66,6 +67,7 @@ export function mapView(host, o) {
         if (scene !== s) return;
         live = life(waterEl, lifeEl, { atlas, sharp: s.sharp ?? 1, calm: s.calm, camera: () => ({ x: cam.x, y: cam.y, size: size(), angle: cam.a }), onFail: () => { tooSlow = true; scene = live = null; setScene(s); }, onSight: o.onSight });
         alive = !!live;
+        if (alive) byHand((e) => e.matches(".cq-flat")); // the living sea shows through the tiles, not through pictures of many
         live?.setTone(tone);
         live?.setFlags([...banners.values()].filter((b) => !b.gone).map((b) => b.tile));
         if (open) live?.spread(open.x, open.y, open.far, 0.5);
@@ -75,6 +77,11 @@ export function mapView(host, o) {
     crew = studio((m) => { if (crew && scene === s) show1(m); });
     crew.send({ options: { alive, res: s.res, detail: s.detail, edges: s.edges !== false } });
     if (map.length) { send(); drift(phaseNow); }
+  }
+  /** Tiles as they were in the hand again, and nothing on the larger pictures. */
+  function byHand(which) {
+    for (const t of [...map, ...filled]) { const e = tiles.get(key(t.x, t.y)); if (e && which(e)) { e.classList.remove("cq-flat"); e.replaceChildren(handPicture(t)); } }
+    flat.remove();
   }
   function handPicture(t) {
     const pic = new Image();
@@ -93,24 +100,36 @@ export function mapView(host, o) {
     picture.close?.();
     e.appendChild(c);
     if (plan) live?.tile(k, plan, depths, arrived.has(k));
-    if (still()) old.forEach((x) => x.remove());
-    else c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: "ease-out" }).finished.then(() => old.forEach((x) => x.remove()), () => {});
+    const shown = () => { old.forEach((x) => x.remove()); ready.add(c); settle(k); };
+    if (still() || o.calm) shown();
+    else c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: "ease-out" }).finished.then(shown, () => {});
+  }
+  // Where nothing moves in the water, a tile that lies there becomes part of a larger picture (flat.js); only the
+  // newest stays a tile of its own, as it may still be moved. Its element stays, for what glows round it.
+  const flat = sheets(tilesEl, UNIT), ready = new WeakSet();
+  function settle(k) {
+    const e = tiles.get(k), c = e?.lastElementChild;
+    if (live || scene?.plain || !c || !ready.has(c) || e.matches(".cq-last")) return;
+    flat.put(...xy(k), c);
+    e.replaceChildren(); c.width = c.height = 0;
+    e.classList.add("cq-flat");
   }
 
   // ---------- the camera ----------
   const cam = { x: 0, y: 0, z: 0, a: 0 }, goal = { ...cam }, speed = { x: 0, y: 0, z: 0, a: 0 }; // z: the size's logarithm, a: degrees
   let frame = 0, last = 0, placed = false, waiting = [];
   const size = (c = cam) => UNIT * Math.exp(c.z);
+  const set = {};
+  /** A property of the map's layers, written only when it changes: everything that stands on the map depends on it. */
+  const tellAll = (name, value) => { if (set[name] !== value) { set[name] = value; for (const e of [ground, world, flags]) e.style.setProperty(name, value); } };
   function paint() {
-    const w = host.clientWidth, h = host.clientHeight, k = Math.exp(cam.z);
+    const w = host.clientWidth, h = host.clientHeight, k = Math.exp(cam.z), where = o.layer ? { left: `${host.offsetLeft}px`, top: `${host.offsetTop}px`, width: `${w}px`, height: `${h}px` } : null;
     const lies = `translate(${w / 2}px, ${h / 2}px) rotate(${cam.a}deg) scale(${k}) translate(${-cam.x * UNIT}px, ${-cam.y * UNIT}px)`;
-    for (const e of [ground, world, flags]) {
-      e.style.transform = lies;
-      e.style.setProperty("--up", `${-cam.a}deg`);
-      e.style.setProperty("--b", String(Math.max(1, 30 / (44 * k)))); // banners never get smaller than a finger can tell apart
-      e.style.setProperty("--bm", String(Math.max(1, 26 / (38 * k))));
-    }
-    if (o.layer) Object.assign(over.style, { left: `${host.offsetLeft}px`, top: `${host.offsetTop}px`, width: `${w}px`, height: `${h}px` });
+    for (const e of [ground, world, flags]) e.style.transform = lies;
+    tellAll("--up", `${-cam.a}deg`);
+    tellAll("--b", String(Math.max(1, 30 / (44 * k)))); // banners never get smaller than a finger can tell apart
+    tellAll("--bm", String(Math.max(1, 26 / (38 * k))));
+    if (where) Object.assign(over.style, where);
     if (live && w) live.draw();
     paintMini(w, h);
     o.onLook?.();
@@ -302,12 +321,13 @@ export function mapView(host, o) {
     }
     if (v.phase !== "over") { filled = []; clearTimeout(growing); growing = 0; if (open) { open = null; live?.spread(0, 0, 0, 1); farEl.classList.remove("cq-open"); } }
     for (const t of filled) now.add(key(t.x, t.y));
-    for (const [k, e] of tiles) if (!now.has(k)) (e.remove(), tiles.delete(k), arrived.delete(k));
+    for (const [k, e] of tiles) if (!now.has(k)) { e.remove(); tiles.delete(k); arrived.delete(k); if (e.matches(".cq-flat")) flat.clear(...xy(k)); }
     const lies = v.map.map((t) => `${t.x},${t.y},${t.id},${t.turn}`).join(" ");
     if (lies !== laidNow) { laidNow = lies; send(); }
     if (phaseNow !== v.phase || mistFor !== lies) { phaseNow = v.phase; mistFor = lies; drift(v.phase); }
     const lastTile = v.map.at(-1);
     for (const [k, e] of tiles) e.classList.toggle("cq-last", v.map.length > 1 && k === key(lastTile.x, lastTile.y));
+    for (const k of tiles.keys()) settle(k); // the one before
 
     // The places where the tile fits, for whoever moves here.
     const want = v.phase === "lay" ? (offered ?? v.places) : [], sig = `${mine}|${want.map((p) => key(p.x, p.y)).join(" ")}`;
@@ -378,7 +398,7 @@ export function mapView(host, o) {
   // ---------- mist over the places round the land ----------
   const farEl = div("cq-far", ground); // the open water where it is painted
   tilesEl.before(farEl);
-  const mistEl = div("cq-mist", ground), puffs = new Map();
+  const mistEl = div("cq-mist", ground);
   tilesEl.before(mistEl);
   let misty = [];
   function drift(phase) {
@@ -390,16 +410,18 @@ export function mapView(host, o) {
     misty = [...near].map(([k, thick]) => [...xy(k), thick]);
     showMist();
   }
-  /** The living layers draw it, or soft clouds that stand still. */
+  /** The living layers draw it, or soft clouds that stand still, on one picture that gives way to the next. */
+  let mist = null, cloudsFor = "";
   function showMist() {
     live?.setMist(misty);
-    const want = new Map(live ? [] : misty.map(([x, y, thick]) => [key(x, y), thick]));
-    for (const [k, e] of puffs) if (!want.has(k)) { puffs.delete(k); e.classList.add("cq-gone"); setTimeout(() => e.remove(), 1300); }
-    for (const [k, thick] of want) {
-      let e = puffs.get(k);
-      if (!e) { const [x, y] = xy(k); e = div("cq-puff", mistEl); at(e, x, y); e.style.setProperty("--spin", `${((x * 73 + y * 137) % 8) * 45}deg`); puffs.set(k, e); }
-      e.style.opacity = String(thick);
-    }
+    const want = live ? [] : misty, sig = want.length ? `${tone} ${want.join(" ")}` : "";
+    if (sig === cloudsFor) return;
+    cloudsFor = sig;
+    const old = mist;
+    mist = want.length ? clouds(mistEl, UNIT, want, 0.68 + 0.32 * tone) : null;
+    if (still() || o.calm) return void old?.remove();
+    mist?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900 });
+    old?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, fill: "forwards" }).finished.then(() => old.remove(), () => old.remove());
   }
   /** Everything that is to be painted: the land, and at the end what grows round it. */
   function send() { const all = [...map, ...filled]; live?.setMap(all); crew?.send({ map: all, from: [goal.x, goal.y] }); }
@@ -511,7 +533,7 @@ export function mapView(host, o) {
     offer(places) { offered = places; if (shownView) show(shownView[0], { mine: shownView[1] }); },
     show, marks, points, marksEl, tell,
     /** How bright the mist is, from 0 (dusk) to 1. */
-    setTone(k) { tone = k; live?.setTone(k); host.style.setProperty("--mist", String(0.68 + 0.32 * k)); },
+    setTone(k) { tone = k; live?.setTone(k); showMist(); },
     /** Whether the tile being tried shows: not while it lies loose beside the map, though the table may not know yet. */
     hideAim: (on) => world.classList.toggle("cq-loosely", on),
     /** What the window shows of the land, and where the camera is going: for whatever has to keep clear of it. */
@@ -540,6 +562,6 @@ export function mapView(host, o) {
     /** Where x, y is in the window now, in px; `aimed`: where it will be once the camera rests. */
     onScreen: onView,
     rest,
-    destroy() { cancelAnimationFrame(frame); clearTimeout(growing); clearTimeout(telling); mini.remove(); over.remove(); crew?.close(); live?.destroy(); crew = live = null; watch.disconnect(); for (const f of waiting) f(); },
+    destroy() { cancelAnimationFrame(frame); clearTimeout(growing); clearTimeout(telling); mini.remove(); over.remove(); crew?.close(); live?.destroy(); crew = live = null; flat.remove(); watch.disconnect(); for (const f of waiting) f(); },
   };
 }

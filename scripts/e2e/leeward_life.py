@@ -151,7 +151,7 @@ def main():
               for (const kind of FLOCKS) for (let t = 0; t < 9; t += 0.2) fly(put, [], { kind, n: kind.n[1], x: 0, y: 0, h: 1 }, t, t); if (!bad.length) l.destroy(); box.remove(); return bad; }""")
             assert not bad, f"the living sea broke: {bad}"
             board.evaluate("sea.slow()")
-            wait(lambda: board.locator(".cq-sea").count() == 0 and board.evaluate("(() => { const c = document.querySelector('.cq-tile canvas'); if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return false; return true; })()"), 40, "the painter to take over")
+            wait(lambda: board.locator(".cq-sea").count() == 0 and board.evaluate("(() => { const e = document.querySelector('.cq-tile.cq-flat'); if (!e) return false; const r = e.getBoundingClientRect(), all = [...document.querySelectorAll('.cq-tiles .cq-sheet')].find((s) => { const b = s.getBoundingClientRect(); return b.left <= r.left && b.right >= r.right && b.top <= r.top && b.bottom >= r.bottom; }), b = all.getBoundingClientRect(), k = all.width / b.width, w = Math.floor(r.width * k * 0.9); const d = all.getContext('2d').getImageData(Math.round((r.left + r.width * 0.05 - b.left) * k), Math.round((r.top + r.height * 0.05 - b.top) * k), w, w).data; for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return false; return true; })()"), 40, "the painter to take over")
             br.close()
     finally:
         proc.terminate()
