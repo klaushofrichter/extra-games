@@ -107,13 +107,13 @@ When the last tile lies, flags still standing pay for what is there: islands 1 a
 
 ## Finding your way
 
-Tap a tile that is laid, on the board or on your phone: a sign tells what is on it, how large it is, what it is worth and whose flags are there, and the place lights up. It goes by itself, or at a tap. The land that grows round the sea after the last tile belongs to nobody and counts for nobody.
+Tap the tile you are to lay, and a sign tells what is on it, what it can pay and how many of its kind there are. Tap a tile that is laid, on the board or on your phone: a sign tells what is on it, how large it is, what it is worth and whose flags are there, and the place lights up. It goes by itself, or at a tap. The land that grows round the sea after the last tile belongs to nobody and counts for nobody.
 
 The arrows in the table’s corners turn the panels and the writing to another side of the table; the map stays as it lies. The sea shrinks by itself so that all of it shows, with every place where it may grow. The two round arrows on the board turn the map by a quarter, for the board and the phones: a long sea has larger tiles when it lies along the board. When it grows too large, move it with a finger; the small map shows where you are, and a tap on it takes you there. On the phone, up is away from you, as at the table. When the tiles have become smaller, a **magnifier** stands beside them: it shows the tiles at their largest. Then drag the map, or tap the small one, to look elsewhere; another tap on the magnifier shows the whole map again.
 
 The large number on the board counts the tiles still to come, and below it stands the round: in a round everybody lays one tile. The **Story** tells who planted a flag where, and who got points and what for, the newest first, with a line between the rounds and before the last count. Slide it with a finger, and tap a line: the place lights up, with the flags that stood there. On your phone only you see it.
 
-The buttons beside your tile keep clear of the map where they can. If they still hide something, drag them aside. Tap a player in the list of points, on the board or on your phone, to see their flags and what each is worth now; on the phone tap a flag on the small map to look there. When the game is over, it shows where all their points came from.
+The buttons beside your tile keep clear of the map where they can. If they still hide something, drag them aside. Tap a player in the list of points, on the board or on your phone, or their name box at the edge of the board, to see their flags and what each is worth now; on the board that goes by itself after a while; on the phone tap a flag on the small map to look there. When the game is over, it shows where all their points came from.
 
 ## Settings
 

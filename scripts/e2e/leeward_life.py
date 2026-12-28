@@ -21,14 +21,15 @@ def main():
             br = p.chromium.launch(args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
             board = br.new_page(viewport={"width": 1280, "height": 720})
             watch(board, "board")
-            # The map's own hand on the living layers, to call a visitor and to be too slow.
-            board.route("**/assets/life.js*", lambda r: r.fulfill(response=(x := r.fetch()), body=x.text().replace("  const me = {\n    /** The map changed", "  window.sea = { call: (w) => !!me.call(w), guest: () => visit?.what ?? null, pair: () => !!wayOf('sub', waters(), Math.random), spot: () => visit?.spot, over: () => { visit.from = -99; }, tile: () => map.findIndex((t) => t.x === Math.round(visit.spot[0]) && t.y === Math.round(visit.spot[1])), water: () => map.filter((t) => waterOnly(TILES.get(t.id))).map((t) => [t.x, t.y]), away: () => { visit = null; }, frames: () => count, slow: () => { let n = 0; const t = setInterval(() => { if (++n % 4 === 0) return void requestAnimationFrame(() => {}); const end = performance.now() + 450; while (performance.now() < end); }, 0); setTimeout(() => clearInterval(t), 20000); } };\n  const me = {\n    /** The map changed")))
+            # The map's own hand on the living layers, to call a visitor and to be too slow: only then may it give way, however busy
+            # this computer is.
+            board.route("**/assets/life.js*", lambda r: r.fulfill(response=(x := r.fetch()), body=x.text().replace("function set(l) {", "function set(l) { if (level === l - 1 && !window.maySlow) { slow = watched = 0; return; }").replace("  const me = {\n    /** The map changed", "  window.sea = { call: (w) => !!me.call(w), guest: () => visit?.what ?? null, pair: () => !!wayOf('sub', waters(), Math.random), spot: () => visit?.spot, over: () => { visit.from = -99; }, tile: () => map.findIndex((t) => t.x === Math.round(visit.spot[0]) && t.y === Math.round(visit.spot[1])), water: () => map.filter((t) => waterOnly(TILES.get(t.id))).map((t) => [t.x, t.y]), away: () => { visit = null; }, frames: () => count, slow: () => { window.maySlow = true; let n = 0; const t = setInterval(() => { if (++n % 4 === 0) return void requestAnimationFrame(() => {}); const end = performance.now() + 450; while (performance.now() < end); }, 0); setTimeout(() => clearInterval(t), 20000); } };\n  const me = {\n    /** The map changed")))
             board.goto(BASE + "/board/")
             a("POST", "/developer", {"allowNoLocalPlayer": True})
             a("POST", "/layout", {"seats": 4})
             for _ in range(2):
                 a("POST", "/ai", {})
-            a("POST", "/game/select", {"gameId": "leeward", "settings": {"land": "short"}})
+            a("POST", "/game/select", {"gameId": "leeward", "settings": {"land": "full"}})
             a("POST", "/game/start")
             board.wait_for_selector(".cq-tile")
             wait(lambda: board.evaluate("window.sea?.frames() > 5"), 15, "the sea to move")
@@ -72,11 +73,19 @@ def main():
                     told = "(() => { const e = document.querySelector('.cq-sign:not(.cq-gone)'); if (!e) return null; const r = e.getBoundingClientRect(); return [e.innerText, r.x + r.width / 2, r.y + r.height / 2]; })()"
                     sign = board.evaluate(told)
                     if sign and name in sign[0]:
-                        board.wait_for_timeout(400)
+                        # It comes softly, within a second, and goes the same way.
+                        clear = lambda: float(board.evaluate("(() => { const e = document.querySelector('.cq-soft'); return e ? getComputedStyle(e).opacity : 0; })()"))
+                        early = clear()
+                        wait(lambda: clear() == 1, 4, "the guest's sign to be there")
+                        assert early < 0.9, f"the guest's sign came at once: {early}"
                         board.screenshot(path=f"{OUT}/guest-{what}.png")
                         board.mouse.click(*board.evaluate(told)[1:])
                         print(f"{name}: found at tap {len(tried)}")
                         wait(lambda: name not in (board.evaluate(told) or [""])[0], 3, "the guest's sign to go")
+                        board.wait_for_timeout(150)
+                        going = clear()
+                        assert 0 < going <= 1, f"the guest's sign went at once: {going}"
+                        wait(lambda: board.locator(".cq-soft").count() == 0, 4, "the guest's sign to be gone")
                         return
                 raise AssertionError(f"no tile tells of {name}")
             named("sub", "The Nautilus")
@@ -93,6 +102,27 @@ def main():
             assert board.evaluate("sea.guest()") not in ("sub", "kraken", "nessie", "pirates", "lizard", "saucer"), "a guest after a swipe the other way"  # (a dolphin may come by)
             board.evaluate("sea.away()")
             assert board.locator(".cq-sea").count() == 1, "the sea is gone"
+            # A tap on the tile in hand, at the upper left, says what it is; another one, and that is gone.
+            for _ in range(8):  # (the AI players change it, and a turn ends the sign)
+                board.locator(".cq-tilebox").click()
+                if board.locator(".cq-sign:not(.cq-gone) .cq-often").count():
+                    break
+            sign = board.locator(".cq-sign:not(.cq-gone)")
+            assert "of these" in sign.inner_text(), "no words about the tile in hand"
+            board.screenshot(path=f"{OUT}/hand-sign.png")
+            # A tap on a player's box at the edge lights up their flags as one in the list does; another tap ends it, and so do 10 s.
+            lit = lambda: board.locator(".cq-house.shown").count()
+            for way in ("again", "alone"):
+                def tapped():
+                    if not lit():
+                        board.locator(".kit-plate").first.click()
+                    return lit() == 1
+                wait(tapped, 10, "a player's flags")  # (the next tile ends it, too)
+                if way == "again":
+                    board.locator(".cq-house.shown").click()
+                wait(lambda: lit() == 0, 1 if way == "again" else 12, f"the flags to go ({way})")
+            # (A long game: it must not end before this is all seen, since at the end the whole land shows.)
+            assert a("GET", "/state")["phase"] == "active", "the game ended before the checks were through"
             # The magnifier: there once the map no longer fits at its largest; the tiles at their largest and the small map; and back.
             wide, large = lambda: board.evaluate("document.querySelector('.cq-tile').getBoundingClientRect().width"), 150 * 1280 / 1920
             glass = board.locator(".cq-spin [data-near]:not([hidden])").first
@@ -100,12 +130,12 @@ def main():
             fits = wide()
             assert fits < large - 5 and board.locator(".cq-mini").is_hidden(), f"tiles of {fits} px with a magnifier"
             glass.click()
-            wait(lambda: abs(wide() - large) < 2, 5, "the tiles at their largest")
+            wait(lambda: abs(wide() - large) < 2, 15, "the tiles at their largest")
             assert board.locator(".cq-mini").is_visible(), "no small map"
             board.wait_for_timeout(500)
             board.screenshot(path=f"{OUT}/near.png")
             glass.click()
-            wait(lambda: wide() < large - 5 and board.locator(".cq-mini").is_hidden(), 5, "the whole map again")
+            wait(lambda: wide() < large - 5 and board.locator(".cq-mini").is_hidden(), 15, "the whole map again")
             board.wait_for_timeout(500)
             board.screenshot(path=f"{OUT}/fits.png")
             # Wherever the sea goes, up and left of the start, too, the fish of every place are drawn.
