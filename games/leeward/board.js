@@ -7,7 +7,7 @@ import { otherOf, tileOf } from "./assets/carry.js";
 import { tileSign } from "./assets/sign.js";
 import { celebrate, SHOW, winnersOf } from "./assets/winner.js";
 import { BOARD_STEPS, bounds, fit, foldWidth, whole } from "./assets/fit.js";
-import { CUES, LARGE } from "./assets/guests.js";
+import { CUES, LARGE, LARGE_CLOCK } from "./assets/guests.js";
 import { flagsOf, longPress, mod4, passWord, placeOf, plantButtons, plantMarks, ranked, shortWay, story } from "./assets/told.js";
 import { beach, cue, loadSounds } from "./assets/sounds.js";
 
@@ -96,9 +96,9 @@ export function mount(root, ctx) {
   // A tap on it says what it is; a finger that moves takes it.
   $(".cq-tilebox").addEventListener("click", () => {
     if (!handTile || land.held() || view.phase === "over") return;
-    const r = lies($(".cq-tilebox"));
-    sign.hand(handTile, { x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, size: r.x1 - r.x0 });
+    sign.hand(handTile, handAt());
   });
+  const handAt = () => { const r = lies($(".cq-tilebox")); return { x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, size: r.x1 - r.x0 }; };
 
   $(".cq-other").addEventListener("pointerdown", (e) => {
     const t = e.button || land.held() ? null : otherOf({ now: () => ({ view, mine: mine() }), act, home: $(".cq-other"), hand: $(".cq-tilebox"), turn: mod4(-seenTurn()), offer: land.offer });
@@ -115,7 +115,7 @@ export function mount(root, ctx) {
     if (!b || !view || light) return;
     const q = quarter() + Number(b.dataset.spin);
     if (shared()) { own = null; ctx.act(info.controlSeats[0], "spin", { quarter: q }); }
-    else { own = q; lie(); lean(); }
+    else { own = q; stand.free(); lie(); lean(); }
   });
 
   // ---------- who begins: tap a seat, or leave it to chance ----------
@@ -273,6 +273,7 @@ export function mount(root, ctx) {
 
   // ---------- the buttons, near the tile they are about (assets/bar.js) ----------
   const stand = barPlace(bar, box);
+  LARGE_CLOCK.start(Date.now());
   /** More buttons than the board is wide, as from east or west: they take two lines (E-300). */
   function foldBar() {
     if (bar.hidden) return;
@@ -348,7 +349,8 @@ export function mount(root, ctx) {
     update(v, events, i) {
       const was = view, turned = info && info.rotation !== i.rotation;
       view = v; info = i;
-      if (was && was.turn !== v.turn) stand.free();
+      // The next turn, or another view of the map: buttons somebody moved stand by their tile again (E-301).
+      if (was && (was.turn !== v.turn || was.quarter !== v.quarter || turned)) stand.free();
       for (const e of [box, upper]) { e.style.setProperty("--turn", `${i.rotation}deg`); e.classList.toggle("cq-side", Math.abs(i.rotation) === 90); }
       const fresh = events.length > 0;
       if (was && (was.map.length !== v.map.length || was.phase !== v.phase)) { if (!sign.guest()) sign.close(); if (shown !== null) { unmark(); land.tell([]); } }
@@ -381,7 +383,7 @@ export function mount(root, ctx) {
       const c = v.turn >= 0 ? playerColor(i, v.turn) : "#d6a94a";
       $(".cq-hand").style.setProperty("--c", c);
       $(".cq-who").innerHTML = v.phase === "over" ? "The sea is charted" : v.phase === "start" ? "A new sea" : `<b>${esc(v.turnName)}</b> ${v.phase === "lay" ? "lays a tile" : v.choices.length ? "may plant a flag" : "may cash in"}`;
-      if (v.tile !== handTile) { handTile = v.tile; handTurn = 0; $(".cq-tilebox").innerHTML = v.tile ? `<img src="${tileUrl(v.tile)}" alt="The tile to lay" draggable="false">` : ""; }
+      if (v.tile !== handTile) { handTile = v.tile; handTurn = 0; $(".cq-tilebox").innerHTML = v.tile ? `<img src="${tileUrl(v.tile)}" alt="The tile to lay" draggable="false">` : ""; if (was && was.turn === v.turn) sign.swapped(v.tile, handAt()); }
       if (v.aim && !(was?.aim && was.aim.turn === v.aim.turn && was.tile === v.tile)) handTurn = shortWay(handTurn, v.aim.turn + seenTurn());
       lean();
       tidy();

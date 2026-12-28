@@ -83,11 +83,19 @@ def drag(page, a, b):
     page.mouse.up()
 
 
+def no_turn_when_blown(d):
+    """With a blown fuse no line can be laid, so there is nothing to turn either (E-302)."""
+    if "no lines until it is repaired" in d.inner_text(".lod-hint"):
+        assert d.locator("[data-do=turn], [data-do=hturn]").count() == 0, "Turn shows though the fuse is blown"
+        return True
+
+
 def pick_line(d):
     """Tap the hand's cards until one can be laid somewhere: its place in the hand, or None."""
     for i in range(d.locator(".lod-card").count()):
         d.locator(".lod-card").nth(i).click()
         time.sleep(0.3)
+        no_turn_when_blown(d)
         kind = d.locator(".lod-card").nth(i).locator(".lo-card").get_attribute("data-kind")
         if kind in ("straight", "corner", "tee", "cross", "dead") and d.locator(".lod-cell.now").count():
             return i, kind

@@ -139,7 +139,7 @@ export function painter(art, { res = 192, detail = 96, alive = false, edges = tr
     const free = (u, v, d) => !taken.some((q) => Math.hypot(q[0] - u, q[1] - v) < d + q[2]);
     tile.parts.forEach((p, i) => {
       const q = warp(place(t, spots[i]));
-      if (p.kind === "town" && p.market) { out.things.push([...q, `market${Math.floor(roll() * 2)}`, 0.36, 0]); taken.push([...q, 0.19]); }
+      if (p.kind === "town" && p.market) { out.things.push([...q, `market${Math.floor(roll() * 2)}`, 0.44, 0]); taken.push([...q, 0.22]); }
       else if (p.kind !== "river") taken.push([...q, 0.075]); // a flag may stand here
       if (p.orchard) out.shoals.push(q);
     });

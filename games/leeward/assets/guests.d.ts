@@ -11,3 +11,4 @@ export function wayOf(what: string, places: { x: number; y: number; less: number
 export function flight(kind: Flock, at: { x: number; y: number }, h: number, clear: (x: number, y: number) => number, reach: number): { first: number; last: number };
 export function stays(what: string): number;
 export function placesOf(what: string, s: number, spot: [number, number, number]): [number, number][];
+export function largeClock(random?: () => number): { start(now: number): void; due(now: number): boolean; came(put: (what: string) => boolean, now: number): boolean };

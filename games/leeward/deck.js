@@ -65,9 +65,9 @@ export function mount(root, ctx) {
   // A tap on the tile in hand says what it is; a finger that moves takes it.
   $(".cqd-tile").addEventListener("click", () => {
     if (!handTile || land.held() || view.phase === "over") return;
-    const r = $(".cqd-tile").getBoundingClientRect(), all = root.firstElementChild.getBoundingClientRect();
-    sign.hand(handTile, { x: r.left + r.width / 2 - all.left, y: r.top + r.height / 2 - all.top, size: r.width }, true);
+    sign.hand(handTile, handAt(), true);
   });
+  const handAt = () => { const r = $(".cqd-tile").getBoundingClientRect(), all = root.firstElementChild.getBoundingClientRect(); return { x: r.left + r.width / 2 - all.left, y: r.top + r.height / 2 - all.top, size: r.width }; };
   /** The phone's own settings: how the map looks and lies. */
   function dress() {
     const d = $(".cqd");
@@ -159,7 +159,7 @@ export function mount(root, ctx) {
       first = false;
       if (!i.shownOnBoard) for (const p of events.flatMap((e) => (e.name === "paid" ? e.data.paid : []))) if (p.points) land.points(p.tile, `+${p.points}`, playerColor(i, p.seat), 200);
 
-      if (v.tile !== handTile) { handTile = v.tile; handTurn = 0; $(".cqd-tile").innerHTML = v.tile ? `<img src="${tileUrl(v.tile)}" alt="The tile to lay" draggable="false">` : ""; }
+      if (v.tile !== handTile) { handTile = v.tile; handTurn = 0; $(".cqd-tile").innerHTML = v.tile ? `<img src="${tileUrl(v.tile)}" alt="The tile to lay" draggable="false">` : ""; if (was && was.turn === v.turn) sign.swapped(v.tile, handAt(), true); }
       if (v.aim && !(was?.aim && was.aim.turn === v.aim.turn && was.tile === v.tile)) handTurn = shortWay(handTurn, v.aim.turn + seenTurn());
       $(".cqd-tile").style.setProperty("--turn", `${handTurn * 90}deg`);
       $(".cqd-tile").classList.toggle("cqd-dim", v.phase !== "lay" || !!v.aim);
