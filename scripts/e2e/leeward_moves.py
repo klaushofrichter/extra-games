@@ -315,6 +315,33 @@ def ending(p):
     assert got == has, f"the map tells {got} points, the list {has}"
     board.locator(".cq-house").first.click()
     assert not board.locator(".cq-worth").count(), "a second tap doesn't put them away"
+    # A lighthouse a gap stopped: its sign says where, as the board shows it now (turned by a quarter), and what was never laid is paler (E-303).
+    assert not board.locator(".cq-pale.cq-on").count(), "the sea stays pale"
+    towers = board.evaluate("""async () => {
+      const { TILES } = await import('/games/leeward/assets/tiles.js'), laid = [...document.querySelectorAll('.cq-tile:not(.cq-fill)')].map((e) => e.getBoundingClientRect());
+      const mid = (r) => [r.x + r.width / 2, r.y + r.height / 2], size = laid[0].width, has = (x, y) => laid.some((r) => { const [u, w] = mid(r); return Math.hypot(u - x, w - y) < size / 3; });
+      return laid.map(mid).map(([x, y]) => ({ x, y, gaps: [['above', 0, -1], ['to the right', 1, 0], ['below', 0, 1], ['to the left', -1, 0]].filter(([, dx, dy]) => ![1, 2].every((k) => has(x + k * dx * size, y + k * dy * size))).map((g) => g[0]) }));
+    }""")
+    seen = 0
+    for t in towers:
+        board.mouse.click(t["x"], t["y"])
+        board.wait_for_timeout(450)
+        sign = board.locator(".cq-sign:not(.cq-gone)")
+        if not sign.count():
+            continue
+        if "Lighthouse" in sign.inner_text() and t["gaps"]:
+            why = sign.locator(".cq-why").inner_text()
+            assert why.startswith("It saw no further ") and all((g in why) == (g in t["gaps"]) for g in ("above", "to the right", "below", "to the left")), f"{why!r}, but gaps {t['gaps']}"
+            assert board.locator(".cq-pale.cq-on path").count() == 1, "what was never laid isn't pale"
+            board.wait_for_timeout(500)
+            board.screenshot(path=f"{OUT}/end-lighthouse-{seen}.png")
+            seen += 1
+        board.mouse.click(t["x"], t["y"])
+        board.wait_for_timeout(200)
+        if seen == 3:
+            break
+    assert seen, "no lighthouse with a gap at the end"
+    print("lighthouses with a gap explained:", seen)
     # Again.
     board.click(".cq-again")
     board.locator(".cqw-sign").wait_for()
