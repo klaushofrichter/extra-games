@@ -77,6 +77,31 @@ export const LARGE = {
   saucer: { lasts: 19.4, draw: saucer, alone: true, pool: true, off: 15.4, cues: [["countdown", 0], ["saucer", 2.4], ["launch", 8.4], ["splash2", 8.6]], sign: ["A flying saucer", "Its base lies on the bottom of the sea, and it starts through the whirlpool. Where it flies, nobody knows."] },
 };
 export const SURPRISES = Object.keys(LARGE);
+const MINUTE = 60_000;
+/**
+ * When the large ones come by themselves (E-301): the first 8 to 12 minutes into a game, then one 12 to 16 minutes after
+ * the other, two or three in a game of 40 minutes. In turn, from any of them on, so that none comes twice before all did.
+ */
+export function largeClock(random = Math.random) {
+  let at = 0, retry = 0, turn = 0;
+  return {
+    /** A new game. */
+    start(now) { at = now + (8 + 4 * random()) * MINUTE; retry = 0; turn = Math.floor(random() * SURPRISES.length); },
+    due: (now) => at > 0 && now >= at && now >= retry,
+    /** It is time: `put` brings the named one and says whether it had a place; without one for any, it is tried again soon. */
+    came(put, now) {
+      for (let i = 0; i < SURPRISES.length; i++) if (put(SURPRISES[(turn + i) % SURPRISES.length])) {
+        turn = (turn + i + 1) % SURPRISES.length;
+        at = now + (12 + 4 * random()) * MINUTE;
+        return true;
+      }
+      retry = now + 10_000;
+      return false;
+    },
+  };
+}
+/** The board's: it goes on when the sea is made anew (another look chosen in the settings). */
+export const LARGE_CLOCK = largeClock();
 /** The sounds of those that come by themselves. */
 export const CUES = { whale: [["whale", 2.6]], dolphin: [["dolphin", 0.3]], flying: [["splash3", 0.5]] };
 /** The places a large one is on, `s` seconds after it came: one, or two beside each other; none before it can be seen, and

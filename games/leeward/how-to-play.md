@@ -26,9 +26,9 @@ Green land with palms and huts, and a beach round it. An island grows over many 
 
 ### Markets
 
-![Four island tiles with a round market place](assets/rules/markets.webp)
+![Four island tiles with a market: a sandy place with coloured cloths over its stalls](assets/rules/markets.webp)
 
-A round place with stalls, in the middle of an island. Each market pays like one more tile of its island.
+A sandy place with coloured cloths over its stalls, in the middle of an island. Each market pays like one more tile of its island.
 
 ### Bridges
 
