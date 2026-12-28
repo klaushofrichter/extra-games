@@ -275,7 +275,7 @@ def ending(p):
     board.screenshot(path=f"{OUT}/winner.png")
     board.locator("#stats-button").wait_for(timeout=30000)
     wait(lambda: board.locator(".cqw").count() == 0, 5, "the celebration to end")
-    wait(lambda: board.locator(".cq-fill").count() > 20 and board.evaluate("document.querySelectorAll('.cq-tile').length === document.querySelectorAll('.cq-tile canvas').length"), 60, "the sea to be painted")
+    wait(lambda: board.locator(".cq-fill").count() > 20 and board.evaluate("[...document.querySelectorAll('.cq-tile')].every((e) => e.matches('.cq-flat') || e.querySelector('canvas'))"), 60, "the sea to be painted")
     board.wait_for_timeout(1500)
     board.screenshot(path=f"{OUT}/end.png")
 

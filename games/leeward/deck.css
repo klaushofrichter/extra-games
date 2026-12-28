@@ -67,3 +67,5 @@
 .cqd-log h4.cq-count-last::before, .cqd-log h4.cq-count-last::after { height: 2px; background: #c9a066; }
 .cqd-log .cq-sums { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 8px; font-size: 0.86em; }
 .cq-sums span { color: var(--c); }
+/* On a phone the tile that waits for its player glows without pulsing: an older phone paints the whole map again for it. */
+.cqd .cqd-map.cq-ask-aim .cq-aim img, .cqd .cqd-map.cq-ask-last .cq-tile.cq-last { animation: none; box-shadow: 0 0 0 6px #ffe9a8, 0 0 20px 8px rgba(255, 224, 138, 0.45); }

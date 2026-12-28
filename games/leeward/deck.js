@@ -5,6 +5,7 @@ import { banner, mapView } from "./assets/mapview.js";
 import { tileUrl } from "./assets/shape.js";
 import { otherOf, tileOf } from "./assets/carry.js";
 import { flagsOf, longPress, mod4, passWord, placeOf, plantButtons, plantMarks, ranked, shortWay, story } from "./assets/told.js";
+import { swapAhead } from "./assets/ahead.js";
 import { tileSign } from "./assets/sign.js";
 
 // What a player may set for this phone alone; it stays on the phone.
@@ -36,8 +37,12 @@ export function mount(root, ctx) {
   const pref = (k) => (CHOICES[k][1][own[k]] ? own[k] : CHOICES[k][2]);
   const buzz = (ms) => pref("buzz") === "on" && ctx.vibrate?.(ms);
   const place = () => view.aim && view.places.find((q) => q.x === view.aim.x && q.y === view.aim.y);
-  const aim = (p, turn) => ctx.send("aim", { x: p.x, y: p.y, turn });
+  // A swap shows at once (E-304); what follows goes to the table after it.
+  const ahead = swapAhead({ show: (v) => draw(v, [], info), send: async () => (await ctx.send("swap", null))?.ok !== false });
+  const tell = async (name, payload) => { await ahead.settled(); return ctx.send(name, typeof payload === "function" ? payload() : payload); };
+  const aim = (p, turn) => tell("aim", { x: p.x, y: p.y, turn });
   const land = mapView($(".cqd-map"), {
+    calm: true,
     color: (seat) => playerColor(info, seat),
     layer: root.firstElementChild,
     free: true,
@@ -52,7 +57,7 @@ export function mount(root, ctx) {
       if (view.aim && view.aim.x === x && view.aim.y === y) {
         if (!tap) return void (tap = setTimeout(() => { tap = 0; if (view.myTurn) turn(); }, 300));
         clearTimeout(tap); tap = 0;
-        if (!view.ends) send("lay", { ...view.aim, moves: view.moves });
+        if (!view.ends) send("lay", () => ({ ...view.aim, moves: view.moves }));
         else $("[data-do=lay]")?.animate([{}, { transform: "scale(1.1)" }, {}], { duration: 420 });
         return;
       }
@@ -87,14 +92,15 @@ export function mount(root, ctx) {
   }, { signal: off.signal });
   const turn = () => { const p = place(); if (p) aim(p, p.turns[(p.turns.indexOf(view.aim.turn) + 1) % p.turns.length]); };
   function grab(what, el) {
-    return tileOf(what, el, { now: () => ({ view, mine: !!view?.myTurn }), act: (name, payload) => { if (name === "aim" && payload.x !== undefined) buzz(10); ctx.send(name, payload); }, home: $(".cqd-tile"), lies: () => handTurn * 90, turn: mod4(handTurn - seenTurn()) });
+    return tileOf(what, el, { now: () => ({ view, mine: !!view?.myTurn }), act: (name, payload) => { if (name === "aim" && payload.x !== undefined) buzz(10); tell(name, payload); }, home: $(".cqd-tile"), lies: () => handTurn * 90, turn: mod4(handTurn - seenTurn()) });
   }
   $(".cqd-tile").addEventListener("pointerdown", (e) => { const t = e.button ? null : grab("hand", e.target); if (t) land.carry(e, t); });
   async function send(name, payload) {
+    if (name === "swap" && payload === null) return void (ahead.swap() && buzz(20));
     if (sent) return;
     sent = true;
     buzz(20);
-    await ctx.send(name, payload);
+    await tell(name, payload);
     sent = false;
   }
   $(".cqd-bar").addEventListener("click", (e) => {
@@ -105,7 +111,7 @@ export function mount(root, ctx) {
       aim(p, p.turns.includes(view.aim?.turn) ? view.aim.turn : p.turns[0]);
     }
     if (d.do === "turn") turn();
-    if (d.do === "lay") send("lay", { ...view.aim, moves: view.moves });
+    if (d.do === "lay") send("lay", () => ({ ...view.aim, moves: view.moves }));
     if (d.do === "lift") send("lift", null);
     if (d.do === "pass") send("pass", null);
     if (d.part !== undefined) send("plant", { part: d.part === "tower" ? "tower" : Number(d.part) });
@@ -147,45 +153,46 @@ export function mount(root, ctx) {
     if (view.phase === "over") land.finale(1800, view.quarter);
   }
 
-  return {
-    update(v, events, i) {
-      const was = view;
-      view = v; info = i;
-      const h = v.houses.find((x) => x.seat === v.seat), at = v.map.at(-1), laid = !was || was.map.length !== v.map.length;
-      if (v.myTurn && !was?.myTurn && events.length) buzz(60);
-      land.show(v, { mine: v.myTurn, fresh: events.length > 0 && !i.shownOnBoard });
-      if (first) dress();
-      if (!land.busy()) look(laid && (first || v.myTurn || pref("follow") === "on"), first);
-      first = false;
-      if (!i.shownOnBoard) for (const p of events.flatMap((e) => (e.name === "paid" ? e.data.paid : []))) if (p.points) land.points(p.tile, `+${p.points}`, playerColor(i, p.seat), 200);
+  function draw(v, events, i) {
+    const was = view;
+    view = v; info = i;
+    const h = v.houses.find((x) => x.seat === v.seat), at = v.map.at(-1), laid = !was || was.map.length !== v.map.length;
+    if (v.myTurn && !was?.myTurn && events.length) buzz(60);
+    land.show(v, { mine: v.myTurn, fresh: events.length > 0 && !i.shownOnBoard });
+    if (first) dress();
+    if (!land.busy()) look(laid && (first || v.myTurn || pref("follow") === "on"), first);
+    first = false;
+    if (!i.shownOnBoard) for (const p of events.flatMap((e) => (e.name === "paid" ? e.data.paid : []))) if (p.points) land.points(p.tile, `+${p.points}`, playerColor(i, p.seat), 200);
 
-      if (v.tile !== handTile) { handTile = v.tile; handTurn = 0; $(".cqd-tile").innerHTML = v.tile ? `<img src="${tileUrl(v.tile)}" alt="The tile to lay" draggable="false">` : ""; if (was && was.turn === v.turn) sign.swapped(v.tile, handAt(), true); }
-      if (v.aim && !(was?.aim && was.aim.turn === v.aim.turn && was.tile === v.tile)) handTurn = shortWay(handTurn, v.aim.turn + seenTurn());
-      $(".cqd-tile").style.setProperty("--turn", `${handTurn * 90}deg`);
-      $(".cqd-tile").classList.toggle("cqd-dim", v.phase !== "lay" || !!v.aim);
-      $(".cqd-tile").classList.toggle("cqd-grip", v.myTurn && v.phase === "lay");
-      const lays = v.phase === "lay";
-      $(".cqd-who").innerHTML = v.phase === "over" ? "The sea is charted" : v.phase === "start" ? "Who begins?" : v.myTurn ? (lays ? "Your tile" : v.choices.length ? "Plant a flag?" : "Nothing to claim here") : `<span style="color:${playerColor(i, v.turn)}">${esc(v.turnName)}</span> ${lays ? "lays a tile" : "may plant"}`;
-      const several = place()?.turns.length > 1;
-      $(".cqd-sub").textContent = v.phase === "over" ? "" : v.phase === "start" ? "The table chooses on the board." : !v.myTurn ? "" : !lays ? `${h.left} in hand` : v.places.length === 1 ? `It fits in one place only${several ? ": tap it to turn it" : ""}.` : v.aim ? (several ? "Drag it on, or tap it to turn." : "You can drag it on.") : v.onRiver ? "The current goes on. Drag it to a place." : "Drag it to a place.";
-      $(".cqd-count").innerHTML = `<b>${v.pile}</b> left${v.phase === "lay" || v.phase === "plant" ? `<small>Round ${v.round} of ${v.rounds}</small>` : ""}`;
-      const other = $(".cqd-other");
-      other.hidden = !v.other; // it keeps its place, so that the own tile keeps its
-      if (v.other && other.dataset.tile !== v.other) { other.dataset.tile = v.other; other.innerHTML = `<img src="${tileUrl(v.other)}" alt="" draggable="false"><span>⇄</span>`; other.setAttribute("aria-label", "Take the open tile instead"); }
-      other.disabled = !v.myTurn || !lays || !v.otherPlaces.length;
-      $(".cqd-map").classList.toggle("cq-ask-aim", v.myTurn && v.phase === "lay" && !!v.aim); $(".cqd-map").classList.toggle("cq-ask-last", v.myTurn && v.phase === "plant");
-      if (was && (was.map.length !== v.map.length || was.phase !== v.phase)) { sign.close(); if (shown !== null) { unmark(); land.tell([]); } }
-      if (v.phase !== "over" && was?.phase === "over") { unmark(); land.tell([]); }
-      let bar = "";
-      if (v.myTurn && lays) bar = `<button data-go="-1" aria-label="Place before">‹</button><button data-go="1" aria-label="Next place">›</button><button data-do="turn" ${several ? "" : "disabled"}>⟳ Turn</button><button class="primary" data-do="lay" ${v.aim ? "" : "disabled"}>Lay it</button>`;
-      else if (v.myTurn && v.phase === "plant") bar = `${plantButtons(v, playerColor(i, v.turn))}<button data-do="pass">${passWord(v)}</button><button data-do="lift">↺ Move it again</button>`;
-      const el = $(".cqd-bar");
-      if (el.dataset.html !== bar) { el.innerHTML = bar; el.dataset.html = bar; el.classList.toggle("cqd-lay", v.myTurn && lays); }
-      land.marks(v.phase === "plant" && v.myTurn ? plantMarks(v, playerColor(i, v.turn)) : []);
-      const lines = story(v, (seat) => playerColor(i, seat), (p, name) => `${p.points === undefined ? banner(playerColor(i, p.seat)) : `<b>+${p.points}</b>`} <strong>${name}</strong> <span>${esc(p.why)}</span>`, 12), log = $(".cqd-log");
-      if (log.dataset.html !== lines) { log.innerHTML = lines; log.dataset.html = lines; }
-      $(".cqd-houses").innerHTML = ranked(v).map((x) => `<div class="${x.seat === v.turn ? "on" : ""}${x.seat === shown ? " shown" : ""}" data-seat="${x.seat}" style="--c:${playerColor(i, x.seat)}"><span>${esc(x.name)}</span><b>${x.score}</b><i>${banner(playerColor(i, x.seat))}${x.left}</i></div>`).join("");
-    },
+    if (v.tile !== handTile) { handTile = v.tile; handTurn = 0; $(".cqd-tile").innerHTML = v.tile ? `<img src="${tileUrl(v.tile)}" alt="The tile to lay" draggable="false">` : ""; if (was && was.turn === v.turn) sign.swapped(v.tile, handAt(), true); }
+    if (v.aim && !(was?.aim && was.aim.turn === v.aim.turn && was.tile === v.tile)) handTurn = shortWay(handTurn, v.aim.turn + seenTurn());
+    $(".cqd-tile").style.setProperty("--turn", `${handTurn * 90}deg`);
+    $(".cqd-tile").classList.toggle("cqd-dim", v.phase !== "lay" || !!v.aim);
+    $(".cqd-tile").classList.toggle("cqd-grip", v.myTurn && v.phase === "lay");
+    const lays = v.phase === "lay";
+    $(".cqd-who").innerHTML = v.phase === "over" ? "The sea is charted" : v.phase === "start" ? "Who begins?" : v.myTurn ? (lays ? "Your tile" : v.choices.length ? "Plant a flag?" : "Nothing to claim here") : `<span style="color:${playerColor(i, v.turn)}">${esc(v.turnName)}</span> ${lays ? "lays a tile" : "may plant"}`;
+    const several = place()?.turns.length > 1;
+    $(".cqd-sub").textContent = v.phase === "over" ? "" : v.phase === "start" ? "The table chooses on the board." : !v.myTurn ? "" : !lays ? `${h.left} in hand` : v.places.length === 1 ? `It fits in one place only${several ? ": tap it to turn it" : ""}.` : v.aim ? (several ? "Drag it on, or tap it to turn." : "You can drag it on.") : v.onRiver ? "The current goes on. Drag it to a place." : "Drag it to a place.";
+    $(".cqd-count").innerHTML = `<b>${v.pile}</b> left${v.phase === "lay" || v.phase === "plant" ? `<small>Round ${v.round} of ${v.rounds}</small>` : ""}`;
+    const other = $(".cqd-other");
+    other.hidden = !v.other; // it keeps its place, so that the own tile keeps its
+    if (v.other && other.dataset.tile !== v.other) { other.dataset.tile = v.other; other.innerHTML = `<img src="${tileUrl(v.other)}" alt="" draggable="false"><span>⇄</span>`; other.setAttribute("aria-label", "Take the open tile instead"); }
+    other.disabled = !v.myTurn || !lays || !v.otherPlaces.length;
+    $(".cqd-map").classList.toggle("cq-ask-aim", v.myTurn && v.phase === "lay" && !!v.aim); $(".cqd-map").classList.toggle("cq-ask-last", v.myTurn && v.phase === "plant");
+    if (was && (was.map.length !== v.map.length || was.phase !== v.phase)) { sign.close(); if (shown !== null) { unmark(); land.tell([]); } }
+    if (v.phase !== "over" && was?.phase === "over") { unmark(); land.tell([]); }
+    let bar = "";
+    if (v.myTurn && lays) bar = `<button data-go="-1" aria-label="Place before">‹</button><button data-go="1" aria-label="Next place">›</button><button data-do="turn" ${several ? "" : "disabled"}>⟳ Turn</button><button class="primary" data-do="lay" ${v.aim ? "" : "disabled"}>Lay it</button>`;
+    else if (v.myTurn && v.phase === "plant") bar = `${plantButtons(v, playerColor(i, v.turn))}<button data-do="pass">${passWord(v)}</button><button data-do="lift">↺ Move it again</button>`;
+    const el = $(".cqd-bar");
+    if (el.dataset.html !== bar) { el.innerHTML = bar; el.dataset.html = bar; el.classList.toggle("cqd-lay", v.myTurn && lays); }
+    land.marks(v.phase === "plant" && v.myTurn ? plantMarks(v, playerColor(i, v.turn)) : []);
+    const lines = story(v, (seat) => playerColor(i, seat), (p, name) => `${p.points === undefined ? banner(playerColor(i, p.seat)) : `<b>+${p.points}</b>`} <strong>${name}</strong> <span>${esc(p.why)}</span>`, 12), log = $(".cqd-log");
+    if (log.dataset.html !== lines) { log.innerHTML = lines; log.dataset.html = lines; }
+    $(".cqd-houses").innerHTML = ranked(v).map((x) => `<div class="${x.seat === v.turn ? "on" : ""}${x.seat === shown ? " shown" : ""}" data-seat="${x.seat}" style="--c:${playerColor(i, x.seat)}"><span>${esc(x.name)}</span><b>${x.score}</b><i>${banner(playerColor(i, x.seat))}${x.left}</i></div>`).join("");
+  }
+  return {
+    update: (v, events, i) => draw(ahead.table(v), events, i),
     destroy() { off.abort(); sign.close(false); clearTimeout(tap); clearInterval(clock); land.destroy(); },
   };
 }

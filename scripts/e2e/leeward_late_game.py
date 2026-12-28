@@ -53,7 +53,7 @@ def main():
             assert tilted == 0, "a banner leans"
             board.screenshot(path=f"{OUT}/late.png")
             # The finished picture: the sea grows over the holes and the whole board.
-            wait(lambda: board.locator(".cq-fill").count() > 20 and board.evaluate("document.querySelectorAll('.cq-tile').length === document.querySelectorAll('.cq-tile canvas').length"), 40, "the sea to grow over the board")
+            wait(lambda: board.locator(".cq-fill").count() > 20 and board.evaluate("[...document.querySelectorAll('.cq-tile')].every((e) => e.matches('.cq-flat') || e.querySelector('canvas'))"), 40, "the sea to grow over the board")
             time.sleep(0.6)
             board.screenshot(path=f"{OUT}/finale.png")
             assert scrolled, "no small map though the land didn't fit"

@@ -260,8 +260,8 @@ def main():
                 d.screenshot(path=f"{OUT}/phone-late-{d.viewport_size['width']}.png")
             lines = board.locator(".cq-lines button")
             print("payments", lines.count(), lines.first.inner_text().replace("\n", " | ") if lines.count() else "")
-            wait(lambda: board.evaluate("document.querySelectorAll('.cq-tile').length === document.querySelectorAll('.cq-tile canvas').length"), 25, "every tile to be painted on the board")
-            wait(lambda: phones[0].evaluate("document.querySelectorAll('.cq-tile').length === document.querySelectorAll('.cq-tile canvas').length"), 25, "every tile to be painted on the phone")
+            wait(lambda: board.evaluate("[...document.querySelectorAll('.cq-tile')].every((e) => e.matches('.cq-flat') || e.querySelector('canvas'))"), 25, "every tile to be painted on the board")
+            wait(lambda: phones[0].evaluate("[...document.querySelectorAll('.cq-tile')].every((e) => e.matches('.cq-flat') || e.querySelector('canvas'))"), 25, "every tile to be painted on the phone")
             film = board.evaluate(JUMPS)
             print("tiles", board.locator(".cq-tile").count(), "turns", turns, film)
             assert not wide, f"sticks out on a phone: {sorted(wide)[:5]}"
@@ -282,13 +282,13 @@ def main():
             for x in d.evaluate(WIDE):
                 raise AssertionError(f"the settings stick out: {x}")
             d.click("[data-set=look][data-value=simple]")
-            wait(lambda: d.locator(".cq-tile canvas").count() == 0, 5, "the simple tiles")
+            wait(lambda: d.locator(".cq-tiles canvas").count() == 0, 5, "the simple tiles")
             d.click("[data-set=size][data-value=large]")
             d.click("[data-close]")
             d.reload()
             d.wait_for_selector(".cq-tile")
             time.sleep(1)
-            assert d.locator(".cq-tile canvas").count() == 0, "the phone forgot its settings"
+            assert d.locator(".cq-tiles canvas").count() == 0, "the phone forgot its settings"
             br.close()
     finally:
         proc.terminate()

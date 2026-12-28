@@ -47,9 +47,8 @@
 .cq-pale.cq-on { opacity: 1; }
 .cq-pale svg { position: absolute; overflow: visible; }
 .cq-pale path { fill: rgba(236, 230, 212, 0.32); }
-/* Mist that stands still: on the phones, and on a board where nothing moves. */
-.cq-puff { position: absolute; width: 270px; height: 270px; margin: -135px 0 0 -135px; pointer-events: none; transform: rotate(var(--spin)); transition: opacity 0.9s; background: radial-gradient(closest-side at 44% 46%, rgba(250, 253, 255, 0.8), rgba(232, 241, 245, 0.55) 48%, rgba(225, 236, 240, 0) 100%), radial-gradient(closest-side at 66% 60%, rgba(205, 222, 229, 0.6), rgba(205, 222, 229, 0) 80%); }
-.cq-puff.cq-gone { opacity: 0 !important; transform: rotate(var(--spin)) scale(1.5); transition: opacity 1.2s, transform 1.2s; }
+/* One picture of all that lies still: the land, and the mist round it (flat.js). */
+.cq-sheet { position: absolute; pointer-events: none; }
 
 /* The tile that waits for its player breathes: the buttons about it may stand elsewhere. */
 .cq-ask-aim .cq-aim img { animation: cq-breathe 1.5s ease-in-out infinite; }
@@ -65,7 +64,6 @@
 .cq-far { position: absolute; width: 0; height: 0; }
 .cq-far::before { content: ""; position: absolute; left: calc(var(--far, 0px) * -1); top: calc(var(--far, 0px) * -1); width: calc(var(--far, 0px) * 2); height: calc(var(--far, 0px) * 2); border-radius: 50%; background: #1b759d; transform: scale(0); opacity: 0; }
 .cq-far.cq-open::before { transform: none; opacity: 1; transition: transform 3s cubic-bezier(0.3, 0.2, 0.4, 1), opacity 0.6s; }
-.cq-puff { filter: brightness(var(--mist, 1)); }
 /* No menu for a picture, no selecting and no zoom by a double tap while playing. */
 .cq-window, .cq-window * { -webkit-touch-callout: none; -webkit-user-drag: none; }
 @media (prefers-reduced-motion: reduce) { .cq-sign, .cq-ask-aim .cq-aim img, .cq-ask-last .cq-tile.cq-last, .cq-glows i, .cq-ghost svg { animation: none !important; } .cq-far.cq-open::before { transition: none; } }
