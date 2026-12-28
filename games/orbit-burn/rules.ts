@@ -295,10 +295,11 @@ export default defineGame<State>({
 
   isOver(s) {
     if (s.phase !== "over") return null;
-    const best = Math.max(...s.pilots.map((p) => p.points)), winners = s.pilots.filter((p) => p.points === best).map((p) => p.name), many = s.settings.races > 1;
+    // (Every ship out with nothing: nobody wins.)
+    const best = Math.max(...s.pilots.map((p) => p.points)), winners = best > 0 ? s.pilots.filter((p) => p.points === best).map((p) => p.name) : [], many = s.settings.races > 1;
     const table = s.pilots.map((p, i) => ({ p, place: s.race.ships[i].place })).sort((a, b) => b.p.points - a.p.points);
     return {
-      text: many ? `${list(winners)} ${winners.length > 1 ? "win" : "wins"} with ${count(best, "point")} after ${count(s.settings.races, "race")}.` : `${list(winners)} ${winners.length > 1 ? "win" : "wins"} the race after ${count(s.race.round - 1, "round")}.`,
+      text: !winners.length ? `Nobody wins: every ship dropped out${many ? "" : ` after ${count(s.race.round - 1, "round")}`}.` : many ? `${list(winners)} ${winners.length > 1 ? "win" : "wins"} with ${count(best, "point")} after ${count(s.settings.races, "race")}.` : `${list(winners)} ${winners.length > 1 ? "win" : "wins"} the race after ${count(s.race.round - 1, "round")}.`,
       highlights: { winners, points: best, races: s.settings.races, map: s.map },
       table: { columns: ["Player", "Points", many ? "Wins" : "Place", "Blocked", "Passed"], rows: table.map(({ p, place }) => [p.name, p.points, many ? p.stats.wins : place > 0 ? place : "out", p.stats.blocked, p.stats.passed]) },
       awards: awards(s),

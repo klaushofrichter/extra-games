@@ -354,7 +354,8 @@ export default defineGame<State>({
 
   onSeatChanged(state, info) {
     const s = copy(state);
-    s.houses.find((h) => h.seat === info.seat)!.name = info.name;
+    // (also in what a lifted tile brings back)
+    for (const all of [s.houses, s.before?.houses]) { const h = all?.find((x) => x.seat === info.seat); if (h) h.name = info.name; }
     return { state: s };
   },
 

@@ -143,6 +143,17 @@ describe("the game", () => {
     expect(s().aim).toEqual({ x: p.x, y: p.y, turn: p.turns[0] });
     expect(rt.submit(me, { name: "lift", payload: null }, "human").ok).toBe(false);
   });
+  it("keeps the name of a player who came by an exchange when a tile is taken up again", () => {
+    const { rt } = start(game, 2, { river: false }, 4);
+    const s = () => rt.state as State, me = s().houses[s().turn]!.seat, v = rt.view(me) as any, p = v.places[0];
+    rt.seatChanged({ seat: me, playerId: "other", name: "Max", kind: "human", edge: "north" } as any); // (before a tile is laid, too)
+    expect(s().houses.find((h) => h.seat === me)!.name).toBe("Max");
+    rt.submit(me, { name: "lay", payload: { x: p.x, y: p.y, turn: p.turns[0], moves: v.moves } }, "human");
+    expect(s().phase).toBe("plant");
+    rt.seatChanged({ seat: 1 - me, playerId: "new", name: "Zoe (AI)", kind: "ai", edge: "south" } as any);
+    expect(rt.submit(me, { name: "lift", payload: null }, "human").ok).toBe(true);
+    expect(s().houses.find((h) => h.seat === 1 - me)!.name).toBe("Zoe (AI)");
+  });
   it("lets the house to move take the open tile instead, and leaves its own for the next", () => {
     const { rt } = start(game, 2, { river: false }, 4), s = () => rt.state as State, me = s().houses[s().turn]!.seat, v = rt.view(me) as any;
     expect(v.other).toBeTruthy();

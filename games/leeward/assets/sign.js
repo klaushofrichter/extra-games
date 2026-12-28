@@ -79,7 +79,7 @@ export function tileSign(layer, { view, land, color, place, room, clear = () => 
    *  over what lies beside it, on a phone. */
   function hand(id, me, over = false) {
     if (open === `hand:${id}`) return close();
-    close();
+    el ? close() : onClose?.();
     el = document.createElement("div");
     el.className = "cq-sign"; open = `hand:${id}`;
     el.innerHTML = `${partsOf(id).map((p) => `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[p.kind]}</svg><span><b>${p.what}</b><small>${p.text}</small></span></p>`).join("")}<p class="cq-often"><em>${often(id)}</em></p>`;
@@ -91,7 +91,7 @@ export function tileSign(layer, { view, land, color, place, room, clear = () => 
   /** Who the guest is, and where: { what, places }. */
   function tell({ what, places }) {
     if (open === what) return close();
-    close();
+    el ? close() : onClose?.();
     const [name, text] = GUESTS[what], told = places.map(([x, y]) => place(x, y));
     el = document.createElement("div");
     el.className = "cq-sign cq-soft"; open = what;
@@ -105,7 +105,7 @@ export function tileSign(layer, { view, land, color, place, room, clear = () => 
   function show(x, y, at) {
     const v = view(), tile = `${x},${y}`;
     if (open === tile) return close();
-    close();
+    el ? close() : onClose?.(); // (what was told before ends: another sign, or a player's flags)
     const known = v.map.some((q) => q.x === x && q.y === y), lines = known ? linesOf(v, tile, at) : [], t = v.map.find((q) => q.x === x && q.y === y);
     if (!t && !land.added(x, y)) return;
     const river = /^(spring|reach|river|bridge|lake)/.test(t?.id);

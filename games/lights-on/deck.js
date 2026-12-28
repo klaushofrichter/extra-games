@@ -272,7 +272,7 @@ export function mount(root, ctx) {
     const g = r.result.gains[view.me], star = view.role === "stars", mine = star !== r.result.crew;
     el.className = `lod-end ${r.result.crew ? "crew" : "night"}`;
     el.innerHTML = `<i class="lod-big lo-role" style="${rolePos(view.role)}"></i><h2>${r.result.crew ? "Lights on!" : "Dawn, and a dark city"}</h2>
-      <p>You were ${star ? "a stargazer" : "crew"}: ${mine ? "you win the round, ${g.win} points" : "no points for the city"}.<br>${star ? "Dark" : "Lit"} ${esc(placeName(view.fav))}: ${g.fav ? "as you wished, ${g.fav} points" : "not this time"}.</p>
+      <p>You were ${star ? "a stargazer" : "crew"}: ${mine ? `you win the round, ${g.win} points` : "no points for the city"}.<br>${star ? "Dark" : "Lit"} ${esc(placeName(view.fav))}: ${g.fav ? `as you wished, ${g.fav} points` : "not this time"}.</p>
       <ul>${view.order.map((s) => `<li><i class="lo-facepic" style="${facePos(view.players[s].face)}"></i><b>${esc(nameOf(s))}</b><i class="lo-role" style="${rolePos(r.roles[s])}"></i><span>${r.roles[s] === "stars" ? "Stargazer" : "Crew"}</span><em>${view.players[s].points}</em></li>`).join("")}</ul>
       ${view.phase === "roundEnd" ? `<small class="lod-next"></small>` : ""}`;
     tellNext();
