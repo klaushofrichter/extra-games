@@ -61,6 +61,7 @@
 .cq-left { grid-column: 1 / 3; height: 20px; display: flex; gap: 1px; }
 .cq-left svg { width: 14px; height: 19px; }
 .cq-bar { position: absolute; left: 0; top: 0; display: flex; gap: 8px; padding: 8px; border-radius: 16px; background: rgba(10, 18, 15, 0.92); border: 1px solid rgba(255, 224, 138, 0.6); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55); z-index: 22; white-space: nowrap; }
+.cq-bar { flex-wrap: wrap; justify-content: center; box-sizing: border-box; max-width: calc(100% - 24px); } /* more buttons than the board is wide (seen from east or west): two lines (E-300) */
 .cq-bar[hidden] { display: none; }
 .cq-bar button { min-height: 56px; padding: 0 18px; font-size: 20px; }
 .cq-bar { cursor: grab; touch-action: none; }

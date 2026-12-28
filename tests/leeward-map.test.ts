@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bounds, BOARD_STEPS, fit, whole } from "../games/leeward/assets/fit.js";
+import { bounds, BOARD_STEPS, fit, foldWidth, whole } from "../games/leeward/assets/fit.js";
 import { regions, sides, spots, turnsOf, type Placed } from "../games/leeward/engine/map.ts";
 import { LAND, RIVER, TILES } from "../games/leeward/engine/tiles.ts";
 import { grow } from "../scripts/leeward-grow.ts";
@@ -87,4 +87,18 @@ describe("how the map lies on the screen", () => {
       expect((b.y1 - b.y0 + 1) * all).toBeLessThan(room.height);
     }
   });
+});
+
+it("folds a bar of buttons that is wider than the board into lines about equally long (E-300)", () => {
+  // Klaus's case: seven choices, No flag and Move the tile, seen from the east, where the board is 1080 px wide.
+  const buttons = [150, 150, 160, 150, 150, 150, 250, 100, 170], room = 1080 - 24;
+  expect(foldWidth(buttons, 1920 - 24)).toBeNull(); // one line where there is room for it
+  const w = foldWidth(buttons, room)!;
+  expect(w).toBeLessThanOrEqual(room);
+  const lines = (width: number) => { let n = 1, x = 0; for (const b of buttons) { if (x && x + 8 + b > width - 20) { n++; x = b; } else x += (x ? 8 : 0) + b; } return n; };
+  expect(lines(w)).toBe(2);
+  expect(w).toBeLessThan(room - 150); // not one full line with a short rest below
+  // Never narrower than a button with the bar's rim, never wider than the room.
+  expect(foldWidth([900, 900], 1000)).toBe(920);
+  expect(foldWidth([990, 990], 1000)).toBe(1000);
 });

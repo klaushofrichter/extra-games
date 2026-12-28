@@ -12,6 +12,16 @@ from leeward import BASE, KEY, NO_GL, OUT, PORT, ROOT, WHERE, a, drag, middle, s
 from playwright.sync_api import sync_playwright
 from common import errors, join_deck, start_table, wait, watch
 
+# The bar gets nine buttons; and how it lies then: its width and the board's, how long its lines are, what of it is off the board.
+MANY = """() => {
+  const bar = document.querySelector('.cq-bar'), one = bar.querySelector('[data-do=pass]');
+  while (bar.children.length < 9) { const m = bar.insertBefore(one.cloneNode(true), bar.firstChild); m.removeAttribute('data-do'); m.dataset.more = ''; m.innerHTML = '<b>A</b><span>Bridge<small>5 tiles \u00b7 5 points</small></span>'; }
+}"""
+FOLDED = """() => {
+  const bar = document.querySelector('.cq-bar'), box = bar.parentElement, rows = new Map(), r = bar.getBoundingClientRect();
+  for (const e of bar.children) rows.set(e.offsetTop, (rows.get(e.offsetTop) ?? 0) + e.offsetWidth);
+  return { width: bar.offsetWidth, room: box.clientWidth, lines: rows.size, rows: [...rows.values()], off: Math.round(Math.max(0, -r.left, -r.top, r.right - innerWidth, r.bottom - innerHeight)) };
+}"""
 UNDER = """() => { const box = (e) => e.getBoundingClientRect(), seen = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
   const game = [...document.querySelectorAll('.cq-panel, .cq-spin button, .cq-bar')].filter(seen), table = [...document.querySelectorAll('.kit-plate, #corners .corner, button')].filter((e) => seen(e) && !e.closest('.cq-board'));
   const out = []; for (const g of game) for (const t of table) { const p = box(g), q = box(t), w = Math.min(p.right, q.right) - Math.max(p.left, q.left), h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (w > 2 && h > 2) out.push(`${g.className || g.dataset.spin} / ${t.className} ${t.id} ${Math.round(w)}x${Math.round(h)}`); } return out; }"""
@@ -72,6 +82,18 @@ def main():
                 n = board.locator(".cq-tile").count()
                 board.click(".cq-bar [data-do=lay]")
                 wait(lambda: board.locator(".cq-tile").count() > n, 5, f"the tile to be laid, facing {edge}")
+                # Nine buttons (seven places to choose from, No flag, Move the tile) are more than the board is wide seen from east
+                # or west: there they take two lines, about equally long, and stay on the board (E-300).
+                board.locator(".cq-bar [data-do=pass]").wait_for()
+                board.evaluate(MANY)
+                side = edge in ("east", "west")
+                wait(lambda: board.evaluate(FOLDED)["lines"] == (2 if side else 1), 3, f"the buttons in {2 if side else 1} lines, facing {edge}: {board.evaluate(FOLDED)}")
+                time.sleep(0.8)  # (it glides to its new place)
+                bar = board.evaluate(FOLDED)
+                board.screenshot(path=f"{OUT}/buttons-{edge}.png")
+                board.evaluate("(() => { const b = document.querySelector('.cq-bar'); b.querySelectorAll('[data-more]').forEach((e) => e.remove()); b.style.maxWidth = ''; })()")
+                assert bar["width"] <= bar["room"] - 24 and bar["off"] == 0, f"facing {edge}: the buttons {bar}"
+                assert not side or min(bar["rows"]) > 0.6 * max(bar["rows"]), f"facing {edge}: one long line and a short one {bar}"
                 print(edge, "ok, laid at", spot, "phones", [angle(x) for x in phones])
             assert not trouble, "\n".join(trouble)
             br.close()
