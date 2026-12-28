@@ -73,12 +73,14 @@ export function lay(land: Land, id: string, s: Spot): { land: Land; all: Region[
 }
 
 export interface Choice { part: number | "tower"; kind: Kind | "tower" }
-/** Where a banner may be planted on the tile just laid: any part whose whole region nobody holds. */
+/** Where a banner may be planted on the tile just laid: any part whose whole region nobody holds, each region once. */
 export function choices(land: Land, all: Region[]): Choice[] {
-  const t = land.map.at(-1)!, tile = at(t.x, t.y), out: Choice[] = [];
+  const t = land.map.at(-1)!, tile = at(t.x, t.y), out: Choice[] = [], seen = new Set<Region>();
   TILES.get(t.id)!.parts.forEach((p, part) => {
     if (p.kind === "river") return;
     const r = all.find((x) => x.parts.some((q) => q.tile === tile && q.part === part))!;
+    if (seen.has(r)) return; // parts of the tile that meet again beyond it are one place
+    seen.add(r);
     if (!land.banners.some((b) => on(r, b))) out.push({ part, kind: p.kind });
   });
   if (TILES.get(t.id)!.tower) out.push({ part: "tower", kind: "tower" });

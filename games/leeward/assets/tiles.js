@@ -49,7 +49,7 @@ export const RIVER = [
   tile("reach-orchard", 1, [river(1, 7), orchard(2, E, 6), meadow(0, W, 8)]),
   tile("river-bend", 2, [river(7, 10), meadow(N, E, 6, 11), meadow(8, 9)]),
   tile("bridge", 2, [river(1, 7), road(4, 10), meadow(2, 3), meadow(5, 6), meadow(8, 9), meadow(0, 11)]),
-  tile("river-towns", 1, [river(1, 7), town(E), town(W), meadow(2), meadow(6), meadow(0), meadow(8)]),
+  tile("river-towns", 1, [river(1, 7), town(E), town(W), meadow(2, 6), meadow(0, 8)]),
   tile("river-hamlet", 1, [river(7, 10), town(N), meadow(E, 6, 11), meadow(8, 9)]),
   tile("river-corner", 1, [river(7, 10), town(N, E), meadow(6, 11), meadow(8, 9)]),
   tile("lake", 1, [river(1), meadow(0, 2, E, S, W)]),

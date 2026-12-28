@@ -63,6 +63,21 @@ describe("holdings that grow together", () => {
   });
 });
 
+describe("fishing grounds that are one", () => {
+  const offers = (map: Land["map"], id: string, x: number, y: number, turn: number) => { const r = lay({ map, banners: [] }, id, { x, y, turn }); return choices(r.land, r.all); };
+  it("the current between two islands leaves one on each side; round the spring they are the same (E-309)", () => {
+    expect(offers([tile(0, -1, "reach")], "river-towns", 0, 0, 0).map((c) => c.kind)).toEqual(["town", "town", "meadow", "meadow"]);
+    expect(offers([tile(0, -1, "spring")], "river-towns", 0, 0, 0).map((c) => c.kind)).toEqual(["town", "town", "meadow"]);
+  });
+  it("no tile of the current offers a place twice", () => {
+    for (const id of ["reach", "bridge", "river-towns", "river-bend"]) {
+      const map = [tile(0, -1, "spring")], r = lay({ map, banners: [] }, id, { x: 0, y: 0, turn: id === "river-bend" ? 2 : 0 });
+      const places = choices(r.land, r.all).map((c) => r.all.findIndex((x) => x.parts.some((q) => q.tile === "0,0" && q.part === c.part)));
+      expect(new Set(places).size).toBe(places.length);
+    }
+  });
+});
+
 const ai = (level: Level, random = () => 0.5) => (v: any, seat: number) => choose(v, seat, random, level);
 describe("the game", () => {
   it("the current sets out to a side, never up or down", () => {
