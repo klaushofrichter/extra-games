@@ -54,19 +54,21 @@ export function mount(root, ctx) {
       if (!view.myTurn || view.phase !== "lay") return;
       const p = view.places.find((q) => q.x === x && q.y === y);
       if (!p) return;
-      // One tap turns it, two quick ones lay it (where that ends the turn at once, only the button does).
+      // One tap turns it at once, two quick ones lay it as it lay before them (where that ends the turn, only the button does).
       if (view.aim && view.aim.x === x && view.aim.y === y) {
-        if (!tap) return void (tap = setTimeout(() => { tap = 0; if (view.myTurn) turn(); }, 300));
-        clearTimeout(tap); tap = 0;
-        if (!view.ends) send("lay", () => ({ ...view.aim, moves: view.moves }));
-        else $("[data-do=lay]")?.animate([{}, { transform: "scale(1.1)" }, {}], { duration: 420 });
+        const was = tap;
+        tap = was && Date.now() - was.at < 300 ? null : { at: Date.now(), aim: view.aim, ends: view.ends };
+        if (tap) return void (p.turns.length > 1 && turn());
+        if (!was.ends) return void send("lay", () => ({ ...was.aim, moves: view.moves }));
+        if (p.turns.length > 1) aim(p, was.aim.turn);
+        $("[data-do=lay]")?.animate([{}, { transform: "scale(1.1)" }, {}], { duration: 420 });
         return;
       }
       buzz(10);
       aim(p, p.turns.includes(view.aim?.turn) ? view.aim.turn : p.turns[0]);
     },
   });
-  let tap = 0;
+  let tap = null; // the tap before: when, and how the tile lay
   const sign = tileSign(root.firstElementChild, { onClose: () => unmark(), view: () => view, land, color: (seat) => playerColor(info, seat), place: (x, y) => { const p = land.onScreen(x, y), m = $(".cqd-map"); return { x: m.offsetLeft + p.x, y: m.offsetTop + p.y, size: p.size }; }, room: () => { const m = $(".cqd-map"), all = root.firstElementChild; return { x0: 4, y0: m.offsetTop + 4, x1: all.clientWidth - 4, y1: Math.max(m.offsetTop + m.clientHeight + 190, all.clientHeight) }; } });
   // A tap on the tile in hand says what it is; a finger that moves takes it.
   $(".cqd-tile").addEventListener("click", () => {
@@ -194,6 +196,6 @@ export function mount(root, ctx) {
   }
   return {
     update: (v, events, i) => draw(ahead.table(v), events, i),
-    destroy() { off.abort(); sign.close(false); clearTimeout(tap); clearInterval(clock); land.destroy(); },
+    destroy() { off.abort(); sign.close(false); clearInterval(clock); land.destroy(); },
   };
 }

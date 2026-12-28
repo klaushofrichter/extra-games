@@ -52,16 +52,18 @@ export function mount(root, ctx) {
     // (a large guest of the sea says who it is; else the tile)
     onTile: (x, y, at) => (at && land.life()?.guestAt(...at) ? sign.tell(land.life().guestAt(...at)) : x === null || view?.phase === "start" ? sign.close() : sign.show(x, y, at)),
   });
-  // A tap on the tile being tried turns it, two quick ones lay it as it lies (Klaus). Where that would end the turn without a
+  // A tap on the tile being tried turns it at once, two quick ones lay it as it lay before them (Klaus). Where that would end the turn without a
   // choice to take it back, only the button does, and shows itself.
-  let tap = 0;
+  let tap = null; // the tap before: when, and how the tile lay
   function tapped(p) {
-    if (tap) {
-      clearTimeout(tap); tap = 0;
-      if (!view.ends) return void act("lay", { ...view.aim, moves: view.moves });
+    const was = tap;
+    tap = was && Date.now() - was.at < 300 ? null : { at: Date.now(), aim: view.aim, ends: view.ends };
+    if (!tap) {
+      if (!was.ends) return void act("lay", { ...was.aim, moves: view.moves });
+      if (p.turns.length > 1) act("aim", was.aim);
       return void bar.animate([{ transform: `${bar.style.transform} scale(1)` }, { transform: `${bar.style.transform} scale(1.12)` }, { transform: `${bar.style.transform} scale(1)` }], { duration: 420, easing: "ease-in-out" });
     }
-    tap = setTimeout(() => { tap = 0; if (mine() && view.aim && p.turns.length > 1) act("aim", { ...view.aim, turn: p.turns[(p.turns.indexOf(view.aim.turn) + 1) % p.turns.length] }); }, 300);
+    if (p.turns.length > 1) act("aim", { ...view.aim, turn: p.turns[(p.turns.indexOf(view.aim.turn) + 1) % p.turns.length] });
   }
   /** The players' boxes, the panels and the buttons, as the board's side sees them: what is told or asked never lies on them. */
   function keepOut() { return [...root.querySelectorAll(".kit-plate, .cq-panel, .cq-spin, .cq-mini:not([hidden])")].map(lies).filter((r) => r.x1 > r.x0); }
@@ -424,6 +426,6 @@ export function mount(root, ctx) {
       const ms = until - Date.now();
       if (ms > 0) await new Promise((ok) => { const t = setTimeout(ok, ms); early = () => { early = null; clearTimeout(t); setTimeout(ok, 500); }; });
     },
-    destroy() { off.abort(); barSize.disconnect(); party?.stop(); clearTimeout(hiding); sign.close(false); clearTimeout(tap); clearInterval(clock); root.classList.remove("cq-choosing", "cq-boxes"); timers.forEach(clearTimeout); land.destroy(); waves.stop(); clearInterval(calls); back.remove(); box.remove(); upper.remove(); },
+    destroy() { off.abort(); barSize.disconnect(); party?.stop(); clearTimeout(hiding); sign.close(false); clearInterval(clock); root.classList.remove("cq-choosing", "cq-boxes"); timers.forEach(clearTimeout); land.destroy(); waves.stop(); clearInterval(calls); back.remove(); box.remove(); upper.remove(); },
   };
 }
