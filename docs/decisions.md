@@ -5192,3 +5192,4 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Skat, Chess:* code nobody called is gone.
   - *Browser checks:* a check that changes a page's code fails when the code to change is no longer there (`patched` in `scripts/e2e/leeward.py`).
   - *Left as it is:* the studies' own random numbers (Orbit Burn), because their published figures would change; the AI players' outlook, because their choices must stay the same and nobody waits for them; splitting the long check of the living sea, and waits in place of fixed pauses in the checks, because both risk new failures for little gain.
+- **E-299 · 2026-12-27 · Klaus** — **Skat and Mahjong: the seed stays in sight during the game** (the question left in E-297). Klaus: "No need to hide the seed". These are games among friends at one table; that a phone's changed page could work out the other hands from it is accepted.
