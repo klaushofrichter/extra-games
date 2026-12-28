@@ -26,8 +26,18 @@ function picture(name, px) {
   const [x, y, w, h] = ATLAS[name], k = px / Math.max(w, h);
   return `<i class="cq-guest" style="width:${px}px;height:${px}px"><i style="width:${w * k}px;height:${h * k}px;background:url(/games/leeward/assets/atlas.webp) ${-x * k}px ${-y * k}px / ${SHEET[0] * k}px ${SHEET[1] * k}px no-repeat"></i></i>`;
 }
+/**
+ * At the end the sea closes round the map, and what a lighthouse saw seems to stop for no reason: where a gap ended it
+ * (E-303). `angle`: how the map is turned, in degrees; the words are the reader's.
+ */
+export function gapsOf(map, tile, angle = 0) {
+  const [x, y] = tile.split(",").map(Number), laid = new Set(map.map((t) => `${t.x},${t.y}`)), q = Math.round(angle / 90);
+  const words = ["above", "to the right", "below", "to the left"], sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const out = sides.flatMap(([dx, dy], i) => ([1, 2].every((k) => laid.has(`${x + k * dx},${y + k * dy}`)) ? [] : [(((i + q) % 4) + 4) % 4])).sort().map((i) => words[i]);
+  return out.length ? `It saw no further ${out.length > 1 ? `${out.slice(0, -1).join(", ")} and ${out.at(-1)}` : out[0]}: no tile was laid there.` : "";
+}
 /** The lines for a tile, the place nearest to where it was tapped first. */
-export function linesOf(view, tile, at) {
+export function linesOf(view, tile, at, angle) {
   const far = (p) => Math.min(...p.parts.filter((q) => q.tile === tile).map((q) => { const [x, y] = spotOf(view.map, tile, q.part); return Math.hypot(x - at[0], y - at[1]); }));
   const name = (seat) => view.houses.find((h) => h.seat === seat)?.name ?? "";
   return view.known.filter((p) => p.parts.some((q) => q.tile === tile)).sort((a, b) => far(a) - far(b)).map((p) => {
@@ -39,7 +49,7 @@ export function linesOf(view, tile, at) {
     // What has paid has no flags any more: the story knows whose they were.
     const paid = view.log.filter((l) => l.points !== undefined && l.source === p.kind && l.tiles.length === p.tiles.length && l.tiles.every((t) => p.tiles.includes(t)));
     const who = p.flags.length ? p.flags.map((f) => ({ seat: f.seat, text: `${name(f.seat)}: ${n(f.n, "flag")}` })) : paid.map((l) => ({ seat: l.seat, text: `${name(l.seat)} got ${n(l.points, "point")}` }));
-    return { kind: p.kind, what, facts: facts.join(" · "), who, none: over || !p.open ? "Nobody held it" : "No flag", glow: { seat: p.flags[0]?.seat ?? paid[0]?.seat ?? -1, tile, tiles: p.tiles, flags: paid.flatMap((l) => l.flags) } };
+    return { kind: p.kind, what, facts: facts.join(" · "), more: over && p.kind === "tower" ? gapsOf(view.map, p.tiles[0], angle) : "", who, none: over || !p.open ? "Nobody held it" : "No flag", glow: { seat: p.flags[0]?.seat ?? paid[0]?.seat ?? -1, tile, tiles: p.tiles, flags: paid.flatMap((l) => l.flags) } };
   });
 }
 
@@ -98,10 +108,10 @@ export function tileSign(layer, { view, land, color, place, room, clear = () => 
   function show(x, y, at) {
     const v = view(), tile = `${x},${y}`;
     if (again(tile)) return;
-    const t = v.map.find((q) => q.x === x && q.y === y), lines = t ? linesOf(v, tile, at) : [];
+    const t = v.map.find((q) => q.x === x && q.y === y), lines = t ? linesOf(v, tile, at, land.lies().angle) : [];
     if (!t && !land.added(x, y)) return;
     const river = /^(spring|reach|river|bridge|lake)/.test(t?.id);
-    const sign = raise(tile, lines.map((l, i) => `<button type="button" data-n="${i}"${i ? "" : ' class="on"'}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[l.kind]}</svg><span><b>${l.what}</b><small>${l.facts}</small><em>${l.who.map((w) => `<i style="--c:${esc(color(w.seat))}">${esc(w.text)}</i>`).join("") || l.none}</em></span></button>`).join("") + (t ? "" : `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.new}</svg><span><b>Uncharted</b><small>Nobody laid this. The sea grew on here after the last tile, and it counts for nobody.</small></span></p>`) + (river ? `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.river}</svg><span><b>The current</b><small>Nobody can hold it</small></span></p>` : ""), place(x, y), { land: v.map, told: (lines[0]?.glow.tiles ?? []).map((k) => place(...k.split(",").map(Number))) });
+    const sign = raise(tile, lines.map((l, i) => `<button type="button" data-n="${i}"${i ? "" : ' class="on"'}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[l.kind]}</svg><span><b>${l.what}</b><small>${l.facts}</small>${l.more ? `<small class="cq-why">${l.more}</small>` : ""}<em>${l.who.map((w) => `<i style="--c:${esc(color(w.seat))}">${esc(w.text)}</i>`).join("") || l.none}</em></span></button>`).join("") + (t ? "" : `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.new}</svg><span><b>Uncharted</b><small>Nobody laid this. The sea grew on here after the last tile, and it counts for nobody.</small></span></p>`) + (river ? `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.river}</svg><span><b>The current</b><small>Nobody can hold it</small></span></p>` : ""), place(x, y), { land: v.map, told: (lines[0]?.glow.tiles ?? []).map((k) => place(...k.split(",").map(Number))) });
     const light = (i) => { if (lines[i]) land.tell([lines[i].glow], { ms: SIGN_MS, follow: false }); };
     light(0);
     sign.addEventListener("click", (e) => {

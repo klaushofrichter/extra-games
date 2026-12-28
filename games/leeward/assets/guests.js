@@ -115,11 +115,18 @@ export function placesOf(what, s, [x, y, h]) {
 /** Where a large one comes up, [x, y, heading], or null: the kraken stays on one place of water, the others go from one
  *  straight to the one beside it (Klaus); on the best there are. @param {{ x: number, y: number, less: number, pool?: [number, number] }[]} places */
 export function wayOf(what, places, random) {
-  const g = LARGE[what], ways = g.alone
+  const g = LARGE[what] ?? {}, ways = g.alone
     ? places.map((p) => ({ less: g.pool && p.pool ? -1 : p.less, way: [...((g.pool && p.pool) || [p.x, p.y]), random() * 6.283] }))
     : places.flatMap((p) => places.filter((q) => Math.abs(q.x - p.x) + Math.abs(q.y - p.y) === 1).map((q) => ({ less: p.less + q.less, way: [p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x)] })));
   const least = Math.min(...ways.map((w) => w.less)), best = ways.filter((w) => w.less === least);
   return best[Math.floor(random() * best.length)]?.way ?? null;
+}
+/** Those that leap out of the water: they need more room than those that swim, over two places of water and never over a bridge (Klaus). */
+export const LEAPERS = ["dolphin", "flying"];
+/** Where they leap: along the middle of two such places side by side; or null. */
+export function leapOver(places, random) {
+  const way = wayOf("", places, random);
+  return way && [way[0] + Math.cos(way[2]) / 2, way[1] + Math.sin(way[2]) / 2, way[2]];
 }
 /** First only a periscope, which has a good look round; then the whole ship, straight to the middle of the next tile, so that it stays on two. (Our own, after the old novel.) */
 function submarine(put, low, top, s, [x, y, h], t) {

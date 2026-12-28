@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { ATLAS } from "../games/leeward/assets/atlas.js";
-import { flight, flock, CUES, FLOCKS, LARGE, largeClock, placesOf, stays, SURPRISES, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
+import { flight, flock, CUES, FLOCKS, LARGE, largeClock, leapOver, LEAPERS, placesOf, stays, swim, SURPRISES, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
 import { often, partsOf } from "../games/leeward/assets/about.js";
 import { anchors, holdings, place, ways } from "../games/leeward/assets/shape.js";
 import { complete, landOf, rimOf } from "../games/leeward/assets/finale.js";
@@ -185,4 +185,25 @@ it("the large guests come by themselves two or three times in a game of 40 minut
   let came = "";
   clock.came((w) => (w === "saucer" ? ((came = w), true) : false), 9 * MIN);
   expect([came, clock.due(20 * MIN), clock.due(21 * MIN)]).toEqual(["saucer", false, true]);
+});
+
+it("the sign says where a gap ended what a lighthouse saw, as the reader sees the map (E-303)", async () => {
+  // @ts-expect-error
+  const { gapsOf } = await import("../games/leeward/assets/sign.js");
+  const row = [0, 1, 2].map((x) => ({ x, y: 0 })), column = [-2, -1, 1, 2].map((y) => ({ x: 0, y }));
+  expect(gapsOf([...row, ...column], "0,0")).toBe("It saw no further to the left: no tile was laid there.");
+  expect(gapsOf([...row, ...column], "0,0", 90)).toBe("It saw no further above: no tile was laid there.");
+  expect(gapsOf([...row, ...column], "0,0", -90)).toBe("It saw no further below: no tile was laid there.");
+  expect(gapsOf(row, "0,0")).toBe("It saw no further above, below and to the left: no tile was laid there.");
+  expect(gapsOf([...row, ...column, { x: -1, y: 0 }, { x: -2, y: 0 }], "0,0")).toBe("");
+});
+
+it("dolphins and flying fish leap within two places of water side by side, never over a bridge (E-305)", () => {
+  expect(leapOver([{ x: 0, y: 0, less: 0 }, { x: 1, y: 1, less: 0 }], Math.random)).toBeNull(); // only corner to corner
+  for (const [a, b] of [[{ x: 3, y: 2, less: 0 }, { x: 4, y: 2, less: 0 }], [{ x: 3, y: 2, less: 0 }, { x: 3, y: 1, less: 0 }]] as const) for (const what of LEAPERS) {
+    const spot = leapOver([a, b], Math.random)!, on = new Set<string>();
+    const put = (_l: string, _n: string, x: number, y: number, size: number) => { for (const dx of [-1, 1]) for (const dy of [-1, 1]) on.add(`${Math.round(x + (dx * size) / 2)},${Math.round(y + (dy * size) / 2)}`); };
+    for (let s = 0; s < stays(what); s += 0.02) swim(put as any, "low" as any, "top" as any, what, s, spot, s);
+    expect([...on].sort(), what).toEqual([`${a.x},${a.y}`, `${b.x},${b.y}`].sort());
+  }
 });
