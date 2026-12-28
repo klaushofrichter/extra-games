@@ -244,7 +244,7 @@ export function mount(root, ctx) {
       const fitsTurned = line && h.cell !== null && h.fits.flat().includes(h.cell);
       const none = noUse(h.kind, h, v.faulty);
       hint.textContent = none ? `${none} Throw it away?` : h.ok ? (line ? "It fits. Lay it there?" : h.to !== null ? `${CARDS[h.kind].name} for ${h.to === v.me ? "yourself" : nameOf(h.to)}?` : h.kind === "look" ? `Look at the ${placeName(h.cell)}?` : "Remove this line?") : fitsTurned ? "It doesn't fit this way. Turn it." : line ? "Drag it on the board, or tap a framed square here." : h.kind === "cut" ? "Tap a line here, or drop it on one on the board." : h.kind === "look" ? (lookedAt(h.kind, h, h.cell) ?? "Tap a corner district, or drop it on one on the board.") : "Choose a player here, or drop it on their box on the board.";
-      el.innerHTML = btn("back", ICON.back, "Take back") + (line ? btn("hturn", ICON.turn, "Turn") : "") + (none ? btn("htoss", ICON.bin, "Throw away", "go") : btn("hok", ICON.ok, verbOf(h.kind), "go", !h.ok));
+      el.innerHTML = btn("back", ICON.back, "Take back") + (line && !v.blown ? btn("hturn", ICON.turn, "Turn") : "") + (none ? btn("htoss", ICON.bin, "Throw away", "go") : btn("hok", ICON.ok, verbOf(h.kind), "go", !h.ok));
       return;
     }
     if (!c) {
@@ -263,7 +263,7 @@ export function mount(root, ctx) {
     else hint.textContent = line ? "Tap a framed square on the map, or drag the card there." : c.kind === "cut" ? "Cable cutter: tap a line on the map." : c.kind === "look" ? (lookedAt(c.kind, c, pick.cell) ?? "Telescope: tap a corner district.") : `${CARDS[c.kind].name}: choose a player, or drag it onto one.`;
     el.innerHTML = pick.toss
       ? btn("no", ICON.back, "Keep it") + btn("toss2", ICON.bin, v.myTurn ? "Throw it away" : "Wait for your turn", "go", !v.myTurn)
-      : btn("toss", ICON.bin, "Throw away") + (line ? btn("turn", ICON.turn, "Turn") : "") + btn("ok", ICON.ok, v.myTurn ? verbOf(c.kind) : "Wait", "go", !ok || !v.myTurn || (line && v.blown));
+      : btn("toss", ICON.bin, "Throw away") + (line && !v.blown ? btn("turn", ICON.turn, "Turn") : "") + btn("ok", ICON.ok, v.myTurn ? verbOf(c.kind) : "Wait", "go", !ok || !v.myTurn || (line && v.blown));
   }
   function drawEnd() {
     const r = view.reveal, el = $(".lod-end");
