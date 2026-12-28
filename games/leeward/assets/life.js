@@ -3,7 +3,7 @@
 // follow the map's camera. It watches how fast the screen keeps up and does less when it doesn't; without WebGL there is
 // no life, and the painter paints the water instead.
 import { ATLAS, SHEET } from "./atlas.js";
-import { flight, flock, fly, LARGE, LARGE_CLOCK, placesOf, stays, SURPRISES, swim, visitor, wayOf, waterOnly } from "./guests.js";
+import { flight, flock, fly, LARGE, LARGE_CLOCK, leapOver, LEAPERS, placesOf, stays, SURPRISES, swim, visitor, wayOf, waterOnly } from "./guests.js";
 import { FAR } from "./paint.js";
 import { noise, place, warp, ways } from "./shape.js";
 import { TILES } from "./tiles.js";
@@ -240,6 +240,8 @@ export function life(under, over, o) {
   }
   const coast = new Map();
   function depth(x, y) { const d = coast.get(`${Math.round(x)},${Math.round(y)}`); if (!d) return null; const i = Math.min(FINE - 1, Math.floor((x + 0.5 - Math.floor(x + 0.5)) * FINE)), j = Math.min(FINE - 1, Math.floor((y + 0.5 - Math.floor(y + 0.5)) * FINE)); return (d[4 * (j * FINE + i)] / 127 - 128 / 127) * FAR; }
+  /** A place for one of those that come by: for the leaping ones two tiles of water only (E-305), for the others open water. */
+  const berth = (what, length, room) => (LEAPERS.includes(what) ? leapOver(waters(), Math.random) : openWater(length, room));
   function come(what, spot) { visit = { what, spot, from: now(), large: what in LARGE }; last = what; o.onSight?.(what); }
   function visitors(t, low, top, guest) {
     // The large ones have a clock of their own (E-301), and wait for water if there is none.
@@ -248,7 +250,7 @@ export function life(under, over, o) {
       LARGE_CLOCK.came((what) => { const spot = wayOf(what, tiles, Math.random); if (spot) come(what, spot); return !!spot; }, Date.now());
     }
     if (!o.calm && !visit && t > next) {
-      const what = visitor(last, Math.random()), spot = openWater(what === "whale" || what === "octopus" ? 0.5 : 0.7, what === "whale" ? 0.24 : 0.13);
+      const what = visitor(last, Math.random()), spot = berth(what, what === "whale" || what === "octopus" ? 0.5 : 0.7, what === "whale" ? 0.24 : 0.13);
       next = t + (spot ? 80 + Math.random() * 110 : 12);
       if (spot) come(what, spot);
     }
@@ -402,7 +404,7 @@ export function life(under, over, o) {
     /** A guest now, whatever the clock says; false if there is no water for it, or one of the large ones is here. */
     call(what) {
       if (visit?.large) return false;
-      const way = what in LARGE ? wayOf(what, waters(), Math.random) : openWater(0.6, 0.13);
+      const way = what in LARGE ? wayOf(what, waters(), Math.random) : berth(what, 0.6, 0.13);
       if (way) come(what, way);
       return !!way;
     },
