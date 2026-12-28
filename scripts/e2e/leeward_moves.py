@@ -278,6 +278,8 @@ def ending(p):
     wait(lambda: board.locator(".cq-fill").count() > 20 and board.evaluate("[...document.querySelectorAll('.cq-tile')].every((e) => e.matches('.cq-flat') || e.querySelector('canvas'))"), 60, "the sea to be painted")
     board.wait_for_timeout(1500)
     board.screenshot(path=f"{OUT}/end.png")
+    said = board.locator(".kit-plate").all_inner_texts() + board.locator(".cq-house").all_inner_texts()
+    assert not any("flag" in t for t in said) and board.locator(".cq-left").count() == 0, f"flags beside the points at the end: {said}"
 
     eye = br.new_page()
 
@@ -315,8 +317,11 @@ def ending(p):
     assert got == has, f"the map tells {got} points, the list {has}"
     board.locator(".cq-house").first.click()
     assert not board.locator(".cq-worth").count(), "a second tap doesn't put them away"
-    # A lighthouse a gap stopped: its sign says where, as the board shows it now (turned by a quarter), and what was never laid is paler (E-303).
-    assert not board.locator(".cq-pale.cq-on").count(), "the sea stays pale"
+    # A lighthouse a gap stopped: its sign says where, as the board shows it now (turned by a quarter) (E-303), and the sea keeps its colour (E-313).
+    # The colour of the open sea at the left edge.
+    sea = lambda: eye.evaluate("""async (d) => { const i = new Image(); i.src = 'data:image/png;base64,' + d; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d');
+          g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, 60, i.height, 0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); }""", base64.b64encode(board.screenshot()).decode())
+    calm_sea = sea()
     towers = board.evaluate("""async () => {
       const { TILES } = await import('/games/leeward/assets/tiles.js'), laid = [...document.querySelectorAll('.cq-tile:not(.cq-fill)')].map((e) => e.getBoundingClientRect());
       const mid = (r) => [r.x + r.width / 2, r.y + r.height / 2], size = laid[0].width, has = (x, y) => laid.some((r) => { const [u, w] = mid(r); return Math.hypot(u - x, w - y) < size / 3; });
@@ -332,8 +337,8 @@ def ending(p):
         if "Lighthouse" in sign.inner_text() and t["gaps"]:
             why = sign.locator(".cq-why").inner_text()
             assert why.startswith("It saw no further ") and all((g in why) == (g in t["gaps"]) for g in ("above", "to the right", "below", "to the left")), f"{why!r}, but gaps {t['gaps']}"
-            assert board.locator(".cq-pale.cq-on path").count() == 1, "what was never laid isn't pale"
             board.wait_for_timeout(500)
+            assert sea()[0] < calm_sea[0] + 25, f"the sea gets paler with the sign: {calm_sea} -> {sea()}"  # (paler: 65 more red; the view may move a little)
             board.screenshot(path=f"{OUT}/end-lighthouse-{seen}.png")
             seen += 1
         board.mouse.click(t["x"], t["y"])

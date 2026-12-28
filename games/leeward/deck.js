@@ -192,7 +192,7 @@ export function mount(root, ctx) {
     land.marks(v.phase === "plant" && v.myTurn ? plantMarks(v, playerColor(i, v.turn)) : []);
     const lines = story(v, (seat) => playerColor(i, seat), (p, name) => `${p.points === undefined ? banner(playerColor(i, p.seat)) : `<b>+${p.points}</b>`} <strong>${name}</strong> <span>${esc(p.why)}</span>`, 12), log = $(".cqd-log");
     if (log.dataset.html !== lines) { log.innerHTML = lines; log.dataset.html = lines; }
-    $(".cqd-houses").innerHTML = ranked(v).map((x) => `<div class="${x.seat === v.turn ? "on" : ""}${x.seat === shown ? " shown" : ""}" data-seat="${x.seat}" style="--c:${playerColor(i, x.seat)}"><span>${esc(x.name)}</span><b>${x.score}</b><i>${banner(playerColor(i, x.seat))}${x.left}</i></div>`).join("");
+    $(".cqd-houses").innerHTML = ranked(v).map((x) => `<div class="${x.seat === v.turn ? "on" : ""}${x.seat === shown ? " shown" : ""}" data-seat="${x.seat}" style="--c:${playerColor(i, x.seat)}"><span>${esc(x.name)}</span><b>${x.score}</b>${v.phase === "over" ? "" : `<i>${banner(playerColor(i, x.seat))}${x.left}</i>`}</div>`).join("");
   }
   return {
     update: (v, events, i) => draw(ahead.table(v), events, i),
