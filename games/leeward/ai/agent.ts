@@ -9,7 +9,7 @@ export type Style = "balanced" | "islander" | "builder" | "keeper" | "fisher" | 
 type Taste = { town: number; road: number; tower: number; meadow: number; care: number };
 export const STYLES: Record<Style, Taste> = {
   balanced: { town: 1, road: 1, tower: 1, meadow: 1, care: 1 },
-  // A strong liking costs games (scripts/styles.ts): these lean, and stay as strong as the others.
+  // A strong liking costs games (scripts/leeward-styles.ts): these lean, and stay as strong as the others.
   islander: { town: 1.18, road: 0.95, tower: 0.95, meadow: 0.95, care: 1 },
   builder: { town: 0.95, road: 1.2, tower: 0.95, meadow: 0.95, care: 1 },
   keeper: { town: 0.95, road: 0.95, tower: 1.3, meadow: 0.95, care: 1 },

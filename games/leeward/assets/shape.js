@@ -94,7 +94,7 @@ export function anchors(id) {
   return out;
 }
 
-/** The picture of a single tile, as in the hand (made by scripts/tile-pictures.py). */
+/** The picture of a single tile, as in the hand (made by scripts/leeward-tile-pictures.py). */
 export const tileUrl = (id) => `/games/leeward/assets/tiles/${id}.webp`;
 
 /**

@@ -306,7 +306,6 @@ var Solver = class {
 	gt = TABLES[0];
 	cval = CVAL[0];
 	bp = BPTS[0];
-	game = 0;
 	decl = 0;
 	obj = 0;
 	isNull = false;
@@ -366,7 +365,6 @@ var Solver = class {
 	}
 	setup(pos) {
 		const g = pos.game;
-		this.game = g;
 		this.isNull = g === 5;
 		this.decl = pos.declarer;
 		this.obj = this.isNull ? 1 : pos.objective ?? 0;

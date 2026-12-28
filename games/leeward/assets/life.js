@@ -3,9 +3,9 @@
 // follow the map's camera. It watches how fast the screen keeps up and does less when it doesn't; without WebGL there is
 // no life, and the painter paints the water instead.
 import { ATLAS, SHEET } from "./atlas.js";
-import { flight, flock, fly, placesOf, stays, SURPRISES, swim, visitor, wayOf, waterOnly } from "./guests.js";
-import { FAR, sheet } from "./paint.js";
-import { fbm, noise, place, warp, ways } from "./shape.js";
+import { flight, flock, fly, LARGE, placesOf, stays, SURPRISES, swim, visitor, wayOf, waterOnly } from "./guests.js";
+import { FAR } from "./paint.js";
+import { noise, place, warp, ways } from "./shape.js";
 import { TILES } from "./tiles.js";
 
 const SPAN = 48, FINE = 32; // the sea's data: 48 × 48 tiles, coming round again, 32 × 32 spots each
@@ -144,7 +144,7 @@ function setLaid(gl, map) {
 
 /**
  * @param {HTMLElement} under  where the water lies (first in it), and @param {HTMLElement} over  what moves over the tiles
- * @param {{ atlas: CanvasImageSource, camera: () => { x: number, y: number, size: number, angle: number }, onFail: (why: string) => void, onSlow?: (level: number) => void, onSight?: (what: string) => void }} o
+ * @param {{ atlas: CanvasImageSource, camera: () => { x: number, y: number, size: number, angle: number }, onFail: (why: string) => void, onSight?: (what: string) => void }} o
  *   angle in degrees; onSight: a whale or dolphins come up
  */
 export function life(under, over, o) {
@@ -240,7 +240,7 @@ export function life(under, over, o) {
   }
   const coast = new Map();
   function depth(x, y) { const d = coast.get(`${Math.round(x)},${Math.round(y)}`); if (!d) return null; const i = Math.min(FINE - 1, Math.floor((x + 0.5 - Math.floor(x + 0.5)) * FINE)), j = Math.min(FINE - 1, Math.floor((y + 0.5 - Math.floor(y + 0.5)) * FINE)); return (d[4 * (j * FINE + i)] / 127 - 128 / 127) * FAR; }
-  function come(what, spot) { visit = { what, spot, from: now() }; last = what; o.onSight?.(what); }
+  function come(what, spot) { visit = { what, spot, from: now(), large: what in LARGE }; last = what; o.onSight?.(what); }
   function visitors(t, low, top, guest) {
     if (!o.calm && !visit && t > next) {
       const rare = Math.random() < 0.02 && any1(SURPRISES), far = rare && wayOf(rare, waters(), Math.random);
@@ -250,7 +250,7 @@ export function life(under, over, o) {
     }
     if (visit) {
       const s = t - visit.from;
-      if (s >= stays(visit.what)) { visit = null; if (called) { called = false; me.surprise(); } } else swim(put, SURPRISES.includes(visit.what) ? guest : low, top, visit.what, s, visit.spot, t, clear);
+      if (s >= stays(visit.what)) { visit = null; if (called) { called = false; me.surprise(); } } else swim(put, visit.large ? guest : low, top, visit.what, s, visit.spot, t, clear);
     }
     if (!o.calm && !birds && t > nextBirds && map.length) flyOver(flock(lastFlock, Math.random()));
     if (birds) {
@@ -307,7 +307,8 @@ export function life(under, over, o) {
   }
   function common(gl, u, t) { const c = o.camera(); gl.uniform2f(u.view, under.clientWidth, under.clientHeight); if (u.open) gl.uniform3f(u.open, sea.x, sea.y, sea.r); if (u.tone) gl.uniform1f(u.tone, tone); if (u.cam) { gl.uniform3f(u.cam, c.x, c.y, c.size); gl.uniform1f(u.angle, (c.angle * Math.PI) / 180); gl.uniform1f(u.time, t); } }
   /** An error here must not stop the map: the painter takes over. */
-  function draw() { try { frameNow(); } catch (e) { console.error("Leeward's living sea:", e); fail(e); } }
+  let drawn = false;
+  function draw() { drawn = true; try { frameNow(); } catch (e) { console.error("Leeward's living sea:", e); fail(e); } }
   function frameNow() {
     if (gone || !under.clientWidth) return;
     const t = now();
@@ -348,7 +349,7 @@ export function life(under, over, o) {
   // coarser, then slower too; if that isn't enough, the painter takes over and nothing moves.
   const LEVELS = [{ sea: 1, every: 2 }, { sea: 0.6, every: 2 }, { sea: 0.45, every: 3 }];
   let tick = 0, before = 0, slow = 0, watched = 0, late = 0;
-  function set(l) { if (l >= LEVELS.length) return void fail("too slow"); level = l; slow = watched = 0; o.onSlow?.(level); }
+  function set(l) { if (l >= LEVELS.length) return void fail("too slow"); level = l; slow = watched = 0; }
   function loop(ts) {
     if (gone) return;
     frame = requestAnimationFrame(loop);
@@ -358,11 +359,13 @@ export function life(under, over, o) {
     late = dt > 400 ? late + 1 : Math.max(0, late - 0.5);
     if (late >= 5) return void ((late = 0), set(level + 1));
     const { every } = LEVELS[level];
-    if (every && ++tick % every === 0) draw();
+    // The map draws the sea itself when it moves: once a frame is enough.
+    if (every && ++tick % every === 0 && !drawn) draw();
+    drawn = false;
     watched++; if (dt > 27) slow++;
     if (watched >= 150) { if (slow > watched * 0.4) return void set(level + 1); slow = watched = 0; }
   }
-  set(o.level ?? 0);
+  set(0);
   frame = requestAnimationFrame(loop);
 
   function destroy() { gone = true; cancelAnimationFrame(frame); for (const gl of [A, B]) gl.getExtension("WEBGL_lose_context")?.loseContext(); bye(); }
@@ -391,29 +394,28 @@ export function life(under, over, o) {
     spread(x, y, far, seconds) { if (far && sea.goal) sea.goal = Math.max(sea.goal, far); else Object.assign(sea, { x, y, r: 0, goal: far, pace: far / seconds }); },
     /** How bright the mist is, from 0 (dusk) to 1. */
     setTone(k) { tone = k; },
-    draw, destroy, level: () => level, frames: () => count,
+    draw, destroy,
     /** A guest now, whatever the clock says; false if there is no water for it, or one of the large ones is here. */
     call(what) {
-      if (SURPRISES.includes(visit?.what)) return false;
-      const way = SURPRISES.includes(what) ? wayOf(what, waters(), Math.random) : openWater(0.6, 0.13);
+      if (visit?.large) return false;
+      const way = what in LARGE ? wayOf(what, waters(), Math.random) : openWater(0.6, 0.13);
       if (way) come(what, way);
       return !!way;
     },
     /** The next of the large ones, in turn (Klaus); who has no place now is passed over. While one is here the next waits
      *  until it has gone. */
     surprise() {
-      if (SURPRISES.includes(visit?.what)) { called = true; return false; }
+      if (visit?.large) { called = true; return false; }
       for (let i = 0; i < SURPRISES.length; i++) if (me.call(SURPRISES[turn++ % SURPRISES.length])) return true;
       return false;
     },
     /** The large one that is on the place x, y now, with all its places; or null. */
     guestAt(x, y) {
-      const on = SURPRISES.includes(visit?.what) ? placesOf(visit.what, now() - visit.from, visit.spot) : [];
+      const on = visit?.large ? placesOf(visit.what, now() - visit.from, visit.spot) : [];
       return on.some(([u, v]) => u === Math.round(x) && v === Math.round(y)) ? { what: visit.what, places: on } : null;
     },
     /** The tiles (their places in the map) where a flag stands. */
     setFlags(list) { flags = new Set(list); },
-    flyOver,
   };
   return me;
 }

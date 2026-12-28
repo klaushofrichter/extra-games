@@ -97,6 +97,8 @@ export function shape(id) {
   shapes.set(id, out);
   return out;
 }
+/** The arrowhead of the ways into the station (`url(#ob-tip)`): goes into the `<defs>` of the drawing that shows them. */
+export const TIP = '<marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker>';
 /** The painted track (scripts/orbit-burn-track.py), in the units of the drawing. */
 export const trackImage = (url) => `<image href="${url}" width="${MAP_W}" height="${MAP_H}" preserveAspectRatio="none"/>`;
 /** The track as SVG markup, plain: for the picture in the rules. */

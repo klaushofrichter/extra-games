@@ -35,6 +35,16 @@ describe("Orbit Burn at the table", () => {
     expect(end.table.rows).toHaveLength(n);
     expect(end.text).toMatch(/win/);
   });
+  it("names no winner when every ship dropped out with nothing", () => {
+    const rt = play(2, { laps: "2" }, 14);
+    const out = structuredClone(rt.state as any);
+    for (const p of out.pilots) p.points = 0;
+    for (const ship of out.race.ships) ship.place = -1;
+    const end = game.def.isOver(out) as any;
+    expect(end.highlights.winners).toEqual([]);
+    expect(end.text).toMatch(/^Nobody wins: every ship dropped out after \d+ rounds?\.$/);
+    expect(end.table.rows.map((r: unknown[]) => r[2])).toEqual(["out", "out"]);
+  });
   it("flies with a modifier when the ship is dragged on the board to a space only that reaches, and the board never says so before", () => {
     const used = new Set<string>();
     for (let seed = 1; seed < 12 && used.size < 3; seed++) play(4, { laps: "2" }, seed, (rt) => {

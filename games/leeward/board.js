@@ -7,7 +7,8 @@ import { otherOf, tileOf } from "./assets/carry.js";
 import { tileSign } from "./assets/sign.js";
 import { celebrate, SHOW, winnersOf } from "./assets/winner.js";
 import { BOARD_STEPS, bounds, fit, whole } from "./assets/fit.js";
-import { flagsOf, longPress, passWord, placeOf, plantButtons, plantMarks, ranked, story } from "./assets/told.js";
+import { CUES, LARGE } from "./assets/guests.js";
+import { flagsOf, longPress, mod4, passWord, placeOf, plantButtons, plantMarks, ranked, shortWay, story } from "./assets/told.js";
 import { beach, cue, loadSounds } from "./assets/sounds.js";
 
 const TILT = 7; // degrees
@@ -29,7 +30,6 @@ export function mount(root, ctx) {
   const act = (name, payload) => ctx.act(view.turn, name, payload);
   /** The map's quarter turns as this board's own side sees them: the corner arrows turn the panels, never the map (E-284). */
   const seenTurn = () => quarter() - Math.round(info.rotation / 90);
-  const mod4 = (n) => ((n % 4) + 4) % 4;
 
   const land = mapView(mapEl, {
     color: (seat) => playerColor(info, seat),
@@ -38,7 +38,7 @@ export function mount(root, ctx) {
     layer: box,
     hand: $(".cq-tilebox"),
     onGrab: grab,
-    onSight: (what) => { if (what === "whale") cue(info, "whale", 2.6); if (what === "dolphin") cue(info, "dolphin", 0.3); if (what === "gull") gulls(1.5); if (what === "sub") { cue(info, "gurgle", 0.6); cue(info, "gurgle", 10); cue(info, "conch", 13.9); } if (what === "kraken") { cue(info, "gurgle", 2.4); cue(info, "gurgle", 8); cue(info, "whale", 9.5); } if (what === "nessie") { cue(info, "gurgle", 1); cue(info, "gurgle", 4.4); cue(info, "whale", 6.4); } if (what === "pirates") { cue(info, "wave", 1); for (const at of [11, 11.28, 11.56, 12.4, 12.68, 12.96]) cue(info, "cannon", at); } if (what === "lizard") { cue(info, "wave", 1); cue(info, "gurgle", 7.4); cue(info, "whale", 10.8); cue(info, "splash3", 14.6); } if (what === "saucer") { cue(info, "countdown"); cue(info, "saucer", 2.4); cue(info, "launch", 8.4); cue(info, "splash2", 8.6); } if (what === "flying") cue(info, "splash3", 0.5); },
+    onSight: (what) => { if (what === "gull") return gulls(1.5); for (const [name, at] of LARGE[what]?.cues ?? CUES[what] ?? []) cue(info, name, at); },
     onHold(on) { if (!on && view) lie(); drawBar(); },
     onPlace(x, y) {
       if (!mine() || view.phase !== "lay") return;
@@ -63,16 +63,16 @@ export function mount(root, ctx) {
     tap = setTimeout(() => { tap = 0; if (mine() && view.aim && p.turns.length > 1) act("aim", { ...view.aim, turn: p.turns[(p.turns.indexOf(view.aim.turn) + 1) % p.turns.length] }); }, 300);
   }
   /** The players' boxes, the panels and the buttons, as the board's side sees them: what is told or asked never lies on them. */
-  function clear() { return [...root.querySelectorAll(".kit-plate, .cq-panel, .cq-spin, .cq-mini:not([hidden])")].map(lies).filter((r) => r.x1 > r.x0); }
+  function keepOut() { return [...root.querySelectorAll(".kit-plate, .cq-panel, .cq-spin, .cq-mini:not([hidden])")].map(lies).filter((r) => r.x1 > r.x0); }
   function lies(e) {
       const f = localFrame(box), m = box.getBoundingClientRect(), cx = m.left + m.width / 2, cy = m.top + m.height / 2;
       const r = e.getBoundingClientRect(), a = f(r.left - cx, r.top - cy), b = f(r.right - cx, r.bottom - cy), X = box.clientWidth / 2, Y = box.clientHeight / 2;
       return { x0: X + Math.min(a.x, b.x), y0: Y + Math.min(a.y, b.y), x1: X + Math.max(a.x, b.x), y1: Y + Math.max(a.y, b.y) };
   }
   // The sign stands in a layer of its own, over the players' boxes: where it finds no other place it hides them for a moment (Klaus).
-  const sign = tileSign(upper, { clear, onClose: unmark, view: () => view, land, color: (seat) => playerColor(info, seat), place: (x, y) => { const p = land.onScreen(x, y); return { x: mapEl.offsetLeft + p.x, y: mapEl.offsetTop + p.y, size: p.size }; }, room: () => ({ x0: mapEl.offsetLeft + 6, y0: mapEl.offsetTop + 6, x1: mapEl.offsetLeft + mapEl.clientWidth - 6, y1: mapEl.offsetTop + mapEl.clientHeight - 6 }) });
+  const sign = tileSign(upper, { clear: keepOut, onClose: unmark, view: () => view, land, color: (seat) => playerColor(info, seat), place: (x, y) => { const p = land.onScreen(x, y); return { x: mapEl.offsetLeft + p.x, y: mapEl.offsetTop + p.y, size: p.size }; }, room: () => ({ x0: mapEl.offsetLeft + 6, y0: mapEl.offsetTop + 6, x1: mapEl.offsetLeft + mapEl.clientWidth - 6, y1: mapEl.offsetTop + mapEl.clientHeight - 6 }) });
   function grab(what, el) {
-    return tileOf(what, el, { now: () => ({ view, mine: mine() }), act: (name, payload) => mine() && act(name, payload), home: $(".cq-tilebox"), box: $(".cq-hand"), lies: () => handTurn * 90 + TILT, tilt: TILT, turn: mod4((loose?.turn ?? handTurn) - seenTurn()), began: clear, stay });
+    return tileOf(what, el, { now: () => ({ view, mine: mine() }), act: (name, payload) => mine() && act(name, payload), home: $(".cq-tilebox"), box: $(".cq-hand"), lies: () => handTurn * 90 + TILT, tilt: TILT, turn: mod4((loose?.turn ?? handTurn) - seenTurn()), began: dropLoose, stay });
   }
   // Let go anywhere on the board, the tile lies there until it is taken again, from there or from the hand.
   function stay(img, turn, from) {
@@ -81,15 +81,15 @@ export function mount(root, ctx) {
     setTimeout(tidy, 800);
     dim();
   }
-  function clear() { loose?.img.remove(); loose = null; dim(); }
+  function dropLoose() { loose?.img.remove(); loose = null; dim(); }
   /** It goes when the turn is over or the tile was put on the map, e.g. on the phone (what comes in just after it was let go is older). */
   function tidy() {
     if (!loose) return;
     const a = view.aim, f = loose.from, young = Date.now() - loose.since < 700;
-    if (!mine() || view.tile !== loose.tile) return clear();
+    if (!mine() || view.tile !== loose.tile) return dropLoose();
     // Taken up from where it was tried or laid, and the table still has it there: it is told that the tile lies beside the map.
     if (a && f && !loose.told && a.x === f.x && a.y === f.y && Date.now() - loose.since < 4000) { loose.told = true; loose.since = Date.now(); return void act("aim", {}); }
-    if (!young && (a || view.phase !== "lay")) clear();
+    if (!young && (a || view.phase !== "lay")) dropLoose();
   }
   const dim = () => { $(".cq-tilebox").classList.toggle("cq-laid", view.phase !== "lay" || !!view.aim || !!loose); land.hideAim(!!loose); };
   $(".cq-tilebox").addEventListener("pointerdown", (e) => { const t = e.button ? null : grab("hand", e.target); if (t) land.carry(e, t); });
@@ -281,7 +281,7 @@ export function mount(root, ctx) {
     const key = [t.x, t.y, l.tiles.length, l.flags.length, Math.round(l.size), Math.round(l.angle), ...(land.busy() ? [] : [Math.round(l.x * 4), Math.round(l.y * 4)])].join();
     stand.follow({ x: ox + p.x, y: oy + p.y }, key, (w, h) => {
       const at = (x, y) => { const q = land.onScreen(x, y, true); return { x: ox + q.x, y: oy + q.y, size: q.size }; }, me = at(t.x, t.y);
-      const room = { x0: ox + 6, y0: oy + 6, x1: ox + mapEl.clientWidth - 6, y1: oy + mapEl.clientHeight - 6 }, spot = spotFor(w, h, me, l.tiles.map((q) => at(q.x, q.y)), l.flags.map((f) => at(f.x, f.y)), room, clear());
+      const room = { x0: ox + 6, y0: oy + 6, x1: ox + mapEl.clientWidth - 6, y1: oy + mapEl.clientHeight - 6 }, spot = spotFor(w, h, me, l.tiles.map((q) => at(q.x, q.y)), l.flags.map((f) => at(f.x, f.y)), room, keepOut());
       return spot ? { x: spot.x - me.x, y: spot.y - me.y } : { x: 0, y: me.size / 2 + 16 + h / 2 };
     });
   }
@@ -372,7 +372,7 @@ export function mount(root, ctx) {
       $(".cq-hand").style.setProperty("--c", c);
       $(".cq-who").innerHTML = v.phase === "over" ? "The sea is charted" : v.phase === "start" ? "A new sea" : `<b>${esc(v.turnName)}</b> ${v.phase === "lay" ? "lays a tile" : v.choices.length ? "may plant a flag" : "may cash in"}`;
       if (v.tile !== handTile) { handTile = v.tile; handTurn = 0; $(".cq-tilebox").innerHTML = v.tile ? `<img src="${tileUrl(v.tile)}" alt="The tile to lay" draggable="false">` : ""; }
-      if (v.aim && !(was?.aim && was.aim.turn === v.aim.turn && was.tile === v.tile)) handTurn += (mod4(v.aim.turn + seenTurn() - handTurn) + 2) % 4 - 2;
+      if (v.aim && !(was?.aim && was.aim.turn === v.aim.turn && was.tile === v.tile)) handTurn = shortWay(handTurn, v.aim.turn + seenTurn());
       lean();
       tidy();
       dim();

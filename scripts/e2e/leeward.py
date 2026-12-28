@@ -39,6 +39,22 @@ WIDE = """() => [...document.querySelectorAll('.cqd > *, .cqd-bar button, .cqd-h
 NO_GL = ["--disable-gpu", "--disable-software-rasterizer", "--disable-3d-apis"]
 CARRIED = "() => document.querySelectorAll('.cq-carried').length"
 WHERE = "(at) => { const [x, y] = at.split(',').map(Number), w = document.querySelector('.cq-world'), r = w.parentElement.getBoundingClientRect(), p = new DOMPoint(x * 150, y * 150).matrixTransform(new DOMMatrix(getComputedStyle(w).transform)); return [r.x + p.x, r.y + p.y]; }"
+
+
+def patched(page, glob, *swaps, more=""):
+    """The page gets the file with each (old, new) put in, and `more` at its end. A text that is no longer there is an error:
+    else the check would silently look at something else."""
+    def go(r):
+        x = r.fetch()
+        t = x.text()
+        for old, new in swaps:
+            if old not in t:
+                errors.append(f"{glob}: nothing to patch: {old[:60]}")
+            t = t.replace(old, new)
+        r.fulfill(response=x, body=t + more)
+    page.route(glob, go)
+
+
 middle = lambda e: (lambda b: (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2))(e.bounding_box())
 state = lambda page: page.locator(".cq-aim:not([hidden]) img").count()
 

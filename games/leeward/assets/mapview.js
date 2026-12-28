@@ -49,7 +49,7 @@ export function mapView(host, o) {
   // The painter works beside the page and sends each tile's picture when it is ready; until then the tile shows as it was
   // in the hand. On the board the water moves (life.js), on a phone it is painted.
   let live = null, crew = null, scene = null, hold = 0, tooSlow = false;
-  const arrived = new Map();
+  const arrived = new Set();
   /** @param {{ plain?: boolean, life?: boolean, calm?: boolean, res?: number, detail?: number, sharp?: number }} s  plain: the tiles as they were in the hand */
   async function setScene(s) {
     // A computer that was too slow for the moving sea keeps the painted one, until somebody chooses "A picture" and back.
@@ -64,7 +64,7 @@ export function mapView(host, o) {
       try {
         const { atlas } = await pictures();
         if (scene !== s) return;
-        live = life(waterEl, lifeEl, { atlas, sharp: s.sharp ?? 1, calm: s.calm, camera: () => ({ x: cam.x, y: cam.y, size: size(), angle: cam.a }), onFail: () => { tooSlow = true; scene = live = null; setScene(s); }, onSlow: o.onSlow, onSight: o.onSight });
+        live = life(waterEl, lifeEl, { atlas, sharp: s.sharp ?? 1, calm: s.calm, camera: () => ({ x: cam.x, y: cam.y, size: size(), angle: cam.a }), onFail: () => { tooSlow = true; scene = live = null; setScene(s); }, onSight: o.onSight });
         alive = !!live;
         live?.setTone(tone);
         live?.setFlags([...banners.values()].filter((b) => !b.gone).map((b) => b.tile));
@@ -292,7 +292,7 @@ export function mapView(host, o) {
       const img = div("cq-tile", tilesEl);
       img.appendChild(handPicture(t));
       at(img, t.x, t.y);
-      if (had && fresh) arrived.set(k, true);
+      if (had && fresh) arrived.add(k);
       if (had && fresh && !still()) {
         if (aim && aim.x === t.x && aim.y === t.y) img.classList.add("cq-set"); // everyone saw it there
         else if (o.hand) { fly(t, img); hold = performance.now() + FLIGHT; }
@@ -424,7 +424,7 @@ export function mapView(host, o) {
       close(quarter);
       const more = closing.tiles;
       filled = more;
-      for (const t of more) { const k = key(t.x, t.y), e = div("cq-tile cq-fill", tilesEl); at(e, t.x, t.y); tiles.set(k, e); arrived.set(k, true); }
+      for (const t of more) { const k = key(t.x, t.y), e = div("cq-tile cq-fill", tilesEl); at(e, t.x, t.y); tiles.set(k, e); arrived.add(k); }
       send();
     }, wait);
   }

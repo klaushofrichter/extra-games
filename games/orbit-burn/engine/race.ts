@@ -212,7 +212,7 @@ export function options(t: Track, r: Race, ship: number, p: Pick): Option[] {
   const s = r.ships[ship], taken = occupied(t, r, ship), n = power(r, ship, p), last = s.line === r.rules.laps;
   // Deflector Shield: a blocked ship pushes on a little, as far as the track is free.
   if (p.mod === "shield") {
-    for (let k = Math.min(n - 1, TUNE.shieldMax); k > 0; k--) { const o = options(t, { ...r, dragged: [], ships: r.ships }, ship, { card: k }); if (o.length) return o; }
+    for (let k = Math.min(n - 1, TUNE.shieldMax); k > 0; k--) { const o = options(t, { ...r, dragged: [] }, ship, { card: k }); if (o.length) return o; }
     return [];
   }
   const dock: Option[] | undefined = r.rules.dock === "stop" && !s.fueled ? [] : undefined;

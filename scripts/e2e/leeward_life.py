@@ -119,7 +119,8 @@ def main():
                     return lit() == 1
                 wait(tapped, 10, "a player's flags")  # (the next tile ends it, too)
                 if way == "again":
-                    board.locator(".cq-house.shown").click()
+                    # (The list is drawn anew with every move, so its rows don't hold still for a careful click.)
+                    wait(lambda: tapped() and board.evaluate("(() => { const e = document.querySelector('.cq-house.shown'); e?.click(); return !!e; })()"), 10, "a tap on the lit player")
                 wait(lambda: lit() == 0, 1 if way == "again" else 12, f"the flags to go ({way})")
             # (A long game: it must not end before this is all seen, since at the end the whole land shows.)
             assert a("GET", "/state")["phase"] == "active", "the game ended before the checks were through"

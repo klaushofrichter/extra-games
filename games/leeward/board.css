@@ -109,7 +109,6 @@
 .cq-tilebox.cq-grip:not(.cq-laid) img { box-shadow: 0 0 0 3px #ffe08a, 0 6px 16px rgba(0, 0, 0, 0.5); }
 .cq-tilebox.cq-meet { outline: 4px solid #ffe08a; outline-offset: 8px; border-radius: 8px; }
 .cq-other { border-color: rgba(255, 236, 178, 0.4); touch-action: none; }
-.cq-other.cq-lent img { opacity: 0.25; }
 /* The story */
 .cq-lines .cq-planted { display: flex; gap: 6px; align-items: center; background: none; padding-top: 3px; padding-bottom: 3px; }
 .cq-planted svg { flex: none; width: 15px; height: 20px; }

@@ -4,7 +4,7 @@ import { esc, playerColor, remainingMs, ROT, useStyles } from "/shared/board-kit
 import { banner, mapView } from "./assets/mapview.js";
 import { tileUrl } from "./assets/shape.js";
 import { otherOf, tileOf } from "./assets/carry.js";
-import { flagsOf, longPress, passWord, placeOf, plantButtons, plantMarks, ranked, story } from "./assets/told.js";
+import { flagsOf, longPress, mod4, passWord, placeOf, plantButtons, plantMarks, ranked, shortWay, story } from "./assets/told.js";
 import { tileSign } from "./assets/sign.js";
 
 // What a player may set for this phone alone; it stays on the phone.
@@ -138,7 +138,7 @@ export function mount(root, ctx) {
   /** The table's quarter turn and the edge this player looks from: up on the phone is away from them on the table. */
   // (The board's corner arrows turn its panels, not the map.)
   const angle = () => view.quarter * 90 - ROT[info.viewEdge ?? "south"];
-  const seenTurn = () => Math.round(angle() / 90), mod4 = (n) => ((n % 4) + 4) % 4;
+  const seenTurn = () => Math.round(angle() / 90);
   /** `to`: at the newest tile; else where the player has moved it. */
   function look(to, instant = false, r = 1.1) {
     const at = view.map.at(-1), size = tileSize();
@@ -160,7 +160,7 @@ export function mount(root, ctx) {
       if (!i.shownOnBoard) for (const p of events.flatMap((e) => (e.name === "paid" ? e.data.paid : []))) if (p.points) land.points(p.tile, `+${p.points}`, playerColor(i, p.seat), 200);
 
       if (v.tile !== handTile) { handTile = v.tile; handTurn = 0; $(".cqd-tile").innerHTML = v.tile ? `<img src="${tileUrl(v.tile)}" alt="The tile to lay" draggable="false">` : ""; }
-      if (v.aim && !(was?.aim && was.aim.turn === v.aim.turn && was.tile === v.tile)) handTurn += (mod4(v.aim.turn + seenTurn() - handTurn) + 2) % 4 - 2;
+      if (v.aim && !(was?.aim && was.aim.turn === v.aim.turn && was.tile === v.tile)) handTurn = shortWay(handTurn, v.aim.turn + seenTurn());
       $(".cqd-tile").style.setProperty("--turn", `${handTurn * 90}deg`);
       $(".cqd-tile").classList.toggle("cqd-dim", v.phase !== "lay" || !!v.aim);
       $(".cqd-tile").classList.toggle("cqd-grip", v.myTurn && v.phase === "lay");

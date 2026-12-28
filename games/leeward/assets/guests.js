@@ -1,4 +1,4 @@
-// Who comes by on the living sea (life.js): what swims, what flies over, and two guests hardly anybody gets to see. All
+// Who comes by on the living sea (life.js): what swims, what flies over, and a few large guests hardly anybody gets to see. All
 // draw with put(list, picture, x, y, size, turn, …): `low` lies in the water under the bridges and the mist, `top` flies
 // over everything.
 
@@ -7,7 +7,7 @@ export const SWIMMERS = ["dolphin", "whale", "turtle", "manta", "dolphin", "shar
 /** Who comes next: never the same twice running, dolphins twice as likely as the others. */
 export function visitor(last, roll) { const all = SWIMMERS.filter((w) => w !== last); return all[Math.floor(roll * all.length)]; }
 /** How long each stays, in seconds. */
-export const stays = (what) => ({ whale: 10, dolphin: 5.4, flying: 5.2, jelly: 17, octopus: 13, sub: 25.4, kraken: 19, nessie: 22, pirates: 24, lizard: 21, saucer: 19.4 })[what] ?? 11;
+export const stays = (what) => LARGE[what]?.lasts ?? { whale: 10, dolphin: 5.4, flying: 5.2, jelly: 17, octopus: 13 }[what] ?? 11;
 const DEEP = [0.1, 0.48, 0.6], SIZE = { whale: 0.52, shark: 0.24, puffer: 0.15, lionfish: 0.18, eagle: 0.26 };
 const mix = (a, b, k) => a + (b - a) * k, ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 /** 0 before a, 1 between b and c, 0 again after d. */
@@ -30,15 +30,10 @@ function leap(put, low, top, what, s, [x, y, h], { many, apart, beat, size, wide
 }
 /** The guest in the water, `s` seconds after it came. @param {[number, number, number]} spot  where, and which way */
 export function swim(put, low, top, what, s, spot, t, clear = () => 1) {
+  if (LARGE[what]) return LARGE[what].draw(put, low, top, s, spot, t, clear);
   const [x, y, h] = spot, p = s / stays(what), cx = Math.cos(h), sy = Math.sin(h), deep = Math.sin(Math.PI * Math.min(1, p)) ** 0.6;
   if (what === "dolphin") return leap(put, low, top, what, s, spot, { many: 3, apart: 0.55, beat: 1.45, size: 0.2, wide: 0.11 });
   if (what === "flying") return leap(put, low, top, what, s, spot, { many: 6, apart: 0.24, beat: 1.25, size: 0.13, wide: 0.075 });
-  if (what === "sub") return submarine(put, low, s, spot, t);
-  if (what === "kraken") return kraken(put, low, s, spot, t);
-  if (what === "nessie") return nessie(put, low, s, spot, t);
-  if (what === "pirates") return pirates(put, low, s, spot, t);
-  if (what === "lizard") return lizard(put, low, s, spot, t);
-  if (what === "saucer") return saucer(put, low, top, s, spot, t, clear);
   if (what === "jelly") {
     // Four of them drift along; each closes its bell and glides on a little.
     for (let i = 0; i < 4; i++) {
@@ -66,28 +61,43 @@ export function swim(put, low, top, what, s, spot, t, clear = () => 1) {
 const bubbles = (put, low, x, y, s, from, to, wide, many = 10) => { for (let i = 0; i < many; i++) { const g = ((s - from) * 0.9 + i * 0.37) % 1, a = i * 2.4; if (s > from && s < to) put(low, i % 3 ? "puff" : "ring", x + Math.cos(a) * wide * (0.3 + 0.7 * ((i * 0.61) % 1)), y + Math.sin(a) * wide * (0.3 + 0.7 * ((i * 0.61) % 1)), 0.03 + g * 0.07, 0, { alpha: 0.75 * (1 - g) }); } };
 /** Whether a tile shows nothing but water, shoals included: no island, bridge or lighthouse. */
 export const waterOnly = (tile) => !tile.tower && tile.parts.every((p) => p.kind === "meadow" || p.kind === "river");
-/** The large ones, in the order in which a swipe calls them. Another one goes here. */
-export const SURPRISES = ["sub", "kraken", "nessie", "pirates", "lizard", "saucer"];
-/** Those that need one place only; the saucer comes out of the whirlpool where there is one. */
-const ALONE = ["kraken", "saucer"];
+/**
+ * The large ones, in the order in which a swipe calls them; another one goes here. `lasts`: seconds; `draw`: what draws
+ * it; `cues`: its sounds, each [name, seconds after it came] (the board plays them, and the drawing keeps time with them);
+ * `sign`: its name and what a tap on it tells (sign.js). It goes from a place of water straight to the one beside it
+ * (Klaus), or stays on one (`alone`), which is the whirlpool where there is one (`pool`); `off`: it has left its place
+ * after so many seconds.
+ */
+export const LARGE = {
+  sub: { lasts: 25.4, draw: submarine, cues: [["gurgle", 0.6], ["gurgle", 10], ["conch", 13.9]], sign: ["The Nautilus", "Captain Nemo’s submarine, from the novel by Jules Verne. First it has a good look round, then it sails on."] },
+  kraken: { lasts: 19, draw: kraken, alone: true, cues: [["gurgle", 2.4], ["gurgle", 8], ["whale", 9.5]], sign: ["The kraken", "The giant of the old sailors’ tales, with arms that could pull down a ship. This one only wants to see who is playing."] },
+  nessie: { lasts: 22, draw: nessie, cues: [["gurgle", 1], ["gurgle", 4.4], ["whale", 6.4]], sign: ["Nessie", "The monster of Loch Ness in Scotland, seen by many and never proved. It seems to be on holiday in warmer water."] },
+  pirates: { lasts: 24, draw: pirates, cues: [["wave", 1], ...[11, 11.28, 11.56, 12.4, 12.68, 12.96].map((at) => ["cannon", at])], sign: ["A pirate ship", "It comes out of the fog, fires a salute, and is gone before anybody can ask about the treasure."] },
+  lizard: { lasts: 21, draw: lizard, cues: [["wave", 1], ["gurgle", 7.4], ["whale", 10.8], ["splash3", 14.6]], sign: ["The great sea lizard", "A giant cousin of the marine iguanas, which really do dive for their food. It comes up for one roar, then it sleeps on."] },
+  saucer: { lasts: 19.4, draw: saucer, alone: true, pool: true, off: 15.4, cues: [["countdown", 0], ["saucer", 2.4], ["launch", 8.4], ["splash2", 8.6]], sign: ["A flying saucer", "Its base lies on the bottom of the sea, and it starts through the whirlpool. Where it flies, nobody knows."] },
+};
+export const SURPRISES = Object.keys(LARGE);
+/** The sounds of those that come by themselves. */
+export const CUES = { whale: [["whale", 2.6]], dolphin: [["dolphin", 0.3]], flying: [["splash3", 0.5]] };
 /** The places a large one is on, `s` seconds after it came: one, or two beside each other; none before it can be seen, and
  *  none for the saucer once it is off. */
 export function placesOf(what, s, [x, y, h]) {
-  if (s < 0.8 || s > stays(what) - 0.6 || (what === "saucer" && s > 15.4)) return [];
+  const g = LARGE[what];
+  if (s < 0.8 || s > g.lasts - 0.6 || s > (g.off ?? Infinity)) return [];
   const here = [Math.round(x), Math.round(y)];
-  return ALONE.includes(what) ? [here] : [here, [Math.round(x + Math.cos(h)), Math.round(y + Math.sin(h))]];
+  return g.alone ? [here] : [here, [Math.round(x + Math.cos(h)), Math.round(y + Math.sin(h))]];
 }
 /** Where a large one comes up, [x, y, heading], or null: the kraken stays on one place of water, the others go from one
  *  straight to the one beside it (Klaus); on the best there are. @param {{ x: number, y: number, less: number, pool?: [number, number] }[]} places */
 export function wayOf(what, places, random) {
-  const ways = ALONE.includes(what)
-    ? places.map((p) => ({ less: what === "saucer" && p.pool ? -1 : p.less, way: [...((what === "saucer" && p.pool) || [p.x, p.y]), random() * 6.283] }))
+  const g = LARGE[what], ways = g.alone
+    ? places.map((p) => ({ less: g.pool && p.pool ? -1 : p.less, way: [...((g.pool && p.pool) || [p.x, p.y]), random() * 6.283] }))
     : places.flatMap((p) => places.filter((q) => Math.abs(q.x - p.x) + Math.abs(q.y - p.y) === 1).map((q) => ({ less: p.less + q.less, way: [p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x)] })));
   const least = Math.min(...ways.map((w) => w.less)), best = ways.filter((w) => w.less === least);
   return best[Math.floor(random() * best.length)]?.way ?? null;
 }
 /** First only a periscope, which has a good look round; then the whole ship, straight to the middle of the next tile, so that it stays on two. (Our own, after the old novel.) */
-function submarine(put, low, s, [x, y, h], t) {
+function submarine(put, low, top, s, [x, y, h], t) {
   const cx = Math.cos(h), sy = Math.sin(h), go = ease((s - 11.4) / 12), u = x + cx * go, v = y + sy * go;
   const eye = swell(s, 0.6, 1.5, 9, 9.8), look = h + 1.35 * swell(s, 2.1, 3.7, 4.1, 5.6) - 1.35 * swell(s, 5.4, 6.8, 7.2, 8.6);
   if (eye > 0) {
@@ -106,7 +116,7 @@ function submarine(put, low, s, [x, y, h], t) {
   bubbles(put, low, u, v, s, 21, 24.4, 0.3, 16);
 }
 /** A shadow, arms that feel about, and then all of it: never larger than a tile (Klaus). */
-function kraken(put, low, s, [x, y, h], t) {
+function kraken(put, low, top, s, [x, y, h], t) {
   const dark = swell(s, 0, 2.4, 8, 9.4), up = swell(s, 8, 10, 14.4, 17);
   if (dark > 0) put(low, "kraken", x, y, mix(0.6, 0.78, ease(s / 6)), h + Math.sin(t * 0.4) * 0.12, { alpha: 0.42 * dark, dye: [0.02, 0.2, 0.3] });
   for (let i = 0; i < 6; i++) {
@@ -122,7 +132,7 @@ function kraken(put, low, s, [x, y, h], t) {
 }
 /** The monster from a far, cold lake: first one hump, then three, then a long neck that looks round; it swims to the next
  *  tile, and hump after hump goes under. */
-function nessie(put, low, s, [x, y, h], t) {
+function nessie(put, low, top, s, [x, y, h], t) {
   const cx = Math.cos(h), sy = Math.sin(h), go = ease((s - 7.5) / 11), nose = 0.88 + 0.58 * go; // (long: from end to end of two tiles, on its way included)
   const at = (back, sway) => { const q = nose - back, side = Math.sin(t * 1.3 - back * 7) * sway; return [x + cx * q - sy * side, y + sy * q + cx * side]; };
   bubbles(put, low, ...at(0.76, 0), s, 0, 2.6, 0.24, 10);
@@ -145,7 +155,7 @@ function fogBank(put, low, x, y, on, t) {
   if (on > 0) for (let i = 0; i < 46; i++) { const a = i * 2.4 + t * (i % 2 ? 0.06 : -0.05), r = 0.4 * Math.sqrt((i + 0.5) / 46) * mix(1.2, 1, on) * (1 + 0.12 * Math.sin(i * 5.3 + t * 0.4)); put(low, "puff", x + Math.cos(a) * r, y + Math.sin(a) * r, 0.36 + 0.14 * Math.sin(i * 3.7), 0, { alpha: 0.42 * on, dye: i % 3 ? null : [0.8, 0.88, 0.94] }); }
 }
 /** Pirates: their ship comes out of a bank of fog, fires a salute to both sides and is gone in the next one. */
-function pirates(put, low, s, [x, y, h], t) {
+function pirates(put, low, top, s, [x, y, h], t) {
   const cx = Math.cos(h), sy = Math.sin(h), go = ease((s - 3.5) / 17), u = x + cx * go, v = y + sy * go, on = swell(s, 2.6, 6.2, 18, 21);
   const turn = h + Math.sin(t * 0.8) * 0.025;
   if (on > 0) {
@@ -164,7 +174,7 @@ function pirates(put, low, s, [x, y, h], t) {
   fogBank(put, low, x + cx, y + sy, swell(s, 14, 17.5, 21, 24), t);
 }
 /** Our own giant of the deep, a sea lizard: long only a dark shape whose crest cuts the water, then all of it, for one roar. */
-function lizard(put, low, s, [x, y, h], t) {
+function lizard(put, low, top, s, [x, y, h], t) {
   const cx = Math.cos(h), sy = Math.sin(h), go = 0.86 * ease(s / 20) + 0.07, u = x + cx * go, v = y + sy * go;
   const deep = swell(s, 0.2, 2.6, 17, 20.6), up = swell(s, 8, 9.8, 14, 16), turn = h + Math.sin(t * 2.2) * 0.05;
   for (let i = 0; i < 10; i++) { const g = (s * 0.7 + i / 10) % 1; for (const side of [-1, 1]) put(low, "puff", u + cx * (0.24 - g * 0.6) - sy * side * (0.02 + g * 0.17), v + sy * (0.24 - g * 0.6) + cx * side * (0.02 + g * 0.17), 0.04 + g * 0.08, 0, { alpha: 0.5 * (1 - g) * deep }); }
@@ -175,7 +185,7 @@ function lizard(put, low, s, [x, y, h], t) {
   bubbles(put, low, u, v, s, 14.4, 17, 0.32, 16);
 }
 /** A saucer from the bottom of the sea (our own, after the serials of the sixties): the whirlpool opens, it rises out of it,
- *  hangs in the air for a moment, and is off into the mist. In time with its sounds (board.js): a voice counts down from 0 s and says
+ *  hangs in the air for a moment, and is off into the mist. In time with its sounds (`cues`): a voice counts down from 0 s and says
  *  zero at 7.6 s, engines and band come in at 8.4 s, and both leap away at 15.4 s. */
 function saucer(put, low, top, s, [x, y, h], t, clear) {
   const pool = swell(s, 0, 6.6, 11.8, 14.6);

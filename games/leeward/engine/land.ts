@@ -10,7 +10,7 @@ export type Source = "town" | "road" | "tower" | "meadow" | "joined";
 /** Points for a house, the tile to show them at, and what they are for, in words. */
 export interface Paid { seat: number; points: number; source: Source; tile: string; back: number; why: string; /** Tiles of the place. */ size: number; shared?: boolean; /** The place, and the flags that earned it. */ tiles: string[]; flags: Banner[] }
 
-/** What everything pays, in one place; scripts/balance.ts tries other numbers. */
+/** What everything pays, in one place; scripts/leeward-balance.ts tries other numbers. */
 export const PAY = {
   /** A tile of a closed town, and each market in it; half of both when the land is done. */
   town: 2,
