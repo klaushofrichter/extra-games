@@ -62,6 +62,12 @@ export function mount(root, ctx) {
   });
   let tap = 0;
   const sign = tileSign(root.firstElementChild, { onClose: () => unmark(), view: () => view, land, color: (seat) => playerColor(info, seat), place: (x, y) => { const p = land.onScreen(x, y), m = $(".cqd-map"); return { x: m.offsetLeft + p.x, y: m.offsetTop + p.y, size: p.size }; }, room: () => { const m = $(".cqd-map"), all = root.firstElementChild; return { x0: 4, y0: m.offsetTop + 4, x1: all.clientWidth - 4, y1: Math.max(m.offsetTop + m.clientHeight + 190, all.clientHeight) }; } });
+  // A tap on the tile in hand says what it is; a finger that moves takes it.
+  $(".cqd-tile").addEventListener("click", () => {
+    if (!handTile || land.held() || view.phase === "over") return;
+    const r = $(".cqd-tile").getBoundingClientRect(), all = root.firstElementChild.getBoundingClientRect();
+    sign.hand(handTile, { x: r.left + r.width / 2 - all.left, y: r.top + r.height / 2 - all.top, size: r.width }, true);
+  });
   /** The phone's own settings: how the map looks and lies. */
   function dress() {
     const d = $(".cqd");

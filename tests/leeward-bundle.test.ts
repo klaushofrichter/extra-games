@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { ATLAS } from "../games/leeward/assets/atlas.js";
 import { flight, flock, FLOCKS, placesOf, stays, SURPRISES, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
+import { often, partsOf } from "../games/leeward/assets/about.js";
 import { anchors, holdings, place, ways } from "../games/leeward/assets/shape.js";
 import { complete, landOf, rimOf } from "../games/leeward/assets/finale.js";
 import { whole } from "../games/leeward/assets/fit.js";
@@ -138,4 +139,19 @@ it("a tap finds the large guests on one place or two, and each has a sign (E-292
     expect(placesOf(w, stays(w), [0, 0, 0]), w).toEqual([]);
     expect(signs, w).toMatch(new RegExp(`^  ${w}: \\["[^"]{4,}", "[^"]{60,160}"\\],$`, "m"));
   }
+});
+
+it("says in words what every tile is (E-296)", () => {
+  for (const t of TILES.values()) {
+    if (t.id.startsWith("any-")) continue;
+    const parts = partsOf(t.id), kinds = new Set([...t.parts.map((p) => p.kind), ...(t.tower ? ["tower"] : [])]);
+    expect(new Set(parts.map((p) => p.kind)), t.id).toEqual(kinds);
+    for (const p of parts) expect(`${p.what}: ${p.text}`, t.id).not.toMatch(/undefined|NaN|on on|\s\s/);
+    expect(often(t.id)).toMatch(/^There (are \d of these in a full game|is only one of these)\.$/);
+  }
+  const say = (id: string) => partsOf(id).map((p) => p.what);
+  expect(say("town-gate")).toEqual(["An island", "The end of a bridge", "Two fishing grounds"]);
+  expect(say("crossroads")[0]).toBe("A landing where four bridges meet");
+  expect(partsOf("bend")[0]!.text).toMatch(/^It bends/);
+  expect(partsOf("way")[0]!.text).toMatch(/^It leads straight on/);
 });
