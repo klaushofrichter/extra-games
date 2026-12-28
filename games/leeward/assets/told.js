@@ -1,7 +1,6 @@
 // What the board and the phones say alike: the words for a flag to plant or to take back, the story with its rounds, whose
 // flags lie where, and a long press on a button that only shows what it is about.
 import { esc } from "/shared/board-kit.js";
-import { banner } from "./mapview.js";
 
 export const LETTERS = "ABCDEFGHIJKLMNOPQRS";
 const many = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
@@ -86,4 +85,8 @@ export function story(view, color, line, most = Infinity) {
   }
   return out.join("");
 }
-export { banner };
+
+/** A number of quarter turns as 0 to 3. */
+export const mod4 = (n) => ((n % 4) + 4) % 4;
+/** The tile in the hand turns the short way round: from `from` quarter turns to where `to` shows the same. */
+export const shortWay = (from, to) => from + ((mod4(to - from) + 2) % 4) - 2;

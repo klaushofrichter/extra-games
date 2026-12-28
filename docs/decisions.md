@@ -5185,3 +5185,10 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *Lights On, the phone at the end of a round* showed `${g.win}` instead of the points. A test now looks for such unfilled places in every game.
   - *Orbit Burn:* a race in which every ship dropped out with nothing named everybody as winner; now nobody wins.
   - *Left for Klaus:* Skat's and Mahjong's deals follow from the seed alone, and every phone knows the seed during the game (E-056: "the same seed deals the same cards"). Somebody who changes their phone's page could work out the other hands.
+- **E-298 · 2026-12-27 · Claude** — **A tidying of the whole repository; nothing a player sees changes.**
+  - *Leeward's large guests are one table* (`LARGE` in `assets/guests.js`): how long each stays, how it is drawn, its sounds and its sign. A further guest is one entry there and its drawing; the sea, the sounds and the signs read the table. The signs (tile, guest, tile in hand) are raised by one function.
+  - *Leeward:* the pile is shuffled by the SDK's `shuffle` (the same order as before); the sea is drawn once a frame while the map moves, not twice; unused parts are gone (options and answers of the sea, two style rules, an export); the hand's short way round is one function for board and phone.
+  - *Orbit Burn:* the phone's hand settles on one timer, which ends with the page; the arrowhead of the station's ways is defined once.
+  - *Skat, Chess:* code nobody called is gone.
+  - *Browser checks:* a check that changes a page's code fails when the code to change is no longer there (`patched` in `scripts/e2e/leeward.py`).
+  - *Left as it is:* the studies' own random numbers (Orbit Burn), because their published figures would change; the AI players' outlook, because their choices must stay the same and nobody waits for them; splitting the long check of the living sea, and waits in place of fixed pauses in the checks, because both risk new failures for little gain.

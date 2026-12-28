@@ -8,7 +8,7 @@ import { tileSign } from "./assets/sign.js";
 import { celebrate, SHOW, winnersOf } from "./assets/winner.js";
 import { BOARD_STEPS, bounds, fit, whole } from "./assets/fit.js";
 import { CUES, LARGE } from "./assets/guests.js";
-import { flagsOf, longPress, passWord, placeOf, plantButtons, plantMarks, ranked, story } from "./assets/told.js";
+import { flagsOf, longPress, mod4, passWord, placeOf, plantButtons, plantMarks, ranked, shortWay, story } from "./assets/told.js";
 import { beach, cue, loadSounds } from "./assets/sounds.js";
 
 const TILT = 7; // degrees
@@ -30,7 +30,6 @@ export function mount(root, ctx) {
   const act = (name, payload) => ctx.act(view.turn, name, payload);
   /** The map's quarter turns as this board's own side sees them: the corner arrows turn the panels, never the map (E-284). */
   const seenTurn = () => quarter() - Math.round(info.rotation / 90);
-  const mod4 = (n) => ((n % 4) + 4) % 4;
 
   const land = mapView(mapEl, {
     color: (seat) => playerColor(info, seat),
@@ -373,7 +372,7 @@ export function mount(root, ctx) {
       $(".cq-hand").style.setProperty("--c", c);
       $(".cq-who").innerHTML = v.phase === "over" ? "The sea is charted" : v.phase === "start" ? "A new sea" : `<b>${esc(v.turnName)}</b> ${v.phase === "lay" ? "lays a tile" : v.choices.length ? "may plant a flag" : "may cash in"}`;
       if (v.tile !== handTile) { handTile = v.tile; handTurn = 0; $(".cq-tilebox").innerHTML = v.tile ? `<img src="${tileUrl(v.tile)}" alt="The tile to lay" draggable="false">` : ""; }
-      if (v.aim && !(was?.aim && was.aim.turn === v.aim.turn && was.tile === v.tile)) handTurn += (mod4(v.aim.turn + seenTurn() - handTurn) + 2) % 4 - 2;
+      if (v.aim && !(was?.aim && was.aim.turn === v.aim.turn && was.tile === v.tile)) handTurn = shortWay(handTurn, v.aim.turn + seenTurn());
       lean();
       tidy();
       dim();

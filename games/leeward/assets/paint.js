@@ -351,7 +351,7 @@ export function painter(art, { res = 192, detail = 96, alive = false, edges = tr
     if (late(pts[0]) > late(pts.at(-1))) pts.reverse();
     return pts.slice(1).map((p, k) => { const [ax, ay] = pts[k], d = Math.hypot(p[0] - ax, p[1] - ay) || 1; return [...p, (p[0] - ax) / d, (p[1] - ay) / d]; });
   }
-  return { setMap, sign, paint, plan, depths, has: (x, y) => by.has(at(x, y)) };
+  return { setMap, sign, paint, plan, depths };
 }
 export const FAR = 0.45;
 
