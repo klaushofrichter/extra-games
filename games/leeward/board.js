@@ -5,6 +5,7 @@ import { tileUrl } from "./assets/shape.js";
 import { barPlace, spotFor } from "./assets/bar.js";
 import { otherOf, tileOf } from "./assets/carry.js";
 import { tileSign } from "./assets/sign.js";
+import { oneWay } from "./assets/about.js";
 import { celebrate, SHOW, winnersOf } from "./assets/winner.js";
 import { BOARD_STEPS, bounds, fit, foldWidth, whole } from "./assets/fit.js";
 import { CUES, LARGE, LARGE_CLOCK } from "./assets/guests.js";
@@ -304,7 +305,7 @@ export function mount(root, ctx) {
     }
     else if (mine() && view.phase === "lay" && view.aim) {
       const p = view.places.find((q) => q.x === view.aim.x && q.y === view.aim.y);
-      html = `${p?.turns.length > 1 ? `<button data-do="turn">⟳ Turn</button>` : ""}<button class="primary" data-do="lay">Lay it here</button>`;
+      html = `${oneWay(view) ? `<span>${oneWay(view)}</span>` : ""}${p?.turns.length > 1 ? `<button data-do="turn">⟳ Turn</button>` : ""}<button class="primary" data-do="lay">Lay it here</button>`;
     } else if (mine() && view.phase === "plant") {
       html = `${plantButtons(view, playerColor(info, view.turn))}<button data-do="pass">${passWord(view)}</button><button data-do="lift">↺ Move the tile</button>`;
     }

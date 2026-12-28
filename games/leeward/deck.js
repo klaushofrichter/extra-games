@@ -7,6 +7,7 @@ import { otherOf, tileOf } from "./assets/carry.js";
 import { flagsOf, longPress, mod4, passWord, placeOf, plantButtons, plantMarks, ranked, shortWay, story } from "./assets/told.js";
 import { swapAhead } from "./assets/ahead.js";
 import { tileSign } from "./assets/sign.js";
+import { oneWay } from "./assets/about.js";
 
 // What a player may set for this phone alone; it stays on the phone.
 const KEY = "leeward-phone";
@@ -172,7 +173,7 @@ export function mount(root, ctx) {
     const lays = v.phase === "lay";
     $(".cqd-who").innerHTML = v.phase === "over" ? "The sea is charted" : v.phase === "start" ? "Who begins?" : v.myTurn ? (lays ? "Your tile" : v.choices.length ? "Plant a flag?" : "Nothing to claim here") : `<span style="color:${playerColor(i, v.turn)}">${esc(v.turnName)}</span> ${lays ? "lays a tile" : "may plant"}`;
     const several = place()?.turns.length > 1;
-    $(".cqd-sub").textContent = v.phase === "over" ? "" : v.phase === "start" ? "The table chooses on the board." : !v.myTurn ? "" : !lays ? `${h.left} in hand` : v.places.length === 1 ? `It fits in one place only${several ? ": tap it to turn it" : ""}.` : v.aim ? (several ? "Drag it on, or tap it to turn." : "You can drag it on.") : v.onRiver ? "The current goes on. Drag it to a place." : "Drag it to a place.";
+    $(".cqd-sub").textContent = v.phase === "over" ? "" : v.phase === "start" ? "The table chooses on the board." : !v.myTurn ? "" : !lays ? `${h.left} in hand` : oneWay(v) ? `${oneWay(v)}, so it fits in one way only.` : v.places.length === 1 ? `It fits in one place only${several ? ": tap it to turn it" : ""}.` : v.aim ? (several ? "Drag it on, or tap it to turn." : "You can drag it on.") : v.onRiver ? "The current goes on. Drag it to a place." : "Drag it to a place.";
     $(".cqd-count").innerHTML = `<b>${v.pile}</b> left${v.phase === "lay" || v.phase === "plant" ? `<small>Round ${v.round} of ${v.rounds}</small>` : ""}`;
     const other = $(".cqd-other");
     other.hidden = !v.other; // it keeps its place, so that the own tile keeps its
