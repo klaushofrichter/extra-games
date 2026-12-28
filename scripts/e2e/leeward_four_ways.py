@@ -13,6 +13,11 @@ from playwright.sync_api import sync_playwright
 from common import errors, join_deck, start_table, wait, watch
 
 # The bar gets nine buttons; and how it lies then: its width and the board's, how long its lines are, what of it is off the board.
+# How far the bar is from the tile it belongs to (it breathes: .cq-ask-last), edge to edge, in tiles.
+FAR = """() => {
+  const b = document.querySelector('.cq-bar').getBoundingClientRect(), t = [...document.querySelectorAll('.cq-tile:not(.cq-fill)')].at(-1).getBoundingClientRect();
+  return Math.hypot(Math.max(0, b.left - t.right, t.left - b.right), Math.max(0, b.top - t.bottom, t.top - b.bottom)) / t.width;
+}"""
 MANY = """() => {
   const bar = document.querySelector('.cq-bar'), one = bar.querySelector('[data-do=pass]');
   while (bar.children.length < 9) { const m = bar.insertBefore(one.cloneNode(true), bar.firstChild); m.removeAttribute('data-do'); m.dataset.more = ''; m.innerHTML = '<b>A</b><span>Bridge<small>5 tiles \u00b7 5 points</small></span>'; }
@@ -51,7 +56,7 @@ def main():
             board.wait_for_selector(".cq-tile")
             start(board)
             angle = lambda page: page.locator(".cq-world").evaluate("(e) => { const m = new DOMMatrix(getComputedStyle(e).transform); return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI); }")
-            trouble = []
+            trouble, swaps = [], []
             for edge, turn in (("south", 0), ("north", 180), ("west", 90), ("east", 270)):
                 if edge != "south":
                     board.locator(f"#corners [data-face={edge}]").click()
@@ -70,6 +75,21 @@ def main():
                     else:
                         break
                 time.sleep(1.2)
+                # The sign of the tile in hand follows a swap (E-301).
+                if board.locator(".cq-other:not([hidden])").count():
+                    board.locator(".cq-tilebox").click()
+                    board.locator(".cq-sign:not(.cq-gone) .cq-often").wait_for()
+                    had = board.locator(".cq-tilebox img").get_attribute("src")
+                    board.locator(".cq-other").click()
+                    time.sleep(0.8)
+                    now = board.locator(".cq-tilebox img").get_attribute("src")
+                    if now != had:
+                        told = board.evaluate("(src) => import('/games/leeward/assets/about.js').then((m) => m.partsOf(src.split('/').pop().replace('.webp', '')).map((p) => p.text))", now)
+                        says = board.locator(".cq-sign:not(.cq-gone)").inner_text()
+                        assert all(t in says for t in told), f"facing {edge}: swapped, but the sign says {says!r}, not {told}"
+                        swaps.append(edge)
+                    board.locator(".cq-sign:not(.cq-gone)").click()
+                    time.sleep(0.5)
                 spot = board.locator(".cq-place").last.get_attribute("data-at")
                 target = middle(board.locator(".cq-place").last)
                 drag(board, middle(board.locator(".cq-tilebox")), target)
@@ -94,8 +114,24 @@ def main():
                 board.evaluate("(() => { const b = document.querySelector('.cq-bar'); b.querySelectorAll('[data-more]').forEach((e) => e.remove()); b.style.maxWidth = ''; })()")
                 assert bar["width"] <= bar["room"] - 24 and bar["off"] == 0, f"facing {edge}: the buttons {bar}"
                 assert not side or min(bar["rows"]) > 0.6 * max(bar["rows"]), f"facing {edge}: one long line and a short one {bar}"
-                print(edge, "ok, laid at", spot, "phones", [angle(x) for x in phones])
+                # A bar moved aside comes back to its tile when the map turns (E-301).
+                board.evaluate(MANY)
+                time.sleep(0.8)
+                b = board.locator(".cq-bar").bounding_box()
+                corner = {"south": (60, 1020), "north": (1860, 60), "west": (60, 60), "east": (1860, 1020)}[edge]
+                drag(board, (b["x"] + b["width"] / 2, b["y"] + 5), corner)
+                time.sleep(0.3)
+                moved = board.evaluate(FAR)
+                board.locator(".cq-spin [data-spin='1']").first.click()
+                time.sleep(2)
+                board.screenshot(path=f"{OUT}/back-{edge}.png")
+                near, lies = board.evaluate(FAR), board.evaluate(FOLDED)
+                assert near < 0.6 and lies["off"] == 0, f"facing {edge}: after a turn the buttons are {near:.1f} tiles from theirs (moved: {moved:.1f}), {lies}"
+                board.locator(".cq-spin [data-spin='-1']").first.click()
+                time.sleep(1.2)
+                print(edge, "ok, buttons moved", round(moved, 1), "tiles away, back at", round(near, 1), "laid at", spot, "phones", [angle(x) for x in phones])
             assert not trouble, "\n".join(trouble)
+            print("the sign followed the swap, facing", ", ".join(swaps) or "nobody")
             br.close()
     finally:
         proc.terminate()

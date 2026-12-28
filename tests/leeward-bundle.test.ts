@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { ATLAS } from "../games/leeward/assets/atlas.js";
-import { flight, flock, CUES, FLOCKS, LARGE, placesOf, stays, SURPRISES, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
+import { flight, flock, CUES, FLOCKS, LARGE, largeClock, placesOf, stays, SURPRISES, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
 import { often, partsOf } from "../games/leeward/assets/about.js";
 import { anchors, holdings, place, ways } from "../games/leeward/assets/shape.js";
 import { complete, landOf, rimOf } from "../games/leeward/assets/finale.js";
@@ -164,4 +164,25 @@ it("says in words what every tile is (E-296)", () => {
   expect(say("crossroads")[0]).toBe("A landing where four bridges meet");
   expect(partsOf("bend")[0]!.text).toMatch(/^It bends/);
   expect(partsOf("way")[0]!.text).toMatch(/^It leads straight on/);
+});
+
+it("the large guests come by themselves two or three times in a game of 40 minutes, each in its turn (E-301)", () => {
+  const MIN = 60_000, counts = new Set<number>();
+  for (let g = 0; g < 200; g++) {
+    const clock = largeClock(), seen: string[] = [];
+    clock.start(1);
+    for (let t = 1; t < 40 * MIN; t += 1000) if (clock.due(t)) clock.came((w) => (seen.push(w), true), t);
+    counts.add(seen.length);
+    expect(new Set(seen).size).toBe(seen.length);
+  }
+  expect([...counts].sort()).toEqual([2, 3]);
+  // Without water it waits, and who has no place is passed over.
+  const clock = largeClock(() => 0);
+  clock.start(0);
+  expect(clock.due(8 * MIN - 1)).toBe(false);
+  expect(clock.came(() => false, 8 * MIN)).toBe(false);
+  expect([clock.due(8 * MIN + 9_000), clock.due(8 * MIN + 10_000)]).toEqual([false, true]);
+  let came = "";
+  clock.came((w) => (w === "saucer" ? ((came = w), true) : false), 9 * MIN);
+  expect([came, clock.due(20 * MIN), clock.due(21 * MIN)]).toEqual(["saucer", false, true]);
 });

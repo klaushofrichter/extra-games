@@ -112,5 +112,7 @@ export function tileSign(layer, { view, land, color, place, room, clear = () => 
       light(i); stay();
     });
   }
-  return { show, tell, hand, close, guest: () => open in LARGE };
+  /** The tile in hand was swapped: its sign, if it stands, tells of the new one, for the full time (E-301). */
+  const swapped = (id, me, over) => { if (id && open.startsWith("hand:") && open !== `hand:${id}`) hand(id, me, over); };
+  return { show, tell, hand, swapped, close, guest: () => open in LARGE };
 }
