@@ -6,7 +6,7 @@ game ends with its summary and the whole land in view, and the map never jumps.
 """
 import os, sys, time
 
-from leeward import BASE, FILM, JUMPS, KEY, OUT, PORT, ROOT, a, NO_GL  # noqa: E402
+from leeward import BASE, FILM, JUMPS, KEY, OUT, PORT, ROOT, a, NO_GL, patched  # noqa: E402
 from playwright.sync_api import sync_playwright
 from common import errors, start_table, wait, watch
 
@@ -18,8 +18,8 @@ OUTSIDE = """() => { const r = document.querySelector('.cq-map').getBoundingClie
 
 def smaller(board):
     """A smaller room for the map, so that it has to scroll long before the end."""
-    board.route("**/games/leeward/board.js*", lambda r: r.fulfill(response=(x := r.fetch()), body=x.text().replace('over = v.phase === "over"', 'over = v.phase === "over" && !window.scrolls').replace("{ width: 1500, height: 832 }", "{ width: 700, height: 400 }")))
-    board.route("**/games/leeward/board.css*", lambda r: r.fulfill(response=(x := r.fetch()), body=x.text() + ".cq-map { left: 610px !important; top: 340px !important; width: 700px !important; height: 400px !important; }"))
+    patched(board, "**/games/leeward/board.js*", ('over = v.phase === "over"', 'over = v.phase === "over" && !window.scrolls'), ("{ width: 1500, height: 832 }", "{ width: 700, height: 400 }"))
+    patched(board, "**/games/leeward/board.css*", more=".cq-map { left: 610px !important; top: 340px !important; width: 700px !important; height: 400px !important; }")
 
 
 def main():

@@ -4,6 +4,7 @@ import { esc } from "/shared/board-kit.js";
 import { ATLAS, SHEET } from "./atlas.js";
 import { often, partsOf } from "./about.js";
 import { spotFor } from "./bar.js";
+import { LARGE } from "./guests.js";
 import { spotOf } from "./mapview.js";
 
 export const SIGN_MS = 5500;
@@ -17,15 +18,6 @@ const ICON = {
   river: `<path d="M2 8c4-4 6 4 10 0s6 4 10 0M2 15c4-4 6 4 10 0s6 4 10 0" stroke="#58b6df" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
 };
 
-/** Who the large guests of the living sea are (guests.js), for whoever taps on one (Klaus). */
-export const GUESTS = {
-  sub: ["The Nautilus", "Captain Nemo’s submarine, from the novel by Jules Verne. First it has a good look round, then it sails on."],
-  kraken: ["The kraken", "The giant of the old sailors’ tales, with arms that could pull down a ship. This one only wants to see who is playing."],
-  nessie: ["Nessie", "The monster of Loch Ness in Scotland, seen by many and never proved. It seems to be on holiday in warmer water."],
-  pirates: ["A pirate ship", "It comes out of the fog, fires a salute, and is gone before anybody can ask about the treasure."],
-  lizard: ["The great sea lizard", "A giant cousin of the marine iguanas, which really do dive for their food. It comes up for one roar, then it sleeps on."],
-  saucer: ["A flying saucer", "Its base lies on the bottom of the sea, and it starts through the whirlpool. Where it flies, nobody knows."],
-};
 /** A guest's sign comes softly and goes softly, and stands between for as long as it takes to read it (Klaus). */
 const FADE_MS = 1000, TELL_MS = FADE_MS + 8000;
 const HAND_MS = 8000;
@@ -38,7 +30,7 @@ function picture(name, px) {
 export function linesOf(view, tile, at) {
   const far = (p) => Math.min(...p.parts.filter((q) => q.tile === tile).map((q) => { const [x, y] = spotOf(view.map, tile, q.part); return Math.hypot(x - at[0], y - at[1]); }));
   const name = (seat) => view.houses.find((h) => h.seat === seat)?.name ?? "";
-  const out = view.known.filter((p) => p.parts.some((q) => q.tile === tile)).sort((a, b) => far(a) - far(b)).map((p) => {
+  return view.known.filter((p) => p.parts.some((q) => q.tile === tile)).sort((a, b) => far(a) - far(b)).map((p) => {
     const size = n(p.kind === "tower" ? p.tiles.length - 1 : p.tiles.length, "tile"), points = n(p.now, "point"), over = view.phase === "over";
     const what = { town: "Island", road: "Bridge", meadow: "Fishing ground", tower: "Lighthouse" }[p.kind];
     const facts = p.kind === "tower" ? [`sees ${size}`, points]
@@ -49,7 +41,6 @@ export function linesOf(view, tile, at) {
     const who = p.flags.length ? p.flags.map((f) => ({ seat: f.seat, text: `${name(f.seat)}: ${n(f.n, "flag")}` })) : paid.map((l) => ({ seat: l.seat, text: `${name(l.seat)} got ${n(l.points, "point")}` }));
     return { kind: p.kind, what, facts: facts.join(" · "), who, none: over || !p.open ? "Nobody held it" : "No flag", glow: { seat: p.flags[0]?.seat ?? paid[0]?.seat ?? -1, tile, tiles: p.tiles, flags: paid.flatMap((l) => l.flags) } };
   });
-  return out;
 }
 
 /**
@@ -69,61 +60,57 @@ export function tileSign(layer, { view, land, color, place, room, clear = () => 
     setTimeout(() => e.remove(), !soft ? 0 : e.classList.contains("cq-soft") ? FADE_MS + 40 : 320);
   }
   function stay(ms = SIGN_MS) { clearTimeout(timer); timer = setTimeout(close, ms); }
-  /** Near `me`, where it hides as little as it can of the land, and least of all what it tells about. */
-  function put(v, me, told) {
-    const w = el.offsetWidth, h = el.offsetHeight, r = room(), all = v.map.map((q) => place(q.x, q.y)), seen = (q) => q.x > r.x0 && q.x < r.x1 && q.y > r.y0 && q.y < r.y1;
+  /** A second tap on what a sign is about puts it away (true); else what was told before ends: another sign, or a player's flags. */
+  function again(key) {
+    if (open === key) return close(), true;
+    el ? close() : onClose?.();
+    return false;
+  }
+  /**
+   * The sign for `key`: near `me` ({ x, y, size } in the layer), where it hides as little as it can of the `land` (tiles) and
+   * least of all what it tells about (`told`, places in the layer). `soft`: it comes and goes softly.
+   */
+  function raise(key, html, me, { told = [], ms = SIGN_MS, soft = false, land: tiles = view().map } = {}) {
+    el = document.createElement("div");
+    el.className = soft ? "cq-sign cq-soft" : "cq-sign"; open = key;
+    if (soft) el.style.setProperty("--fade", `${FADE_MS}ms`);
+    el.innerHTML = html;
+    layer.appendChild(el);
+    const w = el.offsetWidth, h = el.offsetHeight, r = room(), all = tiles.map((q) => place(q.x, q.y)), seen = (q) => q.x > r.x0 && q.x < r.x1 && q.y > r.y0 && q.y < r.y1;
     const best = spotFor(w, h, me, [...all, ...told, ...told, ...told].filter(seen), [], r, clear()) ?? { x: (r.x0 + r.x1) / 2, y: r.y1 - h / 2 };
     el.style.left = `${best.x - w / 2}px`; el.style.top = `${best.y - h / 2}px`;
+    stay(ms);
+    return el;
   }
   /** What the tile in hand is; `me`: where it lies in the layer, { x, y, size } (Klaus). `over`: rather over the map than
    *  over what lies beside it, on a phone. */
   function hand(id, me, over = false) {
-    if (open === `hand:${id}`) return close();
-    el ? close() : onClose?.();
-    el = document.createElement("div");
-    el.className = "cq-sign"; open = `hand:${id}`;
-    el.innerHTML = `${partsOf(id).map((p) => `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[p.kind]}</svg><span><b>${p.what}</b><small>${p.text}</small></span></p>`).join("")}<p class="cq-often"><em>${often(id)}</em></p>`;
-    layer.appendChild(el);
-    el.addEventListener("click", () => close());
-    put(over ? { map: [] } : view(), me, []);
-    stay(HAND_MS);
+    if (again(`hand:${id}`)) return;
+    const html = `${partsOf(id).map((p) => `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[p.kind]}</svg><span><b>${p.what}</b><small>${p.text}</small></span></p>`).join("")}<p class="cq-often"><em>${often(id)}</em></p>`;
+    raise(`hand:${id}`, html, me, { ms: HAND_MS, ...(over ? { land: [] } : {}) }).addEventListener("click", () => close());
   }
   /** Who the guest is, and where: { what, places }. */
   function tell({ what, places }) {
-    if (open === what) return close();
-    el ? close() : onClose?.();
-    const [name, text] = GUESTS[what], told = places.map(([x, y]) => place(x, y));
-    el = document.createElement("div");
-    el.className = "cq-sign cq-soft"; open = what;
-    el.style.setProperty("--fade", `${FADE_MS}ms`);
-    el.innerHTML = `<p>${picture(what, 76)}<span><b>${name}</b><small>${text}</small><em>Only a visitor: it changes nothing in the game.</em></span></p>`;
-    layer.appendChild(el);
-    el.addEventListener("click", () => close());
-    put(view(), told[0], told);
-    stay(TELL_MS);
+    if (again(what)) return;
+    const [name, text] = LARGE[what].sign, told = places.map(([x, y]) => place(x, y));
+    raise(what, `<p>${picture(what, 76)}<span><b>${name}</b><small>${text}</small><em>Only a visitor: it changes nothing in the game.</em></span></p>`, told[0], { told, ms: TELL_MS, soft: true }).addEventListener("click", () => close());
   }
   function show(x, y, at) {
     const v = view(), tile = `${x},${y}`;
-    if (open === tile) return close();
-    el ? close() : onClose?.(); // (what was told before ends: another sign, or a player's flags)
-    const known = v.map.some((q) => q.x === x && q.y === y), lines = known ? linesOf(v, tile, at) : [], t = v.map.find((q) => q.x === x && q.y === y);
+    if (again(tile)) return;
+    const t = v.map.find((q) => q.x === x && q.y === y), lines = t ? linesOf(v, tile, at) : [];
     if (!t && !land.added(x, y)) return;
     const river = /^(spring|reach|river|bridge|lake)/.test(t?.id);
-    el = document.createElement("div");
-    el.className = "cq-sign"; open = tile;
-    el.innerHTML = lines.map((l, i) => `<button type="button" data-n="${i}"${i ? "" : ' class="on"'}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[l.kind]}</svg><span><b>${l.what}</b><small>${l.facts}</small><em>${l.who.map((w) => `<i style="--c:${esc(color(w.seat))}">${esc(w.text)}</i>`).join("") || l.none}</em></span></button>`).join("") + (t ? "" : `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.new}</svg><span><b>Uncharted</b><small>Nobody laid this. The sea grew on here after the last tile, and it counts for nobody.</small></span></p>`) + (river ? `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.river}</svg><span><b>The current</b><small>Nobody can hold it</small></span></p>` : "");
-    layer.appendChild(el);
+    const sign = raise(tile, lines.map((l, i) => `<button type="button" data-n="${i}"${i ? "" : ' class="on"'}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[l.kind]}</svg><span><b>${l.what}</b><small>${l.facts}</small><em>${l.who.map((w) => `<i style="--c:${esc(color(w.seat))}">${esc(w.text)}</i>`).join("") || l.none}</em></span></button>`).join("") + (t ? "" : `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.new}</svg><span><b>Uncharted</b><small>Nobody laid this. The sea grew on here after the last tile, and it counts for nobody.</small></span></p>`) + (river ? `<p><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.river}</svg><span><b>The current</b><small>Nobody can hold it</small></span></p>` : ""), place(x, y), { land: v.map, told: (lines[0]?.glow.tiles ?? []).map((k) => place(...k.split(",").map(Number))) });
     const light = (i) => { if (lines[i]) land.tell([lines[i].glow], { ms: SIGN_MS, follow: false }); };
     light(0);
-    el.addEventListener("click", (e) => {
+    sign.addEventListener("click", (e) => {
       const b = e.target.closest("[data-n]"), i = b && Number(b.dataset.n);
       // Another line lights up its place; the lit one, or anywhere else, and the sign goes.
       if (!b || b.classList.contains("on")) return close();
-      for (const q of el.querySelectorAll("button")) q.classList.toggle("on", q === b);
+      for (const q of sign.querySelectorAll("button")) q.classList.toggle("on", q === b);
       light(i); stay();
     });
-    put(v, place(x, y), [...(lines[0]?.glow.tiles ?? [])].map((k) => place(...k.split(",").map(Number))));
-    stay();
   }
-  return { show, tell, hand, close, open: () => open, guest: () => open in GUESTS };
+  return { show, tell, hand, close, guest: () => open in LARGE };
 }

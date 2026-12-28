@@ -6,13 +6,12 @@ import { slingBoard } from "/shared/sling.js";
 import { moveByHand } from "/games/orbit-burn/assets/drag.js";
 import { LINKS } from "/games/orbit-burn/assets/tracks/links.js";
 import { SLABS } from "/games/orbit-burn/assets/tracks/slabs.js";
-import { shape, trackImage } from "/games/orbit-burn/assets/maps.js";
+import { shape, TIP, trackImage } from "/games/orbit-burn/assets/maps.js";
 import { backHTML, fuelHTML, linksSVG, modHTML, MODS, moveHTML, playedText, startFacts, wasBlocked } from "/games/orbit-burn/assets/parts.js";
 import { cue, loadSounds } from "/games/orbit-burn/assets/sounds.js";
 import { loadShips, shipImage, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
 
 const X0 = 100, Y0 = 116, STEP = 210;
-/** A card on its way to the middle; how long the spaces an AI player may choose from stay lit; and a single space. */
 /** How long the board shows a modifier that is played, unless somebody taps it away. */
 const PLAYED_MS = 5000;
 /** The last race's result can be read this long before the winner of all races is announced, and how long that stays. */
@@ -24,7 +23,7 @@ const nth = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 
 export function mount(root, ctx) {
   useStyles("/games/orbit-burn/assets/shared.css");
   useStyles("/games/orbit-burn/board.css");
-  root.innerHTML = `<div class="ob-root" data-orbit-burn><div class="ob-sky"></div><svg class="ob-map" viewBox="0 0 1920 1080"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs>
+  root.innerHTML = `<div class="ob-root" data-orbit-burn><div class="ob-sky"></div><svg class="ob-map" viewBox="0 0 1920 1080"><defs>${TIP}</defs>
     <g class="ob-field" transform="translate(${X0} ${Y0})"><g class="ob-ground"></g><g class="ob-targets"></g><g class="ob-ships"></g><g class="ob-pull"></g></g></svg><div class="ob-square now"></div><div class="ob-square past"><div class="ob-list"></div></div><div class="ob-square ob-notice" hidden></div><div class="ob-win" hidden></div></div>`;
   const box = root.querySelector(".ob-root"), $ = (s) => box.querySelector(s);
   let view = null, info = null, map = "", gone = false, running = false, said = ["", ""], words = null, big = null, turnShown = "", said2 = "", ticking = null;

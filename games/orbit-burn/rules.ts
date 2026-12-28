@@ -320,7 +320,7 @@ export default defineGame<State>({
     }
     race.ships[v.me].pick = v.pick!;
     const { pick, option } = chooseTurn(t, race, v.me, style);
-    return { name: "go", payload: { to: option ? option.to : null, ...(pick.mod && pick.mod !== v.pick!.mod ? { mod: pick.mod } : pick.mod ? { mod: pick.mod } : {}) } };
+    return { name: "go", payload: { to: option ? option.to : null, ...(pick.mod ? { mod: pick.mod } : {}) } };
   },
   aiFallback(view) {
     const v = view as SeatView;

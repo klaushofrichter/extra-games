@@ -3,7 +3,7 @@
 // follow the map's camera. It watches how fast the screen keeps up and does less when it doesn't; without WebGL there is
 // no life, and the painter paints the water instead.
 import { ATLAS, SHEET } from "./atlas.js";
-import { flight, flock, fly, placesOf, stays, SURPRISES, swim, visitor, wayOf, waterOnly } from "./guests.js";
+import { flight, flock, fly, LARGE, placesOf, stays, SURPRISES, swim, visitor, wayOf, waterOnly } from "./guests.js";
 import { FAR, sheet } from "./paint.js";
 import { fbm, noise, place, warp, ways } from "./shape.js";
 import { TILES } from "./tiles.js";
@@ -240,7 +240,7 @@ export function life(under, over, o) {
   }
   const coast = new Map();
   function depth(x, y) { const d = coast.get(`${Math.round(x)},${Math.round(y)}`); if (!d) return null; const i = Math.min(FINE - 1, Math.floor((x + 0.5 - Math.floor(x + 0.5)) * FINE)), j = Math.min(FINE - 1, Math.floor((y + 0.5 - Math.floor(y + 0.5)) * FINE)); return (d[4 * (j * FINE + i)] / 127 - 128 / 127) * FAR; }
-  function come(what, spot) { visit = { what, spot, from: now() }; last = what; o.onSight?.(what); }
+  function come(what, spot) { visit = { what, spot, from: now(), large: what in LARGE }; last = what; o.onSight?.(what); }
   function visitors(t, low, top, guest) {
     if (!o.calm && !visit && t > next) {
       const rare = Math.random() < 0.02 && any1(SURPRISES), far = rare && wayOf(rare, waters(), Math.random);
@@ -250,7 +250,7 @@ export function life(under, over, o) {
     }
     if (visit) {
       const s = t - visit.from;
-      if (s >= stays(visit.what)) { visit = null; if (called) { called = false; me.surprise(); } } else swim(put, SURPRISES.includes(visit.what) ? guest : low, top, visit.what, s, visit.spot, t, clear);
+      if (s >= stays(visit.what)) { visit = null; if (called) { called = false; me.surprise(); } } else swim(put, visit.large ? guest : low, top, visit.what, s, visit.spot, t, clear);
     }
     if (!o.calm && !birds && t > nextBirds && map.length) flyOver(flock(lastFlock, Math.random()));
     if (birds) {
@@ -394,21 +394,21 @@ export function life(under, over, o) {
     draw, destroy, level: () => level, frames: () => count,
     /** A guest now, whatever the clock says; false if there is no water for it, or one of the large ones is here. */
     call(what) {
-      if (SURPRISES.includes(visit?.what)) return false;
-      const way = SURPRISES.includes(what) ? wayOf(what, waters(), Math.random) : openWater(0.6, 0.13);
+      if (visit?.large) return false;
+      const way = what in LARGE ? wayOf(what, waters(), Math.random) : openWater(0.6, 0.13);
       if (way) come(what, way);
       return !!way;
     },
     /** The next of the large ones, in turn (Klaus); who has no place now is passed over. While one is here the next waits
      *  until it has gone. */
     surprise() {
-      if (SURPRISES.includes(visit?.what)) { called = true; return false; }
+      if (visit?.large) { called = true; return false; }
       for (let i = 0; i < SURPRISES.length; i++) if (me.call(SURPRISES[turn++ % SURPRISES.length])) return true;
       return false;
     },
     /** The large one that is on the place x, y now, with all its places; or null. */
     guestAt(x, y) {
-      const on = SURPRISES.includes(visit?.what) ? placesOf(visit.what, now() - visit.from, visit.spot) : [];
+      const on = visit?.large ? placesOf(visit.what, now() - visit.from, visit.spot) : [];
       return on.some(([u, v]) => u === Math.round(x) && v === Math.round(y)) ? { what: visit.what, places: on } : null;
     },
     /** The tiles (their places in the map) where a flag stands. */

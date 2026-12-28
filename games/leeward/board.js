@@ -7,6 +7,7 @@ import { otherOf, tileOf } from "./assets/carry.js";
 import { tileSign } from "./assets/sign.js";
 import { celebrate, SHOW, winnersOf } from "./assets/winner.js";
 import { BOARD_STEPS, bounds, fit, whole } from "./assets/fit.js";
+import { CUES, LARGE } from "./assets/guests.js";
 import { flagsOf, longPress, passWord, placeOf, plantButtons, plantMarks, ranked, story } from "./assets/told.js";
 import { beach, cue, loadSounds } from "./assets/sounds.js";
 
@@ -38,7 +39,7 @@ export function mount(root, ctx) {
     layer: box,
     hand: $(".cq-tilebox"),
     onGrab: grab,
-    onSight: (what) => { if (what === "whale") cue(info, "whale", 2.6); if (what === "dolphin") cue(info, "dolphin", 0.3); if (what === "gull") gulls(1.5); if (what === "sub") { cue(info, "gurgle", 0.6); cue(info, "gurgle", 10); cue(info, "conch", 13.9); } if (what === "kraken") { cue(info, "gurgle", 2.4); cue(info, "gurgle", 8); cue(info, "whale", 9.5); } if (what === "nessie") { cue(info, "gurgle", 1); cue(info, "gurgle", 4.4); cue(info, "whale", 6.4); } if (what === "pirates") { cue(info, "wave", 1); for (const at of [11, 11.28, 11.56, 12.4, 12.68, 12.96]) cue(info, "cannon", at); } if (what === "lizard") { cue(info, "wave", 1); cue(info, "gurgle", 7.4); cue(info, "whale", 10.8); cue(info, "splash3", 14.6); } if (what === "saucer") { cue(info, "countdown"); cue(info, "saucer", 2.4); cue(info, "launch", 8.4); cue(info, "splash2", 8.6); } if (what === "flying") cue(info, "splash3", 0.5); },
+    onSight: (what) => { if (what === "gull") return gulls(1.5); for (const [name, at] of LARGE[what]?.cues ?? CUES[what] ?? []) cue(info, name, at); },
     onHold(on) { if (!on && view) lie(); drawBar(); },
     onPlace(x, y) {
       if (!mine() || view.phase !== "lay") return;
