@@ -329,9 +329,16 @@ def part(browser, ships, port, settings):
             if not board.locator(".overlay.advanced [data-game-tool]").count():
                 board.locator(".overlay.advanced [data-close-overlay]").click()
                 board.locator("#settings-button").first.click()
-            row = board.locator(".overlay .row", has_text="Lines between the spaces").last
-            row.locator("input,button").first.click(force=True)
+            # The window is drawn anew with the table's state, so a button found may be gone when it is tapped: looked up and tapped in one go.
+            wait(lambda: board.evaluate("""(want) => {
+              const row = [...document.querySelectorAll('.overlay .row')].findLast((r) => r.textContent.includes('Lines between the spaces')), b = row?.querySelector('input,button');
+              if (!b) return false;
+              if ((b.type === 'checkbox' ? b.checked : b.getAttribute('aria-checked') === 'true') === want) return true;
+              b.click();
+              return false;
+            }""", bool(want)), 6, "the switch for the lines")
             board.keyboard.press("Escape")
+            wait(lambda: board.locator(".overlay").count() == 0, 5, "the settings to close")  # (or the next round taps the one fading out)
             wait(lambda: [p.locator(".ob-links").count() for p in (board, *decks)] == [want] * 3, 6, f"the lines are {'on' if want else 'off'} everywhere")
             if want:
                 time.sleep(0.5)

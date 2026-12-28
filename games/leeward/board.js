@@ -6,7 +6,7 @@ import { barPlace, spotFor } from "./assets/bar.js";
 import { otherOf, tileOf } from "./assets/carry.js";
 import { tileSign } from "./assets/sign.js";
 import { celebrate, SHOW, winnersOf } from "./assets/winner.js";
-import { BOARD_STEPS, bounds, fit, whole } from "./assets/fit.js";
+import { BOARD_STEPS, bounds, fit, foldWidth, whole } from "./assets/fit.js";
 import { CUES, LARGE } from "./assets/guests.js";
 import { flagsOf, longPress, mod4, passWord, placeOf, plantButtons, plantMarks, ranked, shortWay, story } from "./assets/told.js";
 import { beach, cue, loadSounds } from "./assets/sounds.js";
@@ -273,6 +273,15 @@ export function mount(root, ctx) {
 
   // ---------- the buttons, near the tile they are about (assets/bar.js) ----------
   const stand = barPlace(bar, box);
+  /** More buttons than the board is wide, as from east or west: they take two lines (E-300). */
+  function foldBar() {
+    if (bar.hidden) return;
+    const w = foldWidth([...bar.children].map((e) => e.offsetWidth), box.clientWidth - 24);
+    bar.style.maxWidth = w ? `${w}px` : "";
+  }
+  // Its size changed (it folded, the letters' font came): it stands anew.
+  const barSize = new ResizeObserver(() => { foldBar(); placeBar(); });
+  barSize.observe(bar);
   function placeBar() {
     if (bar.hidden || !view) return;
     const t = view.phase === "lay" ? view.aim : view.map.at(-1);
@@ -300,6 +309,7 @@ export function mount(root, ctx) {
     }
     if (bar.dataset.html !== html) { bar.innerHTML = html; bar.dataset.html = html; }
     bar.hidden = !html;
+    foldBar();
     // Only the tile the buttons are about breathes, and only while they are there.
     mapEl.classList.toggle("cq-ask-aim", !!html && view.phase === "lay");
     mapEl.classList.toggle("cq-ask-last", !!html && view.phase === "plant");
@@ -411,6 +421,6 @@ export function mount(root, ctx) {
       const ms = until - Date.now();
       if (ms > 0) await new Promise((ok) => { const t = setTimeout(ok, ms); early = () => { early = null; clearTimeout(t); setTimeout(ok, 500); }; });
     },
-    destroy() { off.abort(); party?.stop(); clearTimeout(hiding); sign.close(false); clearTimeout(tap); clearInterval(clock); root.classList.remove("cq-choosing", "cq-boxes"); timers.forEach(clearTimeout); land.destroy(); waves.stop(); clearInterval(calls); back.remove(); box.remove(); upper.remove(); },
+    destroy() { off.abort(); barSize.disconnect(); party?.stop(); clearTimeout(hiding); sign.close(false); clearTimeout(tap); clearInterval(clock); root.classList.remove("cq-choosing", "cq-boxes"); timers.forEach(clearTimeout); land.destroy(); waves.stop(); clearInterval(calls); back.remove(); box.remove(); upper.remove(); },
   };
 }

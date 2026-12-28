@@ -42,7 +42,8 @@ export function barPlace(bar, layer) {
   let off = null, goal = null, own = null, sig = "", tile = null, frame = 0, then = 0, moved = false;
   const put = (x, y) => { bar.style.transform = `translate(${x - bar.offsetWidth / 2}px, ${y - bar.offsetHeight / 2}px)`; };
   const inside = (p) => { const w = bar.offsetWidth / 2 + 6, h = bar.offsetHeight / 2 + 6; return { x: Math.min(layer.clientWidth - w, Math.max(w, p.x)), y: Math.min(layer.clientHeight - h, Math.max(h, p.y)) }; };
-  function draw() { if (own) { own = inside(own); put(own.x, own.y); } else if (off) put(tile.x + off.x, tile.y + off.y); }
+  // Wherever its tile goes, the bar stays whole on the board (Klaus).
+  function draw() { if (own) own = inside(own); const p = own ?? (off && inside({ x: tile.x + off.x, y: tile.y + off.y })); if (p) put(p.x, p.y); }
   function glide(now) {
     const k = 1 - Math.exp(-Math.min(0.05, (now - then) / 1000) * 8);
     then = now;
