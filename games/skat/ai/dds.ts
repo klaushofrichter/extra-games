@@ -199,7 +199,6 @@ export class Solver {
   private gt: GameTables = TABLES[0];
   private cval: Int8Array = CVAL[0];
   private bp: Uint8Array = BPTS[0];
-  private game = 0;
   private decl = 0;
   private obj = OBJ_POINTS;
   private isNull = false;
@@ -263,7 +262,6 @@ export class Solver {
 
   private setup(pos: Position) {
     const g = pos.game;
-    this.game = g;
     this.isNull = g === NULLG;
     this.decl = pos.declarer;
     this.obj = this.isNull ? OBJ_TRICKS : (pos.objective ?? OBJ_POINTS);

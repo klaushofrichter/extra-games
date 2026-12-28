@@ -1,4 +1,4 @@
-// Leeward's own tile set, for the rules (engine/tiles.ts) and for drawing it (assets/draw.js).
+// Leeward's own tile set, for the rules (engine/tiles.ts) and for drawing it (assets/shape.js, assets/paint.js).
 // A tile's rim has twelve slots, three per side, clockwise from the north side's west end: north 0 1 2, east 3 4 5,
 // south 6 7 8, west 9 10 11. A part of the land holds slots: a town whole sides, a road or the river a side's middle, a
 // meadow what is left. So a road parts the meadow beside it by itself.

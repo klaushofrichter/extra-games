@@ -7,7 +7,7 @@ import { ABOUT } from "/games/orbit-burn/assets/about.js";
 import { moveByHand } from "/games/orbit-burn/assets/drag.js";
 import { LINKS } from "/games/orbit-burn/assets/tracks/links.js";
 import { SLABS } from "/games/orbit-burn/assets/tracks/slabs.js";
-import { MAP_H, MAP_W, shape, trackImage } from "/games/orbit-burn/assets/maps.js";
+import { MAP_H, MAP_W, shape, TIP, trackImage } from "/games/orbit-burn/assets/maps.js";
 import { backHTML, fuelHTML, linksSVG, modArt, modHTML, modInfo, MODS, moveHTML, trackName, wasBlocked } from "/games/orbit-burn/assets/parts.js";
 import { loadShips, shipImage, SHIPS, shipSize, shipURL } from "/games/orbit-burn/assets/ships.js";
 
@@ -17,7 +17,7 @@ export function mount(root, ctx) {
   useStyles("/games/orbit-burn/assets/shared.css");
   useStyles("/games/orbit-burn/deck.css");
   root.innerHTML = `<div class="obd"><div class="obd-say"></div><div class="obd-me"></div>
-    <div class="obd-chart"><svg class="obd-map" preserveAspectRatio="none"><defs><marker id="ob-tip" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0 0L4 2 0 4z" fill="#5fb0b8"/></marker></defs><g class="turn"><g class="ground"></g><g class="targets"></g><g class="ships"></g></g></svg><button type="button" class="obd-home" data-home hidden aria-label="Back to your ship">⌖</button><div class="obd-act"></div></div>
+    <div class="obd-chart"><svg class="obd-map" preserveAspectRatio="none"><defs>${TIP}</defs><g class="turn"><g class="ground"></g><g class="targets"></g><g class="ships"></g></g></svg><button type="button" class="obd-home" data-home hidden aria-label="Back to your ship">⌖</button><div class="obd-act"></div></div>
     <div class="obd-played" hidden></div><div class="obd-go"></div><div class="obd-mod obd-blocked" hidden><div><b>Swap a movement card?</b></div><button type="button" data-swap></button><button type="button" data-keep>Keep</button></div><div class="obd-mod"></div><div class="obd-hand"></div><div class="obd-fit" hidden></div><div class="obd-swapped" hidden></div><div class="obd-hangar" hidden></div><div class="obd-about" hidden></div></div>`;
   const box = root.querySelector(".obd"), $ = (s) => box.querySelector(s);
   let view = null, info = null, map = "", sel = null, arm = false, swap = false, passed = "", busy = false, asked = false, liked = null, dragging = false;
@@ -40,10 +40,11 @@ export function mount(root, ctx) {
   }
   /** A pushed card is hidden by the sling: once it is out, the hand is drawn anew even if it reads the same. */
   let settling = 0;
+  const settleSoon = () => { clearTimeout(settling); settling = setTimeout(settle, 60); };
   function settle() {
     clearTimeout(settling);
     if (!box.isConnected) return;
-    if (sling.busy?.()) return void (settling = setTimeout(settle, 60));
+    if (sling.busy?.()) return settleSoon();
     $(".obd-hand").markup = null;
     if (view) render();
   }
@@ -63,7 +64,7 @@ export function mount(root, ctx) {
       early = dropped = true; // no word about waiting, and the click that may follow is no second tap
       sel = Number(id);
       hover(null);
-      setTimeout(settle, 60);
+      settleSoon();
       return;
     }
     if (!el || !card) return hover(null);
@@ -71,7 +72,7 @@ export function mount(root, ctx) {
     swap = false;
     setTimeout(() => hover(null), 250);
     await ctx.send("swap", { card });
-    setTimeout(settle, 60);
+    settleSoon();
   }, { capture: true, signal: hear.signal });
   // A card that may not be flown may still be swapped: then it goes back without the reason.
   const quiet = Object.create(ctx, { toast: { value: (text) => (dropped || early ? undefined : ctx.toast(text)) } });
@@ -79,7 +80,7 @@ export function mount(root, ctx) {
     canSling: (id) => (!view?.picking ? "Wait for the next round" : swap ? "Tap the movement card to swap" : !view.playable.includes(cardAt(id)) ? "The leader may not fly a 6" : true),
     onSling: async (id) => {
       const ok = await fly(id);
-      setTimeout(settle, 60);
+      settleSoon();
       return ok;
     },
     line: () => (over ? -1e4 : $(".obd-map").getBoundingClientRect().bottom - 30), // over Swap a card is not played
@@ -217,7 +218,7 @@ export function mount(root, ctx) {
     // Your card's spaces, and with a dashed edge those that a modifier opens.
     const goals = goalsOf(v);
     $(".targets").style.setProperty("--c", playerColor(info, me.seat));
-    $(".targets").innerHTML = goals.length ? goals.map((g) => `<g class="ob-target ${g.mod ? "mod" : ""}" data-to="${g.to}"><path d="${SLABS[v.map][g.to]}"/></g>`).join("") : "";
+    $(".targets").innerHTML = goals.map((g) => `<g class="ob-target ${g.mod ? "mod" : ""}" data-to="${g.to}"><path d="${SLABS[v.map][g.to]}"/></g>`).join("");
     frame(here, goals, s.w, `${v.raceNo}|${v.map}|${me.space}|${v.going}|${v.round}`);
     const sure = (v.turn ?? []).find((c) => !c.mod), mod = goals.find((g) => g.mod)?.mod, still = (v.turn ?? []).some((c) => c.mod === "brake" && c.targets.includes(me.space)); // a 1 with the brake: a button, as a tap on the ship would be too easy
     put($(".obd-go"), v.going ? `${mod ? `<p>Dashed: with ${MODS[mod].name}</p>` : ""}${sure && !sure.targets.length ? '<button type="button" data-stay>Stay<small>card back</small></button>' : ""}${still ? '<button type="button" data-still>Stand still<small>brake used</small></button>' : ""}` : "");
@@ -264,8 +265,7 @@ export function mount(root, ctx) {
       put($(".obd-hand"), v.hand.map((c, i) => (i === chosen ? '<div class="obd-card"></div>' : `<div class="obd-card ${v.picking && !swap && !v.playable.includes(c) ? "off" : ""} ${sel === i ? "sel" : ""}" data-sling="${i}">${moveHTML(c)}</div>`)).join(""));
     } else {
       // A card is on its way back or out (every tap is a short drag): the hand is drawn as soon as it is there.
-      clearTimeout(settling);
-      settling = setTimeout(settle, 60);
+      settleSoon();
     }
     put($(".obd-act"), v.picking && sel !== null && cardAt(sel) && !swap ? `<button type="button" class="fly" data-fly>Fly ${cardAt(sel)}${me.push ? ` + ${me.push}` : ""}${arm ? ` with ${m.name}` : ""}</button>` : v.canTakeBack ? `<button type="button" data-back>Take the ${v.pick.card} back</button>` : "");
   }
@@ -367,6 +367,6 @@ export function mount(root, ctx) {
       if (renewed !== null && fresh > renewed) showMod(v.renewed.from, v.mod);
       renewed = fresh;
     },
-    destroy() { clearTimeout(hide); hear.abort(); letGo(); sling.destroy(); },
+    destroy() { clearTimeout(hide); clearTimeout(settling); hear.abort(); letGo(); sling.destroy(); },
   };
 }

@@ -55,7 +55,6 @@
 /* The player's own tile is the lit one; the open one beside it is only an offer. */
 .cqd-tile.cqd-grip:not(.cqd-dim) img { box-shadow: 0 0 0 3px #ffe08a; }
 .cqd-tile.cq-meet { outline: 3px solid #ffe08a; outline-offset: 6px; border-radius: 6px; }
-.cqd-other.cq-lent img { opacity: 0.25; }
 .cqd, .cqd * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
 .cqd { touch-action: manipulation; }
 .cqd-houses .shown { background: color-mix(in srgb, var(--c) 34%, transparent); box-shadow: 0 0 0 2px var(--c); }

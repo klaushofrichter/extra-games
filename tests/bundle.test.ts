@@ -129,3 +129,12 @@ describe("as a bundle", () => {
     expect(files.every((f) => f.startsWith("games/"))).toBe(true);
   });
 });
+
+it("no text of a game shows a placeholder: \"…${x}…\" in plain quotes is never filled in", async () => {
+  const found: string[] = [];
+  for (const p of await walk(GAMES_DIR)) {
+    if (!/\.(js|ts)$/.test(p) || /atlas\.js$|\.d\.ts$/.test(p) || (await stat(p)).size > 900_000) continue;
+    (await readFile(p, "utf8")).split("\n").forEach((line, i) => { if (/[?:(,] "[^"`\\]*\$\{[\w.]+\}[^"`]*"/.test(line)) found.push(`${relative(ROOT, p)}:${i + 1}`); });
+  }
+  expect(found).toEqual([]);
+});

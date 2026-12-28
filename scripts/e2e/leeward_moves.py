@@ -13,7 +13,7 @@
 """
 import base64, os, sys, time
 
-from leeward import BASE, KEY, NO_GL, OUT, PORT, ROOT, a, middle, start  # noqa: E402
+from leeward import BASE, KEY, NO_GL, OUT, PORT, ROOT, a, middle, patched, start  # noqa: E402
 from playwright.sync_api import sync_playwright
 from common import errors, join_deck, start_table, wait, watch
 
@@ -251,9 +251,9 @@ def ending(p):
     board = br.new_page(viewport={"width": 960, "height": 540})
     watch(board, "board")
     # However slowly the processor draws it here, the sea keeps moving.
-    board.route("**/assets/life.js*", lambda r: r.fulfill(response=(x := r.fetch()), body=x.text().replace("watched >= 150", "watched >= 1e9").replace("late >= 5", "late >= 1e9")))
+    patched(board, "**/assets/life.js*", ("watched >= 150", "watched >= 1e9"), ("late >= 5", "late >= 1e9"))
     # The AI players don't wait for the board until the last tiles: only the end is looked at here.
-    board.route("**/games/leeward/board.js*", lambda r: r.fulfill(response=(x := r.fetch()), body=x.text().replace("async whenIdle() {", "async whenIdle() {\n      if (view?.pile > 2) return;")))
+    patched(board, "**/games/leeward/board.js*", ("async whenIdle() {", "async whenIdle() {\n      if (view?.pile > 2) return;"))
     board.goto(BASE + "/board/")
     a("POST", "/developer", {"allowNoLocalPlayer": True})
     a("POST", "/layout", {"seats": 4})

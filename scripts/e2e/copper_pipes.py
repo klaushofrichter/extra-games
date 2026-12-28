@@ -976,8 +976,8 @@ def gauge_part():
             end = time.time() + 300
             phone_words = ""
             while time.time() < end and G.a("GET", "/state")["phase"] != "finished":
-                if d.locator(".cpd").count():
-                    phone_words += d.inner_text(".cpd") + "\n"
+                # (Asked in one go: the game may end, and the phone leave it, between a look and a read.)
+                phone_words += d.evaluate("document.querySelector('.cpd')?.innerText ?? ''") + "\n"
                 if d.locator(".cpd-status.go").count():
                     try:
                         d.locator(".cpd-place").click(timeout=3000)

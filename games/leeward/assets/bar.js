@@ -93,6 +93,5 @@ export function barPlace(bar, layer) {
     gone() { off = null; cancelAnimationFrame(frame); frame = 0; },
     /** The next turn: a bar that was moved aside stands by its tile again. */
     free() { own = null; },
-    own: () => !!own,
   };
 }

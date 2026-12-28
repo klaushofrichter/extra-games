@@ -257,7 +257,6 @@ export class Engine {
   private history = new Int32Array(16 * 128);
   private nodes = 0;
   private limits: SearchLimits = { depth: 1, nodes: 1 };
-  private stopped = false;
 
   /** Clear what earlier searches learned (a new game). */
   reset() {
@@ -269,7 +268,6 @@ export class Engine {
   search(p: Position, limits: SearchLimits, rootScores = false): SearchResult {
     this.limits = limits;
     this.nodes = 0;
-    this.stopped = false;
     this.killers.fill(0);
     for (let i = 0; i < this.history.length; i++) this.history[i] >>= 2;
     const legal = p.legal();
@@ -328,7 +326,6 @@ export class Engine {
 
   private check() {
     if ((this.nodes & 1023) === 0 && this.outOfBudget()) {
-      this.stopped = true;
       throw new Aborted();
     }
   }

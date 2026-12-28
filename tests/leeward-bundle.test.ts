@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { ATLAS } from "../games/leeward/assets/atlas.js";
-import { flight, flock, FLOCKS, placesOf, stays, SURPRISES, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
+import { flight, flock, CUES, FLOCKS, LARGE, placesOf, stays, SURPRISES, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
 import { often, partsOf } from "../games/leeward/assets/about.js";
 import { anchors, holdings, place, ways } from "../games/leeward/assets/shape.js";
 import { complete, landOf, rimOf } from "../games/leeward/assets/finale.js";
@@ -128,17 +128,27 @@ it("the birds come out of the mist before the land and are gone soon after it (E
   }
 });
 
-it("a tap finds the large guests on one place or two, and each has a sign (E-292)", () => {
+it("a tap finds the large guests on one place or two, and each has a sign and its sounds (E-292)", () => {
+  const sounds = readdirSync(new URL("../games/leeward/assets/sounds/", import.meta.url));
   expect(placesOf("sub", 5, [2, 3, Math.PI / 2])).toEqual([[2, 3], [2, 4]]);
   expect(placesOf("kraken", 5, [2, 3, 1])).toEqual([[2, 3]]);
   expect(placesOf("saucer", 5, [2.1, 2.9, 1])).toEqual([[2, 3]]);
   expect(placesOf("saucer", 16, [2, 3, 1])).toEqual([]); // (it is off)
-  const signs = readFileSync(new URL("../games/leeward/assets/sign.js", import.meta.url), "utf8");
   for (const w of SURPRISES) {
+    const g = LARGE[w]!;
     expect(placesOf(w, 0, [0, 0, 0]), w).toEqual([]);
     expect(placesOf(w, stays(w), [0, 0, 0]), w).toEqual([]);
-    expect(signs, w).toMatch(new RegExp(`^  ${w}: \\["[^"]{4,}", "[^"]{60,160}"\\],$`, "m"));
+    // Its sign: a name and a sentence or two. Its sounds: ones the game has, while it is there.
+    expect(g.sign[0].length, w).toBeGreaterThan(3);
+    expect(g.sign[1].length, w).toBeGreaterThan(60);
+    expect(g.sign[1].length, w).toBeLessThan(160);
+    for (const [name, at] of g.cues) {
+      expect(sounds, `${w}: ${name}`).toContain(`${name}.mp3`);
+      expect(at, `${w}: ${name}`).toBeLessThan(g.lasts);
+    }
+    expect(ATLAS, w).toHaveProperty(w);
   }
+  for (const [name] of Object.values(CUES).flat()) expect(sounds).toContain(`${name}.mp3`);
 });
 
 it("says in words what every tile is (E-296)", () => {

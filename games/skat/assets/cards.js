@@ -105,13 +105,6 @@ export function gameLabel(contract, prefs) {
 /** "with 2" / "without 1". */
 export const matadorText = (m) => (m ? `${m.with ? "with" : "without"} ${m.n}` : "");
 
-/** One line of the list (Spielliste) in words, for the board and the phones. */
-export function entryText(e, names) {
-  if (e.passedIn) return "Passed in";
-  const who = names?.[e.declarer] ?? "?";
-  return `${who}: ${e.game}${e.contract?.game !== "null" && e.matadors ? `, ${matadorText(e.matadors)}` : ""} — ${e.won ? "won" : "lost"}${e.overbid ? " (overbid)" : ""}, ${e.value}`;
-}
-
 /** "Ann", "Ann and Bo", "Ann, Bo and Cy". */
 const andList = (xs) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 

@@ -2,7 +2,7 @@
 // picture, else in the page itself. It gets the map and sends back the tiles whose picture has changed.
 import { painter, pictures } from "./paint.js";
 
-/** Does the work: `post` gets { key, picture, plan, depths, flow } for each tile whose picture changed. */
+/** Does the work: `post` gets { key, picture, plan, depths } for each tile whose picture changed. */
 export function atWork(post) {
   let brush = null, options = null, map = [], shown = new Map(), busy = false, from = [0, 0];
   async function run() {

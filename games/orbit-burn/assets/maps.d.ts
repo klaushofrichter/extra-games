@@ -6,4 +6,5 @@ export function countOf(s: { n: number; outer?: number; lanes: number }, lane: n
 export function shape(id: string): { id: string; w: number; spaces: { d: string; x: number; y: number; angle: number; kind: string }[]; beds: string[]; walls: string[]; flags: string[]; station: { bed: string; arrows: string[]; sign: { x: number; y: number } } };
 export function trackSVG(id: string): string;
 export function mapOf(id: string): TrackMap;
+export const TIP: string;
 export function trackImage(url: string): string;

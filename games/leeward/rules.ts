@@ -1,6 +1,7 @@
 // Leeward: the SDK's side of the game. The land's own rules are in engine/ (what fits, what a place pays), the AI players
 // in ai/agent.ts.
 import { count, defineGame, list, mostAward, type GameAward, type GameContext, type GameEvent, type StepDescription, type StepInfo } from "@game-table/sdk";
+import { shuffle } from "@game-table/sdk/cards";
 import { choose, type Level, type Seen, type Style } from "./ai/agent.ts";
 import { choices, held, lastCount, lay, settle, towerWorth, whyTower, worth, type Banner, type Choice, type Land, type Paid, type Source } from "./engine/land.ts";
 import { at, FULL_SIGHT, inSight, regions, riverSpots, SIDES, sight, spots, type Placed, type Region, type Spot } from "./engine/map.ts";
@@ -58,14 +59,7 @@ export interface State {
   turnMs: number;
 }
 
-function pileOf(tiles: Tile[], random: () => number): string[] {
-  const a = tiles.flatMap((t) => Array<string>(t.count).fill(t.id));
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [a[i], a[j]] = [a[j]!, a[i]!];
-  }
-  return a;
-}
+const pileOf = (tiles: Tile[], random: () => number): string[] => shuffle(tiles.flatMap((t) => Array<string>(t.count).fill(t.id)), random);
 const fitting = (s: State, id: string) => (s.onRiver ? riverSpots(s.map, id) : spots(s.map, id));
 /** The round of the tile laid last, and of how many: everybody lays as many tiles. One tile lies there from the start. */
 const roundOf = (s: State) => Math.max(1, Math.ceil((s.map.length - 1) / s.houses.length));
@@ -354,7 +348,8 @@ export default defineGame<State>({
 
   onSeatChanged(state, info) {
     const s = copy(state);
-    s.houses.find((h) => h.seat === info.seat)!.name = info.name;
+    // (also in what a lifted tile brings back)
+    for (const all of [s.houses, s.before?.houses]) { const h = all?.find((x) => x.seat === info.seat); if (h) h.name = info.name; }
     return { state: s };
   },
 

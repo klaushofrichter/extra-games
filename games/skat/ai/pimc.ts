@@ -24,7 +24,6 @@ import {
   nullValue,
   rankOf,
   SUITS,
-  suitOf,
   trickWinner,
   type Card,
   type Contract,
