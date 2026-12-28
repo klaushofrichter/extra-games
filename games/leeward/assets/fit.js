@@ -29,3 +29,17 @@ export function bounds(map) {
   const xs = map.map((t) => t.x), ys = map.map((t) => t.y);
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
 }
+
+/**
+ * A bar whose buttons don't fit the room in one line takes as few lines as it needs, about equally long (E-300).
+ * @param {number[]} widths  of its buttons, @param {number} room  the widest it may be
+ * @returns {number | null} the width to give it; null: one line fits
+ */
+export function foldWidth(widths, room, gap = 8, pad = 20) {
+  const lines = (w) => { let n = 1, x = 0; for (const b of widths) { if (x && x + gap + b > w - pad) { n++; x = b; } else x += (x ? gap : 0) + b; } return n; };
+  const all = widths.reduce((a, b) => a + b + gap, pad - gap);
+  if (all <= room) return null;
+  const need = lines(room);
+  for (let w = Math.ceil(all / need); w < room; w += 10) if (lines(w) <= need) return Math.min(room, w + 6); // (a button's width is a rounded one)
+  return room;
+}
