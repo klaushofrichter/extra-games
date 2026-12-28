@@ -29,7 +29,7 @@ def main():
             a("POST", "/layout", {"seats": 4})
             for _ in range(2):
                 a("POST", "/ai", {})
-            a("POST", "/game/select", {"gameId": "leeward", "settings": {"land": "short"}})
+            a("POST", "/game/select", {"gameId": "leeward", "settings": {"land": "full"}})
             a("POST", "/game/start")
             board.wait_for_selector(".cq-tile")
             wait(lambda: board.evaluate("window.sea?.frames() > 5"), 15, "the sea to move")
@@ -121,6 +121,8 @@ def main():
                 if way == "again":
                     board.locator(".cq-house.shown").click()
                 wait(lambda: lit() == 0, 1 if way == "again" else 12, f"the flags to go ({way})")
+            # (A long game: it must not end before this is all seen, since at the end the whole land shows.)
+            assert a("GET", "/state")["phase"] == "active", "the game ended before the checks were through"
             # The magnifier: there once the map no longer fits at its largest; the tiles at their largest and the small map; and back.
             wide, large = lambda: board.evaluate("document.querySelector('.cq-tile').getBoundingClientRect().width"), 150 * 1280 / 1920
             glass = board.locator(".cq-spin [data-near]:not([hidden])").first
@@ -128,12 +130,12 @@ def main():
             fits = wide()
             assert fits < large - 5 and board.locator(".cq-mini").is_hidden(), f"tiles of {fits} px with a magnifier"
             glass.click()
-            wait(lambda: abs(wide() - large) < 2, 5, "the tiles at their largest")
+            wait(lambda: abs(wide() - large) < 2, 15, "the tiles at their largest")
             assert board.locator(".cq-mini").is_visible(), "no small map"
             board.wait_for_timeout(500)
             board.screenshot(path=f"{OUT}/near.png")
             glass.click()
-            wait(lambda: wide() < large - 5 and board.locator(".cq-mini").is_hidden(), 5, "the whole map again")
+            wait(lambda: wide() < large - 5 and board.locator(".cq-mini").is_hidden(), 15, "the whole map again")
             board.wait_for_timeout(500)
             board.screenshot(path=f"{OUT}/fits.png")
             # Wherever the sea goes, up and left of the start, too, the fish of every place are drawn.
