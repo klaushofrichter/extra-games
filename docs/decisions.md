@@ -5200,3 +5200,6 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *The sign of the tile in hand* follows a swap, on the board and the phone: "update the text and reset the timer".
   - *The large guests* come more often, "2 to 3 per game" (changes E-285): they have a clock of their own (`largeClock`), the first 8 to 12 minutes into a game and then one every 12 to 16, in turn; before it was 2 of 100 visitors, one in about four games. Without water for them they wait. The swipe stays.
   - The fifth, the running game's name in the title of its settings, is the platform's (games-service D-504).
+- **E-303 · 2026-12-28 · Klaus** — **Leeward: after the game one sees where the real map ended.** Klaus tapped a lighthouse in the finished sea: "why is the shape like this? If it shows how many points we would have gotten, then it might be larger to the right as well". A lighthouse sees as far as tiles were laid, but at the end the sea closes round the map and the gap can't be seen any more. He chose both of two answers:
+  - *The sign says it:* "It saw no further to the right: no tile was laid there", in the reader's directions, however the map is turned.
+  - *What was never laid is paler* while a sign, a line of the story or a player's points are shown: the tiles that finish islands and bridges, and the open sea.
