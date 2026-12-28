@@ -186,3 +186,14 @@ it("the large guests come by themselves two or three times in a game of 40 minut
   clock.came((w) => (w === "saucer" ? ((came = w), true) : false), 9 * MIN);
   expect([came, clock.due(20 * MIN), clock.due(21 * MIN)]).toEqual(["saucer", false, true]);
 });
+
+it("the sign says where a gap ended what a lighthouse saw, as the reader sees the map (E-303)", async () => {
+  // @ts-expect-error
+  const { gapsOf } = await import("../games/leeward/assets/sign.js");
+  const row = [0, 1, 2].map((x) => ({ x, y: 0 })), column = [-2, -1, 1, 2].map((y) => ({ x: 0, y }));
+  expect(gapsOf([...row, ...column], "0,0")).toBe("It saw no further to the left: no tile was laid there.");
+  expect(gapsOf([...row, ...column], "0,0", 90)).toBe("It saw no further above: no tile was laid there.");
+  expect(gapsOf([...row, ...column], "0,0", -90)).toBe("It saw no further below: no tile was laid there.");
+  expect(gapsOf(row, "0,0")).toBe("It saw no further above, below and to the left: no tile was laid there.");
+  expect(gapsOf([...row, ...column, { x: -1, y: 0 }, { x: -2, y: 0 }], "0,0")).toBe("");
+});

@@ -164,8 +164,9 @@ def main():
                 keep(board, f"{mid}-{n}p")
                 T.check(d, f"Klaus on {mid}")
                 if n in (3, 6, 8):
-                    # Out of credits after these rounds: no Build to look at until the next flights have paid.
-                    for _ in range(4):
+                    # Out of credits after these rounds: no Build to look at until the next flights have paid, which
+                    # after an unlucky start takes more than a few rounds.
+                    for _ in range(12):
                         if d.locator(".ned-tile.t-build").is_enabled():
                             break
                         build_round(d)
