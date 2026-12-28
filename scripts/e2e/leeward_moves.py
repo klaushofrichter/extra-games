@@ -188,11 +188,15 @@ def moves(p):
     sign.click(position={"x": 12, "y": 12})
     wait(lambda: board.locator(".cq-sign").count() == 0, 2, "the sign to go at a tap")
     # (a tile the phone's map shows now: it looks where the last tile lies, so the first one may be out of sight)
-    seen = phone.evaluate("""() => { const m = document.querySelector('.cqd-map').getBoundingClientRect(); for (const e of document.querySelectorAll('.cqd-map .cq-tile')) { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-      if (x > m.left + 20 && x < m.right - 20 && y > m.top + 20 && y < Math.min(m.bottom, innerHeight) - 20 && document.elementFromPoint(x, y)?.closest('.cqd-map')) return [x, y]; } return null; }""")
-    assert seen, "no laid tile in sight on the phone"
-    phone.mouse.click(*seen)
-    phone.locator(".cq-sign").wait_for()
+    # Its middle, where no letter, place or tile being tried lies: a tap on those is theirs. The map may glide still, so it is looked up anew.
+    def phone_tells():
+        seen = phone.evaluate("""() => { const m = document.querySelector('.cqd-map').getBoundingClientRect(); for (const e of document.querySelectorAll('.cqd-map .cq-tile')) { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, on = document.elementFromPoint(x, y);
+          if (x > m.left + 20 && x < m.right - 20 && y > m.top + 20 && y < Math.min(m.bottom, innerHeight) - 20 && on?.closest('.cqd-map') && !on.closest('.cq-place, .cq-aim, .cq-mark, .cq-mini')) return [x, y]; } return null; }""")
+        if seen:
+            phone.mouse.click(*seen)
+            phone.wait_for_timeout(400)
+        return phone.locator(".cq-sign:not(.cq-gone)").count()
+    wait(phone_tells, 10, "the sign of a laid tile on the phone")
     phone.wait_for_timeout(500)
     phone.screenshot(path=f"{OUT}/phone-sign.png")
     b = phone.locator(".cq-sign").bounding_box()
