@@ -41,8 +41,8 @@ def my_turn(board, phone, places=2):
             if board.locator(".cq-mine .cq-place").count() >= places:
                 time.sleep(0.7)
                 return
-            phone.click("[data-go='1']")
-            phone.locator("[data-do=lay]:not([disabled])").click()
+            # In one go: the buttons may still be those of the tile just laid, and be gone the moment after.
+            phone.evaluate("() => (document.querySelector('[data-do=lay]:not([disabled])') ?? document.querySelector(\"[data-go='1']\"))?.click()")
             time.sleep(0.4)
         else:
             time.sleep(0.1)
