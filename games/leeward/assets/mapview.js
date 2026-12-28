@@ -504,13 +504,15 @@ export function mapView(host, o) {
     // Those on lighthouses with a flag to take back stand under the flag, in the player's colour.
     const list = all.filter((m) => !m.home), homes = all.filter((m) => m.home);
     const at = list.map((m) => spotOf(map, m.tile, m.part)), apart = 0.31 * Math.max(1, 26 / (38 * Math.exp(goal.z)));
-    // On small tiles they make room for each other, towards the tile's rim, so that its picture still shows.
-    if (list.length > 2) list.forEach((m, i) => { const [x, y] = xy(m.tile), dx = at[i][0] - x, dy = at[i][1] - y, d = Math.hypot(dx, dy); if (d > 0.12) { at[i][0] = x + (dx / d) * 0.42; at[i][1] = y + (dy / d) * 0.42; } });
+    // On small tiles they make room for each other, towards the tile's rim, so that its picture still shows. The letter of a
+    // bridge that runs through stays in its middle (E-307): beside it, it would look like one of the waters'.
+    const through = list.map((m) => { const t = map.find((q) => key(q.x, q.y) === m.tile), p = TILES.get(t.id).parts[m.part]; return p?.kind === "road" && p.slots.length === 2; });
+    if (list.length > 2) list.forEach((m, i) => { if (through[i]) return; const [x, y] = xy(m.tile), dx = at[i][0] - x, dy = at[i][1] - y, d = Math.hypot(dx, dy); if (d > 0.12) { at[i][0] = x + (dx / d) * 0.42; at[i][1] = y + (dy / d) * 0.42; } });
     for (let n = 0; n < 12; n++) for (const a of at) for (const b of at) {
       const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy);
       if (a === b || d >= apart) continue;
-      const [ux, uy] = d > 0.01 ? [dx / d, dy / d] : [1, 0], k = (apart - d) / 2;
-      a[0] -= ux * k; a[1] -= uy * k; b[0] += ux * k; b[1] += uy * k;
+      const [ux, uy] = d > 0.01 ? [dx / d, dy / d] : [1, 0], stays = through[at.indexOf(a)] ? 0 : through[at.indexOf(b)] ? 1 : 0.5, k = (apart - d) * stays, l = (apart - d) * (1 - stays);
+      a[0] -= ux * k; a[1] -= uy * k; b[0] += ux * l; b[1] += uy * l;
     }
     const html = list.map((m, i) => { const [x, y] = at[i]; return `<button type="button" class="cq-mark" data-mark="${m.part}" style="left:${x * UNIT}px;top:${y * UNIT}px">${m.letter}</button>`; }).join("") + homes.map((m) => { const [x, y] = spotOf(map, m.tile, "tower"); return `<button type="button" class="cq-mark cq-mark-home" data-home="${m.tile}" style="left:${x * UNIT}px;top:${y * UNIT}px;--c:${esc(m.color)}">${m.letter}</button>`; }).join("");
     if (marksEl.dataset.html !== html) { marksEl.innerHTML = html; marksEl.dataset.html = html; }
