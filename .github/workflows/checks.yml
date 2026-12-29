@@ -37,7 +37,7 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 40 # the soak took about 13 min of it (E-059) until it played Chess at the weak levels it means to (E-067)
+    timeout-minutes: 50 # the soak took about 13 min of it (E-059) until it played Chess at the weak levels it means to (E-067)
     steps:
       - uses: actions/checkout@v7
         with:
@@ -104,7 +104,7 @@ jobs:
         if: steps.scope.outputs.games != '' && steps.gate.outputs.tested != 'true'
         env:
           SOAK_GAMES: ${{ steps.scope.outputs.games }}
-        timeout-minutes: 25
+        timeout-minutes: 35 # all games took up to 23 min, Leeward's expert adds about 3 (E-317)
       # Dependabot notices a vulnerable dependency; noticing is not blocking. `high`, so a moderate advisory whose
       # only fix is a major upgrade cannot wedge unrelated merges.
       # High-severity advisories stop the job, except the few games-service lets through for a while (its D-305).

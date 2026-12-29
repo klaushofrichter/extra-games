@@ -5232,3 +5232,4 @@ Records are history: an older record is not edited when a newer one changes it. 
   - *How long:* at most 1.5 seconds for a move (then it takes the best so far), in a worker beside the table; with 0.3 seconds it won as often. The default stays Clever.
   - *The styles* were compared, too: bridge builder and islander win a little less often at the strength Clever, at Expert all are about even. Klaus, before the numbers were in: "I don't think we need to change the rules dramatically, even if it's the case". Nothing was changed.
   - *The study is new* with all of it, and with the rules as they are since E-309 and E-316 (`docs/leeward-players.md`). Three or four players remains best; with two players going second is an advantage (56%). Its picture has a recipe now (`scripts/leeward-players-picture.py`).
+  - *The soak* plays the expert in one game per number of players, and may take 35 minutes in CI instead of 25: all games together had come close to that already.
