@@ -68,7 +68,7 @@ export function soloBoard(box, ctx, looks) {
     field.style.transform = `translate(-50%, -50%) rotate(${info?.rotation ?? 0}deg)`;
     const free = new Set(view.free);
     const hint = new Set(view.hint ?? []);
-    // Highlight free tiles (E-191): the table's choice, kept with the looks; the gear and the phone set it.
+    // Show free tiles (E-191): the table's choice, kept with the looks; the gear and the phone set it.
     const showFree = box.dataset.highlightFree !== "off";
     const lift = new Set(mine() ? view.peekable ?? [] : []);
     view.tiles.forEach((t, i) => {
@@ -85,7 +85,7 @@ export function soloBoard(box, ctx, looks) {
       el.classList.toggle("lift", here && lift.has(i));
     });
     if (selected !== null && view.tiles[selected] === null) selected = null;
-    // With Highlight free tiles on, the tiles that are not free step back further (E-197), so the lit ones stand out.
+    // With Show free tiles on, the tiles that are not free step back further (E-197), so the lit ones stand out.
     layer.classList.toggle("lighting", showFree && mine());
     // Peek (E-188): the tiles take a drag, not the browser's panning.
     layer.classList.toggle("peek", !!view.peekMode && mine());
@@ -416,7 +416,7 @@ export function soloBoard(box, ctx, looks) {
       return wait > 0 ? new Promise((r) => setTimeout(r, wait)) : Promise.resolve();
     },
     /**
-     * The board's gear during a solo game: Highlight free tiles and the music (E-191, as on the phone, and Random only
+     * The board's gear during a solo game: Show free tiles and the music (E-191, as on the phone, and Random only
      * here), and what the phone has, each asked first.
      */
     settings({ info: inf, setPrefs, confirm }) {
@@ -424,7 +424,7 @@ export function soloBoard(box, ctx, looks) {
       if (!v) return [];
       const items = [
         {
-          type: "toggle", label: "Highlight free tiles", hint: "Free tiles light up and the others step back. Also on the phone; kept for the next games.",
+          type: "toggle", label: "Show free tiles", hint: "Free tiles light up and the others step back. Also on the phone; kept for the next games.",
           value: looks.current().highlightFree,
           onChange: (on) => looks.choose("highlightFree", !!on, setPrefs),
         },

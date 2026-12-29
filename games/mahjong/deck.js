@@ -86,7 +86,7 @@ export function mount(root, ctx) {
   const music = () => musicSent ?? validMusic(view?.music) ?? musicKept ?? DEFAULT_MUSIC;
   /**
    * The solo game's choices in one block (E-191): Tiles, Background, Music and Volume as pulldowns (two to a row on a
-   * narrow phone, Tiles first), and Highlight free tiles as a switch. No Random on the phone: while the table's choice
+   * narrow phone, Tiles first). No Random on the phone: while the table's choice
    * is Random (chosen in the board's gear), the pulldown shows what is in use, Random's background or the style that
    * plays; picking one there sets that one.
    */
@@ -94,13 +94,11 @@ export function mount(root, ctx) {
     const m = music();
     const bg = looks.shown();
     const style = m.style === RANDOM ? (view?.music?.playing ?? pickStyle(RANDOM, view?.deal ?? 1, 0)) : m.style;
-    const free = looks.current().highlightFree;
     return `<div class="card mjd-looks"><div class="mjd-picks">
         ${DESIGNS.length > 1 ? pick("mjd-design-pick", "Tiles", DESIGNS.map((d) => [d.id, d.name]), looks.current().design) : ""}
         ${pick("mjd-bg-pick", "Background", BACKGROUNDS.map((b) => [b.id, b.name]), bg)}
         ${pick("mjd-music-pick", "Music", STYLES.map((x) => [x.id, x.name]), style)}
-        ${pick("mjd-volume-pick", "Volume", Array.from({ length: MAX_VOLUME + 1 }, (_, k) => [String(k), k === 0 ? "Off" : String(k)]), String(m.volume))}</div>
-      <button type="button" class="mjd-free ${free ? "on" : ""}" role="switch" aria-checked="${free}" data-do="highlightFree"><span class="mjd-peek-knob"></span><span><b>Highlight free tiles</b> ${free ? "on" : "off"}</span></button></div>`;
+        ${pick("mjd-volume-pick", "Volume", Array.from({ length: MAX_VOLUME + 1 }, (_, k) => [String(k), k === 0 ? "Off" : String(k)]), String(m.volume))}</div></div>`;
   }
   function setMusic(change) {
     const m = { ...music(), ...change };
@@ -120,7 +118,7 @@ export function mount(root, ctx) {
     const state = v.over === "won" ? "Cleared!" : v.over === "gaveUp" ? "Given up" : v.stuck ? "No free pair left" : v.noWay !== null ? `Undo ${v.noWay} to get back on a way` : `${v.pairs} ${v.pairs === 1 ? "pair" : "pairs"} free`;
     const share = Math.round((100 * (v.total - v.left)) / Math.max(1, v.total));
     // A tap on this box shows or hides the status on the board (E-185); off at first.
-    const on = !!v.showStatus;
+    const on = !!v.showStatus, free = looks.current().highlightFree;
     body.innerHTML = `<div class="card mjd-solo mjd-status-toggle ${on ? "on" : ""}" role="button" tabindex="0" aria-pressed="${on}" data-status-toggle><div class="eyebrow">Mahjong solitaire · ${esc(v.layoutName)}</div>
         <div class="display mjd-big">Deal #${v.deal}</div>
         <div class="mjd-progress" aria-label="${share}% cleared"><i style="width:${share}%"></i></div>
@@ -133,7 +131,8 @@ export function mount(root, ctx) {
         <button type="button" data-do="undo" ${v.canUndo ? "" : "disabled"}>Undo</button>
         <button type="button" data-do="reset" ${v.canUndo ? "" : "disabled"}>Reset</button>
         <button type="button" data-do="deal" ${v.over === "won" ? "disabled" : ""}>New deal…</button>
-        <button type="button" data-do="giveUp" class="mjd-quiet" ${v.over ? "disabled" : ""}>Give up</button></div>
+        <button type="button" data-do="giveUp" class="mjd-quiet" ${v.over ? "disabled" : ""}>Give up</button>
+        <button type="button" class="mjd-free ${free ? "on" : ""}" role="switch" aria-checked="${free}" data-do="highlightFree"><span class="mjd-peek-knob"></span>Show free tiles</button></div>
       <button type="button" class="mjd-peek ${v.peekMode ? "on" : ""}" role="switch" aria-checked="${!!v.peekMode}" data-do="peek"><span class="mjd-peek-knob"></span><span><b>Peek</b> ${v.peekMode ? "on · drag a stack's top tile aside on the board to see the tile beneath" : "off · turn on to look under a stack's top tile (it counts)"}</span></button>
       <p class="muted mjd-counts">${v.moves} pairs taken · ${v.hints} hints · ${v.undos} undos · ${v.peeks ? `${v.peeks} ${v.peeks === 1 ? "peek" : "peeks"} · ` : ""}${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</p>
       ${soloLooks()}`;

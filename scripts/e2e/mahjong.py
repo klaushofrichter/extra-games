@@ -32,17 +32,17 @@ Four players (Hong Kong rules, One hand), phase 2 (E-170):
     the mouse, the tile beneath shows, and on release it glides back to its place; the peek is counted on the phone
     and on the board's status, and selects nothing.
   - E-197: off the way, the board's status bar says No win possible and the pairs to undo; the phone's Undo of three
-    pairs comes back on the board as three separate pairs about 0.5 s apart; Highlight free tiles' rim and the tiles
+    pairs comes back on the board as three separate pairs about 0.5 s apart; Show free tiles' rim and the tiles
     that are not free stepping back, with close-ups before and after on four backgrounds and designs.
   - E-198: the hint's halo goes at the next move (an undo) and by itself after 10 s, fading; two undos sent quickly
-    play back as two pairs about 0.5 s apart (the second waits for the first); Highlight free tiles' 4 px gold outline
+    play back as two pairs about 0.5 s apart (the second waits for the first); Show free tiles' 4 px gold outline
     and the tile a little forward. MJ_SHOTS=<dir> also records the board's 3-pair undo as a webm.
   - E-182–E-184: the settings in order (Solo's layout first, the time to claim listing 3, 5, 8, 12, 20 with 5 chosen,
     Hard the AI players' level); the background Random by default, showing the one the game drew; Claim on the
     phone, with the tile, and the claimed set on the phone and the board; the rules' part on a seat's tiles.
   - E-191: the phone's Tiles, Background, Music and Volume pulldowns (no Random; two to a row at 360 px) change the
     board and the gear agrees; Random from the gear shows on the phone as the style playing and the drawn background;
-    Highlight free tiles from the phone and the gear; the status centred; a repeat peek not counted; a tap on the empty
+    Show free tiles from the phone and the gear; the status centred; a repeat peek not counted; a tap on the empty
     board lets go of a picked tile. E-192: no turn bar on the four-player board.
   - E-194: the deal at the start of the hand: the board marks it (the dice rolling, the break lit, blocks in flight)
     while the wall shrinks and the hidden tiles grow, nobody discards meanwhile, and it ends after 6–8 s with 13, 13,
@@ -362,7 +362,7 @@ def music(board, d, T):
 
 def phone_looks(board, d, T):
     """E-191: the background chosen on the phone changes the board and the gear; Random (from the gear) shows on the
-    phone as the background in use; Highlight free tiles on the phone and in the gear are one choice."""
+    phone as the background in use; Show free tiles on the phone and in the gear are one choice."""
     assert "Random" not in phone_options(d, "mjd-bg-pick"), phone_options(d, "mjd-bg-pick")
     drawn = board.locator(".mj-root").get_attribute("data-background")
     assert board.locator(".mj-root").get_attribute("data-background-choice") == "random"
@@ -377,13 +377,15 @@ def phone_looks(board, d, T):
     gear_pick(board, "Background", "Random")
     wait(lambda: board.locator(f".mj-root[data-background-choice=random][data-background={drawn}]").count() == 1, 5, "Random again")
     wait(lambda: phone_value(d, "mjd-bg-pick") == drawn, 5, "the phone to show Random's background")
-    # Highlight free tiles: on at first; off from the phone, the gear says off; on from the gear, the phone says on.
-    assert board.locator(".mjs-tile.lit").count() > 0, "free tiles not lit at first"
+    # Show free tiles (E-314): off at first; on from the phone and off again, the gear says off; on from the gear, the phone says on.
+    assert board.locator(".mjs-tile.lit").count() == 0, "free tiles lit at first"
+    d.locator(".mjd-solo-buttons .mjd-free:not(.on)").click()
+    wait(lambda: board.locator(".mjs-tile.lit").count() > 0, 5, "the free tiles lit from the phone")
     d.locator(".mjd-free.on").click()
     wait(lambda: board.locator(".mjs-tile.lit").count() == 0 and board.locator(".mjs-tile.free").count() > 0, 5, "the free tiles no longer lit")
     d.wait_for_selector(".mjd-free:not(.on)", timeout=5000)
     board.click("#settings-button")
-    row = board.locator(".overlay.settings .game-settings .row", has_text=re.compile(r"^\s*Highlight free tiles"))
+    row = board.locator(".overlay.settings .game-settings .row", has_text=re.compile(r"^\s*Show free tiles"))
     row.wait_for()
     assert row.locator("[role=switch]").get_attribute("aria-checked") == "false"
     row.scroll_into_view_if_needed()
@@ -391,7 +393,6 @@ def phone_looks(board, d, T):
     T.shot(board, "solo-gear-highlight")
     if SHOTS:
         board.screenshot(path=os.path.join(SHOTS, "board-gear-highlight-free.png"))
-    assert board.locator(".overlay.settings .row", has_text="Show free tiles").count() == 0
     row.locator("[role=switch]").click()
     board.click(".overlay.settings [data-close-overlay]")
     wait(lambda: board.locator(".mjs-tile.lit").count() > 0, 5, "the free tiles lit again")
@@ -445,7 +446,7 @@ OLD_HIGHLIGHT = """.mjs-tile.lit { outline: none !important; transform: none !im
 
 
 def highlight(board, d, T):
-    """E-197, E-198: Highlight free tiles reads clearly from a few metres: a free tile a little forward in a 4 px gold
+    """E-197, E-198: Show free tiles reads clearly from a few metres: a free tile a little forward in a 4 px gold
     outline edged dark, with a glow, the others further back; close-ups before (E-197's thin rim, put back for the shot)
     and after on four backgrounds, each with another tile design."""
     assert board.locator(".mjs-tiles.lighting").count() == 1, "the layer is not marked while the highlight is on"
