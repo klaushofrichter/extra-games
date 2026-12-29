@@ -48,9 +48,11 @@ it lifts. Let go and it glides back to its place; a peek never moves or takes a 
 so does the board's status when it is shown: each tile once per deal, however often you look under it again. The awards at the end are about the deal you finished: a peek in
 it costs *No Second Thoughts* and *Purist*, but it does earn *Cheater*.
 
+**Show free tiles**, a switch beside the phone's buttons and in the board's gear, makes it easier: the tiles you can take
+stand forward in a gold outline, and the others step back. It is off at first.
+
 **Your phone's choices.** Under the counts, in one block: **Tiles** (the design), **Background**, **Music** and
-**Volume**, and **Highlight free tiles** (on at first: the tiles you can take stand forward in a gold outline, and the others step back). The board's gear
-has the same, and the two always agree; the table keeps them all for the next games.
+**Volume**. The board's gear has the same, and the two always agree; the table keeps them all for the next games.
 
 **Music** plays quiet background sound on the board while you play: **Forest** (birds, wind and leaves), **Water** (a
 flowing stream), **Zither** (a guzheng playing slow phrases) or **Bells** (wind chimes and now and then a singing
