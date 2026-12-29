@@ -1,5 +1,5 @@
-// What a tile is that nobody has laid yet, in words: for the sign of the tile in hand.
-import { TILES } from "./tiles.js";
+// What a tile is that nobody has laid yet, in words: for the sign of the tile in hand. And how many of each are still to come.
+import { LAND, RIVER, TILES } from "./tiles.js";
 
 const NUMBER = ["no", "one", "two", "three", "four"];
 const sides = (part) => part.slots.length / 3;
@@ -28,3 +28,12 @@ export function partsOf(id) {
 export const oneWay = (view) => (view.onRiver && view.places.length === 1 && view.places[0].turns.length === 1 && TILES.get(view.tile)?.parts.some((p) => p.kind === "river" && (p.slots[1] - p.slots[0]) % 6) ? "The current never turns back beside itself" : "");
 /** How often it comes. */
 export const often = (id) => { const n = TILES.get(id).count; return n > 1 ? `There are ${n} of these in a full game.` : "There is only one of these."; };
+
+/** Every kind of tile in this game: how many there are and how many nobody has seen yet. The open tile is one still to come. */
+export function tilesLeft(v) {
+  const current = v.map.some((t) => RIVER.some((r) => r.id === t.id)), seen = new Map();
+  for (const id of [...v.map.map((t) => t.id), ...(v.gone ?? []), ...(v.phase === "lay" ? [v.tile] : [])]) seen.set(id, (seen.get(id) ?? 0) + 1);
+  return [...LAND, ...(current ? RIVER : [])].map(({ id, count }) => ({ id, count, left: count - (seen.get(id) ?? 0) }));
+}
+/** How many of them stay out of this game: the short sea takes half of the tiles, and a few are kept back so that everybody lays as many. */
+export const stayOut = (v) => Math.max(0, tilesLeft(v).reduce((a, t) => a + t.left, 0) - v.pile);

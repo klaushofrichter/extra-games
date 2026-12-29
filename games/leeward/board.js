@@ -5,6 +5,7 @@ import { tileUrl } from "./assets/shape.js";
 import { barPlace, spotFor } from "./assets/bar.js";
 import { otherOf, tileOf } from "./assets/carry.js";
 import { tileSign } from "./assets/sign.js";
+import { counters, tilesSheet } from "./assets/left.js";
 import { oneWay } from "./assets/about.js";
 import { celebrate, SHOW, winnersOf } from "./assets/winner.js";
 import { BOARD_STEPS, bounds, fit, foldWidth, whole } from "./assets/fit.js";
@@ -19,7 +20,7 @@ export function mount(root, ctx) {
   useStyles("/games/leeward/assets/map.css");
   useStyles("/games/leeward/board.css");
   root.insertAdjacentHTML("beforeend", `<div class="cq-back"></div><div class="cq-board"><div class="cq-map"></div>
-    <section class="cq-panel cq-hand"><div class="cq-who"></div><button type="button" class="cq-again" hidden>See the winner again</button><div class="cq-tilebox"></div><div class="cq-pile"><button type="button" class="cq-other" hidden></button><div class="cq-count"><b></b><span></span></div></div><i class="cq-rest"></i><div class="cq-round"></div><div class="cq-clock"></div></section>
+    <section class="cq-panel cq-hand"><div class="cq-who"></div><button type="button" class="cq-again" hidden>See the winner again</button><div class="cq-tilebox"></div><div class="cq-pile"><button type="button" class="cq-other" hidden></button><button type="button" class="cq-count" disabled><b></b><span></span></button></div><i class="cq-rest"></i><div class="cq-round"></div><div class="cq-clock"></div></section>
     <section class="cq-panel cq-houses"></section>
     ${["west", "east"].map((s) => `<div class="cq-spin cq-${s}"><button type="button" data-spin="-1" aria-label="Turn the map to the left">⟲</button><button type="button" data-spin="1" aria-label="Turn the map to the right">⟳</button><button type="button" data-near hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.2"/><path d="M14.8 14.8 21 21M7 10h6"/><path class="cq-plus" d="M10 7v6"/></svg></button></div>`).join("")}
     <section class="cq-panel cq-log"><h3>Story</h3><div class="cq-lines"></div></section>
@@ -102,6 +103,10 @@ export function mount(root, ctx) {
     sign.hand(handTile, handAt());
   });
   const handAt = () => { const r = lies($(".cq-tilebox")); return { x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, size: r.x1 - r.x0 }; };
+
+  // The tiles still to come, for everybody, when an AI player counts them (E-318).
+  const sheet = tilesSheet(upper), counted = () => view.phase !== "over" && counters(info).length > 0;
+  $(".cq-count").addEventListener("click", () => { if (!view || !counted()) return; sign.close(); sheet.show(view, info); });
 
   $(".cq-other").addEventListener("pointerdown", (e) => {
     const t = e.button || land.held() ? null : otherOf({ now: () => ({ view, mine: mine() }), act, home: $(".cq-other"), hand: $(".cq-tilebox"), turn: mod4(-seenTurn()), offer: land.offer });
@@ -396,6 +401,8 @@ export function mount(root, ctx) {
       const count = $(".cq-count b"), left = String(v.pile);
       if (count.textContent !== left) { count.textContent = left; if (was) count.animate([{ transform: "scale(1.25)", color: "#ffe08a" }, {}], { duration: 420, easing: "ease-out" }); }
       $(".cq-count span").textContent = `${v.pile === 1 ? "tile" : "tiles"} left`;
+      $(".cq-count").disabled = !counted();
+      sheet.update(v, i, counted());
       $(".cq-round").textContent = v.phase === "lay" || v.phase === "plant" ? `Round ${v.round} of ${v.rounds}` : "";
       $(".cq-rest").style.setProperty("--p", v.pile / v.total);
       const other = $(".cq-other");

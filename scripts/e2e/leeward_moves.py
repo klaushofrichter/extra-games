@@ -7,7 +7,8 @@
   - a line of the story lights up its place with its flag, on the board and, apart from it, on the phone;
   - only the tile the buttons are about breathes; two quick taps lay it, one turns it (E-284);
   - the open tile can be dragged straight onto a place; a tap on a laid tile tells what it is;
-  - at the end the winner is shown, a player's points can be looked up, and the sea covers the board, also halfway through a turn.
+  - at the end the winner is shown, a player's points can be looked up, and the sea covers the board, also halfway through a turn;
+  - with an Expert at the table, a tap on the number of tiles left shows which are still to come, and it keeps count (E-318).
 
   python3 scripts/e2e/leeward_moves.py out/
 """
@@ -360,13 +361,60 @@ def ending(p):
     br.close()
 
 
+def sheet(p):
+    """The tiles still to come: only while an Expert plays, its numbers the table's, also from the side."""
+    br = p.chromium.launch(args=NO_GL)
+    board = br.new_page(viewport={"width": 1920, "height": 1080})
+    watch(board, "board")
+    board.goto(BASE + "/board/")
+    a("POST", "/layout", {"seats": 4})
+    for _ in range(3):
+        a("POST", "/ai", {})
+    a("POST", "/game/select", {"gameId": "leeward", "settings": {"land": "full"}})
+    ids = [x["id"] for x in a("GET", "/state")["players"]]
+    for i in ids:
+        a("POST", f"/players/{i}/ai-options", {"options": {"level": "easy"}})
+    a("POST", "/game/start")
+    count, total = board.locator(".cq-count"), "() => [...document.querySelectorAll('.cq-kinds b')].reduce((n, e) => n + parseInt(e.textContent), 0)"
+    count.wait_for()
+    wait(lambda: int(count.locator("b").inner_text()) < 78, 30, "a few moves")
+    assert count.is_disabled(), "nobody counts, and still the number is a button"
+    a("POST", f"/players/{ids[1]}/ai-options", {"options": {"level": "expert"}})
+    wait(lambda: count.is_enabled(), 15, "the number to be a button when an Expert plays")
+    for turn, cols in ((0, 9), (1, 6)):
+        if turn:
+            board.locator("#corners [data-face=west]").click()
+            wait(lambda: board.locator(".cq-upper.cq-side").count(), 5, "the board to face the side")
+            board.wait_for_timeout(500)
+        count.click()
+        board.locator(".cq-tally").wait_for()
+        assert board.locator(".cq-kinds figure").count() == 36
+        assert len(set(board.evaluate("() => [...document.querySelectorAll('.cq-kinds figure')].map((e) => e.offsetLeft)"))) == cols
+        wide = board.evaluate("() => { const r = document.querySelector('.cq-tally section').getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom]; }")
+        assert min(wide) > 0, f"the sheet sticks out: {wide}"
+        # It keeps count while it is open: the number and the kinds agree, but for the few tiles that stay out.
+        was = board.evaluate(total)
+        wait(lambda: board.evaluate(total) < was, 30, "the sheet to count the next tile")
+        both = board.evaluate("() => [[...document.querySelectorAll('.cq-kinds b')].reduce((n, e) => n + parseInt(e.textContent), 0), Number(document.querySelector('.cq-tally h3').textContent.match(/\\d+/)[0])]")
+        assert 0 <= both[0] - both[1] < 3, both
+        board.wait_for_timeout(600)
+        board.screenshot(path=f"{OUT}/leeward-tiles-left-{'side' if turn else 'south'}.png")
+        board.mouse.click(8, 540)
+        wait(lambda: board.locator(".cq-tally").count() == 0, 3, "a tap to put the sheet away")
+    count.click()
+    board.locator(".cq-tally").wait_for()
+    a("POST", f"/players/{ids[1]}/ai-options", {"options": {"level": "clever"}})
+    wait(lambda: board.locator(".cq-tally").count() == 0 and count.is_disabled(), 15, "the sheet to go with the last Expert")
+    br.close()
+
+
 def main():
-    parts = os.environ.get("PARTS", "moves ending").split()
+    parts = os.environ.get("PARTS", "moves ending sheet").split()
     for part in parts:
-        proc = start_table(PORT, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS="1" if part == "ending" else "200", PUBLIC_URL=BASE, BOARD_PACE_TIMEOUT_MS="50" if part == "ending" else "4000")
+        proc = start_table(PORT, TABLE_KEY=KEY, GAMES_DIR=os.path.join(ROOT, "games"), AI_DELAY_MS={"ending": "1", "sheet": "900"}.get(part, "200"), PUBLIC_URL=BASE, ALLOW_NO_LOCAL_PLAYER="1" if part == "sheet" else "0", BOARD_PACE_TIMEOUT_MS="50" if part == "ending" else "4000")
         try:
             with sync_playwright() as p:
-                {"moves": moves, "ending": ending}[part](p)
+                {"moves": moves, "ending": ending, "sheet": sheet}[part](p)
         finally:
             proc.terminate()
             proc.wait()
