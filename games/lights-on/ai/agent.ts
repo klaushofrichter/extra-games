@@ -9,8 +9,23 @@ import { CELLS, CORNERS, DISTRICTS, district, isLine, maskOf, misfit, NEXT, powe
 import type { SeatView } from "../engine/game.ts";
 import { RULES, type Kind } from "../engine/core.ts";
 
-export interface AiOptions { level?: string }
+export interface AiOptions { level?: string; character?: string }
 export interface Intent { name: string; payload: Record<string, unknown> }
+
+/**
+ * What a character likes (E-319): factors on what a move is worth to it, for the crew and the stargazers alike, so that it gives no role
+ * away. `look` at a district, `mend` another's fuse, `blow` one; `doubt`: how much suspicion it needs before it acts; `fav`: what its
+ * favourite district weighs. The all-rounder is the player the levels were compared with (docs/lights-on-ai.md).
+ */
+interface Taste { look: number; mend: number; blow: number; doubt: number; fav: number }
+const PLAIN: Taste = { look: 1, mend: 1, blow: 1, doubt: 1, fav: 1 };
+export const CHARACTERS: Record<string, Taste> = {
+  allrounder: PLAIN,
+  detective: { ...PLAIN, look: 2.5, doubt: 0.7 },
+  neighbour: { ...PLAIN, mend: 1.8, doubt: 1.5, blow: 0.7 },
+  hothead: { ...PLAIN, blow: 1.8, doubt: 0.5, mend: 0.6 },
+  homebody: { ...PLAIN, fav: 2.5 },
+};
 
 /** What the crew would rather keep: the first goes last when a card is thrown away. */
 const WORTH: Record<Kind, number> = { cross: 6, tee: 5, straight: 4, corner: 4, fix: 3, cut: 2, blow: 2, look: 1, dead: 0 };
@@ -122,7 +137,7 @@ export function guessFaulty(v: SeatView): number {
 
 export function decide(v: SeatView, random: () => number, options: AiOptions = {}): Intent | null {
   if (!v.myTurn) return null;
-  const easy = options.level === "easy", hard = options.level === "hard", star = v.role === "stars", faulty = guessFaulty(v);
+  const taste = CHARACTERS[options.character ?? ""] ?? PLAIN, easy = options.level === "easy", hard = options.level === "hard", star = v.role === "stars", faulty = guessFaulty(v);
   const grid = v.grid as (Line | null)[], mask = maskOf(grid);
   /** How well the city stands for this player: every district's lights, less the farther it is from power. */
   const far = hard && !star ? HARD.far : 0.8;
@@ -130,7 +145,7 @@ export function decide(v: SeatView, random: () => number, options: AiOptions = {
     const need = hard ? repairs(m, live) : distances(m, live);
     let sum = 0;
     for (const d of DISTRICTS) {
-      const w = (d.cell === faulty ? 0 : d.lights) + (!star && d.cell === v.fav ? 1 : 0);
+      const w = (d.cell === faulty ? 0 : d.lights) + (d.cell === v.fav ? (star ? taste.fav - 1 : taste.fav) : 0);
       sum += w * (live[d.cell] ? 1 : far ** (need[d.cell] + 0.6));
     }
     if (hard && !star) sum += HARD.goal * HARD.goalFar ** cheapest(v.need, live, need, faulty);
@@ -179,16 +194,16 @@ export function decide(v: SeatView, random: () => number, options: AiOptions = {
       }
     } else if (c.kind === "fix") {
       if (c.seats.includes(v.me)) add(star ? -2 : 2, "play", { card: c.id, to: v.me });
-      else if (!star) for (const to of c.seats) if ((suspect[to] ?? 0) < (hard ? HARD.trusted : 0.25)) add(hard ? HARD.mendOther : 0.5, "play", { card: c.id, to });
+      else if (!star) for (const to of c.seats) if ((suspect[to] ?? 0) < (hard ? HARD.trusted : 0.25) * taste.doubt) add((hard ? HARD.mendOther : 0.5) * taste.mend, "play", { card: c.id, to });
     } else if (c.kind === "blow") {
-      if (star && c.seats.length) add(hard ? -0.9 + dawn * 0.5 : -0.2 - dawn * 0.6, "play", { card: c.id, to: hard ? [...c.seats].sort((a, b) => helper(a) - helper(b))[0] : c.seats[Math.floor(random() * c.seats.length)] });
+      if (star && c.seats.length) add((hard ? -0.9 + dawn * 0.5 : -0.2 - dawn * 0.6) * taste.blow, "play", { card: c.id, to: hard ? [...c.seats].sort((a, b) => helper(a) - helper(b))[0] : c.seats[Math.floor(random() * c.seats.length)] });
       else {
         const to = [...c.seats].sort((a, b) => (suspect[b] ?? 0) - (suspect[a] ?? 0))[0];
-        if (to !== undefined && (suspect[to] ?? 0) > (hard ? HARD.blow : 0.25)) add(hard ? 0.45 + Math.min(1, suspect[to]) : 0.7, "play", { card: c.id, to });
+        if (to !== undefined && (suspect[to] ?? 0) > (hard ? HARD.blow : 0.25) * taste.doubt) add((hard ? 0.45 + Math.min(1, suspect[to]) : 0.7) * taste.blow, "play", { card: c.id, to });
       }
     } else if (faulty < 0) {
       const look = c.cells.filter((x) => !(x in v.known) && x !== v.fav);
-      if (look.length) add(star ? 0 : hard ? HARD.look : 0.18, "play", { card: c.id, cell: look[Math.floor(random() * look.length)] });
+      if (look.length) add(star ? 0 : (hard ? HARD.look : 0.18) * taste.look, "play", { card: c.id, cell: look[Math.floor(random() * look.length)] });
     }
   }
 

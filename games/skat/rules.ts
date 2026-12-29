@@ -637,10 +637,10 @@ export default defineGame<State>({
     };
   },
 
-  // The AI option "style" (E-057): "strong" (the default) plays Monte Carlo with a double-dummy solver, "basic" by
+  // The AI option "level" (E-057, E-319): "strong" (the default) plays Monte Carlo with a double-dummy solver, "basic" by
   // rules of thumb. It runs in a worker thread (manifest ai.worker), so a search never holds the table.
   ai(view, _seat, ctx, options) {
-    return agentFor((options as { style?: string } | undefined)?.style ?? "strong").choose(view as unknown as SeatView, ctx);
+    return agentFor((options as { level?: string } | undefined)?.level ?? "strong").choose(view as unknown as SeatView, ctx);
   },
 
   aiFallback(view, _seat, ctx) {

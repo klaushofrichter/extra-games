@@ -20,7 +20,7 @@ beforeAll(async () => {
 
 const rng = { random: () => 0.5 };
 /** These tests are about the rules: the quick basic AI plays (the strong one is tested in skat-ai.test.ts). */
-const BASIC = { style: "basic" } as any;
+const BASIC = { level: "basic" } as any;
 const contract = (game: Contract["game"], o: Partial<Contract> = {}): Contract => ({ game, hand: false, ouvert: false, schneider: false, schwarz: false, ...o });
 
 /** Plays the basic AI's moves until the game ends, firing timers whenever nobody is to move (after a hand). */

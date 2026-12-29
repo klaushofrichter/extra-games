@@ -24,6 +24,11 @@ export const STYLES: Record<string, Style> = {
   saver: { station: "any", block: 1.2, thrift: 0.7, tries: 6, slip: 0 },
   casual: { station: "any", block: 1.2, thrift: 0.25, tries: 0, slip: 0.15 },
 };
+/** An AI player's options (E-319): its character is one of the styles above (steady, bully, saver, early, late), and Easy looks no further and is careless. */
+export function styleOf(level?: string, character?: string): Style {
+  const style = Object.hasOwn(STYLES, character ?? "") ? STYLES[character!] : STYLES.steady;
+  return level === "easy" ? { ...style, tries: STYLES.casual.tries, slip: STYLES.casual.slip } : style;
+}
 
 /**
  * How much better a move must be with a modifier before it is spent, in spaces: at the end of the race, and what is added at

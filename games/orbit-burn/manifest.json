@@ -1,7 +1,7 @@
 {
   "id": "orbit-burn",
   "name": "Orbit Burn",
-  "version": "2026.12.28.1",
+  "version": "2026.12.29.1",
   "sdk": "^0.1",
   "description": "A race of worn-out ships around a dead world, for 2 to 8 pilots. Everybody chooses a movement card in secret, then the ships move one after another, the leader first. Block, slip through the narrows, refuel once, and do not run out of cards.",
   "players": { "min": 2, "max": 8 },
@@ -45,7 +45,10 @@
   "ai": {
     "supported": true,
     "options": [
-      { "key": "level", "type": "enum", "values": ["easy", "normal"], "default": "normal", "label": "Level", "labels": { "easy": "Easy", "normal": "Normal" }, "hints": { "easy": "Looks at the track as it is, and is careless now and then.", "normal": "Thinks about where the others may go, and gets in their way." } }
+      { "key": "level", "type": "enum", "values": ["easy", "normal"], "default": "normal", "label": "Level", "labels": { "easy": "Easy", "normal": "Normal" }, "hints": { "easy": "Looks at the track as it is, and is careless now and then.", "normal": "Thinks about where the others may go, and gets in their way." } },
+      { "key": "character", "type": "enum", "values": ["steady", "bully", "saver", "early", "late"], "default": "steady", "random": true, "label": "Character",
+        "labels": { "steady": "Steady", "bully": "Bully", "saver": "Saver", "early": "Early bird", "late": "Daredevil" },
+        "hints": { "steady": "Takes the best way, whatever it is.", "bully": "Likes to stand where the others want to pass.", "saver": "Keeps its high cards for later.", "early": "Refuels as soon as it can.", "late": "Refuels at the last moment." } }
     ],
     "hostConfig": []
   },
