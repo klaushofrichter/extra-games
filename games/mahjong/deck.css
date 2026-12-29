@@ -104,19 +104,19 @@
 .mjd-status-toggle.on .mjd-status-dot { background: #ffd23f; border-color: #ffd23f; }
 
 /* Solo: Peek on or off (E-188) */
-.mjd-peek, .mjd-free { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin-top: 10px; padding: 8px 14px;
+.mjd-peek { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin-top: 10px; padding: 8px 14px;
   text-align: left; font-size: .92em; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.18); border-radius: 12px; color: inherit; }
 .mjd-peek-knob { position: relative; flex: none; width: 44px; height: 26px; border-radius: 13px; background: rgba(255,255,255,.22); transition: background .2s; }
 .mjd-peek-knob::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; }
 .mjd-peek.on .mjd-peek-knob, .mjd-free.on .mjd-peek-knob { background: #ffd23f; }
 .mjd-peek.on .mjd-peek-knob::after, .mjd-free.on .mjd-peek-knob::after { transform: translateX(18px); }
 .mjd-peeks { color: #ffd23f; }
-/* Solo: Tiles, Background, Music and Volume as pulldowns, and Highlight free tiles (E-191). Four in a row where they
+/* Solo: Tiles, Background, Music and Volume as pulldowns (E-191); Show free tiles stands with the buttons (E-314). Four in a row where they
    fit; two to a row on a phone (360–430 px), Tiles first. */
 .mjd-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 10px; }
 .mjd-pick { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: .8em; font-weight: 600; opacity: .95; }
 .mjd-pick select { width: 100%; min-width: 0; min-height: 44px; font-size: 1.15em; }
-.mjd-looks .mjd-free { margin-top: 10px; }
+.mjd-solo-buttons .mjd-free { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px 12px; line-height: 1.15; text-align: left; }
 /* The deal (E-194): the tiles arrive in their places in step with the board. */
 .mjd-tile.arrive { animation: mjd-arrive .38s cubic-bezier(.2,.8,.3,1) both; }
 @keyframes mjd-arrive { from { transform: translateY(-28px) scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }

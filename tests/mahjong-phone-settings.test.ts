@@ -74,7 +74,7 @@ describe("the background in use on the phone (E-191)", () => {
   });
 });
 
-describe("Highlight free tiles, kept with the looks (E-191)", () => {
+describe("Show free tiles, kept with the looks (E-191)", () => {
   function fakeStore(init: Record<string, unknown> = {}) {
     const data = new Map(Object.entries(init));
     const subs: ((k: string | null, v: unknown) => void)[] = [];
@@ -86,21 +86,24 @@ describe("Highlight free tiles, kept with the looks (E-191)", () => {
   }
   const tick = () => new Promise((r) => setTimeout(r, 0));
 
-  it("on at first; one screen turns it off and every screen hears it; an old table's display choice still counts", async () => {
+  it("off at first (E-314); one screen turns it on, and off again, and every screen hears it; an old table's display choice still counts", async () => {
     const store = fakeStore();
     const seen: boolean[] = [], other: boolean[] = [];
     const a = watchLooks({ store }, (x: { highlightFree: boolean }) => seen.push(x.highlightFree));
     const b = watchLooks({ store }, (x: { highlightFree: boolean }) => other.push(x.highlightFree));
     await tick();
-    expect(a.current().highlightFree).toBe(true);
+    expect(a.current().highlightFree).toBe(false);
+    await a.choose("highlightFree", true);
+    await tick();
+    expect(other.at(-1)).toBe(true);
     await a.choose("highlightFree", false);
     await tick();
     expect(seen.at(-1)).toBe(false);
     expect(other.at(-1)).toBe(false);
     expect(b.current().highlightFree).toBe(false);
     const old = watchLooks({}, () => {});
-    old.info({ prefs: { showFree: false } });
-    expect(old.current().highlightFree).toBe(false);
+    old.info({ prefs: { showFree: true } });
+    expect(old.current().highlightFree).toBe(true);
     for (const w of [a, b, old]) w.destroy();
   });
 
