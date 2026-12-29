@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bounds, BOARD_STEPS, fit, foldWidth, whole } from "../games/leeward/assets/fit.js";
-import { regions, sides, spots, turnsOf, type Placed } from "../games/leeward/engine/map.ts";
+import { oneWay } from "../games/leeward/assets/about.js";
+import { regions, riverSpots, sides, spots, turnsOf, type Placed } from "../games/leeward/engine/map.ts";
 import { LAND, RIVER, TILES } from "../games/leeward/engine/tiles.ts";
 import { grow } from "../scripts/leeward-grow.ts";
 
@@ -101,4 +102,14 @@ it("folds a bar of buttons that is wider than the board into lines about equally
   // Never narrower than a button with the bar's rim, never wider than the room.
   expect(foldWidth([900, 900], 1000)).toBe(920);
   expect(foldWidth([990, 990], 1000)).toBe(1000);
+});
+
+it("a bend of the current that can go one way only says why (E-310)", () => {
+  const spring: Placed = { x: 0, y: 0, id: "spring", turn: 1 }, bend: Placed = { x: -1, y: 0, id: "river-bend", turn: 2 };
+  const view = (map: Placed[], tile: string) => { const s = riverSpots(map, tile); return { onRiver: true, tile, places: [{ turns: s.map((q) => q.turn) }] }; };
+  expect(oneWay(view([spring], "river-corner"))).toBe(""); // both ways are free
+  expect(riverSpots([spring, bend], "river-corner")).toHaveLength(1);
+  expect(oneWay(view([spring, bend], "river-corner"))).toMatch(/never turns back/);
+  expect(oneWay(view([spring, bend], "bridge"))).toBe("");
+  expect(oneWay({ onRiver: true, tile: null, places: [] })).toBe("");
 });
