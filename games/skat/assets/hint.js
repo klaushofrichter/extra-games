@@ -241,10 +241,8 @@ const nextRand = () => {
 	seedState = seedState + 0x9e3779b9 | 0;
 	return fmix(seedState);
 };
-const ZLEAD_LO = Int32Array.from({ length: 3 }, nextRand);
-const ZLEAD_HI = Int32Array.from({ length: 3 }, nextRand);
-const ZGAME_LO = Int32Array.from({ length: 36 }, nextRand);
-const ZGAME_HI = Int32Array.from({ length: 36 }, nextRand);
+const ZLEAD_LO = Int32Array.from({ length: 3 }, nextRand), ZLEAD_HI = Int32Array.from({ length: 3 }, nextRand);
+const ZGAME_LO = Int32Array.from({ length: 36 }, nextRand), ZGAME_HI = Int32Array.from({ length: 36 }, nextRand);
 /** compress(x, m) for 6 bits: the bits of x at the set positions of m, packed. */
 const CTAB = /* @__PURE__ */ new Uint8Array(4096);
 for (let m = 0; m < 64; m++) for (let x = 0; x < 64; x++) {
@@ -254,8 +252,7 @@ for (let m = 0; m < 64; m++) for (let x = 0; x < 64; x++) {
 }
 const compress11 = (x, m) => CTAB[(m & 63) * 64 + (x & 63)] | CTAB[(m >> 6 & 63) * 64 + (x >> 6 & 63)] << popc(m & 63);
 /** Per game, objective and effective suit: a hash of the point sequence of the live cards (by live mask in the suit). */
-const SEQ_LO = [];
-const SEQ_HI = [];
+const SEQ_LO = [], SEQ_HI = [];
 for (let g = 0; g < 6; g++) {
 	SEQ_LO.push([]), SEQ_HI.push([]);
 	for (let o = 0; o < 2; o++) {
@@ -279,8 +276,7 @@ for (let g = 0; g < 6; g++) {
 	}
 }
 /** Card values per game and objective (points, or 0 for the tricks objective and Null), and their sums per byte. */
-const CVAL = [];
-const BPTS = [];
+const CVAL = [], BPTS = [];
 for (let g = 0; g < 6; g++) for (let o = 0; o < 2; o++) {
 	const cv = /* @__PURE__ */ new Int8Array(32);
 	for (let i = 0; i < 32; i++) cv[i] = o === 0 && g !== 5 ? TABLES[g].pts[i] : 0;
