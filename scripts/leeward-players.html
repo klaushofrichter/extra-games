@@ -8,9 +8,10 @@
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:20px} .card{padding:24px 28px} .card p{margin:0 0 16px;font-size:21px;color:#b9c6c4;min-height:60px}
 .row{display:grid;grid-template-columns:130px 1fr;align-items:center;height:50px;font-size:23px} .bar{position:relative;height:26px} .bar i{position:absolute;left:0;top:0;height:26px;background:#2b9fc4;border-radius:0 4px 4px 0} .best i{background:#c98a2b}
 .bar b{position:absolute;top:-3px;font-weight:600} .bar u{position:absolute;top:-5px;width:3px;height:36px;background:#f3ead2} .best{font-weight:700}
+.tried span{color:#9fb0b0}
 .foot{margin:20px 4px 0;font-size:20px;color:#a9b8b7}
 </style><body><div class="head"><div><h1>Leeward: how many players?</h1><p>AI players played the full sea with two to six at the table, by the game’s real rules. Each saw only what a player sees.</p></div></div>
-<div class="finds"><div><h3>Best with 3 or 4</h3>Enough turns for a plan, short waits, and a game that stays open.</div><div><h3>Two: a duel</h3>41 tiles each. The one ahead at half time usually stays ahead.</div><div><h3>Five: lively</h3>Fewer turns, more surprises, and planning still pays.</div><div><h3>Six: too many</h3>13 tiles each, and nearly half the points at the very end.</div></div>
+<div class="finds"><div><h3>Best with 3 or 4</h3>Enough turns for a plan, short waits, and a game that stays open.</div><div><h3>Two: a duel</h3>41 tiles each. The one ahead at half time usually stays ahead.</div><div><h3>Five: lively</h3>Fewer turns, more surprises, and planning still pays.</div><div><h3>Six: tried, too many</h3>Only 13 tiles each, so we decided against it. Leeward is for two to five.</div></div>
 <div class="cards" id="c"></div>
 <p class="foot">Tiles, leads, close games and the last count: 1,000 games with each number of players, all of them clever. A clever player among easy ones: 200 to 400 games each. An expert among clever ones: 64 games with two players, 179 with three, 198 with four and 39 with five, so those numbers may be off by four to eight points. AI players against each other: people bargain, bear grudges and enjoy the view. Leeward, 29 December 2026.</p>
 <script>
@@ -23,5 +24,5 @@ const charts = [
   ["One clever player among easy ones", `How often it wins. ${even}`, [85, 72, 52, 42, 31], 100, " %", fair],
   ["One expert among clever ones", `How often it wins. ${even}`, [87, 66, 54, 49], 100, " %", fair],
 ];
-c.innerHTML = charts.map(([title, text, values, max, unit, line]) => `<div class="card"><h3>${title}</h3><p>${text}</p>${values.map((x, i) => `<div class="row${i === 1 || i === 2 ? " best" : ""}"><span>${i + 2} players</span><div class="bar"><i style="width:${(88 * x) / max}%"></i><b style="left:calc(${(88 * x) / max}% + 12px)">${x}${unit}</b>${line ? `<u style="left:${(88 * line[i]) / max}%"></u>` : ""}</div></div>`).join("")}</div>`).join("");
+c.innerHTML = charts.map(([title, text, values, max, unit, line]) => `<div class="card"><h3>${title}</h3><p>${text}</p>${values.map((x, i) => `<div class="row${i === 1 || i === 2 ? " best" : i === 4 ? " tried" : ""}"><span>${i === 4 ? "6 (tried)" : `${i + 2} players`}</span><div class="bar"><i style="width:${(88 * x) / max}%"></i><b style="left:calc(${(88 * x) / max}% + 12px)">${x}${unit}</b>${line ? `<u style="left:${(88 * line[i]) / max}%"></u>` : ""}</div></div>`).join("")}</div>`).join("");
 </script>
