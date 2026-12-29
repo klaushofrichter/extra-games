@@ -161,7 +161,8 @@ body:has(.cq-back) #corners .corner.on { border-color: #ffe08a; color: #ffe08a; 
 .cq-sums span { display: flex; justify-content: space-between; color: var(--c); }
 .cq-side .cq-round { grid-column: 1; margin-top: 2px; }
 /* ---------- the tiles still to come (assets/left.js, E-318): the number is a button while an AI player counts them ---------- */
-.cq-count { min-height: 0; padding: 2px 6px; border: 2px solid transparent; border-radius: 10px; background: none; color: inherit; font: inherit; box-shadow: none; }
+/* (The frame takes no room: the panel stays as high as it was.) */
+.cq-count { min-height: 0; margin: -4px 0; padding: 2px 6px; border: 2px solid transparent; border-radius: 10px; background: none; color: inherit; font: inherit; box-shadow: none; }
 .cq-count:disabled { opacity: 1; cursor: default; }
 .cq-count:not(:disabled) { border-color: rgba(255, 224, 138, 0.6); background: rgba(255, 224, 138, 0.12); cursor: pointer; }
 .cq-tally { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(5, 22, 32, 0.6); cursor: pointer; }
