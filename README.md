@@ -67,7 +67,7 @@ Games here:
   islands, bridges, lighthouses and fishing grounds. The map has no fixed size: it shrinks and scrolls, and a tile is
   dragged onto it on the board or on the phone. The laid tiles become one painted seascape that lives on the board. AI
   players at three strengths (Expert looks ahead, E-317) in six styles, and simulations of the balance and the turn order (`npm run sim:leeward`,
-  `npm run sim:leeward-fair`; the number of players: `docs/leeward-players.md`).
+  `npm run sim:leeward-fair`, `npm run sim:leeward-levels`; the study: `docs/leeward-players.md`).
 - **Mahjong** (1 or 4 players, E-163–E-166; on every table since E-190, featured in the lobby since E-196): one game, two modes by the number of players. Alone, Mahjong solitaire played on the board (four
   layouts, every deal can be cleared: deals are built backwards and a test replays thousands of them; Hint, unlimited
   Undo, Reset and New deal on the phone). Four players, the Hong Kong game with flowers and seasons: hidden tiles on
