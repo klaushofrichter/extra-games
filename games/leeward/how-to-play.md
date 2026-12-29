@@ -82,7 +82,7 @@ Tap a player’s box on the board, or leave it to chance, and tap **Start**.
 
 One tile lies open beside the pile. On your turn you may take it instead of yours: tap **⇄**, drag it onto your own tile, or drag it straight to a place on the map. The tile you leave then lies open for the next player. (*A tile lies open to swap with* turns this off.)
 
-You have six flags. With *Begin with the current*, the current is laid first, from where it rises to the whirlpool it ends in. It never turns back beside itself, so some bends fit in one way only: it runs across the sea and always has room to go on. Nobody can hold the current.
+You have six flags. With *Begin with the current*, the current is laid first, from where it rises to the whirlpool it ends in. It comes in two waves, each with a bridge and an island or two among its waters. It never turns back beside itself, so some bends fit in one way only: it runs across the sea and always has room to go on. Nobody can hold the current.
 
 ## What pays
 
