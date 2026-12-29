@@ -29,6 +29,11 @@ describe("the soak's AI styles (E-059)", () => {
       { styles: ["basic"], games: 200, slow: false },
       { styles: ["basic", "expert"], games: 1, slow: true, budget: 15 },
     ]);
+    // Leeward's expert (E-317), too
+    expect(soakRuns("leeward", ["easy", "clever", "expert"], 200)).toEqual([
+      { styles: ["easy", "clever"], games: 200, slow: false },
+      { styles: ["easy", "clever", "expert"], games: 1, slow: true, budget: 15 },
+    ]);
     expect(soakRuns("backgammon", ["beginner", "strong"], 200)).toEqual([{ styles: ["beginner", "strong"], games: 200, slow: false }]);
   });
 });
