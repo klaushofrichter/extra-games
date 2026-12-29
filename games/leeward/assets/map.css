@@ -56,9 +56,12 @@
 /* The exact border of an island, a bridge or a fishing ground (borders.js). */
 .cq-border { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; animation: cq-glow 0.5s ease-out both; }
 .cq-border path { fill: color-mix(in srgb, var(--c) var(--deep, 26%), transparent); fill-rule: evenodd; stroke: var(--c); stroke-width: calc(6px * var(--b, 1)); stroke-linejoin: round; }
-/* Where it can still grow: thicker, and it breathes (E-322). */
+/* Where it can still grow: thicker, and it breathes from the player's colour to white (E-322, E-323). */
 .cq-border.cq-open-end { animation: cq-open-end 1.5s ease-in-out infinite; }
-.cq-border.cq-open-end path { fill: none; stroke: color-mix(in srgb, var(--c) 72%, #fff); stroke-width: calc(15px * var(--b, 1)); stroke-linejoin: round; }
+.cq-border.cq-open-end path { fill: none; stroke: var(--c); stroke-width: calc(15px * var(--b, 1)); stroke-linejoin: round; }
+.cq-border.cq-open-white { animation-name: cq-open-white; }
+.cq-border.cq-open-white path { stroke: #fff; }
+@keyframes cq-open-white { 0%, 15%, 85%, 100% { opacity: 0; } 50% { opacity: 1; } }
 @keyframes cq-open-end { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
 @keyframes cq-glow { from { opacity: 0; } }
 .cq-ghost svg { animation: cq-raise 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both; filter: drop-shadow(0 0 7px #fff); }
@@ -69,7 +72,7 @@
 .cq-far.cq-open::before { transform: none; opacity: 1; transition: transform 3s cubic-bezier(0.3, 0.2, 0.4, 1), opacity 0.6s; }
 /* No menu for a picture, no selecting and no zoom by a double tap while playing. */
 .cq-window, .cq-window * { -webkit-touch-callout: none; -webkit-user-drag: none; }
-@media (prefers-reduced-motion: reduce) { .cq-sign, .cq-ask-aim .cq-aim img, .cq-ask-last .cq-tile.cq-last, .cq-glows i, .cq-border, .cq-border.cq-open-end, .cq-ghost svg { animation: none !important; } .cq-far.cq-open::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .cq-sign, .cq-ask-aim .cq-aim img, .cq-ask-last .cq-tile.cq-last, .cq-glows i, .cq-border, .cq-border.cq-open-end, .cq-ghost svg { animation: none !important; } .cq-border.cq-open-white { opacity: 0; } .cq-far.cq-open::before { transition: none; } }
 /* What a laid tile is (assets/sign.js). */
 .cq-sign { position: absolute; z-index: 30; width: max-content; max-width: min(400px, calc(100% - 16px)); box-sizing: border-box; display: grid; gap: 4px; padding: 8px; border-radius: 14px; border: 2px solid #c9a066; background: linear-gradient(rgba(28, 17, 9, 0.72), rgba(20, 12, 6, 0.84)), url(/games/leeward/assets/teak.webp) 0 0 / 260px 260px; box-shadow: 0 0 0 1px #3d2713, 0 12px 30px rgba(10, 6, 2, 0.6); color: #f6ecd2; cursor: pointer; animation: cq-sign 0.22s ease-out both; }
 @keyframes cq-sign { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
