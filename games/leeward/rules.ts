@@ -174,6 +174,15 @@ function lift(s: State, events: GameEvent[]) {
   Object.assign(s, { phase: "lay", banners: s.before!.banners, houses: s.before!.houses, before: null, choices: [], recalls: [], aim: { x: t.x, y: t.y, turn: t.turn }, moves: s.moves + 1 });
 }
 
+/** The current in two halves of five, each with a bridge and at least one island (an idea of Klaus); chance does the rest. */
+function halves(mixed: string[], random: () => number): string[] {
+  const bridges: string[] = mixed.filter((id) => id === "bridge"), isles = mixed.filter((id) => TILES.get(id)!.parts.some((p) => p.kind === "town")), rest = mixed.filter((id) => !bridges.includes(id) && !isles.includes(id));
+  const two = [[bridges[0]!, isles[0]!], [bridges[1]!, isles[1]!]];
+  two[random() < 0.5 ? 0 : 1]!.push(isles[2]!);
+  for (const id of rest) two.find((h) => h.length < 5)!.push(id);
+  return two.flatMap((h) => { for (let i = h.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [h[i], h[j]] = [h[j]!, h[i]!]; } return h; });
+}
+
 /** The first turn: the house the table chose, or one by chance. */
 function begin(s: State, ctx: GameContext, events: GameEvent[]) {
   ctx.clearTimer("start");
@@ -271,7 +280,8 @@ export default defineGame<State>({
     if (settings.river !== false) {
       // The current sets out to the west or the east: the table is wider than it is high (Klaus).
       s.map = [{ x: 0, y: 0, id: "spring", turn: ctx.random() < 0.5 ? 1 : 3 }];
-      s.river = [...pileOf(RIVER, ctx.random).filter((id) => id !== "spring" && id !== "lake"), "lake"];
+      const mixed = pileOf(RIVER, ctx.random).filter((id) => id !== "spring" && id !== "lake");
+      s.river = [...(process.env.FISH === "halves" ? halves(mixed, ctx.random) : mixed), "lake"];
     } else s.map = [{ x: 0, y: 0, id: s.pile.splice(s.pile.indexOf("hamlet") < 0 ? 0 : s.pile.indexOf("hamlet"), 1)[0]!, turn: 0 }];
     s.spare = s.pile.splice(0, (s.river.length + s.pile.length) % s.houses.length);
     s.total = s.map.length + s.river.length + s.pile.length;
