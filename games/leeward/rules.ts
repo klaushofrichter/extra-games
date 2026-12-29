@@ -2,6 +2,7 @@
 // in ai/agent.ts.
 import { count, defineGame, list, mostAward, type GameAward, type GameContext, type GameEvent, type StepDescription, type StepInfo } from "@game-table/sdk";
 import { shuffle } from "@game-table/sdk/cards";
+import { expert } from "./ai/expert.ts";
 import { choose, type Level, type Seen, type Style } from "./ai/agent.ts";
 import { choices, held, lastCount, lay, settle, towerWorth, whyTower, worth, type Banner, type Choice, type Land, type Paid, type Source } from "./engine/land.ts";
 import { at, FULL_SIGHT, inSight, regions, riverSpots, SIDES, sight, spots, type Placed, type Region, type Spot } from "./engine/map.ts";
@@ -275,6 +276,9 @@ function describe({ kind, intent, timer, accepted, reason, events, after }: Step
   };
 }
 
+/** How long the expert may think about a move (0.3 seconds win as often on a quick computer, E-317; a slow one gets the same moves out of this). */
+const THINK_MS = 1500;
+
 export default defineGame<State>({
   setup(ctx, settings) {
     const s: State = {
@@ -401,7 +405,11 @@ export default defineGame<State>({
     };
   },
 
-  ai: (view, seat, ctx, options) => choose(view as Seen, seat, ctx.random, (options.level as Level) ?? "clever", (options.style as Style) ?? "balanced"),
+  ai(view, seat, ctx, options) {
+    const level = (options.level as Level) ?? "clever", style = (options.style as Style) ?? "balanced";
+    if (level === "expert") return expert(view as Seen, seat, ctx.random, style, Math.min(Date.now() + THINK_MS, ctx.deadline - 3000));
+    return choose(view as Seen, seat, ctx.random, level, style);
+  },
   aiFallback(view, seat, ctx) {
     const v = view as Seen;
     if (v.turn !== seat) return null;
