@@ -174,6 +174,22 @@ function lift(s: State, events: GameEvent[]) {
   Object.assign(s, { phase: "lay", banners: s.before!.banners, houses: s.before!.houses, before: null, choices: [], recalls: [], aim: { x: t.x, y: t.y, turn: t.turn }, moves: s.moves + 1 });
 }
 
+/**
+ * The mixed current in two waves of five, each with a bridge across it and one or two islands (E-316): so there are new
+ * fishing grounds early on, and something to claim all the way. Within a wave the order is chance's.
+ */
+export function inWaves(mixed: string[], random: () => number): string[] {
+  const has = (kind: string) => (id: string) => TILES.get(id)!.parts.some((p) => p.kind === kind);
+  const bridges = mixed.filter(has("road")), isles = mixed.filter(has("town")), water = mixed.filter((id) => !bridges.includes(id) && !isles.includes(id));
+  const waves = [[bridges[0]!, isles[0]!], [bridges[1]!, isles[1]!]];
+  waves[random() < 0.5 ? 0 : 1]!.push(isles[2]!);
+  for (const id of water) waves.find((w) => w.length < 5)!.push(id);
+  return waves.flatMap((w) => {
+    for (let i = w.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [w[i], w[j]] = [w[j]!, w[i]!]; }
+    return w;
+  });
+}
+
 /** The first turn: the house the table chose, or one by chance. */
 function begin(s: State, ctx: GameContext, events: GameEvent[]) {
   ctx.clearTimer("start");
@@ -271,7 +287,7 @@ export default defineGame<State>({
     if (settings.river !== false) {
       // The current sets out to the west or the east: the table is wider than it is high (Klaus).
       s.map = [{ x: 0, y: 0, id: "spring", turn: ctx.random() < 0.5 ? 1 : 3 }];
-      s.river = [...pileOf(RIVER, ctx.random).filter((id) => id !== "spring" && id !== "lake"), "lake"];
+      s.river = [...inWaves(pileOf(RIVER, ctx.random).filter((id) => id !== "spring" && id !== "lake"), ctx.random), "lake"];
     } else s.map = [{ x: 0, y: 0, id: s.pile.splice(s.pile.indexOf("hamlet") < 0 ? 0 : s.pile.indexOf("hamlet"), 1)[0]!, turn: 0 }];
     s.spare = s.pile.splice(0, (s.river.length + s.pile.length) % s.houses.length);
     s.total = s.map.length + s.river.length + s.pile.length;

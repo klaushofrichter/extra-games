@@ -78,6 +78,20 @@ describe("fishing grounds that are one", () => {
 
 const ai = (level: Level, random = () => 0.5) => (v: any, seat: number) => choose(v, seat, random, level);
 describe("the game", () => {
+  it("the current comes in two waves, each with a bridge and an island or two, in any order (E-316)", () => {
+    const orders = new Set<string>(), all = RIVER.flatMap((t) => (t.id === "spring" || t.id === "lake" ? [] : Array<string>(t.count).fill(t.id))).sort();
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = start(game, 3, {}, seed * 7919).rt.state as State, came = [s.tile!, ...s.river], n = (wave: string[], kind: string) => wave.filter((id) => RIVER.find((t) => t.id === id)!.parts.some((p) => p.kind === kind)).length;
+      expect(came.pop()).toBe("lake");
+      expect([...came].sort()).toEqual(all);
+      for (const wave of [came.slice(0, 5), came.slice(5)]) {
+        expect(n(wave, "road")).toBe(1);
+        expect([1, 2]).toContain(n(wave, "town"));
+      }
+      orders.add(came.join());
+    }
+    expect(orders.size).toBeGreaterThan(55);
+  });
   it("the current sets out to a side, never up or down", () => {
     const ways = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => (start(game, 2, {}, seed * 7919).rt.state as State).map[0]!.turn));
     expect([...ways].sort()).toEqual([1, 3]);
