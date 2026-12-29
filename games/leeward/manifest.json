@@ -1,7 +1,7 @@
 {
   "id": "leeward",
   "name": "Leeward",
-  "version": "2026.12.29.2",
+  "version": "2026.12.29.3",
   "sdk": "^0.1",
   "lobby": "featured",
   "description": "Chart a warm sea tile by tile and plant your flags on its islands, bridges, lighthouses and fishing grounds. The map grows wherever you take it.",
@@ -58,7 +58,7 @@
         "type": "enum",
         "values": ["easy", "clever", "expert"],
         "default": "clever",
-        "label": "Strength",
+        "label": "Level",
         "labels": {
           "easy": "Easy",
           "clever": "Clever",
@@ -71,12 +71,12 @@
         }
       },
       {
-        "key": "style",
+        "key": "character",
         "type": "enum",
         "values": ["balanced", "islander", "builder", "keeper", "fisher", "rival"],
         "default": "balanced",
         "random": true,
-        "label": "Style",
+        "label": "Character",
         "labels": {
           "balanced": "Balanced",
           "islander": "Islander",

@@ -1,7 +1,7 @@
 {
   "id": "lights-on",
   "name": "Lights On",
-  "version": "2026.12.28.3",
+  "version": "2026.12.29.1",
   "sdk": "^0.1",
   "lobby": "featured",
   "description": "A storm has blacked out the city. Lay power lines from the plant to the districts and switch the lights on before dawn, for 3 to 8 players. But some of you are secretly stargazers, who love the dark sky.",
@@ -55,6 +55,22 @@
           "easy": "Slips now and then, and suspects nobody.",
           "normal": "Lays what helps most, and remembers who made things worse.",
           "hard": "Also plans ahead, watches the fuses, and as a stargazer strikes where it hurts most."
+        }
+      },
+      {
+        "key": "character",
+        "type": "enum",
+        "values": ["allrounder", "detective", "neighbour", "hothead", "homebody"],
+        "default": "allrounder",
+        "random": true,
+        "label": "Character",
+        "labels": { "allrounder": "All-rounder", "detective": "Detective", "neighbour": "Good neighbour", "hothead": "Hothead", "homebody": "Homebody" },
+        "hints": {
+          "allrounder": "Does what helps its side most.",
+          "detective": "Wants to know: looks at districts early, and is quick to suspect.",
+          "neighbour": "Likes to mend other people's fuses, and is slow to accuse.",
+          "hothead": "Quick to blow a fuse.",
+          "homebody": "Cares most about its favourite district."
         }
       }
     ],

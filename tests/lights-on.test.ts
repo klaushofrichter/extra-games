@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { binStack, CELLS, CORNERS, DISTRICTS, drawSteps, fedSides, fits, leanOf, maskOf, misfit, PLANT, power, sides, W, type Line, type LineKind } from "../games/lights-on/assets/grid.js";
 import { recall, remember } from "../games/lights-on/assets/portraits.js";
-import { decide } from "../games/lights-on/ai/agent.ts";
+import { CHARACTERS, decide } from "../games/lights-on/ai/agent.ts";
 import { CALLED, calledOn, CHANCES, nextFlyer, santaChance } from "../games/lights-on/assets/flyers.js";
 import { DRAW_SHOW_MS, KIND_OF, RULES, type Kind, type State } from "../games/lights-on/engine/core.ts";
 import { dealFaces, facesFor } from "../games/lights-on/engine/faces.ts";
@@ -482,6 +482,12 @@ describe("secrets", () => {
 });
 
 describe("whole games", () => {
+  it("AI players of every character play to the end with legal moves, and the all-rounder is the player without one (E-319)", () => {
+    const options = game.manifest.ai.options.find((o) => o.key === "character")!;
+    expect(options.values).toEqual(Object.keys(CHARACTERS));
+    for (const level of ["easy", "normal", "hard"]) for (const n of [4, 7]) expect(playGame(game, n, 77 + n, { levels: options.values!.map((c) => `${level}:${c}`), check: true })).toHaveLength(1);
+    expect(playGame(game, 5, 9, { levels: ["hard:allrounder"] })[0]!.gains).toEqual(playGame(game, 5, 9, { levels: ["hard"] })[0]!.gains);
+  });
   it("AI players at every level play 3 to 8 players to the end with legal moves, and every game replays", () => {
     for (let n = 3; n <= 8; n++)
       for (let seed = 1; seed <= 4; seed++) expect(playGame(game, n, seed * 31 + n, { levels: ["normal", "easy", "hard"], rounds: seed === 1 ? 2 : 1 }).length).toBe(seed === 1 ? 2 : 1);

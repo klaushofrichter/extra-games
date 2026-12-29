@@ -409,7 +409,7 @@ export default defineGame<State>({
   },
 
   ai(view, seat, ctx, options) {
-    const level = (options.level as Level) ?? "clever", style = (options.style as Style) ?? "balanced";
+    const level = (options.level as Level) ?? "clever", style = (options.character as Style) ?? "balanced";
     if (level === "expert") return expert(view as Seen, seat, ctx.random, style, Math.min(Date.now() + THINK_MS, ctx.deadline - 3000));
     return choose(view as Seen, seat, ctx.random, level, style);
   },

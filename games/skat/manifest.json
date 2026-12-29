@@ -1,7 +1,7 @@
 {
   "id": "skat",
   "name": "Skat",
-  "version": "2026.12.28.1",
+  "version": "2026.12.29.1",
   "sdk": "^0.1",
   "description": "The German card game for three, by tournament rules: bid for the right to play alone, take the skat or play Hand, announce a suit, Grand or Null, and push your cards off your phone onto the board. {hands} hands on a Seeger-Fabian list; with four, the dealer sits out.",
   "players": {
@@ -103,7 +103,7 @@
     "supported": true,
     "options": [
       {
-        "key": "style",
+        "key": "level",
         "type": "enum",
         "values": [
           "basic",
@@ -111,7 +111,7 @@
           "expert"
         ],
         "default": "strong",
-        "label": "Play style",
+        "label": "Level",
         "labels": {
           "basic": "Basic",
           "strong": "Strong",
@@ -124,7 +124,7 @@
         }
       }
     ],
-    "notice": "The strong and expert play styles solve deals with a TypeScript port of skatdds, the double-dummy Skat solver by Henning Sperr (https://github.com/hsperr/skat-dds), under its MIT licence.",
+    "notice": "The levels Strong and Expert solve deals with a TypeScript port of skatdds, the double-dummy Skat solver by Henning Sperr (https://github.com/hsperr/skat-dds), under its MIT licence.",
     "hostConfig": [],
     "timeoutSeconds": 20,
     "worker": true
