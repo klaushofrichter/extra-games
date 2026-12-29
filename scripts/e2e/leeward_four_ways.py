@@ -135,6 +135,9 @@ def main():
                 board.screenshot(path=f"{OUT}/back-{edge}.png")
                 near, lies = board.evaluate(FAR), board.evaluate(FOLDED)
                 assert near < 0.6 and lies["off"] == 0, f"facing {edge}: after a turn the buttons are {near:.1f} tiles from theirs (moved: {moved:.1f}), {lies}"
+                # (without the buttons added here: so many are more than the game ever has, and may cover the one to press)
+                board.evaluate("document.querySelectorAll('.cq-bar [data-more]').forEach((e) => e.remove())")
+                time.sleep(0.8)
                 board.locator(".cq-spin [data-spin='-1']").first.click()
                 time.sleep(1.2)
                 print(edge, "ok, buttons moved", round(moved, 1), "tiles away, back at", round(near, 1), "laid at", spot, "phones", [angle(x) for x in phones])
