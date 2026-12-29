@@ -178,6 +178,7 @@ export function mount(root, ctx) {
       if (!h) return "";
       if (light ? light.done && at === seat : view.phase === "start" && at === seat) return `<span class="cq-first">begins</span>`;
       if (view.phase === "over" && winnersOf(view.houses).includes(h)) return `<span class="cq-first">wins</span> · ${h.score} points`;
+      if (view.phase === "over") return `${h.score} points`; // (every flag has come home by then)
       return canPick() ? "Tap to begin" : `${h.score} points · ${h.left} ${h.left === 1 ? "flag" : "flags"}`;
     }, { active: at ?? -1 });
   }
@@ -401,7 +402,7 @@ export function mount(root, ctx) {
       other.hidden = !v.other;
       if (v.other && other.dataset.tile !== v.other) { other.dataset.tile = v.other; other.innerHTML = `<img src="${tileUrl(v.other)}" alt="" draggable="false"><span>⇄</span>`; other.setAttribute("aria-label", "Take the open tile instead"); }
       other.disabled = !(mine() && v.phase === "lay" && v.otherPlaces.length);
-      const rows = ranked(v).map((h) => `<div class="cq-house${h.seat === v.turn ? " on" : ""}${h.seat === shown ? " shown" : ""}" data-seat="${h.seat}" style="--c:${playerColor(i, h.seat)}"><span class="cq-name">${esc(h.name)}</span><b>${h.score}</b><span class="cq-left" aria-label="${h.left} flags in hand">${banner(playerColor(i, h.seat)).repeat(h.left)}</span></div>`).join("");
+      const rows = ranked(v).map((h) => `<div class="cq-house${h.seat === v.turn ? " on" : ""}${h.seat === shown ? " shown" : ""}" data-seat="${h.seat}" style="--c:${playerColor(i, h.seat)}"><span class="cq-name">${esc(h.name)}</span><b>${h.score}</b>${v.phase === "over" ? "" : `<span class="cq-left" aria-label="${h.left} flags in hand">${banner(playerColor(i, h.seat)).repeat(h.left)}</span>`}</div>`).join("");
       if ($(".cq-houses").dataset.html !== rows) { $(".cq-houses").innerHTML = rows; $(".cq-houses").dataset.html = rows; }
       drawBar();
       const begins = events.find((e) => e.name === "begins")?.data;
