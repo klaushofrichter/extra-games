@@ -53,6 +53,9 @@
 @keyframes cq-breathe-laid { 50% { box-shadow: 0 0 0 7px #ffe9a8, 0 0 24px 10px rgba(255, 224, 138, 0.5); } }
 /* A place told about: its outline in the player's colour, the flags that stood there, its points. */
 .cq-glows i { position: absolute; width: 151px; height: 151px; margin: -75.5px 0 0 -75.5px; box-sizing: border-box; border: 0 solid var(--c); background: color-mix(in srgb, var(--c) var(--deep, 26%), transparent); animation: cq-glow 0.5s ease-out both; pointer-events: none; }
+/* The exact border of an island, a bridge or a fishing ground (borders.js). */
+.cq-border { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; animation: cq-glow 0.5s ease-out both; }
+.cq-border path { fill: color-mix(in srgb, var(--c) var(--deep, 26%), transparent); fill-rule: evenodd; stroke: var(--c); stroke-width: calc(6px * var(--b, 1)); stroke-linejoin: round; }
 @keyframes cq-glow { from { opacity: 0; } }
 .cq-ghost svg { animation: cq-raise 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both; filter: drop-shadow(0 0 7px #fff); }
 .cq-worth { position: absolute; transform: rotate(var(--up)) scale(var(--b)) translate(-50%, calc(4px + 34px * var(--row, 0))); transform-origin: 0 0; padding: 1px 8px; border-radius: 9px; background: rgba(16, 11, 6, 0.86); color: var(--c); font: 800 26px/30px system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
@@ -62,7 +65,7 @@
 .cq-far.cq-open::before { transform: none; opacity: 1; transition: transform 3s cubic-bezier(0.3, 0.2, 0.4, 1), opacity 0.6s; }
 /* No menu for a picture, no selecting and no zoom by a double tap while playing. */
 .cq-window, .cq-window * { -webkit-touch-callout: none; -webkit-user-drag: none; }
-@media (prefers-reduced-motion: reduce) { .cq-sign, .cq-ask-aim .cq-aim img, .cq-ask-last .cq-tile.cq-last, .cq-glows i, .cq-ghost svg { animation: none !important; } .cq-far.cq-open::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .cq-sign, .cq-ask-aim .cq-aim img, .cq-ask-last .cq-tile.cq-last, .cq-glows i, .cq-border, .cq-ghost svg { animation: none !important; } .cq-far.cq-open::before { transition: none; } }
 /* What a laid tile is (assets/sign.js). */
 .cq-sign { position: absolute; z-index: 30; width: max-content; max-width: min(400px, calc(100% - 16px)); box-sizing: border-box; display: grid; gap: 4px; padding: 8px; border-radius: 14px; border: 2px solid #c9a066; background: linear-gradient(rgba(28, 17, 9, 0.72), rgba(20, 12, 6, 0.84)), url(/games/leeward/assets/teak.webp) 0 0 / 260px 260px; box-shadow: 0 0 0 1px #3d2713, 0 12px 30px rgba(10, 6, 2, 0.6); color: #f6ecd2; cursor: pointer; animation: cq-sign 0.22s ease-out both; }
 @keyframes cq-sign { from { opacity: 0; transform: translateY(8px) scale(0.96); } }

@@ -38,7 +38,7 @@ const inside = ([x, y], poly) => {
 const near = ([x, y], pts) => Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y)), Infinity);
 const mid = (slot) => [[C, 0], [S, C], [C, S], [0, C]][Math.floor(slot / 3)];
 /** Where a slot meets the rim. */
-const rim = (slot) => quarter([20 + 40 * (slot % 3), 0], Math.floor(slot / 3));
+export const rim = (slot) => quarter([20 + 40 * (slot % 3), 0], Math.floor(slot / 3));
 
 /** A road's or river's course: through the middle, or from the rim to a town, a tower or the crossing. */
 function course(part, tile, sway) {

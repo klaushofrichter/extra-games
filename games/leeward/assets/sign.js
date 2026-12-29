@@ -49,7 +49,7 @@ export function linesOf(view, tile, at, angle) {
     // What has paid has no flags any more: the story knows whose they were.
     const paid = view.log.filter((l) => l.points !== undefined && l.source === p.kind && l.tiles.length === p.tiles.length && l.tiles.every((t) => p.tiles.includes(t)));
     const who = p.flags.length ? p.flags.map((f) => ({ seat: f.seat, text: `${name(f.seat)}: ${n(f.n, "flag")}` })) : paid.map((l) => ({ seat: l.seat, text: `${name(l.seat)} got ${n(l.points, "point")}` }));
-    return { kind: p.kind, what, facts: facts.join(" · "), more: over && p.kind === "tower" ? gapsOf(view.map, p.tiles[0], angle) : "", who, none: over || !p.open ? "Nobody held it" : "No flag", glow: { seat: p.flags[0]?.seat ?? paid[0]?.seat ?? -1, tile, tiles: p.tiles, flags: paid.flatMap((l) => l.flags) } };
+    return { kind: p.kind, what, facts: facts.join(" · "), more: over && p.kind === "tower" ? gapsOf(view.map, p.tiles[0], angle) : "", who, none: over || !p.open ? "Nobody held it" : "No flag", glow: { seat: p.flags[0]?.seat ?? paid[0]?.seat ?? -1, tile, tiles: p.tiles, place: p.kind === "tower" ? null : p.parts[0], flags: paid.flatMap((l) => l.flags) } };
   });
 }
 

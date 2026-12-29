@@ -25,7 +25,7 @@ export function placeOf(view, data) {
   const part = data.part ?? data.mark, c = part !== undefined && view.choices.find((q) => String(q.part) === part);
   if (!c) return null;
   const at = view.map.at(-1), tile = `${at.x},${at.y}`;
-  return c.kind === "tower" ? { seat: view.turn, tile, tiles: c.tiles, each: c.tiles.filter((t) => t !== tile), per: "+2" } : { seat: view.turn, tile, tiles: c.tiles, points: c.now };
+  return c.kind === "tower" ? { seat: view.turn, tile, tiles: c.tiles, each: c.tiles.filter((t) => t !== tile), per: "+2" } : { seat: view.turn, tile, tiles: c.tiles, place: { tile, part: c.part }, points: c.now };
 }
 
 /**

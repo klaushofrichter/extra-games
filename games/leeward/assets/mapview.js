@@ -7,6 +7,7 @@ import { life } from "./life.js";
 import { pictures } from "./paint.js";
 import { anchors, place, tileUrl, warp } from "./shape.js";
 import { studio } from "./studio.js";
+import { borders } from "./borders.js";
 import { clouds, sheets } from "./flat.js";
 import { carry } from "./carry.js";
 import { complete, landOf, rimOf } from "./finale.js";
@@ -323,7 +324,7 @@ export function mapView(host, o) {
     for (const t of filled) now.add(key(t.x, t.y));
     for (const [k, e] of tiles) if (!now.has(k)) { e.remove(); tiles.delete(k); arrived.delete(k); if (e.matches(".cq-flat")) flat.clear(...xy(k)); }
     const lies = v.map.map((t) => `${t.x},${t.y},${t.id},${t.turn}`).join(" ");
-    if (lies !== laidNow) { laidNow = lies; send(); }
+    if (lies !== laidNow) { laidNow = lies; send(); warm(); }
     if (phaseNow !== v.phase || mistFor !== lies) { phaseNow = v.phase; mistFor = lies; drift(v.phase); }
     const lastTile = v.map.at(-1);
     for (const [k, e] of tiles) e.classList.toggle("cq-last", v.map.length > 1 && k === key(lastTile.x, lastTile.y));
@@ -446,6 +447,7 @@ export function mapView(host, o) {
       close(quarter);
       const more = closing.tiles;
       filled = more;
+      warm();
       for (const t of more) { const k = key(t.x, t.y), e = div("cq-tile cq-fill", tilesEl); at(e, t.x, t.y); tiles.set(k, e); arrived.add(k); }
       send();
     }, wait);
@@ -456,13 +458,34 @@ export function mapView(host, o) {
    *   (each, per: tiles, and what to write on each of them)
    * @param {{ ms?: number, follow?: boolean, points?: boolean }} how  ms: how long (0: until the next call); follow: go there if it doesn't show
    */
+  let lines = null, linesFor = "", warming = 0;
+  function linesNow() {
+    const sig = `${map.map((t) => `${t.x},${t.y}${t.id}${t.turn}`).join()}|${filled.length}`;
+    lines ??= borders();
+    if (linesFor !== sig) { lines.setMap(map, filled); linesFor = sig; }
+    return lines;
+  }
+  /** A new tile changes the borders round it: they are worked out a tile at a time while nothing moves, so that a tap shows them at once. */
+  function warm(wait = 1500) {
+    clearTimeout(warming);
+    warming = setTimeout(() => { if (scene?.plain || !map.length) return; if (frame) return warm(300); if (linesNow().warm()) warm(60); }, wait);
+  }
+  /** The exact border of the place a line is about (borders.js); null: its tiles are framed, as what a lighthouse sees is whole tiles. */
+  function borderOf(p) {
+    if (scene?.plain) return null; // each tile as it was in the hand: the coasts don't run on
+    const spot = "place" in p ? p.place : p.flags?.find((f) => f.part !== "tower" && map.some((t) => key(t.x, t.y) === f.tile));
+    if (!spot || p.source === "tower") return null;
+    return linesNow().border(spot, { within: p.tiles, unit: UNIT });
+  }
   function tell(list, { ms = 4200, follow = true, points: worth = false } = {}) {
     clearTimeout(telling);
     glowEl.innerHTML = list.map((p) => {
+      const line = borderOf(p);
+      if (line) return `<svg class="cq-border" style="--c:${p.seat < 0 ? "#ffe9a8" : esc(o.color(p.seat))}" aria-hidden="true"><path d="${line}"/></svg>`;
       const here = new Set(p.tiles ?? [p.tile]);
       return [...here].map((k) => { const [x, y] = xy(k), side = (dx, dy) => (here.has(key(x + dx, y + dy)) ? 0 : 1); return `<i style="left:${x * UNIT}px;top:${y * UNIT}px;--c:${p.seat < 0 ? "#ffe9a8" : esc(o.color(p.seat))};border-width:${[side(0, -1), side(1, 0), side(0, 1), side(-1, 0)].map((s) => `${s * 7}px`).join(" ")}"></i>`; }).join("");
     }).join("");
-    glowEl.style.setProperty("--deep", list.length > 1 ? "9%" : "26%"); // many places lie over each other
+    glowEl.style.setProperty("--deep", list.length > 1 ? (scene?.plain ? "9%" : "20%") : "26%"); // many framed places lie over each other
     toldEl.replaceChildren();
     const near = [];
     for (const p of list) {
@@ -560,6 +583,6 @@ export function mapView(host, o) {
     /** Where x, y is in the window now, in px; `aimed`: where it will be once the camera rests. */
     onScreen: onView,
     rest,
-    destroy() { cancelAnimationFrame(frame); clearTimeout(growing); clearTimeout(telling); mini.remove(); over.remove(); crew?.close(); live?.destroy(); crew = live = null; flat.remove(); watch.disconnect(); for (const f of waiting) f(); },
+    destroy() { cancelAnimationFrame(frame); clearTimeout(growing); clearTimeout(telling); clearTimeout(warming); mini.remove(); over.remove(); crew?.close(); live?.destroy(); crew = live = null; flat.remove(); watch.disconnect(); for (const f of waiting) f(); },
   };
 }
