@@ -154,25 +154,9 @@ def main():
                     assert gx.count() == GALAXIES[mid], f"{mid}: {gx.count()} galaxies"
                     turning = gx.first.evaluate("e => getComputedStyle(e).animationName")
                     assert turning == "ne-spin", f"{mid}: the galaxy turns ({turning})"
-                for _ in range(3):
-                    d.wait_for_selector(".ned-tile", timeout=60000)
-                    build_round(d)
-                    time.sleep(1)
-                    wait(lambda: d.locator(".ned-change").count() == 0, 60, "the round to be carried out")
-                d.wait_for_selector(".ned-tile", timeout=60000)
-                time.sleep(1.5)
-                keep(board, f"{mid}-{n}p")
-                T.check(d, f"Klaus on {mid}")
                 if n in (3, 6, 8):
-                    # Out of credits after these rounds: no Build to look at until the next flights have paid, which
-                    # after an unlucky start takes more than a few rounds.
-                    for _ in range(12):
-                        if d.locator(".ned-tile.t-build").is_enabled():
-                            break
-                        build_round(d)
-                        time.sleep(1)
-                        wait(lambda: d.locator(".ned-change").count() == 0, 60, "the round to be carried out")
-                        d.wait_for_selector(".ned-tile", timeout=60000)
+                    # In the first round, when everybody has credits: later there may be none for many rounds, and no Build.
+                    d.wait_for_selector(".ned-tile.t-build:not([disabled])", timeout=60000)
                     # The phone's Build map holds every star (its box grows for the maps that use the edges, E-153, E-155).
                     d.locator(".ned-tile.t-build").click()
                     svg = d.locator(".ned-main svg.nm").first
@@ -191,6 +175,15 @@ def main():
                     zm.dblclick(position=clear_spot(zm))
                     d.wait_for_selector("[data-buildmap] svg.nm:not([data-detail])")
                     d.locator(".ned-back").click()
+                for _ in range(3):
+                    d.wait_for_selector(".ned-tile", timeout=60000)
+                    build_round(d)
+                    time.sleep(1)
+                    wait(lambda: d.locator(".ned-change").count() == 0, 60, "the round to be carried out")
+                d.wait_for_selector(".ned-tile", timeout=60000)
+                time.sleep(1.5)
+                keep(board, f"{mid}-{n}p")
+                T.check(d, f"Klaus on {mid}")
                 T.to_lobby(board)
             browser.close()
     finally:

@@ -24,5 +24,7 @@ export function partsOf(id) {
   if (waters.length) out.push({ kind: "meadow", what: waters.length > 1 ? `${NUMBER[waters.length][0].toUpperCase()}${NUMBER[waters.length].slice(1)} fishing grounds` : "A fishing ground", text: shoals ? "With a shoal of fish: 2 points at the end for whoever holds the water it is in." : waters.length > 1 ? "They pay at the end, for the lighthouses and shoals in each." : "It pays at the end, for the lighthouses and shoals in it." });
   return out;
 }
+/** Why a bend of the current can't be turned the other way: the next tile would lie beside what is there (riverSpots). */
+export const oneWay = (view) => (view.onRiver && view.places.length === 1 && view.places[0].turns.length === 1 && TILES.get(view.tile)?.parts.some((p) => p.kind === "river" && (p.slots[1] - p.slots[0]) % 6) ? "The current never turns back beside itself" : "");
 /** How often it comes. */
 export const often = (id) => { const n = TILES.get(id).count; return n > 1 ? `There are ${n} of these in a full game.` : "There is only one of these."; };
