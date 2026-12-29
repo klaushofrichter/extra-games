@@ -70,6 +70,8 @@ A darker stream through the sea, from its spring to the whirlpool. It is laid fi
 
 The number says how often a tile comes in a full game. The tiles with the current come only with *Begin with the current*.
 
+**A few tiles may stay out of the game**, and nobody knows which. Everybody lays as many tiles as the others, so what is left over, up to four tiles, is set aside unseen at the start. If a tile fits nowhere, one of these comes in its place. The short sea leaves out half of all tiles as well.
+
 An AI player at the strength **Expert** counts which tiles are still to come. When one plays, everybody may: tap the number of tiles left, on the left of the board, and it shows every kind of tile and how many of it are still to come. Those that are gone are grey.
 
 ## Who begins

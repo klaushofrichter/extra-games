@@ -54,6 +54,23 @@ def near(p, q, d=9):
     return abs(p[0] - q[0]) < d and abs(p[1] - q[1]) < d
 
 
+# The exact borders (E-321): each part's flag stands inside the border of its own place, and of no other. Two bridges run
+# through these tiles, so their waters are apart though they lie on the same ones.
+BORDERS = """async () => {
+  const { borders } = await import('/games/leeward/assets/borders.js'), { anchors, holdings, place, warp } = await import('/games/leeward/assets/shape.js'), { TILES } = await import('/games/leeward/assets/tiles.js');
+  const map = [['way', 0, 0, 0], ['way-orchard', 0, 1, 0], ['bend', 0, 2, 2], ['hamlet', 1, 0, 0], ['tower', 1, 1, 0], ['crossroads', 0, -1, 0]].map(([id, x, y, turn]) => ({ id, x, y, turn }));
+  const all = borders(), held = holdings(map), svg = document.body.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg')), places = new Map(), spots = [], bad = [];
+  all.setMap(map);
+  for (const t of map) TILES.get(t.id).parts.forEach((p, part) => {
+    const tile = `${t.x},${t.y}`, id = held.get(tile)[part].id;
+    if (!places.has(id)) { const e = svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path')); e.setAttribute('d', all.border({ tile, part }, { unit: 100 }) ?? ''); e.setAttribute('fill-rule', 'evenodd'); places.set(id, { e, kind: p.kind }); }
+    spots.push({ id, name: `${t.id} ${part}`, at: warp(place(t, anchors(t.id)[part])), kind: p.kind });
+  });
+  for (const s of spots) for (const [id, { e, kind }] of places) { const p = svg.createSVGPoint(); p.x = 100 * s.at[0]; p.y = 100 * s.at[1]; if (e.isPointInFill(p) !== (id === s.id) && (id === s.id || kind === s.kind)) bad.push(`${s.name} ${id === s.id ? 'not in its own' : 'in another'}`); }
+  svg.remove();
+  return places.size < 6 ? ['too few places'] : bad;
+}"""
+
 def moves(p):
     br = p.chromium.launch(args=NO_GL)
     board = br.new_page(viewport={"width": 1920, "height": 1080})
@@ -183,7 +200,10 @@ def moves(p):
     sign = board.locator(".cq-sign:not(.cq-gone)")
     sign.wait_for()
     board.wait_for_timeout(500)
-    assert sign.locator("button").count() and board.locator(".cq-glows i").count(), "the sign tells nothing"
+    assert sign.locator("button").count() and board.locator(".cq-glows > *").count(), "the sign tells nothing"
+    assert board.locator(".cq-glows > .cq-border path[d]").count() or "Lighthouse" in sign.locator("button").first.inner_text(), "the place shows without its own border"
+    bad = board.evaluate(BORDERS)
+    assert not bad, f"a flag's spot isn't inside the border of its own place alone: {bad}"
     board.screenshot(path=f"{OUT}/sign.png")
     print("a tile says:", sign.inner_text().replace("\n", " | "))
     sign.click(position={"x": 12, "y": 12})
@@ -225,8 +245,8 @@ def moves(p):
     lines = board.locator(".cq-lines button")
     assert lines.count(), "nothing is told"
     lines.last.click()
-    assert board.locator(".cq-glows i").count(), "the place doesn't light up on the board"
-    assert not phone.locator(".cq-glows i").count(), "the phone lit up too"
+    assert board.locator(".cq-glows > *").count(), "the place doesn't light up on the board"
+    assert not phone.locator(".cq-glows > *").count(), "the phone lit up too"
     paid = board.locator(".cq-lines button:not(.cq-planted)")
     if paid.count():
         paid.first.click()
@@ -234,9 +254,9 @@ def moves(p):
         board.wait_for_timeout(600)
         board.screenshot(path=f"{OUT}/story.png")
     board.wait_for_timeout(5000)
-    assert not board.locator(".cq-glows i").count(), "it stays lit"
+    assert not board.locator(".cq-glows > *").count(), "it stays lit"
     phone.locator(".cqd-log button").first.click()
-    assert phone.locator(".cq-glows i").count() and not board.locator(".cq-glows i").count(), "a tap on the phone is for the phone alone"
+    assert phone.locator(".cq-glows > *").count() and not board.locator(".cq-glows > *").count(), "a tap on the phone is for the phone alone"
     phone.wait_for_timeout(900)
     phone.screenshot(path=f"{OUT}/phone-story.png")
     phone.get_by_text("Mira").first.click()
