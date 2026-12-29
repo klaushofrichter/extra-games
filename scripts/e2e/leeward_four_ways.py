@@ -78,7 +78,7 @@ def main():
                             break
                     time.sleep(1.2)
                     # The sign of the tile in hand follows a swap (E-301).
-                    if board.locator(".cq-other:not([hidden])").count():
+                    if board.locator(".cq-other:not([hidden]):not([disabled])").count():  # (one that fits nowhere can't be taken)
                         board.locator(".cq-tilebox").click()
                         board.locator(".cq-sign:not(.cq-gone) .cq-often").wait_for()
                         had = board.locator(".cq-tilebox img").get_attribute("src")

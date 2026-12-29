@@ -56,6 +56,8 @@ export interface State {
   recalls: string[];
   /** Tiles that fitted nowhere. */
   aside: number;
+  /** The tiles put aside: everybody saw them. (A game begun before 2026.12.29.2 has none.) */
+  gone?: string[];
   moves: number;
   turnMs: number;
 }
@@ -104,6 +106,7 @@ function draw(s: State, ctx: GameContext, events: GameEvent[]) {
       return;
     }
     s.aside++;
+    (s.gone ??= []).push(s.tile);
     events.push({ name: "aside", data: { tile: s.tile } });
     if (s.spare.length) s.pile.push(s.spare.shift()!);
   }
@@ -247,7 +250,7 @@ function open(s: State) {
     /** What each flag called home would pay now, and the tiles its lighthouse sees. */
     homes: s.recalls.map((tile) => ({ tile, now: towerWorth(seen(s, tile)), tiles: inSight(s.map, ...(tile.split(",").map(Number) as [number, number])) })),
     known: known(s), ends: endsTurn(s),
-    houses: s.houses, pile: s.pile.length + s.river.length + (s.other ? 1 : 0), onRiver: s.onRiver, moves: s.moves, log: s.log,
+    houses: s.houses, pile: s.pile.length + s.river.length + (s.other ? 1 : 0), gone: s.gone ?? [], onRiver: s.onRiver, moves: s.moves, log: s.log,
     /** The round being played: a new one begins when everybody has laid a tile. */
     round: Math.max(1, Math.ceil((s.map.length - (lays ? 0 : 1)) / s.houses.length)), rounds: Math.ceil((s.total - 1) / s.houses.length),
   };
@@ -284,7 +287,7 @@ export default defineGame<State>({
     const s: State = {
       phase: "start", turn: 0, pick: null, quarter: 0, before: null, mark: 0, total: 0, log: [],
       houses: ctx.seats.map((x) => ({ seat: x.seat, name: x.name, left: BANNERS, score: 0, by: { town: 0, road: 0, tower: 0, meadow: 0, joined: 0 }, planted: 0, feats: { turn: 0, island: 0, bridge: 0, shared: 0, snug: 0, far: 0, late: 0, idle: 0, outdone: 0 } })),
-      river: [], pile: pileOf(LAND, ctx.random), tile: null, other: null, open: settings.openTile !== false, spare: [], onRiver: false, map: [], banners: [], aim: null, choices: [], recalls: [], aside: 0, moves: 0,
+      river: [], pile: pileOf(LAND, ctx.random), tile: null, other: null, open: settings.openTile !== false, spare: [], onRiver: false, map: [], banners: [], aim: null, choices: [], recalls: [], aside: 0, gone: [], moves: 0,
       turnMs: Number(settings.turnSeconds ?? 0) * 1000,
     };
     if (settings.land === "short") s.pile = s.pile.slice(0, 36);

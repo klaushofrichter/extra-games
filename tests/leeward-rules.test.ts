@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { choose, type Level } from "../games/leeward/ai/agent.ts";
 import { expert } from "../games/leeward/ai/expert.ts";
-import { RIVER } from "../games/leeward/engine/tiles.ts";
+import { LAND, RIVER } from "../games/leeward/engine/tiles.ts";
+import { stayOut, tilesLeft } from "../games/leeward/assets/about.js";
 import { choices, lastCount, lay, settle, type Banner, type Land } from "../games/leeward/engine/land.ts";
 import { regions, sight, type Placed } from "../games/leeward/engine/map.ts";
 import { BANNERS, type State } from "../games/leeward/rules.ts";
@@ -255,6 +256,21 @@ describe("the game", () => {
       expect([rounds[0]! >= 1, rounds.at(-1)]).toEqual([true, Math.ceil(all)]);
       expect(end).toBeGreaterThan(0);
       expect(log.slice(end).every((p) => p.end && p.points !== undefined) && log.slice(0, end).every((p) => !p.end)).toBe(true);
+    }
+  });
+  it("tells which tiles are still to come, without the order: what nobody has seen is what the pile, and what stays out, hold (E-318)", () => {
+    for (const settings of [{}, { land: "short", river: false }]) for (const seed of [1, 2, 3, 4]) {
+      const { rt } = start(game, 5, settings, seed), random = createRng(seed);
+      const pack = LAND.reduce((a, t) => a + t.count, 0), short = "land" in settings;
+      while (!rt.over) {
+        const s = rt.state as State, seat = s.houses[s.turn]!.seat, v = rt.view(seat) as any, left = new Map(tilesLeft(v).map((t: any) => [t.id, t.left] as const));
+        const hidden = [...s.pile, ...s.river, ...s.spare, ...(s.other ? [s.other] : [])];
+        for (const id of new Set(hidden)) expect(left.get(id)).toBeGreaterThanOrEqual(hidden.filter((x) => x === id).length);
+        const all = [...left.values()].reduce((a, n) => a + n, 0);
+        expect(all).toBe(hidden.length + (short ? pack - 36 : 0));
+        expect(stayOut(v)).toBe(s.spare.length + (short ? pack - 36 : 0));
+        rt.submit(seat, choose(v, seat, random, "easy") as never, "ai");
+      }
     }
   });
   it("lays the tile for a player out of time, and goes on", () => {
