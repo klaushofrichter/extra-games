@@ -9,8 +9,8 @@
 // The background's choice may also be Random (E-182, the default): then the board shows the one the game drew at its
 // start (the board view's `background`, drawn by the rules from the game's random numbers), a new one every game.
 //
-// E-191: *Highlight free tiles* (solo; was the board's display choice *Show free tiles*, `info.prefs.showFree`) is kept
-// the same way (`highlightFree`, on unless turned off), so the board's gear and the phone's switch are one choice.
+// E-191: *Show free tiles* (solo; once the board's display choice `info.prefs.showFree`) is kept
+// the same way (`highlightFree`, off unless turned on, E-314), so the board's gear and the phone's switch are one choice.
 
 export const DESIGNS = [
   { id: "ivory", name: "Ivory", text: "Polished ivory with inked characters, painted flowers and seasons, a deep green back.", images: true, side: "#cbb58a" },
@@ -73,7 +73,7 @@ export function watchLooks(ctx, apply) {
   const current = () => ({
     design: valid(DESIGNS, stored.design) ?? valid(DESIGNS, prefs.design) ?? DEFAULT_DESIGN,
     background: valid(BACKGROUND_CHOICES, stored.background) ?? valid(BACKGROUND_CHOICES, prefs.background) ?? DEFAULT_BACKGROUND,
-    highlightFree: bool(stored.highlightFree) ?? bool(prefs.highlightFree) ?? bool(prefs.showFree) ?? true,
+    highlightFree: bool(stored.highlightFree) ?? bool(prefs.highlightFree) ?? bool(prefs.showFree) ?? false,
   });
   const emit = () => {
     const c = current();
