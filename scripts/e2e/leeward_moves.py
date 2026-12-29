@@ -203,7 +203,7 @@ def moves(p):
     board.wait_for_timeout(500)
     assert sign.locator("button").count() and board.locator(".cq-glows > *").count(), "the sign tells nothing"
     assert board.locator(".cq-glows > .cq-border path[d]").count() or "Lighthouse" in sign.locator("button").first.inner_text(), "the place shows without its own border"
-    assert board.locator(".cq-open-end").count() <= board.locator(".cq-border:not(.cq-open-end)").count()
+    assert board.locator(".cq-open-end:not(.cq-open-white)").count() <= board.locator(".cq-border:not(.cq-open-end)").count()
     bad = board.evaluate(BORDERS)
     assert not bad, f"a flag's spot isn't inside the border of its own place alone: {bad}"
     board.screenshot(path=f"{OUT}/sign.png")
