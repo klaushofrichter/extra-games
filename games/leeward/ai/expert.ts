@@ -20,17 +20,17 @@ export interface Weights {
   /** What taking the open tile must bring. */
   swap: number;
 }
-export const WEIGHTS: Weights = { own: 0.3, others: 0.05, close: 0.35, gaps: 1, grow: 1.2, water: 0.5, view: 0.7, last: 2.4, flag: 1.2, fade: 8, rival: 0.23, all: 0.17, swap: 0.8 };
+export const WEIGHTS: Weights = { own: 0.142, others: 0.036, close: 0.39, gaps: 1.06, grow: 1.17, water: 0.485, view: 0.42, last: 5.35, flag: 1.27, fade: 7.6, rival: 0.226, all: 0.12, swap: 0.8 };
 
 /** The tiles not on the map yet, by their four sides as they lie (every turn), and how many there are. */
-interface Rest { count: Map<string, number>; tiles: number; good: number; pile: number; turns: number; fits: Map<string, number> }
+export interface Rest { count: Map<string, number>; tiles: number; good: number; pile: number; turns: number; fits: Map<string, number> }
 const looks = new Map<string, string[]>();
 function looksOf(id: string): string[] {
   let l = looks.get(id);
   if (!l) looks.set(id, (l = [...new Set([0, 1, 2, 3].map((t) => sides(id, t).join()))]));
   return l;
 }
-function restOf(v: Seen): Rest {
+export function restOf(v: Seen): Rest {
   const count = new Map(LAND.map((t) => [t.id, t.count]));
   for (const t of v.map) if (count.has(t.id)) count.set(t.id, count.get(t.id)! - 1);
   if (v.tile && count.has(v.tile)) count.set(v.tile, count.get(v.tile)! - 1);
@@ -50,7 +50,7 @@ function share(rest: Rest, wants: (Kind | null)[]): number {
   return n;
 }
 
-function outlook(land: Land, all: Region[], rest: Rest, w: Weights): Map<number, number> {
+export function outlook(land: Land, all: Region[], rest: Rest, w: Weights): Map<number, number> {
   const by = new Map(land.map.map((t) => [at(t.x, t.y), t])), out = new Map<number, number>(), add = (seat: number, x: number) => out.set(seat, (out.get(seat) ?? 0) + x);
   const where = new Map<string, Region>();
   for (const r of all) for (const p of r.parts) where.set(`${p.tile}#${p.part}`, r);
@@ -103,9 +103,9 @@ function outlook(land: Land, all: Region[], rest: Rest, w: Weights): Map<number,
   return out;
 }
 
-const inHand = (left: number, rest: Rest, w: Weights) => (Math.min(left, 1) * w.last + Math.max(0, Math.min(left, rest.turns + 1) - 1) * w.flag) * Math.min(1, rest.turns / w.fade);
+export const inHand = (left: number, rest: Rest, w: Weights) => (Math.min(left, 1) * w.last + Math.max(0, Math.min(left, rest.turns + 1) - 1) * w.flag) * Math.min(1, rest.turns / w.fade);
 
-function bestPlant(v: Seen, land: Land, all: Region[], seat: number, w: Weights, rest: Rest, open: Choice[], before: { seat: number; points: number; back: number }[]) {
+export function bestPlant(v: Seen, land: Land, all: Region[], seat: number, w: Weights, rest: Rest, open: Choice[], before: { seat: number; points: number; back: number }[]) {
   let best = { value: -Infinity, part: null as number | "tower" | null };
   const mine = v.houses.find((h) => h.seat === seat)!.left, t = land.map.at(-1)!;
   for (const part of [null, ...(mine ? open.map((c) => c.part) : [])]) {
