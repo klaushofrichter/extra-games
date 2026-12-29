@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { choose, type Level } from "../games/leeward/ai/agent.ts";
+import { expert } from "../games/leeward/ai/expert.ts";
 import { RIVER } from "../games/leeward/engine/tiles.ts";
 import { choices, lastCount, lay, settle, type Banner, type Land } from "../games/leeward/engine/land.ts";
 import { regions, sight, type Placed } from "../games/leeward/engine/map.ts";
 import { BANNERS, type State } from "../games/leeward/rules.ts";
+import { createRng } from "../.games-service/packages/sdk/src/index.ts";
 import { loadGame, playOut, replaysExactly, seats, start as setOut } from "./harness.ts";
 
 const game = await loadGame("leeward");
@@ -130,6 +132,28 @@ describe("the game", () => {
       expect(s.houses.reduce((a, h) => a + h.left, 0)).toBe(BANNERS * n);
       expect(replaysExactly(game, rt)).toBe(true);
     }
+  });
+  it("the expert plays a whole game, the same way for the same chance (E-317)", () => {
+    const quick = { width: 2, within: 3, draws: 1, rounds: 0.5, trust: 0.3 }, play = () => {
+      const { rt } = start(game, 2, { land: "short" }, 77), random = createRng(5), st = () => rt.state as State;
+      let swaps = 0;
+      while (!rt.over) {
+        const seat = st().houses[st().turn]!.seat, v = rt.view(seat) as any, before = JSON.stringify(v), m = expert(v, seat, random, "fisher", Infinity, quick)!;
+        expect(JSON.stringify(v)).toBe(before);
+        expect(rt.submit(seat, m as any, "ai").ok, JSON.stringify(m)).toBe(true);
+        // The open tile is taken for a place, and goes there.
+        if (m.name === "swap" && (rt.view(seat) as any).places.length > 1) { swaps++; expect(expert(rt.view(seat) as any, seat, random, "fisher", Infinity, quick)).toEqual({ name: "lay", payload: { ...m.payload!, moves: st().moves } }); }
+      }
+      return [swaps > 0, JSON.stringify(st().houses)];
+    };
+    const once = play();
+    expect(once[0]).toBe(true);
+    expect(play()).toEqual(once);
+  });
+  it("the expert stops thinking when its time is up", () => {
+    const { rt } = start(game, 3, {}, 9), seat = (rt.state as State).houses[(rt.state as State).turn]!.seat, from = Date.now();
+    expect(expert(rt.view(seat) as any, seat, createRng(1), "balanced", 0, { width: 5, within: 99, draws: 100000, rounds: 1, trust: 0.3 })).not.toBeNull();
+    expect(Date.now() - from).toBeLessThan(5000);
   });
   it("refuses what is not allowed and changes nothing", () => {
     const { rt } = start(game, 2, {}, 3);

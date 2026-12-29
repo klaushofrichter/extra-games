@@ -3,10 +3,10 @@
 import { at, FULL_SIGHT, regions, sight, type Region, type Spot } from "../engine/map.ts";
 import { choices, lay, PAY, settle, towerWorth, worth, type Banner, type Choice, type Land } from "../engine/land.ts";
 
-export type Level = "easy" | "clever";
+export type Level = "easy" | "clever" | "expert";
 /** What a player likes: how much more (or less) it expects of each kind of place, and how much it cares about the others. */
 export type Style = "balanced" | "islander" | "builder" | "keeper" | "fisher" | "rival";
-type Taste = { town: number; road: number; tower: number; meadow: number; care: number };
+export type Taste = { town: number; road: number; tower: number; meadow: number; care: number };
 export const STYLES: Record<Style, Taste> = {
   balanced: { town: 1, road: 1, tower: 1, meadow: 1, care: 1 },
   // A strong liking costs games (scripts/leeward-styles.ts): these lean, and stay as strong as the others.
@@ -16,8 +16,8 @@ export const STYLES: Record<Style, Taste> = {
   fisher: { town: 0.95, road: 0.95, tower: 1, meadow: 1.22, care: 1 },
   rival: { town: 1, road: 1, tower: 1, meadow: 1, care: 2 },
 };
-export interface Seen { phase: string; turn: number; tile: string | null; other?: string | null; otherPlaces?: { x: number; y: number; turns: number[] }[]; places: { x: number; y: number; turns: number[] }[]; map: Land["map"]; banners: Banner[]; houses: { seat: number; left: number; score: number }[]; pile: number; choices: Choice[]; recalls: string[]; moves: number }
-export type Move = { name: "lay"; payload: Spot & { moves: number } } | { name: "plant"; payload: { part: number | "tower" } } | { name: "recall"; payload: { tile: string } } | { name: "pass"; payload: null } | { name: "swap"; payload: null };
+export interface Seen { phase: string; turn: number; tile: string | null; aim?: Spot | null; other?: string | null; otherPlaces?: { x: number; y: number; turns: number[] }[]; places: { x: number; y: number; turns: number[] }[]; map: Land["map"]; banners: Banner[]; houses: { seat: number; left: number; score: number }[]; pile: number; choices: Choice[]; recalls: string[]; moves: number }
+export type Move = { name: "lay"; payload: Spot & { moves: number } } | { name: "plant"; payload: { part: number | "tower" } } | { name: "recall"; payload: { tile: string } } | { name: "pass"; payload: null } | { name: "swap"; payload: Spot | null };
 
 /** Which region a part of a tile belongs to; kept for the land that is weighed for every player. */
 const places = new WeakMap<Region[], Map<string, Region>>();

@@ -25,7 +25,8 @@
     "sim:mahjong": "node scripts/mahjong-sim.ts",
     "mahjong:art": "node scripts/mahjong-art.ts",
     "sim:leeward": "node scripts/leeward-run.ts balance.ts",
-    "sim:leeward-fair": "node scripts/leeward-run.ts fairness.ts"
+    "sim:leeward-fair": "node scripts/leeward-run.ts fairness.ts",
+    "sim:leeward-levels": "node scripts/leeward-run.ts levels.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
