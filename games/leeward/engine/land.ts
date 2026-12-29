@@ -77,7 +77,7 @@ export interface Choice { part: number | "tower"; kind: Kind | "tower" }
 export function choices(land: Land, all: Region[]): Choice[] {
   const t = land.map.at(-1)!, tile = at(t.x, t.y), out: Choice[] = [], seen = new Set<Region>();
   TILES.get(t.id)!.parts.forEach((p, part) => {
-    if (p.kind === "river") return;
+    if (p.kind === "river" || (process.env.FISH === "none" && p.kind === "meadow" && TILES.get(t.id)!.parts.some((q) => q.kind === "river"))) return;
     const r = all.find((x) => x.parts.some((q) => q.tile === tile && q.part === part))!;
     if (seen.has(r)) return; // parts of the tile that meet again beyond it are one place
     seen.add(r);
