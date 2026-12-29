@@ -12,7 +12,7 @@
 </style><body><div class="head"><div><h1>Leeward: how many players?</h1><p>AI players played the full sea with two to six at the table, by the game’s real rules. Each saw only what a player sees.</p></div></div>
 <div class="finds"><div><h3>Best with 3 or 4</h3>Enough turns for a plan, short waits, and a game that stays open.</div><div><h3>Two: a duel</h3>41 tiles each. The one ahead at half time usually stays ahead.</div><div><h3>Five: lively</h3>Fewer turns, more surprises, and planning still pays.</div><div><h3>Six: too many</h3>13 tiles each, and nearly half the points at the very end.</div></div>
 <div class="cards" id="c"></div>
-<p class="foot">Tiles, leads, close games and the last count: 1,000 games with each number of players, all of them clever. A clever player among easy ones: 200 to 400 games each. An expert among clever ones: 39 to 64 games each, so those numbers may be off by four to eight points. AI players against each other: people bargain, bear grudges and enjoy the view. Leeward, 29 December 2026.</p>
+<p class="foot">Tiles, leads, close games and the last count: 1,000 games with each number of players, all of them clever. A clever player among easy ones: 200 to 400 games each. An expert among clever ones: 64 games with two players, 179 with three, 198 with four and 39 with five, so those numbers may be off by four to eight points. AI players against each other: people bargain, bear grudges and enjoy the view. Leeward, 29 December 2026.</p>
 <script>
 const even = "The line marks an even share, as if skill didn’t matter", fair = [50, 33, 25, 20, 17];
 const charts = [
@@ -21,7 +21,7 @@ const charts = [
   ["Close games", "Decided by five points or less", [13, 22, 32, 36, 41], 47, " %"],
   ["Points at the last count", "The share that comes only when the last tile lies, too late to answer", [30, 34, 38, 41, 48], 55, " %"],
   ["One clever player among easy ones", `How often it wins. ${even}`, [85, 72, 52, 42, 31], 100, " %", fair],
-  ["One expert among clever ones", `How often it wins. ${even}`, [87, 63, 54, 49], 100, " %", fair],
+  ["One expert among clever ones", `How often it wins. ${even}`, [87, 66, 54, 49], 100, " %", fair],
 ];
 c.innerHTML = charts.map(([title, text, values, max, unit, line]) => `<div class="card"><h3>${title}</h3><p>${text}</p>${values.map((x, i) => `<div class="row${i === 1 || i === 2 ? " best" : ""}"><span>${i + 2} players</span><div class="bar"><i style="width:${(88 * x) / max}%"></i><b style="left:calc(${(88 * x) / max}% + 12px)">${x}${unit}</b>${line ? `<u style="left:${(88 * line[i]) / max}%"></u>` : ""}</div></div>`).join("")}</div>`).join("");
 </script>

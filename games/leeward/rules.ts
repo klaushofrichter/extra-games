@@ -276,8 +276,8 @@ function describe({ kind, intent, timer, accepted, reason, events, after }: Step
   };
 }
 
-/** How long the expert may think about a move (a slow computer: about half of this is usual elsewhere). */
-const THINK_MS = 4000;
+/** How long the expert may think about a move (0.3 seconds win as often on a quick computer, E-317; a slow one gets the same moves out of this). */
+const THINK_MS = 1500;
 
 export default defineGame<State>({
   setup(ctx, settings) {
