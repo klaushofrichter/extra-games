@@ -39,6 +39,17 @@ export function borders() {
     map = tiles; by = new Map(map.map((t) => [at(t.x, t.y), t])); held = holdings(map);
     brush.setMap([...map, ...fill]);
   }
+  /** A bridge's way over a tile; where it runs out of the map, on past the rim, as it may be drawn a little short of it. */
+  function course(t, line) {
+    const pts = line.map((v) => warp(place(t, v)));
+    for (const [end, i] of [[line[0], 0], [line.at(-1), pts.length - 1]]) {
+      const [u, v] = place(t, end), dx = u - t.x, dy = v - t.y;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 0.499 || by.has(at(Math.round(t.x + 2 * dx), Math.round(t.y + 2 * dy)))) continue;
+      const past = [pts[i][0] + 0.4 * dx, pts[i][1] + 0.4 * dy];
+      if (i) pts.push(past); else pts.unshift(past);
+    }
+    return pts;
+  }
   /**
    * What lies where on a tile: how far the coast is (+ on land), whose land it would be, how far the bridges are, and
    * which part of the tile the water belongs to.
@@ -50,7 +61,7 @@ export function borders() {
     // The bridges on it and on the four tiles beside it, so that they run on over its rim.
     const roads = [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]].flatMap(([dx, dy]) => {
       const q = by.get(at(x + dx, y + dy));
-      return q ? ways(q.id).lines.flatMap((l, i) => (l && TILES.get(q.id).parts[i].kind === "road" ? [{ tile: at(q.x, q.y), part: i, pts: l.map((v) => warp(place(q, v))) }] : [])) : [];
+      return q ? ways(q.id).lines.flatMap((l, i) => (l && TILES.get(q.id).parts[i].kind === "road" ? [{ tile: at(q.x, q.y), part: i, pts: course(q, l) }] : [])) : [];
     });
     // The islands on this tile and beside it, each a part of a tile.
     const isles = [];
@@ -102,6 +113,8 @@ export function borders() {
 
   /**
    * The border of the place that part `part` of the tile at `tile` belongs to, as an SVG path; `unit`: a tile's size in it.
+   * With it, `open`: the stretches on the rim of the map, where a tile laid beside it carries the place on; empty when
+   * nothing can.
    * `within`: only on these tiles, if the place has grown since. Null: no such place, or the beaches cover all of it.
    */
   function border({ tile, part }, { within = null, unit = 1 } = {}) {
@@ -126,8 +139,39 @@ export function borders() {
         f[((t.y - y0) * n + b + 1) * W + (t.x - x0) * n + a + 1] = cut(v) || -1e-6;
       }
     }
-    const px = (a) => (x0 - 0.5 + (a - 0.5) * STEP) * unit, py = (b) => (y0 - 0.5 + (b - 0.5) * STEP) * unit;
-    return trace(f, W, H).map((loop) => `M${thin(loop.map(([a, b]) => [px(a), py(b)]), unit * 0.004).map((q) => q.map((v) => v.toFixed(1)).join(" ")).join("L")}Z`).join("") || null;
+    const X = (a) => x0 - 0.5 + (a - 0.5) * STEP, Y = (b) => y0 - 0.5 + (b - 0.5) * STEP;
+    const path = (pts) => pts.map((q) => q.map((v) => (v * unit).toFixed(1)).join(" ")).join("L");
+    const loops = trace(f, W, H).map((loop) => loop.map(([a, b]) => [X(a), Y(b)]));
+    if (!loops.length) return null;
+    return { line: loops.map((l) => `M${path(thin(l, 0.004))}Z`).join(""), open: loops.flatMap((l) => ends(l, id)).map((l) => `M${path(thin(l, 0.004, false))}`).join("") };
+  }
+  /**
+   * The parts of a border that lie on the rim of the map, with nothing beside them yet: only on sides that the place
+   * `id` runs out of, not where a beach merely touches the rim.
+   */
+  function ends(loop, id) {
+    // The side `s` (from the north, clockwise) of the tile at x, y, at `q` of its length: is it this place's, and free?
+    const isOut = (x, y, s, q) => {
+      const t = by.get(at(x, y)), [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][s];
+      if (!t || by.has(at(x + dx, y + dy))) return false;
+      const parts = TILES.get(t.id).parts, part = (k) => parts.findIndex((p) => p.slots.includes((3 * s + k - 3 * t.turn + 12) % 12)), here = held.get(at(x, y));
+      const middle = part(1);
+      // The water beside a bridge or the current reaches as far as their middle.
+      return here[["road", "river"].includes(parts[middle].kind) && here[middle].id !== id ? part(q < 0.5 ? 0 : 2) : middle].id === id;
+    };
+    const free = ([x, y]) => {
+      const u = Math.floor(x) + 0.5, v = Math.floor(y) + 0.5, cx = Math.round(x), cy = Math.round(y), a = x - cx + 0.5, b = y - cy + 0.5;
+      return (Math.abs(x - u) < 0.02 && (isOut(u - 0.5, cy, 1, b) || isOut(u + 0.5, cy, 3, 1 - b))) || (Math.abs(y - v) < 0.02 && (isOut(cx, v - 0.5, 2, 1 - a) || isOut(cx, v + 0.5, 0, a)));
+    };
+    const on = loop.map(free), from = on.indexOf(false), out = [];
+    if (from < 0) return [[...loop, loop[0]]];
+    let run = [];
+    for (let i = 1; i <= loop.length; i++) {
+      const k = (from + i) % loop.length;
+      if (on[k]) run.push(loop[k]);
+      else { if (run.length > 3) out.push(run); run = []; }
+    }
+    return out;
   }
   /** Works out one tile that isn't known yet, for a moment when nothing else is to be done; false: all are known. */
   function warm() {
@@ -163,14 +207,15 @@ export function trace(f, W, H) {
   }
   return loops;
 }
-/** The line without the points that make no difference. */
-function thin(pts, by) {
-  const out = [pts[0]];
-  for (let i = 1, from = 0; i < pts.length; i++) {
+/** The line without the points that make no difference; `round`: its end is its beginning. */
+function thin(pts, by, round = true) {
+  const out = [pts[0]], n = round ? pts.length : pts.length - 1;
+  for (let i = 1, from = 0; i < n; i++) {
     const [ax, ay] = pts[from], [bx, by2] = pts[(i + 1) % pts.length], l = Math.hypot(bx - ax, by2 - ay) || 1;
     let far = false;
     for (let j = from + 1; j <= i && !far; j++) far = Math.abs((pts[j][0] - ax) * (by2 - ay) - (pts[j][1] - ay) * (bx - ax)) / l > by;
     if (far) { out.push(pts[i]); from = i; }
   }
+  if (!round) out.push(pts.at(-1));
   return out;
 }

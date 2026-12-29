@@ -59,13 +59,14 @@ def near(p, q, d=9):
 BORDERS = """async () => {
   const { borders } = await import('/games/leeward/assets/borders.js'), { anchors, holdings, place, warp } = await import('/games/leeward/assets/shape.js'), { TILES } = await import('/games/leeward/assets/tiles.js');
   const map = [['way', 0, 0, 0], ['way-orchard', 0, 1, 0], ['bend', 0, 2, 2], ['hamlet', 1, 0, 0], ['tower', 1, 1, 0], ['crossroads', 0, -1, 0]].map(([id, x, y, turn]) => ({ id, x, y, turn }));
-  const all = borders(), held = holdings(map), svg = document.body.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg')), places = new Map(), spots = [], bad = [];
+  const all = borders(), held = holdings(map), svg = document.body.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg')), places = new Map(), ends = new Map(), spots = [], bad = [];
   all.setMap(map);
   for (const t of map) TILES.get(t.id).parts.forEach((p, part) => {
     const tile = `${t.x},${t.y}`, id = held.get(tile)[part].id;
-    if (!places.has(id)) { const e = svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path')); e.setAttribute('d', all.border({ tile, part }, { unit: 100 }) ?? ''); e.setAttribute('fill-rule', 'evenodd'); places.set(id, { e, kind: p.kind }); }
+    if (!places.has(id)) { const b = all.border({ tile, part }, { unit: 100 }); if (p.kind !== 'river') ends.set(id, { name: `${t.id} ${part}`, open: !!b?.open }); const e = svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path')); e.setAttribute('d', b?.line ?? ''); e.setAttribute('fill-rule', 'evenodd'); places.set(id, { e, kind: p.kind }); }
     spots.push({ id, name: `${t.id} ${part}`, at: warp(place(t, anchors(t.id)[part])), kind: p.kind });
   });
+  for (const [id, { name, open }] of ends) if (open !== map.some((t) => held.get(`${t.x},${t.y}`).some((h) => h.id === id && h.open))) bad.push(`${name} ${open ? 'closed, but shown as open' : 'open, but not shown'}`);
   for (const s of spots) for (const [id, { e, kind }] of places) { const p = svg.createSVGPoint(); p.x = 100 * s.at[0]; p.y = 100 * s.at[1]; if (e.isPointInFill(p) !== (id === s.id) && (id === s.id || kind === s.kind)) bad.push(`${s.name} ${id === s.id ? 'not in its own' : 'in another'}`); }
   svg.remove();
   return places.size < 6 ? ['too few places'] : bad;
@@ -202,6 +203,7 @@ def moves(p):
     board.wait_for_timeout(500)
     assert sign.locator("button").count() and board.locator(".cq-glows > *").count(), "the sign tells nothing"
     assert board.locator(".cq-glows > .cq-border path[d]").count() or "Lighthouse" in sign.locator("button").first.inner_text(), "the place shows without its own border"
+    assert board.locator(".cq-open-end").count() <= board.locator(".cq-border:not(.cq-open-end)").count()
     bad = board.evaluate(BORDERS)
     assert not bad, f"a flag's spot isn't inside the border of its own place alone: {bad}"
     board.screenshot(path=f"{OUT}/sign.png")

@@ -481,7 +481,7 @@ export function mapView(host, o) {
     clearTimeout(telling);
     glowEl.innerHTML = list.map((p) => {
       const line = borderOf(p);
-      if (line) return `<svg class="cq-border" style="--c:${p.seat < 0 ? "#ffe9a8" : esc(o.color(p.seat))}" aria-hidden="true"><path d="${line}"/></svg>`;
+      if (line) return `<svg class="cq-border" style="--c:${p.seat < 0 ? "#ffe9a8" : esc(o.color(p.seat))}" aria-hidden="true"><path d="${line.line}"/></svg>${line.open && phaseNow !== "over" ? `<svg class="cq-border cq-open-end" style="--c:${p.seat < 0 ? "#ffe9a8" : esc(o.color(p.seat))}" aria-hidden="true"><path d="${line.open}"/></svg>` : ""}`;
       const here = new Set(p.tiles ?? [p.tile]);
       return [...here].map((k) => { const [x, y] = xy(k), side = (dx, dy) => (here.has(key(x + dx, y + dy)) ? 0 : 1); return `<i style="left:${x * UNIT}px;top:${y * UNIT}px;--c:${p.seat < 0 ? "#ffe9a8" : esc(o.color(p.seat))};border-width:${[side(0, -1), side(1, 0), side(0, 1), side(-1, 0)].map((s) => `${s * 7}px`).join(" ")}"></i>`; }).join("");
     }).join("");
