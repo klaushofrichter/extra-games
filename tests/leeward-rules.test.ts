@@ -287,3 +287,34 @@ function playOutChecked(rt: any, clock: any, choice: (v: any, seat: number) => u
   playOut(rt, clock, (_v, _t) => { const seat = rt.state.houses[rt.state.turn].seat; const m = choice(rt.view(seat), seat); return m; }, 5000, () => false);
   void clock;
 }
+
+it("a lighthouse can be cashed in for what it sees with the tile just laid, as the button says", () => {
+  let grew = 0, paid = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const { rt } = start(game, 2, { river: false }, seed), st = () => rt.state as unknown as State;
+    for (let guard = 0; guard < 400 && st().phase !== "over"; guard++) {
+      const s = structuredClone(st()), seat = s.houses[s.turn]!.seat, v = rt.view(seat) as unknown as { homes: { tile: string; now: number }[]; choices: { part: number | "tower" }[]; phase: string };
+      if (s.phase === "plant" && v.homes.length) {
+        const at = v.homes[0]!, [x, y] = at.tile.split(",").map(Number), before = s.map.slice(0, -1), had = s.houses[s.turn]!.score;
+        expect(at.now).toBe(2 * sight(s.map, x!, y!));
+        if (sight(before, x!, y!) < sight(s.map, x!, y!)) {
+          grew++;
+          const mine = s.turn, n = s.log.length;
+          rt.submit(seat, { name: "recall", payload: { tile: at.tile } }, "human");
+          const line = st().log[n]!;
+          expect([line.source, line.points]).toEqual(["tower", at.now]);
+          expect(st().houses[mine]!.score).toBeGreaterThanOrEqual(had + at.now);
+          paid++;
+          continue;
+        }
+      }
+      if (s.phase === "plant") { const c = v.choices.find((q) => q.part === "tower"); if (c) rt.submit(seat, { name: "plant", payload: { part: "tower" } }, "human"); else rt.submit(seat, { name: "pass" }, "human"); continue; }
+      if (s.phase !== "lay") break;
+      const p = (rt.view(seat) as unknown as { places: { x: number; y: number; turns: number[] }[] }).places, towers = s.banners.filter((b) => b.part === "tower").map((b) => b.tile.split(",").map(Number));
+      const near = p.find((q) => towers.some(([a, b]) => Math.abs(q.x - a!) + Math.abs(q.y - b!) === 1)) ?? p[0]!;
+      rt.submit(seat, { name: "lay", payload: { x: near.x, y: near.y, turn: near.turns[0], moves: s.moves } }, "human");
+    }
+  }
+  expect(grew).toBeGreaterThan(5);
+  expect(paid).toBe(grew);
+});
