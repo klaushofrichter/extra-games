@@ -66,6 +66,17 @@ What was tried for Hard, one idea at a time (crew wins, averaged over 3 to 8 pla
 
 A disguise costs the stargazers more than it hides, against AI players; with three of them (seven and eight players) it makes a round of Hard players even.
 
+## The characters
+
+Since E-319 an AI player also has a character, at any level: All-rounder (the player of the study above), Detective, Good neighbour, Hothead
+and Homebody (`CHARACTERS` in the agent). A character shifts what a move is worth a little, the same for the crew and for stargazers, so it
+gives no role away. All five at one table in turn, 1,000 rounds each with 4, 5, 6 and 8 players: at every level each of them makes within
+8 % of the table's average points a round. Homebody is a little ahead (its favourite district is as wished more often), Hothead is last at Hard.
+
+```sh
+npm run sim:lights-on -- --games 1000 --players 5 --ai hard:allrounder,hard:detective,hard:neighbour,hard:hothead,hard:homebody
+```
+
 ## What it doesn't say
 
 These are AI players against AI players, with one round a game. They judge each other by moves alone; people also talk, promise and

@@ -2,7 +2,7 @@
 // engine/race.ts (pure functions on plain JSON), the tracks in engine/track.ts and assets/maps.js, the AI players in ai/. This
 // file is the SDK adapter: seats, the series of races, views, the end and the awards.
 import { count, defineGame, leastAward, list, mostAward, type GameAward, type StepInfo } from "@game-table/sdk";
-import { choosePick, chooseTurn, STYLES, swapFirst, useFirst } from "./ai/agent.ts";
+import { choosePick, chooseTurn, styleOf, swapFirst, useFirst } from "./ai/agent.ts";
 import { MODS as MOD_INFO } from "./assets/parts.js";
 import { SHIPS } from "./assets/ships.js";
 import { cardsFor, choices, endRound, gauge, leaders, mayUse, MODS, move, occupied, options, pathOf, pointsFor, power, pushOf, raceOrder, reach, reveal, shuffle, startRace, swapCard, turnPicks, useNow, viewOf, type Mod, type Option, type Pick, type Race, type Random } from "./engine/race.ts";
@@ -309,7 +309,7 @@ export default defineGame<State>({
   ai(view, _seat, ctx, opts) {
     const v = view as SeatView;
     if (!v.myTurn || !("race" in v)) return null;
-    const t = trackOf(v.map), random = () => ctx.random(), style = (opts as { level?: string })?.level === "easy" ? STYLES.casual : STYLES.steady, race = structuredClone(v.race);
+    const t = trackOf(v.map), random = () => ctx.random(), { level, character } = (opts ?? {}) as { level?: string; character?: string }, style = styleOf(level, character), race = structuredClone(v.race);
     if (v.fitting) return { name: "fit", payload: v.fitMode === "pick" ? { mod: MODS[Math.floor(random() * MODS.length)] } : { back: v.mod === "brake" && random() < 0.5 } };
     if (v.picking) {
       const card = swapFirst(t, race, v.me), swap = useFirst(t, race, v.me);

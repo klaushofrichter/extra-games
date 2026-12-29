@@ -3,7 +3,7 @@
 // each game, bids up to what it expects to win, takes the skat or plays Hand, puts away two cards, picks the game, and
 // plays by rules of thumb for declarer and defenders. The strong player (pimc.ts) plays Perfect-Information Monte
 // Carlo with a double-dummy solver (dds.ts); the expert player (E-064) is the same with more thinking. The AI option
-// "style" (manifest) chooses between them.
+// "level" (manifest) chooses between them.
 import { expert, strong } from "./pimc.ts";
 import {
   BASE,
