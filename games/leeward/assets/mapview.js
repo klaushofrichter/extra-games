@@ -39,7 +39,7 @@ export const banner = (color) => `<svg viewBox="0 0 40 54" aria-hidden="true"><e
 export function mapView(host, o) {
   host.classList.add("cq-window");
   // From below: the water, the tiles, what moves over them, then the places, the tile being tried and the letters.
-  const waterEl = div("cq-water", host), ground = div("cq-ground", host), tilesEl = div("cq-tiles", ground), lifeEl = div("cq-above", host), world = div("cq-world", host), paleEl = div("cq-pale", world), placesEl = div("cq-places", world), glowEl = div("cq-glows", world), aimEl = div("cq-aim", world), marksEl = div("cq-marks", world), over = div("cq-flags", o.layer ?? host), flags = div("cq-flagworld", over), bannersEl = div("cq-banners", flags), toldEl = div("cq-told", flags), overEl = div("cq-over", flags);
+  const waterEl = div("cq-water", host), ground = div("cq-ground", host), tilesEl = div("cq-tiles", ground), lifeEl = div("cq-above", host), world = div("cq-world", host), placesEl = div("cq-places", world), glowEl = div("cq-glows", world), aimEl = div("cq-aim", world), marksEl = div("cq-marks", world), over = div("cq-flags", o.layer ?? host), flags = div("cq-flagworld", over), bannersEl = div("cq-banners", flags), toldEl = div("cq-told", flags), overEl = div("cq-over", flags);
   // Banners and points lie in a window of their own over everything, also over a tile being carried or tried.
   const mini = div("cq-mini", o.miniHost ?? host);
   mini.hidden = true;
@@ -446,9 +446,6 @@ export function mapView(host, o) {
       close(quarter);
       const more = closing.tiles;
       filled = more;
-      // What was never laid: paler while a place is told about, so that one sees where the real map ends (E-303).
-      const f = Math.ceil(open.far) + 2, cx = Math.round(open.x), cy = Math.round(open.y), box = (x, y, n) => `M${(x - n / 2) * UNIT} ${(y - n / 2) * UNIT}h${n * UNIT}v${n * UNIT}h${-n * UNIT}z`;
-      paleEl.innerHTML = `<svg width="1" height="1"><path fill-rule="evenodd" d="${box(cx, cy, 2 * f + 1)}${map.map((t) => box(t.x, t.y, 1)).join("")}"/></svg>`;
       for (const t of more) { const k = key(t.x, t.y), e = div("cq-tile cq-fill", tilesEl); at(e, t.x, t.y); tiles.set(k, e); arrived.add(k); }
       send();
     }, wait);
@@ -489,7 +486,6 @@ export function mapView(host, o) {
       for (const k of p.each ?? []) { const el = div("cq-worth cq-each", toldEl); el.textContent = p.per; el.style.setProperty("--c", o.color(p.seat)); at(el, ...xy(k)); }
     }
     host.classList.toggle("cq-telling", list.length > 0);
-    paleEl.classList.toggle("cq-on", list.length > 0 && !!open);
     if (follow && list.length === 1 && !fits()) {
       const b = bounds((list[0].tiles ?? [list[0].tile]).map((k) => { const [x, y] = xy(k); return { x, y }; })), [hw, hh] = half();
       // All of it if it can show, else the tile it is about.
