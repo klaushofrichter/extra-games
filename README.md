@@ -29,7 +29,7 @@ Games here:
   resignation on the phones, AI players at an approximate Elo from 400 to 2200, with the game's own engine, Stockfish at stockfish.online or the Lichess
   cloud). A player can be exchanged during a game on the board, like in
   every game (games-service D-159). Its clocks need games-service with game time (`ctx.now()`, D-126); on an older table
-  it plays without a clock and says so.
+  it plays without a clock and says so. Chess is moving into games-service (E-325): changes to it are made there.
 - **Backgammon** (2 players, checkers moved on the board by tapping, rolls, doubles and Done on the phones too, matches
   to 1–100 points with the doubling cube and the Crawford rule, an optional time per turn, AI players at six
   strengths: three of its own and three of wildbg, a neural-network engine ported to TypeScript in
