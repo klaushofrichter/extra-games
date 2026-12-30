@@ -88,6 +88,9 @@ def main():
                         wait(lambda: board.locator(".cq-soft").count() == 0, 4, "the guest's sign to be gone")
                         return
                 raise AssertionError(f"no tile tells of {name}")
+            # Those in the air wait until the game is in full swing: not while the current is laid.
+            if board.locator(".cq-tile").count() < 13:
+                assert not any(board.evaluate("(w) => sea.call(w)", w) for w in ("zeppelin", "concorde", "dragon")), "something flies while the current is laid"
             named("sub", "The Nautilus")
             named("saucer", "A flying saucer")
             board.evaluate("sea.away(); sea.call('sub')")
@@ -99,7 +102,7 @@ def main():
             board.evaluate("sea.away()")
             finger(at(".cq-houses", 0.93), at(".cq-hand", 0.95))
             board.wait_for_timeout(200)
-            assert board.evaluate("sea.guest()") not in ("sub", "kraken", "nessie", "pirates", "lizard", "saucer"), "a guest after a swipe the other way"  # (a dolphin may come by)
+            assert board.evaluate("sea.guest()") not in ("sub", "kraken", "nessie", "pirates", "lizard", "saucer", "zeppelin", "concorde", "dragon"), "a guest after a swipe the other way"  # (a dolphin may come by)
             board.evaluate("sea.away()")
             assert board.locator(".cq-sea").count() == 1, "the sea is gone"
             # A tap on the tile in hand, at the upper left, says what it is; another one, and that is gone.

@@ -1,6 +1,7 @@
 """Packs the generated pictures (scripts/art/*.png, not in the repository) into assets/atlas.webp and assets/atlas.js.
 
   python3 scripts/leeward-atlas.py <folder with plants.png huts.png things.png sea.png sand.jpg green.jpg chart.jpg teak.jpg cover.jpg>
+  python3 scripts/leeward-atlas.py <folder with zeppelin.png concorde.png dragon.png> last  # only adds these at the very bottom
   python3 scripts/leeward-atlas.py <folder with birds.png fish.png boat.png scope.png kraken.png arm.png nessie.png hump.png pirates.png lizard.png saucer.png whirl.png> more   # only adds these below what is there
 """
 import json, os, sys
@@ -28,9 +29,26 @@ MORE = {
     "saucer.png": (1, 1, 240, ["saucer"]),
     "whirl.png": (1, 1, 210, ["whirl"]),
 }
+# And later still (E-324): below all that, which isn't touched.
+LAST = {"zeppelin.png": 290, "concorde.png": 230, "dragon.png": 190}
 BIG = {"whale": 210, "canoe": 130, "dolphin": 120, "clown": 84, "tang": 84, "angel": 84, "puffer": 84, "jelly": 112}
 HIGH = 1536
 HEAD = "// Written by scripts/leeward-atlas.py: the size of atlas.webp, and where each picture lies in it (x, y, width, height).\nexport const SHEET = [1024, " + str(HIGH) + "];\nexport const ATLAS = "
+if sys.argv[2:] == ["last"]:
+    js = open(os.path.join(OUT, "atlas.js")).read()
+    at = {k: v for k, v in json.loads(js[js.index("{"):js.index("};") + 1]).items() if f"{k}.png" not in LAST}
+    sheet, x, y = Image.open(os.path.join(OUT, "atlas.webp")).convert("RGBA"), 2, max(b[1] + b[3] for b in at.values()) + 4
+    sheet.paste((0, 0, 0, 0), (0, y - 2, 1024, HIGH))
+    for f, size in LAST.items():
+        i = Image.open(os.path.join(SRC, f)).convert("RGBA")
+        k = min(size / max(i.size), (HIGH - y - 2) / i.height)
+        i = i.resize((round(i.width * k), round(i.height * k)), Image.LANCZOS)
+        at[f[:-4]] = [x, y, i.width, i.height]
+        sheet.paste(i, (x, y))
+        x += i.width + 4
+    sheet.save(os.path.join(OUT, "atlas.webp"), quality=90, method=6)
+    open(os.path.join(OUT, "atlas.js"), "w").write(HEAD + json.dumps(at) + ";\n")
+    sys.exit()
 ADD = len(sys.argv) > 2
 if ADD:
     SHEETS = MORE

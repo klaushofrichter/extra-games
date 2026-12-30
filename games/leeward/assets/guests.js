@@ -2,6 +2,8 @@
 // draw with put(list, picture, x, y, size, turn, …): `low` lies in the water under the bridges and the mist, `top` flies
 // over everything.
 
+import { RIVER } from "./tiles.js";
+
 // ---------- in the water: rare, so that each is a surprise (Klaus) ----------
 export const SWIMMERS = ["dolphin", "whale", "turtle", "manta", "dolphin", "shark", "jelly", "octopus", "puffer", "lionfish", "eagle", "flying"];
 /** Who comes next: never the same twice running, dolphins twice as likely as the others. */
@@ -75,6 +77,11 @@ export const LARGE = {
   pirates: { lasts: 24, draw: pirates, cues: [["wave", 1], ...[11, 11.28, 11.56, 12.4, 12.68, 12.96].map((at) => ["cannon", at])], sign: ["A pirate ship", "It comes out of the fog, fires a salute, and is gone before anybody can ask about the treasure."] },
   lizard: { lasts: 21, draw: lizard, cues: [["wave", 1], ["gurgle", 7.4], ["whale", 10.8], ["splash3", 14.6]], sign: ["The great sea lizard", "A giant cousin of the marine iguanas, which really do dive for their food. It comes up for one roar, then it sleeps on."] },
   saucer: { lasts: 19.4, draw: saucer, alone: true, pool: true, off: 15.4, cues: [["countdown", 0], ["saucer", 2.4], ["launch", 8.4], ["splash2", 8.6]], sign: ["A flying saucer", "Its base lies on the bottom of the sea, and it starts through the whirlpool. Where it flies, nobody knows."] },
+  // Those in the air (`air`) fly over the map like the birds, from mist to mist: `pace` tiles a second, `size` in tiles;
+  // `lead`: they are heard so many seconds before they are seen. `lasts` depends on how far they have to go.
+  zeppelin: { air: true, pace: 0.42, size: 1.4, lead: 1.5, lasts: 30, draw: zeppelin, cues: [["zeppelin", 0], ["zeppelin", 10.6]], sign: ["A zeppelin", "An airship from the 1930s, on its round over the islands. It is in no hurry, and its passengers have the best view of all."] },
+  concorde: { air: true, pace: 3.4, size: 1.1, lead: 1.6, lasts: 6, draw: concorde, cues: [["concorde", 0]], sign: ["Concorde", "It crossed the Atlantic in three and a half hours, twice as fast as sound. If you can read this, it is gone already."] },
+  dragon: { air: true, pace: 1.05, size: 1.05, lead: 0.3, lasts: 12, draw: dragon, cues: [["dragon", 0]], sign: ["A dragon", "Old charts said that dragons live where nobody has been. Now that you chart the sea, this one is looking for a quieter place."] },
 };
 export const SURPRISES = Object.keys(LARGE);
 const MINUTE = 60_000;
@@ -106,8 +113,9 @@ export const LARGE_CLOCK = largeClock();
 export const CUES = { whale: [["whale", 2.6]], dolphin: [["dolphin", 0.3]], flying: [["splash3", 0.5]] };
 /** The places a large one is on, `s` seconds after it came: one, or two beside each other; none before it can be seen, and
  *  none for the saucer once it is off. */
-export function placesOf(what, s, [x, y, h]) {
+export function placesOf(what, s, [x, y, h, path]) {
   const g = LARGE[what];
+  if (g.air) { const at = path && airAt(what, s, [x, y, h, path]); return at && s > g.lead ? [[Math.round(at[0]), Math.round(at[1])]] : []; }
   if (s < 0.8 || s > g.lasts - 0.6 || s > (g.off ?? Infinity)) return [];
   const here = [Math.round(x), Math.round(y)];
   return g.alone ? [here] : [here, [Math.round(x + Math.cos(h)), Math.round(y + Math.sin(h))]];
@@ -120,6 +128,23 @@ export function wayOf(what, places, random) {
     : places.flatMap((p) => places.filter((q) => Math.abs(q.x - p.x) + Math.abs(q.y - p.y) === 1).map((q) => ({ less: p.less + q.less, way: [p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x)] })));
   const least = Math.min(...ways.map((w) => w.less)), best = ways.filter((w) => w.less === least);
   return best[Math.floor(random() * best.length)]?.way ?? null;
+}
+/** Whether the game is in full swing: the current, if there is one, is laid to its end, and some land beside it. Only then do
+ *  those in the air come (Klaus). @param {{ id: string }[]} map */
+export function inSwing(map) {
+  const land = map.filter((t) => !RIVER.some((r) => r.id === t.id)).length;
+  return land >= 6 && (land === map.length || map.some((t) => t.id === "lake"));
+}
+/** The way of one in the air over `at`, as `spot`: [x, y, heading, { first, last, lasts }], or null if it shows nowhere. */
+export function airWay(what, at, h, clear, reach) {
+  const { size, pace, lead } = LARGE[what], path = flight({ bird: what, size, n: [1, 1], way: "row" }, at, h, clear, reach);
+  path.first -= size / 2; path.last += size / 2;
+  return [at.x, at.y, h, { ...path, lasts: lead + (path.last - path.first) / pace }];
+}
+/** Where it is `s` seconds after it came. */
+export function airAt(what, s, [x, y, h, { first }]) {
+  const { pace, lead } = LARGE[what], q = first + Math.max(0, s - lead) * pace;
+  return [x + Math.cos(h) * q, y + Math.sin(h) * q];
 }
 /** Those that leap out of the water: they need more room than those that swim, over two places of water and never over a bridge (Klaus). */
 export const LEAPERS = ["dolphin", "flying"];
@@ -236,6 +261,40 @@ function saucer(put, low, top, s, [x, y, h], t, clear) {
   // Lamps run round its rim; water drips from it at first.
   for (let i = 0; i < 12; i++) { const a = turn + (i / 12) * 6.283, on = 0.5 + 0.5 * Math.sin(t * 7 - i * 1.05); if (up > 0.6 && !away) put(over, "puff", u + Math.cos(a) * size * 0.3, v + Math.sin(a) * size * 0.3, 0.085, 0, { alpha: 0.8 * on ** 3 * seen, dye: [1, 0.7, 0.2] }); }
   for (let i = 0; i < 9; i++) { const g = ((s - 8.4) * 0.8 + i / 9) % 1, a = i * 2.4; if (s > 8.4 && s < 13) put(low, "ring", x + Math.cos(a) * 0.3, y + Math.sin(a) * 0.3, 0.04 + g * 0.12, 0, { alpha: 0.7 * (1 - g) }); }
+}
+
+/** Fire, hot to cool: a dye takes only part of a picture's own white away, so these reach past the colours they give. */
+const FIRE = [[1.5, 1.1, -0.4], [1.7, 0.1, -1], [1.8, -0.7, -0.5]];
+/** Slow and steady, a little up and down in the wind. */
+function zeppelin(put, low, top, s, spot, t, clear) {
+  const [u0, v0] = airAt("zeppelin", s, spot), h = spot[2], sway = 0.03 * Math.sin(t * 0.5), u = u0 - Math.sin(h) * sway, v = v0 + Math.cos(h) * sway, on = clear(u, v), size = LARGE.zeppelin.size * (1 + 0.012 * Math.sin(t * 0.7)), turn = h + 0.025 * Math.sin(t * 0.33);
+  if (on <= 0) return;
+  put(top, "zeppelin", u, v, size, turn, { alpha: on });
+}
+/** There and gone, with fire behind its engines and two white trails. */
+function concorde(put, low, top, s, spot, t, clear) {
+  const [u, v] = airAt("concorde", s, spot), h = spot[2], cx = Math.cos(h), sy = Math.sin(h), size = LARGE.concorde.size;
+  // The trails stay for a while, longer than the aircraft is over them.
+  const gone = Math.max(0, s - LARGE.concorde.lead) * LARGE.concorde.pace;
+  for (let q = 0.45; q < Math.min(gone, 5); q += 0.055) for (const side of [-1, 1]) {
+    const a = u - cx * q - sy * side * (0.12 + q * 0.012), b = v - sy * q + cx * side * (0.12 + q * 0.012), on = clear(a, b);
+    if (on > 0) put(low, "puff", a, b, 0.1 + q * 0.035, 0, { alpha: 0.36 * on * (1 - q / 5) });
+  }
+  const on = clear(u, v);
+  if (on <= 0) return;
+  for (const side of [-0.119, -0.087, 0.087, 0.119]) for (let i = 0; i < 4; i++) { const back = size * 0.285 + i * 0.045; put(low, "puff", u - cx * back - sy * side * size, v - sy * back + cx * side * size, 0.075 - i * 0.012, 0, { alpha: on * (0.95 - i * 0.2) * (0.8 + 0.2 * Math.sin(t * 40 + i + side * 9)), dye: i ? FIRE[1] : FIRE[0] }); }
+  put(top, "concorde", u, v, size, h, { alpha: on });
+}
+/** Slow, heavy wing beats, a glide in between, and one breath of fire. */
+function dragon(put, low, top, s, spot, t, clear) {
+  const g = LARGE.dragon, [u0, v0] = airAt("dragon", s, spot), h = spot[2], wind = 0.12 * Math.sin(s * 0.9), turn = h + 0.13 * Math.cos(s * 0.9), u = u0 - Math.sin(h) * wind, v = v0 + Math.cos(h) * wind, on = clear(u, v);
+  if (on <= 0) return;
+  // Down fast, up slowly; between two rows of beats it glides.
+  const k = (s * 0.95) % 1, beat = k < 0.4 ? Math.sin((Math.PI / 2) * (k / 0.4)) : Math.cos((Math.PI / 2) * ((k - 0.4) / 0.6)), glide = swell(s % 7, 4.6, 5, 6.5, 6.9), wide = mix(1 - 0.42 * beat, 0.98, glide), size = g.size * (1 + 0.045 * beat * (1 - glide));
+  put(top, "dragon", u, v, size, turn, { alpha: on, wide });
+  // (with the roar in its sound)
+  const breath = swell(s, 3.2, 3.5, 4.5, 5), cx = Math.cos(turn), sy = Math.sin(turn);
+  if (breath > 0) for (let i = 0; i < 26; i++) { const f = (s * 2.4 + i / 26) % 1, far = size * 0.44 + f * 0.55, off = (((i * 0.61) % 1) - 0.5) * (0.03 + f * 0.24); put(low, "puff", u + cx * far - sy * off, v + sy * far + cx * off, 0.07 + f * 0.17, 0, { alpha: on * breath * (1 - f) * 0.95, dye: FIRE[f < 0.22 ? 0 : f < 0.62 ? 1 : 2] }); }
 }
 
 // ---------- in the air ----------
