@@ -40,8 +40,9 @@ export const banner = (color) => `<svg viewBox="0 0 40 54" aria-hidden="true"><e
 export function mapView(host, o) {
   host.classList.add("cq-window");
   // From below: the water, the tiles, what moves over them, then the places, the tile being tried and the letters.
-  const waterEl = div("cq-water", host), ground = div("cq-ground", host), tilesEl = div("cq-tiles", ground), lifeEl = div("cq-above", host), world = div("cq-world", host), placesEl = div("cq-places", world), glowEl = div("cq-glows", world), aimEl = div("cq-aim", world), marksEl = div("cq-marks", world), over = div("cq-flags", o.layer ?? host), flags = div("cq-flagworld", over), bannersEl = div("cq-banners", flags), toldEl = div("cq-told", flags), overEl = div("cq-over", flags);
-  // Banners and points lie in a window of their own over everything, also over a tile being carried or tried.
+  const waterEl = div("cq-water", host), ground = div("cq-ground", host), tilesEl = div("cq-tiles", ground), lifeEl = div("cq-above", host), world = div("cq-world", host), placesEl = div("cq-places", world), glowEl = div("cq-glows", world), aimEl = div("cq-aim", world), marksEl = div("cq-marks", world), over = div("cq-flags", o.layer ?? host), flags = div("cq-flagworld", over), bannersEl = div("cq-banners", flags), skyEl = div("cq-sky", over), words = div("cq-flagworld", over), toldEl = div("cq-told", words), overEl = div("cq-over", words);
+  // Banners and points lie in a window of their own over everything, also over a tile being carried or tried; the large
+  // guests in the air fly between them, over the flags and under what is told (E-326).
   const mini = div("cq-mini", o.miniHost ?? host);
   mini.hidden = true;
   const tiles = new Map(), banners = new Map();
@@ -66,7 +67,7 @@ export function mapView(host, o) {
       try {
         const { atlas } = await pictures();
         if (scene !== s) return;
-        live = life(waterEl, lifeEl, { atlas, sharp: s.sharp ?? 1, calm: s.calm, camera: () => ({ x: cam.x, y: cam.y, size: size(), angle: cam.a }), onFail: () => { tooSlow = true; scene = live = null; setScene(s); }, onSight: o.onSight });
+        live = life(waterEl, lifeEl, { sky: skyEl, atlas, sharp: s.sharp ?? 1, calm: s.calm, camera: () => ({ x: cam.x, y: cam.y, size: size(), angle: cam.a }), onFail: () => { tooSlow = true; scene = live = null; setScene(s); }, onSight: o.onSight });
         alive = !!live;
         if (alive) byHand((e) => e.matches(".cq-flat")); // the living sea shows through the tiles, not through pictures of many
         live?.setTone(tone);
@@ -122,11 +123,11 @@ export function mapView(host, o) {
   const size = (c = cam) => UNIT * Math.exp(c.z);
   const set = {};
   /** A property of the map's layers, written only when it changes: everything that stands on the map depends on it. */
-  const tellAll = (name, value) => { if (set[name] !== value) { set[name] = value; for (const e of [ground, world, flags]) e.style.setProperty(name, value); } };
+  const tellAll = (name, value) => { if (set[name] !== value) { set[name] = value; for (const e of [ground, world, flags, words]) e.style.setProperty(name, value); } };
   function paint() {
     const w = host.clientWidth, h = host.clientHeight, k = Math.exp(cam.z), where = o.layer ? { left: `${host.offsetLeft}px`, top: `${host.offsetTop}px`, width: `${w}px`, height: `${h}px` } : null;
     const lies = `translate(${w / 2}px, ${h / 2}px) rotate(${cam.a}deg) scale(${k}) translate(${-cam.x * UNIT}px, ${-cam.y * UNIT}px)`;
-    for (const e of [ground, world, flags]) e.style.transform = lies;
+    for (const e of [ground, world, flags, words]) e.style.transform = lies;
     tellAll("--up", `${-cam.a}deg`);
     tellAll("--b", String(Math.max(1, 30 / (44 * k)))); // banners never get smaller than a finger can tell apart
     tellAll("--bm", String(Math.max(1, 26 / (38 * k))));
