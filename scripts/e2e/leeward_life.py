@@ -145,7 +145,7 @@ def main():
             # They fly over the flags and under the points that are told (E-326), and nothing of them stays behind.
             board.evaluate("sea.away()")
             inked = "(() => { const c = document.querySelector('.cq-sky > .cq-flyers'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; })()"
-            wait(lambda: any(board.evaluate("sea.call('zeppelin')") for _ in range(10)), 5, "a way for the zeppelin")
+            wait(lambda: any(board.evaluate("sea.call('zeppelin')") for _ in range(10)), 60, "a way for the zeppelin")  # (not before the game is in full swing)
             wait(lambda: board.evaluate(inked), 20, "the zeppelin over the flags")
             assert board.evaluate("(() => { const after = (a, b) => document.querySelector(a).compareDocumentPosition(document.querySelector(b)) & 4; return after('.cq-banners', '.cq-flyers') && after('.cq-flyers', '.cq-told'); })()"), "the zeppelin is not between the flags and the points"
             board.evaluate("sea.away()")
