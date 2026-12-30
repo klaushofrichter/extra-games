@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { ATLAS } from "../games/leeward/assets/atlas.js";
-import { flight, flock, CUES, FLOCKS, LARGE, largeClock, leapOver, LEAPERS, placesOf, stays, swim, SURPRISES, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
+import { airAt, airWay, flight, flock, inSwing, CUES, FLOCKS, LARGE, largeClock, leapOver, LEAPERS, placesOf, stays, swim, SURPRISES, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
 import { often, partsOf } from "../games/leeward/assets/about.js";
 import { anchors, holdings, place, ways } from "../games/leeward/assets/shape.js";
 import { complete, landOf, rimOf } from "../games/leeward/assets/finale.js";
@@ -136,8 +136,10 @@ it("a tap finds the large guests on one place or two, and each has a sign and it
   expect(placesOf("saucer", 16, [2, 3, 1])).toEqual([]); // (it is off)
   for (const w of SURPRISES) {
     const g = LARGE[w]!;
-    expect(placesOf(w, 0, [0, 0, 0]), w).toEqual([]);
-    expect(placesOf(w, stays(w), [0, 0, 0]), w).toEqual([]);
+    if (!g.air) {
+      expect(placesOf(w, 0, [0, 0, 0]), w).toEqual([]);
+      expect(placesOf(w, stays(w), [0, 0, 0]), w).toEqual([]);
+    }
     // Its sign: a name and a sentence or two. Its sounds: ones the game has, while it is there.
     expect(g.sign[0].length, w).toBeGreaterThan(3);
     expect(g.sign[1].length, w).toBeGreaterThan(60);
@@ -149,6 +151,27 @@ it("a tap finds the large guests on one place or two, and each has a sign and it
     expect(ATLAS, w).toHaveProperty(w);
   }
   for (const [name] of Object.values(CUES).flat()) expect(sounds).toContain(`${name}.mp3`);
+});
+
+it("those in the air fly from mist to mist, each at its own pace, and only when the game is in full swing (E-324)", () => {
+  const clear = (x: number, y: number) => (Math.hypot(x, y) < 3 ? 1 : 0), air = SURPRISES.filter((w) => LARGE[w]!.air), took: Record<string, number> = {};
+  expect(air).toEqual(["zeppelin", "concorde", "dragon"]);
+  for (const w of air) {
+    const way = airWay(w, { x: 0, y: 0 }, 0.7, clear, 12), [, , , path] = way;
+    took[w] = path.lasts;
+    // Out of sight before and after, over the middle in between; a tap finds it there.
+    expect(clear(...airAt(w, 0, way)), w).toBe(0);
+    expect(clear(...airAt(w, path.lasts, way)), w).toBe(0);
+    const mid = LARGE[w]!.lead! - path.first / LARGE[w]!.pace!;
+    expect(Math.hypot(...airAt(w, mid, way)), w).toBeLessThan(0.01);
+    expect(placesOf(w, mid, way).map((p) => p.map((v) => v + 0)), w).toEqual([[0, 0]]);
+    expect(placesOf(w, 0, way), w).toEqual([]);
+  }
+  expect(took.zeppelin!).toBeGreaterThan(1.8 * took.dragon!);
+  expect(took.dragon!).toBeGreaterThan(1.8 * took.concorde!);
+  // Not while the current is laid, nor right after it; not at the very beginning of a sea without one.
+  const river = ["spring", ...Array<string>(10).fill("reach"), "lake"].map((id) => ({ id })), land = (n: number) => Array.from({ length: n }, () => ({ id: "way" }));
+  for (const [map, on] of [[river.slice(0, 11), false], [river, false], [[...river, ...land(5)], false], [[...river, ...land(6)], true], [land(5), false], [land(6), true], [[...river.slice(0, 11), ...land(9)], false]] as const) expect(inSwing([...map])).toBe(on);
 });
 
 it("says in words what every tile is (E-296)", () => {

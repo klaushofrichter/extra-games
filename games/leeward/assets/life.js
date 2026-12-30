@@ -3,7 +3,7 @@
 // follow the map's camera. It watches how fast the screen keeps up and does less when it doesn't; without WebGL there is
 // no life, and the painter paints the water instead.
 import { ATLAS, SHEET } from "./atlas.js";
-import { flight, flock, fly, LARGE, LARGE_CLOCK, leapOver, LEAPERS, placesOf, stays, SURPRISES, swim, visitor, wayOf, waterOnly } from "./guests.js";
+import { airAt, airWay, flight, flock, fly, inSwing, LARGE, LARGE_CLOCK, leapOver, LEAPERS, placesOf, stays, SURPRISES, swim, visitor, wayOf, waterOnly } from "./guests.js";
 import { FAR } from "./paint.js";
 import { noise, place, warp, ways } from "./shape.js";
 import { TILES } from "./tiles.js";
@@ -242,12 +242,21 @@ export function life(under, over, o) {
   function depth(x, y) { const d = coast.get(`${Math.round(x)},${Math.round(y)}`); if (!d) return null; const i = Math.min(FINE - 1, Math.floor((x + 0.5 - Math.floor(x + 0.5)) * FINE)), j = Math.min(FINE - 1, Math.floor((y + 0.5 - Math.floor(y + 0.5)) * FINE)); return (d[4 * (j * FINE + i)] / 127 - 128 / 127) * FAR; }
   /** A place for one of those that come by: for the leaping ones two tiles of water only (E-305), for the others open water. */
   const berth = (what, length, room) => (LEAPERS.includes(what) ? leapOver(waters(), Math.random) : openWater(length, room));
-  function come(what, spot) { visit = { what, spot, from: now(), large: what in LARGE }; last = what; o.onSight?.(what); }
+  /** Where a large guest may come now: on water of its own, or for those in the air a way over the map, once the game is in
+   *  full swing and until its last tile. */
+  function largeSpot(what, tiles) {
+    if (!LARGE[what].air) return wayOf(what, tiles, Math.random);
+    const on = map.filter(seen), at = any1(on.length ? on : map);
+    return at && !sea.goal && inSwing(map) ? airWay(what, at, Math.random() * 6.283, clear, reach(at)) : null;
+  }
+  /** As far as the screen goes from a place, in tiles. */
+  const reach = (at) => { const c = o.camera(); return Math.hypot(over.clientWidth, over.clientHeight) / c.size / 2 + Math.hypot(at.x - c.x, at.y - c.y) + 0.5; };
+  function come(what, spot) { visit = { what, spot, from: now(), large: what in LARGE, lasts: spot[3]?.lasts ?? stays(what) }; last = what; o.onSight?.(what); }
   function visitors(t, low, top, guest) {
     // The large ones have a clock of their own (E-301), and wait for water if there is none.
     if (!o.calm && !visit && map.length && LARGE_CLOCK.due(Date.now())) {
       const tiles = waters();
-      LARGE_CLOCK.came((what) => { const spot = wayOf(what, tiles, Math.random); if (spot) come(what, spot); return !!spot; }, Date.now());
+      LARGE_CLOCK.came((what) => { const spot = largeSpot(what, tiles); if (spot) come(what, spot); return !!spot; }, Date.now());
     }
     if (!o.calm && !visit && t > next) {
       const what = visitor(last, Math.random()), spot = berth(what, what === "whale" || what === "octopus" ? 0.5 : 0.7, what === "whale" ? 0.24 : 0.13);
@@ -256,7 +265,7 @@ export function life(under, over, o) {
     }
     if (visit) {
       const s = t - visit.from;
-      if (s >= stays(visit.what)) { visit = null; if (called) { called = false; me.surprise(); } } else swim(put, visit.large ? guest : low, top, visit.what, s, visit.spot, t, clear);
+      if (s >= visit.lasts) { visit = null; if (called) { called = false; me.surprise(); } } else swim(put, visit.large ? guest : low, top, visit.what, s, visit.spot, t, clear);
     }
     if (!o.calm && !birds && t > nextBirds && map.length) flyOver(flock(lastFlock, Math.random()));
     if (birds) {
@@ -273,9 +282,9 @@ export function life(under, over, o) {
     return Math.min(1, Math.max(0, (1.05 - d) / 0.8));
   }
   function flyOver(kind) {
-    const c = o.camera(), [least, most] = kind.n, h = Math.random() * 6.283, on = map.filter(seen), over1 = any1(on.length ? on : map);
+    const [least, most] = kind.n, h = Math.random() * 6.283, on = map.filter(seen), over1 = any1(on.length ? on : map);
     if (!over1) return;
-    birds = { kind, from: now(), h, x: over1.x, y: over1.y, n: least + Math.floor(Math.random() * (most - least + 1)), ...flight(kind, over1, h, clear, Math.hypot(over.clientWidth, over.clientHeight) / c.size / 2 + Math.hypot(over1.x - c.x, over1.y - c.y) + 0.5) };
+    birds = { kind, from: now(), h, x: over1.x, y: over1.y, n: least + Math.floor(Math.random() * (most - least + 1)), ...flight(kind, over1, h, clear, reach(over1)) };
     lastFlock = kind;
     o.onSight?.(kind.bird);
   }
@@ -404,7 +413,7 @@ export function life(under, over, o) {
     /** A guest now, whatever the clock says; false if there is no water for it, or one of the large ones is here. */
     call(what) {
       if (visit?.large) return false;
-      const way = what in LARGE ? wayOf(what, waters(), Math.random) : berth(what, 0.6, 0.13);
+      const way = what in LARGE ? largeSpot(what, waters()) : berth(what, 0.6, 0.13);
       if (way) come(what, way);
       return !!way;
     },
@@ -417,6 +426,8 @@ export function life(under, over, o) {
     },
     /** The large one that is on the place x, y now, with all its places; or null. */
     guestAt(x, y) {
+      // One in the air is quick: a tap near it will do.
+      if (visit && LARGE[visit.what]?.air) { const s = now() - visit.from, places = placesOf(visit.what, s, visit.spot), [u, v] = airAt(visit.what, s, visit.spot); return places.length && clear(u, v) > 0 && Math.hypot(u - x, v - y) < Math.max(0.8, LARGE[visit.what].pace * 0.4) ? { what: visit.what, places } : null; }
       const on = visit?.large ? placesOf(visit.what, now() - visit.from, visit.spot) : [];
       return on.some(([u, v]) => u === Math.round(x) && v === Math.round(y)) ? { what: visit.what, places: on } : null;
     },
