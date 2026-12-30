@@ -144,14 +144,15 @@ function setLaid(gl, map) {
 
 /**
  * @param {HTMLElement} under  where the water lies (first in it), and @param {HTMLElement} over  what moves over the tiles
- * @param {{ atlas: CanvasImageSource, camera: () => { x: number, y: number, size: number, angle: number }, onFail: (why: string) => void, onSight?: (what: string) => void }} o
- *   angle in degrees; onSight: a whale or dolphins come up
+ * @param {{ sky: HTMLElement, atlas: CanvasImageSource, camera: () => { x: number, y: number, size: number, angle: number }, onFail: (why: string) => void, onSight?: (what: string) => void }} o
+ *   sky: over the flags, where the large guests in the air fly (E-326); angle in degrees; onSight: a whale or dolphins come up
  */
 export function life(under, over, o) {
   const canvas = (cls, parent) => { const c = document.createElement("canvas"); c.className = cls; parent.prepend(c); return c; };
   const a = canvas("cq-sea", under), b = canvas("cq-life", over), ask = { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: "high-performance" };
   const A = a.getContext("webgl2", { ...ask, alpha: true }), B = A && b.getContext("webgl2", ask);
-  const bye = () => { a.remove(); b.remove(); };
+  const c = canvas("cq-flyers", o.sky), sky = c.getContext("2d");
+  const bye = () => { a.remove(); b.remove(); c.remove(); };
   if (!A || !B) return bye(), null;
   let gone = false, level = 0, frame = 0, clouds, mist, sprites, water, count = 0, still = [], map = [], plans = new Map(), born = new Map(), dirty = true;
   const start = performance.now(), now = () => (performance.now() - start) / 1000 + 20;
@@ -252,7 +253,7 @@ export function life(under, over, o) {
   /** As far as the screen goes from a place, in tiles. */
   const reach = (at) => { const c = o.camera(); return Math.hypot(over.clientWidth, over.clientHeight) / c.size / 2 + Math.hypot(at.x - c.x, at.y - c.y) + 0.5; };
   function come(what, spot) { visit = { what, spot, from: now(), large: what in LARGE, lasts: spot[3]?.lasts ?? stays(what) }; last = what; o.onSight?.(what); }
-  function visitors(t, low, top, guest) {
+  function visitors(t, low, top, guest, air) {
     // The large ones have a clock of their own (E-301), and wait for water if there is none.
     if (!o.calm && !visit && map.length && LARGE_CLOCK.due(Date.now())) {
       const tiles = waters();
@@ -265,7 +266,7 @@ export function life(under, over, o) {
     }
     if (visit) {
       const s = t - visit.from;
-      if (s >= visit.lasts) { visit = null; if (called) { called = false; me.surprise(); } } else swim(put, visit.large ? guest : low, top, visit.what, s, visit.spot, t, clear);
+      if (s >= visit.lasts) { visit = null; if (called) { called = false; me.surprise(); } } else swim(put, ...(LARGE[visit.what]?.air ? air : [visit.large ? guest : low, top]), visit.what, s, visit.spot, t, clear);
     }
     if (!o.calm && !birds && t > nextBirds && map.length) flyOver(flock(lastFlock, Math.random()));
     if (birds) {
@@ -315,14 +316,14 @@ export function life(under, over, o) {
   const sharp = o.sharp ?? 1, sea = { x: 0, y: 0, r: 0, goal: 0, pace: 1, t: 0 };
   let tone = 1;
   function fitCanvas() {
-    for (const [c, k] of [[a, LEVELS[level].sea], [b, 1]]) {
+    for (const [c1, k] of [[a, LEVELS[level].sea], [b, 1], [c, 1]]) {
       const w = Math.max(1, Math.round(under.clientWidth * sharp * k)), h = Math.max(1, Math.round(under.clientHeight * sharp * k));
-      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      if (c1.width !== w || c1.height !== h) { c1.width = w; c1.height = h; }
     }
   }
   function common(gl, u, t) { const c = o.camera(); gl.uniform2f(u.view, under.clientWidth, under.clientHeight); if (u.open) gl.uniform3f(u.open, sea.x, sea.y, sea.r); if (u.tone) gl.uniform1f(u.tone, tone); if (u.cam) { gl.uniform3f(u.cam, c.x, c.y, c.size); gl.uniform1f(u.angle, (c.angle * Math.PI) / 180); gl.uniform1f(u.time, t); } }
   /** An error here must not stop the map: the painter takes over. */
-  let drawn = false;
+  let drawn = false, flown = false;
   function draw() { drawn = true; try { frameNow(); } catch (e) { console.error("Leeward's living sea:", e); fail(e); } }
   function frameNow() {
     if (gone || !under.clientWidth) return;
@@ -333,21 +334,26 @@ export function life(under, over, o) {
     A.viewport(0, 0, a.width, a.height); A.clearColor(0, 0, 0, 0); A.clear(A.COLOR_BUFFER_BIT);
     A.useProgram(water.p); common(A, water.u, t); A.drawArrays(A.TRIANGLE_STRIP, 0, 4);
 
-    const low = [], top = [], glow = [], guest = [];
+    const low = [], top = [], glow = [], guest = [], air = [[], []]; // air: what lies under a flyer (fire, trails), and the flyer
     // Each fish swims a stretch, dives, and comes up again behind: the swarm goes on and stays where it is.
     for (const { q: [x, y, name, size, h], i, since } of schools) {
       const p = (((t * (0.085 + (i % 3) * 0.012) + i * 0.37 + x * 0.61) % 1) + 1) % 1, go = (p - 0.5) * 0.17, side = Math.sin(t * 0.9 + i * 2.1) * 0.012;
       put(low, name, x + Math.cos(h) * go - Math.sin(h) * side, y + Math.sin(h) * go + Math.cos(h) * side, size, h + Math.sin(t * 5 + i * 2) * 0.1, { since, alpha: 0.96 * Math.min(1, 7 * p, 7 * (1 - p)) });
     }
-    if (!o.calm || visit) visitors(t, low, top, guest);
+    if (!o.calm || visit) visitors(t, low, top, guest, air);
     for (const s of lamps) for (const k of [0, Math.PI]) { const q = t * 0.42 + s.x + k; put(glow, "beam", s.x + Math.cos(q) * 0.52, s.y + Math.sin(q) * 0.52, 0.98, q, { since: s.since, alpha: 0.75, dye: [1, 0.93, 0.62] }); }
     B.viewport(0, 0, b.width, b.height); B.clearColor(0, 0, 0, 0); B.clear(B.COLOR_BUFFER_BIT);
     B.useProgram(sprites.p); common(B, sprites.u, t); B.bindVertexArray(vaoSprite);
-    const [boats, plants] = still, parts = [low, boats, plants, glow, top, guest], all = parts.reduce((n, l) => n + l.length, 0);
+    const [boats, plants] = still, parts = [low, boats, plants, glow, top, guest, ...air], all = parts.reduce((n, l) => n + l.length, 0);
     if (numbers.length < all) numbers = new Float32Array(all * 1.5);
     let n = 0; const from = parts.map((l) => { const f = n; numbers.set(l, n); n += l.length; return [f / NUMBERS, l.length / NUMBERS]; });
     B.bindBuffer(B.ARRAY_BUFFER, store); B.bufferData(B.ARRAY_BUFFER, numbers.subarray(0, all), B.DYNAMIC_DRAW);
     const some = ([f, k], sx = 0, sy = sx) => { if (!k) return; ["where", "box", "how", "tint"].forEach((name, i) => B.vertexAttribPointer(B.getAttribLocation(sprites.p, name), 4, B.FLOAT, false, NUMBERS * 4, f * NUMBERS * 4 + i * 16)); B.uniform2f(sprites.u.shade, sx, sy); B.drawArraysInstanced(B.TRIANGLE_STRIP, 0, 4, k); };
+    // A large guest in the air is drawn first and handed on to the layer over the flags; then this one is emptied for the rest.
+    const flying = from[6][1] + from[7][1] > 0;
+    if (flying || flown) sky.clearRect(0, 0, c.width, c.height);
+    if (flying) { some(from[6]); some(from[7], 0.09, 0.11); some(from[7]); sky.drawImage(b, 0, 0); B.clear(B.COLOR_BUFFER_BIT); }
+    flown = flying;
     some(from[0]); some(from[1], 0.014); some(from[1]);
     some(from[2], 0.026); some(from[2]);
     some(from[3]);
