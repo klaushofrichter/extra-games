@@ -145,7 +145,7 @@ function setLaid(gl, map) {
 /**
  * @param {HTMLElement} under  where the water lies (first in it), and @param {HTMLElement} over  what moves over the tiles
  * @param {{ sky: HTMLElement, atlas: CanvasImageSource, camera: () => { x: number, y: number, size: number, angle: number }, onFail: (why: string) => void, onSight?: (what: string) => void }} o
- *   sky: over the flags, where the large guests in the air fly (E-326); angle in degrees; onSight: a whale or dolphins come up
+ *   view: gives (x, y) => whether a place is in full view, under no box or window (E-331); sky: over the flags, where the large guests in the air fly (E-326); angle in degrees; onSight: a whale or dolphins come up
  */
 export function life(under, over, o) {
   const canvas = (cls, parent) => { const c = document.createElement("canvas"); c.className = cls; parent.prepend(c); return c; };
@@ -234,10 +234,11 @@ export function life(under, over, o) {
   /** Places for the large guests: the tiles on the screen that are water only, and once the game is over the open sea
    *  between and beyond them, too. `less`: how much better another place would be (a flag, fish, the spring or the whirlpool). */
   function waters() {
-    const all = map.flatMap((t, i) => (waterOnly(TILES.get(t.id)) && seen(t) ? [{ x: t.x, y: t.y, less: (flags.has(i) ? 4 : 0) + (plans.get(`${t.x},${t.y}`)?.fish.length ? 2 : 0) + (t.id === "spring" || t.id === "lake" ? 1 : 0), ...(t.id === "lake" ? { pool: warp([t.x, t.y]) } : {}) }] : []));
+    // While the game goes on a place under a box is only the last choice; the sea at the end has room enough without them (E-331).
+    const open = o.view?.() ?? (() => true), all = map.flatMap((t, i) => (waterOnly(TILES.get(t.id)) && seen(t) && (!sea.goal || open(t.x, t.y)) ? [{ x: t.x, y: t.y, less: (open(t.x, t.y) ? 0 : 8) + (flags.has(i) ? 4 : 0) + (plans.get(`${t.x},${t.y}`)?.fish.length ? 2 : 0) + (t.id === "spring" || t.id === "lake" ? 1 : 0), ...(t.id === "lake" ? { pool: warp([t.x, t.y]) } : {}) }] : []));
     if (!sea.goal) return all;
     const c = o.camera(), laid = new Set(map.map((t) => `${t.x},${t.y}`)), far = Math.ceil(Math.hypot(over.clientWidth, over.clientHeight) / 2 / c.size);
-    for (let y = Math.round(c.y) - far; y <= c.y + far; y++) for (let x = Math.round(c.x) - far; x <= c.x + far; x++) if (!laid.has(`${x},${y}`) && Math.hypot(x - sea.x, y - sea.y) < sea.r - 1 && seen({ x, y })) all.push({ x, y, less: 0 });
+    for (let y = Math.round(c.y) - far; y <= c.y + far; y++) for (let x = Math.round(c.x) - far; x <= c.x + far; x++) if (!laid.has(`${x},${y}`) && Math.hypot(x - sea.x, y - sea.y) < sea.r - 1 && seen({ x, y }) && open(x, y)) all.push({ x, y, less: 0 });
     return all;
   }
   const coast = new Map();
@@ -245,11 +246,11 @@ export function life(under, over, o) {
   /** A place for one of those that come by: for the leaping ones two tiles of water only (E-305), for the others open water. */
   const berth = (what, length, room) => (LEAPERS.includes(what) ? leapOver(waters(), Math.random) : openWater(length, room));
   /** Where a large guest may come now: on water of its own, or for those in the air a way over the map, once the game is in
-   *  full swing and until its last tile. */
+   *  full swing, and over the finished sea (E-332): right across it, through a place in full view. */
   function largeSpot(what, tiles) {
     if (!LARGE[what].air) return wayOf(what, tiles, Math.random);
-    const on = map.filter(seen), at = any1(on.length ? on : map);
-    return at && !sea.goal && inSwing(map) ? airWay(what, at, Math.random() * 6.283, clear, reach(at)) : null;
+    const open = o.view?.() ?? (() => true), on = map.filter(seen), best = on.filter((t) => open(t.x, t.y)), at = any1(best.length ? best : on.length ? on : map);
+    return at && (sea.goal || inSwing(map)) ? airWay(what, at, Math.random() * 6.283, clear, reach(at)) : null;
   }
   /** As far as the screen goes from a place, in tiles. */
   const reach = (at) => { const c = o.camera(); return Math.hypot(over.clientWidth, over.clientHeight) / c.size / 2 + Math.hypot(at.x - c.x, at.y - c.y) + 0.5; };
