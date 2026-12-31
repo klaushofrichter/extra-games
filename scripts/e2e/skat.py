@@ -56,7 +56,7 @@ import base64, os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
+sys.path.insert(1, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright  # noqa: E402
 from common import errors, players, start_table, table_api, watch, wait  # noqa: E402
 from game_check import TableCheck, grab as grab_at, layout_check, sling as sling_off  # noqa: E402
