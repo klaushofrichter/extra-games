@@ -1,3 +1,4 @@
+import { before, BEGINS_MS, lightMs, lightSteps } from "../games/leeward/assets/begin.js";
 import { describe, expect, it } from "vitest";
 import { choose, type Level } from "../games/leeward/ai/agent.ts";
 import { expert } from "../games/leeward/ai/expert.ts";
@@ -183,6 +184,21 @@ describe("the game", () => {
     expect([s().phase, s().houses[s().turn]!.seat]).toEqual(["lay", 2]);
     expect((setOut(game, 3, {}, 2, { seats: seats(3, "ai") }).rt.state as State).phase).toBe("lay");
     expect(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => (start(game, 3, {}, seed).rt.state as State).turn)).size).toBe(3);
+  });
+  it("shows the table as it was until the light has stopped at the house that begins (E-327)", () => {
+    for (const river of [true, false]) {
+      const { rt } = setOut(game, 3, { river }, 2), was = [rt.boardView(), rt.view(1)];
+      rt.fireTimer("start");
+      expect((rt.boardView() as any).tile).not.toBe(null);
+      expect([before(rt.boardView() as any), before(rt.view(1) as any)]).toEqual(was);
+    }
+    const houses = [{ seat: 4 }, { seat: 0 }, { seat: 2 }];
+    for (const [k, h] of houses.entries()) {
+      const steps = lightSteps(3, k, true);
+      expect([steps.length >= 9, steps.length % 3]).toEqual([true, k]); // it stops at the house that begins
+      expect(lightMs(houses, { seat: h.seat, chance: true })).toBe(steps.at(-1)! + BEGINS_MS);
+    }
+    expect(lightMs(houses, { seat: 0, chance: false })).toBe(BEGINS_MS); // chosen: no search, but it is told
   });
   it("takes a tile up again before the turn ends, and everything it did", () => {
     const { rt } = start(game, 2, { river: false }, 4);

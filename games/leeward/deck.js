@@ -8,6 +8,7 @@ import { flagsOf, longPress, mod4, passWord, placeOf, plantButtons, plantMarks, 
 import { swapAhead } from "./assets/ahead.js";
 import { tileSign } from "./assets/sign.js";
 import { oneWay } from "./assets/about.js";
+import { before, lightMs } from "./assets/begin.js";
 
 // What a player may set for this phone alone; it stays on the phone.
 const KEY = "leeward-phone";
@@ -194,8 +195,19 @@ export function mount(root, ctx) {
     if (log.dataset.html !== lines) { log.innerHTML = lines; log.dataset.html = lines; }
     $(".cqd-houses").innerHTML = ranked(v).map((x) => `<div class="${x.seat === v.turn ? "on" : ""}${x.seat === shown ? " shown" : ""}" data-seat="${x.seat}" style="--c:${playerColor(i, x.seat)}"><span>${esc(x.name)}</span><b>${x.score}</b>${v.phase === "over" ? "" : `<i>${banner(playerColor(i, x.seat))}${x.left}</i>`}</div>`).join("");
   }
+  // While the light on the board looks for who begins, the phone doesn't tell (E-327).
+  let next = null, wait = 0;
   return {
-    update: (v, events, i) => draw(ahead.table(v), events, i),
-    destroy() { off.abort(); sign.close(false); clearInterval(clock); land.destroy(); },
+    update(v, events, i) {
+      const begins = events.find((e) => e.name === "begins")?.data;
+      if (begins) {
+        next = { events: [] };
+        clearTimeout(wait);
+        wait = setTimeout(() => { const n = next; next = null; draw(ahead.table(n.v), n.events, n.i); }, lightMs(v.houses, begins));
+      }
+      if (next) { next = { v, i, events: [...next.events, ...events] }; return void draw(before(v), [], i); }
+      draw(ahead.table(v), events, i);
+    },
+    destroy() { off.abort(); clearTimeout(wait); sign.close(false); clearInterval(clock); land.destroy(); },
   };
 }

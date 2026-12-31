@@ -1,7 +1,7 @@
 """Browser check for Leeward on a real games-service Table Host: the board and two phones (390 and 320 px wide) play with
 an AI player, partly by touch on the board, partly on the phones.
 
-  - the table chooses who begins;
+  - the table chooses who begins, and nothing gives it away before the light has stopped;
   - a tile is dragged from the hand to a place, to another one, and once more after it was laid, on the board and on a phone;
   - the map turns by the board's buttons only, and every place shows whole;
   - no browser console error on any page;
@@ -70,8 +70,13 @@ def start(board):
     plate.click()
     board.locator(".cq-bar [data-chance]").wait_for(state="hidden")
     board.click(".cq-bar [data-start]")
-    wait(lambda: board.locator(".cq-first").count() == 1, 9, "the light to stop at a house")
+    # Until the light has stopped nothing gives the house away: no tile on the map or in hand, no name (E-327).
+    told = lambda: board.evaluate("() => [document.querySelectorAll('.cq-aim:not([hidden]) img, .cq-tilebox img').length, document.querySelector('.cq-who').textContent]")
+    early = []
+    wait(lambda: (told() == [0, "A new sea"] or early.append(told())) and False or board.locator(".cq-first").count() == 1, 9, "the light to stop at a house")
+    assert not early, f"the first turn shows while the light still looks: {early[:2]}"
     wait(lambda: board.locator(".cq-first").count() == 0, 5, "the first turn to begin")
+    wait(lambda: told()[0] > 0, 3, "the first tile")
 
 
 def drag(page, frm, to, shot=None, finger=False):
