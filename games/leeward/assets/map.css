@@ -27,6 +27,8 @@
 @keyframes cq-home { 35% { transform: translateY(-10px) scale(1.12); opacity: 1; } to { transform: translateY(-64px) scale(0.8); opacity: 0; } }
 .cq-mark { position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; padding: 0; border-radius: 50%; border: 3px solid #1b1407; background: #ffe08a; color: #1b1407; font: 800 21px/1 system-ui, sans-serif; transform: rotate(var(--up)) scale(var(--bm)); z-index: 3; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5); min-height: 0; }
 .cq-points { position: absolute; margin: -34px 0 0 -70px; width: 140px; text-align: center; font: 800 58px/1 system-ui, sans-serif; color: var(--c); -webkit-text-stroke: 7px #14100a; paint-order: stroke fill; pointer-events: none; animation: cq-points 1.8s ease-out both; }
+.cq-points.cq-noted { width: 420px; margin-left: -210px; animation-duration: 3.8s; }
+.cq-points small { display: block; margin-top: 6px; font-size: 30px; -webkit-text-stroke-width: 6px; color: #fff3cf; }
 @keyframes cq-points { from { transform: rotate(var(--up)) scale(var(--b)) translateY(26px); opacity: 0; } 18% { opacity: 1; } 75% { opacity: 1; } to { transform: rotate(var(--up)) scale(var(--b)) translateY(-54px); opacity: 0; } }
 .cq-mini { position: absolute; right: 8px; top: 8px; width: 104px; height: 104px; border-radius: 12px; background: rgba(12, 22, 19, 0.86); border: 2px solid rgba(255, 236, 178, 0.55); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); z-index: 22; touch-action: none; cursor: pointer; }
 .cq-mini[hidden] { display: none; }

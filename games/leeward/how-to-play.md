@@ -97,7 +97,7 @@ You have six flags. With *Begin with the current*, the current is laid first, fr
 | **Lighthouse** | sees two tiles each way along its row and column | 2 for each of the eight tiles: 16 |
 | **Fishing ground** | at the end | 2 for each lighthouse and each shoal in it |
 
-A flag on a lighthouse can stay there for long. After any tile you lay, you may cash it in instead of planting: **Cash in lighthouse** pays 2 points for each tile it sees now, and the flag comes back for a later turn. Its letter stands at the lighthouse. Only lighthouses can be cashed in, one a turn. Left there, it pays the same at the end, with whatever tiles have come by then. So it is worth it when you run out of flags, or when the lighthouse won’t see much more.
+A flag on a lighthouse can stay there for long. After any tile you lay, you may cash it in instead of planting: **Cash in lighthouse** pays 2 points for each tile it sees now, and the flag comes back for a later turn. Its letter stands at the lighthouse. Only lighthouses can be cashed in, one a turn. One that sees all its eight tiles is cashed in automatically when the turn ends: a line above the buttons says so, and you can still plant a flag. Left there, it pays the same at the end, with whatever tiles have come by then. So it is worth it when you run out of flags, or when the lighthouse won’t see much more.
 
 A finished island fills with huts, and a finished bridge gets its ropes and lanterns.
 

@@ -4,6 +4,7 @@ import { choose, type Level } from "../games/leeward/ai/agent.ts";
 import { expert } from "../games/leeward/ai/expert.ts";
 import { LAND, RIVER } from "../games/leeward/engine/tiles.ts";
 import { stayOut, tilesLeft } from "../games/leeward/assets/about.js";
+import { fullNote, paidNote } from "../games/leeward/assets/told.js";
 import { choices, lastCount, lay, settle, type Banner, type Land } from "../games/leeward/engine/land.ts";
 import { regions, sight, type Placed } from "../games/leeward/engine/map.ts";
 import { BANNERS, type State } from "../games/leeward/rules.ts";
@@ -333,4 +334,22 @@ it("a lighthouse can be cashed in for what it sees with the tile just laid, as t
   }
   expect(grew).toBeGreaterThan(5);
   expect(paid).toBe(grew);
+});
+
+it("tells of a lighthouse that sees all its tiles before it is cashed in by itself, and as it pays (E-329)", () => {
+  const { rt } = start(game, 2, { river: false }, 1), s = rt.state as unknown as State, cross = [[1, 0], [2, 0], [-1, 0], [-2, 0], [0, 1], [0, 2], [0, -1]];
+  const seat = s.houses[s.turn]!.seat;
+  Object.assign(s, { map: [tile(0, 0, "tower"), ...cross.map(([x, y]) => tile(x!, y!, "orchard"))], banners: [banner(seat, "0,0", "tower")], tile: "tower", aim: null, moves: 0 });
+  s.houses[s.turn]!.left--;
+  const lays = rt.view(seat) as any;
+  expect(fullNote(lays)).toBe("");
+  expect(rt.submit(seat, { name: "lay", payload: { x: 0, y: -2, turn: 0, moves: 0 } }, "human").ok).toBe(true);
+  const v = rt.view(seat) as any;
+  expect([v.phase, v.homes]).toEqual(["plant", []]); // nothing to press for it
+  expect(fullNote(v)).toContain("+16 points, cashed in automatically");
+  rt.submit(seat, { name: "pass", payload: null }, "human");
+  const done = rt.view(seat) as any, line = done.log.find((p: any) => p.source === "tower");
+  expect([line.points, line.why]).toEqual([16, "Lighthouse complete, cashed in automatically: it sees all 8 tiles, 2 points each"]);
+  expect([paidNote(done, line), paidNote(done, { ...line, source: "road" }), paidNote(done, { ...line, tile: "0,-2" })]).toEqual(["Lighthouse complete", "", ""]);
+  expect(fullNote(done)).toBe("");
 });

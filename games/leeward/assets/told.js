@@ -11,6 +11,12 @@ export function plantButtons(view, color) {
   return view.choices.map((c, i) => `<button data-part="${c.part}"><b>${LETTERS[i]}</b><span>${KIND[c.kind]}<small>${many(c.tiles.length, "tile")} · ${many(c.now, "point")}</small></span></button>`).join("")
     + view.homes.map((h, i) => `<button data-recall="${h.tile}"><b class="cq-own" style="--c:${esc(color)}">${LETTERS[view.choices.length + i]}</b><span>Cash in lighthouse<small>+${h.now} points, the flag comes back</small></span></button>`).join("");
 }
+/** The lighthouses of the player whose turn it is that see all their tiles: they are cashed in by themselves as the turn ends (E-329). */
+export const fullViews = (view) => view.known.filter((p) => p.kind === "tower" && !p.open && p.flags.some((f) => f.seat === view.turn));
+/** What stands before those buttons then: nothing to press, but the points and the flag that come anyway. */
+export const fullNote = (view) => fullViews(view).map((p) => `<span class="cq-full"><strong>Lighthouse complete</strong><small>+${p.now} points, cashed in automatically</small></span>`).join("");
+/** The word under the points of such a lighthouse as they are paid; "" for all others (one with a full view can't be cashed in by hand). */
+export const paidNote = (view, p) => (p.source === "tower" && view.known.some((q) => q.kind === "tower" && !q.open && q.parts[0].tile === p.tile) ? "Lighthouse complete" : "");
 /** The word on the button that does nothing: with nothing to plant there is nothing to refuse. */
 export const passWord = (view) => (view.choices.length ? "No flag" : "Go on");
 /** The letters on the map that belong to those buttons. */

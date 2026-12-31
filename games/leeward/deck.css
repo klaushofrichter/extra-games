@@ -69,3 +69,7 @@
 .cq-sums span { color: var(--c); }
 /* On a phone the tile that waits for its player glows without pulsing: an older phone paints the whole map again for it. */
 .cqd .cqd-map.cq-ask-aim .cq-aim img, .cqd .cqd-map.cq-ask-last .cq-tile.cq-last { animation: none; box-shadow: 0 0 0 6px #ffe9a8, 0 0 20px 8px rgba(255, 224, 138, 0.45); }
+/* A lighthouse that is cashed in by itself is told before the buttons (E-329). */
+.cqd-bar .cq-full { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; justify-content: center; }
+.cqd-bar .cq-full strong { color: #ffe08a; }
+.cqd-bar .cq-full small { font-size: 0.86em; opacity: 0.9; }

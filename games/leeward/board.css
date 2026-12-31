@@ -46,6 +46,8 @@
 .cq-lines em { display: block; font-style: normal; color: #f3ead2; }
 .cq-bar > span { align-self: center; padding: 0 8px 0 12px; font-size: 21px; }
 .cq-bar > span b { color: #ffe08a; }
+.cq-bar > .cq-full strong { color: #ffe08a; }
+.cq-full small { display: block; margin-top: 3px; font-size: 14px; }
 .cq-boxes:not(:has(.cqw)) .kit-plate { pointer-events: auto; cursor: pointer; } /* a tap: who begins, later whose flags; not while the winner is cheered, which a tap anywhere ends */
 .cq-choosing .kit-plate:not(.active) { animation: cq-choose 1.6s ease-in-out infinite; }
 @keyframes cq-choose { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--seat) 45%, transparent); } }
