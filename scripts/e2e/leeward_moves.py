@@ -279,7 +279,7 @@ def ending(p):
     watch(board, "board")
     # However slowly the processor draws it here, the sea keeps moving.
     patched(board, "**/assets/life.js*", ("watched >= 150", "watched >= 1e9"), ("late >= 5", "late >= 1e9"),
-            ("  const me = {\n    /** The map changed", "  window.sea = { places: () => waters(), way: (w) => wayOf(w, waters(), Math.random) };\n  const me = {\n    /** The map changed"))
+            ("  const me = {\n    /** The map changed", "  window.sea = { places: () => waters(), way: (w) => wayOf(w, waters(), Math.random), call: (w) => !!me.call(w), guest: () => visit?.what ?? null, away: () => { visit = null; } };\n  const me = {\n    /** The map changed"))
     # The AI players don't wait for the board until the last tiles: only the end is looked at here.
     patched(board, "**/games/leeward/board.js*", ("async whenIdle() {", "async whenIdle() {\n      if (view?.pile > 2) return;"))
     board.goto(BASE + "/board/")
@@ -311,6 +311,10 @@ def ending(p):
     }""")
     print("places for the large guests at the end:", hidden)
     assert hidden["places"] >= 6 and hidden["way"] and hidden["covers"] > 8 and not hidden["bad"], f"a large guest could come up where it is hidden: {hidden}"
+    # Those in the air fly over the finished sea, too (E-332), and all nine come by in turn.
+    for what in ("zeppelin", "concorde", "dragon"):
+        assert board.evaluate("(w) => { sea.away(); return sea.call(w) && sea.guest(); }", what) == what, f"the {what} doesn't fly over the finished sea"
+    board.evaluate("sea.away()")
     said = board.locator(".kit-plate").all_inner_texts() + board.locator(".cq-house").all_inner_texts()
     assert not any("flag" in t for t in said) and board.locator(".cq-left").count() == 0, f"flags beside the points at the end: {said}"
 

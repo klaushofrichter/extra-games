@@ -246,11 +246,11 @@ export function life(under, over, o) {
   /** A place for one of those that come by: for the leaping ones two tiles of water only (E-305), for the others open water. */
   const berth = (what, length, room) => (LEAPERS.includes(what) ? leapOver(waters(), Math.random) : openWater(length, room));
   /** Where a large guest may come now: on water of its own, or for those in the air a way over the map, once the game is in
-   *  full swing and until its last tile. */
+   *  full swing, and over the finished sea (E-332): right across it, through a place in full view. */
   function largeSpot(what, tiles) {
     if (!LARGE[what].air) return wayOf(what, tiles, Math.random);
-    const on = map.filter(seen), at = any1(on.length ? on : map);
-    return at && !sea.goal && inSwing(map) ? airWay(what, at, Math.random() * 6.283, clear, reach(at)) : null;
+    const open = o.view?.() ?? (() => true), on = map.filter(seen), best = on.filter((t) => open(t.x, t.y)), at = any1(best.length ? best : on.length ? on : map);
+    return at && (sea.goal || inSwing(map)) ? airWay(what, at, Math.random() * 6.283, clear, reach(at)) : null;
   }
   /** As far as the screen goes from a place, in tiles. */
   const reach = (at) => { const c = o.camera(); return Math.hypot(over.clientWidth, over.clientHeight) / c.size / 2 + Math.hypot(at.x - c.x, at.y - c.y) + 0.5; };
