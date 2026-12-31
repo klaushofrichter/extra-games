@@ -7,6 +7,7 @@ export const SURPRISES: string[];
 export const LEAPERS: string[];
 export function leapOver(places: { x: number; y: number; less: number }[], random: () => number): [number, number, number] | null;
 export const LARGE: Record<string, { lasts: number; cues: [string, number][]; sign: [string, string]; alone?: boolean; pool?: boolean; off?: number; air?: boolean; pace?: number; size?: number; lead?: number }>;
+export function inView(tile: { x: number; y: number; size: number }, covers: { x0: number; y0: number; x1: number; y1: number }[], board: { w: number; h: number }, rim?: number): boolean;
 export function inSwing(map: { id: string }[]): boolean;
 type Path = { first: number; last: number; lasts: number };
 export function airWay(what: string, at: { x: number; y: number }, h: number, clear: (x: number, y: number) => number, reach: number): [number, number, number, Path];

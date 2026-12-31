@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { ATLAS } from "../games/leeward/assets/atlas.js";
-import { airAt, airWay, flight, flock, inSwing, CUES, FLOCKS, inTurn, LARGE, largeClock, leapOver, LEAPERS, placesOf, stays, swim, SURPRISES, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
+import { airAt, airWay, flight, flock, inSwing, CUES, FLOCKS, inTurn, inView, LARGE, largeClock, leapOver, LEAPERS, placesOf, stays, swim, SURPRISES, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
 import { often, partsOf } from "../games/leeward/assets/about.js";
 import { anchors, holdings, place, ways } from "../games/leeward/assets/shape.js";
 import { complete, landOf, rimOf } from "../games/leeward/assets/finale.js";
@@ -243,4 +243,13 @@ it("dolphins and flying fish leap within two places of water side by side, never
     for (let s = 0; s < stays(what); s += 0.02) swim(put as any, "low" as any, "top" as any, what, s, spot, s);
     expect([...on].sort(), what).toEqual([`${a.x},${a.y}`, `${b.x},${b.y}`].sort());
   }
+});
+
+it("Leeward's large guests keep clear of the boxes, the windows and the outer rim (E-331)", () => {
+  const board = { w: 1000, h: 600 }, box = [{ x0: 400, y0: 0, x1: 600, y1: 80 }], at = (x: number, y: number) => ({ x, y, size: 100 });
+  expect(inView(at(500, 300), box, board)).toBe(true);
+  expect(inView(at(500, 120), box, board)).toBe(false); // half a tile reaches under it
+  expect(inView(at(500, 131), box, board)).toBe(true);
+  expect([inView(at(50, 300), [], board), inView(at(40, 300), [], board)]).toEqual([true, false]); // whole on the board
+  expect([inView(at(170, 300), [], board, 130), inView(at(180, 420), [], board, 130), inView(at(180, 430), [], board, 130)]).toEqual([false, true, false]);
 });

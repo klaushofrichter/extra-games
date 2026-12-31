@@ -141,6 +141,13 @@ export function wayOf(what, places, random) {
   const least = Math.min(...ways.map((w) => w.less)), best = ways.filter((w) => w.less === least);
   return best[Math.floor(random() * best.length)]?.way ?? null;
 }
+/** Whether a place is in full view (E-331): its tile, by its middle and size on the board, lies under none of the boxes and windows
+ *  and not in the outer rim, where the players' names are. @param {{ x: number, y: number, size: number }} tile
+ *  @param {{ x0: number, y0: number, x1: number, y1: number }[]} covers @param {{ w: number, h: number }} board */
+export function inView({ x, y, size }, covers, { w, h }, rim = 0) {
+  const r = size / 2;
+  return x - r >= rim && y - r >= rim && x + r <= w - rim && y + r <= h - rim && !covers.some((c) => x + r > c.x0 && x - r < c.x1 && y + r > c.y0 && y - r < c.y1);
+}
 /** Whether the game is in full swing: the current, if there is one, is laid to its end, and some land beside it. Only then do
  *  those in the air come (Klaus). @param {{ id: string }[]} map */
 export function inSwing(map) {
