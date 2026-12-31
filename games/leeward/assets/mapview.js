@@ -537,14 +537,15 @@ export function mapView(host, o) {
     const html = list.map((m, i) => { const [x, y] = at[i]; return `<button type="button" class="cq-mark" data-mark="${m.part}" style="left:${x * UNIT}px;top:${y * UNIT}px">${m.letter}</button>`; }).join("") + homes.map((m) => { const [x, y] = spotOf(map, m.tile, "tower"); return `<button type="button" class="cq-mark cq-mark-home" data-home="${m.tile}" style="left:${x * UNIT}px;top:${y * UNIT}px;--c:${esc(m.color)}">${m.letter}</button>`; }).join("");
     if (marksEl.dataset.html !== html) { marksEl.innerHTML = html; marksEl.dataset.html = html; }
   }
-  /** Points rising over a tile. */
-  function points(tile, text, color, delay = 0) {
+  /** Points rising over a tile; with a `note` under them they stay longer, to be read. */
+  function points(tile, text, color, delay = 0, note = "") {
     const [x, y] = xy(tile), e = div("cq-points", overEl);
     e.textContent = text;
+    if (note) { e.classList.add("cq-noted"); e.append(Object.assign(document.createElement("small"), { textContent: note })); }
     e.style.setProperty("--c", color);
     e.style.animationDelay = `${delay}ms`;
     at(e, x, y);
-    setTimeout(() => e.remove(), delay + 1900);
+    setTimeout(() => e.remove(), delay + (note ? 3900 : 1900));
   }
   const rest = () => (frame ? new Promise((ok) => waiting.push(ok)) : Promise.resolve());
   const watch = new ResizeObserver(() => placed && go(true));

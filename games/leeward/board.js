@@ -11,7 +11,7 @@ import { before, BEGINS_MS, lightSteps } from "./assets/begin.js";
 import { celebrate, SHOW, winnersOf } from "./assets/winner.js";
 import { BOARD_STEPS, bounds, fit, foldWidth, whole } from "./assets/fit.js";
 import { CUES, LARGE, LARGE_CLOCK } from "./assets/guests.js";
-import { flagsOf, longPress, mod4, passWord, placeOf, plantButtons, plantMarks, ranked, shortWay, story } from "./assets/told.js";
+import { flagsOf, fullNote, longPress, mod4, paidNote, passWord, placeOf, plantButtons, plantMarks, ranked, shortWay, story } from "./assets/told.js";
 import { beach, cue, loadSounds } from "./assets/sounds.js";
 
 const TILT = 7; // degrees
@@ -315,7 +315,7 @@ export function mount(root, ctx) {
       const p = view.places.find((q) => q.x === view.aim.x && q.y === view.aim.y);
       html = `${oneWay(view) ? `<span>${oneWay(view)}</span>` : ""}${p?.turns.length > 1 ? `<button data-do="turn">⟳ Turn</button>` : ""}<button class="primary" data-do="lay">Lay it here</button>`;
     } else if (mine() && view.phase === "plant") {
-      html = `${plantButtons(view, playerColor(info, view.turn))}<button data-do="pass">${passWord(view)}</button><button data-do="lift">↺ Move the tile</button>`;
+      html = `${fullNote(view)}${plantButtons(view, playerColor(info, view.turn))}<button data-do="pass">${passWord(view)}</button><button data-do="lift">↺ Move the tile</button>`;
     }
     if (bar.dataset.html !== html) { bar.innerHTML = html; bar.dataset.html = html; }
     bar.hidden = !html;
@@ -374,7 +374,7 @@ export function mount(root, ctx) {
 
       const laid = events.find((e) => e.name === "laid")?.data, flew = !!laid && !(was?.aim && was.aim.x === laid.x && was.aim.y === laid.y);
       const paid = events.flatMap((e) => (e.name === "paid" ? e.data.paid : [])), many = new Map();
-      for (const p of paid) if (p.points) { const n = many.get(p.tile) ?? 0; many.set(p.tile, n + 1); land.points(p.tile, `+${p.points}`, playerColor(i, p.seat), (flew ? FLIGHT : 350) + n * 450); }
+      for (const p of paid) if (p.points) { const n = many.get(p.tile) ?? 0; many.set(p.tile, n + 1); land.points(p.tile, `+${p.points}`, playerColor(i, p.seat), (flew ? FLIGHT : 350) + n * 450, paidNote(v, p)); }
       const wait = flew ? FLIGHT / 1000 - 0.05 : 0, lands = events.some((e) => e.name === "laid");
       if (lands) { cue(i, `splash${1 + (v.map.length % 3)}`, wait); if (laid.tile === "lake") cue(i, "gurgle", wait + 0.4); until = Date.now() + (flew ? FLIGHT + 950 : 650); }
       else if (v.aim && was && !(was.aim && was.aim.x === v.aim.x && was.aim.y === v.aim.y && was.aim.turn === v.aim.turn)) cue(i, "drip", 0, 0.6);

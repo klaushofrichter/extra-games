@@ -4,7 +4,7 @@ import { esc, playerColor, remainingMs, ROT, useStyles } from "/shared/board-kit
 import { banner, mapView } from "./assets/mapview.js";
 import { tileUrl } from "./assets/shape.js";
 import { otherOf, tileOf } from "./assets/carry.js";
-import { flagsOf, longPress, mod4, passWord, placeOf, plantButtons, plantMarks, ranked, shortWay, story } from "./assets/told.js";
+import { flagsOf, fullNote, longPress, mod4, paidNote, passWord, placeOf, plantButtons, plantMarks, ranked, shortWay, story } from "./assets/told.js";
 import { swapAhead } from "./assets/ahead.js";
 import { tileSign } from "./assets/sign.js";
 import { oneWay } from "./assets/about.js";
@@ -166,7 +166,7 @@ export function mount(root, ctx) {
     if (first) dress();
     if (!land.busy()) look(laid && (first || v.myTurn || pref("follow") === "on"), first);
     first = false;
-    if (!i.shownOnBoard) for (const p of events.flatMap((e) => (e.name === "paid" ? e.data.paid : []))) if (p.points) land.points(p.tile, `+${p.points}`, playerColor(i, p.seat), 200);
+    if (!i.shownOnBoard) for (const p of events.flatMap((e) => (e.name === "paid" ? e.data.paid : []))) if (p.points) land.points(p.tile, `+${p.points}`, playerColor(i, p.seat), 200, paidNote(v, p));
 
     if (v.tile !== handTile) { handTile = v.tile; handTurn = 0; $(".cqd-tile").innerHTML = v.tile ? `<img src="${tileUrl(v.tile)}" alt="The tile to lay" draggable="false">` : ""; if (was && was.turn === v.turn) sign.swapped(v.tile, handAt(), true); }
     if (v.aim && !(was?.aim && was.aim.turn === v.aim.turn && was.tile === v.tile)) handTurn = shortWay(handTurn, v.aim.turn + seenTurn());
@@ -187,7 +187,7 @@ export function mount(root, ctx) {
     if (v.phase !== "over" && was?.phase === "over") { unmark(); land.tell([]); }
     let bar = "";
     if (v.myTurn && lays) bar = `<button data-go="-1" aria-label="Place before">‹</button><button data-go="1" aria-label="Next place">›</button><button data-do="turn" ${several ? "" : "disabled"}>⟳ Turn</button><button class="primary" data-do="lay" ${v.aim ? "" : "disabled"}>Lay it</button>`;
-    else if (v.myTurn && v.phase === "plant") bar = `${plantButtons(v, playerColor(i, v.turn))}<button data-do="pass">${passWord(v)}</button><button data-do="lift">↺ Move it again</button>`;
+    else if (v.myTurn && v.phase === "plant") bar = `${fullNote(v)}${plantButtons(v, playerColor(i, v.turn))}<button data-do="pass">${passWord(v)}</button><button data-do="lift">↺ Move it again</button>`;
     const el = $(".cqd-bar");
     if (el.dataset.html !== bar) { el.innerHTML = bar; el.dataset.html = bar; el.classList.toggle("cqd-lay", v.myTurn && lays); }
     land.marks(v.phase === "plant" && v.myTurn ? plantMarks(v, playerColor(i, v.turn)) : []);
