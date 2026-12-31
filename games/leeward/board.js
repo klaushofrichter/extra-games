@@ -7,6 +7,7 @@ import { otherOf, tileOf } from "./assets/carry.js";
 import { tileSign } from "./assets/sign.js";
 import { counters, tilesSheet } from "./assets/left.js";
 import { oneWay } from "./assets/about.js";
+import { before, BEGINS_MS, lightSteps } from "./assets/begin.js";
 import { celebrate, SHOW, winnersOf } from "./assets/winner.js";
 import { BOARD_STEPS, bounds, fit, foldWidth, whole } from "./assets/fit.js";
 import { CUES, LARGE, LARGE_CLOCK } from "./assets/guests.js";
@@ -140,16 +141,15 @@ export function mount(root, ctx) {
   root.addEventListener("click", onPlate, { signal: off.signal });
   /** Chance: a light runs round the seats, slower and slower, and stops at the house that begins. */
   function runLight({ seat, chance }) {
-    const seats = view.houses.map((h) => h.seat), n = seats.length, steps = chance ? n * Math.ceil(9 / n) + seats.indexOf(seat) : 0;
+    const seats = view.houses.map((h) => h.seat), n = seats.length, steps = lightSteps(n, seats.indexOf(seat), chance);
     light = { seat, at: chance ? seats[0] : seat, done: !chance };
-    let wait = 0;
-    for (let k = 1; k <= steps; k++) {
-      wait += 70 + 190 * (k / steps) ** 3;
-      timers.push(setTimeout(() => { light.at = seats[k % n]; light.done = k === steps; if (info) light.done ? cue(info, "conch") : cue(info, "drip", 0, 0.7); plates(); }, wait));
-    }
-    timers.push(setTimeout(() => { light = null; plates(); drawBar(); }, wait + 1100));
-    until = Date.now() + wait + 1100;
+    steps.forEach((wait, i) => timers.push(setTimeout(() => { light.at = seats[(i + 1) % n]; light.done = i + 1 === steps.length; if (info) light.done ? cue(info, "conch") : cue(info, "drip", 0, 0.7); plates(); }, wait)));
+    const all = (steps.at(-1) ?? 0) + BEGINS_MS;
+    timers.push(setTimeout(() => { const n = next; light = next = null; board.update(n.v, n.events, n.i); }, all));
+    until = Date.now() + all;
   }
+  /** The first turn, kept back until the light has stopped: its tile may lie on the map at once, where it fits in one way only (E-327). */
+  let next = null;
   // ---------- how it looks and sounds here ----------
   const waves = beach();
   loadSounds();
@@ -354,8 +354,11 @@ export function mount(root, ctx) {
     return { width: 1500, height: 832 }; // on the table, whichever edge the panels face
   }
 
-  return {
+  const board = {
     update(v, events, i) {
+      const begins = events.find((e) => e.name === "begins")?.data;
+      if (begins) next = { events: [] };
+      if (next) { next = { v, i, events: [...next.events, ...events.filter((e) => e.name !== "begins")] }; events = []; v = before(v); }
       const was = view, turned = info && info.rotation !== i.rotation;
       view = v; info = i;
       // The next turn, or another view of the map: buttons somebody moved stand by their tile again (E-301).
@@ -411,10 +414,8 @@ export function mount(root, ctx) {
       other.disabled = !(mine() && v.phase === "lay" && v.otherPlaces.length);
       const rows = ranked(v).map((h) => `<div class="cq-house${h.seat === v.turn ? " on" : ""}${h.seat === shown ? " shown" : ""}" data-seat="${h.seat}" style="--c:${playerColor(i, h.seat)}"><span class="cq-name">${esc(h.name)}</span><b>${h.score}</b>${v.phase === "over" ? "" : `<span class="cq-left" aria-label="${h.left} flags in hand">${banner(playerColor(i, h.seat)).repeat(h.left)}</span>`}</div>`).join("");
       if ($(".cq-houses").dataset.html !== rows) { $(".cq-houses").innerHTML = rows; $(".cq-houses").dataset.html = rows; }
-      drawBar();
-      const begins = events.find((e) => e.name === "begins")?.data;
       if (begins) runLight(begins);
-      if (begins) drawBar();
+      drawBar();
       drawLog();
       dress(i);
       plates();
@@ -436,4 +437,5 @@ export function mount(root, ctx) {
     },
     destroy() { off.abort(); barSize.disconnect(); party?.stop(); clearTimeout(hiding); sign.close(false); clearInterval(clock); root.classList.remove("cq-choosing", "cq-boxes"); timers.forEach(clearTimeout); land.destroy(); waves.stop(); clearInterval(calls); back.remove(); box.remove(); upper.remove(); },
   };
+  return board;
 }
