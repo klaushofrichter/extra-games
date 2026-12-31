@@ -278,7 +278,8 @@ def ending(p):
     board = br.new_page(viewport={"width": 960, "height": 540})
     watch(board, "board")
     # However slowly the processor draws it here, the sea keeps moving.
-    patched(board, "**/assets/life.js*", ("watched >= 150", "watched >= 1e9"), ("late >= 5", "late >= 1e9"))
+    patched(board, "**/assets/life.js*", ("watched >= 150", "watched >= 1e9"), ("late >= 5", "late >= 1e9"),
+            ("  const me = {\n    /** The map changed", "  window.sea = { places: () => waters(), way: (w) => wayOf(w, waters(), Math.random) };\n  const me = {\n    /** The map changed"))
     # The AI players don't wait for the board until the last tiles: only the end is looked at here.
     patched(board, "**/games/leeward/board.js*", ("async whenIdle() {", "async whenIdle() {\n      if (view?.pile > 2) return;"))
     board.goto(BASE + "/board/")
@@ -301,6 +302,15 @@ def ending(p):
     wait(lambda: board.locator(".cq-fill").count() > 20 and board.evaluate("[...document.querySelectorAll('.cq-tile')].every((e) => e.matches('.cq-flat') || e.querySelector('canvas'))"), 60, "the sea to be painted")
     board.wait_for_timeout(1500)
     board.screenshot(path=f"{OUT}/end.png")
+    # Where the large guests may come up now: under no box, window or button, and not in the outer rim (E-331).
+    hidden = board.evaluate("""() => {
+      const w = document.querySelector('.cq-world'), r = w.parentElement.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(w).transform), at = (x, y) => { const p = new DOMPoint(x * 150, y * 150).matrixTransform(m), k = r.width / w.parentElement.offsetWidth; return [r.x + p.x * k, r.y + p.y * k]; };
+      const covers = [...document.querySelectorAll('.kit-plate, .cq-panel, #corners .corner, #lobby-button, #stats-button, #result-button')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()), all = sea.places();
+      const bad = all.filter(({ x, y }) => { const [u, v] = at(x, y), [p, q] = at(x + 1, y), h = Math.hypot(p - u, q - v) / 2 - 1; return u - h < 60 || v - h < 60 || u + h > innerWidth - 60 || v + h > innerHeight - 60 || covers.some((c) => u + h > c.left && u - h < c.right && v + h > c.top && v - h < c.bottom); });
+      return { places: all.length, bad: bad.length, covers: covers.length, way: !!sea.way('sub') };
+    }""")
+    print("places for the large guests at the end:", hidden)
+    assert hidden["places"] >= 6 and hidden["way"] and hidden["covers"] > 8 and not hidden["bad"], f"a large guest could come up where it is hidden: {hidden}"
     said = board.locator(".kit-plate").all_inner_texts() + board.locator(".cq-house").all_inner_texts()
     assert not any("flag" in t for t in said) and board.locator(".cq-left").count() == 0, f"flags beside the points at the end: {said}"
 

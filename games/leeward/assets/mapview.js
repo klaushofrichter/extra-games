@@ -67,7 +67,7 @@ export function mapView(host, o) {
       try {
         const { atlas } = await pictures();
         if (scene !== s) return;
-        live = life(waterEl, lifeEl, { sky: skyEl, atlas, sharp: s.sharp ?? 1, calm: s.calm, camera: () => ({ x: cam.x, y: cam.y, size: size(), angle: cam.a }), onFail: () => { tooSlow = true; scene = live = null; setScene(s); }, onSight: o.onSight });
+        live = life(waterEl, lifeEl, { sky: skyEl, atlas, sharp: s.sharp ?? 1, calm: s.calm, camera: () => ({ x: cam.x, y: cam.y, size: size(), angle: cam.a }), onFail: () => { tooSlow = true; scene = live = null; setScene(s); }, onSight: o.onSight, view: o.view });
         alive = !!live;
         if (alive) byHand((e) => e.matches(".cq-flat")); // the living sea shows through the tiles, not through pictures of many
         live?.setTone(tone);

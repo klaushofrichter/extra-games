@@ -10,12 +10,13 @@ import { oneWay } from "./assets/about.js";
 import { before, BEGINS_MS, lightSteps } from "./assets/begin.js";
 import { celebrate, SHOW, winnersOf } from "./assets/winner.js";
 import { BOARD_STEPS, bounds, fit, foldWidth, whole } from "./assets/fit.js";
-import { CUES, LARGE, LARGE_CLOCK } from "./assets/guests.js";
+import { CUES, inView, LARGE, LARGE_CLOCK } from "./assets/guests.js";
 import { flagsOf, fullNote, longPress, mod4, paidNote, passWord, placeOf, plantButtons, plantMarks, ranked, shortWay, story } from "./assets/told.js";
 import { beach, cue, loadSounds } from "./assets/sounds.js";
 
 const TILT = 7; // degrees
 const OUT = 24; // px
+const RIM = 130; // px, as deep as the players' boxes stand at the board's edge
 
 export function mount(root, ctx) {
   useStyles("/games/leeward/assets/map.css");
@@ -42,6 +43,7 @@ export function mount(root, ctx) {
     hand: $(".cq-tilebox"),
     onGrab: grab,
     onSight: (what) => { if (what === "gull") return gulls(1.5); for (const [name, at] of LARGE[what]?.cues ?? CUES[what] ?? []) cue(info, name, at); },
+    view: inSight,
     onHold(on) { if (!on && view) lie(); drawBar(); },
     onPlace(x, y) {
       if (!mine() || view.phase !== "lay") return;
@@ -73,6 +75,11 @@ export function mount(root, ctx) {
       const f = localFrame(box), m = box.getBoundingClientRect(), cx = m.left + m.width / 2, cy = m.top + m.height / 2;
       const r = e.getBoundingClientRect(), a = f(r.left - cx, r.top - cy), b = f(r.right - cx, r.bottom - cy), X = box.clientWidth / 2, Y = box.clientHeight / 2;
       return { x0: X + Math.min(a.x, b.x), y0: Y + Math.min(a.y, b.y), x1: X + Math.max(a.x, b.x), y1: Y + Math.max(a.y, b.y) };
+  }
+  /** Whether a place shows whole: under none of the boxes, windows and buttons, and at the end not in the outer rim either (E-331). */
+  function inSight() {
+    const covers = [...keepOut(), ...[...root.querySelectorAll(".cq-sign:not(.cq-gone), .cq-tally section"), ...document.querySelectorAll("#corners .corner, #lobby-button, #result-button, #stats-button, #flip-button, #settings-button, #tools-button")].map(lies).filter((r) => r.x1 > r.x0)];
+    return (x, y) => { const p = land.onScreen(x, y); return inView({ x: mapEl.offsetLeft + p.x, y: mapEl.offsetTop + p.y, size: p.size }, covers, { w: box.clientWidth, h: box.clientHeight }, view?.phase === "over" ? RIM : 0); };
   }
   // The sign stands in a layer of its own, over the players' boxes: where it finds no other place it hides them for a moment (Klaus).
   const sign = tileSign(upper, { clear: keepOut, onClose: unmark, view: () => view, land, color: (seat) => playerColor(info, seat), place: (x, y) => { const p = land.onScreen(x, y); return { x: mapEl.offsetLeft + p.x, y: mapEl.offsetTop + p.y, size: p.size }; }, room: () => ({ x0: mapEl.offsetLeft + 6, y0: mapEl.offsetTop + 6, x1: mapEl.offsetLeft + mapEl.clientWidth - 6, y1: mapEl.offsetTop + mapEl.clientHeight - 6 }) });
