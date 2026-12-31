@@ -25,11 +25,18 @@ export function report(s: Sums): string {
     `  who has the most points of a kind wins: ${KINDS.map((k) => `${NAME[k]} ${Math.round((100 * s.most[k]!) / s.games)}%`).join(", ")} (even: ${Math.round(100 / s.players)}%)`].join("\n");
 }
 
+/** The numbers as the picture has them (scripts/leeward-points.html), each in the order of KINDS. */
+export function told(s: Sums) {
+  const of = (f: (k: string) => number, d = 1) => KINDS.map((k) => Number(f(k).toFixed(d))), g = (x: Group) => ({ score: Number((x.score / x.n).toFixed(1)), points: of((k) => x.points[k]! / x.n), flags: of((k) => x.flags[k]! / x.n), each: of((k) => x.points[k]! / x.flags[k]!) });
+  return { games: s.games, all: g(s.all), winners: g(s.winners), others: g(s.others), most: of((k) => (100 * s.most[k]!) / s.games, 0) };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { stdin } = process, by = new Map<number, Sums>();
   let text = "";
   for await (const part of stdin) text += part;
   const put = (a: any, b: any) => { for (const k in b) if (k !== "players") { if (typeof b[k] === "object") put(a[k], b[k]); else a[k] += b[k]; } };
   for (const l of text.split("\n").filter(Boolean)) { const s = JSON.parse(l) as Sums; if (!by.has(s.players)) by.set(s.players, sums(s.players)); put(by.get(s.players), s); }
-  for (const [, s] of [...by].sort((a, b) => a[0] - b[0])) console.log(report(s));
+  const all = [...by.values()].sort((a, b) => a.players - b.players);
+  console.log(process.env.JSON ? JSON.stringify(Object.fromEntries(all.map((s) => [s.players, told(s)]))) : all.map(report).join("\n"));
 }

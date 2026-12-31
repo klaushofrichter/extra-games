@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><title>Leeward: where do the points come from?</title><!-- The picture of docs/leeward-points.md; scripts/leeward-players-picture.py takes it. --><style>
+*{box-sizing:border-box} body{margin:0;width:1440px;padding:32px;background:#0b1a22;color:#f3ead2;font:26px/1.45 Inter,system-ui,sans-serif}
+.head{position:relative;height:290px;border-radius:14px;overflow:hidden;border:2px solid #3f6472;background:url(../games/leeward/assets/cover.webp) center 58%/cover}
+.head::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,20,28,.92) 32%,rgba(6,20,28,.1) 78%)}
+.head div{position:absolute;left:42px;top:36px;width:730px} h1{margin:0 0 14px;font-size:54px;line-height:1.1;color:#ffd98a} .head p{margin:0;font-size:25px}
+.finds{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:20px 0} .finds div,.card{border:2px solid #2b4a57;border-radius:14px;background:#10262f}
+.finds div{padding:20px 22px;border-left:8px solid #e8b14a;font-size:22px} h3{margin:0 0 6px;font-size:25px;color:#ffd98a}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:20px} .card{padding:24px 28px} .card p{margin:0 0 16px;font-size:21px;color:#b9c6c4;min-height:60px}
+.row{display:grid;grid-template-columns:130px 1fr;align-items:center;height:50px;font-size:23px} .bar{position:relative;height:26px} .bar i{position:absolute;left:0;top:0;height:26px;background:#2b9fc4;border-radius:0 4px 4px 0} .best i{background:#c98a2b}
+.bar b{position:absolute;top:-3px;font-weight:600} .bar u{position:absolute;top:-5px;width:3px;height:36px;background:#f3ead2} .best{font-weight:700}
+.tried span{color:#9fb0b0}
+.foot{margin:20px 4px 0;font-size:20px;color:#a9b8b7}
+.two{height:78px} .two .bar{height:60px} .two .bar i{height:27px} .two .bar i.o{top:31px} .win i,.two .bar i.w{background:#c98a2b} .two .bar b{top:-2px} .two .bar b.o{top:29px;font-weight:400}
+.key{display:inline-flex;gap:20px} .key span::before{content:"";display:inline-block;width:18px;height:18px;margin-right:8px;border-radius:3px;background:#2b9fc4;vertical-align:-2px} .key span:first-child::before{background:#c98a2b}
+.row{grid-template-columns:140px 1fr}
+</style><body><div class="head"><div><h1>Leeward: where do the points come from?</h1><p>AI players played the full sea by the game’s real rules: @GAMES@. This is what paid, and what the winners had more of.</p></div></div>
+<div class="finds">@FINDS@</div>
+<div class="cards" id="c"></div>
+<p class="foot">@GAMES1@ with each number of players, all of them clever AI players of equal strength. Where no number of players is named, there were four. Points for places that went to more flags are left out: less than one a game. Whoever wins has more of everything, so these numbers show what goes with winning, not what alone brings it about. People bargain, bear grudges and enjoy the view. Leeward, 31 December 2026.</p>
+<script>
+// Each in the order of KINDS: node scripts/leeward-points-sum.ts with JSON=1.
+const D = @DATA@;
+const K = ["Islands", "Lighthouses", "Bridges", "Fishing"], four = D[4];
+const bar = (x, max, unit, c = "") => `<i class="${c}" style="width:${(84 * x) / max}%"></i><b class="${c}" style="left:calc(${(84 * x) / max}% + 12px)">${x}${unit}</b>`;
+const one = (title, text, values, max, { unit = "", line, win } = {}) => `<div class="card"><h3>${title}</h3><p>${text}</p>${values.map((x, i) => `<div class="row${win ? " win" : ""}"><span>${K[i]}</span><div class="bar">${bar(x, max, unit)}${line ? `<u style="left:${(84 * line) / max}%"></u>` : ""}</div></div>`).join("")}</div>`;
+const two = (title, text, names, wins, others, max) => `<div class="card"><h3>${title}</h3><p>${text}<br><span class="key"><span>Winners</span><span>The others</span></span></p>${names.map((n, i) => `<div class="row two"><span>${n}</span><div class="bar">${bar(wins[i], max, "", "w")}${bar(others[i], max, "", "o")}</div></div>`).join("")}</div>`;
+const round = (l) => l.map(Math.round);
+c.innerHTML = one("Points in a game", `What one player gets from each, of ${Math.round(four.all.score)} points in all`, round(four.all.points), 26)
+  + one("What one flag brings", "Points for each flag that was planted there", four.all.each, 13)
+  + two("Winners and the others", `Points in a game: ${Math.round(four.winners.score)} for winners, ${Math.round(four.others.score)} for the others`, K, round(four.winners.points), round(four.others.points), 32)
+  + two("Points from lighthouses", "With two to five players", [2, 3, 4, 5].map((n) => `${n} players`), [2, 3, 4, 5].map((n) => Math.round(D[n].winners.points[1])), [2, 3, 4, 5].map((n) => Math.round(D[n].others.points[1])), @LMAX@)
+  + one("Flags planted in a game", "How often one player plants a flag there", four.all.flags, 5.2)
+  + one("The most points of a kind", "How often that player wins the game. The line marks an even share, one in four", four.most, 60, { unit: " %", line: 25, win: true });
+</script>
