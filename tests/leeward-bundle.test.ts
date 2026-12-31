@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { ATLAS } from "../games/leeward/assets/atlas.js";
-import { airAt, airWay, flight, flock, inSwing, CUES, FLOCKS, LARGE, largeClock, leapOver, LEAPERS, placesOf, stays, swim, SURPRISES, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
+import { airAt, airWay, flight, flock, inSwing, CUES, FLOCKS, inTurn, LARGE, largeClock, leapOver, LEAPERS, placesOf, stays, swim, SURPRISES, SWIMMERS, visitor, waterOnly, wayOf } from "../games/leeward/assets/guests.js";
 import { often, partsOf } from "../games/leeward/assets/about.js";
 import { anchors, holdings, place, ways } from "../games/leeward/assets/shape.js";
 import { complete, landOf, rimOf } from "../games/leeward/assets/finale.js";
@@ -199,7 +199,7 @@ it("the large guests come by themselves two or three times in a game of 40 minut
     expect(new Set(seen).size).toBe(seen.length);
   }
   expect([...counts].sort()).toEqual([2, 3]);
-  // Without water it waits, and who has no place is passed over.
+  // Without water it waits.
   const clock = largeClock(() => 0);
   clock.start(0);
   expect(clock.due(8 * MIN - 1)).toBe(false);
@@ -208,6 +208,20 @@ it("the large guests come by themselves two or three times in a game of 40 minut
   let came = "";
   clock.came((w) => (w === "saucer" ? ((came = w), true) : false), 9 * MIN);
   expect([came, clock.due(20 * MIN), clock.due(21 * MIN)]).toEqual(["saucer", false, true]);
+});
+
+it("a large guest without a place lets the next one go first, and comes as soon as it has one (E-328)", () => {
+  const line = inTurn(["b", "c", "d", "a"]), next = (...can: string[]) => { let came = ""; const ok = line.next((w) => can.includes(w) && ((came = w), true)); return ok ? came : null; };
+  expect([next("a", "d"), next("a", "b", "c", "d"), next(), next("a", "c"), next("a", "b", "c", "d"), next("a", "b", "c", "d")]).toEqual(["d", "b", null, "c", "a", "d"]);
+  // Over many games all come about equally often, although those in the air have to wait in every game's first quarter of an hour.
+  const clock = largeClock(), MIN = 60_000, seen: Record<string, number> = {};
+  let at = 1;
+  for (let g = 0; g < 90; g++, at += 30 * MIN) {
+    clock.start(at);
+    for (let t = at; t < at + 30 * MIN; t += 10_000) if (clock.due(t)) clock.came((w) => (LARGE[w]!.air && t < at + 13 * MIN ? false : ((seen[w] = (seen[w] ?? 0) + 1), true)), t);
+  }
+  expect(Object.keys(seen).sort()).toEqual([...SURPRISES].sort());
+  expect(Math.max(...Object.values(seen)) - Math.min(...Object.values(seen))).toBeLessThanOrEqual(8); // of about 20 each
 });
 
 it("the sign says where a gap ended what a lighthouse saw, as the reader sees the map (E-303)", async () => {

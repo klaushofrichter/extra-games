@@ -47,12 +47,18 @@ def main():
                     board.wait_for_timeout(20)
                 touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
             at = lambda q, k=0.5: (lambda r: (r["x"] + r["width"] / 2, r["y"] + r["height"] * k))(board.locator(q).first.bounding_box())
+            large = ("sub", "kraken", "nessie", "pirates", "lizard", "saucer", "zeppelin", "concorde", "dragon")
             wait(lambda: board.evaluate("sea.pair()"), 60, "two tiles of water side by side")
-            for a_, b_, what in ((at(".cq-hand", 0.95), at(".cq-houses", 0.93), "sub"), (at(".cq-count"), at(".cq-house"), "kraken"), (at(".cq-hand", 0.95), at(".cq-house"), "nessie"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "pirates"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "lizard"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "saucer"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "sub")):
+            for a_, b_, what, *last in ((at(".cq-hand", 0.95), at(".cq-houses", 0.93), "sub"), (at(".cq-count"), at(".cq-house"), "kraken"), (at(".cq-hand", 0.95), at(".cq-house"), "nessie"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "pirates"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "lizard"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "saucer"), (at(".cq-hand", 0.95), at(".cq-houses", 0.93), "sub", True)):
                 board.evaluate("sea.away()")
                 finger(a_, b_)
-                board.wait_for_timeout(200)
-                assert board.evaluate("sea.guest()") == what, f"no {what} after the swipe {a_} {b_}: {board.evaluate('sea.guest()')}"
+                # (On a busy computer the finger's release is handled a few frames later.)
+                wait(lambda: board.evaluate("sea.guest()") in large, 5, f"a large guest after the swipe {a_} {b_}")
+                came = board.evaluate("sea.guest()")
+                # Those in the air have waited at the front until the game is in full swing (E-328): then one of them comes first.
+                if last and came == "zeppelin":
+                    continue
+                assert came == what, f"{came} instead of {what} after the swipe {a_} {b_}"
                 # On tiles that are water only: the kraken in the middle of one, the others straight on to the next.
                 (x, y, h), water = board.evaluate("sea.spot()"), board.evaluate("sea.water()")
                 if what == "saucer":  # (from the whirlpool, whose middle is not quite its tile's)
@@ -98,11 +104,11 @@ def main():
             finger(at(".cq-hand", 0.95), at(".cq-houses", 0.93))
             assert board.evaluate("sea.guest()") == "sub"
             board.evaluate("sea.over()")
-            wait(lambda: board.evaluate("sea.guest()") == "kraken", 5, "the kraken after the submarine")
+            wait(lambda: board.evaluate("sea.guest()") in ("kraken", "zeppelin", "concorde"), 5, "the next guest after the submarine")  # (in full swing one in the air)
             board.evaluate("sea.away()")
             finger(at(".cq-houses", 0.93), at(".cq-hand", 0.95))
             board.wait_for_timeout(200)
-            assert board.evaluate("sea.guest()") not in ("sub", "kraken", "nessie", "pirates", "lizard", "saucer", "zeppelin", "concorde", "dragon"), "a guest after a swipe the other way"  # (a dolphin may come by)
+            assert board.evaluate("sea.guest()") not in large, "a guest after a swipe the other way"  # (a dolphin may come by)
             board.evaluate("sea.away()")
             assert board.locator(".cq-sea").count() == 1, "the sea is gone"
             # A tap on the tile in hand, at the upper left, says what it is; another one, and that is gone.

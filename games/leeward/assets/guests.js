@@ -86,24 +86,36 @@ export const LARGE = {
 export const SURPRISES = Object.keys(LARGE);
 const MINUTE = 60_000;
 /**
+ * One after the other: `next` brings the first that has a place now (`put` tries it and says
+ * whether it had). Those before it stay where they are, so they come next; it goes to the end (Klaus, E-328).
+ */
+export function inTurn(names) {
+  const line = [...names];
+  return {
+    next(put) {
+      const i = line.findIndex((what) => put(what));
+      if (i >= 0) line.push(...line.splice(i, 1));
+      return i >= 0;
+    },
+  };
+}
+/**
  * When the large ones come by themselves (E-301): the first 8 to 12 minutes into a game, then one 12 to 16 minutes after
- * the other, two or three in a game of 40 minutes. In turn, from any of them on, so that none comes twice before all did.
+ * the other, two or three in a game of 40 minutes. In turn, in any order, so that none comes twice before all did; the next
+ * game goes on where the last one ended (E-328).
  */
 export function largeClock(random = Math.random) {
-  let at = 0, retry = 0, turn = 0;
+  const order = SURPRISES.map((what) => [random(), what]).sort((a, b) => a[0] - b[0]), line = inTurn(order.map(([, what]) => what));
+  let at = 0, retry = 0;
   return {
     /** A new game. */
-    start(now) { at = now + (8 + 4 * random()) * MINUTE; retry = 0; turn = Math.floor(random() * SURPRISES.length); },
+    start(now) { at = now + (8 + 4 * random()) * MINUTE; retry = 0; },
     due: (now) => at > 0 && now >= at && now >= retry,
     /** It is time: `put` brings the named one and says whether it had a place; without one for any, it is tried again soon. */
     came(put, now) {
-      for (let i = 0; i < SURPRISES.length; i++) if (put(SURPRISES[(turn + i) % SURPRISES.length])) {
-        turn = (turn + i + 1) % SURPRISES.length;
-        at = now + (12 + 4 * random()) * MINUTE;
-        return true;
-      }
-      retry = now + 10_000;
-      return false;
+      const here = line.next(put);
+      if (here) at = now + (12 + 4 * random()) * MINUTE; else retry = now + 10_000;
+      return here;
     },
   };
 }
