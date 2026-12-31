@@ -48,7 +48,8 @@ function why(r: Region, all: Region[], closed: boolean, shared: boolean): string
   }
   return r.towers + r.orchards ? `${what}: ${both([words(r.towers, "lighthouse"), words(r.orchards, "shoal")])}, ${PAY.meadow} points each` : `${what}: no lighthouse and no shoal in it`;
 }
-export const whyTower = (seen: number) => `Lighthouse: it sees ${words(seen, "tile")}, ${PAY.tower} points each`;
+/** One that sees all its tiles is never cashed in by hand (E-329). */
+export const whyTower = (seen: number) => seen === FULL_SIGHT ? `Lighthouse complete, cashed in automatically: it sees all ${words(seen, "tile")}, ${PAY.tower} points each` : `Lighthouse: it sees ${words(seen, "tile")}, ${PAY.tower} points each`;
 /** What a tower pays that sees so many tiles. */
 export const towerWorth = (seen: number) => PAY.tower * seen;
 
