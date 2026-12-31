@@ -3,7 +3,7 @@
 // follow the map's camera. It watches how fast the screen keeps up and does less when it doesn't; without WebGL there is
 // no life, and the painter paints the water instead.
 import { ATLAS, SHEET } from "./atlas.js";
-import { airAt, airWay, flight, flock, fly, inSwing, LARGE, LARGE_CLOCK, leapOver, LEAPERS, placesOf, stays, SURPRISES, swim, visitor, wayOf, waterOnly } from "./guests.js";
+import { airAt, airWay, flight, flock, fly, inSwing, inTurn, LARGE, LARGE_CLOCK, leapOver, LEAPERS, placesOf, stays, SURPRISES, swim, visitor, wayOf, waterOnly } from "./guests.js";
 import { FAR } from "./paint.js";
 import { noise, place, warp, ways } from "./shape.js";
 import { TILES } from "./tiles.js";
@@ -209,7 +209,8 @@ export function life(under, over, o) {
   const lights = () => [...plans].filter(([, p]) => p.light).map(([k, p]) => ({ x: p.light[0], y: p.light[1], since: born.get(k) ?? 0 }));
 
   // ---------- who comes by (guests.js) ----------
-  let visit = null, called = false, turn = 0, flags = new Set(), next = now() + 60, birds = null, nextBirds = now() + 45, last = "", lastFlock = null;
+  let visit = null, called = false, flags = new Set(), next = now() + 60, birds = null, nextBirds = now() + 45, last = "", lastFlock = null;
+  const swiped = inTurn(SURPRISES); // whom a swipe brings
   const tileAt = (x, y) => map.find((t) => Math.round(x) === t.x && Math.round(y) === t.y);
   /** Whether x, y lies in open water, `room` tiles clear of any coast, bridge and lighthouse. */
   function free(x, y, room) {
@@ -423,12 +424,11 @@ export function life(under, over, o) {
       if (way) come(what, way);
       return !!way;
     },
-    /** The next of the large ones, in turn (Klaus); who has no place now is passed over. While one is here the next waits
+    /** The next of the large ones, in turn (Klaus); who has no place now comes after the one that has (E-328). While one is here the next waits
      *  until it has gone. */
     surprise() {
       if (visit?.large) { called = true; return false; }
-      for (let i = 0; i < SURPRISES.length; i++) if (me.call(SURPRISES[turn++ % SURPRISES.length])) return true;
-      return false;
+      return swiped.next((what) => me.call(what));
     },
     /** The large one that is on the place x, y now, with all its places; or null. */
     guestAt(x, y) {
