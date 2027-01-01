@@ -235,7 +235,7 @@ export function life(under, over, o) {
    *  between and beyond them, too. `less`: how much better another place would be (a flag, fish, the spring or the whirlpool). */
   function waters() {
     // While the game goes on a place under a box is only the last choice; the sea at the end has room enough without them (E-331).
-    const open = o.view?.() ?? (() => true), all = map.flatMap((t, i) => (waterOnly(TILES.get(t.id)) && seen(t) && (!sea.goal || open(t.x, t.y)) ? [{ x: t.x, y: t.y, less: (open(t.x, t.y) ? 0 : 8) + (flags.has(i) ? 4 : 0) + (plans.get(`${t.x},${t.y}`)?.fish.length ? 2 : 0) + (t.id === "spring" || t.id === "lake" ? 1 : 0), ...(t.id === "lake" ? { pool: warp([t.x, t.y]) } : {}) }] : []));
+    const open = o.view?.() ?? (() => true), all = map.flatMap((t) => (waterOnly(TILES.get(t.id)) && seen(t) && (!sea.goal || open(t.x, t.y)) ? [{ x: t.x, y: t.y, less: (open(t.x, t.y) ? 0 : 8) + (flags.has(`${t.x},${t.y}`) ? 4 : 0) + (plans.get(`${t.x},${t.y}`)?.fish.length ? 2 : 0) + (t.id === "spring" || t.id === "lake" ? 1 : 0), ...(t.id === "lake" ? { pool: warp([t.x, t.y]) } : {}) }] : []));
     if (!sea.goal) return all;
     const c = o.camera(), laid = new Set(map.map((t) => `${t.x},${t.y}`)), far = Math.ceil(Math.hypot(over.clientWidth, over.clientHeight) / 2 / c.size);
     for (let y = Math.round(c.y) - far; y <= c.y + far; y++) for (let x = Math.round(c.x) - far; x <= c.x + far; x++) if (!laid.has(`${x},${y}`) && Math.hypot(x - sea.x, y - sea.y) < sea.r - 1 && seen({ x, y }) && open(x, y)) all.push({ x, y, less: 0 });
@@ -438,7 +438,7 @@ export function life(under, over, o) {
       const on = visit?.large ? placesOf(visit.what, now() - visit.from, visit.spot) : [];
       return on.some(([u, v]) => u === Math.round(x) && v === Math.round(y)) ? { what: visit.what, places: on } : null;
     },
-    /** The tiles (their places in the map) where a flag stands. */
+    /** The tiles ("x,y") where a flag stands. */
     setFlags(list) { flags = new Set(list); },
   };
   return me;

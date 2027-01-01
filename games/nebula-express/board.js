@@ -13,7 +13,7 @@
 // the side panels with them.
 // After his third game (E-128): the table chooses who goes first here (a tap on a plate picks, Start begins, as Copper
 // Pipes' E-098), a marker on the first company's plate moves one seat clockwise every round; the orders are shown by
-// kind (Fly, Recruit and Pass, Build, Refit); the left panel keeps a log of the last two rounds; a company's network
+// kind (Fly, Recruit and Pass, Build, Refit); the left panel keeps a log of the last five rounds; a company's network
 // lights up when its player taps the phone's banner, or anyone taps its plate here.
 // E-129: taps on the event cards (the wormhole's arch with a drain, a star or a lane or a cluster lit) and on passengers'
 // faces (plates, log) light their stars; a legend for the rings; a cheerful "whee-ding" when a passenger arrives
@@ -510,7 +510,7 @@ export function mount(root, ctx) {
   }
 
   /**
-   * The round log (Klaus, E-128): what each of the last two rounds did, newest first, a line per company and kind as
+   * The round log (Klaus, E-128): what each of the last five rounds did (E-169), newest first, a line per company and kind as
    * they were carried out. While the board still shows a round, that round is left out until it has been shown.
    */
   function logHTML() {

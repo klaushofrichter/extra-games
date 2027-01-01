@@ -2138,13 +2138,13 @@ function voids(v, game) {
 	}
 	return out;
 }
-/** Cards this seat cannot see: not in its hand, not played, not (for a declarer who took it) the skat. */
+/** Cards that may still be played against this seat: not in its hand, not played, not (for a declarer who took it) the
+* skat. An Ouvert declarer's open cards are among them (E-333). */
 function unseen(v) {
 	const seen = /* @__PURE__ */ new Set([
 		...v.hand,
 		...v.played.map((p) => p.card),
-		...v.seat === v.declarer && v.skat ? v.skat : [],
-		...v.open ?? []
+		...v.seat === v.declarer && v.skat ? v.skat : []
 	]);
 	return deck().filter((c) => !seen.has(c));
 }

@@ -11,12 +11,12 @@ export interface Depth { /** Moves weighed, and how far behind the best they may
 export const DEPTH: Depth = { width: 5, within: 6, draws: 6, rounds: 1, trust: 0.3 };
 
 interface House { seat: number; left: number; score: number }
-interface Sea { map: Placed[]; banners: Banner[]; houses: House[]; turn: number; river: string[]; pile: string[]; tile: string | null; other: string | null }
+interface Sea { map: Placed[]; banners: Banner[]; houses: House[]; turn: number; river: string[]; pile: string[]; tile: string | null; other: string | null; gone?: string[] }
 type Part = number | "tower" | null;
 interface Try { value: number; id: string; spot: Spot; part: Part }
 
 const places = (s: Sea, id: string) => (TILES.get(id)!.parts.some((p) => p.kind === "river") ? riverSpots(s.map, id) : spots(s.map, id));
-const seenOf = (s: Sea): Seen => ({ phase: "lay", turn: s.houses[s.turn]!.seat, tile: s.tile, other: s.other, places: [], map: s.map, banners: s.banners, houses: s.houses, pile: s.river.length + s.pile.length + (s.other ? 1 : 0), choices: [], recalls: [], moves: 0 });
+const seenOf = (s: Sea): Seen => ({ phase: "lay", turn: s.houses[s.turn]!.seat, tile: s.tile, other: s.other, gone: s.gone, places: [], map: s.map, banners: s.banners, houses: s.houses, pile: s.river.length + s.pile.length + (s.other ? 1 : 0), choices: [], recalls: [], moves: 0 });
 
 /** Every move of the one whose turn it is, and its value at first sight. */
 function moves(s: Sea, w: Weights, like?: Liking): Try[] {
@@ -34,7 +34,7 @@ function paidTo(houses: House[], paid: { seat: number; points: number; back: num
 }
 /** The turn ends: what is closed pays, and the next tile is drawn. */
 function ended(s: Sea, land: Land, houses: House[]): Sea {
-  const done = settle(land, regions(land.map)), n: Sea = { map: land.map, banners: done.land.banners, houses: paidTo(houses, done.paid), turn: (s.turn + 1) % houses.length, river: s.river, pile: s.pile, tile: null, other: s.other };
+  const done = settle(land, regions(land.map)), n: Sea = { map: land.map, banners: done.land.banners, houses: paidTo(houses, done.paid), turn: (s.turn + 1) % houses.length, river: s.river, pile: s.pile, tile: null, other: s.other, gone: s.gone };
   return drawn(n);
 }
 function drawn(n: Sea): Sea {
@@ -74,7 +74,7 @@ function on(s: Sea, turns: number, w: Weights): Sea {
 /** The tiles to come in some order: those of the current with its end last, then the others. */
 function draws(v: Seen, random: () => number, hand: (string | null | undefined)[]): { river: string[]; pile: string[] } {
   const count = new Map([...LAND, ...RIVER].map((t) => [t.id, t.count]));
-  for (const id of [...v.map.map((t) => t.id), ...hand]) if (id) count.set(id, count.get(id)! - 1);
+  for (const id of [...v.map.map((t) => t.id), ...(v.gone ?? []), ...hand]) if (id) count.set(id, count.get(id)! - 1);
   const mixed = (from: { id: string }[]) => {
     const all = from.flatMap((t) => Array<string>(Math.max(0, count.get(t.id)!)).fill(t.id));
     for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [all[i], all[j]] = [all[j]!, all[i]!]; }
@@ -92,7 +92,7 @@ export function expert(v: Seen, seat: number, random: () => number, style: Style
   if (v.phase === "lay" && v.aim && v.places.some((p) => p.x !== v.aim!.x || p.y !== v.aim!.y)) return { name: "lay", payload: { x: v.aim.x, y: v.aim.y, turn: v.aim.turn, moves: v.moves } };
   const like: Liking = { seat, taste: STYLES[style] ?? STYLES.balanced }, w = { ...WEIGHTS, rival: WEIGHTS.rival * like.taste.care, all: WEIGHTS.all * like.taste.care };
   const houses = v.houses.map((h) => ({ seat: h.seat, left: h.left, score: h.score })), turn = houses.findIndex((h) => h.seat === seat), turns = Math.round(d.rounds * houses.length);
-  const base = { map: v.map, banners: v.banners, houses, turn, tile: v.tile, other: v.other ?? null };
+  const base = { map: v.map, banners: v.banners, houses, turn, tile: v.tile, other: v.other ?? null, gone: v.gone };
   type Option = { move: Move; first: number; after: (s: Sea) => Sea };
   let options: Option[];
   if (v.phase === "lay") {
