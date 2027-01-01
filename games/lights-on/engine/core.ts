@@ -39,7 +39,7 @@ export const KIND_OF: Kind[] = KINDS.flatMap((k) => Array<Kind>(RULES.deck[k]).f
 
 export interface Placed { id: number; kind: LineKind; rot: number; seat: number }
 export interface Stats {
-  laid: number; dead: number; lights: number; districts: number; surge: number; cut: number; dark: number; blown: number; fixed: number; helped: number;
+  laid: number; dead: number; lights: number; surge: number; cut: number; dark: number; blown: number; fixed: number; helped: number;
   looks: number; tossed: number; hit: number; fav: number; won: number; starWins: number;
   /** How many rounds this seat has been crew and stargazer: together the rounds played. */
   crew: number; stars: number;

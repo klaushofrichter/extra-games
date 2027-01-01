@@ -11,7 +11,8 @@ import { HELP } from "../scripts/orbit-burn-help.ts";
 import { linksFile, look } from "../scripts/orbit-burn-links.ts";
 import { rulesPicture } from "../scripts/orbit-burn-maps.ts";
 import { trackData } from "../scripts/orbit-burn-track-data.ts";
-import { race, rng } from "../scripts/orbit-burn-sim.ts";
+import { race } from "../scripts/orbit-burn-sim.ts";
+import { createRng as rng } from "../.games-service/packages/sdk/src/index.ts";
 
 const tracks = MAPS.flatMap((m) => [m, mapOf(`${m.id}-ccw`)]).map((m) => buildTrack(m));
 const rules = (laps = 3, more: Partial<Rules> = {}): Rules => ({ laps, cards: 24, thrusters: true, order: "leader", dock: "stop", swap: false, ...more });

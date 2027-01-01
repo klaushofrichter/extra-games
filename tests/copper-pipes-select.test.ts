@@ -7,23 +7,13 @@ import { withStatistics } from "../.games-service/apps/table-host/src/stats.ts";
 import type { LogRecord } from "../.games-service/apps/table-host/src/runtime.ts";
 import { timeoutChoice, type State } from "../games/copper-pipes/rules.ts";
 import { quickAgent } from "../games/copper-pipes/ai/agent.ts";
-import { loadGame, replaysExactly, seats, start as startGame, type Game } from "./harness.ts";
+import { loadGame, replaysExactly, seats, start as startGame, startPicked as start, type Game } from "./harness.ts";
 
 let game: Game;
 beforeAll(async () => {
   game = await loadGame("copper-pipes");
 });
 
-/** A game begun as the table begins it: the board picks the first player in playing order and presses Start. */
-function start(...a: Parameters<typeof startGame>) {
-  const r = startGame(...a);
-  const s = r.state();
-  if (s.phase === "starter") {
-    r.rt.skipTimer(`pick${s.order[0]}`);
-    r.rt.skipTimer("start");
-  }
-  return r;
-}
 const select = (rt: ReturnType<typeof start>["rt"], seat: number, payload: unknown) => rt.submit(seat, { name: "select", payload: payload as any }, "human") as { ok: boolean; reason?: string };
 /** Let virtual time pass (in a game with no turn timer: only the log's settling of quiet records fires meanwhile). */
 function wait(clock: ReturnType<typeof start>["clock"], ms: number) {

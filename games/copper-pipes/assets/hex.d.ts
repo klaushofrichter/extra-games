@@ -1,0 +1,12 @@
+export const RADIUS: number;
+export const DIRS: readonly (readonly [number, number])[];
+export const opp: (d: number) => number;
+export const CELLS: readonly (readonly [number, number])[];
+export const BOILER: number;
+export const cellAt: (q: number, r: number) => number;
+export const NEIGHBOURS: readonly (readonly number[])[];
+export const distance: (cell: number) => number;
+export const MATCHINGS: readonly (readonly number[])[];
+export function rotateMatching(m: readonly number[], rot: number): number[];
+export const COPIES: number;
+export const kindOf: (id: number) => number;

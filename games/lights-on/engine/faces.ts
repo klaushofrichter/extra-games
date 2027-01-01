@@ -1,10 +1,11 @@
 // The townspeople's portraits (E-213): sixteen in people.webp, women 0 to 7, men 8 to 15, each at a table once. A player
 // starts with one that goes with their name, if the name is a common one; any other name gets any portrait. Nothing about
 // it is kept or said, and everybody can take another portrait on their phone.
+import { FACES, isWoman } from "../assets/portraits.js";
 import type { Chance } from "./game.ts";
 
-export const FACES = 16;
-const WOMEN = [0, 1, 2, 3, 4, 5, 6, 7], MEN = [8, 9, 10, 11, 12, 13, 14, 15];
+export { FACES };
+const ALL = Array.from({ length: FACES }, (_, i) => i), WOMEN = ALL.filter(isWoman), MEN = ALL.filter((f) => !isWoman(f));
 const words = (s: string) => new Set(s.trim().split(/\s+/));
 /** The platform's own names for AI players (games-service D-081): "Mia (AI)". */
 const AI_WOMEN = words("anna bea cleo emma ida lena lisa mia nora rosa sara zoe"), AI_MEN = words("ben bob finn jack leo max noah otto paul sam tom theo");
@@ -63,8 +64,8 @@ export function facesFor(name: string): number[] {
 }
 /** A free portrait for a name: one that goes with it if there is any, else any other. */
 export function faceFor(name: string, taken: number[], c: Chance): number {
-  const all = Array.from({ length: FACES }, (_, i) => i), free = (l: number[]) => l.filter((f) => !taken.includes(f));
-  const from = free(facesFor(name)).length ? free(facesFor(name)) : free(all);
+  const free = (l: number[]) => l.filter((f) => !taken.includes(f));
+  const from = free(facesFor(name)).length ? free(facesFor(name)) : free(ALL);
   return from[Math.floor(c.random() * from.length)] ?? 0;
 }
 /** Everybody's portrait at the start: names that say something first, so that the others take what is left. */

@@ -47,7 +47,7 @@ export interface Ship {
   place: number;
   blocked: number; moves: number; wasted: number;
 }
-export interface Race { round: number; rules: Rules; ships: Ship[]; queue: number[]; dragged: number[]; behind: number[]; finished: number; /** How many were over the line before this round. */ home?: number; /** Moved with Early Ignition this round: they move first in the next one, whatever their position. */ first?: number[]; /** Each ship's start push. */ push?: number[] }
+export interface Race { round: number; rules: Rules; ships: Ship[]; queue: number[]; dragged: number[]; finished: number; /** How many were over the line before this round. */ home?: number; /** Moved with Early Ignition this round: they move first in the next one, whatever their position. */ first?: number[]; /** Each ship's start push. */ push?: number[] }
 export type Random = () => number;
 /** Where a move can end. */
 export interface Option { to: number; crossed: boolean; finish: boolean; jumped: boolean; side: number }
@@ -71,7 +71,7 @@ export function startRace(t: Track, rules: Rules, mods: (Mod | null)[], random: 
     return { space: 0, line: 0, fueled: false, hand: draw.splice(0, 3), draw, played: [], mod, used: false, pick: null, maySwap: false, place: 0, blocked: 0, moves: 0, wasted: 0 };
   });
   grid.forEach((ship, i) => (ships[ship].space = t.grid[i]));
-  const r: Race = { round: 1, rules, ships, queue: [], dragged: [], behind: [], finished: 0 };
+  const r: Race = { round: 1, rules, ships, queue: [], dragged: [], finished: 0 };
   // The last on the grid moves last, when the good spaces are taken (E-246).
   const push = rules.push ? startPush(t, grid.length) : [];
   if (push.length) { r.push = ships.map(() => 0); push.forEach((n, k) => (r.push![grid.at(-1 - k)!] = n)); }

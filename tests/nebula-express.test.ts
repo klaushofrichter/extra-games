@@ -2,7 +2,7 @@
 // it was), clashes in dispatch order, tolls, Change before the reveal, the time per round, pointing at a star, seat
 // changes, private views, the end and its scoring, and whole games that replay exactly. On games-service's runtime.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { seatEdges, type SeatLayout } from "../.games-service/packages/protocol/src/index.ts";
@@ -12,7 +12,7 @@ import { MAPS } from "../games/nebula-express/assets/maps.js";
 import { starFits } from "../scripts/nebula-room.ts";
 // @ts-ignore: a plain browser module of the game, with no types
 import * as shared from "../games/nebula-express/assets/shared.js";
-import { graphOf, hops, judgeTrip, MODULES, RULES, SPECIES, traitText, wishPossible } from "../games/nebula-express/engine/core.ts";
+import { graphOf, hops, judgeTrip, MODULES, RULES, SPECIES, wishPossible } from "../games/nebula-express/engine/core.ts";
 import { checkOrder, dealCards, DRAW_SHOW_MS, onPoint, onShow, onHide, publicView, seatNameOf, seatView, type State } from "../games/nebula-express/engine/game.ts";
 import { loadGame, replaysExactly, ROOT, seats, start as startGame, type Game } from "./harness.ts";
 
@@ -112,11 +112,33 @@ describe("the maps", () => {
     const real: Record<string, string> = { Antares: "red", Betelgeuse: "red", Aldebaran: "red", Arcturus: "red", Vega: "blue", Rigel: "blue", Sirius: "blue", Deneb: "blue", Spica: "blue", Capella: "yellow", Polaris: "yellow", Procyon: "yellow" };
     for (const m of Object.values(MAPS)) for (const s of m.stars) if (real[s.n]) expect(s.c, `${m.id} ${s.n}`).toBe(real[s.n]);
   });
-  it("the phone's and board's words for the aliens and modules match the rules", () => {
-    expect(shared.SPECIES_INFO.map((x: any) => x.name)).toEqual(SPECIES.map((x) => x.name));
-    expect(shared.SPECIES_ID).toEqual(SPECIES.map((x) => x.id));
-    SPECIES.forEach((sp, i) => expect(shared.SPECIES_INFO[i].trait).toBe(traitText(sp.trait)));
-    expect(Object.keys(shared.MODULE_INFO)).toEqual(Object.keys(MODULES));
+  it("45 passengers, each once, with a portrait and a trait in words; the modules as the rules have them", () => {
+    expect(new Set(shared.SPECIES_ID).size).toBe(45);
+    for (const id of shared.SPECIES_ID) expect(existsSync(new URL(`../games/nebula-express/assets/alien-${id}.webp`, import.meta.url)), id).toBe(true);
+    expect([...new Set(shared.SPECIES_INFO.map((x: any) => `${x.traitShort} | ${x.trait}`))].sort()).toMatchInlineSnapshot(`
+      [
+        "Avoids Ember | Avoids Ember stars: +2 Smiles",
+        "Avoids Ice | Avoids Ice stars: +2 Smiles",
+        "Avoids Sun | Avoids Sun stars: +2 Smiles",
+        "Big tipper | Big tipper: +3¢",
+        "Big tipper | Big tipper: +4¢",
+        "Chatterbox | Chatterbox: +1 Smile for each other passenger",
+        "Collector | Collector: three star kinds, +3 Smiles",
+        "Easygoing | Easygoing: +1 Smile",
+        "Group | Group: 2 cabins, fare ×2",
+        "Homebody | Homebody: ends on your network, +3 Smiles",
+        "In a hurry | In a hurry: at most 3 lanes, +3 Smiles",
+        "Loves Ember | Loves Ember stars: +1 Smile each",
+        "Loves Garden | Loves Garden stars: +1 Smile each",
+        "Loves Ice | Loves Ice stars: +1 Smile each",
+        "Loves Sun | Loves Sun stars: +1 Smile each",
+        "Penny-pincher | Penny-pincher: no tolls, +2 Smiles",
+        "Shy | Shy: only your own lanes, +3 Smiles",
+        "Sightseer | Sightseer: past a sight, +3 Smiles",
+        "Thrill-seeker | Thrill-seeker: a hyperlane, +3 Smiles",
+      ]
+    `);
+    expect(shared.MODULE_INFO).toBe(MODULES);
   });
 });
 

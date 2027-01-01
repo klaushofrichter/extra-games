@@ -97,20 +97,9 @@ def confirm(d, button):
 
 def rules_sheet(T, d):
     """The rules on the phone (games-service D-099): the title, the table's settings, every picture loaded."""
-    if d.locator("#tab-table").count():
-        d.locator("#tab-table").click()
-    d.locator("[data-rules]").click()
-    d.locator(".rules-modal .md h2, .rules-modal .md h3").first.wait_for(state="attached")
-    assert "Mahjong" in d.inner_text(".rules-modal .rules-head h2")
-    assert d.locator(".rules-settings tr").count() == len(MANIFEST["settings"]), d.locator(".rules-settings tr").count()
-    imgs = d.locator(".rules-modal .md img")
-    assert imgs.count() >= 3, imgs.count()
-    for i in range(imgs.count()):
-        img = imgs.nth(i)
-        img.scroll_into_view_if_needed()
-        wait(lambda: img.evaluate("i => i.complete && i.naturalWidth > 0"), 10, f"rules picture {i + 1}")
-        if i == 0:
-            T.shot(d, "rules-tiles")
+    T.open_rules(d, "Mahjong", len(MANIFEST["settings"]), state="attached")
+    n = T.rules_pictures(d, ["rules-tiles"])
+    assert n >= 3, n
     # What lies at a seat on the board (E-184): left, right and above the plate.
     seat = d.locator(".rules-modal .md :is(h2, h3, h4, h5)", has_text="At your seat on the board")
     seat.scroll_into_view_if_needed()
@@ -118,10 +107,7 @@ def rules_sheet(T, d):
     time.sleep(0.2)
     assert "Left of the plate" in d.inner_text(".rules-modal .md")
     T.shot(d, "rules-seat")
-    d.locator(".rules-modal .rules-close").click()
-    d.wait_for_selector(".rules-modal", state="detached")
-    if d.locator("#tab-game").count():
-        d.locator("#tab-game").click()
+    T.close_rules(d)
 
 
 def settings_order(board, T):
@@ -1017,7 +1003,6 @@ def take_turn(board, d, seen):
         assert n in (14, 11, 8, 5, 2), f"{d.label} discards from {n} tiles"
         t = d.locator(".mjd-tile.drawn") if d.locator(".mjd-tile.drawn").count() else tiles.nth(n - 1)
         tid = t.get_attribute("data-tile")
-        before = board.locator(".mjb-seat .mjb-slot").count()
         if klaus:
             if not seen["reordered"] and n == 14:
                 reorder(d)
@@ -1196,7 +1181,7 @@ def panel_looks(board, T):
     root.evaluate("(e, b) => (e.dataset.background = b)", shown)
 
 
-def claim_time(board, T):
+def claim_time(board):
     """The time to claim changes during the game in the board's gear (E-178): the gear shows the table's new time."""
     gear_pick(board, "Time to claim a discard", "8 seconds")
     time.sleep(0.6)
@@ -1467,7 +1452,7 @@ def four(browser):
         facings(board, T)
         themed_buttons(board)
         worst_case(board, T)
-        claim_time(board, T)
+        claim_time(board)
         gear_pick(board, "Time to claim a discard", "3 seconds")
         looks(board, T, decks, "board")
         themed_buttons(board)  # still, after the worst case's board came and went

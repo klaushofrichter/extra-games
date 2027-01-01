@@ -2,6 +2,8 @@
 // matadors, game values, the bid values, the settlement of a game and the Seeger-Fabian list's points. Pure functions,
 // no state: the rules (rules.ts), the AI (ai/agent.ts) and the tests use them alike.
 
+import { BASE, BID_VALUES, NULL_VALUE } from "./assets/bids.js";
+
 export const SUITS = ["c", "s", "h", "d"] as const;
 export type Suit = (typeof SUITS)[number];
 export const RANKS = ["7", "8", "9", "T", "J", "Q", "K", "A"] as const;
@@ -11,14 +13,13 @@ export type Card = string;
 export type GameType = Suit | "grand" | "null";
 export const GAME_TYPES: GameType[] = ["c", "s", "h", "d", "grand", "null"];
 
+// The game values and the bids: assets/bids.js, which the phone uses, too.
+export { BASE, BID_VALUES, NULL_VALUE };
+
 export const suitOf = (c: Card) => c[0] as Suit;
 export const rankOf = (c: Card) => c[1] as Rank;
 export const isCard = (c: unknown): c is Card => typeof c === "string" && c.length === 2 && (SUITS as readonly string[]).includes(c[0]) && (RANKS as readonly string[]).includes(c[1]);
 
-/** Base values: clubs 12, spades 11, hearts 10, diamonds 9, Grand 24. */
-export const BASE: Record<Exclude<GameType, "null">, number> = { c: 12, s: 11, h: 10, d: 9, grand: 24 };
-/** Null's fixed values: plain, Hand, Ouvert, Ouvert Hand. */
-export const NULL_VALUE = { plain: 23, hand: 35, ouvert: 46, ouvertHand: 59 } as const;
 export const nullValue = (hand: boolean, ouvert: boolean) => (ouvert ? (hand ? NULL_VALUE.ouvertHand : NULL_VALUE.ouvert) : hand ? NULL_VALUE.hand : NULL_VALUE.plain);
 
 /** Card points: ace 11, ten 10, king 4, queen 3, jack 2, the rest 0 (120 in the pack). */
@@ -91,17 +92,6 @@ export function matadors(cards: Card[], game: GameType): { with: boolean; n: num
   return { with: w, n };
 }
 
-/** Every value a bid can have: each Suit and Grand base times every level a game can reach, and the Null values. */
-export function bidValues(): number[] {
-  const out = new Set<number>(Object.values(NULL_VALUE));
-  for (const [g, base] of Object.entries(BASE)) {
-    // The highest level: 1 + all matadors + Hand, Schneider, announced, Schwarz, announced, Ouvert.
-    const top = 1 + trumpOrder(g as GameType).length + 6;
-    for (let level = 2; level <= top; level++) out.add(base * level);
-  }
-  return [...out].filter((v) => v >= 18).sort((a, b) => a - b);
-}
-export const BID_VALUES = bidValues();
 export const nextBid = (bid: number) => BID_VALUES.find((v) => v > bid) ?? null;
 
 export interface Contract {

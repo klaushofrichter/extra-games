@@ -39,7 +39,7 @@ export function platePositions(pos) {
 const BADGE = { up: 18, clear: 6 };
 /** The most a seat can have in front of it (E-177): discards in one hand (26 in theory, see docs/decisions.md E-177;
  *  room for 30), four kongs, seven flowers and seasons while playing (the eighth wins at once), 14 hidden tiles. */
-export const MAX = { discards: 30, meldTiles: 16, melds: 4, bonus: 8, hidden: 14 };
+export const MAX = { discards: 30, melds: 4, bonus: 8, hidden: 14 };
 
 const LONG = {
   kind: "long", d: 540, hw: 960, perRow: 15,

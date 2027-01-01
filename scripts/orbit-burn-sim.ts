@@ -1,12 +1,12 @@
 // Orbit Burn: thousands of races between AI players, for tuning the maps, the decks and the modifiers.
 //   node scripts/orbit-burn-sim.ts [races per row] [maps|dock|swap|order|spare|styles|mods|dealt|all] [map 0-5: each map, then the same the other way round]
+import { createRng } from "../.games-service/packages/sdk/src/index.ts";
 import { choosePick, chooseTurn, STYLES, swapFirst, useFirst, type Style } from "../games/orbit-burn/ai/agent.ts";
 import { cardsFor, endRound, MODS, move, pointsFor, reveal, startRace, swapCard, useNow, viewOf, type Mod, type Race, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, mapOf, MAPS, type Track } from "../games/orbit-burn/engine/track.ts";
 
-export function rng(seed: number) { return () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
 export function race(t: Track, rules: Rules, styles: Style[], mods: (Mod | null)[], seed: number) {
-  const random = rng(seed), grid = styles.map((_, i) => i);
+  const random = createRng(seed), grid = styles.map((_, i) => i);
   for (let i = grid.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [grid[i], grid[j]] = [grid[j], grid[i]]; }
   const r = startRace(t, rules, mods, random, grid);
   let over = false, lead = -1, changes = 0, swaps = 0, dry = new Set<number>();
@@ -41,7 +41,7 @@ const N = Number(process.argv[2] ?? 1000), S = STYLES;
 function summary(t: Track, rules: Rules, n: number, players = t.ships, mods = false, style = S.steady) {
   let swaps = 0, rounds = 0, blocked = 0, moves = 0, drift = 0, dry = 0, changes = 0, left = 0, ships = 0; const pole = Array(players).fill(0);
   for (let k = 0; k < n; k++) {
-    const rand = rng(k + 7), m = Array.from({ length: players }, () => (mods ? MODS[Math.floor(rand() * MODS.length)] : null)), x = race(t, rules, Array(players).fill(style), m, k * 7919 + 1);
+    const rand = createRng(k + 7), m = Array.from({ length: players }, () => (mods ? MODS[Math.floor(rand() * MODS.length)] : null)), x = race(t, rules, Array(players).fill(style), m, k * 7919 + 1);
     rounds += x.r.round - 1; changes += x.changes; swaps += x.swaps; dry += x.dry.size;
     x.r.ships.forEach((s, i) => { ships++; blocked += s.blocked; moves += s.moves; if (s.place < 0) drift++; left += s.hand.length + s.draw.length; if (s.place === 1) pole[x.grid.indexOf(i)]++; });
   }
@@ -58,7 +58,7 @@ export function dealt(t: Track, rules: Rules, styles: Style[], n: number, back: 
   const zero = (): Dealt => ({ n: 0, wins: 0, points: 0, used: 0 }), mods = Object.fromEntries(MODS.map((m) => [m, zero()])) as Record<Mod, Dealt>;
   const grid = styles.map(zero), ships = styles.map(zero);
   for (let k = from; k < from + n; k++) {
-    const random = rng(k * 104729 + 11), pile = [...MODS];
+    const random = createRng(k * 104729 + 11), pile = [...MODS];
     for (let i = pile.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [pile[i], pile[j]] = [pile[j], pile[i]]; }
     const has = pile.splice(0, styles.length);
     has.forEach((m, i) => { if (back(m, i)) { has[i] = pile.splice(Math.floor(random() * pile.length), 1)[0]; pile.push(m); } });

@@ -5,7 +5,7 @@
 // (the default): the length of your pipe, doubled in the Boiler, half lost in a burst. Last front running: survival.
 // Teams of two sit opposite and play together. The board, fittings and path following are in pipes.ts; the AI players
 // in ai/agent.ts.
-import { count, createRng, defineGame, leastAward, list, mostAward, type GameAward, type GameContext, type SeatInfo, type StepInfo } from "@game-table/sdk";
+import { count, createRng, defineGame, leastAward, list, mostAward, type GameAward, type GameContext, type StepInfo } from "@game-table/sdk";
 import { agentFor, quickAgent, type SeatView } from "./ai/agent.ts";
 import {
   BOILER,
@@ -13,6 +13,7 @@ import {
   crossings,
   distance,
   tableInlets,
+  tableOrder,
   isStraight,
   kindOf,
   matchingOf,
@@ -130,18 +131,6 @@ type Events = { name: string; data?: unknown }[];
 type Result = { state: State; events?: Events } | { reject: string };
 
 /**
- * Seats in playing order: clockwise round the table as the board shows it (E-109), from the south edge's right end:
- * south, west, north, east. Along each edge the platform numbers its seats from left to right as that edge sees them
- * (games-service's seatPositions), so clockwise is the higher seat number first. A rotation of the board (facing north)
- * turns the picture and keeps clockwise clockwise. The order is kept in the state at setup.
- */
-const EDGE_ORDER = ["south", "west", "north", "east"] as const;
-export function tableOrder(seats: SeatInfo[]): number[] {
-  const rank = (s: SeatInfo) => (s.edge ? EDGE_ORDER.indexOf(s.edge) : 0);
-  return [...seats].sort((a, b) => rank(a) - rank(b) || b.seat - a.seat).map((s) => s.seat);
-}
-
-/**
  * The time per turn in ms: 0 for no limit, else one of the setting's choices (E-110; a typed number before), at least
  * 7 s (E-117): the board's animations, the gauge that shows after 2 s, its bell at 3 s left and its 2 s heat-up and
  * burst (E-102, E-116), and AI players who rarely see the bell. Any other number (an old table's 5, or a test's) plays
@@ -198,7 +187,7 @@ function shuffleIn(pile: number[], ids: number[], ctx: GameContext) {
 
 /** Running players with fewer fittings than the hand size draw, in playing order from `from`, while the pile lasts. */
 function refill(s: State, from: number, events: Events) {
-  const size = s.handSize ?? HAND;
+  const size = s.handSize;
   const i0 = s.order.indexOf(from);
   for (let k = 0; k < s.order.length; k++) {
     const seat = s.order[(i0 + k) % s.order.length];
@@ -312,7 +301,7 @@ export function place(s0: State, seat: number, id: unknown, rot: unknown, ctx: G
     board,
     order.map((x) => s0.fronts[x]),
     cell,
-    s0.boiler !== false,
+    s0.boiler,
   );
   const moveNo = s0.moveNo + 1;
   const s: State = { ...s0, board, moveNo, players: { ...s0.players }, fronts: { ...s0.fronts }, pile: [...s0.pile] };
@@ -398,7 +387,7 @@ function validSelection(s: State, seat: number, sel: Partial<Selection> | null |
 /** The selections still valid after a placement by `placer`: theirs goes, and any whose fitting left the hand. */
 function keptSelections(s: State, placer: number): Record<number, Selection> {
   const out: Record<number, Selection> = {};
-  for (const [k, sel] of Object.entries(s.selected ?? {})) if (Number(k) !== placer && validSelection(s, Number(k), sel)) out[Number(k)] = sel;
+  for (const [k, sel] of Object.entries(s.selected)) if (Number(k) !== placer && validSelection(s, Number(k), sel)) out[Number(k)] = sel;
   return out;
 }
 
@@ -413,7 +402,7 @@ export function select(s: State, seat: number, id: unknown, rot: unknown): Resul
   if (s.fronts[seat].status !== "running") return { reject: "Your front is out of play" };
   if (typeof id !== "number" || !s.players[seat].hand.includes(id)) return { reject: "That fitting is not in your hand" };
   if (!isRot(rot)) return { reject: "Turn the fitting to one of its six positions" };
-  const cur = s.selected?.[seat];
+  const cur = s.selected[seat];
   if (cur && cur.id === id && cur.rot === rot) return { state: s };
   return { state: { ...s, selected: { ...s.selected, [seat]: { id, rot } } } };
 }
@@ -424,7 +413,7 @@ export function select(s: State, seat: number, id: unknown, rot: unknown): Resul
  * picks the first), unturned.
  */
 export function timeoutChoice(s: State, seat: number): Selection {
-  const own = s.selected?.[seat];
+  const own = s.selected[seat];
   if (validSelection(s, seat, own)) return { id: own.id, rot: own.rot };
   return { id: s.players[seat].hand[0], rot: 0 };
 }
@@ -469,7 +458,7 @@ export function previews(s: State, seat: number): Preview[] {
         board,
         s.order.map((x) => s.fronts[x]),
         cell,
-        s.boiler !== false,
+        s.boiler,
       );
       out.push({ id, rot, moves: moves.map((m) => ({ seat: s.order[m.front], path: m.path, end: m.end })) });
     }
@@ -488,7 +477,7 @@ function publicView(s: State) {
     turn: s.turn,
     phase: s.phase,
     /** Who starts (E-098): the pick (null: Random) and, once begun, the draw with the seed of the board's light show. */
-    starter: s.starter ?? { pick: null, draw: null },
+    starter: s.starter,
     moveNo: s.moveNo,
     board: s.board,
     fronts: s.fronts,
@@ -499,8 +488,8 @@ function publicView(s: State) {
     sideScores: Object.fromEntries(s.order.map((x) => [x, sideScore(s, x)])),
     pile: s.pile.length,
     /** Whether the Boiler is in the middle, and the hand size (E-094): settings, public. */
-    boiler: s.boiler !== false,
-    handSize: s.handSize ?? HAND,
+    boiler: s.boiler,
+    handSize: s.handSize,
     /** The time per turn in ms (0: none), for the board's pressure gauge (E-095). */
     turnMs: s.turnMs,
     last: s.last,
@@ -526,7 +515,7 @@ function seatView(s: State, seat: number): SeatView {
     myTurn,
     previews: previews(s, seat),
     /** This player's own selection as the rules hold it (E-113), or null: never anyone else's. */
-    selected: s.selected?.[seat] ?? null,
+    selected: s.selected[seat] ?? null,
   };
 }
 
@@ -656,7 +645,7 @@ export default defineGame<State>({
     const score = (x: number) => frontScore(s.fronts[x]);
     const ranking = [...s.order].sort((a, b) => sideScore(s, b) - sideScore(s, a) || score(b) - score(a));
     const how: Record<FrontStatus, string> = { running: "still running", vented: "vented", burst: "burst", sealed: "sealed in the Boiler" };
-    const boiler = s.boiler !== false;
+    const boiler = s.boiler;
     let text: string;
     const verb = names.length === 1 ? "wins" : "win";
     if (s.mode === "survival" && s.order.length > 1) {
@@ -709,7 +698,7 @@ export default defineGame<State>({
         mode: s.mode,
         teams: s.teams,
         boiler,
-        handSize: s.handSize ?? HAND,
+        handSize: s.handSize,
         fittings: s.moveNo,
         ending: s.ending,
         scores: Object.fromEntries(s.order.map((x) => [name(x), score(x)])),
@@ -739,11 +728,11 @@ export default defineGame<State>({
     // A selection (quiet, E-113): which fitting and how far turned stays private, also in the move list.
     if (step.kind === "intent" && step.intent?.name === "select") return { text: "picks or turns a fitting on the phone" };
     // Who starts (E-098): the start, and the board's picks.
-    if (step.before.phase === "starter" && a.phase !== "starter" && a.starter?.draw) {
+    if (step.before.phase === "starter" && a.phase !== "starter" && a.starter.draw) {
       const d = a.starter.draw;
       return { text: `${a.players[d.seat]?.name ?? "?"} starts (${d.random ? "drawn at random" : "picked on the board"})` };
     }
-    if (step.kind === "timer" && a.phase === "starter" && step.before.starter?.pick !== a.starter?.pick)
+    if (step.kind === "timer" && a.phase === "starter" && step.before.starter.pick !== a.starter.pick)
       return { text: a.starter.pick === null ? "back to a random draw" : `${a.players[a.starter.pick]?.name ?? "?"} picked to start` };
     const lm = a.last;
     if ((step.kind === "intent" || step.kind === "timer") && lm && lm.no === a.moveNo && lm.no !== step.before.moveNo) {

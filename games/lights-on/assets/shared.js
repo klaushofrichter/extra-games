@@ -61,8 +61,7 @@ export function noUse(kind, at, faulty) {
 export const lookedAt = (kind, at, cell) => (kind === "look" && cell !== null && district(cell) && !at.cells.includes(cell) ? `${placeName(cell)} ${CORNERS.includes(cell) ? "had light already: it works." : "is no corner: it always works."}` : null);
 export const ACTIONS = ["blow", "fix", "cut", "look"];
 export const actionPos = (kind) => `background-position:${((ACTIONS.indexOf(kind) * 100) / 3).toFixed(3)}% 0`;
-/** A portrait in people.webp, 0 to 15 (engine/faces.ts). It says nothing about anybody's role. */
-export const FACES = 16;
+/** A portrait in people.webp, 0 to 15 (portraits.js). It says nothing about anybody's role. */
 export const facePos = (i) => `background-position:${(((i % 4) * 100) / 3).toFixed(3)}% ${((Math.floor(i / 4) * 100) / 3).toFixed(3)}%`;
 export const rolePos = (role) => `background-position:${role === "stars" ? 100 : 0}% 0`;
 

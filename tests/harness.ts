@@ -41,6 +41,19 @@ export function start(game: Game, n: number, settings: Record<string, unknown> =
 }
 
 /**
+ * A running game begun as the table begins it (Copper Pipes E-098): with people at the table the board picks the first
+ * player in playing order and presses Start (its pick and start timers fired early, as the board does).
+ */
+export function startPicked(...a: Parameters<typeof start>) {
+  const r = start(...a), s = r.state();
+  if (s.phase === "starter") {
+    r.rt.skipTimer(`pick${s.order[0]}`);
+    r.rt.skipTimer("start");
+  }
+  return r;
+}
+
+/**
  * Play AI moves with `choose` (from the seat's view) until the game ends, firing timers whenever `waiting(state)`
  * says nobody is to move (by default: the phase is not `playing`, as between rounds).
  */

@@ -51,16 +51,6 @@ export function cardBack(w, h, prefs) {
   return sized(w, h, CARDS.card("back", { back: BACKS[look(prefs).back].id }), " sk-back");
 }
 
-/**
- * The values a bid can have, made from the game values as the rules make them (skat.ts): each base value (clubs 12,
- * spades 11, hearts 10, diamonds 9, Grand 24) times every level a game can reach, and Null's 23, 35, 46 and 59.
- */
-export const BID_VALUES = (() => {
-  const out = new Set([23, 35, 46, 59]);
-  for (const [base, trumps] of [[12, 11], [11, 11], [10, 11], [9, 11], [24, 4]]) for (let level = 2; level <= 1 + trumps + 6; level++) out.add(base * level);
-  return [...out].filter((v) => v >= 18).sort((a, b) => a - b);
-})();
-
 // ---------- sorting a hand ----------
 
 const JACKS = ["cJ", "sJ", "hJ", "dJ"];

@@ -3,7 +3,7 @@
 // timer the rules start; while it runs the AI players wait, and nothing else of the rules changes for it.
 import { beforeAll, describe, expect, it } from "vitest";
 // @ts-ignore: a plain browser module of the game, with no types
-import { DEAL_GRACE_MS, DEAL_MS as SHOWN_MS, DEAL_REDUCED_MS, dealElapsed, dealSchedule, dealSig, freshDeal, fromDealer, revealedAt, shortened, shownAt } from "../games/mahjong/assets/deal-hk.js";
+import { DEAL_GRACE_MS, DEAL_REDUCED_MS, dealElapsed, dealSchedule, dealSig, freshDeal, fromDealer, revealedAt, shortened, shownAt } from "../games/mahjong/assets/deal-hk.js";
 import { DEAL_MS, deal, onDealTimer, onDiscard, onHandTimer, publicHk, seatHk, setupHk, type HkSettings, type HkState } from "../games/mahjong/engine/hk.ts";
 import { loadGame, start, type Game } from "./harness.ts";
 
@@ -35,8 +35,7 @@ const scheduleOf = (s: HkState) => {
 };
 
 describe("the deal's schedule (E-194)", () => {
-  it("lasts as long as the rules' deal timer at most, and the two agree", () => {
-    expect(SHOWN_MS).toBe(DEAL_MS);
+  it("lasts as long as the rules' deal timer at most", () => {
     for (let seed = 1; seed <= 300; seed++) {
       const { s } = dealt(seed);
       if (s.phase !== "turn") continue;

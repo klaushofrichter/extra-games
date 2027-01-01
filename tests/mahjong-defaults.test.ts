@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 // @ts-ignore: a plain browser module of the game, with no types
 import { BACKGROUND_CHOICES, BACKGROUNDS, DEFAULT_BACKGROUND, RANDOM, RANDOM_BACKGROUNDS, shownBackground } from "../games/mahjong/assets/looks.js";
-import { RANDOM_BACKGROUNDS as ENGINE_RANDOM } from "../games/mahjong/engine/tiles.ts";
 import { decide } from "../games/mahjong/ai/agent.ts";
 import { hard } from "../games/mahjong/ai/hard.ts";
 import type { HkState } from "../games/mahjong/engine/hk.ts";
@@ -41,11 +40,11 @@ describe("the defaults (E-182)", () => {
 });
 
 describe("the background: Random (E-182)", () => {
-  it("is the first choice and the default; it draws from the five pictures, the same list as the rules'", () => {
+  it("is the first choice and the default; it draws from the five pictures", () => {
     expect(DEFAULT_BACKGROUND).toBe(RANDOM);
     expect(BACKGROUND_CHOICES[0].id).toBe(RANDOM);
     expect(BACKGROUND_CHOICES.slice(1)).toEqual(BACKGROUNDS);
-    expect(RANDOM_BACKGROUNDS).toEqual([...ENGINE_RANDOM]);
+    expect(RANDOM_BACKGROUNDS).toEqual(BACKGROUNDS.filter((b: { image?: unknown }) => b.image).map((b: { id: string }) => b.id));
     expect(RANDOM_BACKGROUNDS).toHaveLength(5);
   });
 

@@ -1,6 +1,7 @@
 // Mahjong solitaire (docs/mahjong-plan.md section 5): pure functions on a plain-JSON state. Layouts of layers, the
 // free-tile rule, matching pairs, deals built backwards so that every deal can be cleared, Hint from a known way
 // through (kept, re-paired or searched again after every move), unlimited Undo, Reset and a new deal by number.
+import { LAYOUT_NAMES } from "../assets/kinds.js";
 import { kindOf, KINDS, matchClass, rng, shuffle } from "./tiles.ts";
 import { musicView, type Music } from "./music.ts";
 
@@ -16,7 +17,7 @@ const row = (z: number, y: number, x0: number, n: number) => rect(z, x0, y, n, 1
 
 export const LAYOUTS: Record<string, { name: string; pos: Pos[] }> = {
   turtle: {
-    name: "Turtle",
+    name: LAYOUT_NAMES.turtle,
     pos: [
       ...row(0, 0, 2, 12), ...row(0, 2, 6, 8), ...row(0, 4, 4, 10), ...row(0, 6, 2, 12),
       ...row(0, 8, 2, 12), ...row(0, 10, 4, 10), ...row(0, 12, 6, 8), ...row(0, 14, 2, 12),
@@ -25,22 +26,22 @@ export const LAYOUTS: Record<string, { name: string; pos: Pos[] }> = {
     ],
   },
   pyramid: {
-    name: "Pyramid",
+    name: LAYOUT_NAMES.pyramid,
     pos: [...rect(0, 0, 0, 12, 6), ...rect(1, 2, 1, 10, 4), ...rect(2, 4, 3, 8, 2), ...rect(3, 6, 3, 4, 2), ...rect(4, 8, 4, 2, 1)],
   },
   fortress: {
-    name: "Fortress",
+    name: LAYOUT_NAMES.fortress,
     // A flat, wide wall with towers: long rows (the hardest shape for the deals), its proof's third layout.
     pos: [...rect(0, 0, 0, 16, 4), ...rect(1, 1, 1, 14, 3), ...rect(2, 3, 2, 12, 2), ...rect(3, 9, 3, 2, 1)],
   },
   pagoda: {
-    name: "Little pagoda",
+    name: LAYOUT_NAMES.pagoda,
     // A short game: 72 tiles in four storeys.
     pos: [...rect(0, 0, 0, 10, 4), ...rect(1, 2, 1, 8, 3), ...rect(2, 6, 2, 3, 2), ...rect(3, 6, 3, 2, 1)],
   },
   // Phase 2 (E-170). New layouts go at the end: a layout's place in this list is part of its deals' numbers.
   dragon: {
-    name: "Dragon",
+    name: LAYOUT_NAMES.dragon,
     // A long body with two humps rising in layers, legs below, a tail to the left and a horned head to the right.
     pos: [
       ...row(0, 6, 4, 14), ...row(0, 8, 4, 14), // the body
@@ -55,7 +56,7 @@ export const LAYOUTS: Record<string, { name: string; pos: Pos[] }> = {
     ],
   },
   bridges: {
-    name: "Bridges",
+    name: LAYOUT_NAMES.bridges,
     // Two towers joined by three bridges, the middle one (two rows wide) built up.
     pos: [
       ...rect(0, 0, 0, 5, 6), ...rect(0, 26, 0, 5, 6), // the towers' feet

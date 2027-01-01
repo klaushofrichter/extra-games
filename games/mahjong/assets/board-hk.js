@@ -137,7 +137,7 @@ export function hkBoard(box, ctx) {
       const d = dealing?.shown;
       const count = d ? Math.max(0, d.count[seat] ?? 0) : p.count;
       const shownBonus = d ? p.bonus.slice(0, d.bonus[seat] ?? 0) : p.bonus;
-      const key = JSON.stringify([p.discards, p.melds, shownBonus, count, last, open, s.edge, [...landing], canPullClaim()]);
+      const key = JSON.stringify([p.discards, p.melds, shownBonus, count, last, open, s.edge, p.discards.filter((t) => landing.has(t)), !!open && canPullClaim()]);
       if (key === s.g.key && !force) continue;
       s.g.key = key;
       const n = p.discards.length, g = geo(s.edge);

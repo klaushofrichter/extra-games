@@ -86,7 +86,6 @@ export interface Step {
   blind?: number;
   /** recruit: passengers sent back to the deck first (E-129) */
   back?: number;
-  missed?: number;
   /** recruit: each Spaceport passenger it chose that an earlier company took first, with that company (E-206) */
   lostTo?: { seat: number; species: number }[];
   /** recruit: passengers it had room for but got none, the deck being empty (E-206) */
@@ -138,16 +137,15 @@ export interface State {
   /** the round before `last` (E-128: the board's round log shows two) */
   prev: RoundLog | null;
   /** the rounds before `prev`, newest first, so the board's round log shows five (Klaus, E-169) */
-  older?: RoundLog[];
+  older: RoundLog[];
   lastPoint: Record<number, number>;
   /** lane → how often it was flown (Busiest Lane) */
   traffic: number[];
   /**
    * star → how many delivered trips passed through it, neither starting nor ending there (E-195: the board's star panel
-   * counts a star's travels as these and the trips that started or ended there, from the delivered rows). Games begun
-   * before it have none and count from their next Fly on.
+   * counts a star's travels as these and the trips that started or ended there, from the delivered rows).
    */
-  through?: number[];
+  through: number[];
   ending: "rounds" | "lanes" | "passengers" | null;
   winners: number[];
 }
@@ -582,13 +580,13 @@ export function checkOrder(s: State, seat: number, o: unknown): string | null {
 }
 
 /** Booked out (E-128): the company holds as many passengers as it may. */
-export const bookedOut = (s: State, c: Company) => c.hand.length >= handLimitOf(c);
+export const bookedOut = (c: Company) => c.hand.length >= handLimitOf(c);
 /** The order a company gets when the time runs out: its own selection if legal, else Recruit from the deck, or Pass when booked out. */
 export function fallbackOrder(s: State, seat: number): Order {
   const sel = s.selection[seat];
   if (sel && !checkOrder(s, seat, sel)) return sel;
   const c = s.companies[seat];
-  if (bookedOut(s, c)) return { kind: "pass" };
+  if (bookedOut(c)) return { kind: "pass" };
   return { kind: "recruit", take: Array.from({ length: Math.min(recruitTakeOf(s, c), handLimitOf(c) - c.hand.length) }, () => "deck" as const) };
 }
 /** The orders are carried out by kind (Klaus, E-128): every Fly, then Recruit and Pass, then Build, then Refit; within
@@ -640,7 +638,6 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
         c.hand = c.hand.filter((x) => x !== t.card);
         c.delivered.push(t.card);
         for (const id of t.lanes) if (id < g.lanes.length) s.traffic[id]++;
-        s.through ??= g.map.stars.map(() => 0);
         for (const x of r.stars.slice(1, -1)) s.through[x]++;
         const st = c.stats;
         st.fares += r.fareSmiles;
@@ -690,7 +687,6 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
     } else if (o.kind === "recruit") {
       step.took = [];
       step.blind = 0;
-      step.missed = 0;
       // First the passengers sent back go to the bottom of the deck (E-129), then the new ones come.
       const back = (o.back ?? []).filter((id) => c.hand.includes(id));
       if (back.length) {
@@ -707,10 +703,7 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
           step.took.push(s.port[t]!);
           s.port[t] = null;
         } else {
-          if (t !== "deck") {
-            step.missed++;
-            if (portTaken[t]) (step.lostTo ??= []).push(portTaken[t]);
-          }
+          if (t !== "deck" && portTaken[t]) (step.lostTo ??= []).push(portTaken[t]);
           // A blind draw instead (never a passenger someone holds or the Spaceport shows); none when the deck is empty.
           const id = drawFor(s);
           if (id === null) {
@@ -752,7 +745,7 @@ export function resolveRound(s0: State, ctx: Ctx, timedOut: number[] = []): { st
   // A card flung to the board goes once its passenger has left the flinger's hand and the Spaceport (delivered, sent
   // back, recruited by another): the phone could no longer take it back.
   if (s.shown && !s.companies[s.shown.seat]?.hand.includes(s.shown.card) && !s.port.includes(s.shown.card)) s.shown = null;
-  if (s.prev) s.older = [s.prev, ...(s.older ?? [])].slice(0, 3);
+  if (s.prev) s.older = [s.prev, ...s.older].slice(0, 3);
   s.prev = s.last;
   s.last = log;
   for (const seat of s.order) s.locked[seat] = null;
@@ -955,7 +948,14 @@ export function onRoundTimer(s: State, ctx: Ctx): Result {
 
 // ---------- views ----------
 
+/** What everybody sees, worked out once for a state: every step makes a new one (clone), so a state that was shown never changes. */
+const shownOf = new WeakMap<State, ReturnType<typeof makePublic>>();
 export function publicView(s: State) {
+  let v = shownOf.get(s);
+  if (!v) shownOf.set(s, (v = makePublic(s)));
+  return v;
+}
+function makePublic(s: State) {
   const g = graphOf(s.map);
   return {
     map: s.map,
@@ -982,13 +982,13 @@ export function publicView(s: State) {
     next: s.next,
     last: s.last,
     prev: s.prev,
-    older: s.older ?? [],
+    older: s.older,
     starter: s.phase === "starter" ? s.starter : null,
     draw: s.draw,
     shown: s.shown,
     lanesLeft: s.owner.filter((o) => o < 0).length,
     /** E-195: star → delivered trips that passed through it (public: every Fly is shown on the board) */
-    through: s.through ?? g.map.stars.map(() => 0),
+    through: s.through,
     wormLane: wormId(g),
     winners: s.winners,
     ending: s.ending,
@@ -997,7 +997,7 @@ export function publicView(s: State) {
 export type PublicView = ReturnType<typeof publicView>;
 
 export function seatView(s: State, seat: number) {
-  return s.companies[seat] ? playerView(s, seat) : { ...publicView(s), me: seat, watcher: true };
+  return s.companies[seat] ? playerView(s, seat) : { ...publicView(s), me: seat };
 }
 export function playerView(s: State, seat: number) {
   const pub = publicView(s);
@@ -1038,9 +1038,6 @@ export function playerView(s: State, seat: number) {
     selection: s.selection[seat] ?? null,
     myLocked: s.locked[seat] ?? null,
     myTurn: s.phase === "orders" && !s.locked[seat],
-    /** cards seen by everyone: delivered, or taken face up from the Spaceport (for the AI players' count of unseen trips) */
-    seenCards: [...new Set([...Object.values(s.companies).flatMap((x) => x.delivered), ...(s.last?.steps.flatMap((st) => st.took ?? []) ?? [])])],
-    cardsTotal: s.cards.length,
   };
 }
 export type SeatView = ReturnType<typeof seatView>;

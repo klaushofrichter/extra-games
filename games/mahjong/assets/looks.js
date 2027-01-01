@@ -38,8 +38,7 @@ export const BACKGROUND_CHOICES = [
   { id: RANDOM, name: "Random", text: "A different picture for every game: one of the five made for Mahjong." },
   ...BACKGROUNDS,
 ];
-/** What Random draws from (engine/tiles.ts's RANDOM_BACKGROUNDS; a test keeps the two the same). */
-export const RANDOM_BACKGROUNDS = BACKGROUNDS.filter((b) => b.image).map((b) => b.id);
+export { RANDOM_BACKGROUNDS } from "./kinds.js";
 
 export const DEFAULT_DESIGN = "ivory";
 export const DEFAULT_BACKGROUND = RANDOM;

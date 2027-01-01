@@ -154,6 +154,7 @@ export function mount(root, ctx) {
     if (!busy()) while (idleWaiters.length) idleWaiters.shift()();
   };
   const art = {}; // asset name → url, once it has loaded
+  let arrived = 0; // the frame that draws the pictures that have come
   const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const ms = (x) => (reduced() ? 1 : x);
   const wait = (x) => new Promise((r) => setTimeout(r, ms(x)));
@@ -169,8 +170,13 @@ export function mount(root, ctx) {
     img.onload = () => {
       art[name] = asset(name);
       drawnMap = null;
-      if (view) render();
-      if (starPanel && view) starPanel.el.innerHTML = starPanelHTML(starPanel.star);
+      // Pictures that come together are drawn together.
+      arrived ||= requestAnimationFrame(() => {
+        arrived = 0;
+        if (gone || !view) return;
+        render();
+        if (starPanel) starPanel.el.innerHTML = starPanelHTML(starPanel.star);
+      });
     };
     img.src = asset(name);
     return null;
@@ -518,7 +524,7 @@ export function mount(root, ctx) {
     // While the board still shows the last round, its lines wait until it has been shown.
     const showing = running || queue.length > 0;
     // The last five rounds (Klaus, E-169); the log scrolls.
-    const logs = (showing ? [view.prev, ...(view.older ?? [])] : [view.last, view.prev, ...(view.older ?? [])]).filter(Boolean);
+    const logs = (showing ? [view.prev, ...view.older] : [view.last, view.prev, ...view.older]).filter(Boolean);
     const out = [];
     for (const lg of logs.slice(0, 5)) {
       const face = (t) => {
@@ -573,7 +579,7 @@ export function mount(root, ctx) {
   const plates = () => platePositions(info?.seatPositions ?? []);
   const plateAt = (seat) => toMap(plates()[seat] ?? { x: 960, y: 540 });
   /** A company's seat plate (render() marks each with its seat). */
-  const plateOf = (seat) => box.querySelector(`.kit-plate[data-ne-seat="${seat}"]`);
+  const plateOf = (seat) => box.querySelector(`.kit-plate[data-seat="${seat}"]`);
   /** An SVG element in the animation layer. */
   const el = (tag, attrs) => svg(tag, attrs, $(".ne-anim"));
   function liner(seat) {
@@ -873,11 +879,8 @@ export function mount(root, ctx) {
     cue(info, "glow");
     setTimeout(() => g.remove(), NET_MS);
   }
-  /** The plates in the order the kit draws them: the seated players with a place. */
-  const plateSeat = (plate) => {
-    const seated = (info?.players ?? []).filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
-    return seated[[...box.querySelectorAll(".kit-plates > .kit-plate")].indexOf(plate)]?.seat;
-  };
+  /** Whose plate it is (render() writes it on every plate), or undefined. */
+  const plateSeat = (plate) => (plate?.dataset.seat === undefined ? undefined : Number(plate.dataset.seat));
   box.addEventListener("click", (e) => {
     if (!view) return;
     // Who goes first (E-128, as Copper Pipes' E-098): a plate's tap picks (again: Random), Start begins. The board fires
@@ -886,8 +889,8 @@ export function mount(root, ctx) {
       if (!info?.boardControl) return;
       if (e.target.closest(".ne-start")) return void ctx.skipTimer?.("start");
       const plate = e.target.closest(".kit-plates > .kit-plate");
-      const seat = plate && plateSeat(plate);
-      if (seat !== undefined && seat !== null) (cue(info, "ready"), ctx.skipTimer?.(`pick${seat}`));
+      const seat = plateSeat(plate);
+      if (seat !== undefined) (cue(info, "ready"), ctx.skipTimer?.(`pick${seat}`));
       return;
     }
     // The star panel (E-195): any tap closes it (and is used for nothing else).
@@ -895,8 +898,8 @@ export function mount(root, ctx) {
     if (details) {
       // A tap closes the window; on another plate it may be the first of a double tap that opens that one (E-135).
       const plate = e.target.closest(".kit-plates > .kit-plate");
-      const seat = plate && plateSeat(plate);
-      if (seat !== undefined && seat !== null && seat !== details.seat) lastPlateTap = { seat, t: performance.now(), x: e.clientX, y: e.clientY };
+      const seat = plateSeat(plate);
+      if (seat !== undefined && seat !== details.seat) lastPlateTap = { seat, t: performance.now(), x: e.clientX, y: e.clientY };
       return void closeDetails();
     }
     const card = e.target.closest(".ne-right .ne-card[data-port]");
@@ -924,8 +927,8 @@ export function mount(root, ctx) {
       return clusterTap(star);
     }
     const plate = e.target.closest(".kit-plates > .kit-plate");
-    const seat = plate && plateSeat(plate);
-    if (seat === undefined || seat === null) return;
+    const seat = plateSeat(plate);
+    if (seat === undefined) return;
     // A single tap lights the network at once; a second within 300 ms and 30 px opens the company's details.
     const t = performance.now();
     if (lastPlateTap && lastPlateTap.seat === seat && t - lastPlateTap.t <= DOUBLE_TAP_MS && Math.hypot(e.clientX - lastPlateTap.x, e.clientY - lastPlateTap.y) <= DOUBLE_TAP_PX) {
@@ -1405,10 +1408,9 @@ export function mount(root, ctx) {
     drawHighlights();
     renderPanels();
     seatPlates(box, { ...info, seatPositions: plates() }, (seat) => plateText(seat), { active: null });
-    for (const p of box.querySelectorAll(".kit-plates > .kit-plate")) {
-      const seat = plateSeat(p);
-      if (seat !== undefined && seat !== null) p.dataset.neSeat = String(seat);
-    }
+    // The kit draws them in the players' order, those with a place.
+    const seated = info.players.filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
+    box.querySelectorAll(".kit-plates > .kit-plate").forEach((p, i) => { if (seated[i]) p.dataset.seat = String(seated[i].seat); });
     box.classList.toggle("ne-choosing", view.phase === "starter" && !!info.boardControl);
     light();
   }
