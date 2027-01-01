@@ -23,7 +23,7 @@ export async function bundle(): Promise<string> {
   });
   await b.close();
   // The lines naming each module's source path (or region markers) differ by checkout and bundler version: left out.
-  return output[0].code.replace(/^\/\/ (?:#(?:end)?region )?\S+\.ts\n/gm, "").replace(/^\/\/#endregion\n/gm, "");
+  return output[0].code.replace(/^\/\/ (?:#(?:end)?region )?\S+\.[jt]s\n/gm, "").replace(/^\/\/#endregion\n/gm, "");
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

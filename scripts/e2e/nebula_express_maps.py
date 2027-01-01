@@ -55,18 +55,6 @@ def clear_spot(svg, busy=False):
         return best; }""", busy)
 
 
-def seat(n):
-    """n seats at the table: the layout for n, the phone, n - 1 AI players."""
-    layout = 2 if n <= 2 else 4 if n <= 4 else 6 if n <= 6 else 8
-    st = T.a("GET", "/state")
-    for p in st.get("players", []):
-        if p.get("kind") == "ai":
-            T.a("DELETE", f"/players/{p['id']}")
-    T.a("POST", "/layout", {"seats": layout})
-    for _ in range(n - 1):
-        T.a("POST", "/ai", {})
-
-
 def picker(board):
     """The Star map's picture choice: Suited to the players and the seven maps, each picture loaded."""
     pick_game(board, "nebula-express")
@@ -87,13 +75,7 @@ def picker(board):
 
 
 def start(board, d, settings):
-    pick_game(board, "nebula-express")
-    board.locator(".dialog [data-x=yes]").click()
-    time.sleep(0.4)
-    T.a("POST", "/game/settings", {"settings": settings})
-    d.click("#ready")
-    time.sleep(0.4)
-    T.a("POST", "/game/start")
+    T.start_game(board, "nebula-express", [d], settings)
     board.wait_for_selector(".ne-start")
     board.locator(".ne-start").click()
     d.wait_for_selector(".ned-tile", timeout=15000)
@@ -101,7 +83,6 @@ def start(board, d, settings):
 
 def build_round(d):
     """The phone builds (two lanes when it can), else recruits, and waits for the next round."""
-    rnd = T.a("GET", "/state").get("game", {})
     if d.locator(".ned-tile.t-build").count() and d.locator(".ned-tile.t-build").is_enabled():
         d.locator(".ned-tile.t-build").click()
         rows = d.locator(".ned-lanerow")
@@ -132,20 +113,20 @@ def main():
             picker(board)
             T.to_lobby(board)
             # Suited to the players at 2: one of the two small maps.
-            seat(2)
+            T.seat_ai(2)
             start(board, d, {"length": "short"})
             n = board.locator(".ne-star").count()
             assert n in (MAPS["pocket"], MAPS["twin"]), f"{n} stars for Suited to the players at 2"
             print("Suited to the players at 2:", "Twin Moons" if n == MAPS["twin"] else "Pocket Cluster", flush=True)
             T.to_lobby(board)
             # At 3 (E-180): the Trefoil Galaxy.
-            seat(3)
+            T.seat_ai(3)
             start(board, d, {"length": "short"})
             wait(lambda: board.locator(".ne-star").count() == MAPS["trefoil"], 10, "the Trefoil Galaxy for Suited to the players at 3")
             print("Suited to the players at 3: Trefoil Galaxy", flush=True)
             T.to_lobby(board)
             for mid, n in RUNS:
-                seat(n)
+                T.seat_ai(n)
                 start(board, d, {"length": "short", "map": mid})
                 wait(lambda: board.locator(".ne-star").count() == MAPS[mid], 10, f"the {MAPS[mid]} stars of {mid}")
                 assert board.locator(".ne-root .kit-plate").count() == n, f"{n} plates"

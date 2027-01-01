@@ -1,7 +1,7 @@
 // Orbit Burn's board: the track around a free middle, the ships, and two squares in the middle, one with
 // what happens now and one with the last moves; each turns on its spot to the side the game faces. The players' boxes show ship, place, fuel and cards. The moves of
 // a round arrive together and are shown one after another.
-import { esc, playerColor, remainingMs, seatPlates, touchScroll, useStyles } from "/shared/board-kit.js";
+import { esc, playerColor, remainingMs, seatPlates, svg, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingBoard } from "/shared/sling.js";
 import { moveByHand } from "/games/orbit-burn/assets/drag.js";
 import { LINKS } from "/games/orbit-burn/assets/tracks/links.js";
@@ -61,9 +61,7 @@ export function mount(root, ctx) {
   function shipEl(i) {
     let el = ships.get(i);
     if (!el) {
-      el = document.createElementNS("http://www.w3.org/2000/svg", "g");
-      el.setAttribute("class", "ob-ship");
-      $(".ob-ships").append(el);
+      el = svg("g", { class: "ob-ship" }, $(".ob-ships"));
       ships.set(i, el);
       el.dataset.of = String(i);
     }
@@ -223,9 +221,8 @@ export function mount(root, ctx) {
   function found(seat) {
     const i = view ? shipOf(seat) : -1;
     if (i < 0 || view.ships[i].place) return;
-    const el = shipEl(i), r = shape(view.map).w * 0.95, ring = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    const el = shipEl(i), r = shape(view.map).w * 0.95, ring = svg("g", { class: "ob-found" });
     el.querySelector(".ob-found")?.remove();
-    ring.setAttribute("class", "ob-found");
     ring.style.setProperty("--c", colour(i));
     ring.innerHTML = `<circle r="${r}"/><circle class="in" r="${r}"/>`;
     el.append(ring);

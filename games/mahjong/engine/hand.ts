@@ -89,6 +89,12 @@ export function orphansShanten(counts: readonly number[]): number {
   return 13 - kinds - pair;
 }
 
+/** The [sets, partial sets, pair] of these leaves (m·100 + t·10 + p) that no other reaches more of each of. */
+export function bestBlocks(leaves: Iterable<number>): number[][] {
+  const found = [...leaves].map((x) => [Math.floor(x / 100), Math.floor(x / 10) % 10, x % 10]);
+  return found.filter((x) => !found.some((y) => y !== x && y[0]! >= x[0]! && y[1]! >= x[1]! && y[2]! >= x[2]! && (y[0]! > x[0]! || y[1]! > x[1]! || y[2]! > x[2]!)));
+}
+
 /**
  * The blocks one suit's tiles (9 counts) can make: every [sets, partial sets, pair] a split reaches, kept when no
  * other reaches more of each. Remembered per suit pattern: the same patterns come again and again.
@@ -117,8 +123,7 @@ function suitBlocks(c: number[], from: number): number[][] {
     d[i]!--, walk(i + 0, m, t, p), d[i]!++;
   };
   walk(0, 0, 0, 0);
-  const found = [...leaves].map((x) => [Math.floor(x / 100), Math.floor(x / 10) % 10, x % 10]);
-  const best = found.filter((x) => !found.some((y) => y !== x && y[0]! >= x[0]! && y[1]! >= x[1]! && y[2]! >= x[2]! && (y[0]! > x[0]! || y[1]! > x[1]! || y[2]! > x[2]!)));
+  const best = bestBlocks(leaves);
   suitMemo.set(key, best);
   return best;
 }

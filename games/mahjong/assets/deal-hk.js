@@ -10,8 +10,9 @@
 // with every deal (engine/hk.ts, the same value; tests/mahjong-deal.test.ts keeps the two equal), and its deadline in
 // `info.timers` is the one clock the board and every phone time the deal from.
 
-/** The deal timer's length, and the most the deal takes (engine/hk.ts DEAL_MS is the same). */
-export const DEAL_MS = 8000;
+import { DEAL_MS } from "./kinds.js";
+
+export { DEAL_MS };
 /** A deal first seen later than this after it began (a board or phone loaded mid-deal) is shown as dealt, at once. */
 export const DEAL_GRACE_MS = 1500;
 /** With reduced motion: the whole deal in about a second, nothing flying. */

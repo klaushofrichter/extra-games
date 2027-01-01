@@ -30,7 +30,7 @@ import {
   type GameType,
   type SeatView,
 } from "../skat.ts";
-import { AGENTS, bestNullDiscard, bidLimit, nullRisk, strengthOf, thresholdOf, type Agent, type AgentContext, type Intent } from "./agent.ts";
+import { AGENTS, bestNullDiscard, bidLimit, bidUpTo, nullRisk, strengthOf, thresholdOf, type Agent, type AgentContext, type Intent } from "./agent.ts";
 import { cardIndex, gameIndex, maskOf, NodeLimit, OBJ_POINTS, OBJ_TRICKS, Solver, type Position } from "./dds.ts";
 
 type Trumpish = Exclude<GameType, "null">;
@@ -431,8 +431,8 @@ function solveWin(pos: Position, target: number, nodes: number): number {
   }
 }
 
-/** Deals of the 22 cards a bidder cannot see: the two other hands and the skat. */
-function biddingDeals(hand: Card[], n: number, random: () => number): { others: Card[][]; skat: Card[] }[] {
+/** Deals of the cards a hand cannot see: the two other hands, and the skat unless the hand holds it. */
+function unseenDeals(hand: Card[], n: number, random: () => number): { others: Card[][]; skat: Card[] }[] {
   const mine = new Set(hand);
   const rest = deck().filter((c) => !mine.has(c));
   const out = [];
@@ -442,7 +442,7 @@ function biddingDeals(hand: Card[], n: number, random: () => number): { others: 
       const j = pick(i + 1, random);
       [d[i], d[j]] = [d[j], d[i]];
     }
-    out.push({ others: [d.slice(0, 10), d.slice(10, 20)], skat: d.slice(20, 22) });
+    out.push({ others: [d.slice(0, 10), d.slice(10, 20)], skat: d.slice(20) });
   }
   return out;
 }
@@ -468,7 +468,7 @@ export function valueHand(hand: Card[], me: number, t: Tuning = TUNING, progress
   const hit = cache.get(slot);
   if (hit) return hit;
   const random = createRng(hashOf(key)); // the SDK's mulberry32, for the streams seeded from a hand
-  const deals = biddingDeals(hand, t.bidSamples, random);
+  const deals = unseenDeals(hand, t.bidSamples, random);
   const ranked = TRUMP_GAMES.map((g) => ({ g, m: marginOf(hand, g) })).sort((a, b) => b.m - a.m);
   const options: Option[] = [];
   const risk = nullRisk(hand);
@@ -554,28 +554,12 @@ interface Declaration {
   schwarz?: boolean;
 }
 
-/** Deals of the cards a declarer cannot see (the two other hands; in a Hand game the skat too). */
-function declarerDeals(v: SeatView, n: number, random: () => number) {
-  const mine = new Set(v.hand);
-  const rest = deck().filter((c) => !mine.has(c));
-  const out: { others: Card[][]; skat: Card[] }[] = [];
-  for (let t = 0; t < n; t++) {
-    const d = [...rest];
-    for (let i = d.length - 1; i > 0; i--) {
-      const j = pick(i + 1, random);
-      [d[i], d[j]] = [d[j], d[i]];
-    }
-    out.push({ others: [d.slice(0, 10), d.slice(10, 20)], skat: d.slice(20) });
-  }
-  return out;
-}
-
 /** After taking the skat: the best game and the two cards to put away, by playing the candidates out on deals. */
 export function strongDeclareWithSkat(v: SeatView, random: () => number, t: Tuning = TUNING): Declaration {
   const twelve = v.hand;
   const me = v.active.indexOf(v.seat!);
   const bid = v.bid;
-  const deals = declarerDeals(v, t.declareSamples, random);
+  const deals = unseenDeals(twelve, t.declareSamples, random);
   const candidates: Option[] = [];
   const ranked = TRUMP_GAMES.map((g) => ({ g, away: discardFor(twelve, g, Math.max(3, t.declareAway)) }))
     .map((x) => ({ ...x, m: marginOf(twelve.filter((c) => !x.away[0].includes(c)), x.g) }))
@@ -634,7 +618,7 @@ export function strongDeclareHand(v: SeatView, random: () => number, t: Tuning =
   const hand = v.hand;
   const me = v.active.indexOf(v.seat!);
   const bid = v.bid;
-  const deals = declarerDeals(v, t.declareSamples, random);
+  const deals = unseenDeals(hand, t.declareSamples, random);
   const ranked = TRUMP_GAMES.map((g) => ({ g, m: marginOf(hand, g) })).sort((a, b) => b.m - a.m);
   const candidates: Option[] = [];
   const nodes = t.bidNodes;
@@ -699,14 +683,8 @@ export function pimcAgent(id: string, t: Tuning): Agent {
       if (!v.myTurn || v.seat === null) return null;
       const me = v.active.indexOf(v.seat);
       switch (v.phase) {
-        case "bidding": {
-          const b = v.bidding!;
-          const limit = strongLimit(v.hand, me, t);
-          if (b.awaiting === "answer") return b.bid <= limit ? { name: "hold" } : { name: "pass" };
-          if (b.stage === 3) return limit >= 18 ? { name: "bid", payload: { value: 18 } } : { name: "pass" };
-          const next = v.nextBid;
-          return next !== null && next <= limit ? { name: "bid", payload: { value: next } } : { name: "pass" };
-        }
+        case "bidding":
+          return bidUpTo(v, strongLimit(v.hand, me, t));
         case "skat": {
           const options = valueHand(v.hand, me, t);
           const hand = bestAt(options, v.bid, true), pickup = bestAt(options, v.bid, false);

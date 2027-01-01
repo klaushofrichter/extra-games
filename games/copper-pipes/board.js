@@ -5,14 +5,12 @@
 // glowing puff of steam in its player's colour, and vents with a whistle, bursts, or is sealed in the Boiler (the
 // gauge swings). The board's geometry stays as the table sees it (each inlet sits by its player); words turn to the
 // board's front. Reduced motion (the browser's setting) shortens every animation to a moment.
-import { esc, playerColor, remainingMs, seatPlates, useStyles } from "/shared/board-kit.js";
+import { esc, playerColor, remainingMs, seatPlates, svg, useStyles } from "/shared/board-kit.js";
 import { BOILER, CELLS, cellXY, dropTurn, fittingSVG, GAUGE, gaugeXY, hexPoints, inletXY, matchingFor, portXY, RANK, RANK_TEAMS, routePath, STATUS, STATUS_STARTER, VALVE, winnersText, drawSteps } from "/games/copper-pipes/assets/geometry.js";
 import { cue, hiss, loadSounds } from "/games/copper-pipes/assets/sounds.js";
 import { copperPattern, DEFS as INSTR_DEFS, feedSVG, joinFor, labelStep, leaders, LEVER, leverSVG, leverY, linkScalesSVG, linkThermoSVG, pileStart, rowsOf, scaleFor, scalesLayout, scalesSVG, thermoLayout, thermoSVG, UNION } from "/games/copper-pipes/assets/instruments.js";
 
 const CX = 960, CY = 540, R = 52;
-const ENDS = { vented: "vented", burst: "burst", sealed: "in the Boiler", running: "" };
-const NS = "http://www.w3.org/2000/svg";
 /**
  * The pressure gauge's art (E-095, E-102): the dial and its riveted brass bezel are a picture made with Higgsfield
  * (assets/gauge.webp, no needle); the needle is SVG on top so it can turn (-135° empty to 135° time up). Over the dial,
@@ -124,7 +122,7 @@ export function mount(root, ctx) {
   // cell like any other.
   let gridFor = null;
   function renderGrid() {
-    const boiler = view.boiler !== false;
+    const boiler = view.boiler;
     if (gridFor === boiler) return;
     gridFor = boiler;
     let grid = "";
@@ -200,7 +198,7 @@ export function mount(root, ctx) {
       else if (f.status === "vented" || f.status === "burst") s += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" class="cp-out ${f.status}" style="--c:${color(seat)}"><circle r="9"/><path d="M-5 -5L5 5M-5 5L5 -5"/></g>`;
     }
     $(".cp-fronts").innerHTML = s;
-    if (view.boiler === false) return;
+    if (!view.boiler) return;
     // Sealed fronts: lamps round the gauge in their colours.
     const sealed = view.order.filter((x) => view.fronts[x].status === "sealed" && !hidden.has(x));
     $(".cp-lamps").innerHTML = sealed
@@ -227,9 +225,9 @@ export function mount(root, ctx) {
     const t = v.phase === "over" ? winnersText(v.winners.map(name)) : starter ? "Who starts?" : drawing || v.phase === "drawing" ? "Drawing who starts…" : `${name(v.turn)} places a fitting`;
     $(".cp-what").innerHTML = t;
     // Without the Boiler (E-094) nothing on the board speaks of it.
-    const how = v.mode === "survival" ? "last front running wins" : v.boiler === false ? "longest pipe wins" : "longest pipe wins · the Boiler doubles it";
+    const how = v.mode === "survival" ? "last front running wins" : !v.boiler ? "longest pipe wins" : "longest pipe wins · the Boiler doubles it";
     // Who starts (E-098): the pick or Random, how to change it, and Start (on a board that may act for the table).
-    const pick = v.starter?.pick;
+    const pick = v.starter.pick;
     const control = !!info?.boardControl;
     $(".cp-how").innerHTML = starter
       ? `${pick != null ? `<b>${name(pick)}</b> starts` : "<b>Random draw</b>"} · ${control ? (pick != null ? "tap the plate again for Random, or another player's" : "or tap a player's plate to choose") : "chosen on the table's board"}`
@@ -264,10 +262,10 @@ export function mount(root, ctx) {
     if (e.target.closest(".cp-start")) return void ctx.skipTimer?.("start");
     const plate = e.target.closest(".kit-plates > .kit-plate");
     if (!plate) return;
-    const p = seated()[[...box.querySelectorAll(".kit-plates > .kit-plate")].indexOf(plate)];
-    if (p) {
+    const seat = plate.dataset.seat;
+    if (seat) {
       cue(info, "rotate", { volume: GAINS.plateTap });
-      ctx.skipTimer?.(`pick${p.seat}`);
+      ctx.skipTimer?.(`pick${seat}`);
     }
   });
 
@@ -364,12 +362,12 @@ export function mount(root, ctx) {
   // have thought for 2 s (by the platform's turn timer, info.timers.turn); the needle shows the time used, it shakes in
   // the last second and bursts when the time is up. The browser's clock only draws it between the table's messages.
   let gaugeKey = "", gaugeBurst = "", gaugeFrame = 0;
-  /** The seated players in the order of the platform's plates (seatPlates draws one per seated player). */
-  const seated = () => (info?.players ?? []).filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
-  function plateOf(seat) {
-    const i = seated().findIndex((p) => p.seat === seat);
-    return i < 0 ? null : box.querySelectorAll(".kit-plates > .kit-plate")[i] ?? null;
+  /** Each of the platform's plates says whose it is (seatPlates draws one per seated player, in their order). */
+  function markPlates() {
+    const seated = info.players.filter((p) => p.seat !== null && info.seatPositions?.[p.seat]);
+    box.querySelectorAll(".kit-plates > .kit-plate").forEach((e, i) => { if (seated[i]) e.dataset.seat = String(seated[i].seat); });
   }
+  const plateOf = (seat) => box.querySelector(`.kit-plates > .kit-plate[data-seat="${seat}"]`);
   /** The gauge bursts: a copy of it flies apart where it stood (so the next turn's gauge starts afresh), with the burst's bang. */
   function burstGauge(g) {
     const copy = g.cloneNode(true);
@@ -419,8 +417,7 @@ export function mount(root, ctx) {
     const plate = on ? plateOf(v.turn) : null;
     const at = info?.seatPositions?.[v.turn];
     if (left === null || !plate || !at) {
-      g.hidden = true;
-      if (on) gaugeFrame = nextFrame(tickGauge);
+      g.hidden = true; // nothing to draw until the table says more: gauge() starts again
       return;
     }
     const used = Math.min(1, Math.max(0, 1 - left / v.turnMs));
@@ -477,7 +474,7 @@ export function mount(root, ctx) {
     const t = v.teams && v.teamMark?.[seat] ? `<b class="cp-team" data-team="${v.teamMark[seat]}">${v.teamMark[seat]}</b>` : "";
     if (v.phase === "over" && v.winners.includes(seat)) return `<span class="cp-badge won">${t}${ICON.won}Winner</span>`;
     // The player picked to start (E-098).
-    if (v.phase === "starter" && v.starter?.pick === seat) return `<span class="cp-badge first">${t}${ICON.won}Starts</span>`;
+    if (v.phase === "starter" && v.starter.pick === seat) return `<span class="cp-badge first">${t}${ICON.won}Starts</span>`;
     // Puffs of steam rise from a running front's badge (HTML elements, so that every browser animates them, E-091).
     if (f.status === "running") return `<span class="cp-badge run" style="--c:${color(seat)}">${t}${ICON.run}<i class="cp-puffs" aria-hidden="true"><b></b><b></b><b></b></i>${v.phase === "over" ? "Running" : "Steam"}</span>`;
     return `<span class="cp-badge out ${f.status}">${t}${ICON[f.status]}${WORD[f.status]}</span>`;
@@ -672,6 +669,7 @@ export function mount(root, ctx) {
 
   function draw() {
     seatPlates(box, info, (seat) => (view.fronts[seat] ? plateText(seat) : ""), { active: view.phase === "playing" && !drawing ? view.turn : null });
+    markPlates();
     renderGrid();
     renderTiles();
     renderInlets();
@@ -684,12 +682,7 @@ export function mount(root, ctx) {
   }
 
   // ---------- animating a move ----------
-  function el(tag, attrs, parent = $(".cp-fx")) {
-    const e = document.createElementNS(NS, tag);
-    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-    parent.appendChild(e);
-    return e;
-  }
+  const el = (tag, attrs, parent = $(".cp-fx")) => svg(tag, attrs, parent);
 
   /** A puff of steam (vent) or a burst, at a point. */
   function puff([x, y], kind, seat) {
@@ -821,7 +814,7 @@ export function mount(root, ctx) {
       // Who starts (E-098): the light show when the game begins (also on a board that first sees the game then, as
       // with AI players alone, who begin at once); every screen derives the same show from the state's seed.
       const started = events.find((e) => e.name === "started")?.data;
-      const d = v.starter?.draw;
+      const d = v.starter.draw;
       // One player (E-111): no choice and no show; the game begins at once.
       if (d && v.order.length > 1 && (started || (first && (v.phase === "drawing" || (v.phase === "playing" && v.moveNo === 0))))) showDraw(d);
       if (move) pump();

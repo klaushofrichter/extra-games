@@ -4,12 +4,13 @@
 import { styleOf } from "../games/orbit-burn/ai/agent.ts";
 import { cardsFor, MODS, pointsFor, type Mod, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, mapOf, MAPS } from "../games/orbit-burn/engine/track.ts";
-import { race, rng } from "./orbit-burn-sim.ts";
+import { createRng } from "../.games-service/packages/sdk/src/index.ts";
+import { race } from "./orbit-burn-sim.ts";
 
 const [races, level, n] = [Number(process.argv[2] ?? 1000), process.argv[3] ?? "normal", Number(process.argv[4] ?? 5)], names = ["steady", "bully", "saver", "early", "late"];
 const map = MAPS.find((m) => m.ships >= n)!, tracks = [buildTrack(mapOf(map.id)), buildTrack(mapOf(`${map.id}-ccw`))], by = Object.fromEntries(names.map((c) => [c, { seats: 0, wins: 0, points: 0 }]));
 for (let k = 0; k < races; k++) {
-  const t = tracks[k % 2]!, random = rng(k * 104729 + n), pile: Mod[] = [...MODS];
+  const t = tracks[k % 2]!, random = createRng(k * 104729 + n), pile: Mod[] = [...MODS];
   for (let i = pile.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [pile[i], pile[j]] = [pile[j]!, pile[i]!]; }
   const rules: Rules = { laps: 3, cards: cardsFor(t, 3), thrusters: true, order: "leader", dock: "stop", swap: false, push: true };
   const who = Array.from({ length: n }, (_, i) => names[(i + k) % names.length]!), { r } = race(t, rules, who.map((c) => styleOf(level, c)), pile.slice(0, n), k * 7919 + n), won = r.ships.filter((s) => s.place === 1).length;

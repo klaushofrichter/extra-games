@@ -7,7 +7,8 @@
 // player's reckoning at once, and the strong AI's view on request, worked out in a Web Worker. Only this phone sees it.
 import { esc, touchScroll, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
-import { BID_VALUES, SUIT_INK, SYMBOL, cardFace, gameLabel, look, matadorText, sortHand } from "/games/skat/assets/cards.js";
+import { BID_VALUES } from "/games/skat/assets/bids.js";
+import { SUIT_INK, SYMBOL, cardFace, gameLabel, look, matadorText, sortHand } from "/games/skat/assets/cards.js";
 
 // The hand's grid (E-063): rows of cards in the hand's order, as large as the space under the buttons allows. Within a
 // row each card shows at least SHOW of its width beside the next; rows overlap only when they must, and then each shows

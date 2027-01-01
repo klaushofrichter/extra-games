@@ -1,7 +1,8 @@
 // The AI players. They see what everyone sees (the seat's view) and weigh every place for the tile and every banner: the
 // points at once, what their open holdings may still bring, and what that leaves the others.
-import { at, FULL_SIGHT, regions, sight, type Region, type Spot } from "../engine/map.ts";
-import { choices, lay, PAY, settle, towerWorth, worth, type Banner, type Choice, type Land } from "../engine/land.ts";
+import { FULL_SIGHT, regions, sight, type Region, type Spot } from "../engine/map.ts";
+import { choices, lay, PAY, towerWorth, worth, type Banner, type Choice, type Land } from "../engine/land.ts";
+import { bestBy } from "./count.ts";
 
 export type Level = "easy" | "clever" | "expert";
 /** What a player likes: how much more (or less) it expects of each kind of place, and how much it cares about the others. */
@@ -16,7 +17,7 @@ export const STYLES: Record<Style, Taste> = {
   fisher: { town: 0.95, road: 0.95, tower: 1, meadow: 1.22, care: 1 },
   rival: { town: 1, road: 1, tower: 1, meadow: 1, care: 2 },
 };
-export interface Seen { phase: string; turn: number; tile: string | null; aim?: Spot | null; other?: string | null; /** Tiles that fitted nowhere and were put aside. */ gone?: string[]; otherPlaces?: { x: number; y: number; turns: number[] }[]; places: { x: number; y: number; turns: number[] }[]; map: Land["map"]; banners: Banner[]; houses: { seat: number; left: number; score: number }[]; pile: number; choices: Choice[]; recalls: string[]; moves: number }
+export interface Seen { phase: string; turn: number; tile: string | null; aim?: Spot | null; other?: string | null; /** Tiles that fitted nowhere and were put aside. */ gone: string[]; otherPlaces?: { x: number; y: number; turns: number[] }[]; places: { x: number; y: number; turns: number[] }[]; map: Land["map"]; banners: Banner[]; houses: { seat: number; left: number; score: number }[]; pile: number; choices: Choice[]; recalls: string[]; moves: number }
 export type Move = { name: "lay"; payload: Spot & { moves: number } } | { name: "plant"; payload: { part: number | "tower" } } | { name: "recall"; payload: { tile: string } } | { name: "pass"; payload: null } | { name: "swap"; payload: Spot | null };
 
 /** Which region a part of a tile belongs to; kept for the land that is weighed for every player. */
@@ -64,23 +65,8 @@ function value(v: Seen, land: Land, all: Region[], seat: number, gained: Map<num
 }
 
 /** The best banner for a tile just laid: its value, and which part (null: none). */
-function bestPlant(v: Seen, land: Land, all: Region[], seat: number, level: Level, taste: Taste, open: Choice[], before: { seat: number; points: number; back: number }[]) {
-  let best = { value: -Infinity, part: null as number | "tower" | null };
-  const mine = v.houses.find((h) => h.seat === seat)!.left;
-  for (const part of [null, ...(mine ? open.map((c) => c.part) : [])]) {
-    const t = land.map.at(-1)!;
-    const with_ = part === null ? land : { map: land.map, banners: [...land.banners, { seat, tile: at(t.x, t.y), part }] };
-    const done = settle(with_, all), gained = new Map<number, number>(), left = new Map(v.houses.map((h) => [h.seat, h.left]));
-    if (part !== null) left.set(seat, mine - 1);
-    for (const p of [...before, ...done.paid]) {
-      gained.set(p.seat, (gained.get(p.seat) ?? 0) + p.points);
-      left.set(p.seat, left.get(p.seat)! + p.back);
-    }
-    const x = value(v, done.land, all, seat, gained, left, level, taste);
-    if (x > best.value) best = { value: x, part };
-  }
-  return best;
-}
+const bestPlant = (v: Seen, land: Land, all: Region[], seat: number, level: Level, taste: Taste, open: Choice[], before: { seat: number; points: number; back: number }[]) =>
+  bestBy(v, land, all, seat, open, before, (done, gained, left) => value(v, done, all, seat, gained, left, level, taste));
 
 export function choose(v: Seen, seat: number, random: () => number, level: Level, style: Style = "balanced"): Move | null {
   if (v.turn !== seat) return null;

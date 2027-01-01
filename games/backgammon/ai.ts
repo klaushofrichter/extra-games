@@ -164,7 +164,8 @@ export function choosePlay(p: Persp, dice: number[], level: Level, random: () =>
   return top[0];
 }
 
-function gauss(random: () => number) {
+/** A random number of the normal distribution. */
+export function gauss(random: () => number) {
   const u = Math.max(1e-9, random());
   const v = random();
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);

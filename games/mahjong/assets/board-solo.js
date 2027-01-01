@@ -4,7 +4,7 @@
 // match, an undo or a reset only changes which are shown (a matched pair flies together and fades, E-170). The phone
 // has Hint, Undo, Reset and New deal; the board's gear has the same. The table keeps a few statistics per layout in the
 // game's data (played, cleared, the best time), shown when a deal ends.
-import { tileSvg } from "/games/mahjong/assets/tiles.js";
+import { kindOf, matchClass, tileSvg } from "/games/mahjong/assets/tiles.js";
 import { cue } from "/games/mahjong/assets/sounds.js";
 import { musicPlayer } from "/games/mahjong/assets/music.js";
 import { CHOICE_NAMES, DEFAULT_MUSIC, MAX_VOLUME, MUSIC_CHOICES, RANDOM, validMusic } from "/games/mahjong/assets/music-gen.js";
@@ -338,7 +338,7 @@ export function soloBoard(box, ctx, looks) {
       selected = null;
       return draw();
     }
-    const cls = (t) => (t >= 140 ? 38 : t >= 136 ? 34 : t >> 2);
+    const cls = (t) => matchClass(kindOf(t));
     if (selected !== null && cls(view.tiles[selected]) === cls(view.tiles[i])) {
       const a = selected;
       selected = null;

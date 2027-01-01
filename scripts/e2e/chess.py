@@ -200,7 +200,7 @@ def main():
             shot(board, "board-middle")
 
             # The rules on the smallest phone: title, this table's settings, the illustration.
-            T.rules_sheet(ben, "Chess", 3, shot="rules")
+            T.rules_sheet(ben, "Chess", 3, shots=["rules"])
 
             # The turn-around button turns every piece toward the north edge, and back.
             board.locator("#flip-button").click()

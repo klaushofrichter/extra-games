@@ -436,7 +436,7 @@ def settled(board):
     return r if r["shown"] and all(t["dial"] == str(t["value"]) for t in r["tubes"]) else None
 
 
-def real_game(browser, n, settings, moves, shots, teams=False):
+def real_game(browser, n, settings, moves, shots):
     """A game of `n` AI players: wait for `moves` fittings, then check the instrument against the plates."""
     board = browser.new_context(viewport={"width": 1920, "height": 1080}).new_page()
     watch(board, f"board {n}")
@@ -521,7 +521,6 @@ def main():
             board = real_game(browser, 8, {}, 20, "8")
             T.a("POST", "/face", {"edge": "south"})
             r, rows = check_against_plates(board)
-            outs = [t for t, qs in rows if all(q[1] for q in qs)]
             print("8 players:", [(t["names"], t["value"], t["lit"]) for t in r["tubes"]])
             board.screenshot(path=os.path.join(SHOTS, "instruments-8-players-mid-game.png"))
             order = [t["names"] for t in r["tubes"]]
@@ -588,7 +587,7 @@ def main():
         try:
             with sync_playwright() as p:
                 browser = p.chromium.launch(**({"executable_path": CHROMIUM} if CHROMIUM else {}))
-                board = real_game(browser, n, settings, moves, name, teams)
+                board = real_game(browser, n, settings, moves, name)
                 r, rows = check_against_plates(board, teams)
                 if teams:
                     assert len(r["tubes"]) == 4 and all(t["layers"] == 2 for t in r["tubes"]), r["tubes"]

@@ -194,7 +194,7 @@ const setPlayer = (s: State, seat: number, patch: Partial<Player>) => (s.players
 // ---------- bidding ----------
 
 /** The end of a duel: the stage's winner meets rearhand, becomes declarer, or (nobody said a value) may open at 18. */
-function duelOver(s: State, winner: number, events: Events, ctx: GameContext): State {
+function duelOver(s: State, winner: number, events: Events): State {
   const b = s.deal.bidding;
   if (b.stage === 1) {
     const bidding: Bidding = { ...b, stage: 2, speaker: s.deal.active[2], listener: winner, awaiting: "say" };
@@ -205,10 +205,10 @@ function duelOver(s: State, winner: number, events: Events, ctx: GameContext): S
     const bidding: Bidding = { ...b, stage: 3, speaker: winner, listener: null, awaiting: "say" };
     return { ...s, deal: { ...s.deal, bidding }, turn: winner };
   }
-  return becomeDeclarer(s, winner, b.bid, events, ctx);
+  return becomeDeclarer(s, winner, b.bid, events);
 }
 
-function becomeDeclarer(s: State, seat: number, bid: number, events: Events, ctx: GameContext): State {
+function becomeDeclarer(s: State, seat: number, bid: number, events: Events): State {
   events.push({ name: "declarer", data: { seat, bid } });
   setPlayer(s, seat, { highestBid: Math.max(s.players[seat].highestBid, bid) });
   return { ...s, phase: "skat", deal: { ...s.deal, declarer: seat }, turn: seat };
@@ -230,7 +230,7 @@ function bidding(s0: State, seat: number, name: string, payload: { value?: unkno
     if (b.stage === 3) return { state: passIn({ ...s, deal: { ...s.deal, bidding: { ...b, calls, passed } } }, events, ctx), events };
     const winner = b.awaiting === "say" ? b.listener! : b.speaker;
     const next = { ...s, deal: { ...s.deal, bidding: { ...b, calls, passed } } };
-    return { state: duelOver(next, winner, events, ctx), events };
+    return { state: duelOver(next, winner, events), events };
   }
   if (name === "bid") {
     if (b.awaiting !== "say") return { reject: "Answer the bid: hold it or pass" };
@@ -239,7 +239,7 @@ function bidding(s0: State, seat: number, name: string, payload: { value?: unkno
     if (value <= b.bid) return { reject: `Bid more than ${b.bid}` };
     const calls = call(value);
     setPlayer(s, seat, { highestBid: Math.max(s.players[seat].highestBid, value) });
-    if (b.stage === 3) return { state: becomeDeclarer({ ...s, deal: { ...s.deal, bidding: { ...b, calls, bid: value } } }, seat, value, events, ctx), events };
+    if (b.stage === 3) return { state: becomeDeclarer({ ...s, deal: { ...s.deal, bidding: { ...b, calls, bid: value } } }, seat, value, events), events };
     const bidding: Bidding = { ...b, calls, bid: value, awaiting: "answer" };
     return { state: { ...s, deal: { ...s.deal, bidding }, turn: b.listener }, events };
   }

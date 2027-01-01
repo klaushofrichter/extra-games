@@ -32,7 +32,7 @@ export const often = (id) => { const n = TILES.get(id).count; return n > 1 ? `Th
 /** Every kind of tile in this game: how many there are and how many nobody has seen yet. The open tile is one still to come. */
 export function tilesLeft(v) {
   const current = v.map.some((t) => RIVER.some((r) => r.id === t.id)), seen = new Map();
-  for (const id of [...v.map.map((t) => t.id), ...(v.gone ?? []), ...(v.phase === "lay" ? [v.tile] : [])]) seen.set(id, (seen.get(id) ?? 0) + 1);
+  for (const id of [...v.map.map((t) => t.id), ...v.gone, ...(v.phase === "lay" ? [v.tile] : [])]) seen.set(id, (seen.get(id) ?? 0) + 1);
   return [...LAND, ...(current ? RIVER : [])].map(({ id, count }) => ({ id, count, left: count - (seen.get(id) ?? 0) }));
 }
 /** How many of them stay out of this game: the short sea takes half of the tiles, and a few are kept back so that everybody lays as many. */

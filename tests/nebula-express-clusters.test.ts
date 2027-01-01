@@ -292,7 +292,8 @@ describe("Spaceport passengers whose start and end are joined, as they wish (E-1
     s.cards[id] = card("squidge", a, b);
     s.owner = g.lanes.map(() => -1);
     expect(publicView(s).port.find((p) => p?.id === id)!.linked).toBe(false);
-    s.owner[0] = s.order[1]; // claimed by any company
-    expect(publicView(s).port.find((p) => p?.id === id)!.linked).toBe(true);
+    const claimed = structuredClone(s); // (a new state: what a state shows is worked out once)
+    claimed.owner[0] = s.order[1]; // claimed by any company
+    expect(publicView(claimed).port.find((p) => p?.id === id)!.linked).toBe(true);
   });
 });

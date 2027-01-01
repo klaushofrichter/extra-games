@@ -46,10 +46,10 @@ export interface SeatView {
   pile: number;
   /** A sealed front scores floor(length × factor) + bonus. */
   seal: { factor: number; bonus: number };
-  /** The Boiler is in the middle (E-094; absent in views from before it: on). Off: the middle is an ordinary cell. */
-  boiler?: boolean;
+  /** The Boiler is in the middle (E-094). Off: the middle is an ordinary cell. */
+  boiler: boolean;
   /** Fittings in each hand while the pile lasts: 3 or 2 (E-094). */
-  handSize?: number;
+  handSize: number;
   seat: number;
   hand: number[];
   partner?: number | null;
@@ -194,7 +194,7 @@ export class PipeAgent implements Agent {
     const order = view.order;
     const me = order.indexOf(view.seat);
     const cell = view.fronts[view.seat].cell;
-    const boiler = view.boiler !== false;
+    const boiler = view.boiler;
     const base: Pos = { boiler, board: view.board, fronts: order.map((x) => view.fronts[x]), lens: order.map((x) => view.fronts[x].len) };
     const pool = unseen(view);
     // Every fitting in every position, once per distinct matching.
@@ -304,7 +304,7 @@ export class PipeAgent implements Agent {
       if (keep.some((id) => safe[kindOf(id)])) return 1;
       return view.pile > 0 ? 1 - stuckChance(safe, pool, 1) : 0;
     }
-    return 1 - stuckChance(safe, pool, view.handCounts[seat] ?? view.handSize ?? 3);
+    return 1 - stuckChance(safe, pool, view.handCounts[seat] ?? view.handSize);
   }
 
   /**

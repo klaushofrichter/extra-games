@@ -10,9 +10,14 @@ export const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
 export const at = (x: number, y: number) => `${x},${y}`;
 
 /** What each side of a tile shows when it is turned. */
+const turnedSides = new Map<string, Kind[][]>();
 export function sides(id: string, turn: number): Kind[] {
-  const own = [0, 1, 2, 3].map((s) => TILES.get(id)!.parts.find((p) => p.slots.includes(3 * s + 1))!.kind);
-  return own.map((_, s) => own[(s - turn + 4) % 4]!);
+  let all = turnedSides.get(id);
+  if (!all) {
+    const own = [0, 1, 2, 3].map((s) => TILES.get(id)!.parts.find((p) => p.slots.includes(3 * s + 1))!.kind);
+    turnedSides.set(id, (all = [0, 1, 2, 3].map((t) => own.map((_, s) => own[(s - t + 4) % 4]!))));
+  }
+  return all[turn]!;
 }
 const looks = new Map<string, number[]>();
 /** The turns that make a difference: a straight road looks the same upside down, an orchard all round. */

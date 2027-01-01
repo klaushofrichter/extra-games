@@ -87,28 +87,54 @@ class TableCheck:
             self.a("POST", "/game/close")
         board.wait_for_selector("button.tile", timeout=20000)
 
-    def rules_sheet(self, d, title, settings, shot="rules-illustration", top_shot=None):
-        """The rules on a phone (games-service D-099): the game's title, this table's `settings` (how many), the
-        illustration loaded (screenshot `shot`; `top_shot` also the sheet scrolled to its top), closed again. During a
+    def seat_ai(self, n):
+        """n seats at the table: the layout for n, the phone, n - 1 AI players."""
+        for p in self.a("GET", "/state").get("players", []):
+            if p.get("kind") == "ai":
+                self.a("DELETE", f"/players/{p['id']}")
+        self.a("POST", "/layout", {"seats": 2 if n <= 2 else 4 if n <= 4 else 6 if n <= 6 else 8})
+        for _ in range(n - 1):
+            self.a("POST", "/ai", {})
+
+    def open_rules(self, d, title, settings, state="visible"):
+        """The rules on a phone (games-service D-099): the game's title, this table's `settings` (how many). During a
         game Rules sit on the player's own tab (games-service D-123)."""
         if d.locator("#tab-table").count():
             d.locator("#tab-table").click()
         d.locator("[data-rules]").click()
         # The sheet shows the game's name at once and the rules when they have loaded: wait for the rules.
-        d.locator(".rules-modal .md h2, .rules-modal .md h3").first.wait_for()
+        d.locator(".rules-modal .md h2, .rules-modal .md h3").first.wait_for(state=state)
         assert title in d.inner_text(".rules-modal .rules-head h2")
-        assert d.locator(".rules-settings tr").count() == settings, f"the {settings} settings at this table"
-        img = d.locator(".rules-modal .md img")
-        img.scroll_into_view_if_needed()
-        wait(lambda: img.evaluate("i => i.complete && i.naturalWidth > 0"), 10, "the rules illustration")
-        self.shot(d, shot)
-        if top_shot:
-            d.locator(".rules-modal .rules-body").evaluate("b => b.scrollTop = 0")
-            self.shot(d, top_shot)
+        rows = d.locator(".rules-settings tr").count()
+        assert rows == settings, f"{rows} settings in the rules, not the {settings} of this table"
+
+    def rules_pictures(self, d, shots):
+        """Every picture of the open rules loaded, a screenshot of the first ones named `shots`; returns how many."""
+        imgs = d.locator(".rules-modal .md img")
+        for i in range(imgs.count()):
+            img = imgs.nth(i)
+            img.scroll_into_view_if_needed()
+            wait(lambda: img.evaluate("i => i.complete && i.naturalWidth > 0"), 10, f"rules picture {i + 1}")
+            if i < len(shots):
+                self.shot(d, shots[i])
+        return imgs.count()
+
+    def close_rules(self, d):
         d.locator(".rules-modal .rules-close").click()
         d.wait_for_selector(".rules-modal", state="detached")
         if d.locator("#tab-game").count():
             d.locator("#tab-game").click()
+
+    def rules_sheet(self, d, title, settings, shots=("rules-illustration",), top_shot=None):
+        """The rules on a phone, open, with a picture for each of `shots`, all loaded (`top_shot`: also a screenshot of
+        the sheet scrolled to its top), and closed again."""
+        self.open_rules(d, title, settings)
+        n = self.rules_pictures(d, shots)
+        assert n == len(shots), f"{n} pictures in the rules, not {len(shots)}"
+        if top_shot:
+            d.locator(".rules-modal .rules-body").evaluate("b => b.scrollTop = 0")
+            self.shot(d, top_shot)
+        self.close_rules(d)
 
     def tap(self, page, selector):
         """A tap where a finger would land: the middle of the element, through whatever lies on top."""

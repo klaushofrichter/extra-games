@@ -1,8 +1,10 @@
 // Nebula Express (E-121, E-122): the game's fixed parts and the star map's graph, as pure functions. No state lives
 // here; engine/game.ts holds the rules on a plain-JSON state.
+import { MODULES, SPECIES, type Trait } from "../assets/cast.js";
 import { MAPS, type MapData, type StarKind } from "../assets/maps.js";
 
-export type { MapData, StarKind };
+export { MODULES, SPECIES };
+export type { MapData, StarKind, Trait };
 
 /** The game's numbers (starting values from the design, tuned by simulation: E-122 records what moved). */
 export const RULES = {
@@ -41,102 +43,6 @@ export const RULES = {
 };
 export const fareFor = (d: number) => RULES.fare[Math.min(d, RULES.fare.length - 1)];
 
-export type Trait =
-  | { t: "easy"; bonus: number }
-  | { t: "group" }
-  | { t: "hurry"; max: number; bonus: number }
-  | { t: "loves"; kind: StarKind; each: number }
-  | { t: "avoids"; kind: StarKind; bonus: number }
-  | { t: "sight"; bonus: number }
-  | { t: "shy"; bonus: number }
-  | { t: "thrill"; bonus: number }
-  | { t: "penny"; bonus: number }
-  | { t: "tipper"; tip: number }
-  /** E-129: the trip ends at a star of your network (your home, or an end of one of your own lanes) */
-  | { t: "homebody"; bonus: number }
-  /** E-129: for each other passenger delivered in the same Fly */
-  | { t: "chatter"; each: number }
-  /** E-129: the route passes at least three kinds of star */
-  | { t: "collector"; bonus: number };
-
-/** The 45 passengers (design section 7; E-129 added 29, some of a family, some new), each with one trait. */
-export const SPECIES: { id: string; name: string; trait: Trait }[] = [
-  { id: "blorbs", name: "The Blorbs", trait: { t: "group" } },
-  { id: "zippa", name: "Zippa", trait: { t: "hurry", max: 3, bonus: 3 } },
-  { id: "glimmerine", name: "Glimmerine", trait: { t: "loves", kind: "blue", each: 1 } },
-  { id: "rumblebelly", name: "Sir Rumblebelly", trait: { t: "tipper", tip: 3 } },
-  { id: "wobble", name: "Captain Wobble", trait: { t: "avoids", kind: "red", bonus: 2 } },
-  { id: "nana", name: "Nana Nebula", trait: { t: "sight", bonus: 3 } },
-  { id: "moxxi", name: "Moxxi", trait: { t: "shy", bonus: 3 } },
-  { id: "fizzwick", name: "Fizzwick", trait: { t: "loves", kind: "yellow", each: 1 } },
-  { id: "grubbins", name: "Grubbins", trait: { t: "loves", kind: "green", each: 1 } },
-  { id: "kai", name: "Kai Cinder", trait: { t: "loves", kind: "red", each: 1 } },
-  { id: "quasar", name: "Dr. Quasar", trait: { t: "hurry", max: 3, bonus: 3 } },
-  { id: "lulu", name: "Lulu Lumen", trait: { t: "thrill", bonus: 3 } },
-  { id: "bonk", name: "Bonk", trait: { t: "penny", bonus: 2 } },
-  { id: "zyx", name: "Queen Zyx", trait: { t: "tipper", tip: 4 } },
-  { id: "honkettes", name: "The Honkettes", trait: { t: "group" } },
-  { id: "squidge", name: "Squidge", trait: { t: "easy", bonus: 1 } },
-  // E-129: 29 more, so that no passenger is ever twice in play at once (8 × 5 in hand, 4 at the Spaceport, 1 drawn).
-  { id: "glorps", name: "The Glorps", trait: { t: "group" } },
-  { id: "zappo", name: "Zappo", trait: { t: "hurry", max: 3, bonus: 3 } },
-  { id: "frostine", name: "Frostine", trait: { t: "collector", bonus: 3 } },
-  { id: "dimple", name: "Duchess Dimple", trait: { t: "tipper", tip: 3 } },
-  { id: "blip", name: "Bosun Blip", trait: { t: "avoids", kind: "blue", bonus: 2 } },
-  { id: "cumulo", name: "Grandpa Cumulo", trait: { t: "sight", bonus: 3 } },
-  { id: "pixxi", name: "Pixxi", trait: { t: "shy", bonus: 3 } },
-  { id: "fizzlette", name: "Fizzlette", trait: { t: "loves", kind: "yellow", each: 1 } },
-  { id: "nibbleton", name: "Nibbleton", trait: { t: "loves", kind: "green", each: 1 } },
-  { id: "sizzle", name: "Sizzle", trait: { t: "loves", kind: "red", each: 1 } },
-  { id: "dot", name: "Dot Quasar", trait: { t: "hurry", max: 3, bonus: 3 } },
-  { id: "glowbert", name: "Glowbert", trait: { t: "thrill", bonus: 3 } },
-  { id: "gravella", name: "Gravella", trait: { t: "penny", bonus: 2 } },
-  { id: "zeeva", name: "Princess Zeeva", trait: { t: "tipper", tip: 4 } },
-  { id: "honkadoodles", name: "The Honkadoodles", trait: { t: "chatter", each: 1 } },
-  { id: "snoozle", name: "Snoozle", trait: { t: "homebody", bonus: 3 } },
-  { id: "podlings", name: "The Podlings", trait: { t: "chatter", each: 1 } },
-  { id: "bluma", name: "Big Bluma", trait: { t: "loves", kind: "blue", each: 1 } },
-  { id: "shellby", name: "Turbo Shellby", trait: { t: "thrill", bonus: 3 } },
-  { id: "prickla", name: "Prickla", trait: { t: "loves", kind: "yellow", each: 1 } },
-  { id: "trundle", name: "Trundle", trait: { t: "easy", bonus: 1 } },
-  { id: "volta", name: "Volta", trait: { t: "hurry", max: 3, bonus: 3 } },
-  { id: "yorvi", name: "Yorvi", trait: { t: "avoids", kind: "yellow", bonus: 2 } },
-  { id: "shroomella", name: "Shroomella", trait: { t: "shy", bonus: 3 } },
-  { id: "puffington", name: "Baron Puffington", trait: { t: "tipper", tip: 3 } },
-  { id: "scrimpy", name: "Scrimpy", trait: { t: "penny", bonus: 2 } },
-  { id: "peeka", name: "Peeka", trait: { t: "sight", bonus: 3 } },
-  { id: "fluffpuffs", name: "The Fluffpuffs", trait: { t: "group" } },
-  { id: "whizz", name: "Whizz", trait: { t: "hurry", max: 3, bonus: 3 } },
-];
-export const KIND_NAME: Record<StarKind, string> = { blue: "Ice", yellow: "Sun", red: "Ember", green: "Garden" };
-export function traitText(tr: Trait): string {
-  switch (tr.t) {
-    case "easy": return `Easygoing: +${tr.bonus} Smile`;
-    case "group": return "Group: 2 cabins, fare ×2";
-    case "hurry": return `In a hurry: at most ${tr.max} lanes, +${tr.bonus} Smiles`;
-    case "loves": return `Loves ${KIND_NAME[tr.kind]} stars: +${tr.each} Smile each`;
-    case "avoids": return `Avoids ${KIND_NAME[tr.kind]} stars: +${tr.bonus} Smiles`;
-    case "sight": return `Sightseer: past a sight, +${tr.bonus} Smiles`;
-    case "shy": return `Shy: only your own lanes, +${tr.bonus} Smiles`;
-    case "thrill": return `Thrill-seeker: a hyperlane, +${tr.bonus} Smiles`;
-    case "penny": return `Penny-pincher: no tolls, +${tr.bonus} Smiles`;
-    case "tipper": return `Big tipper: +${tr.tip}¢`;
-    case "homebody": return `Homebody: ends on your network, +${tr.bonus} Smiles`;
-    case "chatter": return `Chatterbox: +${tr.each} Smile for each other passenger`;
-    case "collector": return `Collector: three star kinds, +${tr.bonus} Smiles`;
-  }
-}
-
-export const MODULES: Record<string, { name: string; cost: number; text: string }> = {
-  cabin: { name: "Extra cabin", cost: 3, text: "Fly carries 3 cabins instead of 2." },
-  warp: { name: "Warp drive", cost: 4, text: "Once per Fly, one passenger may jump one unclaimed lane (pay its length to the bank)." },
-  lounge: { name: "Lounge", cost: 4, text: "+1 Smile for every passenger you deliver." },
-  office: { name: "Ticket office", cost: 3, text: "Hold up to 7 passengers; Recruit takes 3." },
-  pass: { name: "Toll pass", cost: 4, text: "You pay no tolls; the bank pays the owners." },
-  drone: { name: "Construction drone", cost: 4, text: "Build claims up to 3 lanes." },
-  sails: { name: "Solar sails", cost: 3, text: "+1¢ more income every round." },
-  shield: { name: "Comet shield", cost: 2, text: "Comets and Nebula surcharges don't touch you." },
-};
 export const MODULE_IDS = Object.keys(MODULES);
 export const MAX_MODULES = 3;
 
@@ -167,8 +73,6 @@ export interface Graph {
   between: number[];
   /** star → is a sight */
   sight: boolean[];
-  /** cluster → its stars */
-  clusterStars: number[][];
   /** lane → cluster when both ends are in one, else -1 */
   laneCluster: number[];
 }
@@ -204,7 +108,6 @@ export function graphOf(id: string): Graph {
     dist,
     between: between.map((x) => x / pairs),
     sight: Array.from({ length: n }, (_, i) => map.sights.some((s) => s.star === i)),
-    clusterStars: map.clusters.map((_, k) => map.stars.flatMap((s, i) => (s.k === k ? [i] : []))),
     laneCluster: map.lanes.map(([a, b]) => (map.stars[a].k === map.stars[b].k ? map.stars[a].k : -1)),
   };
   graphs.set(id, g);
@@ -441,11 +344,10 @@ export function judgeTrip(c: FlyCtx, card: Card, route: Route, others = 0): Trip
 function dijkstra(c: FlyCtx, from: number, to: number, weight: (id: number, use: string, next: number) => number | null, avoidMid?: (s: number) => boolean): number[] | null {
   const g = c.g;
   const lanesAt = (s: number) => {
-    const out = g.adj[s].map(([id, o]) => [id, o] as [number, number]);
-    if (c.ev.kind === "wormhole") {
-      if (s === c.ev.a) out.push([wormId(g), c.ev.b!]);
-      if (s === c.ev.b) out.push([wormId(g), c.ev.a!]);
-    }
+    if (c.ev.kind !== "wormhole") return g.adj[s];
+    const out = [...g.adj[s]];
+    if (s === c.ev.a) out.push([wormId(g), c.ev.b!]);
+    if (s === c.ev.b) out.push([wormId(g), c.ev.a!]);
     return out;
   };
   // state = star * 2 + warp used
@@ -511,7 +413,7 @@ function routeCandidates(c: FlyCtx, card: Card, forWish = false): number[][] {
   add(dijkstra(c, card.from, card.to, W.value));
   add(dijkstra(c, card.from, card.to, W.cheap));
   add(dijkstra(c, card.from, card.to, W.short));
-  add(dijkstra(c, card.from, card.to, W.noWarp));
+  if (c.modules.includes("warp") || c.ev.kind === "wormhole") add(dijkstra(c, card.from, card.to, W.noWarp));
   if (tr.t === "shy") add(dijkstra(c, card.from, card.to, (_id, use) => (use === "own" ? 1 : null)));
   if (tr.t === "loves") add(dijkstra(c, card.from, card.to, (_id, use, next) => (use === "warp" ? 6 : g.map.stars[next].c === tr.kind ? 0.3 : 1.2)));
   if (tr.t === "avoids") add(dijkstra(c, card.from, card.to, W.value, (s) => g.map.stars[s].c === tr.kind));

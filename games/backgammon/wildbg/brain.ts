@@ -2,8 +2,8 @@
 // with some noise, Expert plays its best, Master looks one roll ahead among its five best plays. The cube follows
 // wildbg's money-game rule (Janowski, cube efficiency 2/3) on the networks' chances, with the match-score cases the
 // game's own AI also knows: a cube that would win the match is dead, and a free drop is doubled at once.
-import { type Persp, type Sub, flip } from "../bg.ts";
-import type { CubeSituation } from "../ai.ts";
+import { type Persp, type Sub, flip, key } from "../bg.ts";
+import { type CubeSituation, gauss } from "../ai.ts";
 import { type Nets, cubeDecision, evaluate, loadNets, onePly, rankPlays } from "./engine.ts";
 
 export const WILDBG_LEVELS = ["wildbg club", "wildbg expert", "wildbg master"] as const;
@@ -14,10 +14,16 @@ const CLUB_NOISE = 0.06;
 /** Master looks one roll ahead among this many of the best plays. */
 const MASTER_TOP = 5;
 
-function gauss(random: () => number) {
-  const u = Math.max(1e-9, random());
-  const v = random();
-  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+/** Plays Master has looked a roll ahead of: a turn's next step asks about many of the same again. */
+const looked = new Map<string, number>();
+function ahead(nets: Nets, pos: Persp): number {
+  const k = key(pos);
+  let e = looked.get(k);
+  if (e === undefined) {
+    if (looked.size >= 64) looked.clear();
+    looked.set(k, (e = onePly(nets, pos)));
+  }
+  return e;
 }
 
 /** The best play's moves at a level. */
@@ -30,7 +36,7 @@ export function wildbgPlay(nets: Nets, p: Persp, dice: number[], level: WildbgLe
     return noisy[0].r.play.moves;
   }
   if (level === "wildbg expert") return ranked[0].play.moves;
-  const deeper = ranked.slice(0, MASTER_TOP).map((r) => ({ r, e: onePly(nets, r.play.pos) }));
+  const deeper = ranked.slice(0, MASTER_TOP).map((r) => ({ r, e: ahead(nets, r.play.pos) }));
   deeper.sort((a, b) => b.e - a.e);
   return deeper[0].r.play.moves;
 }

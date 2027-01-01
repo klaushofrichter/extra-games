@@ -3,45 +3,18 @@
 // short hand (the pile is empty), and that the board and phone draw every player in the colour they chose.
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { createRng } from "../.games-service/packages/sdk/src/index.ts";
 import { frontScore, sideScore, winnersOf, type State } from "../games/copper-pipes/rules.ts";
 import { BOILER, cellAt, MATCHINGS, resolve, type Board, type FrontPos } from "../games/copper-pipes/pipes.ts";
-import { loadGame, replaysExactly, start as startGame, type Game } from "./harness.ts";
+import { aiOpts, playOut } from "./copper-pipes-kit.ts";
+import { loadGame, replaysExactly, startPicked as start, type Game } from "./harness.ts";
 import { playGame } from "../scripts/pipes-sim.ts";
 
 let game: Game;
-/**
- * A game begun as the table begins it (E-098): with people at the table the board picks the first player in playing
- * order and presses Start (its pick and start timers fired early, as the board does), so these tests start as before.
- */
-function start(...a: Parameters<typeof startGame>) {
-  const r = startGame(...a);
-  const s = r.state();
-  if (s.phase === "starter") {
-    r.rt.skipTimer(`pick${s.order[0]}`);
-    r.rt.skipTimer("start");
-  }
-  return r;
-}
 beforeAll(async () => {
   game = await loadGame("copper-pipes");
 });
 
 const quiet = { turnSeconds: 0 };
-const CHARS = ["cautious", "longpipe", "boiler", "saboteur"];
-const aiOpts = (n: number, level = "normal") => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, { level, character: CHARS[i % 4] }]));
-function playOut(rt: any, seed = 1, check?: (s: State) => void) {
-  const rng = createRng(seed);
-  for (let g = 0; !rt.over && g < 200; g++) {
-    const st = rt.state as State;
-    check?.(st);
-    const m = rt.aiIntent(st.turn, rng);
-    if (!m) throw new Error("no move");
-    const r = rt.submit(st.turn, m, "ai");
-    if (!r.ok) throw new Error(r.reason);
-  }
-  check?.(rt.state);
-}
 /** A finished game's state with the given fronts' lengths and ends (to make ties on purpose). */
 function ended(n: number, settings: Record<string, unknown>, fronts: [number, FrontPos["status"]][]): State {
   const { rt, state } = start(game, n, { ...quiet, ...settings }, 5, { aiOptions: aiOpts(n) });

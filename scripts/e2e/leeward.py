@@ -212,7 +212,6 @@ def main():
             board.wait_for_selector(".cq-tile")
             start(board)
             board.evaluate(FILM)
-            seat_of = {x["name"]: x["seat"] for x in a("GET", "/state")["players"]}
             touch(board, phones)
             end, turns, shots = time.time() + SECONDS, 0, 0
             wide = set()

@@ -989,7 +989,7 @@ def main():
             assert board.locator(".sk-info").inner_text().startswith("Hand 1 of 12"), board.locator(".sk-info").inner_text()
             assert board.locator(".sk-trick .gtc").count() == 0, "a card on the board before anyone played"
 
-            T.rules_sheet(decks[1], "Skat", 6, shot="rules")
+            T.rules_sheet(decks[1], "Skat", 6, shots=["rules"])
             # The learning aids (E-068): the bid hint on each phone in the first bidding, and the hand's size unchanged.
             deck_same(decks[0])
             hint_showcase(decks[0])

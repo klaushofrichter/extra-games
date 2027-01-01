@@ -11,7 +11,7 @@ export interface Depth { /** Moves weighed, and how far behind the best they may
 export const DEPTH: Depth = { width: 5, within: 6, draws: 6, rounds: 1, trust: 0.3 };
 
 interface House { seat: number; left: number; score: number }
-interface Sea { map: Placed[]; banners: Banner[]; houses: House[]; turn: number; river: string[]; pile: string[]; tile: string | null; other: string | null; gone?: string[] }
+interface Sea { map: Placed[]; banners: Banner[]; houses: House[]; turn: number; river: string[]; pile: string[]; tile: string | null; other: string | null; gone: string[] }
 type Part = number | "tower" | null;
 interface Try { value: number; id: string; spot: Spot; part: Part }
 
@@ -74,7 +74,7 @@ function on(s: Sea, turns: number, w: Weights): Sea {
 /** The tiles to come in some order: those of the current with its end last, then the others. */
 function draws(v: Seen, random: () => number, hand: (string | null | undefined)[]): { river: string[]; pile: string[] } {
   const count = new Map([...LAND, ...RIVER].map((t) => [t.id, t.count]));
-  for (const id of [...v.map.map((t) => t.id), ...(v.gone ?? []), ...hand]) if (id) count.set(id, count.get(id)! - 1);
+  for (const id of [...v.map.map((t) => t.id), ...v.gone, ...hand]) if (id) count.set(id, count.get(id)! - 1);
   const mixed = (from: { id: string }[]) => {
     const all = from.flatMap((t) => Array<string>(Math.max(0, count.get(t.id)!)).fill(t.id));
     for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [all[i], all[j]] = [all[j]!, all[i]!]; }

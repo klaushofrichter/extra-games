@@ -1,0 +1,10 @@
+export const WIND_NAMES: readonly string[];
+export const DRAGON_NAMES: readonly string[];
+export const FLOWER_NAMES: readonly string[];
+export const SEASON_NAMES: readonly string[];
+export const kindOf: (id: number) => number;
+export const matchClass: (k: number) => number;
+export function kindName(k: number): string;
+export const DEAL_MS: number;
+export const RANDOM_BACKGROUNDS: readonly string[];
+export const LAYOUT_NAMES: Readonly<Record<"turtle" | "pyramid" | "fortress" | "dragon" | "bridges" | "pagoda", string>>;

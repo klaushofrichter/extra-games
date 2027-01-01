@@ -99,15 +99,19 @@ export function raceInputs(p: Persp): Float64Array {
   return x;
 }
 
+/** Most inputs of a position are 0: only the others are multiplied. */
+const some = new Int32Array(300);
 function forward(net: Net, input: Float64Array): Probs {
   let x = input;
   for (let l = 0; l < net.layers.length; l++) {
     const { w, b, out, inn } = net.layers[l];
     const y = new Float64Array(out);
+    let n = 0;
+    for (let i = 0; i < inn; i++) if (x[i] !== 0) some[n++] = i;
     for (let j = 0; j < out; j++) {
       let s = b[j];
       const row = j * inn;
-      for (let i = 0; i < inn; i++) s += w[row + i] * x[i];
+      for (let k = 0; k < n; k++) s += w[row + some[k]] * x[some[k]];
       y[j] = l < net.layers.length - 1 ? net.hidden(s) : s;
     }
     x = y;

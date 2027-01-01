@@ -7,6 +7,7 @@ import { table as read } from "../games/mahjong/ai/hard.ts";
 import { onDiscard, seatHk, setupHk, type HkSettings, type HkState } from "../games/mahjong/engine/hk.ts";
 import { isBonus, kindOf, parseKinds } from "../games/mahjong/engine/tiles.ts";
 import { GameRuntime, loadGame, replaysExactly, seats, settingsWithDefaults, VirtualClock, type Game } from "./harness.ts";
+import { aiGame, playOn } from "./mahjong-kit.ts";
 
 let game: Game;
 beforeAll(async () => {
@@ -121,22 +122,9 @@ describe("the Hard AI player (E-181)", () => {
     ["hand", "shared", ["hard", "hard", "hard", "hard"]],
   ] as const)
     it(`plays ${length} (${payment}) against ${[...new Set(levels)].join(" and ")} to the end, and the game replays exactly`, () => {
-      const clock = new VirtualClock();
       const aiOptions = Object.fromEntries(levels.map((level, seat) => [seat, { level }]));
-      const rt = new GameRuntime(game.manifest, game.def, 41, settingsWithDefaults(game.manifest, { seed: 41, length, payment }), seats(4, "ai"), clock, { simulation: true, aiOptions });
-      const rngs = [0, 1, 2, 3].map((s) => createRng(41 * 31 + s));
-      for (let k = 0; k < 50000 && !rt.over; k++) {
-        let acted = false;
-        for (const s of rt.seats) {
-          if (rt.over) break;
-          const m = rt.aiIntent(s.seat, rngs[s.seat]!);
-          if (!m) continue;
-          const r = rt.submit(s.seat, m, "ai");
-          if (!r.ok) throw new Error(`refused AI move ${JSON.stringify(m)}: ${r.reason}`);
-          acted = true;
-        }
-        if (!acted && !rt.over && !clock.advance()) throw new Error("stalled");
-      }
+      const { rt, clock } = aiGame(game, { seed: 41, length, payment }, 41, aiOptions);
+      playOn(rt, clock, 41);
       expect(rt.over).toBe(true);
       const st = rt.state as HkState;
       expect(Object.values(st.players).reduce((a, p) => a + p.score, 0)).toBe(0);

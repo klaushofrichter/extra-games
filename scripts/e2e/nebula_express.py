@@ -70,28 +70,6 @@ def keep(page, name):
         shutil.copy(os.path.join(OUT, f"nebula-express-{name}.png"), os.path.join(SHOTS, f"{PREFIX}{name}.png"))
 
 
-def rules_sheet(d):
-    """The rules on the smallest phone (games-service D-099): title, the six settings, both pictures (the cover and the
-    drawn one) loaded; as Copper Pipes' check for rules with two pictures."""
-    if d.locator("#tab-table").count():
-        d.locator("#tab-table").click()
-    d.locator("[data-rules]").click()
-    d.locator(".rules-modal .md h2, .rules-modal .md h3").first.wait_for()
-    assert "Nebula Express" in d.inner_text(".rules-modal .rules-head h2")
-    assert d.locator(".rules-settings tr").count() == 6, "the 6 settings at this table"
-    imgs = d.locator(".rules-modal .md img")
-    assert imgs.count() == 2, f"{imgs.count()} pictures in the rules"
-    for i in range(2):
-        img = imgs.nth(i)
-        img.scroll_into_view_if_needed()
-        wait(lambda: img.evaluate("i => i.complete && i.naturalWidth > 0"), 10, f"rules picture {i + 1}")
-        shot(d, f"rules-picture-{i + 1}")
-    d.locator(".rules-modal .rules-close").click()
-    d.wait_for_selector(".rules-modal", state="detached")
-    if d.locator("#tab-game").count():
-        d.locator("#tab-game").click()
-
-
 def zoom_check(d, sel, name, at=None):
     """A double tap on a big map (on the star `at`, else near its top left) shows the detail (a smaller viewBox, every
     star named); a tap brings it back (E-126)."""
@@ -726,7 +704,7 @@ def main():
                 check(d, f"{d.label} choosing")
             keep(decks[0], "phone-choose")
             keep(board, "board-start")
-            rules_sheet(decks[1])
+            T.rules_sheet(decks[1], "Nebula Express", 6, shots=["rules-picture-1", "rules-picture-2"])
 
             # Finding a star: the phone's own map, private; then pointing at it on the board.
             k = decks[0]

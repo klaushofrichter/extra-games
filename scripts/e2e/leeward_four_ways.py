@@ -8,7 +8,7 @@
 """
 import os, sys, time
 
-from leeward import BASE, KEY, NO_GL, OUT, PORT, ROOT, WHERE, a, drag, middle, start  # noqa: E402
+from leeward import BASE, KEY, NO_GL, OUT, PORT, ROOT, a, drag, middle, start  # noqa: E402
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 from common import errors, join_deck, start_table, wait, watch
 
