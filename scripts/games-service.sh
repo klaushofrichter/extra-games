@@ -30,5 +30,7 @@ else
   git -C "$DIR" checkout --quiet --detach FETCH_HEAD
   echo "games-service $REF at $(git -C "$DIR" rev-parse --short HEAD)"
 fi
-# Its own dependencies (zod, ws, jszip, …) for the host code the tests import.
-[ -d "$DIR/node_modules" ] && [ "${FORCE_NPM_CI:-0}" != 1 ] || (cd "$DIR" && npm ci --no-audit --no-fund --loglevel=error)
+# Its own dependencies (zod, ws, jszip, …) for the host code the tests import; again when the ref brought another
+# lockfile (npm writes node_modules/.package-lock.json as it ends; a local checkout is left as it is).
+installed() { [ -d "$DIR/node_modules" ] && { [ -L "$DIR" ] || [ "$DIR/node_modules/.package-lock.json" -nt "$DIR/package-lock.json" ]; }; }
+installed && [ "${FORCE_NPM_CI:-0}" != 1 ] || (cd "$DIR" && npm ci --no-audit --no-fund --loglevel=error)

@@ -1,6 +1,7 @@
 import { before, BEGINS_MS, lightMs, lightSteps } from "../games/leeward/assets/begin.js";
 import { describe, expect, it } from "vitest";
 import { choose, type Level } from "../games/leeward/ai/agent.ts";
+import { restOf } from "../games/leeward/ai/count.ts";
 import { expert } from "../games/leeward/ai/expert.ts";
 import { LAND, RIVER } from "../games/leeward/engine/tiles.ts";
 import { stayOut, tilesLeft } from "../games/leeward/assets/about.js";
@@ -352,4 +353,28 @@ it("tells of a lighthouse that sees all its tiles before it is cashed in by itse
   expect([line.points, line.why]).toEqual([16, "Lighthouse complete, cashed in automatically: it sees all 8 tiles, 2 points each"]);
   expect([paidNote(done, line), paidNote(done, { ...line, source: "road" }), paidNote(done, { ...line, tile: "0,-2" })]).toEqual(["Lighthouse complete", "", ""]);
   expect(fullNote(done)).toBe("");
+});
+
+it("an AI player lays the best place it finds, also when the open tile is of the same kind (E-333)", () => {
+  let same = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const { rt } = start(game, 2, { river: false }, seed), random = createRng(seed);
+    for (let k = 0; k < 60 && !rt.over; k++) {
+      const s = rt.state as State, seat = s.houses[s.turn]!.seat, v = rt.view(seat) as any;
+      if (v.phase === "lay") {
+        // Two tiles of a kind are one choice: the same as without an open tile.
+        const twin = { ...v, other: v.tile, otherPlaces: v.places }, alone = { ...v, other: null, otherPlaces: [] };
+        for (const level of ["easy", "clever"] as const) expect(choose(twin, seat, () => 0.5, level)).toEqual(choose(alone, seat, () => 0.5, level));
+        same++;
+      }
+      rt.submit(seat, choose(v, seat, random, "clever") as never, "ai");
+    }
+  }
+  expect(same).toBeGreaterThan(100);
+});
+
+it("the expert does not wait for tiles that were put aside (E-333)", () => {
+  const { rt } = start(game, 2, { river: false }, 3), s = rt.state as State, v = rt.view(s.houses[s.turn]!.seat) as any;
+  const id = LAND.find((t) => t.id !== v.tile && t.id !== v.map[0].id)!.id, all = restOf(v), less = restOf({ ...v, gone: [id] });
+  expect([less.tiles, less.count.get(id)]).toEqual([all.tiles - 1, all.count.get(id)! - 1]);
 });

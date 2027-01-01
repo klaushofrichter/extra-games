@@ -9,11 +9,11 @@
 // its buttons and the hand until the deal is over.
 import { esc, noTapAfterDrag, remainingMs, useStyles } from "/shared/board-kit.js";
 import { dealClock, dealElapsed, dealSig, revealedAt } from "/games/mahjong/assets/deal-hk.js";
+import { LAYOUT_NAMES } from "/games/mahjong/assets/kinds.js";
 import { kindName, kindOf, setTileDesign, tileSvg, WIND_CHARS, WIND_NAMES } from "/games/mahjong/assets/tiles.js";
 import { BACKGROUNDS, DESIGNS, sideOf, watchLooks } from "/games/mahjong/assets/looks.js";
 import { DEFAULT_MUSIC, MAX_VOLUME, pickStyle, RANDOM, restorePayload, STYLES, validMusic } from "/games/mahjong/assets/music-gen.js";
 
-const LAYOUTS = { turtle: "Turtle", pyramid: "Pyramid", fortress: "Fortress", dragon: "Dragon", bridges: "Bridges", pagoda: "Little pagoda" };
 const TW = 46, TH = 61; // a tile's picture size; the hand's tiles are drawn larger by CSS (--tw)
 /** The hand (E-177, E-178): 15 places in three rows of five, one size for the whole game on a phone. */
 const SLOTS = 15, COLS = 5, ROWS = 3, HAND_GAP = 6, HAND_MAX_W = 80, HAND_MIN_W = 40;
@@ -159,7 +159,7 @@ export function mount(root, ctx) {
     if (what === "reset") r = await ask("Start this deal again?", "Every tile goes back where it was. The deal stays the same.", "Reset");
     if (what === "giveUp") r = await ask("Give up this deal?", "The game ends with the tiles cleared so far.", "Give up");
     if (what === "deal") {
-      const options = Object.entries(LAYOUTS).map(([id, n]) => `<option value="${id}" ${id === v.layout ? "selected" : ""}>${n}</option>`).join("");
+      const options = Object.entries(LAYOUT_NAMES).map(([id, n]) => `<option value="${id}" ${id === v.layout ? "selected" : ""}>${n}</option>`).join("");
       r = await ask("Play another deal?", `The deal that is on (#${v.deal}) ends without a result.`, "Deal", `<label class="mjd-field">Deal number <input type="number" inputmode="numeric" min="1" max="999999" value="${Math.floor(Math.random() * 999999) + 1}"></label><label class="mjd-field">Layout <select>${options}</select></label>`);
       if (r && !(r.n >= 1 && r.n <= 999999)) return ctx.toast?.("A deal number is 1 to 999,999");
       if (r) return void ctx.send("deal", { n: Math.floor(r.n), layout: r.layout, v: view.v });

@@ -3,7 +3,6 @@
 // scoring and survival, teams, privacy, the turn timer, seats changing hands, the awards, and whole games that replay
 // exactly. Everything runs on games-service's own runtime (tests/harness.ts).
 import { beforeAll, describe, expect, it } from "vitest";
-import { createRng } from "../.games-service/packages/sdk/src/index.ts";
 import { frontScore, sideScore, TEAMS_OFF, utilization, type State } from "../games/copper-pipes/rules.ts";
 import {
   BOILER,
@@ -23,7 +22,8 @@ import {
   type Board,
   type FrontPos,
 } from "../games/copper-pipes/pipes.ts";
-import { loadGame, replaysExactly, start as startGame, type Game } from "./harness.ts";
+import { aiOpts, playOut } from "./copper-pipes-kit.ts";
+import { loadGame, replaysExactly, startPicked as start, type Game } from "./harness.ts";
 import { seatEdges } from "../.games-service/packages/protocol/src/index.ts";
 // @ts-ignore: a plain browser module of the platform, with no types
 import { seatPositions } from "../.games-service/apps/table-host/public/shared/board-kit.js";
@@ -31,19 +31,6 @@ import { seatPositions } from "../.games-service/apps/table-host/public/shared/b
 import * as ui from "../games/copper-pipes/assets/geometry.js";
 
 let game: Game;
-/**
- * A game begun as the table begins it (E-098): with people at the table the board picks the first player in playing
- * order and presses Start (its pick and start timers fired early, as the board does), so these tests start as before.
- */
-function start(...a: Parameters<typeof startGame>) {
-  const r = startGame(...a);
-  const s = r.state();
-  if (s.phase === "starter") {
-    r.rt.skipTimer(`pick${s.order[0]}`);
-    r.rt.skipTimer("start");
-  }
-  return r;
-}
 beforeAll(async () => {
   game = await loadGame("copper-pipes");
 });
@@ -108,11 +95,8 @@ describe("the board and the fittings", () => {
   });
 });
 
-describe("the board's and phone's copy of the geometry (assets/geometry.js)", () => {
-  it("is the rules' own: cells, neighbours, matchings and turned fittings", () => {
-    expect(ui.CELLS).toEqual(CELLS.map((c) => [...c]));
-    expect(ui.NEIGHBOURS).toEqual(NEIGHBOURS.map((n) => [...n]));
-    expect(ui.MATCHINGS).toEqual(MATCHINGS.map((m) => [...m]));
+describe("the fittings in the browser (assets/geometry.js)", () => {
+  it("turns a fitting as the rules do", () => {
     for (let id = 0; id < 60; id++)
       for (let rot = 0; rot < 6; rot++) expect(ui.matchingFor(id, rot)).toEqual([...MATCHINGS[ROTATED[kindOf(id)][rot]]]);
   });
@@ -199,17 +183,6 @@ describe("following the pipes", () => {
 // ---------- the rules on the runtime ----------
 
 const quiet = { turnSeconds: 0 };
-const aiOpts = (n: number, level = "normal") => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, { level, character: ["cautious", "longpipe", "boiler", "saboteur"][i % 4] }]));
-function playOut(rt: any, seed = 1) {
-  const rng = createRng(seed);
-  for (let g = 0; !rt.over && g < 200; g++) {
-    const st = rt.state as State;
-    const m = rt.aiIntent(st.turn, rng);
-    if (!m) throw new Error("no move");
-    const r = rt.submit(st.turn, m, "ai");
-    if (!r.ok) throw new Error(r.reason);
-  }
-}
 /** Every fitting is in exactly one place: the board, a hand or the pile. */
 function accounted(s: State) {
   const all = [...s.board.filter(Boolean).map((p) => p!.id), ...s.pile, ...s.order.flatMap((x) => s.players[x].hand)];

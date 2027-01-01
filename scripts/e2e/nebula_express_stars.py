@@ -20,10 +20,10 @@ import json, os, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
+sys.path.insert(1, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 sys.path.insert(0, HERE)
 from playwright.sync_api import sync_playwright  # noqa: E402
-from common import errors, pick_game, start_table, watch, wait  # noqa: E402
+from common import errors, start_table, watch, wait  # noqa: E402
 from game_check import TableCheck, layout_check  # noqa: E402
 
 OUT = next((x for x in sys.argv[1:] if not x.startswith("--")), "e2e-out")
@@ -50,24 +50,8 @@ def keep(page, name):
         shutil.copy(os.path.join(OUT, f"nebula-stars-{name}.png"), os.path.join(SHOTS, f"{'old' if OLD else 'new'}-{name}.png"))
 
 
-def seat(n):
-    layout = 2 if n <= 2 else 4 if n <= 4 else 6 if n <= 6 else 8
-    for p in T.a("GET", "/state").get("players", []):
-        if p.get("kind") == "ai":
-            T.a("DELETE", f"/players/{p['id']}")
-    T.a("POST", "/layout", {"seats": layout})
-    for _ in range(n - 1):
-        T.a("POST", "/ai", {})
-
-
 def start(board, d, settings):
-    pick_game(board, "nebula-express")
-    board.locator(".dialog [data-x=yes]").click()
-    time.sleep(0.4)
-    T.a("POST", "/game/settings", {"settings": settings})
-    d.click("#ready")
-    time.sleep(0.4)
-    T.a("POST", "/game/start")
+    T.start_game(board, "nebula-express", [d], settings)
     board.wait_for_selector(".ne-start")
     board.locator(".ne-start").click()
     d.wait_for_selector(".ned-tile", timeout=15000)
@@ -161,7 +145,7 @@ def play_round(d):
 
 
 def run(board, d, mid, n):
-    seat(n)
+    T.seat_ai(n)
     start(board, d, {"length": "standard", "map": mid})
     m = stars_of(board, mid)
     assert m, f"the board draws {mid}"
@@ -233,7 +217,7 @@ def run(board, d, mid, n):
 def standings_east(board, d):
     """E-195: facing east the Standings stand side by side along the panel (up and down the screen), about four in view;
     a drag along it scrolls to the rest. Facing south they stay as they were (under each other)."""
-    seat(7)
+    T.seat_ai(7)
     start(board, d, {"length": "short", "map": "wheel"})
     board.locator(".ne-right [data-standings]").click()
     board.wait_for_selector(".ne-right .ne-standings li")

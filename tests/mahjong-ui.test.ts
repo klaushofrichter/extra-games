@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-ignore: plain browser modules of the game, with no types
-import { faceBody, kindName, tileSvg } from "../games/mahjong/assets/tiles.js";
+import { faceBody, tileSvg } from "../games/mahjong/assets/tiles.js";
+import { LAYOUT_NAMES } from "../games/mahjong/assets/kinds.js";
 // @ts-ignore
 import { GLYPHS } from "../games/mahjong/assets/glyphs.js";
 // @ts-ignore
@@ -16,7 +17,6 @@ import { setTileDesign, tileDesign } from "../games/mahjong/assets/tiles.js";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { LAYOUT_IDS, LAYOUTS } from "../games/mahjong/engine/solo.ts";
-import { kindName as engineKindName } from "../games/mahjong/engine/tiles.ts";
 import { ROOT } from "./harness.ts";
 
 const dir = join(ROOT, "games", "mahjong");
@@ -28,7 +28,6 @@ describe("the tiles (Clear design)", () => {
       const body = faceBody(k);
       expect(body, `kind ${k}`).toMatch(/<text/);
       faces.add(body);
-      expect(kindName(k)).toBe(engineKindName(k));
     }
     expect(faces.size).toBe(42);
     expect(tileSvg(0, 60, 80, { back: true })).not.toBe(tileSvg(0));
@@ -119,8 +118,7 @@ describe("the solo layouts' pictures (E-170)", () => {
       expect(existsSync(join(dir, layout.pictures[id].image)), id).toBe(true);
       expect(layout.pictures[id].detail).toContain(`${LAYOUTS[id]!.pos.length} tiles`);
     }
-    const deck = readFileSync(join(dir, "deck.js"), "utf8");
-    for (const id of LAYOUT_IDS) expect(deck).toContain(`${id}: "${LAYOUTS[id]!.name}"`);
+    expect(Object.keys(LAYOUT_NAMES).sort()).toEqual([...LAYOUT_IDS].sort());
   });
 });
 

@@ -7,9 +7,8 @@ import { agentFor, bidLimit, nullRisk, plans } from "../games/skat/ai/agent.ts";
 import { HOLD_MS, RESUME_MIN_MS, dealCards, handsFor, type State } from "../games/skat/rules.ts";
 import { BID_VALUES, cardPoints, deck, legalCards, matadors, seegerFabian, settle, trickWinner, type Card, type Contract } from "../games/skat/skat.ts";
 // @ts-ignore: a plain browser module of the game, with no types
-import { BID_VALUES as PHONE_BIDS, DESIGNS, cardBack, cardFace, finalInfo, isCard, sortHand } from "../games/skat/assets/cards.js";
-import { GAMES_DIR, loadGame, playOut as playAll, replaysExactly, start as startGame, type Game } from "./harness.ts";
-import { join } from "node:path";
+import { DESIGNS, cardBack, cardFace, finalInfo, isCard, sortHand } from "../games/skat/assets/cards.js";
+import { loadGame, playOut as playAll, replaysExactly, start as startGame, type Game } from "./harness.ts";
 
 let game: Game;
 /** A game whose deals come from the test's seed too (the deals' own seed is a setting, E-056). */
@@ -51,7 +50,6 @@ describe("the cards and the bid values", () => {
   it("makes the bid values from the game values: 18 up to 264, Null's among them", () => {
     const list = [18, 20, 22, 23, 24, 27, 30, 33, 35, 36, 40, 44, 45, 46, 48, 50, 54, 55, 59, 60, 63, 66, 70, 72, 77, 80, 81, 84, 88, 90, 96, 99, 100, 108, 110, 117, 120, 121, 126, 130, 132, 135, 140, 143, 144, 150, 153, 154, 156, 160, 162, 165, 168, 170, 176, 180, 187, 192, 198, 204, 216, 240, 264];
     expect(BID_VALUES).toEqual(list);
-    expect(PHONE_BIDS).toEqual(list);
   });
 
   it("draws its cards with the platform's library: two designs, the tournament's colours, two backs (E-281)", () => {

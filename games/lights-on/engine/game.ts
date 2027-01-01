@@ -13,7 +13,7 @@ export interface Ev { name: string; data?: Record<string, unknown> }
 export type Step = { state: State; events?: Ev[] } | { reject: string };
 export interface SeatIn { seat: number; name: string; kind: string; edge?: string }
 
-const STATS: Stats = { laid: 0, dead: 0, lights: 0, districts: 0, surge: 0, cut: 0, dark: 0, blown: 0, fixed: 0, helped: 0, looks: 0, tossed: 0, hit: 0, fav: 0, won: 0, starWins: 0, crew: 0, stars: 0 };
+const STATS: Stats = { laid: 0, dead: 0, lights: 0, surge: 0, cut: 0, dark: 0, blown: 0, fixed: 0, helped: 0, looks: 0, tossed: 0, hit: 0, fav: 0, won: 0, starWins: 0, crew: 0, stars: 0 };
 const EDGES = ["south", "west", "north", "east"];
 /** The seats clockwise round the table, from the south edge (on an edge the seat numbers run the other way). */
 export const tableOrder = (seats: SeatIn[]) =>
@@ -246,7 +246,6 @@ export function onLay(state: State, seat: number, p: Record<string, unknown> | u
   if (kind === "dead") me.stats.dead++;
   me.stats.surge = Math.max(me.stats.surge, woke);
   const fresh = lit.filter((d) => d !== s.faulty);
-  me.stats.districts += fresh.length;
   me.stats.lights += lightsOf(fresh, s.faulty);
   for (const d of fresh) if (CORNERS.includes(d) && !s.proven.includes(d)) s.proven.push(d);
   const events: Ev[] = [{ name: "laid", data: { seat, card, kind, rot, cell, lit: fresh } }];

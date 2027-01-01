@@ -1,6 +1,7 @@
 // The end: the sea grows on over the holes and round the land, so that the winner stands before a finished picture; beyond
 // lies open water without tiles (life.js, mapview.js). Mostly sea, so that what was charted stays the main thing (Klaus).
 // Only for the eye: these tiles belong to no game. The same map always gets the same picture.
+import { bounds } from "./fit.js";
 import { define } from "./shape.js";
 import { TILES } from "./tiles.js";
 
@@ -26,8 +27,7 @@ export function rimOf(map, quarter) {
 }
 /** The outermost tiles with something on them, the added ones too: an island or a bridge has to show whole. */
 export function landOf(map, fill) {
-  const all = [...map, ...fill.filter((t) => t.id !== OPEN)], xs = all.map((t) => t.x), ys = all.map((t) => t.y);
-  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+  return bounds([...map, ...fill.filter((t) => t.id !== OPEN)]);
 }
 /**
  * @param {{ x: number, y: number, id: string, turn: number }[]} map

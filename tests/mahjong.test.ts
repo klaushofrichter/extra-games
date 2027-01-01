@@ -9,7 +9,8 @@ import {
   type HkSettings, type HkState, type Result,
 } from "../games/mahjong/engine/hk.ts";
 import { isBonus, kindOf, parseKinds } from "../games/mahjong/engine/tiles.ts";
-import { GameRuntime, loadGame, replaysExactly, seats, settingsWithDefaults, start, VirtualClock, type Game } from "./harness.ts";
+import { loadGame, replaysExactly, seats, start, type Game } from "./harness.ts";
+import { aiGame, playOn } from "./mahjong-kit.ts";
 
 let game: Game;
 beforeAll(async () => {
@@ -651,31 +652,6 @@ describe("the dealer, the winds and the game's length", () => {
 
 const hash = (x: unknown) => JSON.stringify(x);
 
-/** A game of four AI players as a simulation runs it (the runtime's quicker mode, no staging). */
-function aiGame(settings: Record<string, unknown>, seed: number, aiOptions: Record<number, Record<string, unknown>> = {}) {
-  const clock = new VirtualClock();
-  const rt = new GameRuntime(game.manifest, game.def, seed, settingsWithDefaults(game.manifest, settings), seats(4, "ai"), clock, { simulation: true, aiOptions });
-  return { rt, clock };
-}
-
-/** AI moves for every AI seat, timers when nobody moves, until the end (or `max` steps). */
-function playOn(rt: GameRuntime, clock: VirtualClock, seed: number, max = 50000, each?: (k: number) => void) {
-  const rngs = [0, 1, 2, 3].map((s) => createRng(seed * 31 + s));
-  for (let k = 0; k < max && !rt.over; k++) {
-    each?.(k);
-    let acted = false;
-    for (const s of rt.seats) {
-      if (rt.over) break;
-      const m = rt.aiIntent(s.seat, rngs[s.seat]!);
-      if (!m) continue;
-      const r = rt.submit(s.seat, m, "ai");
-      if (!r.ok) throw new Error(`refused AI move ${JSON.stringify(m)}: ${r.reason}`);
-      acted = true;
-    }
-    if (!acted && !rt.over && !clock.advance()) throw new Error("stalled");
-  }
-}
-
 describe("on the runtime", () => {
   it("deals a game: 13 tiles each, the dealer 14, flowers aside, every tile once", () => {
     const { rt } = start(game, 4, { seed: 4242 });
@@ -772,7 +748,7 @@ describe("on the runtime", () => {
 
   for (const [length, payment] of [["hand", "shared"], ["east", "shared"], ["east", "discarder"], ["two", "shared"]] as const)
     it(`four AI players play ${length} (${payment}) to the end, and the game replays exactly`, () => {
-      const { rt, clock } = aiGame({ seed: 31, length, payment }, 31, { 0: { level: "easy" }, 2: { level: "easy" } });
+      const { rt, clock } = aiGame(game, { seed: 31, length, payment }, 31, { 0: { level: "easy" }, 2: { level: "easy" } });
       playOn(rt, clock, 31);
       expect(rt.over).toBe(true);
       const s = rt.state as HkState;
@@ -788,7 +764,7 @@ describe("on the runtime", () => {
   it("offers twelve awards or more over many games", () => {
     const ids = new Set<string>();
     for (let seed = 1; seed <= 6; seed++) {
-      const { rt, clock } = aiGame({ seed, length: "east" }, seed);
+      const { rt, clock } = aiGame(game, { seed, length: "east" }, seed);
       playOn(rt, clock, seed);
       for (const a of (rt.summary as any).awards) ids.add(a.id);
     }

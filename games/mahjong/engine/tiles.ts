@@ -4,22 +4,16 @@
 // Kinds: 0–8 characters 1–9, 9–17 dots 1–9, 18–26 bamboo 1–9, 27–30 winds East South West North, 31–33 dragons Red
 // Green White, 34–37 flowers Plum Orchid Chrysanthemum Bamboo (1–4), 38–41 seasons Spring Summer Autumn Winter (1–4).
 
+import { kindOf } from "../assets/kinds.js";
+
+export { DRAGON_NAMES, FLOWER_NAMES, kindName, kindOf, matchClass, RANDOM_BACKGROUNDS, SEASON_NAMES, WIND_NAMES } from "../assets/kinds.js";
+
 export const TILES = 144;
 
-/**
- * The backgrounds a game draws from when the table's choice is Random (E-182): the five pictures made for Mahjong
- * (assets/looks.js; Plain, the calm one for a slow board, only when chosen). The rules draw one at the start of a game.
- */
-export const RANDOM_BACKGROUNDS = ["jade", "lantern", "bamboo", "lacquer", "ink"] as const;
 export const KINDS = 34;
-export const WIND_NAMES = ["East", "South", "West", "North"] as const;
-export const DRAGON_NAMES = ["Red", "Green", "White"] as const;
-export const FLOWER_NAMES = ["Plum", "Orchid", "Chrysanthemum", "Bamboo"] as const;
-export const SEASON_NAMES = ["Spring", "Summer", "Autumn", "Winter"] as const;
 /** The terminals and honours: Thirteen orphans' kinds. */
 export const ORPHANS = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
 
-export const kindOf = (id: number): number => (id < 136 ? id >> 2 : 34 + (id - 136));
 export const isBonus = (id: number): boolean => id >= 136;
 export const isFlowerKind = (k: number): boolean => k >= 34 && k <= 37;
 export const isSeasonKind = (k: number): boolean => k >= 38;
@@ -31,18 +25,6 @@ export const suitOf = (k: number): number => (k < 27 ? Math.floor(k / 9) : -1);
 export const rankOf = (k: number): number => (k < 27 ? (k % 9) + 1 : 0);
 /** A bonus tile's number, 1–4 (it is "own" for the seat wind with that number: East 1 … North 4). */
 export const bonusNumber = (k: number): number => (k >= 34 ? ((k - 34) % 4) + 1 : 0);
-
-/** Solitaire: tiles match when they are the same kind; any flower matches any flower, any season any season. */
-export const matchClass = (k: number): number => (k >= 38 ? 38 : k >= 34 ? 34 : k);
-
-/** A kind's name in words: "5 Dots", "East wind", "Red dragon", "Plum (flower 1)". */
-export function kindName(k: number): string {
-  if (k < 27) return `${rankOf(k)} ${["Characters", "Dots", "Bamboo"][suitOf(k)]}`;
-  if (isWind(k)) return `${WIND_NAMES[k - 27]} wind`;
-  if (isDragon(k)) return `${DRAGON_NAMES[k - 31]} dragon`;
-  if (isFlowerKind(k)) return `${FLOWER_NAMES[k - 34]} (flower ${k - 33})`;
-  return `${SEASON_NAMES[k - 38]} (season ${k - 37})`;
-}
 
 /** Counts of a list of tile ids by kind (34 playing kinds). */
 export function countsOf(ids: readonly number[]): number[] {

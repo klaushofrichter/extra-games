@@ -14,7 +14,7 @@
 """
 import base64, os, sys, time
 
-from leeward import BASE, KEY, NO_GL, OUT, PORT, ROOT, a, middle, patched, start  # noqa: E402
+from leeward import BASE, KEY, NO_GL, OUT, PORT, ROOT, a, middle, patched  # noqa: E402
 from playwright.sync_api import sync_playwright
 from common import errors, join_deck, start_table, wait, watch
 
@@ -157,7 +157,6 @@ def moves(p):
         phone.locator("[data-do=lay]:not([disabled])").click()
     other = pic(".cq-other")
     b = middle(board.locator(".cq-other"))
-    own_places = board.locator(".cq-place").count()
     board.mouse.move(*b)
     board.mouse.down()
     board.mouse.move(b[0] + 200, b[1] + 60, steps=8)

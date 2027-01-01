@@ -49,7 +49,7 @@ import os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
+sys.path.insert(1, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 from playwright.sync_api import sync_playwright  # noqa: E402
 from common import errors, start_table, watch, wait  # noqa: E402
 from game_check import TableCheck, layout_check  # noqa: E402
@@ -319,27 +319,14 @@ def two_finger_pan(page, dx, dy):
 
 
 def rules_sheet(d):
-    """As TableCheck.rules_sheet, for rules with two pictures (the cover and an illustration): both load."""
-    if d.locator("#tab-table").count():
-        d.locator("#tab-table").click()
-    d.locator("[data-rules]").click()
-    d.locator(".rules-modal .md h2, .rules-modal .md h3").first.wait_for()
-    assert "Copper Pipes" in d.inner_text(".rules-modal .rules-head h2")
-    assert d.locator(".rules-settings tr").count() == 5, "the 5 settings at this table"
+    """The rules with their two pictures (the cover and an illustration), and the Boiler at this table."""
+    T.open_rules(d, "Copper Pipes", 5)
     # A fresh table plays with the Boiler: the setting's default (a table remembers the last game's settings, E-102).
     boiler_row = d.locator(".rules-settings tr", has_text="Boiler in the middle").inner_text()
     assert "On" in boiler_row, f"the Boiler at a fresh table: {boiler_row!r}"
-    imgs = d.locator(".rules-modal .md img")
-    assert imgs.count() == 2, f"{imgs.count()} pictures in the rules"
-    for i in range(2):
-        img = imgs.nth(i)
-        img.scroll_into_view_if_needed()
-        wait(lambda: img.evaluate("i => i.complete && i.naturalWidth > 0"), 10, f"rules picture {i + 1}")
-        shot(d, f"rules-picture-{i + 1}")
-    d.locator(".rules-modal .rules-close").click()
-    d.wait_for_selector(".rules-modal", state="detached")
-    if d.locator("#tab-game").count():
-        d.locator("#tab-game").click()
+    n = T.rules_pictures(d, ["rules-picture-1", "rules-picture-2"])
+    assert n == 2, f"{n} pictures in the rules"
+    T.close_rules(d)
 
 
 def main():
@@ -853,7 +840,6 @@ def gauge_part():
                     G.shot(board, f"burst-{len(seen)}")
                 bursts_before = g["bursts"]
                 time.sleep(0.05)
-            st = G.a("GET", "/state")
             print("gauge: first seen at needle angles", first_angle, "shaking at", sorted(shaken))
             assert len(seen) == 8, f"the gauge showed at {len(seen)} of 8 seats: {seen}"
             # Not before 2 s of a 7 s turn: the needle (-135° empty, 135° full) shows at least 2/7 of the time used (-58°).

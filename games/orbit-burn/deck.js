@@ -170,10 +170,12 @@ export function mount(root, ctx) {
     if (me.place > 0) return `You are over the line: number ${me.place}${v.phase === "move" ? ", with all who follow this round" : ""}`;
     if (me.place < 0) return "You are out of the race";
     if (v.picking) return swap ? "Which movement card goes back?" : v.leaders.includes(v.me) ? `You ${v.leaders.length > 1 ? "co-lead" : "lead"}: choose your move (no 6)` : wasBlocked(v, v.me) ? "You were blocked: choose again" : "Choose your move";
-    if (v.going) return goalsOf(v).length ? "Drag your ship, or tap a space" : "Blocked";
+    if (v.going) return homeOf(v) ? `${MODS[homeOf(v).mod].name} takes you over the line` : goalsOf(v).length ? "Drag your ship, or tap a space" : "Blocked";
     if (v.phase === "pick") return "Waiting for the others";
     return v.moving >= 0 ? `${v.ships[v.moving].name} decides` : "The ships move";
   }
+  /** The finish, if only a modifier reaches it (E-333): it is no space to tap. Without one the rules fly over the line by themselves. */
+  const homeOf = (v) => (v.going ? (v.turn ?? []).find((c) => c.mod && c.targets.includes(-1)) : null);
   const goalsOf = (v) => { const seen = new Set(), s = shape(v.map); return !v.going ? [] : [...v.turn].sort((a, b) => (a.mod ? 1 : 0) - (b.mod ? 1 : 0)).flatMap((c) => c.targets.filter((to) => to >= 0 && to !== v.ships[v.me].space && !seen.has(to) && seen.add(to)).map((to) => ({ to, mod: c.mod && c.mod !== v.pick?.mod ? c.mod : null, send: c.mod, x: s.spaces[to].x, y: s.spaces[to].y }))); };
   /**
    * The map at a size to read: the ship low in the picture with what lies ahead. For a choice it steps back a little if
@@ -220,8 +222,8 @@ export function mount(root, ctx) {
     $(".targets").style.setProperty("--c", playerColor(info, me.seat));
     $(".targets").innerHTML = goals.map((g) => `<g class="ob-target ${g.mod ? "mod" : ""}" data-to="${g.to}"><path d="${SLABS[v.map][g.to]}"/></g>`).join("");
     frame(here, goals, s.w, `${v.raceNo}|${v.map}|${me.space}|${v.going}|${v.round}`);
-    const sure = (v.turn ?? []).find((c) => !c.mod), mod = goals.find((g) => g.mod)?.mod, still = (v.turn ?? []).some((c) => c.mod === "brake" && c.targets.includes(me.space)); // a 1 with the brake: a button, as a tap on the ship would be too easy
-    put($(".obd-go"), v.going ? `${mod ? `<p>Dashed: with ${MODS[mod].name}</p>` : ""}${sure && !sure.targets.length ? '<button type="button" data-stay>Stay<small>card back</small></button>' : ""}${still ? '<button type="button" data-still>Stand still<small>brake used</small></button>' : ""}` : "");
+    const home = homeOf(v), sure = (v.turn ?? []).find((c) => !c.mod), mod = goals.find((g) => g.mod)?.mod, still = (v.turn ?? []).some((c) => c.mod === "brake" && c.targets.includes(me.space)); // a 1 with the brake: a button, as a tap on the ship would be too easy
+    put($(".obd-go"), v.going ? `${home ? `<button type="button" data-finish>Over the line<small>${MODS[home.mod].name} used</small></button>` : ""}${mod ? `<p>Dashed: with ${MODS[mod].name}</p>` : ""}${sure && !sure.targets.length ? '<button type="button" data-stay>Stay<small>card back</small></button>' : ""}${still ? '<button type="button" data-still>Stand still<small>brake used</small></button>' : ""}` : "");
   }
   function render() {
     if (dragging) return; // the ship is in the hand: drawn when it is put down
@@ -301,6 +303,7 @@ export function mount(root, ctx) {
     else if (ship) await ctx.send("ship", { design: Number(ship) });
     else if (at("[data-home]")) { eyeKey = ""; render(); }
     else if (at("[data-stay]")) await ctx.send("go", { to: null });
+    else if (at("[data-finish]")) await ctx.send("go", { to: -1, mod: homeOf(view)?.mod });
     else if (at("[data-still]")) await ctx.send("go", { to: view.ships[view.me].space, mod: "brake" });
     else if (at("[data-arm]")) { arm = !arm; render(); }
     else if (at("[data-reset]")) { swap = false; sel = null; await ctx.send("swap", { mod: "computer-reset" }); }

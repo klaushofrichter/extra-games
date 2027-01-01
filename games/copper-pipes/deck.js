@@ -6,11 +6,10 @@
 // double tap) back to the close-up around your front, which it centres again (E-094, E-103, E-109). Place puts the fitting on the board. Panning stays on
 // the phone; every pick and turn tells the rules the selection (`select { id, rot }`, a quiet intent: no move), so
 // that the table places it when the time runs out (E-113). Every colour is the player's chosen one (E-095).
-import { esc, playerColor, useStyles } from "/shared/board-kit.js";
+import { esc, playerColor, ROT, useStyles } from "/shared/board-kit.js";
 import { BOILER, CELLS, cellXY, fittingSVG, hexPoints, listOf, matchingFor, portXY, routePath } from "/games/copper-pipes/assets/geometry.js";
 
 const R = 40;
-const ROT = { south: 0, west: 90, north: 180, east: -90 };
 const TURN_MS = 180;
 /** A finger that moves less than this (px) is a tap; more, and it pans the map (E-094). */
 const TAP_SLOP = 10;
@@ -167,7 +166,7 @@ export function mount(root, ctx) {
     const pushed = pv ? pv.moves.filter((m) => m.seat !== v.seat && m.end !== "running") : [];
     let words = "";
     if (mayChoose && mine) words = `${v.myTurn ? "" : "Now: "}${say[mine.end](mine.path.length)}${pushed.map((m) => ` ${v.names[m.seat]} ${OTHER[m.end]}.`).join("")}`;
-    else if (v.phase === "starter") words = `${v.starter?.pick != null ? `${v.starter.pick === v.seat ? "You start" : `${v.names[v.starter.pick] ?? "?"} starts`}` : "A random draw"}: the table chooses on the board (tap a player's plate there), then presses Start.`;
+    else if (v.phase === "starter") words = `${v.starter.pick !== null ? `${v.starter.pick === v.seat ? "You start" : `${v.names[v.starter.pick] ?? "?"} starts`}` : "A random draw"}: the table chooses on the board (tap a player's plate there), then presses Start.`;
     else if (v.phase === "drawing") words = "The board draws who starts: watch the plates light up.";
     else if (me.status === "running" && v.phase === "playing") words = v.hand.length ? "Your fittings wait on the tray." : v.pile === 0 ? "" : "Your turns pass until the game ends.";
     $(".cpd-say").textContent = words;
@@ -181,7 +180,7 @@ export function mount(root, ctx) {
     $(".cpd-notice").textContent = v.notice ? `${v.notice}.` : "";
     $(".cpd-say").className = `cpd-say ${mayChoose && mine ? mine.end : ""}`;
     // Fewer fittings than the hand size while still in play: the pile is empty, which is a rule (E-094), so say so.
-    const size = v.handSize ?? 3;
+    const size = v.handSize;
     // With no fitting at all the same is said (E-101): the turns pass until fittings come back.
     const short = v.phase === "playing" && me.status === "running" && v.pile === 0 && v.hand.length < size;
     const holding = v.hand.length === 0 ? "no fitting" : v.hand.length === 1 ? "one fitting" : "two fittings";
@@ -192,7 +191,7 @@ export function mount(root, ctx) {
     let cells = "", tiles = "";
     CELLS.forEach((_, c) => {
       const [x, y] = cellXY(c, R);
-      if (c === BOILER && v.boiler !== false) cells += `<circle class="cpd-boiler" cx="${x}" cy="${y}" r="${R * 0.92}"/><circle class="cpd-dial" cx="${x}" cy="${y}" r="${R * 0.45}"/>`;
+      if (c === BOILER && v.boiler) cells += `<circle class="cpd-boiler" cx="${x}" cy="${y}" r="${R * 0.92}"/><circle class="cpd-dial" cx="${x}" cy="${y}" r="${R * 0.45}"/>`;
       else cells += `<polygon class="cpd-cell${c === me.cell && me.status === "running" ? " target" : ""}" points="${hexPoints(R * 0.96, x, y)}"/>`;
       const p = v.board[c];
       if (p) tiles += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${fittingSVG(matchingFor(p.id, p.rot), R)}</g>`;

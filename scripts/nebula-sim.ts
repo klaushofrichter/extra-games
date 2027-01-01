@@ -28,6 +28,9 @@ import { settingsWithDefaults } from "../.games-service/apps/table-host/src/game
 import type { Manifest } from "../.games-service/packages/protocol/src/index.ts";
 import { CHARACTER_NAMES, LEVEL_NAMES } from "../games/nebula-express/ai/agent.ts";
 import { tableOrder } from "../games/nebula-express/engine/game.ts";
+import { allOrders, arg, NAMES, placesOf, wilson } from "./sim-kit.ts";
+
+export { allOrders, arg, wilson };
 
 export interface SimOptions {
   players: number;
@@ -90,7 +93,6 @@ export function parseAgent(s: string): { level: string; character: string; label
   return { level, character, label: `${level}:${character}` };
 }
 
-const NAMES = ["Ann", "Ben", "Cleo", "Dev", "Eli", "Fay", "Gus", "Hal"];
 /** The table's seat layout for n players: the smallest that seats them. */
 export const layoutOf = (n: number) => (n <= 2 ? 2 : n <= 4 ? 4 : n <= 6 ? 6 : 8) as SeatLayout;
 /** n AI players around the table, in the layout's first seats, or on the given edges (in seat-number order). */
@@ -99,28 +101,6 @@ export function tableSeats(n: number, on?: string[]): SeatInfo[] {
   return Array.from({ length: n }, (_, i) => ({ seat: i, playerId: `p${i}`, name: NAMES[i], kind: "ai" as const, edge: edges[i] }));
 }
 
-/** Every distinct sequence of n items drawn from the pool (repeated to fill n when shorter), in a fixed order. */
-export function allOrders(pool: string[], n: number): string[][] {
-  const full = [...pool];
-  while (full.length < n) full.push(...pool);
-  const kinds = [...new Set(full)];
-  const left = kinds.map((k) => full.filter((x) => x === k).length);
-  const out: string[][] = [];
-  const seq: string[] = [];
-  const step = () => {
-    if (seq.length === n) return void out.push([...seq]);
-    kinds.forEach((k, i) => {
-      if (!left[i]) return;
-      left[i]--;
-      seq.push(k);
-      step();
-      seq.pop();
-      left[i]++;
-    });
-  };
-  step();
-  return out;
-}
 const ordersCache = new Map<string, string[][]>();
 export function orderFor(pool: string[], n: number, seed: number): string[] {
   const key = `${n}|${pool.join(",")}`;
@@ -131,10 +111,6 @@ export function orderFor(pool: string[], n: number, seed: number): string[] {
   const k = gcd(1009, all.length) === 1 ? 1009 : 1;
   return all[(((seed - 1) * k) % all.length + all.length) % all.length];
 }
-export function placesOf(values: number[]): number[] {
-  return values.map((v) => values.filter((w) => w > v).length + (values.filter((w) => w === v).length + 1) / 2);
-}
-
 export function settingsOf(game: { manifest: Manifest }, o: SimOptions) {
   return settingsWithDefaults(game.manifest, {
     map: o.map ?? "auto",
@@ -287,15 +263,6 @@ export function simulate(game: { manifest: Manifest; def: GameDefinition<any> },
   return out;
 }
 
-export function wilson(w: number, n: number) {
-  const p = n ? w / n : 0;
-  const z = 1.96,
-    d = 1 + (z * z) / n;
-  const mid = (p + (z * z) / (2 * n)) / d;
-  const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
-  return { rate: p, low: Math.max(0, mid - half), high: Math.min(1, mid + half) };
-}
-
 export interface AgentRow {
   agent: string;
   seats: number;
@@ -358,7 +325,6 @@ export function gameStats(r: SimResult) {
   const totalOrders = Object.values(orders).reduce((a, b) => a + b, 0) || 1;
   const clashes = sum((x) => x.clashLost.reduce((a, b) => a + b, 0)) / Math.max(1, sum((x) => x.rounds));
   const delivered = sum((x) => x.delivered.reduce((a, b) => a + b, 0)) / Math.max(1, sum((x) => x.agents.length));
-  const penalty = 0;
   return {
     games: g.length,
     rounds: sum((x) => x.rounds) / n,
@@ -370,7 +336,6 @@ export function gameStats(r: SimResult) {
     clashesPerRound: clashes,
     delivered,
     smiles: sum((x) => x.smiles.reduce((a, b) => a + b, 0)) / Math.max(1, sum((x) => x.agents.length)),
-    penalty,
   };
 }
 
@@ -399,10 +364,6 @@ export function report(o: SimOptions, r: SimResult, ms: number): string {
   return lines.join("\n");
 }
 
-export function arg(args: string[], k: string) {
-  const i = args.indexOf(k);
-  return i >= 0 ? args[i + 1] : undefined;
-}
 export function optionsFrom(args: string[]): SimOptions {
   return {
     players: Number(arg(args, "--players") ?? 4),

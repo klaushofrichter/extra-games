@@ -137,7 +137,7 @@ export function hkBoard(box, ctx) {
       const d = dealing?.shown;
       const count = d ? Math.max(0, d.count[seat] ?? 0) : p.count;
       const shownBonus = d ? p.bonus.slice(0, d.bonus[seat] ?? 0) : p.bonus;
-      const key = JSON.stringify([p.discards, p.melds, shownBonus, count, last, open, s.edge, [...landing], canPullClaim()]);
+      const key = JSON.stringify([p.discards, p.melds, shownBonus, count, last, open, s.edge, p.discards.filter((t) => landing.has(t)), !!open && canPullClaim()]);
       if (key === s.g.key && !force) continue;
       s.g.key = key;
       const n = p.discards.length, g = geo(s.edge);
@@ -216,7 +216,7 @@ export function hkBoard(box, ctx) {
     if (r.winner === null) head = `<span class="mjb-icon">🀫</span> A draw: the wall is empty`;
     else {
       const who = esc(name(r.winner));
-      head = r.selfDrawn ? `${who}: Mahjong, self-drawn` : `${who}: Mahjong on ${esc(name(r.from))}'s discard`;
+      head = r.selfDrawn ? `${who}: Mahjong, self-drawn` : `${who}: Mahjong on ${esc(name(r.from))}'s ${r.items.some((i) => i.id === "robbingKong") ? "kong" : "discard"}`;
       const h = r.hands[r.winner];
       const concealed = h.hand.filter((t) => t !== r.tile);
       const won = r.tile !== null && h.hand.includes(r.tile) ? tile(r.tile, 44, 59, "win") : "";
@@ -331,10 +331,11 @@ export function hkBoard(box, ctx) {
       }, () => {});
     };
     if (seat === null || seat === undefined || !view) return home();
-    const r = await ctx.act(seat, p.what, { v: p.v });
-    if (!r?.ok) return home();
-    cue(info, p.what === "draw" ? "draw" : "setdown");
+    // Known before the table answers: the new view, with the draw to leave out, comes before the answer (E-333).
     pulledBy = p.what === "draw" ? seat : null;
+    const r = await ctx.act(seat, p.what, { v: p.v });
+    if (!r?.ok) return (pulledBy = null), home();
+    cue(info, p.what === "draw" ? "draw" : "setdown");
     dragEl.animate([{ transform: dragEl.style.transform, opacity: 1 }, { transform: `${dragEl.style.transform} translateY(30px)`, opacity: 0 }], { duration: 260 }).finished.then(() => {
       dragEl.hidden = true;
       p.src.classList.remove("pulling"); // the stack's other tile stays

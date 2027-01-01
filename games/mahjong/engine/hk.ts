@@ -7,6 +7,9 @@
 import { score, points, type Meld, type Score, type WinContext } from "./faan.ts";
 import { waits as waitsOf } from "./hand.ts";
 import { countsOf, isBonus, kindOf, KINDS, rng, shuffle, suitOf, TILES } from "./tiles.ts";
+import { DEAL_MS } from "../assets/kinds.js";
+
+export { DEAL_MS };
 
 export type Length = "hand" | "east" | "two" | "full";
 export interface HkSettings {
@@ -119,7 +122,6 @@ export interface HkState {
   /** Tiles taken from the dead end this hand. */
   dead: number;
   dice: [number, number];
-  firstDealer: number;
   dealer: number;
   prevailing: number;
   /** How often the deal has passed on in this wind's round (4: the wind moves on). */
@@ -158,9 +160,6 @@ export type Result = { state: HkState; events: Ev[] } | { reject: string };
 
 export const MIN_WINDOW_MS = 1000;
 export const HAND_PAUSE_MS = 20000;
-/** The deal shown on the board and the phones (E-194): the length of the "deal" timer every deal starts, their shared
- *  clock (assets/deal-hk.js has the same; tests/mahjong-deal.test.ts keeps the two equal). */
-export const DEAL_MS = 8000;
 /** A safety net for very long games (dealers winning or draws without end): the game ends after this many hands per
  *  wind's round played. A real game hardly reaches it. */
 export const HANDS_PER_WIND_CAP = 16;
@@ -192,7 +191,7 @@ export function setupHk(seats: { seat: number; name: string; kind: string; edge:
   for (const x of seats)
     players[x.seat] = { seat: x.seat, name: x.name, ai: x.kind === "ai", hand: [], melds: [], bonus: [], discards: [], score: 0, drawn: 0, stats: emptyStats(), selected: null };
   const s: HkState = {
-    mode: "hk", v: 0, settings, order, players, wall: [], dead: 0, dice, firstDealer, dealer: firstDealer, prevailing: 0, passes: 0, hand: 0,
+    mode: "hk", v: 0, settings, order, players, wall: [], dead: 0, dice, dealer: firstDealer, prevailing: 0, passes: 0, hand: 0,
     phase: "turn", turn: firstDealer, needDraw: false, drawn: null, replacement: null, discards: 0, claimed: false, window: null, addedKong: null,
     last: null, results: [], lastDiscard: null,
   };

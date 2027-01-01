@@ -2,9 +2,9 @@
 // from those on the map, so it knows how likely each gap of an island or a bridge is to be filled, what may still swim into
 // a fishing ground, and what a lighthouse may still see. Its weights were found by play (scripts/leeward-tune.ts on the branch docs/leeward-levels).
 // expert.ts looks ahead with it.
-import { at, regions, SIDES, sides, sight, type Placed, type Region } from "../engine/map.ts";
+import { at, SIDES, sides, sight, type Placed, type Region } from "../engine/map.ts";
 import { PAY, settle, towerWorth, worth, type Choice, type Land } from "../engine/land.ts";
-import { LAND, RIVER, TILES, type Kind } from "../engine/tiles.ts";
+import { LAND, TILES, type Kind } from "../engine/tiles.ts";
 import type { Seen, Taste } from "./agent.ts";
 
 export interface Weights {
@@ -33,9 +33,10 @@ function looksOf(id: string): string[] {
   if (!l) looks.set(id, (l = [...new Set([0, 1, 2, 3].map((t) => sides(id, t).join()))]));
   return l;
 }
+/** The tiles nobody has seen yet: not on the map, not in hand, not put aside. */
 export function restOf(v: Seen): Rest {
   const count = new Map(LAND.map((t) => [t.id, t.count]));
-  for (const t of v.map) if (count.has(t.id)) count.set(t.id, count.get(t.id)! - 1);
+  for (const id of [...v.map.map((t) => t.id), ...v.gone]) if (count.has(id)) count.set(id, count.get(id)! - 1);
   if (v.tile && count.has(v.tile)) count.set(v.tile, count.get(v.tile)! - 1);
   let tiles = 0, good = 0;
   for (const [id, n] of count) { tiles += n; const t = TILES.get(id)!; if (t.tower || t.parts.some((p) => p.orchard)) good += n; }
@@ -53,18 +54,11 @@ function share(rest: Rest, wants: (Kind | null)[]): number {
   return n;
 }
 
-/** What every seat may expect from its flags. */
-export function outlook(land: Land, all: Region[], rest: Rest, w: Weights, like?: Liking): Map<number, number> {
-  const by = new Map(land.map.map((t) => [at(t.x, t.y), t])), out = new Map<number, number>(), add = (seat: number, x: number) => out.set(seat, (out.get(seat) ?? 0) + x);
+/** What the flags don't change on a land: its tiles and places, how likely each gap is filled, the open water. */
+function groundOf(map: Placed[], all: Region[], rest: Rest, w: Weights) {
+  const by = new Map(map.map((t) => [at(t.x, t.y), t]));
   const where = new Map<string, Region>();
   for (const r of all) for (const p of r.parts) where.set(`${p.tile}#${p.part}`, r);
-  const held = new Map<Region, Map<number, number>>();
-  for (const b of land.banners) if (b.part !== "tower") {
-    const r = where.get(`${b.tile}#${b.part}`)!, m = held.get(r) ?? new Map<number, number>();
-    m.set(b.seat, (m.get(b.seat) ?? 0) + 1);
-    held.set(r, m);
-  }
-  const liked = (seat: number, kind: "town" | "road" | "meadow" | "tower") => (like?.seat === seat ? like.taste[kind] : 1);
   const wants = (x: number, y: number) => SIDES.map(([dx, dy], s) => { const t = by.get(at(x + dx, y + dy)); return t ? sides(t.id, t.turn)[(s + 2) % 4]! : null; });
   const chances = new Map<string, number>();
   /** How likely an empty place is filled before the end, by somebody who wants it. */
@@ -79,6 +73,18 @@ export function outlook(land: Land, all: Region[], rest: Rest, w: Weights, like?
   };
   let openWater = 0;
   for (const r of all) if (r.kind === "meadow") openWater += r.open;
+  return { by, where, filled, openWater };
+}
+/** What every seat may expect from its flags. */
+export function outlook(land: Land, all: Region[], rest: Rest, w: Weights, like?: Liking, { by, where, filled, openWater } = groundOf(land.map, all, rest, w)): Map<number, number> {
+  const out = new Map<number, number>(), add = (seat: number, x: number) => out.set(seat, (out.get(seat) ?? 0) + x);
+  const held = new Map<Region, Map<number, number>>();
+  for (const b of land.banners) if (b.part !== "tower") {
+    const r = where.get(`${b.tile}#${b.part}`)!, m = held.get(r) ?? new Map<number, number>();
+    m.set(b.seat, (m.get(b.seat) ?? 0) + 1);
+    held.set(r, m);
+  }
+  const liked = (seat: number, kind: "town" | "road" | "meadow" | "tower") => (like?.seat === seat ? like.taste[kind] : 1);
   for (const [r, seats] of held) {
     const now = worth(r, all, false);
     let value: number;
@@ -110,8 +116,9 @@ export function outlook(land: Land, all: Region[], rest: Rest, w: Weights, like?
 
 export const inHand = (left: number, rest: Rest, w: Weights) => (Math.min(left, 1) * w.last + Math.max(0, Math.min(left, rest.turns + 1) - 1) * w.flag) * Math.min(1, rest.turns / w.fade);
 
-/** The best flag for a tile just laid: its value for the seat against the others, and which part (null: none). */
-export function bestPlant(v: Seen, land: Land, all: Region[], seat: number, w: Weights, rest: Rest, open: Choice[], before: { seat: number; points: number; back: number }[], like?: Liking) {
+/** The best flag for a tile just laid, and its value: each part that is open and none, by what `worthOf` says of the land
+ *  once all is paid, each seat's points gained and its flags left. */
+export function bestBy(v: Seen, land: Land, all: Region[], seat: number, open: Choice[], before: { seat: number; points: number; back: number }[], worthOf: (done: Land, gained: Map<number, number>, left: Map<number, number>) => number) {
   let best = { value: -Infinity, part: null as number | "tower" | null };
   const mine = v.houses.find((h) => h.seat === seat)!.left, t = land.map.at(-1)!;
   for (const part of [null, ...(mine ? open.map((c) => c.part) : [])]) {
@@ -119,10 +126,17 @@ export function bestPlant(v: Seen, land: Land, all: Region[], seat: number, w: W
     const done = settle(with_, all), gained = new Map<number, number>(), left = new Map(v.houses.map((h) => [h.seat, h.left]));
     if (part !== null) left.set(seat, mine - 1);
     for (const p of [...before, ...done.paid]) { gained.set(p.seat, (gained.get(p.seat) ?? 0) + p.points); left.set(p.seat, left.get(p.seat)! + p.back); }
-    const look = outlook(done.land, all, rest, w, like), of = (s: number) => (gained.get(s) ?? 0) + (look.get(s) ?? 0) + inHand(left.get(s)!, rest, w);
-    const others = v.houses.filter((h) => h.seat !== seat).map((h) => h.score + of(h.seat));
-    const x = of(seat) - w.rival * Math.max(0, ...others) - (w.all * others.reduce((a, b) => a + b, 0)) / Math.max(1, others.length);
-    if (x > best.value) best = { value: x, part };
+    const value = worthOf(done.land, gained, left);
+    if (value > best.value) best = { value, part };
   }
   return best;
+}
+/** The expert's best flag: its value for the seat against the others, and which part (null: none). */
+export function bestPlant(v: Seen, land: Land, all: Region[], seat: number, w: Weights, rest: Rest, open: Choice[], before: { seat: number; points: number; back: number }[], like?: Liking) {
+  const ground = groundOf(land.map, all, rest, w);
+  return bestBy(v, land, all, seat, open, before, (done, gained, left) => {
+    const look = outlook(done, all, rest, w, like, ground), of = (s: number) => (gained.get(s) ?? 0) + (look.get(s) ?? 0) + inHand(left.get(s)!, rest, w);
+    const others = v.houses.filter((h) => h.seat !== seat).map((h) => h.score + of(h.seat));
+    return of(seat) - w.rival * Math.max(0, ...others) - (w.all * others.reduce((a, b) => a + b, 0)) / Math.max(1, others.length);
+  });
 }

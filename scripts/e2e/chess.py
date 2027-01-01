@@ -23,7 +23,7 @@ import os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
+sys.path.insert(1, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 sys.path.insert(0, HERE)
 from playwright.sync_api import sync_playwright  # noqa: E402
 from common import errors, pick_game, start_table, watch, wait  # noqa: E402
@@ -200,7 +200,7 @@ def main():
             shot(board, "board-middle")
 
             # The rules on the smallest phone: title, this table's settings, the illustration.
-            T.rules_sheet(ben, "Chess", 3, shot="rules")
+            T.rules_sheet(ben, "Chess", 3, shots=["rules"])
 
             # The turn-around button turns every piece toward the north edge, and back.
             board.locator("#flip-button").click()

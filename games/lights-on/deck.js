@@ -5,8 +5,8 @@
 // the board. So nobody needs to reach the board. Before one's turn a choice is the phone's own business.
 import { esc, playerColor, remainingMs, ROT, useStyles } from "/shared/board-kit.js";
 import { slingDeck } from "/shared/sling.js";
-import { cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, facePos, FACES, fedSides, H, ICON, isLine, layers, leanOf, lookedAt, maskOf, noUse, pastText, pictureOf, PLANT, placeName, power, rolePos, terminalsSVG, turnsOf, W, verbOf } from "/games/lights-on/assets/shared.js";
-import { KEY, recall } from "/games/lights-on/assets/portraits.js";
+import { cableSVG, cardHTML, CARDS, CELLS, cellLayers, district, facePos, fedSides, H, ICON, isLine, layers, leanOf, lookedAt, maskOf, noUse, pastText, pictureOf, PLANT, placeName, power, rolePos, terminalsSVG, turnsOf, W, verbOf } from "/games/lights-on/assets/shared.js";
+import { FACES, isWoman, KEY, recall } from "/games/lights-on/assets/portraits.js";
 
 export function mount(root, ctx) {
   useStyles("/games/lights-on/assets/shared.css");
@@ -132,7 +132,7 @@ export function mount(root, ctx) {
     const el = $(".lod-faces");
     if (el.hidden) return;
     const mine = view.players[view.me].face, taken = new Set(view.order.map((s) => view.players[s].face));
-    const kinds = [["all", "All"], ["women", "Women"], ["men", "Men"]], show = Array.from({ length: FACES }, (_, i) => i).filter((i) => sort === "all" || (i < 8) === (sort === "women"));
+    const kinds = [["all", "All"], ["women", "Women"], ["men", "Men"]], show = Array.from({ length: FACES }, (_, i) => i).filter((i) => sort === "all" || isWoman(i) === (sort === "women"));
     el.innerHTML = `<h2>Your portrait</h2><nav>${kinds.map(([k, text]) => `<button type="button" data-sort="${k}" aria-pressed="${k === sort}">${text}</button>`).join("")}</nav><div>${show.map((i) => `<button type="button" data-face="${i}" class="${i === mine ? "on" : ""}" ${taken.has(i) && i !== mine ? "disabled" : ""} aria-label="Portrait ${i + 1}${i === mine ? ", yours" : taken.has(i) ? ", taken" : ""}"><i class="lo-facepic" style="${facePos(i)}"></i></button>`).join("")}</div><button type="button" class="done" data-face="done">Done</button>`;
   }
   function drawTop() {

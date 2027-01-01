@@ -7,47 +7,10 @@
 // (one in the middle of each side) in three pipes: a perfect matching of the sides. There are 15 such matchings; the
 // set has 4 fittings of each, 60 in all, one for every open cell.
 
-export const RADIUS = 4;
-/** Axial steps for the six sides: E, SE, SW, W, NW, NE (screen y grows downwards). */
-export const DIRS: readonly (readonly [number, number])[] = [
-  [1, 0],
-  [0, 1],
-  [-1, 1],
-  [-1, 0],
-  [0, -1],
-  [1, -1],
-];
-export const opp = (d: number) => (d + 3) % 6;
+import { BOILER, CELLS, COPIES, distance, kindOf, MATCHINGS, NEIGHBOURS, opp, RADIUS, rotateMatching } from "./assets/hex.js";
 
-/** The 61 cells, ring by ring from the centre: index 0 is the Boiler. */
-export const CELLS: readonly (readonly [number, number])[] = (() => {
-  const out: [number, number][] = [[0, 0]];
-  for (let k = 1; k <= RADIUS; k++) {
-    // From the ring's upper-left corner, walk its six sides clockwise: E, SE, SW, W, NW, NE.
-    let q = 0,
-      r = -k;
-    for (let side = 0; side < 6; side++) {
-      const [dq, dr] = DIRS[side];
-      for (let i = 0; i < k; i++) {
-        out.push([q, r]);
-        q += dq;
-        r += dr;
-      }
-    }
-  }
-  return out;
-})();
-export const BOILER = 0;
+export { BOILER, cellAt, CELLS, COPIES, DIRS, distance, kindOf, MATCHINGS, NEIGHBOURS, opp, RADIUS, rotateMatching } from "./assets/hex.js";
 export const CELL_COUNT = CELLS.length; // 61
-const indexOf = new Map(CELLS.map(([q, r], i) => [`${q},${r}`, i]));
-export const cellAt = (q: number, r: number) => indexOf.get(`${q},${r}`) ?? -1;
-/** The neighbour of each cell on each side, or -1 off the board (the rim). */
-export const NEIGHBOURS: readonly (readonly number[])[] = CELLS.map(([q, r]) => DIRS.map(([dq, dr]) => cellAt(q + dq, r + dr)));
-/** How far a cell is from the Boiler, in cells. */
-export const distance = (cell: number) => {
-  const [q, r] = CELLS[cell];
-  return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
-};
 /** Cells on the outer ring. */
 export const isRim = (cell: number) => distance(cell) === RADIUS;
 
@@ -57,38 +20,29 @@ export function cellXY(cell: number): [number, number] {
   return [Math.sqrt(3) * (q + r / 2), 1.5 * r];
 }
 
+/** A player's place at the table, of the platform's SeatInfo (this file imports no SDK). */
+interface Seated {
+  seat: number;
+  edge?: "south" | "west" | "north" | "east" | null;
+}
+/**
+ * Seats in playing order: clockwise round the table as the board shows it (E-109), from the south edge's right end:
+ * south, west, north, east. Along each edge the platform numbers its seats from left to right as that edge sees them
+ * (games-service's seatPositions), so clockwise is the higher seat number first. A rotation of the board (facing north)
+ * turns the picture and keeps clockwise clockwise. The order is kept in the state at setup.
+ */
+const EDGE_ORDER = ["south", "west", "north", "east"] as const;
+export function tableOrder(seats: readonly Seated[]): number[] {
+  const rank = (s: Seated) => (s.edge ? EDGE_ORDER.indexOf(s.edge) : 0);
+  return [...seats].sort((a, b) => rank(a) - rank(b) || b.seat - a.seat).map((s) => s.seat);
+}
+
 // ---------- fittings ----------
 
-/** All 15 perfect matchings of the six sides, as m[side] = partner, in a fixed order. */
-export const MATCHINGS: readonly (readonly number[])[] = (() => {
-  const out: number[][] = [];
-  const go = (m: number[]) => {
-    const a = m.indexOf(-1);
-    if (a < 0) return void out.push([...m]);
-    for (let b = a + 1; b < 6; b++) {
-      if (m[b] !== -1) continue;
-      m[a] = b;
-      m[b] = a;
-      go(m);
-      m[a] = m[b] = -1;
-    }
-  };
-  go([-1, -1, -1, -1, -1, -1]);
-  return out;
-})();
 const matchingIndex = new Map(MATCHINGS.map((m, i) => [m.join(""), i]));
-/** A matching turned clockwise by `rot` sixths. */
-export function rotateMatching(m: readonly number[], rot: number): number[] {
-  const out = [0, 0, 0, 0, 0, 0];
-  for (let p = 0; p < 6; p++) out[(p + rot) % 6] = (m[p] + rot) % 6;
-  return out;
-}
 /** ROTATED[k][rot]: the matching index of fitting kind k turned by rot sixths. */
 export const ROTATED: readonly (readonly number[])[] = MATCHINGS.map((m) => [0, 1, 2, 3, 4, 5].map((rot) => matchingIndex.get(rotateMatching(m, rot).join(""))!));
-export const COPIES = 4;
 export const TILE_COUNT = MATCHINGS.length * COPIES; // 60
-/** A fitting's kind (its matching as printed) from its id: ids 0–59, four of each kind. */
-export const kindOf = (id: number) => Math.floor(id / COPIES);
 /** How many pipes of a matching cross (bridges): 0 to 3. */
 export function crossings(m: readonly number[]): number {
   let n = 0;

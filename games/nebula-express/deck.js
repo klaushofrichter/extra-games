@@ -32,8 +32,6 @@ const ZOOM = 2.5, GLIDE_MS = 450;
 const SWIPE_PX = 40;
 /** A finger that moves less than this (px) is a tap; more, and it drags the detail (as Copper Pipes, E-094). */
 const TAP_SLOP = 10;
-/** A star kind by its name: "Ice" → "blue". */
-const KIND_OF = Object.fromEntries(Object.entries(KIND_NAME).map(([k, name]) => [name, k]));
 
 /** "1 lane", "3 lanes" (E-149). */
 const lanesText = (n) => `${n} ${n === 1 ? "lane" : "lanes"}`;
@@ -281,9 +279,9 @@ export function mount(root, ctx) {
   function whyNoRoute(h, short = false) {
     const served = new Set(view.served ?? []);
     if (!served.has(h.from) && !served.has(h.to)) return short ? "No route yet: neither end on your network" : "No route yet: neither end is a star you serve (your home, or an end of your lanes). Other companies' lanes are fine, for their toll.";
-    const t = SPECIES_INFO[h.species].traitShort;
-    if (t === "In a hurry") return short ? "No route yet of at most 3 lanes" : "No route yet of at most 3 claimed lanes.";
-    if (t === "Shy") return short ? "No route yet on your own lanes" : "No route yet on your own lanes only.";
+    const { t } = SPECIES_INFO[h.species].wish;
+    if (t === "hurry") return short ? "No route yet of at most 3 lanes" : "No route yet of at most 3 claimed lanes.";
+    if (t === "shy") return short ? "No route yet on your own lanes" : "No route yet on your own lanes only.";
     return short ? "No route yet: no claimed lanes join it" : "No route yet: claimed lanes (anyone's) don't join its stars yet.";
   }
 
@@ -291,31 +289,24 @@ export function mount(root, ctx) {
   const kindIcon = (k) => `<svg class="ned-kind" viewBox="-26 -26 52 52" aria-hidden="true">${kindGlyph(k, 13)}</svg>`;
   /** A passenger's wish in plain words, with the star kinds and the sights it means. */
   function wishText(sp) {
-    const n = (sp.trait.match(/\+(\d+)/) ?? [])[1];
-    const t = sp.traitShort;
+    const { t, kind } = sp.wish, n = sp.wish.bonus ?? sp.wish.each, k = KIND_NAME[kind];
     const map = m();
-    if (t === "Group") return "Travels as a group: takes 2 of your cabins, and pays double the fare.";
-    if (t === "In a hurry") return `Flies only on a route of at most 3 lanes, and gives +${n} Smiles for it.`;
-    if (t.startsWith("Loves ")) {
-      const k = t.slice(6);
-      return `+${n} Smile for every ${k} star ${kindIcon(KIND_OF[k])} on the route, the start and the end too.`;
-    }
-    if (t.startsWith("Avoids ")) {
-      const k = t.slice(7);
-      return `+${n} Smiles when no ${k} star ${kindIcon(KIND_OF[k])} lies on the way between the start and the end.`;
-    }
-    if (t === "Sightseer") {
+    if (t === "group") return "Travels as a group: takes 2 of your cabins, and pays double the fare.";
+    if (t === "hurry") return `Flies only on a route of at most 3 lanes, and gives +${n} Smiles for it.`;
+    if (t === "loves") return `+${n} Smile for every ${k} star ${kindIcon(kind)} on the route, the start and the end too.`;
+    if (t === "avoids") return `+${n} Smiles when no ${k} star ${kindIcon(kind)} lies on the way between the start and the end.`;
+    if (t === "sight") {
       const sights = map.sights.map((sg) => `<li>${pic(`sight-${SIGHT_FILE[sg.name] ?? "cafe"}.webp`, "ned-sightpic")}<span><b>${esc(sg.name)}</b> at ${star(sg.star)}</span></li>`).join("");
       return `+${n} Smiles when the route passes a sight. A sight is a place to visit at a star: the board shows its picture by the star, and your map a pink flag <svg class="ned-kind" viewBox="-6 -4 30 34" aria-hidden="true">${FLAG}</svg>. On this map:<ul class="ned-sights">${sights}</ul>`;
     }
-    if (t === "Shy") return `Flies only on your own lanes (no tolls, no warp jump, no wormhole), and gives +${n} Smiles for it.`;
-    if (t === "Thrill-seeker") return `+${n} Smiles when the route uses a hyperlane: a long lane of length 3, marked with a 3 on the board.`;
-    if (t === "Penny-pincher") return `+${n} Smiles when the route uses no other company's lane, so it pays no tolls.`;
+    if (t === "shy") return `Flies only on your own lanes (no tolls, no warp jump, no wormhole), and gives +${n} Smiles for it.`;
+    if (t === "thrill") return `+${n} Smiles when the route uses a hyperlane: a long lane of length 3, marked with a 3 on the board.`;
+    if (t === "penny") return `+${n} Smiles when the route uses no other company's lane, so it pays no tolls.`;
     // The perks of E-129.
-    if (t === "Homebody") return `+${n} Smiles when the trip ends at a star of your network: your home <svg class="ned-kind" viewBox="-26 -26 52 52" aria-hidden="true"><circle r="20" fill="none" stroke="${color(view.me)}" stroke-width="6" stroke-dasharray="6 5"/></svg> or an end of one of your own lanes.`;
-    if (t === "Chatterbox") return `+${n} Smile for each other passenger you deliver in the same Fly: fly it with company.`;
-    if (t === "Collector") return `+${n} Smiles when the route passes at least three kinds of star (the start and the end count): ${Object.keys(KIND_NAME).map((k) => kindIcon(k)).join(" ")}`;
-    if (t === "Big tipper") return `Tips you ${(sp.trait.match(/\+(\d+)¢/) ?? [])[1]}¢ when you deliver it.`;
+    if (t === "homebody") return `+${n} Smiles when the trip ends at a star of your network: your home <svg class="ned-kind" viewBox="-26 -26 52 52" aria-hidden="true"><circle r="20" fill="none" stroke="${color(view.me)}" stroke-width="6" stroke-dasharray="6 5"/></svg> or an end of one of your own lanes.`;
+    if (t === "chatter") return `+${n} Smile for each other passenger you deliver in the same Fly: fly it with company.`;
+    if (t === "collector") return `+${n} Smiles when the route passes at least three kinds of star (the start and the end count): ${Object.keys(KIND_NAME).map((k) => kindIcon(k)).join(" ")}`;
+    if (t === "tipper") return `Tips you ${sp.wish.tip}¢ when you deliver it.`;
     return `Happy with any route: +${n} Smile when you deliver it.`;
   }
   /** The passengers a window steps through (E-128): your own, or the Spaceport's, whichever the passenger is in. */
@@ -699,7 +690,7 @@ export function mount(root, ctx) {
     return others ? `Tolls ${r.cost}¢ more (${r.cost + others}¢ with the others), you have ${have}¢` : `Tolls ${r.cost}¢, you have ${have}¢`;
   }
   function fly() {
-    const cab = sel.fly.reduce((a, id) => a + (SPECIES_INFO[view.hand.find((h) => h.id === id)?.species]?.traitShort === "Group" ? 2 : 1), 0);
+    const cab = sel.fly.reduce((a, id) => a + (SPECIES_INFO[view.hand.find((h) => h.id === id)?.species]?.wish.t === "group" ? 2 : 1), 0);
     const routes = sel.fly.map(routeOf).filter(Boolean);
     const smiles = routes.reduce((a, r) => a + r.smiles, 0), cost = routes.reduce((a, r) => a + r.cost, 0);
     return `<h2 class="ned-h">Fly: pick passengers</h2><p class="ned-sub">${view.capacity} cabins · a group takes 2</p>

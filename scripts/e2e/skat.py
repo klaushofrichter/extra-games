@@ -56,7 +56,7 @@ import base64, os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
+sys.path.insert(1, os.path.join(ROOT, ".games-service", "scripts", "e2e"))
 from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright  # noqa: E402
 from common import errors, players, start_table, table_api, watch, wait  # noqa: E402
 from game_check import TableCheck, grab as grab_at, layout_check, sling as sling_off  # noqa: E402
@@ -989,7 +989,7 @@ def main():
             assert board.locator(".sk-info").inner_text().startswith("Hand 1 of 12"), board.locator(".sk-info").inner_text()
             assert board.locator(".sk-trick .gtc").count() == 0, "a card on the board before anyone played"
 
-            T.rules_sheet(decks[1], "Skat", 6, shot="rules")
+            T.rules_sheet(decks[1], "Skat", 6, shots=["rules"])
             # The learning aids (E-068): the bid hint on each phone in the first bidding, and the hand's size unchanged.
             deck_same(decks[0])
             hint_showcase(decks[0])

@@ -10,7 +10,8 @@ import { join } from "node:path";
 import { STYLES } from "../games/orbit-burn/ai/agent.ts";
 import { cardsFor, MODS, pointsFor, type Mod, type Rules } from "../games/orbit-burn/engine/race.ts";
 import { buildTrack, mapOf, MAPS } from "../games/orbit-burn/engine/track.ts";
-import { race, rng } from "./orbit-burn-sim.ts";
+import { createRng } from "../.games-service/packages/sdk/src/index.ts";
+import { race } from "./orbit-burn-sim.ts";
 
 export interface Sum { seats: number; wins: number; points: number; blocked: number; used: number }
 export interface Cell { part: "levels" | "normal"; n: number; map: string; races: number; rounds: number; winners: number[]; by: Record<string, Sum> }
@@ -20,7 +21,7 @@ export function cell(part: Cell["part"], n: number, races: number, from = 0): Ce
   const map = MAPS.find((m) => m.ships >= n)!, tracks = [buildTrack(mapOf(map.id)), buildTrack(mapOf(`${map.id}-ccw`))];
   const out: Cell = { part, n, map: map.name, races, rounds: 0, winners: Array(n + 1).fill(0), by: {} };
   for (let k = from; k < from + races; k++) {
-    const t = tracks[k % 2], random = rng(k * 104729 + n * 13 + (part === "levels" ? 5 : 0)), pile: Mod[] = [...MODS];
+    const t = tracks[k % 2], random = createRng(k * 104729 + n * 13 + (part === "levels" ? 5 : 0)), pile: Mod[] = [...MODS];
     const rules: Rules = { laps: 3, cards: cardsFor(t, 3), thrusters: true, order: "leader", dock: "stop", swap: false, push: true };
     for (let i = pile.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [pile[i], pile[j]] = [pile[j], pile[i]]; }
     const has = pile.splice(0, n), level = has.map((_, i) => (part === "levels" && (i + (k >> 1)) % 2 ? "easy" : "normal"));

@@ -4,9 +4,12 @@
 // (assets/looks.js lists them) are one sheet of pictures per design, `assets/tiles/<design>.webp` (kind k in column
 // k % 11, row k // 11, the back in cell 42), made by scripts/mahjong-tiles.py. The design shown is the table's choice: setTileDesign() switches every tile drawn after it.
 import { GLYPHS } from "./glyphs.js";
+import { kindOf } from "./kinds.js";
 
 export const W = 60, H = 80; // a tile's face, in the SVG's units (3:4)
 import { DESIGNS } from "./looks.js";
+
+export { kindName, kindOf, matchClass, WIND_NAMES } from "./kinds.js";
 
 let design = "clear";
 /** The design every tile drawn from now on shows (an id of looks.js's DESIGNS; unknown ids: Clear). */
@@ -22,8 +25,6 @@ const NUM = "一二三四五六七八九";
 const WINDS = "東南西北";
 const FLOWERS = "梅蘭菊竹", SEASONS = "春夏秋冬";
 const INDEX_WIND = ["E", "S", "W", "N"];
-
-export const kindOf = (id) => (id < 136 ? id >> 2 : 34 + (id - 136));
 
 /** A character outline from Noto Serif CJK, fitted into the box (x, y, size), in a colour. */
 function glyph(ch, x, y, size, fill) {
@@ -150,14 +151,4 @@ export function tileSvg(id, w = 60, h = 80, opts = {}) {
   return `<svg class="mj-tile-svg" viewBox="0 0 60 80" width="${w}" height="${h}" aria-hidden="true">${body}</svg>`;
 }
 
-const SUIT_NAMES = ["Characters", "Dots", "Bamboo"];
-/** A kind in words, for labels and the phone's texts: "5 Dots", "East wind", "Red dragon", "Plum (flower 1)". */
-export function kindName(k) {
-  if (k < 27) return `${(k % 9) + 1} ${SUIT_NAMES[Math.floor(k / 9)]}`;
-  if (k < 31) return `${["East", "South", "West", "North"][k - 27]} wind`;
-  if (k < 34) return `${["Red", "Green", "White"][k - 31]} dragon`;
-  if (k < 38) return `${["Plum", "Orchid", "Chrysanthemum", "Bamboo"][k - 34]} (flower ${k - 33})`;
-  return `${["Spring", "Summer", "Autumn", "Winter"][k - 38]} (season ${k - 37})`;
-}
-export const WIND_NAMES = ["East", "South", "West", "North"];
 export const WIND_CHARS = WINDS;

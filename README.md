@@ -45,11 +45,10 @@ Games here:
   E-094). Scoring or *Last front running*, teams of two partners opposite, shared wins on a tie, a ranking on the board
   at the end, a pressure gauge with a time per turn (E-095), who starts chosen on the board or drawn with a light show (E-098), AI players with four characters at three levels (E-087)
   and a simulation tool to compare them (`npm run sim`, `npm run sim:characters`, E-096).
-- **Nebula Express** (2–8 players, an original game of passenger liners in a cheerful galaxy, E-121, E-122; **in
-  development, hidden from lobbies** with the manifest's `test: true` until Klaus approves it: a table shows it with
-  `SHOW_TEST_GAMES=1`): every round all players choose one order on their phone at the same time (Build lanes, Fly
+- **Nebula Express** (2–8 players, an original game of passenger liners in a cheerful galaxy, E-121, E-122; on
+  every table since E-124): every round all players choose one order on their phone at the same time (Build lanes, Fly
   alien passengers, Recruit, Refit the ship), the board reveals them and carries them out one company after another;
-  lanes stay with their owner and others pay a toll to fly them. Three maps, space events, ship modules, AI players with
+  lanes stay with their owner and others pay a toll to fly them. Seven maps, space events, ship modules, AI players with
   five characters at three levels and a simulation tool to compare and tune them (`npm run sim:nebula`,
   `npm run sim:nebula-characters`; results in `docs/nebula-express-ai.md`). Design: `docs/nebula-express-design.md`.
 - **Lights On** (3–8 players, an original game of power lines and a secret, E-209, E-210; on every table since E-223):

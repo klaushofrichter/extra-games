@@ -27,7 +27,10 @@ import { GameRuntime, replay, VirtualClock } from "../.games-service/apps/table-
 import { settingsWithDefaults } from "../.games-service/apps/table-host/src/games.ts";
 import type { Manifest } from "../.games-service/packages/protocol/src/index.ts";
 import { CHARACTER_NAMES, LEVEL_NAMES } from "../games/copper-pipes/ai/agent.ts";
-import { kindOf } from "../games/copper-pipes/pipes.ts";
+import { kindOf, tableOrder } from "../games/copper-pipes/pipes.ts";
+import { allOrders, arg, NAMES, placesOf, wilson } from "./sim-kit.ts";
+
+export { allOrders, placesOf };
 
 export interface SimOptions {
   players: number;
@@ -81,41 +84,12 @@ export function parseAgent(s: string): { level: string; character: string; label
   return { level, character, label: `${level}:${character}` };
 }
 
-/** Seats in playing order, as the rules order them (rules.ts tableOrder; the rules import the SDK, so not imported here). */
-// Clockwise on the board (E-109): south, west, north, east, the higher seat number first along an edge.
-const EDGE_ORDER = ["south", "west", "north", "east"];
-const tableOrder = (seats: SeatInfo[]) => [...seats].sort((a, b) => EDGE_ORDER.indexOf(a.edge ?? "south") - EDGE_ORDER.indexOf(b.edge ?? "south") || b.seat - a.seat).map((s) => s.seat);
-
-const NAMES = ["Ann", "Ben", "Cleo", "Dev", "Eli", "Fay", "Gus", "Hal"];
 function tableSeats(n: number): SeatInfo[] {
   const layout = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 4 ? 4 : n <= 6 ? 6 : 8) as SeatLayout;
   const edges = seatEdges(layout);
   return Array.from({ length: n }, (_, i) => ({ seat: i, playerId: `p${i}`, name: NAMES[i], kind: "ai" as const, edge: edges[i] }));
 }
 
-/** Every distinct sequence of n items drawn from the pool (a multiset; repeated to fill n when shorter), in a fixed
- * order: [a, b, c, d] at 4 gives the 24 permutations, two of each of them at 8 the 2520 distinct orders. */
-export function allOrders(pool: string[], n: number): string[][] {
-  const full = [...pool];
-  while (full.length < n) full.push(...pool);
-  const kinds = [...new Set(full)];
-  const left = kinds.map((k) => full.filter((x) => x === k).length);
-  const out: string[][] = [];
-  const seq: string[] = [];
-  const step = () => {
-    if (seq.length === n) return void out.push([...seq]);
-    kinds.forEach((k, i) => {
-      if (!left[i]) return;
-      left[i]--;
-      seq.push(k);
-      step();
-      seq.pop();
-      left[i]++;
-    });
-  };
-  step();
-  return out;
-}
 const ordersCache = new Map<string, string[][]>();
 /** The order of the pool that the game with this seed seats (with --orders). */
 export function orderFor(pool: string[], n: number, seed: number): string[] {
@@ -123,15 +97,6 @@ export function orderFor(pool: string[], n: number, seed: number): string[] {
   if (!ordersCache.has(key)) ordersCache.set(key, allOrders(pool, n));
   const all = ordersCache.get(key)!;
   return all[(((seed - 1) % all.length) + all.length) % all.length];
-}
-
-/** Places from values where more is better; ties share the places they cover. */
-export function placesOf(values: number[]): number[] {
-  return values.map((v) => {
-    const better = values.filter((w) => w > v).length;
-    const same = values.filter((w) => w === v).length;
-    return better + (same + 1) / 2;
-  });
 }
 
 /** One game: its runtime (for its log and moves) and its facts, or a problem. */
@@ -245,14 +210,7 @@ export function summarise(r: SimResult): AgentRow[] {
       by.set(a, e);
     });
   return [...by.entries()]
-    .map(([agent, e]) => {
-      const p = e.w / e.n;
-      const z = 1.96,
-        d = 1 + (z * z) / e.n;
-      const mid = (p + (z * z) / (2 * e.n)) / d;
-      const half = (z * Math.sqrt((p * (1 - p)) / e.n + (z * z) / (4 * e.n * e.n))) / d;
-      return { agent, seats: e.n, wins: e.w, rate: p, low: Math.max(0, mid - half), high: Math.min(1, mid + half), score: e.score / e.n, place: e.place / e.n, len: e.len / e.n, ends: e.ends };
-    })
+    .map(([agent, e]) => ({ agent, seats: e.n, wins: e.w, ...wilson(e.w, e.n), score: e.score / e.n, place: e.place / e.n, len: e.len / e.n, ends: e.ends }))
     .sort((a, b) => b.rate - a.rate);
 }
 
@@ -300,11 +258,6 @@ export function movesOf(rt: GameRuntime, agents: string[]): string {
     out.push(`  ${String(placed.cell).padStart(2)} ← fitting ${placed.id} (kind ${kindOf(placed.id)}, turned ${placed.rot})  by ${NAMES[rec.seat]} (${agents[rec.seat]})   ${fl}`);
   }
   return out.join("\n");
-}
-
-function arg(args: string[], k: string) {
-  const i = args.indexOf(k);
-  return i >= 0 ? args[i + 1] : undefined;
 }
 
 if (import.meta.main) {

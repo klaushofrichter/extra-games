@@ -56,8 +56,8 @@ export interface State {
   recalls: string[];
   /** Tiles that fitted nowhere. */
   aside: number;
-  /** The tiles put aside: everybody saw them. (A game begun before 2026.12.29.2 has none.) */
-  gone?: string[];
+  /** The tiles put aside: everybody saw them. */
+  gone: string[];
   moves: number;
   turnMs: number;
 }
@@ -106,7 +106,7 @@ function draw(s: State, ctx: GameContext, events: GameEvent[]) {
       return;
     }
     s.aside++;
-    (s.gone ??= []).push(s.tile);
+    s.gone.push(s.tile);
     events.push({ name: "aside", data: { tile: s.tile } });
     if (s.spare.length) s.pile.push(s.spare.shift()!);
   }
@@ -250,7 +250,7 @@ function open(s: State) {
     /** What each flag called home would pay now, and the tiles its lighthouse sees. */
     homes: s.recalls.map((tile) => ({ tile, now: towerWorth(seen(s, tile)), tiles: inSight(s.map, ...(tile.split(",").map(Number) as [number, number])) })),
     known: known(s), ends: endsTurn(s),
-    houses: s.houses, pile: s.pile.length + s.river.length + (s.other ? 1 : 0), gone: s.gone ?? [], onRiver: s.onRiver, moves: s.moves, log: s.log,
+    houses: s.houses, pile: s.pile.length + s.river.length + (s.other ? 1 : 0), gone: s.gone, onRiver: s.onRiver, moves: s.moves, log: s.log,
     /** The round being played: a new one begins when everybody has laid a tile. */
     round: Math.max(1, Math.ceil((s.map.length - (lays ? 0 : 1)) / s.houses.length)), rounds: Math.ceil((s.total - 1) / s.houses.length),
   };

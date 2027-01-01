@@ -1,57 +1,10 @@
-// Copper Pipes in the browser (E-088): the board's geometry and the fittings, the same as the rules' pipes.ts (a test
-// keeps them equal), and how a fitting is drawn as SVG: copper pipes with highlights, crossing pipes as bridges.
+// Copper Pipes in the browser (E-088): the board's geometry and the fittings (hex.js, which the rules use,
+// too), and how a fitting is drawn as SVG: copper pipes with highlights, crossing pipes as bridges.
 // Cells are pointy-top hexagons; side d (0 E, 1 SE, 2 SW, 3 W, 4 NW, 5 NE) is at 60·d degrees, clockwise on the picture.
 
-export const RADIUS = 4;
-export const DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
-export const opp = (d) => (d + 3) % 6;
+import { CELLS, kindOf, MATCHINGS, rotateMatching } from "./hex.js";
+export * from "./hex.js";
 
-export const CELLS = (() => {
-  const out = [[0, 0]];
-  for (let k = 1; k <= RADIUS; k++) {
-    let q = 0, r = -k;
-    for (let side = 0; side < 6; side++) {
-      const [dq, dr] = DIRS[side];
-      for (let i = 0; i < k; i++) {
-        out.push([q, r]);
-        q += dq;
-        r += dr;
-      }
-    }
-  }
-  return out;
-})();
-export const BOILER = 0;
-const index = new Map(CELLS.map(([q, r], i) => [`${q},${r}`, i]));
-export const cellAt = (q, r) => index.get(`${q},${r}`) ?? -1;
-export const NEIGHBOURS = CELLS.map(([q, r]) => DIRS.map(([dq, dr]) => cellAt(q + dq, r + dr)));
-export const distance = (cell) => {
-  const [q, r] = CELLS[cell];
-  return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
-};
-
-export const MATCHINGS = (() => {
-  const out = [];
-  const go = (m) => {
-    const a = m.indexOf(-1);
-    if (a < 0) return void out.push([...m]);
-    for (let b = a + 1; b < 6; b++) {
-      if (m[b] !== -1) continue;
-      m[a] = b;
-      m[b] = a;
-      go(m);
-      m[a] = m[b] = -1;
-    }
-  };
-  go([-1, -1, -1, -1, -1, -1]);
-  return out;
-})();
-export function rotateMatching(m, rot) {
-  const out = [0, 0, 0, 0, 0, 0];
-  for (let p = 0; p < 6; p++) out[(p + rot) % 6] = (m[p] + rot) % 6;
-  return out;
-}
-export const kindOf = (id) => Math.floor(id / 4);
 export const matchingFor = (id, rot) => rotateMatching(MATCHINGS[kindOf(id)], rot);
 
 /** A cell's centre with cells of circumradius R, the Boiler at (0, 0). */

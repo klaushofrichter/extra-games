@@ -20,7 +20,7 @@
 //   anyway); far from ready against a likely ready hand, this folds by itself.
 // - *Claims* compare the hand's worth after the claim and its best discard with the worth of waiting; a win is always
 //   taken; a kong when the hand is worth as much after it.
-import { shanten, waits as waitsOf } from "../engine/hand.ts";
+import { bestBlocks, shanten, waits as waitsOf } from "../engine/hand.ts";
 import { bonusItems, score, type Meld } from "../engine/faan.ts";
 import type { HkSeatView, Opt } from "../engine/hk.ts";
 import { countsOf, isDragon, isHonour, KINDS, kindOf, suitOf } from "../engine/tiles.ts";
@@ -56,9 +56,8 @@ export const HARD = {
 interface Table {
   v: HkSeatView;
   seat: number;
-  /** Unseen tiles of each kind, and their sum. */
+  /** Unseen tiles of each kind. */
   left: number[];
-  unseen: number;
   bonus: number[];
   bonusFaan: number;
   seatWind: number;
@@ -158,7 +157,6 @@ export function unseen(v: HkSeatView): number[] {
 export function table(v: HkSeatView): Table {
   const me = v.me!;
   const left = unseen(v);
-  const all = Math.max(1, left.reduce((a, b) => a + b, 0));
   const mine = v.players[v.seat]!;
   const honourFaan = new Array(KINDS).fill(0);
   for (let k = 27; k < 34; k++) honourFaan[k] = (isDragon(k) ? 1 : 0) + (k === 27 + me.wind ? 1 : 0) + (k === 27 + v.prevailing ? 1 : 0);
@@ -167,7 +165,6 @@ export function table(v: HkSeatView): Table {
     v,
     seat: v.seat,
     left,
-    unseen: all,
     bonus,
     bonusFaan: bonusItems(bonus, me.wind).reduce((a, b) => a + b.faan, 0),
     seatWind: me.wind,
@@ -351,8 +348,7 @@ function chowBlocks(c: number[], from: number): number[][] {
     d[i]!--, walk(i, m, t, p), d[i]!++;
   };
   walk(0, 0, 0, 0);
-  const found = [...leaves].map((x) => [Math.floor(x / 100), Math.floor(x / 10) % 10, x % 10]);
-  const best = found.filter((x) => !found.some((y) => y !== x && y[0]! >= x[0]! && y[1]! >= x[1]! && y[2]! >= x[2]! && (y[0]! > x[0]! || y[1]! > x[1]! || y[2]! > x[2]!)));
+  const best = bestBlocks(leaves);
   chowMemo.set(key, best);
   return best;
 }

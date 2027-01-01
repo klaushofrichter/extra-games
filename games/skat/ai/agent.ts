@@ -236,9 +236,10 @@ function voids(v: SeatView, game: GameType): Record<number, Set<string>> {
   return out;
 }
 
-/** Cards this seat cannot see: not in its hand, not played, not (for a declarer who took it) the skat. */
+/** Cards that may still be played against this seat: not in its hand, not played, not (for a declarer who took it) the
+ * skat. An Ouvert declarer's open cards are among them (E-333). */
 function unseen(v: SeatView): Card[] {
-  const seen = new Set([...v.hand, ...v.played.map((p) => p.card), ...(v.seat === v.declarer && v.skat ? v.skat : []), ...(v.open ?? [])]);
+  const seen = new Set([...v.hand, ...v.played.map((p) => p.card), ...(v.seat === v.declarer && v.skat ? v.skat : [])]);
   return deck().filter((c) => !seen.has(c));
 }
 
@@ -371,19 +372,22 @@ function playNull(v: SeatView): Card {
 
 // ---------- the player ----------
 
+/** The answer in the bidding of somebody who goes up to `limit`. (A function: pimc.ts and this file import each other.) */
+export function bidUpTo(v: SeatView, limit: number): Intent {
+  const b = v.bidding!;
+  if (b.awaiting === "answer") return b.bid <= limit ? { name: "hold" } : { name: "pass" };
+  if (b.stage === 3) return limit >= 18 ? { name: "bid", payload: { value: 18 } } : { name: "pass" };
+  const next = v.nextBid;
+  return next !== null && next <= limit ? { name: "bid", payload: { value: next } } : { name: "pass" };
+}
+
 const heuristic: Agent = {
   id: "heuristic",
   choose(v) {
     if (!v.myTurn || v.seat === null) return null;
     switch (v.phase) {
-      case "bidding": {
-        const b = v.bidding!;
-        const limit = bidLimit(v.hand);
-        if (b.awaiting === "answer") return b.bid <= limit ? { name: "hold" } : { name: "pass" };
-        if (b.stage === 3) return limit >= 18 ? { name: "bid", payload: { value: 18 } } : { name: "pass" };
-        const next = v.nextBid;
-        return next !== null && next <= limit ? { name: "bid", payload: { value: next } } : { name: "pass" };
-      }
+      case "bidding":
+        return bidUpTo(v, bidLimit(v.hand));
       case "skat":
         return { name: wantsHand(v.hand, v.bid) ? "hand" : "pickup" };
       case "declare": {

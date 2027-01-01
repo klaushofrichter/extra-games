@@ -155,7 +155,6 @@ function publicView(s: State, me = -1) {
     leaders: s.phase === "pick" ? leaders(t, r) : [],
   };
 }
-export type BoardView = ReturnType<typeof publicView>;
 function seatView(s: State, seat: number) {
   const me = s.pilots.findIndex((p) => p.seat === seat), v = publicView(s, me);
   if (me < 0) return { ...v, me, myTurn: false };
