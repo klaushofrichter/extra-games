@@ -33,9 +33,10 @@ function looksOf(id: string): string[] {
   if (!l) looks.set(id, (l = [...new Set([0, 1, 2, 3].map((t) => sides(id, t).join()))]));
   return l;
 }
+/** The tiles nobody has seen yet: not on the map, not in hand, not put aside. */
 export function restOf(v: Seen): Rest {
   const count = new Map(LAND.map((t) => [t.id, t.count]));
-  for (const t of v.map) if (count.has(t.id)) count.set(t.id, count.get(t.id)! - 1);
+  for (const id of [...v.map.map((t) => t.id), ...(v.gone ?? [])]) if (count.has(id)) count.set(id, count.get(id)! - 1);
   if (v.tile && count.has(v.tile)) count.set(v.tile, count.get(v.tile)! - 1);
   let tiles = 0, good = 0;
   for (const [id, n] of count) { tiles += n; const t = TILES.get(id)!; if (t.tower || t.parts.some((p) => p.orchard)) good += n; }

@@ -397,3 +397,13 @@ describe("the expert player", () => {
     });
   });
 });
+
+it("a basic defender sees that an open hand beats its card (E-333)", () => {
+  const hand = ["sT", "s8", "d7", "d8", "d9", "dQ", "c7", "c8", "c9"];
+  const view = (open: string[]) => ({
+    seat: 1, phase: "playing", myTurn: true, turn: 1, active: [0, 1, 2], order: [0, 1, 2], declarer: 0, hand, legal: hand, trick: [], skat: null, tookSkat: false, open,
+    contract: { game: "h", hand: true, ouvert: true, schneider: true, schwarz: true }, played: [{ seat: 0, card: "cA" }, { seat: 1, card: "cT" }, { seat: 2, card: "cK" }],
+  }) as any;
+  const lead = (open: string[]) => (AGENTS.basic.choose(view(open), { random: () => 0.5 })!.payload as { card: string }).card;
+  expect(lead(["cJ", "sJ", "hJ", "dJ", "hA", "hT", "hK", "hQ", "sA"])).not.toBe("sT");
+});

@@ -213,6 +213,29 @@ def act(d, board, name, again=1):
     return True
 
 
+def over_the_line(d):
+    """Only a modifier reaches the finish (E-333): the phone has a button for it, and says so. It is rare in a race, so the phone
+    is drawn here with such a turn."""
+    v = T.a("GET", "/game/board")["view"]
+    got = d.evaluate("""async (v) => {
+      const { mount } = await import('/games/orbit-burn/deck.js'), el = document.createElement('div'), sent = [], out = [];
+      el.style.cssText = 'position:fixed;inset:0;z-index:999;background:#000'; document.body.append(el);
+      const phone = mount(el, { send: async (name, data) => (sent.push([name, data]), { ok: true }), assetUrl: (p) => '/games/orbit-burn/assets/' + p, toast() {}, vibrate() {} });
+      const view = (turn) => ({ ...v, phase: 'move', moving: 0, me: 0, going: true, picking: false, changeShip: false, fitting: false, hand: [1, 2, 3], playable: [], pick: { card: 1 }, flies: 1, pulledBy: [], canTakeBack: false, mod: 'sidestep', used: false, renewed: null, maySwap: false, swapped: null, usable: false, turn });
+      for (const plain of [[], [v.ships[1].space]]) {
+        phone.update(view([{ mod: null, targets: plain }, { mod: 'sidestep', targets: [-1] }]), [], { players: [], prefs: {} });
+        const b = el.querySelector('[data-finish]'), r = b?.getBoundingClientRect();
+        out.push([el.querySelector('.obd-say').textContent, b?.textContent, !!r && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && b.scrollWidth <= b.clientWidth]);
+        b?.click();
+      }
+      phone.update(view([{ mod: null, targets: [] }]), [], { players: [], prefs: {} });
+      out.push([el.querySelector('.obd-say').textContent, el.querySelectorAll('[data-finish]').length]);
+      phone.destroy(); el.remove();
+      return [out, sent]; }""", v)
+    home, go = ["Sidestep takes you over the line", "Over the lineSidestep used", True], ["go", {"to": -1, "mod": "sidestep"}]
+    assert got == [[home, home, ["Blocked", 0]], [go, go]], got
+
+
 def rounds(board, decks, name, until, secs):
     end, slips = time.time() + secs, 0
     while time.time() < end and not until():
@@ -313,6 +336,8 @@ def part(browser, ships, port, settings):
         wait(lambda: decks[0].locator(".obd-say").inner_text().startswith(("Choose", "You lead", "You co-lead")), 25, "the first round")
         if ships <= 4:  # more start in two rows
             assert decks[0].locator(".obd-say").inner_text().startswith("You co-lead"), "side by side on the grid, everybody leads"
+        for d in decks:
+            over_the_line(d)
         time.sleep(0.5)
         assert board.locator(".ob-ships .ob-ship").count() == ships and board.locator(".ob-root .kit-plate").count() == ships
         assert board.locator(".ob-square:not(.ob-notice)").count() == 2

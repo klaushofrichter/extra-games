@@ -62,6 +62,21 @@ describe("Orbit Burn at the table", () => {
     });
     expect([...used].sort()).toEqual(["brake", "shield", "sidestep"]);
   });
+  it("waits when only a modifier reaches the finish, and flies over the line with it (E-333)", () => {
+    let won = 0;
+    for (let seed = 160; seed < 600 && !won; seed++) play(4, { laps: "2", ...(seed % 2 ? { modifiers: "pick" } : {}) }, seed, (rt) => { // (about one game in a hundred)
+      const s = rt.state as any, ship = s.phase === "move" ? s.race.queue[0] : -1;
+      if (ship < 0 || won) return;
+      const seat = s.pilots[ship].seat, [plain, ...more] = (rt.view(seat) as any).turn, home = more.find((c: any) => c.targets.includes(-1));
+      expect(plain.targets).not.toContain(-1); // the rules fly that by themselves
+      if (!home) return;
+      expect(home.mod).toBeTruthy();
+      expect(rt.submit(seat, { name: "go", payload: { to: -1, mod: home.mod } } as any, "human")).toMatchObject({ ok: true });
+      expect((rt.state as any).past.some((x: any) => x.ship === ship && x.mod === home.mod && x.note === "finished")).toBe(true);
+      won++;
+    });
+    expect(won).toBe(1);
+  });
   it("hides cards, choices and unused modifiers from the others and the board", () => {
     play(4, { laps: "2" }, 5, (rt) => {
       const s = rt.state as any, board = rt.boardView() as any;

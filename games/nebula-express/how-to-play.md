@@ -36,7 +36,7 @@ Before round 1 the board asks **Who goes first?** Tap a player's box on the boar
 1. **The event** announced last round takes effect; the next one is shown. On your phone, a tap on the box of what happened last round shows what everyone did.
 2. **Orders:** everyone chooses one order on their phone and taps **Lock in**. Until the last company has locked in you may tap **Change my order**. With a time limit, a company that has not locked in plays what it last picked, or else Recruit (Pass when booked out).
 3. **Reveal:** the board shows all orders at once.
-4. **Dispatch:** the orders are carried out by kind: every **Fly** first, then **Recruit** and **Pass**, then **Build**, then **Refit**. Within a kind, companies go in turn from the first company, clockwise; so when two claim the same lane or the same Spaceport passenger, the earlier one gets it. Lanes and modules new this round can't be used before next round anyway. The board's left box keeps a log of the last two rounds.
+4. **Dispatch:** the orders are carried out by kind: every **Fly** first, then **Recruit** and **Pass**, then **Build**, then **Refit**. Within a kind, companies go in turn from the first company, clockwise; so when two claim the same lane or the same Spaceport passenger, the earlier one gets it. Lanes and modules new this round can't be used before next round anyway. The board's left box keeps a log of the last five rounds.
 5. **Income:** every company gets 1¢.
 
 ### The orders
